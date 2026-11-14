@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/call_overlay_provider.dart';
@@ -207,41 +208,22 @@ class CallBubble extends ConsumerWidget {
             color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
           ),
           const SizedBox(height: AppSpacing.xs),
-          SizedBox(
+          SleraButton.tonal(
+            size: SleraButtonSize.small,
             width: double.infinity,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: isDark
-                    ? AppColors.surfaceDark
-                    : AppColors.surfaceAlt,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppRadius.buttonRadius,
-                ),
-              ),
-              onPressed: () => _handleCallBack(context, ref),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon.svg(
-                    isVideo
-                        ? SleraIcons.videocam
-                        : SleraIcons.phone_arrow_up_right,
-                    size: AppIconSize.control,
-                    color: statusColor,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    t.callBack,
-                    style: AppTypography.caption1.copyWith(
-                      color: statusColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+            backgroundColor: isDark
+                ? AppColors.surfaceDark
+                : AppColors.surfaceAlt,
+            foregroundColor: statusColor,
+            icon: AppIcon.svg(
+              isVideo
+                  ? SleraIcons.videocam
+                  : SleraIcons.phone_arrow_up_right,
+              size: AppIconSize.control,
+              color: statusColor,
             ),
+            label: t.callBack,
+            onPressed: () => _handleCallBack(context, ref),
           ),
         ],
       ),

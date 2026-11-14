@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -8,6 +7,8 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
@@ -15,7 +16,10 @@ import '../../../core/feature_flags/app_features.dart';
 import '../../../core/utils/logger.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../services/audio/sound_service.dart';
+import '../badges/slera_badge.dart';
+import '../buttons/slera_button.dart';
 import '../gates/feature_gate.dart';
+import '../layout/slera_card.dart';
 import '../modals/app_bottom_sheet.dart';
 
 class VoiceItemCaptureSheet extends ConsumerStatefulWidget {
@@ -43,7 +47,8 @@ class VoiceItemCaptureSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<VoiceItemCaptureSheet> createState() => _VoiceItemCaptureSheetState();
+  ConsumerState<VoiceItemCaptureSheet> createState() =>
+      _VoiceItemCaptureSheetState();
 }
 
 class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
@@ -97,7 +102,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
             _commitCurrentSession();
             setState(() => _isListening = false);
             if (_isListeningIntentionally) {
-              Future.delayed(const Duration(milliseconds: 300), () {
+              Future.delayed(AppAnimations.medium, () {
                 if (mounted && _isListeningIntentionally) {
                   unawaited(_startListening(clearTranscript: false));
                 }
@@ -113,7 +118,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
           _commitCurrentSession();
           setState(() => _isListening = false);
           if (_isListeningIntentionally) {
-            Future.delayed(const Duration(milliseconds: 300), () {
+            Future.delayed(AppAnimations.medium, () {
               if (mounted && _isListeningIntentionally) {
                 unawaited(_startListening(clearTranscript: false));
               }
@@ -200,10 +205,9 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
     }
 
     _isListeningIntentionally = true;
-    ref.read(soundServiceProvider).play(
-          SleraSound.voiceMicStart,
-          haptic: SleraHaptic.light,
-        );
+    ref
+        .read(soundServiceProvider)
+        .play(SleraSound.voiceMicStart, haptic: SleraHaptic.light);
     try {
       await _speech.listen(
         onResult: (result) {
@@ -220,8 +224,12 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
               // If new phrase does not extend previous session transcript (e.g. mobile STT resets on pause),
               // commit previous session transcript first.
               if (_currentSessionTranscript.isNotEmpty &&
-                  !words.toLowerCase().startsWith(_currentSessionTranscript.toLowerCase()) &&
-                  !_currentSessionTranscript.toLowerCase().startsWith(words.toLowerCase())) {
+                  !words.toLowerCase().startsWith(
+                    _currentSessionTranscript.toLowerCase(),
+                  ) &&
+                  !_currentSessionTranscript.toLowerCase().startsWith(
+                    words.toLowerCase(),
+                  )) {
                 _commitWords(_currentSessionTranscript);
               }
               _currentSessionTranscript = words;
@@ -247,10 +255,9 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
 
   Future<void> _stopListening() async {
     _isListeningIntentionally = false;
-    ref.read(soundServiceProvider).play(
-          SleraSound.voiceMicStop,
-          haptic: SleraHaptic.light,
-        );
+    ref
+        .read(soundServiceProvider)
+        .play(SleraSound.voiceMicStop, haptic: SleraHaptic.light);
     await _speech.stop();
     _commitCurrentSession();
     if (mounted) {
@@ -285,7 +292,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
     setState(() {
       _isListening = false;
     });
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(AppAnimations.medium);
     _isListeningIntentionally = true;
     await _startListening(clearTranscript: true);
   }
@@ -317,156 +324,129 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: appTheme.cardColor,
-            borderRadius: AppRadius.cardRadius,
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InkWell(
-                  onTap:
-                      _isInitializing || _permissionDenied || !_speechAvailable
-                      ? null
-                      : _toggleListening,
-                  borderRadius: AppRadius.cardRadius,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    child: Row(
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
+        SleraCard.outlined(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: _isInitializing || _permissionDenied || !_speechAvailable
+                    ? null
+                    : _toggleListening,
+                borderRadius: AppRadius.cardRadius,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  child: Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _isListening
+                              ? appTheme.tonalBg
+                              : appTheme.surfaceAltColor,
+                          borderRadius: AppRadius.buttonRadius,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: AppIcon(
+                            _permissionDenied
+                                ? AppIcons.micMuted
+                                : AppIcons.mic,
+                            selected: true,
+                            size: AppIconSize.control,
                             color: _isListening
-                                ? theme.colorScheme.primaryContainer
-                                : theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: AppRadius.cardRadius,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: Icon(
-                              _permissionDenied
-                                  ? CupertinoIcons.mic_slash_fill
-                                  : CupertinoIcons.mic_fill,
-                              color: _isListening
-                                  ? theme.colorScheme.onPrimaryContainer
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
+                                ? theme.colorScheme.primary
+                                : appTheme.textSecondary,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            statusText,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  t.voiceItemTranscriptLabel,
-                  style: AppTypography.caption1Emphasized.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                if (_recordedSegments.isEmpty && _currentSessionTranscript.isEmpty)
-                  Text(
-                    t.voiceItemEmptyTranscript,
-                    style: AppTypography.headline.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else ...[
-                  if (_recordedSegments.isNotEmpty) ...[
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: _recordedSegments.map((segment) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                            borderRadius: AppRadius.chipRadius,
-                            border: Border.all(
-                              color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.checkmark_alt,
-                                size: 13,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                segment,
-                                style: AppTypography.caption1Emphasized.copyWith(
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                  ],
-                  if (_currentSessionTranscript.isNotEmpty)
-                    Text(
-                      '$_currentSessionTranscript...',
-                      style: AppTypography.headline.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: theme.colorScheme.primary,
                       ),
-                    ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  t.voiceItemExample(
-                    widget.languageCode.toLowerCase().startsWith('id')
-                        ? 'tambah dua telur'
-                        : 'add two eggs',
-                  ),
-                  style: AppTypography.footnote.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          statusText,
+                          style: AppTypography.subheadlineEmphasized.copyWith(
+                            color: appTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                t.voiceItemTranscriptLabel,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: appTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (_recordedSegments.isEmpty &&
+                  _currentSessionTranscript.isEmpty)
+                Text(
+                  t.voiceItemEmptyTranscript,
+                  style: AppTypography.headline.copyWith(
+                    color: appTheme.textSecondary,
+                  ),
+                )
+              else ...[
+                if (_recordedSegments.isNotEmpty) ...[
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: _recordedSegments
+                        .map(
+                          (segment) => SleraBadge(
+                            label: segment,
+                            tone: SleraBadgeTone.primary,
+                            icon: AppIcons.check,
+                            showBorder: true,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+                if (_currentSessionTranscript.isNotEmpty)
+                  Text(
+                    '$_currentSessionTranscript...',
+                    style: AppTypography.headline.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
               ],
-            ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                t.voiceItemExample(
+                  widget.languageCode.toLowerCase().startsWith('id')
+                      ? 'tambah dua telur'
+                      : 'add two eggs',
+                ),
+                style: AppTypography.footnote.copyWith(
+                  color: appTheme.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
+        SleraButton.filled(
+          label: t.voiceItemReview,
+          icon: const AppIcon(AppIcons.checkCircle, size: AppIconSize.control),
+          width: double.infinity,
           onPressed: canReview
               ? () => Navigator.of(context).pop(transcript)
               : null,
-          icon: const Icon(CupertinoIcons.checkmark_circle),
-          label: Text(t.voiceItemReview),
         ),
         const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: _isInitializing ? null : _retry,
-          icon: Icon(
-            _permissionDenied
-                ? CupertinoIcons.settings
-                : CupertinoIcons.arrow_clockwise,
+        SleraButton.outlined(
+          label: t.voiceItemTryAgain,
+          icon: AppIcon(
+            _permissionDenied ? AppIcons.settings : AppIcons.refresh,
+            size: AppIconSize.control,
           ),
-          label: Text(t.voiceItemTryAgain),
+          width: double.infinity,
+          onPressed: _isInitializing ? null : _retry,
         ),
       ],
     );

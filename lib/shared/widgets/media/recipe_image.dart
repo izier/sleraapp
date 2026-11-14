@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
@@ -8,6 +7,7 @@ import 'package:slera/shared/widgets/media/recipe_image_stub.dart'
     if (dart.library.js_interop) 'package:slera/shared/widgets/media/recipe_image_web.dart'
     as web_image;
 
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../loading/loading_widgets.dart';
 import 'image_gallery_viewer.dart';
@@ -52,12 +52,17 @@ class RecipeImage extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(
-            CupertinoIcons.flame_fill,
+          AppIcon(
+            AppIcons.cook,
+            selected: true,
             color: theme.colorScheme.primary.withValues(alpha: 0.2),
-            size: ((width != null && width!.isFinite) ? width! : 40) * 0.4,
+            size:
+                ((width != null && width!.isFinite)
+                    ? width!
+                    : AppIconSize.hero) *
+                0.4,
           ),
-          if (hasUrl) const AppleLoadingIndicator(size: 20),
+          if (hasUrl) const AppleLoadingIndicator(size: AppIconSize.control),
         ],
       ),
     );

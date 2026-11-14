@@ -1,15 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -1077,9 +1073,9 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              CupertinoIcons.arrow_2_squarepath,
-                              size: 11,
+                            AppIcon(
+                              AppIcons.repost,
+                              size: AppIconSize.inline - 5,
                               color: theme.colorScheme.primary,
                             ),
                             const SizedBox(width: 4),
@@ -1100,7 +1096,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
           },
         ),
         const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
+        SleraButton.filled(
           onPressed: () => CateringQuotationSheet.show(
             context,
             recipeTitle: recipe.title,
@@ -1113,14 +1109,13 @@ class _CogsMarginSimulatorView extends StatelessWidget {
             topCostDrivers: costDrivers,
             scale: scale,
           ),
-          icon: const Icon(CupertinoIcons.doc_text_fill, size: 16),
-          label: Text(t.exportQuotationButton),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
+          icon: const AppIcon(
+            AppIcons.docText,
+            selected: true,
+            size: AppIconSize.inline,
           ),
+          label: t.exportQuotationButton,
+          width: double.infinity,
         ),
         const SizedBox(height: AppSpacing.huge),
       ],

@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -10,12 +9,16 @@ import '../../../shopping/presentation/widgets/subwidgets/shopping_summary_card.
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -138,7 +141,6 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final pantryAsync = ref.watch(pantryLinesProvider);
     final shoppingAsync = ref.watch(shoppingListProvider);
     final readyMatches = ref.watch(pantryMatchedRecipesProvider);
@@ -148,67 +150,25 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    t.kitchenGlance,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+          child: SleraSectionHeader(
+            title: t.kitchenGlance,
+            trailing: (_activeTab == 0 && readyMatches.isNotEmpty)
+                ? GestureDetector(
+                    onTap: () => context.go(RouteNames.kitchen),
+                    child: SleraBadge(
+                      label: '${readyMatches.length} ${t.readyToCookTitle}',
+                      tone: SleraBadgeTone.success,
+                      icon: AppIcons.cook,
+                      compact: true,
+                      showBorder: true,
                     ),
-                  ),
-                  if (_activeTab == 0 && readyMatches.isNotEmpty) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    InkWell(
-                      onTap: () => context.go(RouteNames.kitchen),
-                      borderRadius: AppRadius.pillRadius,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.15),
-                          borderRadius: AppRadius.pillRadius,
-                          border: Border.all(
-                            color: AppColors.success.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.flame_fill,
-                              size: 10,
-                              color: AppColors.success,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${readyMatches.length} ${t.readyToCookTitle}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.success,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              TextButton(
-                onPressed: () {
-                  context.go(RouteNames.kitchen);
-                },
-                child: Text(t.seeMore),
-              ),
-            ],
+                  )
+                : null,
+            actionLabel: t.seeMore,
+            onAction: () => context.go(RouteNames.kitchen),
           ),
         ),
+        const SizedBox(height: AppSpacing.xs),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
           child: SleraSubTabBar<int>(
@@ -218,12 +178,12 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
               SleraSubTabItem(
                 value: 0,
                 label: t.inStock,
-                icon: CupertinoIcons.archivebox,
+                iconPair: AppIcons.pantry,
               ),
               SleraSubTabItem(
                 value: 1,
                 label: t.toBuy,
-                icon: CupertinoIcons.cart,
+                iconPair: AppIcons.shopping,
               ),
             ],
           ),
@@ -398,10 +358,10 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              CupertinoIcons.plus,
+            AppIcon(
+              AppIcons.add,
               color: theme.colorScheme.primary,
-              size: 24,
+              size: AppIconSize.nav,
             ),
             const SizedBox(height: 4),
             Text(
@@ -488,7 +448,7 @@ class _KitchenGlanceItemCard extends StatelessWidget {
             : theme.colorScheme.outlineVariant.withValues(alpha: 0.2));
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadius.cardRadius,
@@ -519,23 +479,20 @@ class _KitchenGlanceItemCard extends StatelessWidget {
                         decoration:
                             isChecked ? TextDecoration.lineThrough : null,
                         color: isChecked
-                            ? theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.6)
-                            : theme.colorScheme.onSurface,
+                            ? appTheme.textSecondary.withValues(alpha: 0.6)
+                            : appTheme.textPrimary,
                       ),
                     ),
                   ),
                   if (isShopping) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      isChecked
-                          ? CupertinoIcons.checkmark_circle_fill
-                          : CupertinoIcons.circle,
-                      size: 16,
+                    const SizedBox(width: AppSpacing.xs),
+                    AppIcon(
+                      isChecked ? AppIcons.checkCircle : AppIcons.check,
+                      selected: isChecked,
+                      size: AppIconSize.inline,
                       color: isChecked
-                          ? AppColors.success
-                          : theme.colorScheme.onSurfaceVariant
-                              .withValues(alpha: 0.4),
+                          ? appTheme.successText
+                          : appTheme.textTertiary,
                     ),
                   ],
                 ],
@@ -602,22 +559,10 @@ class CookingPlanWidget extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: sidePadding),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                t.yourCookingPlan,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  context.go(RouteNames.activity);
-                },
-                child: Text(t.seeMore),
-              ),
-            ],
+          child: SleraSectionHeader(
+            title: t.yourCookingPlan,
+            actionLabel: t.seeMore,
+            onAction: () => context.go(RouteNames.activity),
           ),
         ),
         plansAsync.when(
@@ -766,11 +711,10 @@ class CookingPlanWidget extends ConsumerWidget {
                                           ),
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      CupertinoIcons.play_circle_fill,
-                                      color: AppColors.primary,
-                                    ),
+                                  SleraIconButton.tonal(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.play,
+                                    color: theme.colorScheme.primary,
                                     onPressed: () {
                                       context.push(
                                         RouteNames.cooking,
@@ -834,7 +778,7 @@ class CookingPlanWidget extends ConsumerWidget {
                   : null,
             ),
             child: p.recipe.mainImageUrl == null
-                ? Icon(CupertinoIcons.doc_text, color: theme.colorScheme.onSurfaceVariant)
+                ? AppIcon(AppIcons.docText, color: appTheme.textSecondary)
                 : null,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -848,26 +792,23 @@ class CookingPlanWidget extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodyEmphasized,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   missingCount == 0
                       ? 'Ready to cook'
                       : 'Missing $missingCount items',
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
-                        ? AppColors.success
-                        : AppColors.warning,
+                        ? appTheme.successText
+                        : appTheme.warningText,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
-            icon: const Icon(
-              CupertinoIcons.play_circle_fill,
-              color: AppColors.error,
-              size: 32,
-            ),
+          SleraIconButton.tonal(
+            appIcon: AppIcons.play,
+            color: theme.colorScheme.primary,
             onPressed: () {
               context.push(RouteNames.cooking, extra: p.recipe);
             },
@@ -898,27 +839,18 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: sidePadding),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                t.foodReels,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  context.push(
-                    RouteNames.videoFeed,
-                    extra: {'initialIndex': 0},
-                  );
-                },
-                child: Text(t.seeMore),
-              ),
-            ],
+          child: SleraSectionHeader(
+            title: t.foodReels,
+            actionLabel: t.seeMore,
+            onAction: () {
+              context.push(
+                RouteNames.videoFeed,
+                extra: {'initialIndex': 0},
+              );
+            },
           ),
         ),
+        const SizedBox(height: AppSpacing.xs),
         SizedBox(
           height: 180,
           child: reelsAsync.when(
@@ -983,10 +915,11 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                               ),
                             ),
                             const Center(
-                              child: Icon(
-                                CupertinoIcons.play_fill,
-                                color: AppColors.textSecondaryDark,
-                                size: 32,
+                              child: AppIcon(
+                                AppIcons.play,
+                                selected: true,
+                                color: AppColors.textOnDark,
+                                size: AppIconSize.hero,
                               ),
                             ),
                             Positioned(
@@ -1059,7 +992,6 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
 
     final List<Widget> cards = [];
@@ -1136,26 +1068,11 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
                   ],
                 );
               },
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(
-                    alpha: 0.25,
-                  ),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: theme.colorScheme.primary,
-                    width: 0.5,
-                  ),
-                ),
-                child: Text(
-                  t.homeSponsoredBadge,
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 8,
-                  ),
-                ),
+              trailing: SleraBadge(
+                label: t.homeSponsoredBadge,
+                tone: SleraBadgeTone.primary,
+                compact: true,
+                showBorder: true,
               ),
             ),
           ),
@@ -1168,24 +1085,13 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: sidePadding),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                t.recommendedRecipes,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  context.push(RouteNames.search);
-                },
-                child: Text(t.seeMore),
-              ),
-            ],
+          child: SleraSectionHeader(
+            title: t.recommendedRecipes,
+            actionLabel: t.seeMore,
+            onAction: () => context.push(RouteNames.search),
           ),
         ),
+        const SizedBox(height: AppSpacing.xs),
         ...cards,
       ],
     );

@@ -288,6 +288,10 @@ service cloud.firestore {
     function recipeReadable() {
       return resource.data.get('visibility', '') == 'public' ||
         (
+          resource.data.get('visibility', null) == null &&
+          resource.data.get('sourceType', null) in ['manual', null]
+        ) ||
+        (
           signedIn() &&
           resource.data.authorId == request.auth.uid
         );
@@ -298,8 +302,8 @@ service cloud.firestore {
         (
           get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('visibility', '') == 'public' ||
           (
-            !('visibility' in get(/databases/$(database)/documents/recipes/$(recipeId)).data) &&
-            get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('sourceType', 'manual') == 'manual'
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('visibility', null) == null &&
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('sourceType', null) in ['manual', null]
           ) ||
           (
             signedIn() &&

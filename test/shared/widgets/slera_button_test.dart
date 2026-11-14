@@ -3,16 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
 
 void main() {
-  testWidgets('SleraButton renders filled button and handles tap', (tester) async {
+  testWidgets('SleraButton renders filled button and handles tap', (
+    tester,
+  ) async {
     bool tapped = false;
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SleraButton(
-            label: 'Cook Now',
-            onPressed: () => tapped = true,
-          ),
+          body: SleraButton(label: 'Cook Now', onPressed: () => tapped = true),
         ),
       ),
     );
@@ -42,7 +41,9 @@ void main() {
     expect(size.height, greaterThanOrEqualTo(48.0));
   });
 
-  testWidgets('SleraButton shows loading state and disables tap', (tester) async {
+  testWidgets('SleraButton shows loading state and disables tap', (
+    tester,
+  ) async {
     bool tapped = false;
 
     await tester.pumpWidget(

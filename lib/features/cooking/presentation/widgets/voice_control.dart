@@ -1,18 +1,14 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/utils/logger.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/services/cooking_voice_command_parser.dart';
 import 'cooking_voice_commands_help_sheet.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
 
 export '../../domain/services/cooking_voice_command_parser.dart';
 
@@ -302,28 +298,28 @@ class _VoiceControlState extends State<VoiceControl> {
 
     Color bgColor;
     Color textColor;
-    IconData icon;
+    AppIconPair iconPair;
     String statusText;
 
     if (_permissionDenied) {
       bgColor = theme.colorScheme.errorContainer;
       textColor = theme.colorScheme.onErrorContainer;
-      icon = CupertinoIcons.mic_slash_fill;
+      iconPair = AppIcons.micMuted;
       statusText = t.voiceControlPermissionDenied;
     } else if (!_speechEnabled) {
       bgColor = theme.colorScheme.surfaceContainerHighest;
       textColor = theme.colorScheme.onSurfaceVariant;
-      icon = CupertinoIcons.mic_fill;
+      iconPair = AppIcons.mic;
       statusText = t.voiceControlInitializing;
     } else if (_speech.isListening) {
       bgColor = theme.colorScheme.primaryContainer;
       textColor = theme.colorScheme.onPrimaryContainer;
-      icon = CupertinoIcons.mic_fill;
+      iconPair = AppIcons.mic;
       statusText = t.voiceControlListening;
     } else {
       bgColor = theme.colorScheme.surfaceContainerHighest;
       textColor = theme.colorScheme.onSurfaceVariant;
-      icon = CupertinoIcons.mic_slash;
+      iconPair = AppIcons.micMuted;
       statusText = t.voiceControlTapToResume;
     }
 
@@ -348,18 +344,17 @@ class _VoiceControlState extends State<VoiceControl> {
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: AppRadius.pillRadius,
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.shadowColor.withValues(alpha: 0.12),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    boxShadow: AppShadows.card,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, size: 16, color: textColor),
+                      AppIcon(
+                        iconPair,
+                        selected: _speechEnabled || _permissionDenied,
+                        size: AppIconSize.inline,
+                        color: textColor,
+                      ),
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
@@ -377,10 +372,10 @@ class _VoiceControlState extends State<VoiceControl> {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _showHelpSheet(context),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(
-                            CupertinoIcons.question_circle,
-                            size: 16,
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                          child: AppIcon(
+                            AppIcons.help,
+                            size: AppIconSize.inline,
                             color: textColor.withValues(alpha: 0.8),
                           ),
                         ),

@@ -1,6 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/feedback/slera_toast.dart';
 
 void main() {
@@ -94,7 +94,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('Saved to Pantry'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.chevron_right), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.iconPair == AppIcons.forward,
+      ),
+      findsOneWidget,
+    );
 
     // Tapping anywhere on the capsule triggers the openable context action
     await tester.tap(find.text('Saved to Pantry'));
@@ -104,50 +109,51 @@ void main() {
     expect(find.text('Saved to Pantry'), findsNothing);
   });
 
-  testWidgets('SleraToast loading, warning, and error variants render cleanly', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Column(
-              children: [
-                ElevatedButton(
-                  onPressed: () => SleraToast.loading(context, 'Saving...'),
-                  child: const Text('Loading'),
-                ),
-                ElevatedButton(
-                  onPressed: () => SleraToast.warning(context, 'Check input'),
-                  child: const Text('Warning'),
-                ),
-                ElevatedButton(
-                  onPressed: () => SleraToast.error(context, 'Network error'),
-                  child: const Text('Error'),
-                ),
-              ],
+  testWidgets(
+    'SleraToast loading, warning, and error variants render cleanly',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => SleraToast.loading(context, 'Saving...'),
+                    child: const Text('Loading'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => SleraToast.warning(context, 'Check input'),
+                    child: const Text('Warning'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => SleraToast.error(context, 'Network error'),
+                    child: const Text('Error'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Loading'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Saving...'), findsOneWidget);
+      await tester.tap(find.text('Loading'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Saving...'), findsOneWidget);
 
-    await tester.tap(find.text('Warning'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Check input'), findsOneWidget);
+      await tester.tap(find.text('Warning'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Check input'), findsOneWidget);
 
-    await tester.tap(find.text('Error'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Network error'), findsOneWidget);
+      await tester.tap(find.text('Error'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Network error'), findsOneWidget);
 
-    SleraToast.dismiss();
-    await tester.pump();
-  });
+      SleraToast.dismiss();
+      await tester.pump();
+    },
+  );
 }

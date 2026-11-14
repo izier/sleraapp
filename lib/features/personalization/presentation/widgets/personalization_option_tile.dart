@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-
 import '../../../../app/theme/tokens/app_icons.dart';
 
 enum SelectionType { checkbox, radio }
@@ -59,7 +57,7 @@ class PersonalizationOptionTile extends StatelessWidget {
           child: Row(
             children: [
               if (emoji != null) ...[
-                Text(emoji!, style: const TextStyle(fontSize: 20)),
+                Text(emoji!, style: AppTypography.title3),
                 const SizedBox(width: AppSpacing.md),
               ] else if (iconPair != null) ...[
                 AppIcon(
@@ -100,23 +98,37 @@ class PersonalizationOptionTile extends StatelessWidget {
                 ),
               ),
               if (type == SelectionType.checkbox)
-                Icon(
-                  isSelected
-                      ? CupertinoIcons.checkmark_alt_circle_fill
-                      : CupertinoIcons.circle,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
-                )
+                isSelected
+                    ? AppIcon(
+                        AppIcons.checkCircle,
+                        selected: true,
+                        size: AppIconSize.control,
+                        color: theme.colorScheme.primary,
+                      )
+                    : Container(
+                        width: AppIconSize.control,
+                        height: AppIconSize.control,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.colorScheme.outline,
+                            width: 1.5,
+                          ),
+                        ),
+                      )
               else
-                Icon(
-                  isSelected
-                      ? CupertinoIcons.circle_fill
-                      : CupertinoIcons.circle,
-                  size: 20,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
+                Container(
+                  width: AppIconSize.control,
+                  height: AppIconSize.control,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.outline,
+                      width: isSelected ? 6 : 1.5,
+                    ),
+                  ),
                 ),
             ],
           ),

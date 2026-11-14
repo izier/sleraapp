@@ -1,13 +1,14 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
@@ -140,10 +141,12 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                 : 0.0;
 
             final now = DateTime.now();
-            final resolvedMinYear =
-                now.year - 3 < _selectedMonth.year ? now.year - 3 : _selectedMonth.year;
-            final resolvedMaxYear =
-                now.year + 1 > _selectedMonth.year ? now.year + 1 : _selectedMonth.year;
+            final resolvedMinYear = now.year - 3 < _selectedMonth.year
+                ? now.year - 3
+                : _selectedMonth.year;
+            final resolvedMaxYear = now.year + 1 > _selectedMonth.year
+                ? now.year + 1
+                : _selectedMonth.year;
 
             return ListView(
               physics: const BouncingScrollPhysics(),
@@ -169,9 +172,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                 DropdownMenuItem(
                                   value: m,
                                   child: Text(
-                                    DateFormat.MMMM(
-                                      locale,
-                                    ).format(DateTime(_selectedMonth.year, m, 1)),
+                                    DateFormat.MMMM(locale).format(
+                                      DateTime(_selectedMonth.year, m, 1),
+                                    ),
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -184,7 +187,11 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                           _StatsDropdownPill<int>(
                             value: _selectedMonth.year,
                             items: [
-                              for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
+                              for (
+                                int y = resolvedMinYear;
+                                y <= resolvedMaxYear;
+                                y++
+                              )
                                 DropdownMenuItem(
                                   value: y,
                                   child: Text(
@@ -203,30 +210,22 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (!isCurrentMonth) ...[
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                              ),
+                            SleraButton.ghost(
+                              label: t.todayAction,
+                              size: SleraButtonSize.small,
                               onPressed: _jumpToCurrentMonth,
-                              child: Text(
-                                t.todayAction,
-                                style: AppTypography.caption1Emphasized.copyWith(
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
                           ],
                           SleraIconButton.ghost(
                             onPressed: _previousMonth,
-                            icon: CupertinoIcons.chevron_left,
+                            appIcon: AppIcons.back,
                             tooltip: t.prevMonthTooltip,
                             size: SleraIconButtonSize.small,
                           ),
                           SleraIconButton.ghost(
                             onPressed: _nextMonth,
-                            icon: CupertinoIcons.chevron_right,
+                            appIcon: AppIcons.forward,
                             tooltip: t.nextMonthTooltip,
                             size: SleraIconButtonSize.small,
                           ),
@@ -240,7 +239,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                 if (!hasAnyActivity) ...[
                   const SizedBox(height: AppSpacing.xl),
                   AppEmptyState.empty(
-                    icon: CupertinoIcons.chart_bar_alt_fill,
+                    iconPair: AppIcons.chartBar,
                     title: t.activityStatsNoData,
                   ),
                 ] else ...[
@@ -249,19 +248,25 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     children: [
                       Expanded(
                         child: _StatCard(
-                          icon: CupertinoIcons.cart_fill,
+                          icon: AppIcons.shopping,
                           iconColor: AppColors.success,
                           label: t.activityStatsShoppingSpend,
-                          value: _formatCurrency(stats.shoppingSpend, stats.currency),
+                          value: _formatCurrency(
+                            stats.shoppingSpend,
+                            stats.currency,
+                          ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _StatCard(
-                          icon: CupertinoIcons.flame_fill,
+                          icon: AppIcons.cook,
                           iconColor: AppColors.warning,
                           label: t.activityStatsCookingCost,
-                          value: _formatCurrency(stats.cookingCost, stats.currency),
+                          value: _formatCurrency(
+                            stats.cookingCost,
+                            stats.currency,
+                          ),
                         ),
                       ),
                     ],
@@ -271,7 +276,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     children: [
                       Expanded(
                         child: _StatCard(
-                          icon: CupertinoIcons.check_mark_circled_solid,
+                          icon: AppIcons.check,
                           iconColor: theme.colorScheme.primary,
                           label: t.activityStatsCooked,
                           value: t.activityStatsCookedCount(stats.cookingCount),
@@ -280,11 +285,14 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _StatCard(
-                          icon: CupertinoIcons.person_2_fill,
+                          icon: AppIcons.people,
                           iconColor: theme.colorScheme.tertiary,
                           label: t.activityStatsAverageServing,
                           value: stats.averageCostPerServing > 0
-                              ? _formatCurrency(stats.averageCostPerServing, stats.currency)
+                              ? _formatCurrency(
+                                  stats.averageCostPerServing,
+                                  stats.currency,
+                                )
                               : t.activityStatsNoPriceData,
                         ),
                       ),
@@ -295,7 +303,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                   if (stats.missingPriceCount > 0) ...[
                     const SizedBox(height: AppSpacing.sm),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
                       child: Text(
                         t.activityStatsMissingPrices(stats.missingPriceCount),
                         style: AppTypography.footnote.copyWith(
@@ -346,13 +356,21 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                 children: [
                                   if (shoppingPercentage > 0)
                                     Flexible(
-                                      flex: (shoppingPercentage * 100).toInt().clamp(1, 100),
-                                      child: Container(color: AppColors.success),
+                                      flex: (shoppingPercentage * 100)
+                                          .toInt()
+                                          .clamp(1, 100),
+                                      child: Container(
+                                        color: AppColors.success,
+                                      ),
                                     ),
                                   if (cookingPercentage > 0)
                                     Flexible(
-                                      flex: (cookingPercentage * 100).toInt().clamp(1, 100),
-                                      child: Container(color: AppColors.warning),
+                                      flex: (cookingPercentage * 100)
+                                          .toInt()
+                                          .clamp(1, 100),
+                                      child: Container(
+                                        color: AppColors.warning,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -374,7 +392,10 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   Text(
-                                    t.shoppingPercentageLabel((shoppingPercentage * 100).toStringAsFixed(0)),
+                                    t.shoppingPercentageLabel(
+                                      (shoppingPercentage * 100)
+                                          .toStringAsFixed(0),
+                                    ),
                                     style: AppTypography.caption1Emphasized,
                                   ),
                                 ],
@@ -391,7 +412,11 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   Text(
-                                    t.cookingPercentageLabel((cookingPercentage * 100).toStringAsFixed(0)),
+                                    t.cookingPercentageLabel(
+                                      (cookingPercentage * 100).toStringAsFixed(
+                                        0,
+                                      ),
+                                    ),
                                     style: AppTypography.caption1Emphasized,
                                   ),
                                 ],
@@ -413,12 +438,16 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     const SizedBox(height: AppSpacing.sm),
                     ...monthlyCooking.map((item) {
                       final title = item['recipeTitle']?.toString() ?? 'Recipe';
-                      final cost = (item['costTotal'] as num?)?.toDouble() ?? 0.0;
-                      final servings = (item['costServings'] as num?)?.toInt() ?? 0;
+                      final cost =
+                          (item['costTotal'] as num?)?.toDouble() ?? 0.0;
+                      final servings =
+                          (item['costServings'] as num?)?.toInt() ?? 0;
                       final rawDate = item['completedAt'];
                       final date = rawDate is DateTime
                           ? rawDate
-                          : (rawDate is String ? DateTime.tryParse(rawDate) : null);
+                          : (rawDate is String
+                                ? DateTime.tryParse(rawDate)
+                                : null);
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -429,19 +458,23 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                             leading: Container(
                               padding: const EdgeInsets.all(AppSpacing.sm),
                               decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.15),
+                                color: AppColors.warning.withValues(
+                                  alpha: 0.15,
+                                ),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                CupertinoIcons.flame_fill,
+                              child: const AppIcon(
+                                AppIcons.cook,
+                                selected: true,
                                 color: AppColors.warning,
-                                size: 20,
+                                size: AppIconSize.control,
                               ),
                             ),
                             title: Text(title, style: AppTypography.headline),
                             subtitle: Text(
                               [
-                                if (date != null) DateFormat.MMMd(locale).format(date),
+                                if (date != null)
+                                  DateFormat.MMMd(locale).format(date),
                                 if (servings > 0) '$servings servings',
                               ].join(' · '),
                               style: AppTypography.caption1.copyWith(
@@ -469,13 +502,17 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     ...monthlyShopping.map((item) {
-                      final store = item['storeName']?.toString() ?? 'Grocery Run';
-                      final cost = (item['costTotal'] as num?)?.toDouble() ?? 0.0;
+                      final store =
+                          item['storeName']?.toString() ?? 'Grocery Run';
+                      final cost =
+                          (item['costTotal'] as num?)?.toDouble() ?? 0.0;
                       final itemCount = (item['items'] as List?)?.length ?? 0;
                       final rawDate = item['completedAt'];
                       final date = rawDate is DateTime
                           ? rawDate
-                          : (rawDate is String ? DateTime.tryParse(rawDate) : null);
+                          : (rawDate is String
+                                ? DateTime.tryParse(rawDate)
+                                : null);
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -486,19 +523,23 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                             leading: Container(
                               padding: const EdgeInsets.all(AppSpacing.sm),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.15),
+                                color: AppColors.success.withValues(
+                                  alpha: 0.15,
+                                ),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                CupertinoIcons.cart_fill,
+                              child: const AppIcon(
+                                AppIcons.shopping,
+                                selected: true,
                                 color: AppColors.success,
-                                size: 20,
+                                size: AppIconSize.control,
                               ),
                             ),
                             title: Text(store, style: AppTypography.headline),
                             subtitle: Text(
                               [
-                                if (date != null) DateFormat.MMMd(locale).format(date),
+                                if (date != null)
+                                  DateFormat.MMMd(locale).format(date),
                                 if (itemCount > 0) '$itemCount items',
                               ].join(' · '),
                               style: AppTypography.caption1.copyWith(
@@ -534,7 +575,7 @@ class _StatCard extends StatelessWidget {
     required this.value,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final Color iconColor;
   final String label;
   final String value;
@@ -555,7 +596,12 @@ class _StatCard extends StatelessWidget {
               color: iconColor.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 20, color: iconColor),
+            child: AppIcon(
+              icon,
+              selected: true,
+              size: AppIconSize.control,
+              color: iconColor,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -571,9 +617,7 @@ class _StatCard extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.headline.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -614,9 +658,9 @@ class _StatsDropdownPill<T> extends StatelessWidget {
         isDense: true,
         icon: Padding(
           padding: const EdgeInsets.only(left: 4),
-          child: Icon(
-            CupertinoIcons.chevron_down,
-            size: 11,
+          child: AppIcon(
+            AppIcons.chevronDown,
+            size: AppIconSize.inline,
             color: theme.colorScheme.primary,
           ),
         ),

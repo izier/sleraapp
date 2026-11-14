@@ -19,22 +19,30 @@ class IngredientLookupResult {
     final names = data['names'];
     String? name;
     if (names is Map) {
-      name = (names['en'] ?? names['id'] ?? (names.values.isNotEmpty ? names.values.first : null))
-          ?.toString()
-          .trim();
+      name =
+          (names['en'] ??
+                  names['id'] ??
+                  (names.values.isNotEmpty ? names.values.first : null))
+              ?.toString()
+              .trim();
     } else {
       final rawName = data['primaryDisplayName'] ?? data['name'];
       if (rawName is String) {
         name = rawName.trim();
       } else if (rawName is Map) {
-        name = (rawName['en'] ?? rawName['id'] ?? (rawName.values.isNotEmpty ? rawName.values.first : null))
-            ?.toString()
-            .trim();
+        name =
+            (rawName['en'] ??
+                    rawName['id'] ??
+                    (rawName.values.isNotEmpty ? rawName.values.first : null))
+                ?.toString()
+                .trim();
       } else if (rawName != null) {
         name = rawName.toString().trim();
       }
     }
-    final rawCategory = (data['department'] ?? data['category'])?.toString().trim();
+    final rawCategory = (data['department'] ?? data['category'])
+        ?.toString()
+        .trim();
     final category = rawCategory != null && rawCategory.isNotEmpty
         ? IngredientAnalyzer.toDepartment(
             rawCategory,

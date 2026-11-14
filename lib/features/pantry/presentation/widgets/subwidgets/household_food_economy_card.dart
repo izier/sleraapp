@@ -1,15 +1,12 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../app/router/route_names.dart';
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_shadows.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../providers/pantry_economy_provider.dart';
@@ -25,19 +22,13 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
         UserPersonalization.empty();
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final formatter = personalization.currencyFormat;
 
-    return Container(
+    return SleraCard.outlined(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-        boxShadow: AppShadows.card,
-      ),
       padding: const EdgeInsets.all(AppSpacing.md),
+      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -50,42 +41,29 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
-                      color: AppColors.info.withValues(alpha: 0.12),
+                      color: ext.infoBg,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: const Icon(
-                      CupertinoIcons.money_dollar_circle_fill,
-                      size: 16,
-                      color: AppColors.info,
+                    child: AppIcon(
+                      AppIcons.tag,
+                      selected: true,
+                      size: AppIconSize.inline,
+                      color: ext.infoText,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     t.pantryEconomyTitle,
                     style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: theme.colorScheme.onSurface,
+                      color: ext.textPrimary,
                     ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.6,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  t.pantryAssetItemsCount(economy.totalItemCount),
-                  style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              SleraBadge(
+                label: t.pantryAssetItemsCount(economy.totalItemCount),
+                tone: SleraBadgeTone.neutral,
+                compact: true,
               ),
             ],
           ),
@@ -112,10 +90,11 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            CupertinoIcons.archivebox_fill,
-                            size: 13,
-                            color: theme.colorScheme.onSurfaceVariant,
+                          AppIcon(
+                            AppIcons.kitchen,
+                            selected: true,
+                            size: AppIconSize.inline - 3,
+                            color: ext.textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -150,10 +129,10 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
-                    color: AppColors.successSurface.withValues(alpha: 0.5),
+                    color: ext.successBg,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: Border.all(
-                      color: AppColors.success.withValues(alpha: 0.3),
+                      color: ext.successText.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Column(
@@ -161,29 +140,28 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(
-                            CupertinoIcons.leaf_arrow_circlepath,
-                            size: 13,
-                            color: AppColors.success,
+                          AppIcon(
+                            AppIcons.tasteRescue,
+                            size: AppIconSize.inline - 3,
+                            color: ext.successText,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xxs * 2),
                           Expanded(
                             child: Text(
                               t.foodWasteRescuedValue,
-                              style: AppTypography.caption2.copyWith(
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w600,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: ext.successText,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs * 2),
                       Text(
                         formatter.format(economy.rescuedValue),
                         style: AppTypography.headline.copyWith(
-                          color: AppColors.success,
+                          color: ext.successText,
                           fontWeight: FontWeight.bold,
                         ),
                         maxLines: 1,
@@ -193,7 +171,7 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                         Text(
                           t.rescuedMealsCount(economy.rescuedServingsCount),
                           style: AppTypography.caption2.copyWith(
-                            color: AppColors.success.withValues(alpha: 0.9),
+                            color: ext.successText.withValues(alpha: 0.9),
                             fontSize: 10,
                           ),
                           maxLines: 1,
@@ -216,9 +194,10 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Icon(
-                    CupertinoIcons.bolt_horizontal_circle_fill,
-                    size: 14,
+                  const AppIcon(
+                    AppIcons.cook,
+                    selected: true,
+                    size: AppIconSize.inline - 2,
                     color: AppColors.secondary,
                   ),
                   const SizedBox(width: 4),
@@ -328,7 +307,7 @@ class _StapleStatusChip extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 12)),
+              Text(emoji, style: AppTypography.caption1),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(

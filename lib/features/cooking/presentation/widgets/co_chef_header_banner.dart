@@ -1,11 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../domain/entities/group_cook_session.dart';
 
@@ -47,8 +44,9 @@ class CoChefHeaderBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            CupertinoIcons.person_2_fill,
+          const AppIcon(
+            AppIcons.people,
+            selected: true,
             color: AppColors.secondary,
             size: 18,
           ),
@@ -66,7 +64,7 @@ class CoChefHeaderBanner extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final chef = coChefs[index];
                       return Padding(
-                        padding: const EdgeInsets.only(right: 4),
+                        padding: const EdgeInsets.only(right: AppSpacing.xs),
                         child: Tooltip(
                           message: '${chef.displayName} (Step ${chef.assignedStepIndex + 1})',
                           child: UserAvatar(
@@ -93,25 +91,14 @@ class CoChefHeaderBanner extends StatelessWidget {
               ],
             ),
           ),
-          if (onAssignStep != null)
-            CupertinoButton(
-              padding: EdgeInsets.zero,
+          if (onAssignStep != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            SleraButton.filled(
+              size: SleraButtonSize.small,
+              label: t.assignStep,
               onPressed: onAssignStep,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  t.assignStep,
-                  style: AppTypography.caption2.copyWith(
-                    color: AppColors.textOnPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
             ),
+          ],
         ],
       ),
     );

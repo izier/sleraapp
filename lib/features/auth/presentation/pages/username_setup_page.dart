@@ -1,9 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -57,15 +58,13 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
         elevation: 0,
         scrolledUnderElevation: 0,
         actions: [
-          IconButton(
+          SleraIconButton.ghost(
             tooltip: t.logout,
             onPressed: _isSaving
                 ? null
                 : () => ref.read(authStateProvider.notifier).logout(),
-            icon: Icon(
-              CupertinoIcons.square_arrow_right,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.64),
-            ),
+            appIcon: AppIcons.logout,
+            iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.64),
           ),
         ],
       ),
@@ -265,7 +264,14 @@ class _UsernameInput extends StatelessWidget {
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
       labelText: t.username,
       errorText: errorText,
-      prefixIcon: CupertinoIcons.at,
+      prefixWidget: Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.xs),
+        child: AppIcon(
+          AppIcons.at,
+          size: AppIconSize.control,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }

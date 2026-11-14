@@ -128,10 +128,7 @@ class AdaptiveDialog extends StatelessWidget {
     if (isIOS) {
       return CupertinoAlertDialog(
         title: Text(title),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: body,
-        ),
+        content: Padding(padding: const EdgeInsets.only(top: 6), child: body),
         actions: actions,
       );
     }
@@ -188,10 +185,7 @@ class AdaptiveDialog extends StatelessWidget {
 /// wrapping into Material's right-aligned vertical `OverflowBar`, and stacks
 /// 3+ actions evenly across full width.
 class SleraDialogActionBar extends StatelessWidget {
-  const SleraDialogActionBar({
-    super.key,
-    required this.actions,
-  });
+  const SleraDialogActionBar({super.key, required this.actions});
 
   final List<AdaptiveDialogAction> actions;
 
@@ -312,7 +306,7 @@ class _MaterialDialogActionButton extends StatelessWidget {
               : SleraButtonVariant.outlined);
     final labelText = action.child is Text
         ? ((action.child as Text).data ??
-            (action.child as Text).textSpan?.toPlainText())
+              (action.child as Text).textSpan?.toPlainText())
         : null;
 
     return SleraButton(
@@ -322,10 +316,7 @@ class _MaterialDialogActionButton extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       semanticLabel: labelText,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: action.child,
-      ),
+      child: FittedBox(fit: BoxFit.scaleDown, child: action.child),
     );
   }
 }

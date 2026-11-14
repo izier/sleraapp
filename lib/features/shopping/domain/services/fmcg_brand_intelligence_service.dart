@@ -66,28 +66,29 @@ class UserBrandPurchaseTelemetry {
   final DateTime? timestamp;
 
   Map<String, dynamic> toMap() => {
-        'brandName': brandName,
-        'category': category,
-        'price': price,
-        if (userId != null) 'userId': userId,
-        if (storeName != null) 'storeName': storeName,
-        'timestamp': timestamp != null
-            ? Timestamp.fromDate(timestamp!)
-            : FieldValue.serverTimestamp(),
-      };
+    'brandName': brandName,
+    'category': category,
+    'price': price,
+    if (userId != null) 'userId': userId,
+    if (storeName != null) 'storeName': storeName,
+    'timestamp': timestamp != null
+        ? Timestamp.fromDate(timestamp!)
+        : FieldValue.serverTimestamp(),
+  };
 }
 
 /// Service providing brand penetration, market share telemetry, and consumer price elasticity
 /// insights for FMCG brands and modern trade retailers.
 class FmcgBrandIntelligenceService {
   const FmcgBrandIntelligenceService({FirebaseFirestore? firestore})
-      : _firestore = firestore;
+    : _firestore = firestore;
 
   final FirebaseFirestore? _firestore;
 
   /// Dynamic cached brand dictionary synced from Firestore system_taxonomies/fmcg_brands.
-  static Map<String, List<String>> _cachedBrandDictionary =
-      Map.from(baselineBrandDictionary);
+  static Map<String, List<String>> _cachedBrandDictionary = Map.from(
+    baselineBrandDictionary,
+  );
 
   /// Test and cold-start fallback baseline
   static const Map<String, List<String>> baselineBrandDictionary = {
@@ -166,7 +167,10 @@ class FmcgBrandIntelligenceService {
           final brand = data['brand']?.toString();
           final ingredientId = data['ingredientId']?.toString() ?? 'packaged';
           if (brand != null && brand.trim().isNotEmpty) {
-            final list = _cachedBrandDictionary.putIfAbsent(ingredientId, () => []);
+            final list = _cachedBrandDictionary.putIfAbsent(
+              ingredientId,
+              () => [],
+            );
             if (!list.contains(brand.trim())) {
               list.add(brand.trim());
             }
@@ -240,11 +244,8 @@ class FmcgBrandIntelligenceService {
     for (final p in rawPurchases) {
       final name = p['name']?.toString() ?? '';
       final price = (p['price'] as num?)?.toDouble() ?? 0.0;
-      final brand = detectBrand(
-            name,
-            category,
-            customDictionary: customDictionary,
-          ) ??
+      final brand =
+          detectBrand(name, category, customDictionary: customDictionary) ??
           'Lainnya / Curah';
 
       occurrences[brand] = (occurrences[brand] ?? 0) + 1;

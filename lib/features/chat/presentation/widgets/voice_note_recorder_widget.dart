@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/voice_recording_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import 'ephemeral_media_picker_sheet.dart';
 
 class VoiceNoteRecorderWidget extends StatefulWidget {
@@ -393,22 +395,24 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         ),
         child: Row(
           children: [
-            const Icon(
-              CupertinoIcons.exclamationmark_circle,
+            const AppIcon(
+              AppIcons.error,
               color: AppColors.error,
-              size: 20,
+              size: AppIconSize.control,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 _errorMessage!,
-                style: TextStyle(
+                style: AppTypography.footnote.copyWith(
                   color: isDark ? AppColors.primaryLight : AppColors.error,
-                  fontSize: 13,
                 ),
               ),
             ),
-            TextButton(
+            SleraButton.ghost(
+              size: SleraButtonSize.small,
+              foregroundColor: theme.colorScheme.primary,
+              label: _isPermanentlyDenied ? t.openSettings : t.grantPermission,
               onPressed: () async {
                 if (_isPermanentlyDenied && !kIsWeb) {
                   await openAppSettings();
@@ -420,17 +424,10 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                   _initAndStartRecording();
                 }
               },
-              child: Text(
-                _isPermanentlyDenied ? t.openSettings : t.grantPermission,
-                style: TextStyle(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
             ),
-            IconButton(
-              icon: const Icon(CupertinoIcons.clear, size: 18),
+            SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
+              appIcon: AppIcons.close,
               onPressed: widget.onCancel,
             ),
           ],
@@ -441,16 +438,16 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     if (_isInitializing) {
       return Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         decoration: BoxDecoration(
           color: AppColors.transparent,
           borderRadius: BorderRadius.circular(26),
         ),
         child: Row(
           children: [
-            const CupertinoActivityIndicator(radius: 10),
-            const SizedBox(width: 12),
-            Text(t.startingRecording, style: const TextStyle(fontSize: 13)),
+            const AppleSmallLoadingIndicator(),
+            const SizedBox(width: AppSpacing.md),
+            Text(t.startingRecording, style: AppTypography.footnote),
           ],
         ),
       );
@@ -472,18 +469,15 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
 
       return Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         child: Row(
           children: [
             // Play / Pause Button
-            IconButton(
-              icon: Icon(
-                _isPlaying
-                    ? CupertinoIcons.pause_circle_fill
-                    : CupertinoIcons.play_circle_fill,
-                color: theme.colorScheme.primary,
-                size: 28,
-              ),
+            SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
+              appIcon: _isPlaying ? AppIcons.pause : AppIcons.play,
+              selected: true,
+              iconColor: theme.colorScheme.primary,
               onPressed: _togglePlayPause,
             ),
 
@@ -532,12 +526,11 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
             const SizedBox(width: 6),
 
             // Continue Recording Button
-            IconButton(
-              icon: Icon(
-                CupertinoIcons.mic_fill,
-                color: theme.colorScheme.primary,
-                size: 20,
-              ),
+            SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
+              appIcon: AppIcons.mic,
+              selected: true,
+              iconColor: theme.colorScheme.primary,
               tooltip: t.continueRecordingTooltip,
               onPressed: _handleContinueRecording,
             ),
@@ -546,23 +539,25 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
             GestureDetector(
               onTap: _toggleSpeed,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: isDark
                       ? AppColors.dividerDark
                       : AppColors.dividerLight,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
                   '${_speed}x',
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: AppTypography.caption2.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
 
             // Ephemeral Toggle Button
             EphemeralMediaButton(
@@ -583,34 +578,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               },
             ),
 
-            // Discard Recording
-            IconButton(
-              icon: const Icon(
-                CupertinoIcons.trash,
-                color: AppColors.error,
-                size: 20,
-              ),
-              tooltip: t.discardRecording,
-              onPressed: _handleCancel,
-            ),
-
-            // Send Recording
-            IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  CupertinoIcons.arrow_up,
-                  color: AppColors.textOnPrimary,
-                  size: 16,
-                ),
-              ),
-              tooltip: t.sendVoiceNote,
-              onPressed: _handleSend,
-            ),
+            ..._buildDiscardAndSendButtons(theme, t),
           ],
         ),
       );
@@ -675,46 +643,41 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
           ),
 
           // Pause & Preview button
-          IconButton(
-            icon: const Icon(
-              CupertinoIcons.pause_fill,
-              color: AppColors.primary,
-              size: 20,
-            ),
+          SleraIconButton.ghost(
+            size: SleraIconButtonSize.small,
+            appIcon: AppIcons.pause,
+            selected: true,
+            iconColor: AppColors.primary,
             tooltip: t.pauseAndPreviewTooltip,
             onPressed: _handlePauseAndPreview,
           ),
 
-          // Delete / Cancel Button
-          IconButton(
-            icon: const Icon(
-              CupertinoIcons.trash,
-              color: AppColors.error,
-              size: 20,
-            ),
-            tooltip: t.discardRecording,
-            onPressed: _handleCancel,
-          ),
-
-          // Direct Send Recording Button
-          IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                CupertinoIcons.arrow_up,
-                color: AppColors.textOnPrimary,
-                size: 16,
-              ),
-            ),
-            tooltip: t.sendVoiceNote,
-            onPressed: _handleSend,
-          ),
+          ..._buildDiscardAndSendButtons(theme, t),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildDiscardAndSendButtons(
+    ThemeData theme,
+    AppLocalizations t,
+  ) {
+    return [
+      SleraIconButton.ghost(
+        size: SleraIconButtonSize.small,
+        appIcon: AppIcons.delete,
+        iconColor: AppColors.error,
+        tooltip: t.discardRecording,
+        onPressed: _handleCancel,
+      ),
+      SleraIconButton.filled(
+        size: SleraIconButtonSize.small,
+        appIcon: AppIcons.arrowUp,
+        color: theme.colorScheme.primary,
+        iconColor: AppColors.textOnPrimary,
+        tooltip: t.sendVoiceNote,
+        onPressed: _handleSend,
+      ),
+    ];
   }
 }

@@ -1,8 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/kitchen_quantity_stepper.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
@@ -195,7 +196,9 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextButton(
+                  child: SleraButton.ghost(
+                    label: t.cookingDeductionSkip,
+                    width: double.infinity,
                     onPressed: () => Navigator.pop(
                       context,
                       const DeductionReviewResult(
@@ -203,12 +206,13 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
                         depletionStates: {},
                       ),
                     ),
-                    child: Text(t.cookingDeductionSkip),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: FilledButton(
+                  child: SleraButton.filled(
+                    label: t.confirm,
+                    width: double.infinity,
                     onPressed: () {
                       final resultAdjustments = <String, double>{};
                       final resultDepletion = <String, DepletionState>{};
@@ -225,7 +229,6 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
                         ),
                       );
                     },
-                    child: Text(t.confirm),
                   ),
                 ),
               ],
@@ -254,15 +257,12 @@ class _AmountAdjuster extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: IconButton(
-            icon: const Icon(CupertinoIcons.minus_circle, size: 20),
-            onPressed: value > 0
-                ? () => onChanged(KitchenQuantityStepper.decrement(value, unit))
-                : null,
-            padding: EdgeInsets.zero,
-          ),
+        SleraIconButton.ghost(
+          size: SleraIconButtonSize.small,
+          appIcon: AppIcons.removeCircle,
+          onPressed: value > 0
+              ? () => onChanged(KitchenQuantityStepper.decrement(value, unit))
+              : null,
         ),
         Container(
           padding: const EdgeInsets.symmetric(
@@ -280,14 +280,11 @@ class _AmountAdjuster extends StatelessWidget {
             ),
           ),
         ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: IconButton(
-            icon: const Icon(CupertinoIcons.plus_circle, size: 20),
-            onPressed: () =>
-                onChanged(KitchenQuantityStepper.increment(value, unit)),
-            padding: EdgeInsets.zero,
-          ),
+        SleraIconButton.ghost(
+          size: SleraIconButtonSize.small,
+          appIcon: AppIcons.addCircle,
+          onPressed: () =>
+              onChanged(KitchenQuantityStepper.increment(value, unit)),
         ),
       ],
     );

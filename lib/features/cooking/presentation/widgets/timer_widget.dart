@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../providers/cooking_provider.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class CookingTimer extends ConsumerStatefulWidget {
@@ -93,10 +94,13 @@ class _IndividualTimer extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer,
-              color: isTriggered ? theme.colorScheme.onError : theme.colorScheme.primary,
-              size: 20,
+            AppIcon(
+              isTriggered ? AppIcons.bell : AppIcons.timer,
+              selected: isTriggered,
+              color: isTriggered
+                  ? theme.colorScheme.onError
+                  : theme.colorScheme.primary,
+              size: AppIconSize.control,
             ),
             const SizedBox(width: AppSpacing.md),
             GestureDetector(
@@ -106,42 +110,43 @@ class _IndividualTimer extends ConsumerWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.bold,
-                  color: isTriggered ? theme.colorScheme.onError : theme.colorScheme.primary,
+                  color: isTriggered
+                      ? theme.colorScheme.onError
+                      : theme.colorScheme.primary,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             if (isTriggered)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.colorScheme.onError,
-                  foregroundColor: theme.colorScheme.error,
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                icon: Icon(
+                  Icons.notifications_off_rounded,
+                  size: 16,
+                  color: theme.colorScheme.error,
                 ),
+                label: t.dismissAlarm,
+                backgroundColor: theme.colorScheme.onError,
+                foregroundColor: theme.colorScheme.error,
                 onPressed: () =>
                     ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
-                icon: const Icon(CupertinoIcons.bell_slash, size: 16),
-                label: Text(t.dismissAlarm),
               )
             else ...[
-              IconButton.filledTonal(
-                visualDensity: VisualDensity.compact,
+              SleraIconButton.tonal(
+                size: SleraIconButtonSize.small,
+                appIcon: timer.isRunning ? AppIcons.pause : AppIcons.play,
+                selected: true,
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .toggleTimer(recipeId, timer.id),
-                icon: Icon(
-                  timer.isRunning
-                      ? CupertinoIcons.pause_fill
-                      : CupertinoIcons.play_fill,
-                  size: 18,
-                ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
+                appIcon: AppIcons.refresh,
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .resetTimer(recipeId, timer.id),
-                icon: const Icon(CupertinoIcons.refresh, size: 18),
               ),
             ],
           ],

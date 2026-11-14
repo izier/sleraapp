@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:slera/app/theme/tokens/app_spacing.dart';
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/nutrition/domain/entities/sku_match_result.dart';
 import 'package:slera/features/nutrition/domain/services/sku_intelligence_service.dart';
@@ -16,6 +14,7 @@ import 'package:slera/features/shopping/presentation/providers/shopping_list_pro
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/utils/string_utils.dart';
 import 'package:slera/shared/widgets/feedback/slera_toast.dart';
+import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 
 class ProductMappingSheet extends ConsumerStatefulWidget {
@@ -111,7 +110,11 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
             const SizedBox(height: AppSpacing.md),
             SearchBar(
               controller: _searchController,
-              leading: const Icon(CupertinoIcons.search, size: 18),
+              leading: AppIcon(
+                AppIcons.search,
+                size: AppIconSize.control - 2,
+                color: AppThemeExtension.of(context).textSecondary,
+              ),
               hintText: t.searchTitle,
               onChanged: _onSearchChanged,
             ),
@@ -137,32 +140,16 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                     final ingredient = ingredients[idx];
                     final category = ingredient.category;
 
-                    return ListTile(
+                    return SleraListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        padding: const EdgeInsets.all(AppSpacing.xs),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer.withValues(
-                            alpha: 0.2,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          category == 'Protein'
-                              ? CupertinoIcons.sparkles
-                              : CupertinoIcons.tag,
-                          color: theme.colorScheme.primary,
-                          size: 18,
-                        ),
-                      ),
-                      title: Text(
-                        ingredient.displayName,
-                        style: AppTypography.labelMedium,
-                      ),
-                      subtitle: Text(category, style: AppTypography.caption1),
-                      onTap: _isSubmitting
-                          ? null
-                          : () => _mapItem(ingredient.id),
+                      leadingIcon: category == 'Protein'
+                          ? AppIcons.aiSparkles
+                          : AppIcons.tag,
+                      leadingTone: theme.colorScheme.primary,
+                      title: ingredient.displayName,
+                      subtitle: category,
+                      enabled: !_isSubmitting,
+                      onTap: () => _mapItem(ingredient.id),
                     );
                   },
                 ),

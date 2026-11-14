@@ -297,6 +297,58 @@ describe('H4 Firestore public variation rules', function () {
     await assertFails(getDoc(doc(authed('bob'), 'recipes/private_recipe')));
   });
 
+  it('allows legacy manual recipes without visibility while keeping legacy imported ones owner-only', async () => {
+    const legacyManual = variationRecipe({
+      id: 'legacy_manual',
+      sourceType: 'manual',
+      authorId: 'alice',
+      parentRecipeId: null,
+    });
+    delete legacyManual.visibility;
+
+    const legacyImported = variationRecipe({
+      id: 'legacy_imported',
+      sourceType: 'imported',
+      authorId: 'alice',
+      parentRecipeId: null,
+    });
+    delete legacyImported.visibility;
+
+    await seed('recipes/legacy_manual', legacyManual);
+    await seed('recipes/legacy_imported', legacyImported);
+
+    await assertSucceeds(getDoc(doc(authed('bob'), 'recipes/legacy_manual')));
+    await assertFails(getDoc(doc(authed('bob'), 'recipes/legacy_imported')));
+    await assertSucceeds(getDoc(doc(authed('alice'), 'recipes/legacy_imported')));
+  });
+
+  it('allows legacy manual recipes with explicit null visibility/sourceType while blocking null-visibility imported ones', async () => {
+    await seed(
+      'recipes/null_manual',
+      variationRecipe({
+        id: 'null_manual',
+        sourceType: null,
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: null,
+      }),
+    );
+    await seed(
+      'recipes/null_imported',
+      variationRecipe({
+        id: 'null_imported',
+        sourceType: 'imported',
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: null,
+      }),
+    );
+
+    await assertSucceeds(getDoc(doc(authed('bob'), 'recipes/null_manual')));
+    await assertFails(getDoc(doc(authed('bob'), 'recipes/null_imported')));
+    await assertSucceeds(getDoc(doc(authed('alice'), 'recipes/null_imported')));
+  });
+
   it('allows signed-in users to list their own private recipes but blocks broad private-prone lists', async () => {
     await seed(
       'recipes/alice_public',

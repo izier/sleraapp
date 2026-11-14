@@ -7,16 +7,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
-import '../../../../shared/widgets/navigation/slera_back_button.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -147,16 +151,20 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                         ),
                       ),
                       VideoFeedFilter.cookableNow: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs + AppSpacing.xxs,
+                          vertical: AppSpacing.xxs * 2,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              CupertinoIcons.flame_fill,
+                            const AppIcon(
+                              AppIcons.cook,
+                              selected: true,
                               color: AppColors.warning,
-                              size: 13,
+                              size: AppIconSize.inline - 3,
                             ),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: AppSpacing.xxs),
                             Text(
                               t.feedCookable,
                               style: AppTypography.caption1Emphasized.copyWith(
@@ -176,12 +184,10 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                 ),
               FeatureGate(
                 feature: AppFeature.bitesUpload,
-                child: IconButton(
-                  icon: const Icon(
-                    CupertinoIcons.plus_circle,
-                    color: AppColors.textOnDark,
-                    size: 28,
-                  ),
+                child: SleraIconButton.ghost(
+                  appIcon: AppIcons.addCircle,
+                  color: AppColors.textOnDark,
+                  size: SleraIconButtonSize.large,
                   onPressed: () => _showUploadSheet(context),
                 ),
               ),
@@ -223,10 +229,10 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          CupertinoIcons.flame,
+                        const AppIcon(
+                          AppIcons.cook,
                           color: AppColors.secondary,
-                          size: 56,
+                          size: AppIconSize.hero + AppSpacing.md,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
@@ -252,18 +258,11 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                         if (!hasCreatorFilter &&
                             currentFilter == VideoFeedFilter.cookableNow) ...[
                           const SizedBox(height: AppSpacing.md),
-                          CupertinoButton(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(20),
+                          SleraButton.filled(
+                            label: t.goToPantry,
                             onPressed: () {
                               context.push(RouteNames.pantry);
                             },
-                            child: Text(
-                              t.goToPantry,
-                              style: AppTypography.bodyEmphasized.copyWith(
-                                color: AppColors.textOnPrimary,
-                              ),
-                            ),
                           ),
                         ],
                       ],
@@ -529,10 +528,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
             )
           else if (_hasError)
             const Center(
-              child: Icon(
-                CupertinoIcons.exclamationmark_triangle_fill,
+              child: AppIcon(
+                AppIcons.warning,
+                selected: true,
                 color: AppColors.textSecondaryDark,
-                size: 48,
+                size: AppIconSize.hero + AppSpacing.xs,
               ),
             )
           else
@@ -542,10 +542,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
           // Play/pause feedback icon overlay
           if (!_isPlaying && _isInitialized)
             const Center(
-              child: Icon(
-                CupertinoIcons.play_fill,
+              child: AppIcon(
+                AppIcons.play,
+                selected: true,
                 color: AppColors.textSecondaryDark,
-                size: 64,
+                size: AppIconSize.hero + AppSpacing.lg,
               ),
             ),
           // Sidebar metrics
@@ -566,8 +567,9 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                         )
                       : null,
                   child: widget.post.creatorAvatar.trim().isEmpty
-                      ? const Icon(
-                          CupertinoIcons.person_fill,
+                      ? const AppIcon(
+                          AppIcons.profile,
+                          selected: true,
                           color: AppColors.textOnDark,
                         )
                       : null,
@@ -577,12 +579,13 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   onTap: _toggleLike,
                   child: Column(
                     children: [
-                      Icon(
-                        isLiked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                      AppIcon(
+                        AppIcons.heart,
+                        selected: isLiked,
                         color: isLiked ? AppColors.primary : AppColors.textOnDark,
-                        size: 28,
+                        size: AppIconSize.feature,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs * 2),
                       Text(
                         '$_likesCount',
                         style: AppTypography.caption1Emphasized.copyWith(
@@ -597,12 +600,13 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   onTap: _toggleSave,
                   child: Column(
                     children: [
-                      Icon(
-                        isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+                      AppIcon(
+                        AppIcons.bookmark,
+                        selected: isSaved,
                         color: isSaved ? AppColors.primary : AppColors.textOnDark,
-                        size: 26,
+                        size: AppIconSize.nav + AppSpacing.xxs,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs * 2),
                       Text(
                         isSaved ? t.savedAction : t.saveAction,
                         style: AppTypography.caption1Emphasized.copyWith(
@@ -649,12 +653,12 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                       },
                       child: Column(
                         children: [
-                          Icon(
-                            CupertinoIcons.arrow_2_squarepath,
+                          AppIcon(
+                            AppIcons.repost,
                             color: isReposted ? AppColors.primary : AppColors.textOnDark,
-                            size: 26,
+                            size: AppIconSize.nav + AppSpacing.xxs,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xxs * 2),
                           Text(
                             isReposted ? t.reposted : t.repost,
                             style: AppTypography.caption1Emphasized.copyWith(
@@ -678,12 +682,13 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   },
                   child: Column(
                     children: [
-                      const Icon(
-                        CupertinoIcons.chat_bubble_fill,
+                      const AppIcon(
+                        AppIcons.chat,
+                        selected: true,
                         color: AppColors.textOnDark,
-                        size: 26,
+                        size: AppIconSize.nav + AppSpacing.xxs,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs * 2),
                       Text(
                         '${widget.post.commentsCount}',
                         style: AppTypography.caption1Emphasized.copyWith(
@@ -704,16 +709,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                         builder: (menuContext) => Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ListTile(
+                            SleraListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                CupertinoIcons.folder_badge_plus,
-                                color: AppColors.secondary,
-                              ),
-                              title: Text(
-                                t.saveToCollectionEllipsis,
-                                style: AppTypography.labelMedium,
-                              ),
+                              leadingIcon: AppIcons.addToCart,
+                              leadingTone: AppColors.secondary,
+                              title: t.saveToCollectionEllipsis,
                               onTap: () {
                                 Navigator.pop(menuContext);
                                 SaveToListSheet.show(
@@ -726,16 +726,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                                 );
                               },
                             ),
-                            ListTile(
+                            SleraListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                CupertinoIcons.paperplane_fill,
-                                color: AppColors.info,
-                              ),
-                              title: Text(
-                                t.sendToSleraChat,
-                                style: AppTypography.labelMedium,
-                              ),
+                              leadingIcon: AppIcons.send,
+                              leadingTone: AppColors.info,
+                              title: t.sendToSleraChat,
                               onTap: () {
                                 Navigator.pop(menuContext);
                                 ShareToChatSheet.show(
@@ -750,16 +745,12 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                                 );
                               },
                             ),
-                            ListTile(
+                            SleraListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                CupertinoIcons.flag_fill,
-                                color: AppColors.error,
-                              ),
-                              title: Text(
-                                t.reportBite,
-                                style: AppTypography.labelMedium,
-                              ),
+                              leadingIcon: AppIcons.flag,
+                              leadingTone: AppColors.error,
+                              title: t.reportBite,
+                              destructive: true,
                               onTap: () {
                                 Navigator.pop(menuContext);
                                 ReportSheet.show(
@@ -769,16 +760,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                                 );
                               },
                             ),
-                            ListTile(
+                            SleraListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                CupertinoIcons.share,
-                                color: AppColors.success,
-                              ),
-                              title: Text(
-                                t.shareViaOtherApps,
-                                style: AppTypography.labelMedium,
-                              ),
+                              leadingIcon: AppIcons.share,
+                              leadingTone: AppColors.success,
+                              title: t.shareViaOtherApps,
                               onTap: () {
                                 Navigator.pop(menuContext);
                                 ShareCardService.shareBite(
@@ -793,10 +779,10 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                       ),
                     );
                   },
-                  child: const Icon(
-                    CupertinoIcons.share,
+                  child: const AppIcon(
+                    AppIcons.share,
                     color: AppColors.textOnDark,
-                    size: 26,
+                    size: AppIconSize.nav + AppSpacing.xxs,
                   ),
                 ),
 
@@ -918,7 +904,6 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
       recipe,
       pantry,
     );
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
     return Container(
@@ -946,10 +931,10 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                   : null,
             ),
             child: recipe.mainImageUrl == null
-                ? const Icon(
-                    CupertinoIcons.doc_text,
+                ? const AppIcon(
+                    AppIcons.docText,
                     color: AppColors.textSecondaryDark,
-                    size: 20,
+                    size: AppIconSize.control,
                   )
                 : null,
           ),
@@ -991,34 +976,20 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (missingCount > 0)
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  color: theme.colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(20),
+                SleraButton.tonal(
+                  size: SleraButtonSize.small,
+                  label: t.addShoppingAction,
                   onPressed: () {
                     context.push(RouteNames.recipeDetailPath(recipe.id));
                   },
-                  child: Text(
-                    t.addShoppingAction,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
-                  ),
                 ),
-              if (missingCount > 0) const SizedBox(width: 4),
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(20),
+              if (missingCount > 0) const SizedBox(width: AppSpacing.xxs * 2),
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                label: t.cookAction,
                 onPressed: () {
                   context.push(RouteNames.recipeDetailPath(recipe.id));
                 },
-                child: Text(
-                  t.cookAction,
-                  style: AppTypography.caption1Emphasized.copyWith(
-                    color: theme.colorScheme.onPrimary,
-                  ),
-                ),
               ),
             ],
           ),

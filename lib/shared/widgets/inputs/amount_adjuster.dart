@@ -1,8 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../app/theme/tokens/app_spacing.dart';
+
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../buttons/slera_icon_button.dart';
 
 class AmountAdjuster extends StatelessWidget {
   const AmountAdjuster({
@@ -20,43 +23,45 @@ class AmountAdjuster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
+    final btnSize = compact
+        ? SleraIconButtonSize.small
+        : SleraIconButtonSize.medium;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          icon: Icon(CupertinoIcons.minus_circle, size: compact ? 18 : 20),
+        SleraIconButton.ghost(
+          appIcon: AppIcons.removeCircle,
+          size: btnSize,
+          iconColor: ext.textSecondary,
           onPressed: value > 0
               ? () => onChanged((value - 0.25).clamp(0, 9999))
               : null,
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
         ),
         Container(
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? AppSpacing.xs : AppSpacing.sm,
-            vertical: AppSpacing.xs / 2,
+            horizontal: compact ? AppSpacing.sm : AppSpacing.base,
+            vertical: AppSpacing.xs,
           ),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppRadius.xs),
+            color: ext.surfaceAltColor,
+            borderRadius: AppRadius.xsRadius,
           ),
           child: Text(
             '${value % 1 == 0 ? value.toInt() : value.toStringAsFixed(2)} $unit',
             style:
                 (compact
                         ? AppTypography.caption2Emphasized
-                        : AppTypography.labelMedium)
-                    .copyWith(fontWeight: FontWeight.bold),
+                        : AppTypography.subheadlineEmphasized)
+                    .copyWith(color: ext.textPrimary),
           ),
         ),
-        IconButton(
-          icon: Icon(CupertinoIcons.plus_circle, size: compact ? 18 : 20),
+        SleraIconButton.ghost(
+          appIcon: AppIcons.addCircle,
+          size: btnSize,
+          iconColor: ext.primaryText,
           onPressed: () => onChanged(value + 0.25),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
         ),
       ],
     );

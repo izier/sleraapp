@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
@@ -261,27 +262,15 @@ class PollBubble extends ConsumerWidget {
                 style: AppTypography.caption1.copyWith(color: textSecondary),
               ),
               if (isCreator && !isClosed)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: AppSpacing.xs / 2,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                SleraButton.ghost(
+                  size: SleraButtonSize.small,
+                  foregroundColor: AppColors.error,
+                  label: t.closePollAction,
                   onPressed: () {
                     ref
                         .read(chatControllerProvider)
                         .closePoll(roomId: roomId, messageId: message.id);
                   },
-                  child: Text(
-                    t.closePollAction,
-                    style: AppTypography.caption1.copyWith(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
             ],
           ),

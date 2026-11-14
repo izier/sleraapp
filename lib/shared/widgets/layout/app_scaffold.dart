@@ -49,12 +49,15 @@ class AppScaffold extends StatelessWidget {
       statusBarIconBrightness: statusBarBrightness == Brightness.dark
           ? Brightness.light
           : (statusBarBrightness == Brightness.light
-              ? Brightness.dark
-              : (isDark ? Brightness.light : Brightness.dark)),
-      statusBarBrightness: statusBarBrightness ?? (isDark ? Brightness.dark : Brightness.light),
+                ? Brightness.dark
+                : (isDark ? Brightness.light : Brightness.dark)),
+      statusBarBrightness:
+          statusBarBrightness ?? (isDark ? Brightness.dark : Brightness.light),
       systemNavigationBarColor: isDark ? AppColors.bgDark : AppColors.bgLight,
       systemNavigationBarDividerColor: AppColors.transparent,
-      systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness: isDark
+          ? Brightness.light
+          : Brightness.dark,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

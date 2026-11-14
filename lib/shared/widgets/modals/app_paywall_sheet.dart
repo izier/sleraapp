@@ -1,7 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -10,7 +12,11 @@ import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../services/billing/in_app_billing_service.dart';
 import '../../../../services/monetization/regional_pricing_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../badges/slera_badge.dart';
+import '../buttons/slera_button.dart';
 import '../feedback/slera_toast.dart';
+import '../layout/slera_card.dart';
+import '../tabs/slera_tabs.dart';
 import 'app_bottom_sheet.dart';
 
 class AppPaywallSheet extends ConsumerStatefulWidget {
@@ -47,7 +53,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final user = ref.watch(authStateProvider).value;
     final regionalPricing = ref.read(regionalPricingServiceProvider);
     final pricingConfig = regionalPricing.getPricingForContext(
@@ -72,279 +78,159 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        // PPP Regional Pricing Banner
-        if (pricingConfig.pppDiscountPercentage > 0) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-              borderRadius: AppRadius.cardRadius,
-              border: Border.all(
-                color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                width: 0.5,
+          if (pricingConfig.pppDiscountPercentage > 0) ...[
+            SleraCard.tonal(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  CupertinoIcons.globe,
-                  size: 18,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    t.regionalPriceAdjustment(pricingConfig.regionName, pricingConfig.pppDiscountPercentage),
-                    style: AppTypography.caption1Emphasized.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
+              child: Row(
+                children: [
+                  AppIcon(
+                    AppIcons.globe,
+                    size: AppIconSize.control,
+                    color: ext.primaryText,
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
-
-        // Billing Cycle Toggle (Monthly vs Annual)
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: AppRadius.pillRadius,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _isAnnual = false),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: !_isAnnual
-                          ? theme.colorScheme.surface
-                          : AppColors.transparent,
-                      borderRadius: AppRadius.pillRadius,
-                      boxShadow: !_isAnnual
-                          ? [
-                              BoxShadow(
-                                color: theme.shadowColor.withValues(alpha: 0.06),
-                                blurRadius: 4,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    alignment: Alignment.center,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
                     child: Text(
-                      t.monthlyBilling,
-                      style: AppTypography.footnoteEmphasized.copyWith(
-                        color: !_isAnnual
-                            ? theme.colorScheme.onSurface
-                            : theme.colorScheme.onSurfaceVariant,
+                      t.regionalPriceAdjustment(
+                        pricingConfig.regionName,
+                        pricingConfig.pppDiscountPercentage,
+                      ),
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: ext.primaryText,
                       ),
                     ),
                   ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _isAnnual = true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: _isAnnual
-                          ? theme.colorScheme.primary
-                          : AppColors.transparent,
-                      borderRadius: AppRadius.pillRadius,
-                      boxShadow: _isAnnual
-                          ? [
-                              BoxShadow(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                                blurRadius: 4,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          t.annualBilling,
-                          style: AppTypography.footnoteEmphasized.copyWith(
-                            color: _isAnnual
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _isAnnual
-                                ? AppColors.tierPro
-                                : theme.colorScheme.primary.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            t.savePercent('33'),
-                            style: AppTypography.caption2Emphasized.copyWith(
-                              fontSize: 9,
-                              color: _isAnnual ? AppColors.textPrimary : theme.colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: AppSpacing.lg),
-
-        // Plan Selection Cards
-        Row(
-          children: [
-            // Plus Tier Card
-            Expanded(
-              child: _PlanOptionCard(
-                title: t.sleraPlusTitle,
-                subtitle: t.sleraPlusSubtitle,
-                price: plusPrice,
-                billingPeriod: _isAnnual
-                    ? t.billedYearly(plusPlan.annualPriceFormatted)
-                    : t.billedMonthly,
-                isPopular: true,
-                isSelected: _selectedTier == SubscriptionTier.plus,
-                isCurrent: currentTier == SubscriptionTier.plus,
-                onTap: () => setState(() => _selectedTier = SubscriptionTier.plus),
-                highlights: [
-                  t.planHighlightPlusCredits,
-                  t.planHighlightPlusAccounts,
-                  t.planHighlightAdFree,
-                  t.planHighlightRecipeAdapt,
                 ],
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            // Pro Tier Card
-            Expanded(
-              child: _PlanOptionCard(
-                title: t.sleraProTitle,
-                subtitle: t.sleraProSubtitle,
-                price: proPrice,
-                billingPeriod: _isAnnual
-                    ? t.billedYearly(proPlan.annualPriceFormatted)
-                    : t.billedMonthly,
-                isPopular: false,
-                isSelected: _selectedTier == SubscriptionTier.pro,
-                isCurrent: currentTier == SubscriptionTier.pro,
-                onTap: () => setState(() => _selectedTier = SubscriptionTier.pro),
-                highlights: [
-                  t.planHighlightProCredits,
-                  t.planHighlightProAccounts,
-                  t.planHighlightAdFree,
-                  t.planHighlightPrioritySupport,
-                ],
-              ),
-            ),
+            const SizedBox(height: AppSpacing.md),
           ],
-        ),
 
-        const SizedBox(height: AppSpacing.lg),
-
-        // Feature Comparison Checklist
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-            borderRadius: AppRadius.cardRadius,
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.everythingIncludedInTier(_selectedTier == SubscriptionTier.plus ? 'Plus' : 'Pro'),
-                style: AppTypography.caption1Emphasized,
+          // Billing Cycle Toggle (Monthly vs Annual)
+          SleraTabBar<bool>(
+            selectedValue: _isAnnual,
+            onChanged: (val) => setState(() => _isAnnual = val),
+            items: [
+              SleraTabItem(value: false, label: t.monthlyBilling),
+              SleraTabItem(
+                value: true,
+                label: t.annualBilling,
+                badge: t.savePercent('33'),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _FeatureRow(text: t.paywallFeatureAiCredits),
-              _FeatureRow(text: t.paywallFeatureAdFree),
-              _FeatureRow(text: t.paywallFeatureHousehold),
-              _FeatureRow(text: t.paywallFeaturePriceRadar),
-              _FeatureRow(text: t.paywallFeatureVoicePantry),
             ],
           ),
-        ),
 
-        const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.lg),
 
-        // Primary Action CTA
-        FilledButton(
-          onPressed: _isSubscribing ? null : _handleSubscribe,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: const RoundedRectangleBorder(
-              borderRadius: AppRadius.pillRadius,
-            ),
+          // Plan Selection Cards
+          Row(
+            children: [
+              Expanded(
+                child: _PlanOptionCard(
+                  title: t.sleraPlusTitle,
+                  subtitle: t.sleraPlusSubtitle,
+                  price: plusPrice,
+                  billingPeriod: _isAnnual
+                      ? t.billedYearly(plusPlan.annualPriceFormatted)
+                      : t.billedMonthly,
+                  isPopular: true,
+                  isSelected: _selectedTier == SubscriptionTier.plus,
+                  isCurrent: currentTier == SubscriptionTier.plus,
+                  onTap: () =>
+                      setState(() => _selectedTier = SubscriptionTier.plus),
+                  highlights: [
+                    t.planHighlightPlusCredits,
+                    t.planHighlightPlusAccounts,
+                    t.planHighlightAdFree,
+                    t.planHighlightRecipeAdapt,
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _PlanOptionCard(
+                  title: t.sleraProTitle,
+                  subtitle: t.sleraProSubtitle,
+                  price: proPrice,
+                  billingPeriod: _isAnnual
+                      ? t.billedYearly(proPlan.annualPriceFormatted)
+                      : t.billedMonthly,
+                  isPopular: false,
+                  isSelected: _selectedTier == SubscriptionTier.pro,
+                  isCurrent: currentTier == SubscriptionTier.pro,
+                  onTap: () =>
+                      setState(() => _selectedTier = SubscriptionTier.pro),
+                  highlights: [
+                    t.planHighlightProCredits,
+                    t.planHighlightProAccounts,
+                    t.planHighlightAdFree,
+                    t.planHighlightPrioritySupport,
+                  ],
+                ),
+              ),
+            ],
           ),
-          child: _isSubscribing
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: theme.colorScheme.onPrimary,
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // Feature Comparison Checklist
+          SleraCard.filled(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.everythingIncludedInTier(
+                    _selectedTier == SubscriptionTier.plus ? 'Plus' : 'Pro',
                   ),
-                )
-              : Text(
-                  currentTier == _selectedTier
-                      ? 'Currently Subscribed'
-                      : 'Start 7-Day Free Trial',
-                  style: AppTypography.headline.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onPrimary,
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                 ),
-        ),
-
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          t.riskFreeCancelAnytime,
-          textAlign: TextAlign.center,
-          style: AppTypography.caption2.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        TextButton(
-          onPressed: _handleRestorePurchases,
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
-          child: Text(
-            t.restorePurchasesAction,
-            style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.primary,
+                const SizedBox(height: AppSpacing.sm),
+                _FeatureRow(text: t.paywallFeatureAiCredits),
+                _FeatureRow(text: t.paywallFeatureAdFree),
+                _FeatureRow(text: t.paywallFeatureHousehold),
+                _FeatureRow(text: t.paywallFeaturePriceRadar),
+                _FeatureRow(text: t.paywallFeatureVoicePantry),
+              ],
             ),
           ),
-        ),
-      ],
-    ),
-  );
-}
+
+          const SizedBox(height: AppSpacing.xl),
+
+          // Primary Action CTA
+          SleraButton.filled(
+            label: currentTier == _selectedTier
+                ? 'Currently Subscribed'
+                : 'Start 7-Day Free Trial',
+            size: SleraButtonSize.large,
+            width: double.infinity,
+            isLoading: _isSubscribing,
+            onPressed: _isSubscribing ? null : _handleSubscribe,
+          ),
+
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            t.riskFreeCancelAnytime,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Center(
+            child: SleraButton.ghost(
+              label: t.restorePurchasesAction,
+              size: SleraButtonSize.small,
+              foregroundColor: ext.primaryText,
+              onPressed: _handleRestorePurchases,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _handleRestorePurchases() async {
     final t = AppLocalizations.of(context)!;
@@ -371,11 +257,11 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
       final billing = ref.read(inAppBillingServiceProvider);
       final targetSku = _selectedTier == SubscriptionTier.plus
           ? (_isAnnual
-              ? InAppBillingService.plusAnnualSku
-              : InAppBillingService.plusMonthlySku)
+                ? InAppBillingService.plusAnnualSku
+                : InAppBillingService.plusMonthlySku)
           : (_isAnnual
-              ? InAppBillingService.proAnnualSku
-              : InAppBillingService.proMonthlySku);
+                ? InAppBillingService.proAnnualSku
+                : InAppBillingService.proMonthlySku);
 
       final product = billing.getProductBySku(targetSku);
 
@@ -403,10 +289,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
         final tierName = _selectedTier == SubscriptionTier.plus
             ? 'Slera Plus'
             : 'Slera Pro';
-        SleraToast.success(
-          context,
-          t.subscriptionUpgradeSuccess(tierName),
-        );
+        SleraToast.success(context, t.subscriptionUpgradeSuccess(tierName));
         Navigator.of(context).pop(true);
       }
     } catch (_) {
@@ -442,86 +325,77 @@ class _PlanOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppAnimations.base,
+        curve: AppAnimations.standard,
         padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.25)
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: AppRadius.cardRadius,
-          border: Border.all(
-            color: isSelected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outlineVariant,
-            width: isSelected ? 2 : 1,
+        decoration: ShapeDecoration(
+          color: isSelected ? ext.tonalBg : ext.surfaceAltColor,
+          shape: SleraShapes.card(
+            side: BorderSide(
+              color: isSelected ? AppColors.primary : ext.borderHairline,
+              width: isSelected ? 1.5 : 0.6,
+            ),
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (isPopular)
-              Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  t.mostPopularBadge,
-                  style: AppTypography.caption2Emphasized.copyWith(
-                    fontSize: 8,
-                    color: theme.colorScheme.onPrimary,
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: SleraBadge(
+                  label: t.mostPopularBadge,
+                  tone: SleraBadgeTone.primary,
+                  solid: true,
+                  compact: true,
                 ),
               ),
             Text(
               title,
-              style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
             ),
             Text(
               subtitle,
-              style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
               price,
               style: AppTypography.title3Emphasized.copyWith(
-                color: theme.colorScheme.primary,
+                color: ext.primaryText,
               ),
             ),
             Text(
               billingPeriod,
-              style: AppTypography.caption2.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption2.copyWith(color: ext.textSecondary),
             ),
-            const Divider(height: AppSpacing.lg),
+            Divider(height: AppSpacing.lg, color: ext.dividerColor),
             ...highlights.map(
               (h) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                 child: Row(
                   children: [
-                    Icon(
-                      CupertinoIcons.checkmark_alt_circle_fill,
-                      size: 14,
-                      color: theme.colorScheme.primary,
+                    AppIcon(
+                      AppIcons.checkCircle,
+                      selected: true,
+                      size: AppIconSize.inline,
+                      color: ext.primaryText,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         h,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption2,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textPrimary,
+                        ),
                       ),
                     ),
                   ],
@@ -542,11 +416,12 @@ class _FeatureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Text(
         text,
-        style: AppTypography.caption1,
+        style: AppTypography.caption1.copyWith(color: ext.textSecondary),
       ),
     );
   }

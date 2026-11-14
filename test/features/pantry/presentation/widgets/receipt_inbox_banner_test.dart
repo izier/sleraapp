@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +7,7 @@ import 'package:slera/features/pantry/presentation/providers/receipt_inbox_provi
 import 'package:slera/features/pantry/presentation/widgets/subwidgets/receipt_inbox_banner.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 
 class FakeReceiptInboxController implements ReceiptInboxController {
   bool dismissCalled = false;
@@ -107,7 +107,7 @@ void main() {
       expect(fakeController.applyCalled, isTrue);
 
       // Tap dismiss icon
-      await tester.tap(find.byIcon(CupertinoIcons.xmark));
+      await tester.tap(find.byType(SleraIconButton));
       await tester.pump();
       expect(fakeController.dismissCalled, isTrue);
 

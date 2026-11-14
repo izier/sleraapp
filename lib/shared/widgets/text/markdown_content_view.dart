@@ -42,7 +42,9 @@ class MarkdownContentView extends StatelessWidget {
       }
 
       // Horizontal Rule
-      if (line.trim() == '---' || line.trim() == '***' || line.trim() == '___') {
+      if (line.trim() == '---' ||
+          line.trim() == '***' ||
+          line.trim() == '___') {
         widgets.add(
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
@@ -168,11 +170,7 @@ class MarkdownContentView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
           child: RichText(
-            text: _parseInlineMarkdown(
-              line,
-              defaultBodyStyle,
-              baseTextColor,
-            ),
+            text: _parseInlineMarkdown(line, defaultBodyStyle, baseTextColor),
           ),
         ),
       );
@@ -218,12 +216,7 @@ class MarkdownContentView extends StatelessWidget {
     }
 
     if (lastIndex < rawText.length) {
-      spans.add(
-        TextSpan(
-          text: rawText.substring(lastIndex),
-          style: baseStyle,
-        ),
-      );
+      spans.add(TextSpan(text: rawText.substring(lastIndex), style: baseStyle));
     }
 
     return TextSpan(children: spans);

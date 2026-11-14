@@ -1,13 +1,14 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/slera_icons.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
@@ -52,9 +53,10 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
       children: [
         // Sub-navigation segment control
         AdaptiveContentWidth(
-          maxWidth: profileUsesBoundedContentForWidth(
-            MediaQuery.sizeOf(context).width,
-          )
+          maxWidth:
+              profileUsesBoundedContentForWidth(
+                MediaQuery.sizeOf(context).width,
+              )
               ? null
               : double.infinity,
           padding: EdgeInsets.fromLTRB(
@@ -84,17 +86,17 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                   SleraTabItem(
                     value: 0,
                     label: t.recipes,
-                    icon: CupertinoIcons.book,
+                    iconPair: AppIcons.recipes,
                   ),
                   SleraTabItem(
                     value: 1,
                     label: t.bites,
-                    icon: CupertinoIcons.play_rectangle,
+                    iconPair: AppIcons.video,
                   ),
                   SleraTabItem(
                     value: 2,
                     label: t.collections,
-                    icon: CupertinoIcons.list_bullet,
+                    iconPair: AppIcons.list,
                   ),
                 ],
               ),
@@ -106,8 +108,8 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                 hintText: _selectedSubTab == 0
                     ? t.searchForRecipe
                     : (_selectedSubTab == 1
-                        ? t.searchSavedBites
-                        : t.searchCollections),
+                          ? t.searchSavedBites
+                          : t.searchCollections),
                 onChanged: (v) => setState(() => _query = v),
               ),
             ],
@@ -166,7 +168,7 @@ class _SavedRecipesList extends ConsumerWidget {
             slivers: [
               AppEmptyState.initial(
                 useSliver: true,
-                icon: CupertinoIcons.bookmark,
+                iconPair: AppIcons.bookmark,
                 title: t.noSavedRecipes,
                 message: t.yourRecipesWillAppearHere,
               ),
@@ -185,9 +187,10 @@ class _SavedRecipesList extends ConsumerWidget {
             itemBuilder: (context, index) {
               final recipe = filtered[index];
               return AdaptiveContentWidth(
-                maxWidth: profileUsesBoundedContentForWidth(
-                  MediaQuery.sizeOf(context).width,
-                )
+                maxWidth:
+                    profileUsesBoundedContentForWidth(
+                      MediaQuery.sizeOf(context).width,
+                    )
                     ? null
                     : double.infinity,
                 padding: EdgeInsets.symmetric(
@@ -198,9 +201,8 @@ class _SavedRecipesList extends ConsumerWidget {
                 ),
                 child: RecipeCard(
                   recipe: recipe,
-                  onTap: () => context.push(
-                    RouteNames.recipeDetailPath(recipe.id),
-                  ),
+                  onTap: () =>
+                      context.push(RouteNames.recipeDetailPath(recipe.id)),
                   trailing: _SavedRecipeMenuButton(recipe: recipe),
                 ),
               );
@@ -221,14 +223,14 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
+        color: ext.textSecondary,
+        size: AppIconSize.control,
       ),
       onSelected: (value) {
         if (value == 'remove') {
@@ -254,7 +256,7 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
           value: 'planned',
           text: t.planned,
           svgAsset: SleraIcons.calendar_schedule,
-          color: theme.colorScheme.primary,
+          color: Theme.of(context).colorScheme.primary,
         ),
         const PopupMenuDivider(),
         SleraPopupMenuItem(
@@ -305,7 +307,7 @@ class _SavedBitesList extends ConsumerWidget {
         if (bites.isEmpty) {
           return Center(
             child: AppEmptyState.initial(
-              icon: CupertinoIcons.play_rectangle,
+              iconPair: AppIcons.video,
               title: t.noSavedBites,
               message: t.noSavedBitesDesc,
             ),
@@ -343,98 +345,93 @@ class _SavedBitesList extends ConsumerWidget {
                   RouteNames.videoFeed,
                   extra: {'biteId': bite.id},
                 ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Video Thumbnail
-                      ClipRRect(
-                        borderRadius: AppRadius.cardRadius,
-                        child: bite.thumbnail.isNotEmpty
-                            ? Image.network(
-                                bite.thumbnail,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  color: theme
-                                      .colorScheme.surfaceContainerHighest,
-                                  child: const Icon(
-                                    CupertinoIcons.play_rectangle,
-                                    size: 32,
-                                  ),
-                                ),
-                              )
-                            : Container(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Video Thumbnail
+                    ClipRRect(
+                      borderRadius: AppRadius.cardRadius,
+                      child: bite.thumbnail.isNotEmpty
+                          ? Image.network(
+                              bite.thumbnail,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
                                 color:
                                     theme.colorScheme.surfaceContainerHighest,
-                                child: const Icon(
-                                  CupertinoIcons.play_rectangle,
-                                  size: 32,
+                                child: const Center(
+                                  child: AppIcon(AppIcons.video, size: 32),
                                 ),
                               ),
-                      ),
-
-                      // Gradient overlay
-                      const Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: AppRadius.cardRadius,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                AppColors.transparent,
-                                AppColors.overlayDark,
-                              ],
-                              stops: [0.5, 1.0],
+                            )
+                          : Container(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              child: const Center(
+                                child: AppIcon(AppIcons.video, size: 32),
+                              ),
                             ),
+                    ),
+
+                    // Gradient overlay
+                    const Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.cardRadius,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              AppColors.transparent,
+                              AppColors.overlayDark,
+                            ],
+                            stops: [0.5, 1.0],
                           ),
                         ),
                       ),
+                    ),
 
-                      // Play icon badge
-                      const Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Icon(
-                          CupertinoIcons.play_fill,
-                          color: AppColors.textOnDark,
-                          size: 16,
-                        ),
+                    // Play icon badge
+                    const Positioned(
+                      top: AppSpacing.sm,
+                      right: AppSpacing.sm,
+                      child: AppIcon(
+                        AppIcons.play,
+                        selected: true,
+                        color: AppColors.textOnDark,
+                        size: AppIconSize.inline,
                       ),
+                    ),
 
-                      // Caption & Creator
-                      Positioned(
-                        bottom: 8,
-                        left: 8,
-                        right: 8,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              bite.caption,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textOnDark,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
+                    // Caption & Creator
+                    Positioned(
+                      bottom: AppSpacing.sm,
+                      left: AppSpacing.sm,
+                      right: AppSpacing.sm,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            bite.caption,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption1Emphasized.copyWith(
+                              color: AppColors.textOnDark,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '@${bite.creatorName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textSecondaryDark,
-                                fontSize: 10,
-                              ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            '@${bite.creatorName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2.copyWith(
+                              color: AppColors.textSecondaryDark,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -483,32 +480,28 @@ class _SavedCollectionsGrid extends ConsumerWidget {
                   AppSpacing.xl,
                 ),
                 sliver: SliverGrid(
-                  gridDelegate:
-                      const SliverGridDelegateWithMaxCrossAxisExtent(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 260,
                     mainAxisSpacing: AppSpacing.md,
                     crossAxisSpacing: AppSpacing.md,
                     childAspectRatio: 0.85,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      // First tile: Create New Collection Action
-                      if (index == 0) {
-                        return _CreateCollectionCard(
-                          onTap: () => CreateListDialog.show(context),
-                        );
-                      }
-
-                      final collection = filtered[index - 1];
-                      return _CollectionFolderCard(
-                        collection: collection,
-                        onTap: () => context.push(
-                          RouteNames.listDetailPath(collection.id),
-                        ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    // First tile: Create New Collection Action
+                    if (index == 0) {
+                      return _CreateCollectionCard(
+                        onTap: () => CreateListDialog.show(context),
                       );
-                    },
-                    childCount: filtered.length + 1,
-                  ),
+                    }
+
+                    final collection = filtered[index - 1];
+                    return _CollectionFolderCard(
+                      collection: collection,
+                      onTap: () => context.push(
+                        RouteNames.listDetailPath(collection.id),
+                      ),
+                    );
+                  }, childCount: filtered.length + 1),
                 ),
               ),
             ],
@@ -535,46 +528,43 @@ class _CreateCollectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       onTap: onTap,
       child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                CupertinoIcons.plus,
-                size: 28,
-                color: theme.colorScheme.primary,
-              ),
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              t.newCollection,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
+            child: AppIcon(
+              AppIcons.add,
+              size: AppIconSize.feature,
+              color: theme.colorScheme.primary,
             ),
-            const SizedBox(height: 2),
-            Text(
-              t.curateRecipesBites,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t.newCollection,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            t.curateRecipesBites,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _CollectionFolderCard extends StatelessWidget {
-  const _CollectionFolderCard({
-    required this.collection,
-    required this.onTap,
-  });
+  const _CollectionFolderCard({required this.collection, required this.onTap});
 
   final SleraList collection;
   final VoidCallback onTap;
@@ -589,111 +579,113 @@ class _CollectionFolderCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       onTap: onTap,
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover image / collage
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
-                    child: collection.coverImageUrl != null &&
-                            collection.coverImageUrl!.isNotEmpty
-                        ? Image.network(
-                            collection.coverImageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _FallbackFolderCover(
-                              isCollaborative: collection.isCollaborative,
-                            ),
-                          )
-                        : _FallbackFolderCover(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Cover image / collage
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child:
+                      collection.coverImageUrl != null &&
+                          collection.coverImageUrl!.isNotEmpty
+                      ? Image.network(
+                          collection.coverImageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _FallbackFolderCover(
                             isCollaborative: collection.isCollaborative,
                           ),
-                  ),
+                        )
+                      : _FallbackFolderCover(
+                          isCollaborative: collection.isCollaborative,
+                        ),
+                ),
 
-                  // Shared / Collaborative badge
-                  if (collection.isCollaborative)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: AppColors.overlayMid,
-                          borderRadius: BorderRadius.all(Radius.circular(4)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.person_2_fill,
-                              size: 10,
+                // Shared / Collaborative badge
+                if (collection.isCollaborative)
+                  Positioned(
+                    top: AppSpacing.sm,
+                    left: AppSpacing.sm,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xxs,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: AppColors.overlayMid,
+                        borderRadius: AppRadius.xsRadius,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AppIcon(
+                            AppIcons.people,
+                            selected: true,
+                            size: 10,
+                            color: AppColors.textOnDark,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            t.chatMembersCount(
+                              collection.collaboratorIds.length,
+                            ),
+                            style: AppTypography.caption2Emphasized.copyWith(
                               color: AppColors.textOnDark,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              t.chatMembersCount(collection.collaboratorIds.length),
-                              style: const TextStyle(
-                                color: AppColors.textOnDark,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // Collection info
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    collection.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        t.chatItemsCount(collection.itemCount),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (collection.isCollaborative)
-                        Text(
-                          t.byAuthor(collection.ownerName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontSize: 10,
                           ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
-                ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          // Collection info
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  collection.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      t.chatItemsCount(collection.itemCount),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (collection.isCollaborative)
+                      Text(
+                        t.byAuthor(collection.ownerName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontSize: 10,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -708,10 +700,9 @@ class _FallbackFolderCover extends StatelessWidget {
     return Container(
       color: theme.colorScheme.surfaceContainerHighest,
       child: Center(
-        child: Icon(
-          isCollaborative
-              ? CupertinoIcons.person_2_fill
-              : CupertinoIcons.list_bullet,
+        child: AppIcon(
+          isCollaborative ? AppIcons.people : AppIcons.list,
+          selected: isCollaborative,
           size: 36,
           color: theme.colorScheme.primary.withValues(alpha: 0.7),
         ),

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 
 class CustomOptionInput extends StatefulWidget {
   const CustomOptionInput({
@@ -64,11 +65,10 @@ class _CustomOptionInputState extends State<CustomOptionInput> {
               onSubmitted: (_) => _submit(),
             ),
           ),
-          IconButton(
-            icon: Icon(
-              CupertinoIcons.add_circled_solid,
-              color: theme.colorScheme.primary,
-            ),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.addCircle,
+            selected: true,
+            iconColor: theme.colorScheme.primary,
             onPressed: _submit,
           ),
         ],

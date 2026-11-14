@@ -1,12 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_shadows.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../domain/entities/pantry_line.dart';
 
 class PantryLeftoversShelf extends StatelessWidget {
@@ -41,9 +37,9 @@ class PantryLeftoversShelf extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    CupertinoIcons.sparkles,
-                    size: 18,
+                  const AppIcon(
+                    AppIcons.aiSparkles,
+                    size: AppIconSize.inline + 2,
                     color: AppColors.secondary,
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -169,9 +165,10 @@ class _LeftoverCard extends StatelessWidget {
                   color: AppColors.secondary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: const Icon(
-                  CupertinoIcons.flame_fill,
-                  size: 18,
+                child: const AppIcon(
+                  AppIcons.cook,
+                  selected: true,
+                  size: AppIconSize.inline + 2,
                   color: AppColors.secondary,
                 ),
               ),
@@ -217,9 +214,9 @@ class _LeftoverCard extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
-                icon: Icon(
-                  CupertinoIcons.ellipsis,
-                  size: 16,
+                icon: AppIcon(
+                  AppIcons.more,
+                  size: AppIconSize.inline,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 onSelected: (action) {
@@ -238,32 +235,27 @@ class _LeftoverCard extends StatelessWidget {
                     value: 'discard',
                     child: Text(
                       t.pantryLeftoversDiscard,
-                      style: TextStyle(color: theme.colorScheme.error),
+                      style: AppTypography.body.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
                     ),
                   ),
                 ],
               ),
             ],
           ),
-          SizedBox(
+          SleraButton.filled(
             width: double.infinity,
-            height: 36,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textOnPrimary,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-              ),
-              onPressed: onEatOneServing,
-              icon: const Icon(CupertinoIcons.check_mark_circled, size: 16),
-              label: Text(
-                item.quantityValue > 1 ? t.pantryLeftoversEatOne : t.pantryLeftoversEatAll,
-                style: AppTypography.caption1Emphasized,
-              ),
+            size: SleraButtonSize.small,
+            onPressed: onEatOneServing,
+            icon: const AppIcon(
+              AppIcons.checkCircle,
+              size: AppIconSize.inline,
+              color: AppColors.textOnPrimary,
             ),
+            label: item.quantityValue > 1
+                ? t.pantryLeftoversEatOne
+                : t.pantryLeftoversEatAll,
           ),
         ],
       ),

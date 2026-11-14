@@ -1,14 +1,15 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -99,6 +100,7 @@ class HomeDailyFocusCard extends ConsumerWidget {
     required ThemeData theme,
     required AppLocalizations t,
   }) {
+    final ext = AppThemeExtension.of(context);
     final imageUrl = recipe.mainImageUrl ??
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null);
 
@@ -109,66 +111,23 @@ class HomeDailyFocusCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      CupertinoIcons.calendar_today,
-                      size: 13,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      t.homeTodayPlanTitle,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
+              SleraBadge(
+                label: t.homeTodayPlanTitle,
+                tone: SleraBadgeTone.primary,
+                icon: AppIcons.calendar,
               ),
               const Spacer(),
               if (missingCount == 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        CupertinoIcons.checkmark_circle_fill,
-                        size: 12,
-                        color: AppColors.success,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        t.inStock,
-                        style: AppTypography.caption2.copyWith(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                SleraBadge(
+                  label: t.inStock,
+                  tone: SleraBadgeTone.success,
+                  icon: AppIcons.checkCircle,
                 )
               else
                 Text(
                   t.missingItemsCount(missingCount),
-                  style: AppTypography.caption2.copyWith(
-                    color: AppColors.warning,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.caption2Emphasized.copyWith(
+                    color: ext.warningText,
                   ),
                 ),
             ],
@@ -176,30 +135,30 @@ class HomeDailyFocusCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           InkWell(
             onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: AppRadius.mediaRadius,
             child: Row(
               children: [
                 if (imageUrl != null)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: AppRadius.mediaRadius,
                     child: RecipeImage(
                       url: imageUrl,
-                      width: 64,
-                      height: 64,
+                      width: AppSpacing.xxxl,
+                      height: AppSpacing.xxxl,
                     ),
                   )
                 else
                   Container(
-                    width: 64,
-                    height: 64,
+                    width: AppSpacing.xxxl,
+                    height: AppSpacing.xxxl,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      color: ext.tonalBg,
+                      borderRadius: AppRadius.mediaRadius,
                     ),
-                    child: Icon(
-                      CupertinoIcons.doc_text,
-                      color: theme.colorScheme.primary,
-                      size: 28,
+                    child: AppIcon(
+                      AppIcons.docText,
+                      color: ext.primaryText,
+                      size: AppIconSize.feature,
                     ),
                   ),
                 const SizedBox(width: AppSpacing.md),
@@ -211,16 +170,15 @@ class HomeDailyFocusCard extends ConsumerWidget {
                         recipe.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyEmphasized.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '${recipe.servings} ${t.servings} · ${recipe.steps.length} ${t.steps}',
                         style: AppTypography.caption1.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],
@@ -232,7 +190,11 @@ class HomeDailyFocusCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           SleraButton.filled(
             label: t.homeStartCooking,
-            icon: const Icon(CupertinoIcons.flame_fill, size: 18),
+            icon: const AppIcon(
+              AppIcons.cook,
+              selected: true,
+              size: AppIconSize.inline,
+            ),
             width: double.infinity,
             onPressed: () {
               ref.read(cookingProvider.notifier).startCooking(recipe);
@@ -251,50 +213,28 @@ class HomeDailyFocusCard extends ConsumerWidget {
     required ThemeData theme,
     required AppLocalizations t,
   }) {
+    final ext = AppThemeExtension.of(context);
     final imageUrl = recipe.mainImageUrl ??
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null);
 
     return SleraCard.elevated(
-      borderColor: AppColors.success.withValues(alpha: 0.3),
+      borderColor: ext.successText.withValues(alpha: 0.28),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      CupertinoIcons.sparkles,
-                      size: 13,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      t.homeReadyToCookHeroTitle,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: AppColors.success,
-                      ),
-                    ),
-                  ],
-                ),
+              SleraBadge(
+                label: t.homeReadyToCookHeroTitle,
+                tone: SleraBadgeTone.success,
+                icon: AppIcons.aiSparkles,
               ),
               const Spacer(),
               Text(
                 t.allIngredientsInStock,
-                style: AppTypography.caption2.copyWith(
-                  color: AppColors.success,
-                  fontWeight: FontWeight.bold,
+                style: AppTypography.caption2Emphasized.copyWith(
+                  color: ext.successText,
                 ),
               ),
             ],
@@ -303,36 +243,36 @@ class HomeDailyFocusCard extends ConsumerWidget {
           Text(
             t.homeReadyToCookHeroSubtitle,
             style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: ext.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           InkWell(
             onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: AppRadius.mediaRadius,
             child: Row(
               children: [
                 if (imageUrl != null)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: AppRadius.mediaRadius,
                     child: RecipeImage(
                       url: imageUrl,
-                      width: 60,
-                      height: 60,
+                      width: AppSpacing.xxxl,
+                      height: AppSpacing.xxxl,
                     ),
                   )
                 else
                   Container(
-                    width: 60,
-                    height: 60,
+                    width: AppSpacing.xxxl,
+                    height: AppSpacing.xxxl,
                     decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      color: ext.successBg,
+                      borderRadius: AppRadius.mediaRadius,
                     ),
-                    child: const Icon(
-                      CupertinoIcons.flame,
-                      color: AppColors.success,
-                      size: 26,
+                    child: AppIcon(
+                      AppIcons.cook,
+                      color: ext.successText,
+                      size: AppIconSize.feature,
                     ),
                   ),
                 const SizedBox(width: AppSpacing.md),
@@ -344,16 +284,15 @@ class HomeDailyFocusCard extends ConsumerWidget {
                         recipe.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyEmphasized.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '${recipe.ingredients.length} ${t.ingredients} · ${recipe.servings} ${t.servings}',
                         style: AppTypography.caption1.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],
@@ -376,7 +315,11 @@ class HomeDailyFocusCard extends ConsumerWidget {
                 flex: 2,
                 child: SleraButton.filled(
                   label: t.cookNow,
-                  icon: const Icon(CupertinoIcons.flame_fill, size: 16),
+                  icon: const AppIcon(
+                    AppIcons.cook,
+                    selected: true,
+                    size: AppIconSize.inline,
+                  ),
                   onPressed: () {
                     ref.read(cookingProvider.notifier).startCooking(recipe);
                     context.push(RouteNames.cooking, extra: recipe);

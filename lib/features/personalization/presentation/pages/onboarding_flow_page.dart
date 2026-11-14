@@ -1,25 +1,25 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../l10n/app_localizations.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
-import '../../../../app/router/route_names.dart';
-import '../widgets/personalization_option_tile.dart';
 import '../widgets/custom_option_input.dart';
-import '../../../../app/theme/tokens/app_icons.dart';
+import '../widgets/personalization_option_tile.dart';
 
 bool onboardingUsesBoundedStepForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -176,26 +176,19 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           ),
                           const Spacer(),
                           if (isFromSettings)
-                            IconButton(
-                              icon: const Icon(
-                                CupertinoIcons.xmark_circle_fill,
-                              ),
+                            SleraIconButton.ghost(
+                              appIcon: AppIcons.close,
+                              selected: true,
                               onPressed: () => context.pop(),
-                              color: theme.colorScheme.onSurfaceVariant,
+                              iconColor: theme.colorScheme.onSurfaceVariant,
                             )
                           else
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                              ),
+                            SleraButton.ghost(
+                              label: t.personalizationSkip,
+                              size: SleraButtonSize.small,
+                              foregroundColor:
+                                  theme.colorScheme.onSurfaceVariant,
                               onPressed: _isSaving ? null : _skip,
-                              child: Text(
-                                t.personalizationSkip,
-                                style: AppTypography.buttonSmall.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
                             ),
                         ],
                       ),
@@ -326,47 +319,23 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     children: [
                       if (_currentStep > 0) ...[
                         Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                              ),
-                            ),
+                          child: SleraButton.outlined(
+                            label: t.back,
+                            size: SleraButtonSize.large,
                             onPressed: _isSaving ? null : _back,
-                            child: Text(
-                              t.back,
-                              style: AppTypography.buttonMedium,
-                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
                       ],
                       Expanded(
                         flex: 2,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
+                        child: SleraButton.filled(
+                          label: _currentStep == _totalSteps - 1
+                              ? t.complete
+                              : t.continueAction,
+                          size: SleraButtonSize.large,
+                          isLoading: _isSaving,
                           onPressed: _isSaving ? null : _next,
-                          child: _isSaving
-                              ? const AppleLoadingIndicator(
-                                  size: 20,
-                                  color: AppColors.textOnPrimary,
-                                )
-                              : Text(
-                                  _currentStep == _totalSteps - 1
-                                      ? t.complete
-                                      : t.continueAction,
-                                  style: AppTypography.buttonLarge.copyWith(
-                                    color: AppColors.textOnPrimary,
-                                  ),
-                                ),
                         ),
                       ),
                     ],
@@ -805,9 +774,9 @@ class _LocationInputField extends StatelessWidget {
                         size: 16,
                         color: theme.colorScheme.onSurfaceVariant,
                       )
-                    : Icon(
-                        CupertinoIcons.placemark,
-                        size: 16,
+                    : AppIcon(
+                        AppIcons.location,
+                        size: AppIconSize.inline,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
               ),
@@ -1006,16 +975,16 @@ class _HabitStep extends StatelessWidget {
   final ValueChanged<Set<String>> onChanged;
 
   static const _habits = [
-    ('Daily Fresh', CupertinoIcons.cart),
-    ('Weekly Shopping', CupertinoIcons.calendar),
-    ('Bi-weekly', CupertinoIcons.calendar_badge_plus),
-    ('Monthly Bulk', CupertinoIcons.archivebox),
-    ('Online Delivery', CupertinoIcons.device_phone_portrait),
-    ('Farmer\'s Market', CupertinoIcons.house_alt),
-    ('Bulk Shopping', CupertinoIcons.tray_full),
-    ('Prep in Batches', CupertinoIcons.square_grid_2x2),
-    ('Budget Conscious', CupertinoIcons.money_dollar_circle),
-    ('Organic Preferred', CupertinoIcons.leaf_arrow_circlepath),
+    'Daily Fresh',
+    'Weekly Shopping',
+    'Bi-weekly',
+    'Monthly Bulk',
+    'Online Delivery',
+    'Farmer\'s Market',
+    'Bulk Shopping',
+    'Prep in Batches',
+    'Budget Conscious',
+    'Organic Preferred',
   ];
 
   @override
@@ -1027,14 +996,14 @@ class _HabitStep extends StatelessWidget {
       useCenter: false,
       child: Column(
         children: _habits.map((h) {
-          final isSelected = selected.contains(h.$1);
+          final isSelected = selected.contains(h);
           return PersonalizationOptionTile(
-            label: _shoppingHabitLabel(t, h.$1),
-            svgAsset: _shoppingHabitSvg(h.$1),
+            label: _shoppingHabitLabel(t, h),
+            svgAsset: _shoppingHabitSvg(h),
             isSelected: isSelected,
             onTap: () {
               final next = Set<String>.from(selected);
-              isSelected ? next.remove(h.$1) : next.add(h.$1);
+              isSelected ? next.remove(h) : next.add(h);
               onChanged(next);
             },
           );

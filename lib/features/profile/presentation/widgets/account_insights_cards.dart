@@ -1,17 +1,20 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/reward_summary_provider.dart';
 
@@ -24,7 +27,7 @@ class AiCreditMeterCard extends ConsumerWidget {
     final snapshotAsync = ref.watch(aiCreditSnapshotProvider);
 
     return _InsightCard(
-      icon: CupertinoIcons.sparkles,
+      icon: AppIcons.aiSparkles,
       title: t.aiCreditMeterTitle,
       subtitle: t.aiCreditMeterSubtitle,
       child: snapshotAsync.when(
@@ -36,7 +39,7 @@ class AiCreditMeterCard extends ConsumerWidget {
           ),
         ),
         error: (_, _) => _InlineIssue(
-          icon: CupertinoIcons.exclamationmark_triangle,
+          icon: AppIcons.warning,
           message: t.aiCreditUsageUnavailable,
         ),
       ),
@@ -53,7 +56,7 @@ class RewardSummaryCard extends ConsumerWidget {
     final rewardsAsync = ref.watch(rewardSummaryProvider);
 
     return _InsightCard(
-      icon: CupertinoIcons.gift,
+      icon: AppIcons.gift,
       title: t.rewardsTitle,
       subtitle: t.rewardsSubtitle,
       child: rewardsAsync.when(
@@ -64,10 +67,8 @@ class RewardSummaryCard extends ConsumerWidget {
             child: AppleLoadingIndicator(),
           ),
         ),
-        error: (_, _) => _InlineIssue(
-          icon: CupertinoIcons.exclamationmark_triangle,
-          message: t.rewardLoadError,
-        ),
+        error: (_, _) =>
+            _InlineIssue(icon: AppIcons.warning, message: t.rewardLoadError),
       ),
     );
   }
@@ -105,7 +106,12 @@ class _AiCreditMeter extends StatelessWidget {
                 ),
               ),
             ),
-            if (snapshot.isEstimated) _StatusPill(label: t.aiCreditEstimated),
+            if (snapshot.isEstimated)
+              SleraBadge(
+                label: t.aiCreditEstimated,
+                tone: SleraBadgeTone.neutral,
+                compact: true,
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -125,15 +131,15 @@ class _AiCreditMeter extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            _MetricPill(
-              icon: CupertinoIcons.calendar,
+            SleraBadge(
+              icon: AppIcons.calendar,
               label: t.aiCreditMonthlyRemaining(
                 snapshot.monthlyRemaining,
                 snapshot.monthlyGranted,
               ),
             ),
-            _MetricPill(
-              icon: CupertinoIcons.sun_max,
+            SleraBadge(
+              icon: AppIcons.sun,
               label: t.aiCreditDailyRemaining(
                 snapshot.dailyRemaining,
                 snapshot.dailyGuardrail,
@@ -186,7 +192,9 @@ class _AiCreditMeter extends StatelessWidget {
         const SizedBox(height: AppSpacing.base),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: SleraButton.outlined(
+            label: t.aiCreditUpgradeCta,
+            icon: const AppIcon(AppIcons.creditCard, size: AppIconSize.control),
             onPressed: () {
               SleraToast.info(
                 context,
@@ -195,8 +203,6 @@ class _AiCreditMeter extends StatelessWidget {
                 openRoute: RouteNames.billingPlansSettings,
               );
             },
-            icon: const Icon(CupertinoIcons.creditcard),
-            label: Text(t.aiCreditUpgradeCta),
           ),
         ),
       ],
@@ -246,10 +252,11 @@ class _PlanOptionRow extends StatelessWidget {
                   ),
                 ),
                 if (isCurrent)
-                  Icon(
-                    CupertinoIcons.checkmark_seal_fill,
-                    size: 16,
+                  AppIcon(
+                    AppIcons.verifiedSeal,
+                    size: AppIconSize.inline,
                     color: theme.colorScheme.primary,
+                    selected: true,
                   ),
               ],
             ),
@@ -319,16 +326,18 @@ class _RewardSummary extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            _MetricPill(
-              icon: CupertinoIcons.hourglass,
+            SleraBadge(
+              icon: AppIcons.hourglass,
               label: t.rewardPendingPoints(summary.pendingPoints),
             ),
-            _MetricPill(
-              icon: CupertinoIcons.checkmark_seal,
+            SleraBadge(
+              icon: AppIcons.verifiedSeal,
+              tone: SleraBadgeTone.success,
               label: t.rewardAcceptedPoints(summary.acceptedPoints),
             ),
-            _MetricPill(
-              icon: CupertinoIcons.xmark_circle,
+            SleraBadge(
+              icon: AppIcons.close,
+              tone: SleraBadgeTone.neutral,
               label: t.rewardRejectedSubmissions(summary.rejectedSubmissions),
             ),
           ],
@@ -381,7 +390,7 @@ class _InsightCard extends StatelessWidget {
     required this.child,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String title;
   final String subtitle;
   final Widget child;
@@ -389,99 +398,31 @@ class _InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
 
-    return Material(
-      color: appTheme.cardColor,
-      borderRadius: AppRadius.cardRadius,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(title, style: AppTypography.headline)),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              subtitle,
-              style: AppTypography.footnote.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    return SleraCard.elevated(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(
+                icon,
+                color: theme.colorScheme.primary,
+                size: AppIconSize.nav,
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricPill extends StatelessWidget {
-  const _MetricPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.base,
-          vertical: AppSpacing.sm,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: theme.colorScheme.primary),
-            const SizedBox(width: AppSpacing.xs),
-            Text(label, style: AppTypography.caption1Emphasized),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        child: Text(
-          label,
-          style: AppTypography.caption2Emphasized.copyWith(
-            color: theme.colorScheme.onSecondaryContainer,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(title, style: AppTypography.headline)),
+            ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            subtitle,
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          child,
+        ],
       ),
     );
   }
@@ -490,24 +431,22 @@ class _StatusPill extends StatelessWidget {
 class _InlineIssue extends StatelessWidget {
   const _InlineIssue({required this.icon, required this.message});
 
-  final IconData icon;
+  final AppIconPair icon;
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: theme.colorScheme.error),
+        AppIcon(icon, size: AppIconSize.control, color: ext.errorText),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             message,
-            style: AppTypography.footnote.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
           ),
         ),
       ],

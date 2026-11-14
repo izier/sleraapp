@@ -1,15 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -268,9 +264,10 @@ class CateringQuotationSheet extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(
-                      CupertinoIcons.chart_pie_fill,
-                      size: 14,
+                    const AppIcon(
+                      AppIcons.chartPie,
+                      selected: true,
+                      size: AppIconSize.inline - 2,
                       color: AppColors.success,
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -344,7 +341,7 @@ class CateringQuotationSheet extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: SleraButton.outlined(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: quotationText));
                   HapticFeedback.lightImpact();
@@ -353,19 +350,14 @@ class CateringQuotationSheet extends StatelessWidget {
                     Navigator.pop(context);
                   }
                 },
-                icon: const Icon(CupertinoIcons.doc_on_clipboard, size: 16),
-                label: Text(t.copyQuotationText),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                ),
+                icon: const AppIcon(AppIcons.copy, size: AppIconSize.inline),
+                label: t.copyQuotationText,
+                width: double.infinity,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: FilledButton.icon(
+              child: SleraButton.filled(
                 onPressed: () async {
                   final box = context.findRenderObject() as RenderBox?;
                   final origin = box != null
@@ -379,14 +371,9 @@ class CateringQuotationSheet extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(CupertinoIcons.share, size: 16),
-                label: Text(t.exportQuotationButton),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                ),
+                icon: const AppIcon(AppIcons.share, size: AppIconSize.inline),
+                label: t.exportQuotationButton,
+                width: double.infinity,
               ),
             ),
           ],

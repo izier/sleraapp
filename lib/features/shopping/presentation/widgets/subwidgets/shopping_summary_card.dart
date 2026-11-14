@@ -1,11 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
-import 'package:slera/app/theme/tokens/app_radius.dart';
-import 'package:slera/app/theme/tokens/app_spacing.dart';
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/shopping/domain/entities/regional_price_index.dart';
@@ -16,7 +12,10 @@ import 'package:slera/features/shopping/presentation/providers/shopping_price_es
 import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export_sheet.dart';
 import 'package:slera/features/shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/badges/slera_badge.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/gates/feature_gate.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
 
 class ShoppingSummaryCard extends ConsumerWidget {
   const ShoppingSummaryCard({super.key, required this.items});
@@ -42,35 +41,29 @@ class ShoppingSummaryCard extends ConsumerWidget {
       personalization ?? UserPersonalization.empty(),
     );
 
-    return Container(
+    return SleraCard.tonal(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.1),
-        ),
-      ),
+      borderColor: theme.colorScheme.primary.withValues(alpha: 0.14),
       child: Column(
         children: [
           Row(
             children: [
               _SummaryStat(
-                icon: CupertinoIcons.bag,
+                icon: AppIcons.bag,
                 count: items.length,
                 label: t.shopping,
                 color: theme.colorScheme.primary,
               ),
               const _SummaryVerticalDivider(),
               _SummaryStat(
-                icon: CupertinoIcons.cart,
+                icon: AppIcons.shopping,
                 count: remaining,
                 label: t.shoppingStatusToBuy,
                 color: AppColors.warning,
               ),
               const _SummaryVerticalDivider(),
               _SummaryStat(
-                icon: CupertinoIcons.check_mark_circled,
+                icon: AppIcons.checkCircle,
                 count: done,
                 label: t.shoppingStatusBought,
                 color: AppColors.success,
@@ -81,47 +74,29 @@ class ShoppingSummaryCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => SleraMarketRadarSheet.show(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          CupertinoIcons.waveform_path_ecg,
-                          color: theme.colorScheme.primary,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          t.marketRadarTitle,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                child: SleraButton.outlined(
+                  size: SleraButtonSize.small,
+                  width: double.infinity,
+                  icon: AppIcon(
+                    AppIcons.chartBar,
+                    color: theme.colorScheme.primary,
+                    size: AppIconSize.inline - 2,
                   ),
+                  label: t.marketRadarTitle,
+                  onPressed: () => SleraMarketRadarSheet.show(context),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
+                child: SleraButton.filled(
+                  size: SleraButtonSize.small,
+                  width: double.infinity,
+                  icon: const AppIcon(
+                    AppIcons.addToCart,
+                    color: AppColors.textOnPrimary,
+                    size: AppIconSize.inline - 2,
+                  ),
+                  label: t.shoppingExportCart,
                   onPressed: () {
                     final uncompletedItems = items
                         .where((i) => !i.isChecked)
@@ -130,32 +105,6 @@ class ShoppingSummaryCard extends ConsumerWidget {
                       GroceryCartExportSheet.show(context, uncompletedItems);
                     }
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.cart_badge_plus,
-                          color: AppColors.textOnPrimary,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          t.shoppingExportCart,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: AppColors.textOnPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ],
@@ -296,17 +245,19 @@ class ShoppingSummaryCard extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.xs),
                         Row(
                           children: [
-                            Icon(
-                              CupertinoIcons.exclamationmark_triangle,
-                              size: 14,
-                              color: theme.colorScheme.tertiary,
+                            AppIcon(
+                              AppIcons.warning,
+                              size: AppIconSize.inline - 2,
+                              color: AppThemeExtension.of(context).warningText,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xxs * 2),
                             Expanded(
                               child: Text(
                                 t.shoppingBudgetWatch,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.tertiary,
+                                  color: AppThemeExtension.of(
+                                    context,
+                                  ).warningText,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -345,7 +296,7 @@ class _SummaryStat extends StatelessWidget {
     required this.color,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final int count;
   final String label;
   final Color color;
@@ -359,7 +310,7 @@ class _SummaryStat extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: color),
+              AppIcon(icon, size: AppIconSize.inline, color: color),
               const SizedBox(width: AppSpacing.xs),
               Text(
                 '$count',
@@ -458,130 +409,108 @@ class _StorePriceSpreadComparison extends StatelessWidget {
       comparisonCost: pasarCost,
     );
 
-    return InkWell(
+    return SleraCard.outlined(
       onTap: () => SleraMarketRadarSheet.show(context),
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.arrow_right_arrow_left_circle,
-                      size: 14,
-                      color: theme.colorScheme.primary,
+      borderRadius: AppRadius.sm,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  AppIcon(
+                    AppIcons.repost,
+                    size: AppIconSize.inline - 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs6),
+                  Text(
+                    t.shoppingStorePriceSpread,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(width: 6),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs * 2),
+                  AppIcon(
+                    AppIcons.forward,
+                    size: AppIconSize.inline - 4,
+                    color: AppThemeExtension.of(context).textSecondary,
+                  ),
+                ],
+              ),
+              if (savingsPct > 0)
+                SleraBadge(
+                  label: t.shoppingSaveUpTo(savingsPct.toStringAsFixed(0)),
+                  tone: SleraBadgeTone.success,
+                  compact: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      t.shoppingStorePriceSpread,
+                      t.marketRadarTradMarket,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      formatShoppingCurrency(
+                        pasarCost,
+                        estimate.currency,
+                        userPers,
+                      ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppThemeExtension.of(context).successText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 24,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.marketRadarSupermarket,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      formatShoppingCurrency(
+                        supermarketCost,
+                        estimate.currency,
+                        userPers,
+                      ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
                   ],
                 ),
-                if (savingsPct > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                    child: Text(
-                      t.shoppingSaveUpTo(savingsPct.toStringAsFixed(0)),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.success,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.marketRadarTradMarket,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        formatShoppingCurrency(
-                          pasarCost,
-                          estimate.currency,
-                          userPers,
-                        ),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.success,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.3,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.marketRadarSupermarket,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        formatShoppingCurrency(
-                          supermarketCost,
-                          estimate.currency,
-                          userPers,
-                        ),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

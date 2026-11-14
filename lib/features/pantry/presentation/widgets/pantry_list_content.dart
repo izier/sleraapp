@@ -4,7 +4,6 @@ import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,8 +12,11 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -166,10 +168,10 @@ class PantryListContent extends ConsumerStatefulWidget {
         builder: (menuContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
+            SleraListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(CupertinoIcons.paperplane_fill),
-              title: Text(t.sendToChatAction, style: AppTypography.labelMedium),
+              leadingIcon: AppIcons.send,
+              title: t.sendToChatAction,
               onTap: () {
                 Navigator.pop(menuContext);
                 ShareToChatSheet.show(
@@ -182,24 +184,20 @@ class PantryListContent extends ConsumerStatefulWidget {
                 );
               },
             ),
-            ListTile(
+            SleraListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(CupertinoIcons.pencil),
-              title: Text(t.edit, style: AppTypography.labelMedium),
+              leadingIcon: AppIcons.edit,
+              title: t.edit,
               onTap: () {
                 Navigator.pop(menuContext);
                 _showManualEditSheet(context, ref, item, t);
               },
             ),
-            ListTile(
+            SleraListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(CupertinoIcons.trash, color: AppColors.error),
-              title: Text(
-                t.delete,
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.error,
-                ),
-              ),
+              leadingIcon: AppIcons.delete,
+              title: t.delete,
+              destructive: true,
               onTap: () async {
                 final user = ref.read(authStateProvider).value;
                 Navigator.of(menuContext, rootNavigator: true).pop(); // Dismiss menu immediately
@@ -659,7 +657,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 if (isSelectionMode) ...[
-                  TextButton(
+                  SleraButton.ghost(
+                    size: SleraButtonSize.small,
+                    label: t.cancel,
                     onPressed: _isDeletingSelected
                         ? null
                         : () {
@@ -670,10 +670,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                                     .state =
                                 {};
                           },
-                    child: Text(t.cancel),
                   ),
                   SleraIconButton.tonal(
-                    icon: CupertinoIcons.paperplane_fill,
+                    appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
                     onPressed: selectedIds.isEmpty
                         ? null
@@ -695,14 +694,14 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                           },
                   ),
                   SleraIconButton.tonal(
-                    icon: CupertinoIcons.trash,
-                    iconColor: AppColors.error,
+                    appIcon: AppIcons.delete,
+                    color: AppColors.error,
                     tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
                 ] else ...[
                   SleraIconButton.tonal(
-                    icon: CupertinoIcons.paperplane_fill,
+                    appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
                     onPressed: rawLines.isEmpty
                         ? null
@@ -722,7 +721,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                           },
                   ),
                   SleraIconButton.tonal(
-                    icon: CupertinoIcons.plus,
+                    appIcon: AppIcons.add,
                     tooltip: t.pantryAddSheetTitle,
                     onPressed: () =>
                         PantryListContent.showAddSheet(context, ref),
@@ -737,21 +736,21 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 children: [
                   SleraFilterChip(
                     label: t.pantryGroupCategory,
-                    icon: CupertinoIcons.square_grid_2x2,
+                    appIcon: AppIcons.grid,
                     selected: _groupBy == 'Category',
                     onSelected: () => setState(() => _groupBy = 'Category'),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   SleraFilterChip(
                     label: t.pantryGroupStorage,
-                    icon: CupertinoIcons.archivebox,
+                    appIcon: AppIcons.kitchen,
                     selected: _groupBy == 'Storage',
                     onSelected: () => setState(() => _groupBy = 'Storage'),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   SleraFilterChip(
                     label: t.pantryGroupStatus,
-                    icon: CupertinoIcons.clock,
+                    appIcon: AppIcons.timer,
                     selected: _groupBy == 'Status',
                     onSelected: () => setState(() => _groupBy = 'Status'),
                   ),
@@ -767,7 +766,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   children: [
                     SleraIconButton.tonal(
                       size: SleraIconButtonSize.small,
-                      icon: CupertinoIcons.barcode_viewfinder,
+                      appIcon: AppIcons.barcode,
                       tooltip: widget.onScanBarcode != null
                           ? t.scanBarcode
                           : t.pantryScanComingSoon,
@@ -780,7 +779,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     const SizedBox(width: AppSpacing.xs),
                     SleraIconButton.tonal(
                       size: SleraIconButtonSize.small,
-                      icon: CupertinoIcons.chat_bubble_2_fill,
+                      appIcon: AppIcons.chat,
                       tooltip: t.receiptForwarderTitle,
                       onPressed: () =>
                           ReceiptForwarderPairingSheet.show(context),
@@ -788,7 +787,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     const SizedBox(width: AppSpacing.xs),
                     SleraIconButton.tonal(
                       size: SleraIconButtonSize.small,
-                      icon: CupertinoIcons.plus,
+                      appIcon: AppIcons.add,
                       tooltip: t.pantryAddSheetTitle,
                       onPressed: () =>
                           PantryListContent.showAddSheet(context, ref),
@@ -854,9 +853,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                           e.effectiveConfidence < 0.8),
                     )
                     .length,
-                trailing: Icon(
-                  CupertinoIcons.sparkles,
-                  size: AppSpacing.md,
+                trailing: AppIcon(
+                  AppIcons.aiSparkles,
+                  size: AppIconSize.inline,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 itemBuilder: (_, index) {
@@ -910,13 +909,14 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 childCount: filteredLines
                     .where((e) => e.effectiveConfidence <= 0.2)
                     .length,
-                trailing: TextButton(
+                trailing: SleraButton.ghost(
+                  size: SleraButtonSize.small,
+                  label: t.shoppingAddItem,
                   onPressed: () => _addAllEmptyToShopping(
                     filteredLines
                         .where((e) => e.effectiveConfidence <= 0.2)
                         .toList(),
                   ),
-                  child: Text(t.shoppingAddItem),
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
@@ -1015,14 +1015,18 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             if (rawLines.isEmpty) ...[
               const SizedBox(height: AppSpacing.lg),
               AppEmptyState.empty(
-                icon: CupertinoIcons.archivebox,
+                iconPair: AppIcons.kitchen,
                 title: t.pantryEmptyTitle,
                 message: t.pantryEmptyMessage,
                 isFullPage: true,
                 action: SleraButton.filled(
                   onPressed: () => PantryListContent.showAddSheet(context, ref),
                   label: t.pantryAddSheetTitle,
-                  icon: const Icon(CupertinoIcons.plus, size: 16),
+                  icon: const AppIcon(
+                    AppIcons.add,
+                    size: AppIconSize.inline,
+                    color: AppColors.textOnPrimary,
+                  ),
                 ),
               ),
             ] else if (filteredLines.isEmpty && _searchQuery.isNotEmpty) ...[
@@ -1085,10 +1089,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     // 1. Check for allergens
     for (final allergy in personalization.allergies) {
       if (AllergenDictionary.matchesAllergy(allergy, name)) {
-        return _PantryBadge(
+        return SleraBadge(
           label: t.pantryAllergenWarning(allergy),
-          color: Theme.of(context).colorScheme.error,
-          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          tone: SleraBadgeTone.error,
+          icon: AppIcons.warning,
+          compact: true,
         );
       }
     }
@@ -1102,10 +1107,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         line.effectiveConfidence > 0.2;
 
     if (isExpiring) {
-      return _PantryBadge(
+      return SleraBadge(
         label: t.pantryExpiringSoon,
-        color: AppColors.warning,
-        icon: CupertinoIcons.clock_fill,
+        tone: SleraBadgeTone.warning,
+        icon: AppIcons.timer,
+        compact: true,
       );
     }
 
@@ -1117,10 +1123,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     );
 
     if (isPersonalizedStaple) {
-      return _PantryBadge(
+      return SleraBadge(
         label: t.pantryPersonalizedStaple,
-        color: Theme.of(context).colorScheme.primary,
-        icon: CupertinoIcons.star_fill,
+        tone: SleraBadgeTone.primary,
+        icon: AppIcons.star,
+        compact: true,
       );
     }
 
@@ -1131,10 +1138,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           (name.contains('nasi') ||
               name.contains('rice') ||
               name.contains('bawang'))) {
-        return _PantryBadge(
+        return SleraBadge(
           label: t.pantryPersonalizedStaple,
-          color: Theme.of(context).colorScheme.primary,
-          icon: CupertinoIcons.star_fill,
+          tone: SleraBadgeTone.primary,
+          icon: AppIcons.star,
+          compact: true,
         );
       }
     }
@@ -1172,40 +1180,34 @@ class _PantrySummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
-    return Container(
+    return SleraCard.tonal(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.1),
-        ),
-      ),
+      borderColor: theme.colorScheme.primary.withValues(alpha: 0.14),
       child: Row(
         children: [
           _SummaryStat(
-            icon: CupertinoIcons.archivebox,
+            icon: AppIcons.kitchen,
             count: total,
             label: t.pantry,
             color: theme.colorScheme.primary,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
-            icon: CupertinoIcons.check_mark_circled,
+            icon: AppIcons.checkCircle,
             count: ready,
             label: t.pantryStatusReady,
             color: AppColors.success,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
-            icon: CupertinoIcons.question_circle,
+            icon: AppIcons.help,
             count: uncertain,
             label: t.pantryStatusUnsure,
             color: AppColors.warning,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
-            icon: CupertinoIcons.clear_circled,
+            icon: AppIcons.close,
             count: empty,
             label: t.pantryStatusOut,
             color: theme.colorScheme.error,
@@ -1224,7 +1226,7 @@ class _SummaryStat extends StatelessWidget {
     required this.color,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final int count;
   final String label;
   final Color color;
@@ -1235,7 +1237,7 @@ class _SummaryStat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, size: 20, color: color),
+          AppIcon(icon, size: AppIconSize.control, color: color),
           const SizedBox(height: 4),
           Text(
             count.toString(),
@@ -1317,11 +1319,9 @@ class _PantrySectionState extends State<_PantrySection> {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: [
-                Icon(
-                  _isExpanded
-                      ? CupertinoIcons.chevron_down
-                      : CupertinoIcons.chevron_right,
-                  size: 14,
+                AppIcon(
+                  _isExpanded ? AppIcons.chevronDown : AppIcons.forward,
+                  size: AppIconSize.inline - 2,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -1337,24 +1337,12 @@ class _PantrySectionState extends State<_PantrySection> {
                 ),
                 if (widget.trailing != null) widget.trailing!,
                 if (!_isExpanded && widget.childCount > 0)
-                  Container(
-                    margin: const EdgeInsets.only(left: AppSpacing.sm),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withValues(
-                        alpha: 0.5,
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                    child: Text(
-                      '${widget.childCount}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.sm),
+                    child: SleraBadge(
+                      label: '${widget.childCount}',
+                      tone: SleraBadgeTone.primary,
+                      compact: true,
                     ),
                   ),
               ],
@@ -1365,7 +1353,7 @@ class _PantrySectionState extends State<_PantrySection> {
         if (_isExpanded) ...[
           if (widget.childCount == 0 && widget.emptyMessage.isNotEmpty)
             AppEmptyState(
-              icon: CupertinoIcons.info,
+              iconPair: AppIcons.info,
               title: widget.emptyMessage,
               compact: true,
             )
@@ -1373,37 +1361,6 @@ class _PantrySectionState extends State<_PantrySection> {
             for (var i = 0; i < widget.childCount; i++)
               widget.itemBuilder(context, i),
         ],
-      ],
-    );
-  }
-}
-
-class _PantryBadge extends StatelessWidget {
-  const _PantryBadge({
-    required this.label,
-    required this.color,
-    required this.icon,
-  });
-
-  final String label;
-  final Color color;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 12, color: color),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
       ],
     );
   }

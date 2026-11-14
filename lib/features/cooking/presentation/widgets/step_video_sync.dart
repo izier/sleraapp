@@ -1,13 +1,10 @@
 import 'dart:io';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 
 class StepVideoSync extends StatefulWidget {
@@ -150,31 +147,30 @@ class StepVideoSyncState extends State<StepVideoSync> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                icon: const Icon(CupertinoIcons.chevron_left, size: 16),
+              SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
+                appIcon: AppIcons.back,
                 onPressed: _currentPage > 0
                     ? () {
                         _mediaPageController.previousPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
+                          duration: AppAnimations.medium,
+                          curve: AppAnimations.standard,
                         );
                       }
                     : null,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               ...List.generate(totalItems, (index) {
                 return GestureDetector(
                   onTap: () {
                     _mediaPageController.animateToPage(
                       index,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
+                      duration: AppAnimations.medium,
+                      curve: AppAnimations.standard,
                     );
                   },
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                     width: _currentPage == index ? 10 : 6,
                     height: 6,
                     decoration: BoxDecoration(
@@ -188,16 +184,15 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   ),
                 );
               }),
-              const SizedBox(width: 4),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                icon: const Icon(CupertinoIcons.chevron_right, size: 16),
+              const SizedBox(width: AppSpacing.xs),
+              SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
+                appIcon: AppIcons.forward,
                 onPressed: _currentPage < totalItems - 1
                     ? () {
                         _mediaPageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
+                          duration: AppAnimations.medium,
+                          curve: AppAnimations.standard,
                         );
                       }
                     : null,
@@ -310,7 +305,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final t = AppLocalizations.of(context)!;
+    final t = AppLocalizations.of(context);
     final controller = _controller;
 
     if (_hasError) {
@@ -324,14 +319,15 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              CupertinoIcons.exclamationmark_triangle_fill,
+            AppIcon(
+              AppIcons.warning,
+              selected: true,
               color: theme.colorScheme.onErrorContainer,
-              size: 32,
+              size: AppIconSize.feature,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              t.errorPlayingVideo,
+              t?.errorPlayingVideo ?? 'Error playing video',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
@@ -383,14 +379,14 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               child: Container(
                 color: AppColors.overlayLight,
                 alignment: Alignment.center,
-                child: IconButton(
-                  iconSize: 48,
-                  icon: Icon(
-                    controller.value.isPlaying
-                        ? CupertinoIcons.pause_circle_fill
-                        : CupertinoIcons.play_circle_fill,
-                    color: AppColors.textOnDark,
-                  ),
+                child: SleraIconButton.filled(
+                  size: SleraIconButtonSize.large,
+                  appIcon: controller.value.isPlaying
+                      ? AppIcons.pause
+                      : AppIcons.play,
+                  selected: true,
+                  color: AppColors.overlayMid,
+                  iconColor: AppColors.textOnDark,
                   onPressed: _togglePlay,
                 ),
               ),
@@ -439,12 +435,12 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            CupertinoIcons.timer,
+                          const AppIcon(
+                            AppIcons.timer,
                             color: AppColors.warning,
                             size: 12,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
                             _formatTimestamp(widget.videoTimestamp!),
                             style: AppTypography.caption2.copyWith(
@@ -467,27 +463,20 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               duration: const Duration(milliseconds: 200),
               child: IgnorePointer(
                 ignoring: !_showControls,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.overlayMid,
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    iconSize: 18,
-                    icon: Icon(
-                      controller.value.volume > 0
-                          ? CupertinoIcons.volume_up
-                          : CupertinoIcons.volume_mute,
-                      color: AppColors.textOnDark,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        controller.setVolume(
-                          controller.value.volume > 0 ? 0.0 : 1.0,
-                        );
-                      });
-                    },
-                  ),
+                child: SleraIconButton.tonal(
+                  size: SleraIconButtonSize.small,
+                  appIcon: controller.value.volume > 0
+                      ? AppIcons.volumeOn
+                      : AppIcons.volumeOff,
+                  color: AppColors.overlayMid,
+                  iconColor: AppColors.textOnDark,
+                  onPressed: () {
+                    setState(() {
+                      controller.setVolume(
+                        controller.value.volume > 0 ? 0.0 : 1.0,
+                      );
+                    });
+                  },
                 ),
               ),
             ),

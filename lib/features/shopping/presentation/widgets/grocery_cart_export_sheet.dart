@@ -1,23 +1,17 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../services/grocery/grocery_ecommerce_service.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../providers/grocery_ecommerce_provider.dart';
 
 class GroceryCartExportSheet extends ConsumerWidget {
-  const GroceryCartExportSheet({
-    super.key,
-    required this.items,
-  });
+  const GroceryCartExportSheet({super.key, required this.items});
 
   final List<ShoppingListItem> items;
 
@@ -33,7 +27,7 @@ class GroceryCartExportSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final service = ref.read(groceryEcommerceServiceProvider);
 
@@ -42,49 +36,49 @@ class GroceryCartExportSheet extends ConsumerWidget {
         platform: GroceryEcommercePlatform.sayurbox,
         title: 'Sayurbox',
         subtitle: t.storeSayurboxDesc,
-        icon: CupertinoIcons.leaf_arrow_circlepath,
+        icon: AppIcons.tasteRescue,
         color: AppColors.success,
       ),
       (
         platform: GroceryEcommercePlatform.astro,
         title: 'Astro',
         subtitle: t.storeAstroDesc,
-        icon: CupertinoIcons.rocket_fill,
+        icon: AppIcons.rocket,
         color: AppColors.aiMagic,
       ),
       (
         platform: GroceryEcommercePlatform.tokopedia,
         title: 'Tokopedia NOW!',
         subtitle: t.storeTokopediaDesc,
-        icon: CupertinoIcons.bag_fill,
+        icon: AppIcons.bag,
         color: AppColors.nutriScoreA,
       ),
       (
         platform: GroceryEcommercePlatform.shopee,
         title: 'ShopeeSupermarket',
         subtitle: t.storeShopeeDesc,
-        icon: CupertinoIcons.cart_fill,
+        icon: AppIcons.shopping,
         color: AppColors.secondary,
       ),
       (
         platform: GroceryEcommercePlatform.amazonFresh,
         title: 'Amazon Fresh',
         subtitle: t.storeAmazonFreshDesc,
-        icon: CupertinoIcons.cart,
+        icon: AppIcons.shopping,
         color: AppColors.secondaryDark,
       ),
       (
         platform: GroceryEcommercePlatform.instacart,
         title: 'Instacart',
         subtitle: t.storeInstacartDesc,
-        icon: CupertinoIcons.arrow_right_arrow_left_circle,
+        icon: AppIcons.repost,
         color: AppColors.nutriScoreB,
       ),
       (
         platform: GroceryEcommercePlatform.whatsapp,
         title: t.storeClipboardWhatsApp,
         subtitle: t.storeClipboardDesc,
-        icon: CupertinoIcons.chat_bubble_text_fill,
+        icon: AppIcons.chat,
         color: AppColors.brandWhatsApp,
       ),
     ];
@@ -95,41 +89,25 @@ class GroceryCartExportSheet extends ConsumerWidget {
       children: [
         Text(
           t.shoppingExportCartSubtitle(items.length),
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.md),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: platforms.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (context, index) {
-            final p = platforms[index];
-            return Container(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant,
-                ),
-              ),
-              child: ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: p.color.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(p.icon, color: p.color, size: 22),
-                ),
-                title: Text(p.title, style: AppTypography.subheadlineEmphasized),
-                subtitle: Text(p.subtitle, style: AppTypography.footnote),
-                trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+        SleraGroupedSection(
+          children: [
+            for (final p in platforms)
+              SleraListTile(
+                leadingIcon: p.icon,
+                leadingTone: p.color,
+                title: p.title,
+                subtitle: p.subtitle,
+                showChevron: true,
                 onTap: () async {
-                  final success = await service.exportCart(context, p.platform, items);
+                  final success = await service.exportCart(
+                    context,
+                    p.platform,
+                    items,
+                  );
                   if (context.mounted) {
                     Navigator.pop(context);
                     SleraToast.success(
@@ -141,8 +119,7 @@ class GroceryCartExportSheet extends ConsumerWidget {
                   }
                 },
               ),
-            );
-          },
+          ],
         ),
       ],
     );

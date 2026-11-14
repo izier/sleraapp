@@ -1,12 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../../app/theme/app_theme.dart';
+import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../domain/entities/pantry_line.dart';
 
@@ -33,7 +31,7 @@ class PantryPulseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     final quantityPrefix = item.quantityValue > 0
         ? '${item.quantityValue == item.quantityValue.toInt() ? item.quantityValue.toInt() : item.quantityValue} ${item.quantityUnit} '
@@ -57,9 +55,9 @@ class PantryPulseCard extends StatelessWidget {
                       color: AppColors.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: const Icon(
-                      CupertinoIcons.waveform_path_ecg,
-                      size: 16,
+                    child: const AppIcon(
+                      AppIcons.waveform,
+                      size: AppIconSize.inline,
                       color: AppColors.primary,
                     ),
                   ),
@@ -72,38 +70,20 @@ class PantryPulseCard extends StatelessWidget {
                   ),
                   if (totalCount != null && totalCount! > 1) ...[
                     const SizedBox(width: AppSpacing.xs),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs + 2,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Text(
-                        t.pulseProgressIndicator(currentIndex ?? 1, totalCount!),
-                        style: AppTypography.caption2.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    SleraBadge(
+                      label: t.pulseProgressIndicator(currentIndex ?? 1, totalCount!),
+                      tone: SleraBadgeTone.primary,
+                      compact: true,
                     ),
                   ],
                 ],
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    CupertinoIcons.xmark,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  tooltip: t.pantryPulseLater,
-                  onPressed: onDismiss,
-                ),
+              SleraIconButton.ghost(
+                appIcon: AppIcons.close,
+                size: SleraIconButtonSize.small,
+                color: ext.textSecondary,
+                tooltip: t.pantryPulseLater,
+                onPressed: onDismiss,
               ),
             ],
           ),

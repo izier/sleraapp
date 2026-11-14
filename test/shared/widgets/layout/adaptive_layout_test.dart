@@ -1,3 +1,4 @@
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/layout/adaptive_content_width.dart';
 import 'package:slera/shared/widgets/layout/adaptive_app_bar.dart';
 import 'package:slera/shared/widgets/layout/adaptive_navigation_scaffold.dart';
@@ -143,7 +144,12 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SleraBackButton), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.iconPair == AppIcons.back,
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.arrow_back), findsNothing);
   });
 }

@@ -1,26 +1,30 @@
 import 'dart:io';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
-import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../providers/video_post_provider.dart';
@@ -200,16 +204,14 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
       return Scaffold(
         appBar: AppBar(
           title: Text(t.createBiteTitle),
-          leading: IconButton(
-            icon: const Icon(CupertinoIcons.back),
-            onPressed: () => context.pop(),
-          ),
+          leading: SleraBackButton(onPressed: () => context.pop()),
         ),
         body: const FeatureDisabledView(feature: AppFeature.bitesUpload),
       );
     }
 
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -217,10 +219,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(t.createBiteTitle),
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.back),
-          onPressed: () => context.pop(),
-        ),
+        leading: SleraBackButton(onPressed: () => context.pop()),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -239,29 +238,24 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               children: [
                 // Error banner
                 if (_errorMessage != null) ...[
-                  Container(
+                  SleraCard.outlined(
+                    color: ext.errorBg,
+                    borderColor: ext.errorText.withValues(alpha: 0.35),
                     padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.1),
-                      borderRadius: AppRadius.cardRadius,
-                      border: Border.all(
-                        color: AppColors.error.withValues(alpha: 0.3),
-                      ),
-                    ),
                     child: Row(
                       children: [
-                        const Icon(
-                          CupertinoIcons.exclamationmark_triangle_fill,
-                          color: AppColors.error,
-                          size: 20,
+                        AppIcon(
+                          AppIcons.warning,
+                          selected: true,
+                          color: ext.errorText,
+                          size: AppIconSize.control,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: AppTypography.caption1.copyWith(
-                              color: AppColors.error,
-                              fontWeight: FontWeight.w600,
+                            style: AppTypography.caption1Emphasized.copyWith(
+                              color: ext.errorText,
                             ),
                           ),
                         ),
@@ -338,18 +332,11 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                 const SizedBox(height: AppSpacing.xxl),
 
                 // Submit Button
-                AdaptiveButton(
+                SleraButton.filled(
+                  width: double.infinity,
+                  isLoading: _isUploading,
+                  label: _isUploading ? t.publishingBite : t.publishBite,
                   onPressed: _isUploading ? null : _handleSubmit,
-                  child: _isUploading
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const AppleLoadingIndicator(size: 16, color: AppColors.textOnPrimary),
-                            const SizedBox(width: 8),
-                            Text(t.publishingBite),
-                          ],
-                        )
-                      : Text(t.publishBite),
                 ),
                 const SizedBox(height: AppSpacing.huge),
               ],
@@ -382,14 +369,15 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  CupertinoIcons.videocam_fill,
-                  size: 36,
+                child: AppIcon(
+                  AppIcons.video,
+                  selected: true,
+                  size: AppIconSize.hero - AppSpacing.xxs * 2,
                   color: theme.colorScheme.primary,
                 ),
               ),
@@ -397,14 +385,14 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               Text(
                 t.uploadVideo,
                 style: AppTypography.headline.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs * 2),
               Text(
                 t.uploadVideoSubtitle,
                 style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: AppThemeExtension.of(context).textSecondary,
                 ),
               ),
             ],
@@ -437,9 +425,10 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               color: theme.colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-            child: Icon(
-              CupertinoIcons.play_circle_fill,
-              size: 32,
+            child: AppIcon(
+              AppIcons.play,
+              selected: true,
+              size: AppIconSize.feature,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -450,33 +439,29 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               children: [
                 Text(
                   t.videoSelected,
-                  style: AppTypography.subheadline.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.subheadlineEmphasized,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: AppThemeExtension.of(context).textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: AppLocalizations.of(context)!.changeVideo,
-            icon: const Icon(CupertinoIcons.arrow_2_circlepath),
+          SleraIconButton.ghost(
+            tooltip: t.changeVideo,
+            appIcon: AppIcons.refresh,
             onPressed: _showVideoSourceDialog,
           ),
-          IconButton(
-            tooltip: AppLocalizations.of(context)!.removeAction,
-            icon: const Icon(
-              CupertinoIcons.trash,
-              color: AppColors.error,
-            ),
+          SleraIconButton.ghost(
+            tooltip: t.removeAction,
+            appIcon: AppIcons.delete,
+            color: AppColors.error,
             onPressed: () => setState(() => _videoPath = null),
           ),
         ],
@@ -486,90 +471,61 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
   Widget _buildRecipeSection(ThemeData theme, bool isDark) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              t.attachedRecipe,
-              style: AppTypography.headline.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (_selectedRecipe != null)
-              TextButton(
-                onPressed: _selectRecipe,
-                child: Text(t.changeAction),
-              ),
-          ],
+        SleraSectionHeader(
+          title: t.attachedRecipe,
+          actionLabel: _selectedRecipe != null ? t.changeAction : null,
+          onAction: _selectedRecipe != null ? _selectRecipe : null,
+          dense: true,
         ),
         const SizedBox(height: AppSpacing.xs),
         if (_selectedRecipe == null)
-          InkWell(
+          SleraCard.outlined(
             onTap: _selectRecipe,
-            borderRadius: AppRadius.cardRadius,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : theme.colorScheme.surfaceContainerLow,
-                borderRadius: AppRadius.cardRadius,
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                AppIcon(
+                  AppIcons.recipes,
+                  color: theme.colorScheme.primary,
+                  size: AppIconSize.nav,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    CupertinoIcons.book,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.linkStructuredRecipe,
-                          style: AppTypography.subheadline.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.linkStructuredRecipe,
+                        style: AppTypography.subheadlineEmphasized,
+                      ),
+                      Text(
+                        t.linkRecipeExplanation,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
                         ),
-                        Text(
-                          t.linkRecipeExplanation,
-                          style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const Icon(CupertinoIcons.chevron_right, size: 16),
-                ],
-              ),
+                ),
+                AppIcon(
+                  AppIcons.forward,
+                  size: AppIconSize.inline,
+                  color: ext.textTertiary,
+                ),
+              ],
             ),
           )
         else
-          Container(
+          SleraCard.tonal(
             padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? theme.colorScheme.surfaceContainerHighest
-                  : theme.colorScheme.surfaceContainerLow,
-              borderRadius: AppRadius.cardRadius,
-              border: Border.all(
-                color: theme.colorScheme.primary.withValues(alpha: 0.5),
-              ),
-            ),
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.badge),
                   child: _selectedRecipe!.mainImageUrl != null &&
                           _selectedRecipe!.mainImageUrl!.isNotEmpty
                       ? Image.network(
@@ -581,14 +537,20 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                             width: 50,
                             height: 50,
                             color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                            child: const Icon(CupertinoIcons.book),
+                            child: AppIcon(
+                              AppIcons.recipes,
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
                         )
                       : Container(
                           width: 50,
                           height: 50,
                           color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                          child: const Icon(CupertinoIcons.book),
+                          child: AppIcon(
+                            AppIcons.recipes,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -600,27 +562,22 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                         _selectedRecipe!.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: AppTypography.subheadlineEmphasized,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '${_selectedRecipe!.servings} servings • ${_selectedRecipe!.ingredients.length} ingredients',
                         style: AppTypography.caption1.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(
-                    CupertinoIcons.xmark_circle,
-                    color: AppColors.error,
-                  ),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.close,
+                  size: SleraIconButtonSize.small,
+                  color: AppColors.error,
                   onPressed: () => setState(() => _selectedRecipe = null),
                 ),
               ],

@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-//  2. TYPOGRAPHY (Apple HIG Dynamic Type — Plus Jakarta Sans)
+//  2. TYPOGRAPHY (Apple HIG Dynamic Type Scale — Inter)
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// Implements Apple's 11 canonical Dynamic Type text styles verbatim:
-//   https://developer.apple.com/design/human-interface-guidelines/typography
-//
-// Font: Plus Jakarta Sans — modern, geometric, highly legible at all scales.
+// Implements Apple's 11 canonical Dynamic Type text styles mapped to the
+// bundled `Inter` typeface cleanly for crisp editorial readability.
 //
 // Values follow Apple's published default-size specs:
 //   • fontSize   — points at default accessibility size
@@ -206,7 +204,7 @@ class AppTypography {
   static const TextStyle caption1Emphasized = TextStyle(
     fontFamily: _font,
     fontSize: 12,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     letterSpacing: -0.23,
     height: 1.333,
   );

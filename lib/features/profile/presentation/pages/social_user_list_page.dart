@@ -1,9 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
@@ -12,6 +13,7 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../providers/social_provider.dart';
 
 enum SocialListType { followers, following }
@@ -51,6 +53,7 @@ class SocialUserListPage extends ConsumerWidget {
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
+            leading: const SleraBackButton(),
             title: Text(title),
           ),
           SliverPadding(
@@ -62,9 +65,9 @@ class SocialUserListPage extends ConsumerWidget {
                 if (users.isEmpty) {
                   return AppEmptyState.empty(
                     useSliver: true,
-                    icon: type == SocialListType.followers
-                        ? CupertinoIcons.person_2
-                        : CupertinoIcons.person_add,
+                    iconPair: type == SocialListType.followers
+                        ? AppIcons.people
+                        : AppIcons.personAdd,
                     title: type == SocialListType.followers
                         ? t.noFollowersYet
                         : t.noFollowingYet,
@@ -111,9 +114,10 @@ class SocialUserListPage extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: const Icon(
-                          CupertinoIcons.chevron_forward,
-                          size: 16,
+                        trailing: AppIcon(
+                          AppIcons.forward,
+                          size: AppIconSize.inline,
+                          color: AppThemeExtension.of(context).textTertiary,
                         ),
                         onTap: () => context.push(
                           RouteNames.userProfilePath(user.id),

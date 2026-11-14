@@ -2,12 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/services/chat_emoji_dataset.dart';
 import '../providers/chat_media_assets_provider.dart';
@@ -137,14 +134,11 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                     ),
                   ),
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
+                SleraIconButton.ghost(
+                  size: SleraIconButtonSize.small,
+                  appIcon: AppIcons.close,
+                  iconColor: textSecondary,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: AppIcon.svg(
-                    SleraIcons.xmark,
-                    size: AppIconSize.control,
-                    color: textSecondary,
-                  ),
                 ),
               ],
             ),

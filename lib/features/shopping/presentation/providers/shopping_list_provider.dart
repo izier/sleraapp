@@ -324,13 +324,15 @@ buildPersonalizedShoppingRecommendations({
     final status = line.status?.toLowerCase().trim() ?? '';
     final isDecayedOrLowConfidence =
         line.quantityConfidence < 0.3 || line.shelfLifeDays <= 0;
-    final isOutOfStock = status.contains('out') ||
+    final isOutOfStock =
+        status.contains('out') ||
         status.contains('empty') ||
         (line.quantityValue <= 0 && line.quantityConfidence > 0.3) ||
         (status != 'in_stock' && line.effectiveConfidence < 0.4);
 
     if (isOutOfStock || isDecayedOrLowConfidence) {
-      final key = _recommendationKeyFor(line.displayName) ??
+      final key =
+          _recommendationKeyFor(line.displayName) ??
           _recommendationKeyFor(line.ingredientId);
       if (key != null) {
         addCandidate(
@@ -915,14 +917,7 @@ List<String> _fallbackRecommendationKeys(String region) {
     ];
   }
   if (lower.contains('uk') || lower.contains('europe')) {
-    return const [
-      'pasta',
-      'olive_oil',
-      'garlic',
-      'onions',
-      'bread',
-      'eggs',
-    ];
+    return const ['pasta', 'olive_oil', 'garlic', 'onions', 'bread', 'eggs'];
   }
   return const ['rice', 'garlic', 'salt', 'cooking_oil', 'eggs', 'flour'];
 }
@@ -931,7 +926,9 @@ String _localizedRecommendationReason(String key, String languageCode) {
   final isId = languageCode == 'id';
   return switch (key) {
     'pantry_restock' =>
-      isId ? 'Disarankan: perlu restock dari dapur' : 'Suggested: pantry restock needed',
+      isId
+          ? 'Disarankan: perlu restock dari dapur'
+          : 'Suggested: pantry restock needed',
     'pantry_gap' =>
       isId ? 'Disarankan: belum ada di dapur' : 'Suggested: pantry gap',
     'shopping_habit' =>
@@ -958,7 +955,10 @@ String _localizedRecommendationReason(String key, String languageCode) {
       isId
           ? 'Disarankan: mendukung pola makan sehat'
           : 'Suggested: supports healthy eating',
-    _ => isId ? 'Disarankan: bahan pokok wilayah' : 'Suggested: regional starter staple',
+    _ =>
+      isId
+          ? 'Disarankan: bahan pokok wilayah'
+          : 'Suggested: regional starter staple',
   };
 }
 
@@ -1685,22 +1685,24 @@ class ShoppingListController {
 
       final delta = isChecked ? 1 : -1;
       unawaited(
-        listRef.set(
-          _shoppingListSummaryDelta(
-            householdId: householdId,
-            userId: user.id,
-            checkedCountDelta: delta,
-          ),
-          SetOptions(merge: true),
-        ).catchError((e) {
-          FirestorePermissionLogger.logIfPermissionDenied(
-            feature: 'ShoppingList',
-            operation: 'toggleItemSummary',
-            path: 'shopping_lists/$householdId',
-            error: e,
-          );
-          Logger.warn('Error updating shopping list summary on toggle: $e');
-        }),
+        listRef
+            .set(
+              _shoppingListSummaryDelta(
+                householdId: householdId,
+                userId: user.id,
+                checkedCountDelta: delta,
+              ),
+              SetOptions(merge: true),
+            )
+            .catchError((e) {
+              FirestorePermissionLogger.logIfPermissionDenied(
+                feature: 'ShoppingList',
+                operation: 'toggleItemSummary',
+                path: 'shopping_lists/$householdId',
+                error: e,
+              );
+              Logger.warn('Error updating shopping list summary on toggle: $e');
+            }),
       );
     } catch (e) {
       FirestorePermissionLogger.logIfPermissionDenied(

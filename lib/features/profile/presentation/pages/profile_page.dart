@@ -1,11 +1,12 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -47,7 +48,7 @@ class ProfilePage extends ConsumerWidget {
                     ? const AppleLoadingIndicator()
                     : AppEmptyState(
                         isFullPage: true,
-                        icon: CupertinoIcons.person_crop_circle_badge_exclam,
+                        iconPair: AppIcons.profile,
                         title: t.notAuthenticated,
                       ),
               ),
@@ -70,14 +71,17 @@ class ProfilePage extends ConsumerWidget {
               scrolledUnderElevation: 3.0,
               title: Text(t.profile),
               actions: [
-                IconButton(
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.bookmark,
                   tooltip: t.saved,
-                  icon: const Icon(CupertinoIcons.bookmark),
                   onPressed: () => context.push(RouteNames.saved),
                 ),
                 PopupMenuButton<String>(
                   tooltip: t.create,
-                  icon: const Icon(CupertinoIcons.plus_circle),
+                  icon: const AppIcon(
+                    AppIcons.addCircle,
+                    size: AppIconSize.nav,
+                  ),
                   onSelected: (val) {
                     if (val == 'recipe') {
                       context.push(RouteNames.recipeEditor);
@@ -90,8 +94,11 @@ class ProfilePage extends ConsumerWidget {
                       value: 'recipe',
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.book, size: 18),
-                          const SizedBox(width: 8),
+                          const AppIcon(
+                            AppIcons.recipes,
+                            size: AppIconSize.control,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
                           Text(t.createRecipe),
                         ],
                       ),
@@ -100,26 +107,30 @@ class ProfilePage extends ConsumerWidget {
                       value: 'bite',
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.play_rectangle, size: 18),
-                          const SizedBox(width: 8),
+                          const AppIcon(
+                            AppIcons.video,
+                            size: AppIconSize.control,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
                           Text(t.uploadBite),
                         ],
                       ),
                     ),
                   ],
                 ),
-                IconButton(
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.list,
                   tooltip: t.settings,
                   onPressed: () => context.push(RouteNames.profileMenu),
-                  icon: const Icon(CupertinoIcons.line_horizontal_3),
                 ),
               ],
             ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
-                maxWidth: profileUsesBoundedContentForWidth(
-                  MediaQuery.sizeOf(context).width,
-                )
+                maxWidth:
+                    profileUsesBoundedContentForWidth(
+                      MediaQuery.sizeOf(context).width,
+                    )
                     ? null
                     : double.infinity,
                 padding: EdgeInsets.symmetric(
@@ -138,10 +149,7 @@ class ProfilePage extends ConsumerWidget {
 
             // Instagram-style Collection Highlights shelf
             SliverToBoxAdapter(
-              child: ProfileCollectionHighlights(
-                userId: user.id,
-                isSelf: true,
-              ),
+              child: ProfileCollectionHighlights(userId: user.id, isSelf: true),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
 
@@ -155,17 +163,17 @@ class ProfilePage extends ConsumerWidget {
                   SleraTabItem(
                     value: 0,
                     label: t.recipes,
-                    icon: CupertinoIcons.book,
+                    iconPair: AppIcons.recipes,
                   ),
                   SleraTabItem(
                     value: 1,
                     label: t.bites,
-                    icon: CupertinoIcons.play_rectangle,
+                    iconPair: AppIcons.video,
                   ),
                   SleraTabItem(
                     value: 2,
                     label: t.reposts,
-                    icon: CupertinoIcons.arrow_2_squarepath,
+                    iconPair: AppIcons.repost,
                   ),
                 ],
               ),

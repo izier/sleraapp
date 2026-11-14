@@ -1,12 +1,15 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
-import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../badges/slera_badge.dart';
+import '../buttons/slera_button.dart';
+import '../buttons/slera_icon_button.dart';
+import '../layout/slera_card.dart';
 import '../modals/app_bottom_sheet.dart';
 import 'unified_item_sheet.dart';
 
@@ -22,8 +25,8 @@ class _ReviewItemController {
       priceController = TextEditingController(
         text: item.price != null && item.price! > 0
             ? (item.price == item.price!.toInt()
-                ? item.price!.toInt().toString()
-                : item.price!.toString())
+                  ? item.price!.toInt().toString()
+                  : item.price!.toString())
             : '',
       ),
       isRemove = item.isRemove,
@@ -114,7 +117,6 @@ class VoiceItemBatchReviewSheet extends StatefulWidget {
 
 class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
   static const _iconSize = 18.0;
-  static const _removeIconSize = 20.0;
   static const _actionIconSize = 38.0;
 
   late final List<_ReviewItemController> _controllers;
@@ -128,8 +130,8 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
         .toList();
     _storeNameController =
         widget.source == 'receipt' || (widget.storeName?.isNotEmpty ?? false)
-            ? TextEditingController(text: widget.storeName ?? '')
-            : null;
+        ? TextEditingController(text: widget.storeName ?? '')
+        : null;
   }
 
   @override
@@ -152,57 +154,53 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_storeNameController != null) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.md),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: appTheme.surfaceAltColor,
-              borderRadius: AppRadius.cardRadius,
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: SleraCard.tonal(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  CupertinoIcons.building_2_fill,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        t.priceContributionStoreLabel,
-                        style: AppTypography.caption2.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      TextFormField(
-                        key: const Key('batch-review-store-name'),
-                        controller: _storeNameController,
-                        style: AppTypography.bodyEmphasized.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: t.priceContributionStoreHint,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
-                      ),
-                    ],
+              child: Row(
+                children: [
+                  AppIcon(
+                    AppIcons.store,
+                    selected: true,
+                    size: AppIconSize.control,
+                    color: theme.colorScheme.primary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          t.priceContributionStoreLabel,
+                          style: AppTypography.caption2.copyWith(
+                            color: appTheme.textSecondary,
+                          ),
+                        ),
+                        TextFormField(
+                          key: const Key('batch-review-store-name'),
+                          controller: _storeNameController,
+                          style: AppTypography.bodyEmphasized.copyWith(
+                            color: appTheme.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: t.priceContributionStoreHint,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -211,7 +209,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
           child: Text(
             t.batchReviewItemCount(_controllers.length),
             style: AppTypography.footnote.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: appTheme.textSecondary,
             ),
           ),
         ),
@@ -235,50 +233,34 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
             child: Text(
               t.noSearchResults,
               textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.body.copyWith(color: appTheme.textSecondary),
             ),
           ),
         const SizedBox(height: AppSpacing.md),
         Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
-                  foregroundColor: theme.colorScheme.onSurface,
-                  textStyle: AppTypography.buttonMedium,
-                ),
+              child: SleraButton.outlined(
+                label: t.cancel,
+                width: double.infinity,
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(t.cancel),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: FilledButton(
+              child: SleraButton.filled(
                 key: const Key('batch-review-confirm'),
-                style: FilledButton.styleFrom(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: theme.colorScheme.onPrimary,
-                  disabledBackgroundColor: appTheme.surfaceAltColor,
-                  disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
-                  textStyle: AppTypography.buttonMedium,
-                ),
+                label: t.confirm,
+                icon: const AppIcon(AppIcons.check, size: AppIconSize.inline),
+                width: double.infinity,
                 onPressed: _controllers.isEmpty
                     ? null
                     : () {
                         final finalStore = _storeNameController?.text.trim();
                         final storeToSave =
                             finalStore != null && finalStore.isNotEmpty
-                                ? finalStore
-                                : null;
+                            ? finalStore
+                            : null;
                         Navigator.of(context).pop(
                           _controllers
                               .map(
@@ -289,15 +271,6 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
                               .toList(),
                         );
                       },
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(CupertinoIcons.checkmark_alt, size: _iconSize),
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(child: Text(t.confirm)),
-                  ],
-                ),
               ),
             ),
           ],
@@ -317,8 +290,6 @@ class _ReviewItemCard extends StatelessWidget {
   });
 
   static const _iconSize = _VoiceItemBatchReviewSheetState._iconSize;
-  static const _removeIconSize =
-      _VoiceItemBatchReviewSheetState._removeIconSize;
   static const _actionIconSize =
       _VoiceItemBatchReviewSheetState._actionIconSize;
 
@@ -337,181 +308,148 @@ class _ReviewItemCard extends StatelessWidget {
         ? theme.colorScheme.error
         : theme.colorScheme.primary;
     final actionSurface = controller.isRemove
-        ? AppColors.errorSurface
-        : theme.colorScheme.primaryContainer.withValues(alpha: 0.55);
+        ? appTheme.errorBg
+        : appTheme.tonalBg;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.72),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.04),
-            blurRadius: AppSpacing.md,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: _actionIconSize,
-                  height: _actionIconSize,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: actionSurface,
-                    borderRadius: AppRadius.buttonRadius,
+    return SleraCard.elevated(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: _actionIconSize,
+                height: _actionIconSize,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: actionSurface,
+                  borderRadius: AppRadius.buttonRadius,
+                ),
+                child: AppIcon(
+                  controller.isRemove
+                      ? AppIcons.removeCircle
+                      : AppIcons.addCircle,
+                  selected: true,
+                  color: actionColor,
+                  size: _iconSize,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextFormField(
+                  key: Key('batch-review-name-$index'),
+                  controller: controller.nameController,
+                  maxLines: 2,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppTypography.bodyEmphasized.copyWith(
+                    color: appTheme.textPrimary,
                   ),
-                  child: Icon(
-                    controller.isRemove
-                        ? CupertinoIcons.minus_circle_fill
-                        : CupertinoIcons.plus_circle_fill,
-                    color: actionColor,
-                    size: _iconSize,
+                  decoration: _fieldDecoration(
+                    context,
+                    hintText: t.ingredientNameHint,
+                    borderless: true,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              SleraIconButton.ghost(
+                key: Key('batch-review-remove-$index'),
+                tooltip: t.delete,
+                appIcon: AppIcons.close,
+                size: SleraIconButtonSize.small,
+                color: appTheme.textSecondary,
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              SleraBadge(
+                label: controller.isRemove
+                    ? t.batchReviewRemoveAction
+                    : t.batchReviewAddAction,
+                icon: controller.isRemove ? AppIcons.remove : AppIcons.add,
+                tone: controller.isRemove
+                    ? SleraBadgeTone.warning
+                    : SleraBadgeTone.success,
+              ),
+              SleraBadge(
+                label: _confidenceLabel(t),
+                icon: _needsReview ? AppIcons.warning : AppIcons.verifiedSeal,
+                tone: _needsReview
+                    ? SleraBadgeTone.warning
+                    : SleraBadgeTone.success,
+              ),
+              SleraBadge(
+                label: source == 'receipt'
+                    ? t.scanReceipt
+                    : t.batchReviewSourceVoice,
+                icon: source == 'receipt' ? AppIcons.docText : AppIcons.mic,
+                tone: SleraBadgeTone.neutral,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _LabeledReviewField(
+                  label: t.quantity,
                   child: TextFormField(
-                    key: Key('batch-review-name-$index'),
-                    controller: controller.nameController,
-                    maxLines: 2,
-                    minLines: 1,
-                    textCapitalization: TextCapitalization.sentences,
+                    key: Key('batch-review-quantity-$index'),
+                    controller: controller.qtyController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     style: AppTypography.bodyEmphasized.copyWith(
                       color: theme.colorScheme.onSurface,
                     ),
-                    decoration: _fieldDecoration(
-                      context,
-                      hintText: t.ingredientNameHint,
-                      borderless: true,
-                    ),
+                    decoration: _fieldDecoration(context, hintText: '1'),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                IconButton(
-                  key: Key('batch-review-remove-$index'),
-                  tooltip: t.delete,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.xl,
-                    minHeight: AppSpacing.xl,
-                  ),
-                  icon: Icon(
-                    CupertinoIcons.xmark_circle,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    size: _removeIconSize,
-                  ),
-                  onPressed: onRemove,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _ReviewChip(
-                  label: controller.isRemove
-                      ? t.batchReviewRemoveAction
-                      : t.batchReviewAddAction,
-                  icon: controller.isRemove
-                      ? CupertinoIcons.minus
-                      : CupertinoIcons.plus,
-                  color: actionColor,
-                  backgroundColor: actionSurface,
-                ),
-                _ReviewChip(
-                  label: _confidenceLabel(t),
-                  icon: _needsReview
-                      ? CupertinoIcons.exclamationmark_circle_fill
-                      : CupertinoIcons.checkmark_seal_fill,
-                  color: _needsReview ? AppColors.warning : AppColors.success,
-                  backgroundColor: _needsReview
-                      ? AppColors.warningSurface
-                      : AppColors.successSurface,
-                ),
-                _ReviewChip(
-                  label: source == 'receipt'
-                      ? t.scanReceipt
-                      : t.batchReviewSourceVoice,
-                  icon: source == 'receipt'
-                      ? CupertinoIcons.doc_text_viewfinder
-                      : CupertinoIcons.mic_fill,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  backgroundColor: appTheme.surfaceAltColor,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _LabeledReviewField(
-                    label: t.quantity,
-                    child: TextFormField(
-                      key: Key('batch-review-quantity-$index'),
-                      controller: controller.qtyController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: AppTypography.bodyEmphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      decoration: _fieldDecoration(context, hintText: '1'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _LabeledReviewField(
-                    label: t.unit,
-                    child: TextFormField(
-                      key: Key('batch-review-unit-$index'),
-                      controller: controller.unitController,
-                      style: AppTypography.bodyEmphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      decoration: _fieldDecoration(
-                        context,
-                        hintText: t.unit,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _LabeledReviewField(
-              label: t.price,
-              child: TextFormField(
-                key: Key('batch-review-price-$index'),
-                controller: controller.priceController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: AppTypography.bodyEmphasized.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-                decoration: _fieldDecoration(
-                  context,
-                  hintText: '0',
-                  prefixText: '${controller.originalItem.currency ?? 'Rp'} ',
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _LabeledReviewField(
+                  label: t.unit,
+                  child: TextFormField(
+                    key: Key('batch-review-unit-$index'),
+                    controller: controller.unitController,
+                    style: AppTypography.bodyEmphasized.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    decoration: _fieldDecoration(context, hintText: t.unit),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _LabeledReviewField(
+            label: t.price,
+            child: TextFormField(
+              key: Key('batch-review-price-$index'),
+              controller: controller.priceController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: AppTypography.bodyEmphasized.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+              decoration: _fieldDecoration(
+                context,
+                hintText: '0',
+                prefixText: '${controller.originalItem.currency ?? 'Rp'} ',
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -606,54 +544,6 @@ class _LabeledReviewField extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         child,
       ],
-    );
-  }
-}
-
-class _ReviewChip extends StatelessWidget {
-  const _ReviewChip({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.backgroundColor,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final Color backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: AppSpacing.xl),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: AppRadius.chipRadius,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: _VoiceItemBatchReviewSheetState._iconSize,
-            color: color,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.buttonSmall.copyWith(color: color),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

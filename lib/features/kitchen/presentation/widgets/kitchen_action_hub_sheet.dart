@@ -1,8 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 enum KitchenActionType {
@@ -36,7 +36,7 @@ class KitchenActionHubSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -45,16 +45,14 @@ class KitchenActionHubSheet extends StatelessWidget {
         Text(
           t.kitchenActionHubSubtitle,
           style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: ext.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
         _ActionTile(
-          icon: CupertinoIcons.doc_text_viewfinder,
+          icon: AppIcons.receipt,
           iconColor: theme.colorScheme.primary,
-          iconBg: isDark
-              ? theme.colorScheme.primary.withValues(alpha: 0.18)
-              : AppColors.primarySurface,
+          iconBg: theme.colorScheme.primary.withValues(alpha: 0.14),
           title: t.scanReceipt,
           subtitle: t.receiptStageReading,
           onTap: () {
@@ -64,11 +62,9 @@ class KitchenActionHubSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ActionTile(
-          icon: CupertinoIcons.barcode_viewfinder,
+          icon: AppIcons.barcode,
           iconColor: theme.colorScheme.primary,
-          iconBg: isDark
-              ? theme.colorScheme.primary.withValues(alpha: 0.18)
-              : AppColors.primarySurface,
+          iconBg: theme.colorScheme.primary.withValues(alpha: 0.14),
           title: t.scanBarcode,
           subtitle: t.scanBarcodePrompt,
           onTap: () {
@@ -78,11 +74,9 @@ class KitchenActionHubSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ActionTile(
-          icon: CupertinoIcons.mic,
-          iconColor: AppColors.secondary,
-          iconBg: isDark
-              ? AppColors.warningSurfaceDark
-              : AppColors.warningSurface,
+          icon: AppIcons.mic,
+          iconColor: ext.warningText,
+          iconBg: ext.warningBg,
           title: t.voiceItemTitle,
           subtitle: t.voiceItemTapToStart,
           onTap: () {
@@ -92,11 +86,9 @@ class KitchenActionHubSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ActionTile(
-          icon: CupertinoIcons.plus_circle,
+          icon: AppIcons.addCircle,
           iconColor: theme.colorScheme.primary,
-          iconBg: isDark
-              ? theme.colorScheme.primary.withValues(alpha: 0.18)
-              : AppColors.primarySurface,
+          iconBg: theme.colorScheme.primary.withValues(alpha: 0.14),
           title: t.shoppingAddItem,
           subtitle: t.pantryAddSheetTitle,
           onTap: () {
@@ -119,7 +111,7 @@ class _ActionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final Color iconColor;
   final Color iconBg;
   final String title;
@@ -128,60 +120,58 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
 
-    return Material(
-      color: appTheme.surfaceAltColor,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
+    return SleraCard.filled(
+      onTap: onTap,
+      borderRadius: AppRadius.lg,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Center(
+              child: AppIcon(
+                icon,
+                color: iconColor,
+                size: AppIconSize.nav - 2,
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.headline.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                CupertinoIcons.chevron_forward,
-                color: theme.colorScheme.outlineVariant,
-                size: 16,
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.headline.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppIcon(
+            AppIcons.forward,
+            color: ext.textTertiary,
+            size: AppIconSize.inline,
+          ),
+        ],
       ),
     );
   }

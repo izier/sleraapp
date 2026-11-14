@@ -1,15 +1,13 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../app/router/route_names.dart';
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../../app/theme/app_theme.dart';
+import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../domain/entities/receipt_intake_item.dart';
@@ -76,9 +74,9 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                   color: channelColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(
-                  CupertinoIcons.tray_arrow_down_fill,
-                  size: 16,
+                child: AppIcon(
+                  AppIcons.downloadDoc,
+                  size: AppIconSize.inline,
                   color: channelColor,
                 ),
               ),
@@ -89,36 +87,25 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: channelColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text(
-                            channelName,
-                            style: AppTypography.caption2.copyWith(
-                              color: channelColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 9,
-                            ),
-                          ),
+                        SleraBadge(
+                          label: channelName,
+                          customColor: channelColor,
+                          compact: true,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          batch.storeName,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
+                        const SizedBox(width: AppSpacing.xs6),
+                        Expanded(
+                          child: Text(
+                            batch.storeName,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       '${batch.itemCount} ${t.pantryAssetItemsCount(batch.itemCount)}'
                       '${batch.total > 0 ? ' • ${formatter.format(batch.total)}' : ''}',
@@ -129,32 +116,30 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    CupertinoIcons.xmark,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  tooltip: t.receiptInboxDismiss,
-                  onPressed: () {
+              SleraIconButton.ghost(
+                appIcon: AppIcons.close,
+                size: SleraIconButtonSize.small,
+                color: theme.colorScheme.onSurfaceVariant,
+                tooltip: t.receiptInboxDismiss,
+                onPressed: () {
                   ref
                       .read(receiptInboxControllerProvider)
                       .dismissBatch(
                         householdId: batch.householdId,
                         batchId: batch.id,
                       );
-                  },
-                ),
+                },
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           SleraButton.filled(
             label: t.receiptInboxReviewAction,
-            icon: const Icon(CupertinoIcons.checkmark_alt, size: 16),
+            icon: const AppIcon(
+              AppIcons.check,
+              size: AppIconSize.inline,
+              color: AppColors.textOnPrimary,
+            ),
             width: double.infinity,
             backgroundColor: channelColor,
             onPressed: () async {

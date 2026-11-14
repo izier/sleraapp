@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_colors.dart';
+
 //  6. GRADIENTS
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -10,7 +12,7 @@ class AppGradients {
   static const LinearGradient heroOverlay = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x00000000), Color(0xCC000000)],
+    colors: [AppColors.transparent, AppColors.overlayDark],
     stops: [0.35, 1.0],
   );
 
@@ -18,7 +20,7 @@ class AppGradients {
   static const LinearGradient heroOverlayDouble = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x80000000), Color(0x00000000), Color(0xCC000000)],
+    colors: [AppColors.overlayMid, AppColors.transparent, AppColors.overlayDark],
     stops: [0.0, 0.4, 1.0],
   );
 
@@ -26,21 +28,37 @@ class AppGradients {
   static const LinearGradient primaryGradient = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [Color(0xFFFF383C), Color(0xFFFF6840)],
+    colors: [AppColors.primary, AppColors.primaryLight],
   );
 
   // Warm amber gradient (promo banners)
   static const LinearGradient amberGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFFF8C00), Color(0xFFFFB84D)],
+    colors: [AppColors.secondary, AppColors.secondaryLight],
   );
 
-  // Background shimmer
+  // Light background shimmer
   static const LinearGradient shimmer = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [Color(0xFFEDECE9), Color(0xFFF8F7F5), Color(0xFFEDECE9)],
+    colors: [
+      AppColors.shimmerBase,
+      AppColors.shimmerHighlight,
+      AppColors.shimmerBase,
+    ],
+    stops: [0.0, 0.5, 1.0],
+  );
+
+  // Dark background shimmer
+  static const LinearGradient shimmerDark = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [
+      AppColors.surfaceDark,
+      AppColors.surfaceAltDark,
+      AppColors.surfaceDark,
+    ],
     stops: [0.0, 0.5, 1.0],
   );
 }

@@ -1,52 +1,88 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_colors.dart';
+
 //  5. SHADOWS & ELEVATION
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AppShadows {
   AppShadows._();
 
+  static const List<BoxShadow> none = [];
+
+  /// Whisper-quiet lift for hairline cards on warm chalk surfaces.
+  static const List<BoxShadow> subtle = [
+    BoxShadow(
+      color: AppColors.cardShadowLight,
+      blurRadius: 10,
+      offset: Offset(0, 2),
+      spreadRadius: -2,
+    ),
+  ];
+
   // Subtle card lift
   static const List<BoxShadow> card = [
     BoxShadow(
-      color: Color(0x0F000000),
+      color: AppColors.cardShadowLight,
       blurRadius: 16,
       offset: Offset(0, 4),
-      spreadRadius: 0,
+      spreadRadius: -2,
     ),
-    BoxShadow(color: Color(0x07000000), blurRadius: 4, offset: Offset(0, 1)),
+    BoxShadow(color: AppColors.overlayLight, blurRadius: 3, offset: Offset(0, 1)),
   ];
 
   // Floating action / CTA buttons
   static const List<BoxShadow> ctaButton = [
     BoxShadow(
-      color: Color(0x50FF383C),
-      blurRadius: 20,
-      offset: Offset(0, 8),
+      color: AppColors.ctaShadow,
+      blurRadius: 18,
+      offset: Offset(0, 6),
       spreadRadius: -4,
     ),
   ];
 
   // Bottom nav bar
   static const List<BoxShadow> navBar = [
-    BoxShadow(color: Color(0x28000000), blurRadius: 24, offset: Offset(0, -4)),
+    BoxShadow(
+      color: AppColors.overlayLight,
+      blurRadius: 20,
+      offset: Offset(0, -2),
+    ),
+  ];
+
+  // Floating capsule navigation bar
+  static const List<BoxShadow> floatingNav = [
+    BoxShadow(
+      color: AppColors.cardShadowLight,
+      blurRadius: 20,
+      offset: Offset(0, 6),
+      spreadRadius: -2,
+    ),
   ];
 
   // Modal / sheet
   static const List<BoxShadow> modal = [
-    BoxShadow(color: Color(0x40000000), blurRadius: 40, offset: Offset(0, -8)),
+    BoxShadow(
+      color: AppColors.cardShadowDark,
+      blurRadius: 36,
+      offset: Offset(0, -6),
+    ),
   ];
 
   // Input focus
   static const List<BoxShadow> inputFocus = [
-    BoxShadow(color: Color(0x30FF383C), blurRadius: 0, spreadRadius: 2),
+    BoxShadow(
+      color: AppColors.inputFocusShadow,
+      blurRadius: 0,
+      spreadRadius: 2,
+    ),
   ];
 
   // Image card overlay depth
   static const List<BoxShadow> imageCard = [
     BoxShadow(
-      color: Color(0x1A000000),
-      blurRadius: 24,
+      color: AppColors.cardShadowLight,
+      blurRadius: 20,
       offset: Offset(0, 8),
       spreadRadius: -4,
     ),

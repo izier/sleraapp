@@ -272,111 +272,132 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .doc(userId)
         .collection('active_cooking_sessions')
         .snapshots()
-        .listen((snapshot) async {
-          final nextSessions = Map<String, RecipeCookingState>.from(
-            state.sessions,
-          );
-          final removedSessions = <String, RecipeCookingState>{};
-          bool changed = false;
+        .listen(
+          (snapshot) async {
+            final nextSessions = Map<String, RecipeCookingState>.from(
+              state.sessions,
+            );
+            final removedSessions = <String, RecipeCookingState>{};
+            bool changed = false;
 
-          // 1. Handle removals
-          final existingIds = snapshot.docs.map((d) => d.id).toSet();
-          nextSessions.removeWhere((id, session) {
-            if (!existingIds.contains(id)) {
-              removedSessions[id] = session;
-              changed = true;
-              return true;
-            }
-            return false;
-          });
+            // 1. Handle removals
+            final existingIds = snapshot.docs.map((d) => d.id).toSet();
+            nextSessions.removeWhere((id, session) {
+              if (!existingIds.contains(id)) {
+                removedSessions[id] = session;
+                changed = true;
+                return true;
+              }
+              return false;
+            });
 
-          // 2. Handle updates/additions
-          for (final doc in snapshot.docs) {
-            final data = doc.data();
-            final recipeId = doc.id;
-            final updatedAt =
-                (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+            // 2. Handle updates/additions
+            for (final doc in snapshot.docs) {
+              final data = doc.data();
+              final recipeId = doc.id;
+              final updatedAt =
+                  (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
 
-            final current = nextSessions[recipeId];
+              final current = nextSessions[recipeId];
 
-            // If we don't have it or it's newer from remote
-            if (current == null || updatedAt.isAfter(current.updatedAt)) {
-              var recipe = recipeFromSessionSnapshot(recipeId, data);
+              // If we don't have it or it's newer from remote
+              if (current == null || updatedAt.isAfter(current.updatedAt)) {
+                var recipe = recipeFromSessionSnapshot(recipeId, data);
 
-              if (recipe == null) {
-                final legacyVariationId = LegacyRecipeVariationId.parse(
-                  recipeId,
-                );
-                final parentRecipeId = legacyVariationId?.parentId ?? recipeId;
-                final recipeDoc = await FirebaseFirestore.instance
-                    .collection('recipes')
-                    .doc(parentRecipeId)
-                    .get();
+                if (recipe == null) {
+                  final legacyVariationId = LegacyRecipeVariationId.parse(
+                    recipeId,
+                  );
+                  final parentRecipeId =
+                      legacyVariationId?.parentId ?? recipeId;
+                  try {
+                    final recipeDoc = await FirebaseFirestore.instance
+                        .collection('recipes')
+                        .doc(parentRecipeId)
+                        .get();
 
-                if (recipeDoc.exists) {
-                  recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data());
+                    if (recipeDoc.exists) {
+                      recipe = RecipeModel.fromMap(
+                        recipeDoc.id,
+                        recipeDoc.data(),
+                      );
 
-                  final legacyVariation = legacyVariationId == null
-                      ? null
-                      : legacyRecipeVariationFromParent(
-                          parent: recipe,
-                          variationId: legacyVariationId,
-                        );
-                  if (legacyVariation != null) {
-                    recipe = legacyVariation;
+                      final legacyVariation = legacyVariationId == null
+                          ? null
+                          : legacyRecipeVariationFromParent(
+                              parent: recipe,
+                              variationId: legacyVariationId,
+                            );
+                      if (legacyVariation != null) {
+                        recipe = legacyVariation;
+                      }
+                    }
+                  } on FirebaseException catch (e, st) {
+                    if (e.code == 'permission-denied' ||
+                        e.code == 'not-found') {
+                      Logger.log(
+                        'Skipped inaccessible cooking session recipe ($parentRecipeId): ${e.code}',
+                      );
+                    } else {
+                      Logger.warn(
+                        'Failed to load cooking session recipe ($parentRecipeId): ${e.code}',
+                        e,
+                        st,
+                      );
+                    }
                   }
                 }
-              }
 
-              if (recipe != null) {
-                nextSessions[recipeId] = RecipeCookingState(
-                  recipe: recipe,
-                  currentStepIndex: data['currentStepIndex'] ?? 0,
-                  timers: (data['timers'] as List? ?? [])
-                      .map((t) => StepTimer.fromMap(t))
-                      .toList(),
-                  checkedIngredients: Set<String>.from(
-                    data['checkedIngredients'] ?? [],
-                  ),
-                  adjustedQuantities: parseCookingAdjustedQuantities(
-                    data['adjustedQuantities'],
-                  ),
-                  updatedAt: updatedAt,
-                  alarmActive: data['alarmActive'] ?? false,
-                  handsFreeMode: data['handsFreeMode'] == true,
-                  largeTypeMode: data['largeTypeMode'] == true,
-                );
-                changed = true;
+                if (recipe != null) {
+                  nextSessions[recipeId] = RecipeCookingState(
+                    recipe: recipe,
+                    currentStepIndex: data['currentStepIndex'] ?? 0,
+                    timers: (data['timers'] as List? ?? [])
+                        .map((t) => StepTimer.fromMap(t))
+                        .toList(),
+                    checkedIngredients: Set<String>.from(
+                      data['checkedIngredients'] ?? [],
+                    ),
+                    adjustedQuantities: parseCookingAdjustedQuantities(
+                      data['adjustedQuantities'],
+                    ),
+                    updatedAt: updatedAt,
+                    alarmActive: data['alarmActive'] ?? false,
+                    handsFreeMode: data['handsFreeMode'] == true,
+                    largeTypeMode: data['largeTypeMode'] == true,
+                  );
+                  changed = true;
+                }
               }
             }
-          }
 
-          if (changed) {
-            state = state.copyWith(
-              sessions: nextSessions,
-              activeRecipeId:
-                  state.activeRecipeId ??
-                  (nextSessions.isNotEmpty ? nextSessions.keys.first : null),
-            );
-            for (final entry in removedSessions.entries) {
-              unawaited(
-                _cancelSessionTimerAlarms(entry.key, entry.value.timers),
+            if (changed) {
+              state = state.copyWith(
+                sessions: nextSessions,
+                activeRecipeId:
+                    state.activeRecipeId ??
+                    (nextSessions.isNotEmpty ? nextSessions.keys.first : null),
               );
+              for (final entry in removedSessions.entries) {
+                unawaited(
+                  _cancelSessionTimerAlarms(entry.key, entry.value.timers),
+                );
+              }
+              for (final entry in nextSessions.entries) {
+                _scheduleRunningTimerAlarms(entry.key, entry.value);
+              }
             }
-            for (final entry in nextSessions.entries) {
-              _scheduleRunningTimerAlarms(entry.key, entry.value);
-            }
-          }
-        },
-        onError: (e, st) {
-          FirestorePermissionLogger.logIfPermissionDenied(
-            feature: 'CookingSessions',
-            operation: 'listenSessions',
-            path: 'users/$userId/active_cooking_sessions',
-            error: e,
-            stackTrace: st,
-          );
-        });
+          },
+          onError: (e, st) {
+            FirestorePermissionLogger.logIfPermissionDenied(
+              feature: 'CookingSessions',
+              operation: 'listenSessions',
+              path: 'users/$userId/active_cooking_sessions',
+              error: e,
+              stackTrace: st,
+            );
+          },
+        );
   }
 
   Future<void> _persist(String recipeId) async {
@@ -638,175 +659,176 @@ class CookingNotifier extends StateNotifier<CookingState> {
       result = await firestore.runTransaction<CookingCompletionResult>((
         transaction,
       ) async {
-      final lineRefs = <String, DocumentReference<Map<String, dynamic>>>{};
-      if (householdId.isNotEmpty) {
-        for (final input in deductionInputs) {
-          final candidateLineIds =
-              candidateLineIdsByIngredient[input.ingredientId] ??
-              {input.lineId};
-          for (final lineId in candidateLineIds) {
-            lineRefs.putIfAbsent(
-              lineId,
-              () => firestore
-                  .collection('households')
-                  .doc(householdId)
-                  .collection('pantry_lines')
-                  .doc(lineId),
-            );
-          }
-        }
-      }
-
-      final lineSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-      for (final entry in lineRefs.entries) {
-        lineSnapshots[entry.key] = await transaction.get(entry.value);
-      }
-
-      final pantryRestorations = <Map<String, dynamic>>[];
-      final pantryDeductions = <Map<String, dynamic>>[];
-      final workingLines = <String, Map<String, dynamic>>{};
-
-      for (final entry in lineSnapshots.entries) {
-        final snapshot = entry.value;
-        if (!snapshot.exists) continue;
-        final data = snapshot.data();
-        if (data == null) continue;
-        workingLines[entry.key] = _deepCopyLineData(data);
-        pantryRestorations.add({
-          'lineId': entry.key,
-          'data': _deepCopyLineData(data),
-        });
-      }
-
-      for (final input in deductionInputs) {
-        var remainingQuantity = input.quantity;
-        final candidateLineIds = _sortedDeductionCandidateLineIds(
-          workingLines: workingLines,
-          input: input,
-          candidateLineIds:
-              candidateLineIdsByIngredient[input.ingredientId] ??
-              {input.lineId},
-        );
-
-        for (final lineId in candidateLineIds) {
-          if (remainingQuantity <= 0) break;
-          final lineData = workingLines[lineId];
-          if (lineData == null) continue;
-
-          final deduction = _applyCookingDeduction(
-            lineData,
-            _CookingPantryDeductionInput(
-              lineId: lineId,
-              ingredientId: input.ingredientId,
-              displayName: input.displayName,
-              quantity: remainingQuantity,
-              unit: input.unit,
-            ),
-          );
-          if (deduction == null) continue;
-
-          pantryDeductions.add(deduction);
-          final consumedRecipeAmount = _doubleFromAny(
-            deduction['recipeAmount'],
-          );
-          if (consumedRecipeAmount <= 0 ||
-              deduction.containsKey('confidencePenalty')) {
-            break;
-          }
-          remainingQuantity = (remainingQuantity - consumedRecipeAmount).clamp(
-            0.0,
-            double.infinity,
-          );
-        }
-      }
-
-      final depletedIngredientNames = <String>[];
-      final lowStockIngredientNames = <String>[];
-
-      if (depletionStates != null) {
-        for (final ingredient in recipe.ingredients) {
-          final state = depletionStates[ingredient.id];
-          if (state == null) continue;
-
-          final canonicalIngredientId =
-              ingredient.ingredientId?.trim().isNotEmpty == true
-              ? ingredient.ingredientId!.trim()
-              : PantryIngredientIds.localFromDisplayName(ingredient.name);
-          final candidateLineIds =
-              candidateLineIdsByIngredient[canonicalIngredientId] ??
-              {canonicalIngredientId};
-
-          for (final lineId in candidateLineIds) {
-            final lineData = workingLines[lineId];
-            if (lineData == null) continue;
-
-            final quantity = Map<String, dynamic>.from(
-              lineData['quantity'] as Map? ?? const <String, dynamic>{},
-            );
-
-            switch (state) {
-              case DepletionState.empty:
-                quantity['value'] = 0.0;
-                lineData['quantity'] = quantity;
-                lineData['quantityConfidence'] = 0.0;
-                lineData['status'] = 'empty';
-                lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
-                if (!depletedIngredientNames.contains(ingredient.name)) {
-                  depletedIngredientNames.add(ingredient.name);
-                }
-              case DepletionState.low:
-                final curVal = _doubleFromAny(quantity['value']);
-                quantity['value'] = curVal > 1.0 ? 1.0 : curVal;
-                lineData['quantity'] = quantity;
-                lineData['quantityConfidence'] = 0.35;
-                lineData['status'] = 'unsure';
-                lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
-                if (!lowStockIngredientNames.contains(ingredient.name)) {
-                  lowStockIngredientNames.add(ingredient.name);
-                }
-              case DepletionState.plenty:
-                final curVal = _doubleFromAny(quantity['value']);
-                if (curVal > 0) {
-                  lineData['quantityConfidence'] = 1.0;
-                  lineData['identityConfidence'] = 1.0;
-                  lineData['status'] = 'in_stock';
-                  lineData['lastConfirmedAt'] = FieldValue.serverTimestamp();
-                  lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
-                }
+        final lineRefs = <String, DocumentReference<Map<String, dynamic>>>{};
+        if (householdId.isNotEmpty) {
+          for (final input in deductionInputs) {
+            final candidateLineIds =
+                candidateLineIdsByIngredient[input.ingredientId] ??
+                {input.lineId};
+            for (final lineId in candidateLineIds) {
+              lineRefs.putIfAbsent(
+                lineId,
+                () => firestore
+                    .collection('households')
+                    .doc(householdId)
+                    .collection('pantry_lines')
+                    .doc(lineId),
+              );
             }
           }
         }
-      }
 
-      for (final entry in workingLines.entries) {
-        final lineRef = lineRefs[entry.key];
-        if (lineRef == null) continue;
-        final lineQty = _doubleFromAny(entry.value['quantity']?['value']);
-        if (entry.value['status'] == 'empty' || lineQty <= 0) {
-          transaction.delete(lineRef);
-        } else {
-          transaction.set(lineRef, entry.value, SetOptions(merge: false));
+        final lineSnapshots =
+            <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        for (final entry in lineRefs.entries) {
+          lineSnapshots[entry.key] = await transaction.get(entry.value);
         }
-      }
 
-      transaction.delete(activeSessionRef);
-      transaction.delete(planDoc);
-      if (legacyVariationPlanDoc != null) {
-        transaction.delete(legacyVariationPlanDoc);
-      }
-      final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
-      transaction.set(historyRef, {
-        'userId': user.id,
-        'cookedByName': userName,
-        'householdId': householdId,
-        'recipeId': recipeId,
-        'recipeTitle': recipe.title,
-        'completedAt': FieldValue.serverTimestamp(),
-        'pantryDeductions': pantryDeductions,
-        'pantryRestorations': pantryRestorations,
-        'pantryDeductionUndone': false,
-        ...costSnapshot,
-      });
+        final pantryRestorations = <Map<String, dynamic>>[];
+        final pantryDeductions = <Map<String, dynamic>>[];
+        final workingLines = <String, Map<String, dynamic>>{};
+
+        for (final entry in lineSnapshots.entries) {
+          final snapshot = entry.value;
+          if (!snapshot.exists) continue;
+          final data = snapshot.data();
+          if (data == null) continue;
+          workingLines[entry.key] = _deepCopyLineData(data);
+          pantryRestorations.add({
+            'lineId': entry.key,
+            'data': _deepCopyLineData(data),
+          });
+        }
+
+        for (final input in deductionInputs) {
+          var remainingQuantity = input.quantity;
+          final candidateLineIds = _sortedDeductionCandidateLineIds(
+            workingLines: workingLines,
+            input: input,
+            candidateLineIds:
+                candidateLineIdsByIngredient[input.ingredientId] ??
+                {input.lineId},
+          );
+
+          for (final lineId in candidateLineIds) {
+            if (remainingQuantity <= 0) break;
+            final lineData = workingLines[lineId];
+            if (lineData == null) continue;
+
+            final deduction = _applyCookingDeduction(
+              lineData,
+              _CookingPantryDeductionInput(
+                lineId: lineId,
+                ingredientId: input.ingredientId,
+                displayName: input.displayName,
+                quantity: remainingQuantity,
+                unit: input.unit,
+              ),
+            );
+            if (deduction == null) continue;
+
+            pantryDeductions.add(deduction);
+            final consumedRecipeAmount = _doubleFromAny(
+              deduction['recipeAmount'],
+            );
+            if (consumedRecipeAmount <= 0 ||
+                deduction.containsKey('confidencePenalty')) {
+              break;
+            }
+            remainingQuantity = (remainingQuantity - consumedRecipeAmount)
+                .clamp(0.0, double.infinity);
+          }
+        }
+
+        final depletedIngredientNames = <String>[];
+        final lowStockIngredientNames = <String>[];
+
+        if (depletionStates != null) {
+          for (final ingredient in recipe.ingredients) {
+            final state = depletionStates[ingredient.id];
+            if (state == null) continue;
+
+            final canonicalIngredientId =
+                ingredient.ingredientId?.trim().isNotEmpty == true
+                ? ingredient.ingredientId!.trim()
+                : PantryIngredientIds.localFromDisplayName(ingredient.name);
+            final candidateLineIds =
+                candidateLineIdsByIngredient[canonicalIngredientId] ??
+                {canonicalIngredientId};
+
+            for (final lineId in candidateLineIds) {
+              final lineData = workingLines[lineId];
+              if (lineData == null) continue;
+
+              final quantity = Map<String, dynamic>.from(
+                lineData['quantity'] as Map? ?? const <String, dynamic>{},
+              );
+
+              switch (state) {
+                case DepletionState.empty:
+                  quantity['value'] = 0.0;
+                  lineData['quantity'] = quantity;
+                  lineData['quantityConfidence'] = 0.0;
+                  lineData['status'] = 'empty';
+                  lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                  if (!depletedIngredientNames.contains(ingredient.name)) {
+                    depletedIngredientNames.add(ingredient.name);
+                  }
+                case DepletionState.low:
+                  final curVal = _doubleFromAny(quantity['value']);
+                  quantity['value'] = curVal > 1.0 ? 1.0 : curVal;
+                  lineData['quantity'] = quantity;
+                  lineData['quantityConfidence'] = 0.35;
+                  lineData['status'] = 'unsure';
+                  lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                  if (!lowStockIngredientNames.contains(ingredient.name)) {
+                    lowStockIngredientNames.add(ingredient.name);
+                  }
+                case DepletionState.plenty:
+                  final curVal = _doubleFromAny(quantity['value']);
+                  if (curVal > 0) {
+                    lineData['quantityConfidence'] = 1.0;
+                    lineData['identityConfidence'] = 1.0;
+                    lineData['status'] = 'in_stock';
+                    lineData['lastConfirmedAt'] = FieldValue.serverTimestamp();
+                    lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                  }
+              }
+            }
+          }
+        }
+
+        for (final entry in workingLines.entries) {
+          final lineRef = lineRefs[entry.key];
+          if (lineRef == null) continue;
+          final lineQty = _doubleFromAny(entry.value['quantity']?['value']);
+          if (entry.value['status'] == 'empty' || lineQty <= 0) {
+            transaction.delete(lineRef);
+          } else {
+            transaction.set(lineRef, entry.value, SetOptions(merge: false));
+          }
+        }
+
+        transaction.delete(activeSessionRef);
+        transaction.delete(planDoc);
+        if (legacyVariationPlanDoc != null) {
+          transaction.delete(legacyVariationPlanDoc);
+        }
+        final userName = user.displayName.isNotEmpty
+            ? user.displayName
+            : user.username;
+        transaction.set(historyRef, {
+          'userId': user.id,
+          'cookedByName': userName,
+          'householdId': householdId,
+          'recipeId': recipeId,
+          'recipeTitle': recipe.title,
+          'completedAt': FieldValue.serverTimestamp(),
+          'pantryDeductions': pantryDeductions,
+          'pantryRestorations': pantryRestorations,
+          'pantryDeductionUndone': false,
+          ...costSnapshot,
+        });
 
         return CookingCompletionResult(
           historyId: historyRef.id,
@@ -844,12 +866,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
     }
 
     try {
-      ref.read(kitchenMetricsTrackerProvider).trackMealCookedCompleted(
-        recipeId: recipeId,
-        householdId: householdId,
-        servings: recipe.servings,
-        duration: const Duration(minutes: 30),
-      );
+      ref
+          .read(kitchenMetricsTrackerProvider)
+          .trackMealCookedCompleted(
+            recipeId: recipeId,
+            householdId: householdId,
+            servings: recipe.servings,
+            duration: const Duration(minutes: 30),
+          );
     } catch (_) {}
 
     // Clean up active household group cook session for this recipe if any
@@ -972,14 +996,16 @@ class CookingNotifier extends StateNotifier<CookingState> {
           .doc(recipeId)
           .collection('reviews')
           .add({
-        'userId': user.id,
-        'userName': user.displayName.isEmpty ? 'Home Cook' : user.displayName,
-        'userAvatar': user.avatarUrl ?? '',
-        'photoUrl': photoUrl,
-        'comment': comment ?? 'Cooked this!',
-        'rating': rating,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+            'userId': user.id,
+            'userName': user.displayName.isEmpty
+                ? 'Home Cook'
+                : user.displayName,
+            'userAvatar': user.avatarUrl ?? '',
+            'photoUrl': photoUrl,
+            'comment': comment ?? 'Cooked this!',
+            'rating': rating,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
       return true;
     } catch (e, st) {
       FirestorePermissionLogger.logIfPermissionDenied(

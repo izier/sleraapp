@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -26,14 +27,15 @@ class HomeQuickActionBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final currentFilter = ref.watch(homeFilterProvider);
     final isReadySelected = currentFilter == HomeFilter.zeroSpend;
 
     final actions = [
       _QuickActionItem(
         label: t.homeQuickActionReadyToCook,
-        icon: CupertinoIcons.flame_fill,
-        accentColor: AppColors.success,
+        icon: AppIcons.cook,
+        accentColor: ext.successText,
         isSelected: isReadySelected,
         onTap: () {
           HapticFeedback.lightImpact();
@@ -47,8 +49,8 @@ class HomeQuickActionBar extends ConsumerWidget {
       ),
       _QuickActionItem(
         label: t.homeQuickActionAiRecipe,
-        icon: CupertinoIcons.sparkles,
-        accentColor: theme.colorScheme.primary,
+        icon: AppIcons.aiSparkles,
+        accentColor: ext.primaryText,
         onTap: () {
           HapticFeedback.lightImpact();
           RecipeImportSheet.show(context);
@@ -56,7 +58,7 @@ class HomeQuickActionBar extends ConsumerWidget {
       ),
       _QuickActionItem(
         label: t.homeQuickActionMealPlan,
-        icon: CupertinoIcons.calendar,
+        icon: AppIcons.calendar,
         accentColor: AppColors.secondary,
         onTap: () {
           HapticFeedback.lightImpact();
@@ -65,8 +67,8 @@ class HomeQuickActionBar extends ConsumerWidget {
       ),
       _QuickActionItem(
         label: t.homeQuickActionFoodReels,
-        icon: CupertinoIcons.play_circle_fill,
-        accentColor: AppColors.primary,
+        icon: AppIcons.play,
+        accentColor: theme.colorScheme.primary,
         onTap: () {
           HapticFeedback.lightImpact();
           context.push(RouteNames.videoFeed, extra: {'initialIndex': 0});
@@ -74,7 +76,7 @@ class HomeQuickActionBar extends ConsumerWidget {
       ),
       _QuickActionItem(
         label: t.marketRadarTitle,
-        icon: CupertinoIcons.chart_bar_alt_fill,
+        icon: AppIcons.chartBar,
         accentColor: theme.colorScheme.tertiary,
         onTap: () {
           HapticFeedback.lightImpact();
@@ -109,7 +111,7 @@ class _QuickActionItem {
   });
 
   final String label;
-  final IconData icon;
+  final AppIconPair icon;
   final Color accentColor;
   final VoidCallback onTap;
   final bool isSelected;
@@ -122,32 +124,30 @@ class _QuickActionCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
     final bg = item.isSelected
-        ? item.accentColor.withValues(alpha: 0.18)
+        ? item.accentColor.withValues(alpha: 0.16)
         : appTheme.surfaceAltColor;
 
     final borderColor = item.isSelected
-        ? item.accentColor.withValues(alpha: 0.6)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.35);
+        ? item.accentColor.withValues(alpha: 0.55)
+        : appTheme.borderHairline;
 
     final textColor = item.isSelected
         ? item.accentColor
-        : theme.colorScheme.onSurface;
+        : appTheme.textPrimary;
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: InkWell(
         onTap: item.onTap,
         borderRadius: AppRadius.chipRadius,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppAnimations.fast,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            horizontal: AppSpacing.chipHorizontal,
+            vertical: AppSpacing.chipVertical,
           ),
           decoration: BoxDecoration(
             color: bg,
@@ -160,14 +160,19 @@ class _QuickActionCapsule extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(item.icon, size: 16, color: item.accentColor),
-              const SizedBox(width: AppSpacing.xs),
+              AppIcon(
+                item.icon,
+                selected: true,
+                size: AppIconSize.inline,
+                color: item.accentColor,
+              ),
+              const SizedBox(width: AppSpacing.inlineGap),
               Text(
                 item.label,
                 style: AppTypography.caption1Emphasized.copyWith(
                   color: textColor,
                   fontWeight: item.isSelected
-                      ? FontWeight.bold
+                      ? FontWeight.w700
                       : FontWeight.w600,
                 ),
               ),

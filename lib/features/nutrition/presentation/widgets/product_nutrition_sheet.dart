@@ -1,10 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/open_food_facts_product.dart';
@@ -56,7 +52,10 @@ class ProductNutritionSheet extends StatelessWidget {
                             width: 80,
                             height: 80,
                             color: theme.colorScheme.surfaceContainerHighest,
-                            child: const Icon(CupertinoIcons.barcode_viewfinder),
+                            child: const AppIcon(
+                              AppIcons.barcode,
+                              size: AppIconSize.nav,
+                            ),
                           ),
                         ),
                       )
@@ -68,7 +67,10 @@ class ProductNutritionSheet extends StatelessWidget {
                           color: theme.colorScheme.surfaceContainerHighest,
                           borderRadius: AppRadius.cardRadius,
                         ),
-                        child: const Icon(CupertinoIcons.barcode_viewfinder, size: 36),
+                        child: const AppIcon(
+                          AppIcons.barcode,
+                          size: AppIconSize.feature,
+                        ),
                       ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(

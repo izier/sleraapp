@@ -1,9 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
@@ -82,11 +83,11 @@ class SleraButton extends StatefulWidget {
     this.foregroundColor,
     this.padding,
     this.semanticLabel,
-  })  : variant = SleraButtonVariant.filled,
-        assert(
-          label != null || child != null,
-          'Either label or child must be provided to SleraButton',
-        );
+  }) : variant = SleraButtonVariant.filled,
+       assert(
+         label != null || child != null,
+         'Either label or child must be provided to SleraButton',
+       );
 
   /// Convenient constructor for a tonal button.
   const SleraButton.tonal({
@@ -103,11 +104,11 @@ class SleraButton extends StatefulWidget {
     this.foregroundColor,
     this.padding,
     this.semanticLabel,
-  })  : variant = SleraButtonVariant.tonal,
-        assert(
-          label != null || child != null,
-          'Either label or child must be provided to SleraButton',
-        );
+  }) : variant = SleraButtonVariant.tonal,
+       assert(
+         label != null || child != null,
+         'Either label or child must be provided to SleraButton',
+       );
 
   /// Convenient constructor for an outlined button.
   const SleraButton.outlined({
@@ -124,11 +125,11 @@ class SleraButton extends StatefulWidget {
     this.foregroundColor,
     this.padding,
     this.semanticLabel,
-  })  : variant = SleraButtonVariant.outlined,
-        assert(
-          label != null || child != null,
-          'Either label or child must be provided to SleraButton',
-        );
+  }) : variant = SleraButtonVariant.outlined,
+       assert(
+         label != null || child != null,
+         'Either label or child must be provided to SleraButton',
+       );
 
   /// Convenient constructor for a ghost button.
   const SleraButton.ghost({
@@ -145,11 +146,11 @@ class SleraButton extends StatefulWidget {
     this.foregroundColor,
     this.padding,
     this.semanticLabel,
-  })  : variant = SleraButtonVariant.ghost,
-        assert(
-          label != null || child != null,
-          'Either label or child must be provided to SleraButton',
-        );
+  }) : variant = SleraButtonVariant.ghost,
+       assert(
+         label != null || child != null,
+         'Either label or child must be provided to SleraButton',
+       );
 
   /// Convenient constructor for a destructive button.
   const SleraButton.destructive({
@@ -166,11 +167,11 @@ class SleraButton extends StatefulWidget {
     this.foregroundColor,
     this.padding,
     this.semanticLabel,
-  })  : variant = SleraButtonVariant.destructive,
-        assert(
-          label != null || child != null,
-          'Either label or child must be provided to SleraButton',
-        );
+  }) : variant = SleraButtonVariant.destructive,
+       assert(
+         label != null || child != null,
+         'Either label or child must be provided to SleraButton',
+       );
 
   final VoidCallback? onPressed;
   final String? label;
@@ -213,20 +214,18 @@ class _SleraButtonState extends State<SleraButton> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
-    final colors = _resolveColors(isDark);
+    final colors = _resolveColors(ext);
     final metrics = _resolveMetrics();
 
     final scale = _isPressed ? 0.97 : 1.0;
 
-    Widget content = widget.child ??
+    Widget content =
+        widget.child ??
         Text(
           widget.label!,
-          style: metrics.textStyle.copyWith(
-            color: colors.foreground,
-          ),
+          style: metrics.textStyle.copyWith(color: colors.foreground),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         );
@@ -243,10 +242,7 @@ class _SleraButtonState extends State<SleraButton> {
       );
     } else if (widget.icon != null) {
       final iconWidget = IconTheme(
-        data: IconThemeData(
-          color: colors.foreground,
-          size: metrics.iconSize,
-        ),
+        data: IconThemeData(color: colors.foreground, size: metrics.iconSize),
         child: widget.icon!,
       );
 
@@ -277,9 +273,7 @@ class _SleraButtonState extends State<SleraButton> {
       padding: effectivePadding,
       decoration: ShapeDecoration(
         color: colors.background,
-        shape: StadiumBorder(
-          side: colors.border ?? BorderSide.none,
-        ),
+        shape: StadiumBorder(side: colors.border ?? BorderSide.none),
       ),
       child: Center(
         child: DefaultTextStyle.merge(
@@ -307,10 +301,7 @@ class _SleraButtonState extends State<SleraButton> {
     );
 
     if (widget.width != null) {
-      interactive = SizedBox(
-        width: widget.width,
-        child: interactive,
-      );
+      interactive = SizedBox(width: widget.width, child: interactive);
     }
 
     final buttonSemantics = Semantics(
@@ -328,16 +319,13 @@ class _SleraButtonState extends State<SleraButton> {
     );
 
     if (!_isEnabled) {
-      return Opacity(
-        opacity: 0.40,
-        child: buttonSemantics,
-      );
+      return Opacity(opacity: 0.40, child: buttonSemantics);
     }
 
     return buttonSemantics;
   }
 
-  _ButtonColors _resolveColors(bool isDark) {
+  _ButtonColors _resolveColors(AppThemeExtension ext) {
     Color defaultBg;
     Color defaultFg;
     BorderSide? defaultBorder;
@@ -348,22 +336,19 @@ class _SleraButtonState extends State<SleraButton> {
         break;
 
       case SleraButtonVariant.tonal:
-        defaultBg = isDark ? const Color(0x28FF383C) : AppColors.primarySurface;
-        defaultFg = isDark ? AppColors.primaryLight : AppColors.primaryText;
+        defaultBg = ext.tonalBg;
+        defaultFg = ext.primaryText;
         break;
 
       case SleraButtonVariant.outlined:
-        defaultBg = Colors.transparent;
-        defaultFg = isDark ? AppColors.textOnDark : AppColors.textPrimary;
-        defaultBorder = BorderSide(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-          width: 1.0,
-        );
+        defaultBg = AppColors.transparent;
+        defaultFg = ext.textPrimary;
+        defaultBorder = BorderSide(color: ext.borderHairline, width: 1.0);
         break;
 
       case SleraButtonVariant.ghost:
-        defaultBg = Colors.transparent;
-        defaultFg = isDark ? AppColors.textOnDark : AppColors.textPrimary;
+        defaultBg = AppColors.transparent;
+        defaultFg = ext.textPrimary;
         break;
 
       case SleraButtonVariant.destructive:
@@ -384,36 +369,28 @@ class _SleraButtonState extends State<SleraButton> {
       case SleraButtonSize.small:
         return const _ButtonMetrics(
           visualHeight: 36.0,
-          padding: EdgeInsets.symmetric(horizontal: 14.0),
-          textStyle: TextStyle(
-            fontSize: 14.0,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
-          ),
-          iconSize: 16.0,
-          iconSpacing: 6.0,
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.chipHorizontal),
+          textStyle: AppTypography.buttonSmall,
+          iconSize: AppIconSize.inline,
+          iconSpacing: AppSpacing.xs6,
         );
 
       case SleraButtonSize.regular:
         return const _ButtonMetrics(
-          visualHeight: 48.0,
-          padding: EdgeInsets.symmetric(horizontal: 20.0),
-          textStyle: TextStyle(
-            fontSize: 16.0,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
-          ),
-          iconSize: 18.0,
-          iconSpacing: 8.0,
+          visualHeight: AppSpacing.hitTarget,
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md20),
+          textStyle: AppTypography.buttonMedium,
+          iconSize: AppIconSize.control,
+          iconSpacing: AppSpacing.sm,
         );
 
       case SleraButtonSize.large:
         return const _ButtonMetrics(
           visualHeight: 54.0,
-          padding: EdgeInsets.symmetric(horizontal: 24.0),
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           textStyle: AppTypography.buttonLarge,
-          iconSize: 20.0,
-          iconSpacing: 8.0,
+          iconSize: AppIconSize.control,
+          iconSpacing: AppSpacing.sm,
         );
     }
   }

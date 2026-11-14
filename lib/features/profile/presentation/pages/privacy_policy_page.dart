@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import 'settings_detail_pages.dart';
 
 class PrivacyPolicyPage extends StatelessWidget {
@@ -11,12 +13,12 @@ class PrivacyPolicyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return SettingsDetailScaffold(
       title: t.privacyPolicy,
       children: [
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -25,11 +27,11 @@ class PrivacyPolicyPage extends StatelessWidget {
               Text(
                 t.effectiveDatePrefix('May 19, 2026'),
                 style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ext.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              const Divider(),
+              Divider(height: 1, color: ext.dividerColor),
               const SizedBox(height: AppSpacing.md),
               _buildParagraph(
                 'Slera is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Slera collects, uses, stores, shares, and protects user information when users access or use the Slera mobile application and related services.',
@@ -71,7 +73,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                 child: Text(
                   t.privacyPolicyContact('support@slera.app'),
                   style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
               ),

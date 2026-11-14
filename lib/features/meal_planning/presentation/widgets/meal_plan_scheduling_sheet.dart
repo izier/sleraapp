@@ -1,13 +1,13 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 
 class MealPlanScheduleResult {
   MealPlanScheduleResult({
@@ -145,31 +145,13 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
         const SizedBox(height: AppSpacing.sm),
 
         // Plan mode selector: Specific Date vs Flexible
-        CupertinoSlidingSegmentedControl<bool>(
-          groupValue: _isSpecificDate,
-          children: {
-            true: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
-              child: Text(
-                t.specificDate,
-                style: AppTypography.footnote.copyWith(
-                  fontWeight: _isSpecificDate ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            ),
-            false: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
-              child: Text(
-                t.flexibleAnytime,
-                style: AppTypography.footnote.copyWith(
-                  fontWeight: !_isSpecificDate ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            ),
-          },
-          onValueChanged: (val) {
-            if (val != null) setState(() => _isSpecificDate = val);
-          },
+        SleraTabBar<bool>(
+          selectedValue: _isSpecificDate,
+          onChanged: (val) => setState(() => _isSpecificDate = val),
+          items: [
+            SleraTabItem(value: true, label: t.specificDate),
+            SleraTabItem(value: false, label: t.flexibleAnytime),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
 
@@ -189,7 +171,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(CupertinoIcons.calendar, size: 20),
+                  const AppIcon(AppIcons.calendar, size: AppIconSize.control),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
@@ -199,9 +181,9 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                       style: AppTypography.body,
                     ),
                   ),
-                  Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
+                  AppIcon(
+                    AppIcons.forward,
+                    size: AppIconSize.inline,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ],
@@ -256,21 +238,15 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
           ),
           const SizedBox(height: AppSpacing.sm),
         ] else ...[
-          Container(
+          SleraCard.tonal(
+            borderRadius: AppRadius.md,
             padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
             child: Row(
               children: [
-                Icon(
-                  CupertinoIcons.sparkles,
+                AppIcon(
+                  AppIcons.aiSparkles,
                   color: theme.colorScheme.primary,
-                  size: 20,
+                  size: AppIconSize.control,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -292,42 +268,11 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(t.servings, style: AppTypography.labelMedium),
-            Row(
-              children: [
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: _servings > 1
-                      ? () => setState(() => _servings--)
-                      : null,
-                  child: Icon(
-                    CupertinoIcons.minus_circle,
-                    size: 28,
-                    color: _servings > 1
-                        ? theme.colorScheme.primary
-                        : theme.disabledColor,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  child: Text(
-                    _servings.toString(),
-                    style: AppTypography.title3.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => setState(() => _servings++),
-                  child: Icon(
-                    CupertinoIcons.plus_circle,
-                    size: 28,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ],
+            _StepperControl(
+              value: _servings,
+              minValue: 1,
+              onDecrement: () => setState(() => _servings--),
+              onIncrement: () => setState(() => _servings++),
             ),
           ],
         ),
@@ -352,7 +297,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                 ],
               ),
             ),
-            CupertinoSwitch(
+            Switch.adaptive(
               value: _leftoversPlanned,
               activeTrackColor: theme.colorScheme.primary,
               onChanged: (val) {
@@ -382,42 +327,11 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                   ),
                 ),
               ),
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: _leftoverServings > 0
-                        ? () => setState(() => _leftoverServings--)
-                        : null,
-                    child: Icon(
-                      CupertinoIcons.minus_circle,
-                      size: 28,
-                      color: _leftoverServings > 0
-                          ? theme.colorScheme.primary
-                          : theme.disabledColor,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    child: Text(
-                      _leftoverServings.toString(),
-                      style: AppTypography.title3.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => setState(() => _leftoverServings++),
-                    child: Icon(
-                      CupertinoIcons.plus_circle,
-                      size: 28,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
+              _StepperControl(
+                value: _leftoverServings,
+                minValue: 0,
+                onDecrement: () => setState(() => _leftoverServings--),
+                onIncrement: () => setState(() => _leftoverServings++),
               ),
             ],
           ),
@@ -429,33 +343,16 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
-                  foregroundColor: theme.colorScheme.onSurface,
-                  textStyle: AppTypography.buttonMedium,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-                ),
+              child: SleraButton.outlined(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(t.cancel),
+                label: t.cancel,
+                width: double.infinity,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: FilledButton(
+              child: SleraButton.filled(
                 key: const Key('meal-plan-confirm'),
-                style: FilledButton.styleFrom(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: theme.colorScheme.onPrimary,
-                  textStyle: AppTypography.buttonMedium,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-                ),
                 onPressed: () {
                   Navigator.of(context).pop(
                     MealPlanScheduleResult(
@@ -469,18 +366,56 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                     ),
                   );
                 },
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(CupertinoIcons.checkmark_alt, size: 18),
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(child: Text(t.savePlan)),
-                  ],
-                ),
+                icon: const AppIcon(AppIcons.check, size: AppIconSize.inline),
+                label: t.savePlan,
+                width: double.infinity,
               ),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StepperControl extends StatelessWidget {
+  const _StepperControl({
+    required this.value,
+    required this.minValue,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  final int value;
+  final int minValue;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final canDecrement = value > minValue;
+
+    return Row(
+      children: [
+        SleraIconButton.ghost(
+          appIcon: AppIcons.removeCircle,
+          size: SleraIconButtonSize.medium,
+          color: canDecrement ? theme.colorScheme.primary : theme.disabledColor,
+          onPressed: canDecrement ? onDecrement : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Text(
+            value.toString(),
+            style: AppTypography.title3.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ),
+        SleraIconButton.ghost(
+          appIcon: AppIcons.addCircle,
+          size: SleraIconButtonSize.medium,
+          color: theme.colorScheme.primary,
+          onPressed: onIncrement,
         ),
       ],
     );

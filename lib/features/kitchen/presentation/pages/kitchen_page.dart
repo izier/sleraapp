@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,12 +11,14 @@ import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -255,12 +256,12 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
                 SleraTabItem(
                   value: 0,
                   label: t.pantry,
-                  icon: CupertinoIcons.archivebox,
+                  iconPair: AppIcons.pantry,
                 ),
                 SleraTabItem(
                   value: 1,
                   label: t.shopping,
-                  icon: CupertinoIcons.cart,
+                  iconPair: AppIcons.shopping,
                 ),
               ],
             ),
@@ -413,14 +414,14 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     bool showAllActions = false,
   }) {
     return [
-      IconButton(
+      SleraIconButton.ghost(
         tooltip: t.householdSettings,
-        icon: const Icon(CupertinoIcons.person_2),
+        appIcon: AppIcons.people,
         onPressed: () => context.push(RouteNames.householdSettings),
       ),
-      IconButton(
+      SleraIconButton.ghost(
         tooltip: t.openFoodFactsSearch,
-        icon: const Icon(CupertinoIcons.search),
+        appIcon: AppIcons.search,
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
       ),
       if (_isProcessingReceipt)
@@ -431,33 +432,24 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             child: const SizedBox(
               width: 24,
               height: 24,
-              child: CupertinoActivityIndicator(),
+              child: AppleLoadingIndicator(size: 18),
             ),
           ),
         )
       else
-        IconButton(
+        SleraIconButton.ghost(
           tooltip: t.kitchenActionHubTitle,
-          icon: const Icon(
-            CupertinoIcons.plus_circle,
-            size: 24,
-          ),
+          appIcon: AppIcons.addCircle,
           onPressed: () => _showActionHub(context),
         ),
-      IconButton(
+      SleraIconButton.ghost(
         tooltip: t.cookWithAiChefTooltip,
-        icon: const AppIcon(
-          AppIcons.aiSparkles,
-          size: AppIconSize.nav,
-        ),
+        appIcon: AppIcons.aiSparkles,
         onPressed: () => PantryChefSheet.show(context),
       ),
-      IconButton(
+      SleraIconButton.ghost(
         tooltip: t.kitchenToolsTitle,
-        icon: const Icon(
-          CupertinoIcons.ellipsis_circle,
-          size: 24,
-        ),
+        appIcon: AppIcons.more,
         onPressed: () => KitchenToolsSheet.show(context),
       ),
     ];
@@ -623,14 +615,13 @@ class _KitchenHouseholdBadge extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    memberCount > 1
-                        ? CupertinoIcons.person_2_fill
-                        : CupertinoIcons.house_fill,
-                    size: 14,
+                  AppIcon(
+                    memberCount > 1 ? AppIcons.people : AppIcons.home,
+                    selected: true,
+                    size: AppIconSize.inline - 2,
                     color: theme.colorScheme.primary,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xs6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
                     child: Text(
@@ -642,11 +633,11 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    CupertinoIcons.chevron_down,
-                    size: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: AppSpacing.xxs * 2),
+                  AppIcon(
+                    AppIcons.chevronDown,
+                    size: AppIconSize.inline - 4,
+                    color: appTheme.textSecondary,
                   ),
                 ],
               ),

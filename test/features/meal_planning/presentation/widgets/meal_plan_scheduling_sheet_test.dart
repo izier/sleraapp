@@ -1,7 +1,7 @@
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -80,7 +80,7 @@ void main() {
     expect(find.text('4'), findsOneWidget);
 
     // Tap plus button to increase servings
-    await tester.tap(find.byIcon(CupertinoIcons.plus_circle).first);
+    await tester.tap(find.byType(SleraIconButton).at(1));
     await tester.pump();
     expect(find.text('5'), findsOneWidget);
 
@@ -89,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Toggle leftovers on
-    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
     // Verify leftover servings title is visible

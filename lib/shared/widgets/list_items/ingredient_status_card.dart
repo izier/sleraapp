@@ -1,19 +1,21 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
-import '../../utils/string_utils.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
-
-import 'package:cupertino_ui/cupertino_ui.dart';
+import '../../../app/theme/tokens/app_typography.dart';
+import '../../utils/string_utils.dart';
+import '../badges/slera_badge.dart';
+import '../layout/slera_card.dart';
 
 class IngredientStatusCard extends StatelessWidget {
   const IngredientStatusCard({
     super.key,
     required this.title,
     required this.subtitle,
-    required this.icon,
+    this.icon,
+    this.appIcon,
     required this.statusLabel,
     required this.statusColor,
     this.priceLabel,
@@ -24,14 +26,15 @@ class IngredientStatusCard extends StatelessWidget {
     this.trailing,
     this.titleDecoration,
     this.badge,
-  });
+  }) : assert(icon != null || appIcon != null);
 
   final String title;
   final String subtitle;
   final String? priceLabel;
   final String? attributionLabel;
   final IconData? attributionIcon;
-  final IconData icon;
+  final IconData? icon;
+  final AppIconPair? appIcon;
   final String statusLabel;
   final Color statusColor;
   final VoidCallback? onTap;
@@ -42,11 +45,10 @@ class IngredientStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
     final statusContainer = Color.alphaBlend(
       statusColor.withValues(alpha: 0.14),
-      theme.colorScheme.surface,
+      ext.cardColor,
     );
 
     return Padding(
@@ -56,133 +58,130 @@ class IngredientStatusCard extends StatelessWidget {
         children: [
           if (badge != null)
             Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.sm, bottom: 4),
+              padding: const EdgeInsets.only(
+                left: AppSpacing.sm,
+                bottom: AppSpacing.xs,
+              ),
               child: badge!,
             ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: appTheme.cardColor,
-              borderRadius: AppRadius.cardRadius,
-              border: Border.all(color: statusColor.withValues(alpha: 0.22)),
+          SleraCard.elevated(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            borderColor: statusColor.withValues(alpha: 0.25),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
             ),
-            child: InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              borderRadius: AppRadius.cardRadius,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
+            child: Row(
+              children: [
+                Container(
+                  width: AppSpacing.xxl,
+                  height: AppSpacing.xxl,
+                  decoration: BoxDecoration(
+                    color: statusContainer,
+                    borderRadius: AppRadius.buttonRadius,
+                  ),
+                  child: appIcon != null
+                      ? AppIcon(
+                          appIcon!,
+                          color: statusColor,
+                          size: AppIconSize.control,
+                        )
+                      : Icon(
+                          icon,
+                          color: statusColor,
+                          size: AppIconSize.control,
+                        ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: AppSpacing.xxl,
-                      height: AppSpacing.xxl,
-                      decoration: BoxDecoration(
-                        color: statusContainer,
-                        borderRadius: AppRadius.buttonRadius,
-                      ),
-                      child: Icon(icon, color: statusColor, size: 20),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title.capitalizeAll(),
-                                  maxLines: 2,
-                                  style: AppTypography.headline.copyWith(
-                                    decoration: titleDecoration,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                          Expanded(
+                            child: Text(
+                              title.capitalizeAll(),
+                              maxLines: 2,
+                              style: AppTypography.headline.copyWith(
+                                color: ext.textPrimary,
+                                decoration: titleDecoration,
                               ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: statusContainer,
-                                  borderRadius: AppRadius.chipRadius,
-                                ),
-                                child: Text(
-                                  statusLabel,
-                                  style: AppTypography.caption2Emphasized
-                                      .copyWith(color: statusColor),
-                                ),
-                              ),
-                            ],
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  subtitle,
-                                  style: AppTypography.footnote.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (priceLabel != null) ...[
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  priceLabel!,
-                                  style: AppTypography.footnoteEmphasized
-                                      .copyWith(
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                ),
-                              ],
-                            ],
+                          const SizedBox(width: AppSpacing.sm),
+                          SleraBadge(
+                            label: statusLabel,
+                            customColor: statusColor,
+                            compact: true,
                           ),
-                          if (attributionLabel != null &&
-                              attributionLabel!.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  attributionIcon ??
-                                      CupertinoIcons.person_crop_circle_fill,
-                                  size: 11,
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.7),
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    attributionLabel!,
-                                    style: AppTypography.caption2.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.85),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              style: AppTypography.footnote.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (priceLabel != null) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              priceLabel!,
+                              style: AppTypography.footnoteEmphasized.copyWith(
+                                color: ext.primaryText,
+                              ),
                             ),
                           ],
                         ],
                       ),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      trailing!,
+                      if (attributionLabel != null &&
+                          attributionLabel!.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (attributionIcon != null)
+                              Icon(
+                                attributionIcon,
+                                size: 12,
+                                color: ext.textTertiary,
+                              )
+                            else
+                              AppIcon(
+                                AppIcons.profile,
+                                selected: true,
+                                size: 12,
+                                color: ext.textTertiary,
+                              ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                attributionLabel!,
+                                style: AppTypography.caption2Emphasized
+                                    .copyWith(color: ext.textSecondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  trailing!,
+                ],
+              ],
             ),
           ),
         ],

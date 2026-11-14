@@ -1,11 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/entities/product_sku.dart';
 
 /// Card presented to users for Option B: Assisted Store POS Format Verification.
@@ -59,40 +58,17 @@ class SkuPosVerificationCard extends StatelessWidget {
           // Header: Chain badge & New Format Indicator
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs / 2,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Text(
-                  chainLabel,
-                  style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+              SleraBadge(
+                label: chainLabel,
+                tone: SleraBadgeTone.primary,
+                solid: true,
+                compact: true,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs / 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Text(
-                  t.newStoreFormatBadge,
-                  style: AppTypography.caption2.copyWith(
-                    color: AppColors.warning,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              SleraBadge(
+                label: t.newStoreFormatBadge,
+                tone: SleraBadgeTone.warning,
+                compact: true,
               ),
               const Spacer(),
               if (observedPrice != null && observedPrice! > 0)
@@ -125,20 +101,15 @@ class SkuPosVerificationCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
 
           // Suggested SKU mapping target
-          Container(
+          SleraCard.filled(
+            borderRadius: AppRadius.md,
             padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
             child: Row(
               children: [
-                Icon(
-                  CupertinoIcons.cube_box_fill,
-                  size: 24,
+                AppIcon(
+                  AppIcons.pantry,
+                  selected: true,
+                  size: AppIconSize.nav,
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -170,35 +141,21 @@ class SkuPosVerificationCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
+                child: SleraButton.filled(
                   onPressed: isSubmitting ? null : onConfirm,
-                  icon: isSubmitting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: AppleLoadingIndicator(),
-                        )
-                      : const Icon(CupertinoIcons.checkmark_alt, size: 18),
-                  label: Text(
-                    observedPrice != null && observedPrice! > 0
-                        ? t.confirmAndSavePrice
-                        : t.confirmStoreFormat,
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                  ),
+                  isLoading: isSubmitting,
+                  icon: const AppIcon(AppIcons.check, size: AppIconSize.inline),
+                  label: observedPrice != null && observedPrice! > 0
+                      ? t.confirmAndSavePrice
+                      : t.confirmStoreFormat,
+                  width: double.infinity,
                 ),
               ),
               if (onReject != null) ...[
                 const SizedBox(width: AppSpacing.sm),
-                IconButton(
+                SleraIconButton.ghost(
                   onPressed: isSubmitting ? null : onReject,
-                  icon: const Icon(CupertinoIcons.xmark, size: 18),
+                  appIcon: AppIcons.close,
                   tooltip: t.cancel,
                 ),
               ],

@@ -1,22 +1,23 @@
 import 'dart:ui';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
@@ -74,13 +75,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   backgroundColor: AppColors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  leading: IconButton(
-                    onPressed: () => context.pop(),
-                    icon: Icon(
-                      CupertinoIcons.back,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
+                  leading: const SleraBackButton(),
                   title: Text(
                     t.forgotPassword,
                     style: AppTypography.title3Emphasized.copyWith(
@@ -130,7 +125,10 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
           // Loading overlay
           if (isLoading) ...[
-            const ModalBarrier(dismissible: false, color: AppColors.overlayLight),
+            const ModalBarrier(
+              dismissible: false,
+              color: AppColors.overlayLight,
+            ),
             Center(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -185,7 +183,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 setState(() => _emailError = null);
               }
             },
-            prefixIcon: CupertinoIcons.mail,
+            prefixWidget: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.xs),
+              child: AppIcon(
+                AppIcons.mail,
+                size: AppIconSize.control,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             labelText: t.email,
             errorText: _emailError,
           ),
@@ -206,10 +211,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    CupertinoIcons.exclamationmark_circle_fill,
+                  const AppIcon(
+                    AppIcons.error,
+                    selected: true,
                     color: AppColors.error,
-                    size: 18,
+                    size: AppIconSize.control,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -252,7 +258,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   Widget _buildSuccessView(BuildContext context, AppLocalizations t) {
     return GlassContainer(
       key: const ValueKey('success_view'),
-      padding: const EdgeInsets.all(AppSpacing.cardPadding + 8),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding + AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -275,8 +281,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                     ],
                   ),
                 ),
-                const Icon(
-                  CupertinoIcons.check_mark_circled_solid,
+                const AppIcon(
+                  AppIcons.checkCircle,
+                  selected: true,
                   color: AppColors.success,
                   size: 72,
                 ),

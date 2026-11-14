@@ -1,18 +1,22 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../shared/widgets/feedback/slera_toast.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../presentation/providers/social_provider.dart';
-import '../../domain/entities/user_profile.dart';
-import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../domain/entities/user_profile.dart';
+import '../../presentation/providers/social_provider.dart';
 import 'settings_detail_pages.dart';
 
 class BlockedUsersPage extends ConsumerWidget {
@@ -21,7 +25,7 @@ class BlockedUsersPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final blockedIdsAsync = ref.watch(blockedUsersProvider);
 
     return SettingsDetailScaffold(
@@ -30,75 +34,54 @@ class BlockedUsersPage extends ConsumerWidget {
         blockedIdsAsync.when(
           data: (ids) {
             if (ids.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: Column(
-                    children: [
-                      Icon(
-                        CupertinoIcons.eye,
-                        size: 48,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        t.noBlockedUsers,
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: AppEmptyState.empty(
+                  iconPair: AppIcons.eye,
+                  title: t.noBlockedUsers,
+                  compact: true,
                 ),
               );
             }
 
-            return SettingsSurface(
-              padding: EdgeInsets.zero,
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: ids.length,
-                separatorBuilder: (context, index) =>
-                    const Divider(height: 1, indent: 56),
-                itemBuilder: (context, index) {
-                  final id = ids.elementAt(index);
-                  final profileAsync = ref.watch(userProfileProvider(id));
-
-                  return profileAsync.when(
-                    data: (profile) {
-                      if (profile == null) {
-                        return const SizedBox.shrink();
-                      }
-
-                      return _BlockedUserTile(profile: profile);
-                    },
-                    loading: () => ListTile(
-                      leading: CircleAvatar(
-                        radius: 18,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
-                        child: const AppleLoadingIndicator(size: 14),
-                      ),
-                      title: Text(t.loadingProfile),
-                    ),
-                    error: (_, _) => ListTile(
-                      title: Text(t.errorLoadingUser),
-                      trailing: CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        child: const Icon(CupertinoIcons.clear),
-                        onPressed: () {
-                          ref
-                              .read(socialActionsProvider.notifier)
-                              .unblockUser(id);
+            return SleraGroupedSection(
+              dividerIndent: AppSpacing.xxl + AppSpacing.md,
+              children: [
+                for (final id in ids)
+                  Builder(
+                    builder: (context) {
+                      final profileAsync = ref.watch(userProfileProvider(id));
+                      return profileAsync.when(
+                        data: (profile) {
+                          if (profile == null) return const SizedBox.shrink();
+                          return _BlockedUserTile(profile: profile);
                         },
-                      ),
-                    ),
-                  );
-                },
-              ),
+                        loading: () => SleraListTile(
+                          leading: const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Center(
+                              child: AppleLoadingIndicator(size: 16),
+                            ),
+                          ),
+                          title: t.loadingProfile,
+                        ),
+                        error: (_, _) => SleraListTile(
+                          title: t.errorLoadingUser,
+                          trailing: SleraIconButton.ghost(
+                            appIcon: AppIcons.close,
+                            size: SleraIconButtonSize.small,
+                            onPressed: () {
+                              ref
+                                  .read(socialActionsProvider.notifier)
+                                  .unblockUser(id);
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
             );
           },
           loading: () => const Center(
@@ -112,7 +95,7 @@ class BlockedUsersPage extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: Text(
                 t.failedToLoadBlockedUsers,
-                style: TextStyle(color: theme.colorScheme.error),
+                style: AppTypography.subheadline.copyWith(color: ext.errorText),
               ),
             ),
           ),
@@ -165,38 +148,19 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
-    return ListTile(
-      leading: UserAvatar(
-        url: widget.profile.avatarUrl,
-        radius: 18,
-      ),
-      title: Text(
-        widget.profile.displayName,
-        style: AppTypography.bodyEmphasized,
-      ),
+    return SleraListTile(
+      leading: UserAvatar(url: widget.profile.avatarUrl, radius: 18),
+      title: widget.profile.displayName,
       subtitle: widget.profile.username.isNotEmpty
-          ? Text(
-              '@${widget.profile.username}',
-              style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            )
+          ? '@${widget.profile.username}'
           : null,
       trailing: _isUnblocking
           ? const AppleLoadingIndicator(size: 16)
-          : CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              color: theme.colorScheme.primary,
-              borderRadius: AppRadius.pillRadius,
+          : SleraButton.filled(
+              label: t.unblock,
+              size: SleraButtonSize.small,
               onPressed: _unblock,
-              child: Text(
-                t.unblock,
-                style: AppTypography.caption1Emphasized.copyWith(
-                  color: theme.colorScheme.onPrimary,
-                ),
-              ),
             ),
     );
   }

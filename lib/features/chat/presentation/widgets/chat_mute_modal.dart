@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 
@@ -217,9 +215,9 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  CupertinoIcons.bell_slash_fill,
+                  Icons.notifications_off_rounded,
                   color: theme.colorScheme.primary,
-                  size: 24,
+                  size: AppIconSize.nav,
                 ),
               ),
             ),
@@ -257,13 +255,17 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    currentStep.duration == null
-                        ? CupertinoIcons.infinite
-                        : CupertinoIcons.timer,
-                    color: theme.colorScheme.primary,
-                    size: 20,
-                  ),
+                  currentStep.duration == null
+                      ? Icon(
+                          Icons.all_inclusive_rounded,
+                          color: theme.colorScheme.primary,
+                          size: AppIconSize.control,
+                        )
+                      : AppIcon(
+                          AppIcons.timer,
+                          color: theme.colorScheme.primary,
+                          size: AppIconSize.control,
+                        ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     currentStep.label,

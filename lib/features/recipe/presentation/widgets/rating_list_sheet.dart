@@ -1,19 +1,16 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'package:slera/shared/widgets/media/recipe_image.dart';
 import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -86,7 +83,7 @@ class RatingListSheet extends ConsumerWidget {
         if (ratings.isEmpty) {
           return Center(
             child: AppEmptyState(
-              icon: CupertinoIcons.star,
+              iconPair: AppIcons.star,
               title: t.noReviewsYet,
               message:
                   'Be the first to share your experience cooking this recipe!',
@@ -215,11 +212,10 @@ class _RatingItem extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Row(
                   children: List.generate(5, (i) {
-                    return Icon(
-                      i < rating.rating
-                          ? CupertinoIcons.star_fill
-                          : CupertinoIcons.star,
-                      size: 12,
+                    return AppIcon(
+                      AppIcons.star,
+                      selected: i < rating.rating,
+                      size: AppIconSize.inline - 4,
                       color: i < rating.rating
                           ? AppColors.star
                           : theme.colorScheme.outlineVariant,
@@ -227,32 +223,23 @@ class _RatingItem extends ConsumerWidget {
                   }),
                 ),
                 if (rating.comment.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(rating.comment, style: AppTypography.subheadline),
                 ],
                 if (rating.notes != null && rating.notes!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  Container(
+                  SleraCard.filled(
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                    ),
+                    borderRadius: AppRadius.md,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              CupertinoIcons.pencil_outline,
-                              size: 12,
+                            AppIcon(
+                              AppIcons.edit,
+                              size: AppIconSize.inline - 4,
                               color: theme.colorScheme.primary,
                             ),
                             const SizedBox(width: 4),
@@ -343,9 +330,9 @@ class _RatingMenuButton extends ConsumerWidget {
     final isOwner = currentUser?.id == rating.userId;
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        size: 14,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
+        size: AppIconSize.inline - 2,
         color: theme.colorScheme.onSurfaceVariant,
       ),
       onSelected: (value) async {
@@ -399,7 +386,7 @@ class _RatingMenuButton extends ConsumerWidget {
               value: 'delete',
               child: Text(
                 t.delete,
-                style: const TextStyle(color: AppColors.error),
+                style: AppTypography.body.copyWith(color: AppColors.error),
               ),
             ),
           ] else ...[

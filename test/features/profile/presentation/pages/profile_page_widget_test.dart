@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -166,7 +165,7 @@ void main() {
         expect(find.text('Recipes'), findsAtLeast(1));
         expect(find.text('Bites'), findsAtLeast(1));
         expect(find.text('Reposts'), findsAtLeast(1));
-        expect(find.byIcon(CupertinoIcons.bookmark), findsOneWidget);
+        expect(find.byTooltip('Saved'), findsOneWidget);
 
         expect(find.byType(UserRecipeListTab), findsOneWidget);
         expect(find.text('Spaghetti Carbonara'), findsOneWidget);

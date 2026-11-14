@@ -8,6 +8,8 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
 
@@ -332,47 +334,32 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  IconButton(
-                    icon: const AppIcon.svg(
-                      SleraIcons.checkmark_circleFill,
-                      size: AppIconSize.nav,
-                      color: AppColors.primary,
-                    ),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.check,
+                    selected: true,
+                    iconColor: AppColors.primary,
                     onPressed: _submitNewItem,
                   ),
-                  IconButton(
-                    icon: AppIcon.svg(
-                      SleraIcons.xmark_circle,
-                      size: AppIconSize.nav,
-                      color: textSecondary,
-                    ),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.close,
+                    selected: true,
+                    iconColor: textSecondary,
                     onPressed: () => setState(() => _isAddingItem = false),
                   ),
                 ],
               )
             else
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xs,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
+              SleraButton.ghost(
+                size: SleraButtonSize.small,
+                foregroundColor: AppColors.primary,
                 icon: const AppIcon.svg(
                   SleraIcons.plus,
                   size: AppIconSize.inline,
                   color: AppColors.primary,
                 ),
-                label: Text(
-                  t.chatChecklistAddItem,
-                  style: AppTypography.caption1.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                label: t.chatChecklistAddItem,
                 onPressed: () => setState(() => _isAddingItem = true),
               ),
           ],

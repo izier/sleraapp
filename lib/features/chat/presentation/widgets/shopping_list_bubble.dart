@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/chat_message.dart';
@@ -156,43 +157,28 @@ class ShoppingListBubble extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
 
             // Import All Action Button
-            SizedBox(
+            SleraButton.filled(
+              size: SleraButtonSize.small,
               width: double.infinity,
-              child: FilledButton.icon(
-                icon: const AppIcon.svg(
-                  SleraIcons.arrow_down_docFill,
-                  size: AppIconSize.control,
-                  color: AppColors.textOnPrimary,
-                ),
-                label: Text(
-                  t.chatAddToShopping,
-                  style: AppTypography.footnote.copyWith(
-                    color: AppColors.textOnPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-                onPressed: () async {
-                  final controller = ref.read(shoppingListControllerProvider);
-                  for (final item in items) {
-                    await controller.addItem(name: item);
-                  }
-                  if (context.mounted) {
-                    SleraToast.success(
-                      context,
-                      t.chatImportedShoppingList(items.length),
-                      openRoute: '${RouteNames.kitchen}?tab=shopping',
-                    );
-                  }
-                },
+              icon: const AppIcon.svg(
+                SleraIcons.arrow_down_docFill,
+                size: AppIconSize.control,
+                color: AppColors.textOnPrimary,
               ),
+              label: t.chatAddToShopping,
+              onPressed: () async {
+                final controller = ref.read(shoppingListControllerProvider);
+                for (final item in items) {
+                  await controller.addItem(name: item);
+                }
+                if (context.mounted) {
+                  SleraToast.success(
+                    context,
+                    t.chatImportedShoppingList(items.length),
+                    openRoute: '${RouteNames.kitchen}?tab=shopping',
+                  );
+                }
+              },
             ),
           ],
         ),

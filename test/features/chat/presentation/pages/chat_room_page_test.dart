@@ -1,6 +1,7 @@
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
@@ -92,7 +93,7 @@ void main() {
       expect(find.text('Original message text'), findsOneWidget);
 
       // Find the cancel button and tap it
-      final closeButton = find.byType(IconButton);
+      final closeButton = find.byType(SleraIconButton);
       expect(closeButton, findsOneWidget);
       await tester.tap(closeButton);
       expect(cancelled, isTrue);

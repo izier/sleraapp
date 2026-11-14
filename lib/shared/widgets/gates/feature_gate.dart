@@ -1,8 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../core/feature_flags/app_features.dart';
@@ -44,7 +45,7 @@ class FeatureGate extends ConsumerWidget {
 
   /// Optional custom builder when feature is locked to a higher subscription tier.
   final Widget Function(BuildContext context, VoidCallback onUnlock)?
-      lockedBuilder;
+  lockedBuilder;
 
   /// When true, tapping a tier-locked feature opens the Paywall Sheet.
   final bool showPaywallOnTierLock;
@@ -63,10 +64,7 @@ class FeatureGate extends ConsumerWidget {
 
       case FeatureAccessStatus.tierLocked:
         if (lockedBuilder != null) {
-          return lockedBuilder!(
-            context,
-            () => _openPaywall(context),
-          );
+          return lockedBuilder!(context, () => _openPaywall(context));
         }
 
         if (!showPaywallOnTierLock) {
@@ -80,30 +78,22 @@ class FeatureGate extends ConsumerWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Opacity(
-                opacity: 0.45,
-                child: IgnorePointer(child: child),
-              ),
+              Opacity(opacity: 0.45, child: IgnorePointer(child: child)),
               Positioned(
-                right: 4,
-                top: 4,
+                right: AppSpacing.xs,
+                top: AppSpacing.xs,
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: Theme.of(context).colorScheme.primary,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+                    boxShadow: AppShadows.subtle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.lock_fill,
+                  child: AppIcon(
+                    AppIcons.lock,
+                    selected: true,
                     size: 11,
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onPrimary,
                   ),
                 ),
               ),
@@ -124,11 +114,7 @@ class FeatureGate extends ConsumerWidget {
         ? 'Unlock ${feature.displayName} with Slera Pro'
         : 'Unlock ${feature.displayName} with Slera Plus';
 
-    AppPaywallSheet.show(
-      context,
-      reason: reason,
-      initialTier: minTier,
-    );
+    AppPaywallSheet.show(context, reason: reason, initialTier: minTier);
   }
 
   /// Imperative helper for action callbacks (e.g., button presses, menu items, sheet actions).
@@ -147,10 +133,7 @@ class FeatureGate extends ConsumerWidget {
 
   /// Imperative helper that reads [featureAccessStatusProvider] from [context]'s
   /// [ProviderScope] (useful inside `static show(BuildContext context)` methods).
-  static bool checkContextOrPrompt(
-    BuildContext context,
-    AppFeature feature,
-  ) {
+  static bool checkContextOrPrompt(BuildContext context, AppFeature feature) {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
       final status = container.read(featureAccessStatusProvider(feature));
@@ -197,6 +180,7 @@ class FeatureDisabledView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -206,19 +190,20 @@ class FeatureDisabledView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.12),
+                color: ext.warningBg,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                CupertinoIcons.wrench_fill,
-                size: 36,
-                color: AppColors.warning,
+              child: AppIcon(
+                AppIcons.settings,
+                selected: true,
+                size: AppIconSize.hero,
+                color: ext.warningText,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               '${feature.displayName} Unavailable',
-              style: AppTypography.title3,
+              style: AppTypography.title3.copyWith(color: ext.textPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -226,7 +211,7 @@ class FeatureDisabledView extends StatelessWidget {
               customMessage ??
                   'This feature is temporarily unavailable due to scheduled service updates. Please check back shortly.',
               style: AppTypography.subheadline.copyWith(
-                color: AppColors.textSecondary,
+                color: ext.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),

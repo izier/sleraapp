@@ -1,10 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class EphemeralMediaPickerSheet extends StatelessWidget {
@@ -55,88 +53,62 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
 
-              ListTile(
-                leading: Icon(CupertinoIcons.circle, color: theme.colorScheme.onSurfaceVariant),
-                title: Text(t.disappearingOff),
-                subtitle: Text(t.disappearingOffDesc),
-                trailing: (!isViewOnce && ephemeralSeconds == null)
-                    ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  onSelected(false, null);
-                },
-              ),
-
-              ListTile(
-                leading: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Text(
-                      '1',
-                      style: TextStyle(
-                        color: AppColors.textOnPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+        SleraListTile(
+          leading: Icon(
+            Icons.radio_button_unchecked_rounded,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          title: t.disappearingOff,
+          subtitle: t.disappearingOffDesc,
+          trailing: (!isViewOnce && ephemeralSeconds == null)
+              ? const AppIcon(AppIcons.check, color: AppColors.primary)
+              : null,
+          onTap: () {
+            Navigator.pop(context);
+            onSelected(false, null);
+          },
+        ),
+        SleraListTile(
+          leading: Container(
+            width: 28,
+            height: 28,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                '1',
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: AppColors.textOnPrimary,
                 ),
-                title: Text(t.viewOnceOption),
-                subtitle: Text(t.disappearsImmediately),
-                trailing: isViewOnce
-                    ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  onSelected(true, null);
-                },
               ),
-
-              ListTile(
-                leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: Text(t.secondsTimerOption(3)),
-                subtitle: Text(t.disappearsAfterSeconds(3)),
-                trailing: ephemeralSeconds == 3
-                    ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  onSelected(false, 3);
-                },
-              ),
-
-              ListTile(
-                leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: Text(t.secondsTimerOption(10)),
-                subtitle: Text(t.disappearsAfterSeconds(10)),
-                trailing: ephemeralSeconds == 10
-                    ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  onSelected(false, 10);
-                },
-              ),
-
-              ListTile(
-                leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: Text(t.secondsTimerOption(30)),
-                subtitle: Text(t.disappearsAfterSeconds(30)),
-                trailing: ephemeralSeconds == 30
-                    ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  onSelected(false, 30);
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
+            ),
+          ),
+          title: t.viewOnceOption,
+          subtitle: t.disappearsImmediately,
+          trailing: isViewOnce
+              ? const AppIcon(AppIcons.check, color: AppColors.primary)
+              : null,
+          onTap: () {
+            Navigator.pop(context);
+            onSelected(true, null);
+          },
+        ),
+        for (final seconds in const [3, 10, 30])
+          SleraListTile(
+            leading: const AppIcon(AppIcons.timer, color: AppColors.warning),
+            title: t.secondsTimerOption(seconds),
+            subtitle: t.disappearsAfterSeconds(seconds),
+            trailing: ephemeralSeconds == seconds
+                ? const AppIcon(AppIcons.check, color: AppColors.primary)
+                : null,
+            onTap: () {
+              Navigator.pop(context);
+              onSelected(false, seconds);
+            },
+          ),
+        const SizedBox(height: AppSpacing.sm),
             ],
           );
   }
@@ -191,8 +163,8 @@ class EphemeralMediaButton extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     )
-                  : const Icon(
-                      CupertinoIcons.timer,
+                  : const AppIcon(
+                      AppIcons.timer,
                       color: AppColors.textOnDark,
                       size: 18,
                     )),

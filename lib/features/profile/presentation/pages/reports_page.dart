@@ -1,14 +1,17 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'settings_detail_pages.dart';
 
@@ -75,7 +78,7 @@ class ReportsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final reportsAsync = ref.watch(userReportsProvider);
 
     return SettingsDetailScaffold(
@@ -84,67 +87,45 @@ class ReportsPage extends ConsumerWidget {
         reportsAsync.when(
           data: (reports) {
             if (reports.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: Column(
-                    children: [
-                      Icon(
-                        CupertinoIcons.flag,
-                        size: 48,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        t.noReportsSubmitted,
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: AppEmptyState.empty(
+                  iconPair: AppIcons.flag,
+                  title: t.noReportsSubmitted,
+                  compact: true,
                 ),
               );
             }
 
-            return SettingsSurface(
-              padding: EdgeInsets.zero,
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: reports.length,
-                separatorBuilder: (context, index) =>
-                    const Divider(height: 1, indent: 16),
-                itemBuilder: (context, index) {
-                  final report = reports[index];
-                  final formattedDate = DateFormat.yMMMd().add_jm().format(
-                    report.createdAt,
-                  );
-
-                  return ListTile(
-                    contentPadding: const EdgeInsets.all(AppSpacing.md),
-                    title: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            t.reportReasonPrefix(report.reason),
-                            style: AppTypography.bodyEmphasized,
-                          ),
-                        ),
-                        _StatusBadge(status: report.status),
-                      ],
-                    ),
-                    subtitle: Column(
+            return SleraGroupedSection(
+              dividerIndent: AppSpacing.md,
+              children: [
+                for (final report in reports)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.reportReasonPrefix(report.reason),
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            _StatusBadge(status: report.status),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
-                          '${t.typeLabel(report.contentType)} • $formattedDate',
+                          '${t.typeLabel(report.contentType)} • '
+                          '${DateFormat.yMMMd().add_jm().format(report.createdAt)}',
                           style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
                         if (report.details.isNotEmpty) ...[
@@ -154,15 +135,14 @@ class ReportsPage extends ConsumerWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.onSurface,
+                              color: ext.textPrimary,
                             ),
                           ),
                         ],
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+              ],
             );
           },
           loading: () => const Center(
@@ -176,7 +156,7 @@ class ReportsPage extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: Text(
                 t.failedToLoadReports,
-                style: TextStyle(color: theme.colorScheme.error),
+                style: AppTypography.subheadline.copyWith(color: ext.errorText),
               ),
             ),
           ),
@@ -192,37 +172,12 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final normalized = status.toLowerCase();
+    final tone = switch (status.toLowerCase()) {
+      'pending' => SleraBadgeTone.warning,
+      'resolved' || 'reviewed' => SleraBadgeTone.success,
+      _ => SleraBadgeTone.neutral,
+    };
 
-    Color bgColor;
-    Color textColor;
-
-    switch (normalized) {
-      case 'pending':
-        bgColor = AppColors.warning.withValues(alpha: 0.15);
-        textColor = AppColors.warning;
-        break;
-      case 'resolved':
-      case 'reviewed':
-        bgColor = AppColors.success.withValues(alpha: 0.15);
-        textColor = AppColors.success;
-        break;
-      default:
-        bgColor = theme.colorScheme.surfaceContainerHighest;
-        textColor = theme.colorScheme.onSurfaceVariant;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        status.toUpperCase(),
-        style: AppTypography.caption2Emphasized.copyWith(color: textColor),
-      ),
-    );
+    return SleraBadge(label: status.toUpperCase(), tone: tone, compact: true);
   }
 }

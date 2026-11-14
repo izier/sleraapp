@@ -1,16 +1,18 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -108,31 +110,21 @@ class ProfileHeader extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  foregroundColor: theme.colorScheme.onSurface,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                ),
+              child: SleraButton.tonal(
+                label: t.editProfile,
+                size: SleraButtonSize.small,
                 onPressed: () => context.push(RouteNames.editProfile),
-                child: Text(
-                  t.editProfile,
-                  style: AppTypography.buttonMedium.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             SleraIconButton.tonal(
-              icon: CupertinoIcons.share,
+              appIcon: AppIcons.share,
+              size: SleraIconButtonSize.small,
               tooltip: t.shareProfile,
               onPressed: () {
-                final handle =
-                    user.username.isNotEmpty ? user.username : user.id;
+                final handle = user.username.isNotEmpty
+                    ? user.username
+                    : user.id;
                 Clipboard.setData(
                   ClipboardData(text: 'https://slera.app/@$handle'),
                 );
@@ -201,7 +193,7 @@ class _ProfileDetails extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             children: [
               if (user.location?.isNotEmpty == true)
-                _InfoItem(icon: CupertinoIcons.location, text: user.location!),
+                _InfoItem(icon: AppIcons.location, text: user.location!),
               if (user.website?.isNotEmpty == true)
                 InkWell(
                   onTap: () => launchUrl(
@@ -211,10 +203,7 @@ class _ProfileDetails extends StatelessWidget {
                           : 'https://${user.website!}',
                     ),
                   ),
-                  child: _InfoItem(
-                    icon: CupertinoIcons.link,
-                    text: user.website!,
-                  ),
+                  child: _InfoItem(icon: AppIcons.link, text: user.website!),
                 ),
             ],
           ),
@@ -226,26 +215,20 @@ class _ProfileDetails extends StatelessWidget {
 class _InfoItem extends StatelessWidget {
   const _InfoItem({required this.icon, required this.text});
 
-  final IconData icon;
+  final AppIconPair icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          icon,
-          size: 14,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-        ),
-        const SizedBox(width: 4),
+        AppIcon(icon, size: AppIconSize.inline, color: ext.textSecondary),
+        const SizedBox(width: AppSpacing.xs),
         Text(
           text,
-          style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-          ),
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
         ),
       ],
     );

@@ -1,10 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../providers/video_post_provider.dart';
 
 class BiteCard extends StatelessWidget {
@@ -69,16 +71,17 @@ class BiteCard extends StatelessWidget {
 
               // Play icon badge (Top Right)
               Positioned(
-                top: 8,
-                right: 8,
+                top: AppSpacing.sm,
+                right: AppSpacing.sm,
                 child: Container(
-                  padding: const EdgeInsets.all(5),
+                  padding: const EdgeInsets.all(AppSpacing.xs6),
                   decoration: const BoxDecoration(
                     color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.play_fill,
+                  child: const AppIcon(
+                    AppIcons.play,
+                    selected: true,
                     color: AppColors.textOnDark,
                     size: 12,
                   ),
@@ -88,35 +91,23 @@ class BiteCard extends StatelessWidget {
               // Status badge if pending/flagged (Top Left)
               if (showModerationStatus && (isPending || isFlagged))
                 Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isPending
-                          ? AppColors.warning.withValues(alpha: 0.9)
-                          : AppColors.error.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isPending ? 'Under Review' : 'Flagged',
-                      style: AppTypography.caption2Emphasized.copyWith(
-                        color: AppColors.textOnPrimary,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  top: AppSpacing.sm,
+                  left: AppSpacing.sm,
+                  child: SleraBadge(
+                    label: isPending ? 'Under Review' : 'Flagged',
+                    tone: isPending
+                        ? SleraBadgeTone.warning
+                        : SleraBadgeTone.error,
+                    solid: true,
+                    compact: true,
                   ),
                 ),
 
               // Bottom details (Title, Creator, Recipe tag)
               Positioned(
-                bottom: 8,
-                left: 8,
-                right: 8,
+                bottom: AppSpacing.sm,
+                left: AppSpacing.sm,
+                right: AppSpacing.sm,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -127,10 +118,9 @@ class BiteCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption1Emphasized.copyWith(
                         color: AppColors.textOnDark,
-                        height: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSpacing.xxs),
                     Row(
                       children: [
                         Expanded(
@@ -139,17 +129,18 @@ class BiteCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption2.copyWith(
-                              color: AppColors.textOnDark.withValues(alpha: 0.8),
+                              color: AppColors.textSecondaryDark,
                             ),
                           ),
                         ),
                         if (bite.likesCount > 0) ...[
-                          const Icon(
-                            CupertinoIcons.heart_fill,
+                          const AppIcon(
+                            AppIcons.heart,
+                            selected: true,
                             size: 10,
                             color: AppColors.primary,
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: AppSpacing.xxs),
                           Text(
                             '${bite.likesCount}',
                             style: AppTypography.caption2.copyWith(
@@ -160,38 +151,13 @@ class BiteCard extends StatelessWidget {
                       ],
                     ),
                     if (bite.recipeId != null && bite.recipeId!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.book,
-                              size: 9,
-                              color: AppColors.textOnPrimary,
-                            ),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                bite.recipeTitle ?? 'Recipe Attached',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption2.copyWith(
-                                  color: AppColors.textOnPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: AppSpacing.xs),
+                      SleraBadge(
+                        label: bite.recipeTitle ?? 'Recipe Attached',
+                        tone: SleraBadgeTone.primary,
+                        icon: AppIcons.recipes,
+                        solid: true,
+                        compact: true,
                       ),
                     ],
                   ],
@@ -209,9 +175,9 @@ class BiteCard extends StatelessWidget {
     return Container(
       color: theme.colorScheme.surfaceContainerHighest,
       child: Center(
-        child: Icon(
-          CupertinoIcons.play_rectangle,
-          size: 32,
+        child: AppIcon(
+          AppIcons.video,
+          size: AppIconSize.hero,
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),

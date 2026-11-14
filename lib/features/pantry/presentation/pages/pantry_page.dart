@@ -1,10 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/adaptive_app_bar.dart';
@@ -38,23 +39,23 @@ class PantryPage extends ConsumerWidget {
       appBar: AdaptiveAppBar(
         title: t.pantry,
         actions: [
-          IconButton(
-            icon: const Icon(CupertinoIcons.search),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.search,
             tooltip: t.openFoodFactsSearch,
             onPressed: () => OpenFoodFactsSearchSheet.show(context),
           ),
-          IconButton(
-            icon: const Icon(CupertinoIcons.sparkles),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.aiSparkles,
             tooltip: t.cookWithAiChefTooltip,
             onPressed: () => PantryChefSheet.show(context),
           ),
-          IconButton(
-            icon: const Icon(CupertinoIcons.repeat),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.refresh,
             tooltip: t.autoReplenishStaplesTooltip,
             onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
-          IconButton(
-            icon: const Icon(CupertinoIcons.barcode_viewfinder),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.barcode,
             tooltip: t.scanBarcode,
             onPressed: () => _scanBarcode(context, ref),
           ),

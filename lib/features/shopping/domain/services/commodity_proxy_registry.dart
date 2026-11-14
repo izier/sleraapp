@@ -193,12 +193,14 @@ class CommodityProxyRegistry {
     'bbq_sauce': CommodityProxy(
       targetIngredientId: 'chili_sauce',
       priceMultiplier: 1.35,
-      notes: 'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
+      notes:
+          'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
     ),
     'barbecue_sauce': CommodityProxy(
       targetIngredientId: 'chili_sauce',
       priceMultiplier: 1.35,
-      notes: 'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
+      notes:
+          'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
     ),
     'red_wine': CommodityProxy(
       targetIngredientId: 'vinegar',

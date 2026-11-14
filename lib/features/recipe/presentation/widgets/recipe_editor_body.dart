@@ -1,10 +1,7 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/ingredient.dart';
@@ -343,9 +340,9 @@ class _ImagePickerSection extends StatelessWidget {
                               color: AppColors.overlayMid,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              CupertinoIcons.xmark,
-                              size: 12,
+                            child: const AppIcon(
+                              AppIcons.close,
+                              size: AppIconSize.inline - 4,
                               color: AppColors.textOnDark,
                             ),
                           ),
@@ -357,7 +354,7 @@ class _ImagePickerSection extends StatelessWidget {
               }),
               InkWell(
                 onTap: onAdd,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.cardRadius,
                 child: Container(
                   width: 100,
                   height: 100,
@@ -365,7 +362,7 @@ class _ImagePickerSection extends StatelessWidget {
                     color: theme.colorScheme.surfaceContainerHighest.withValues(
                       alpha: 0.3,
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.cardRadius,
                     border: Border.all(
                       color: theme.colorScheme.outlineVariant,
                       style: BorderStyle.solid,
@@ -374,11 +371,11 @@ class _ImagePickerSection extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        CupertinoIcons.camera,
+                      AppIcon(
+                        AppIcons.camera,
                         color: theme.colorScheme.primary,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         t.upload,
                         style: AppTypography.footnoteEmphasized.copyWith(
@@ -434,7 +431,7 @@ class _TagsSection extends StatelessWidget {
               );
             }),
             ActionChip(
-              avatar: const Icon(CupertinoIcons.add, size: 14),
+              avatar: const AppIcon(AppIcons.add, size: AppIconSize.inline - 2),
               label: Text(t.addTag, style: AppTypography.footnote),
               onPressed: onAdd,
               visualDensity: VisualDensity.compact,

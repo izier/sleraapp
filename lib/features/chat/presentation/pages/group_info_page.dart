@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,10 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -121,7 +123,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         hintText: t.groupNameLabel,
-        prefixIcon: CupertinoIcons.group,
+        prefixIcon: AppIcons.people.outline,
       ),
       actions: [
         AdaptiveDialogAction(
@@ -159,7 +161,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
         hintText: t.addGroupDescriptionHint,
-        prefixIcon: CupertinoIcons.text_alignleft,
+        prefixIcon: Icons.notes_rounded,
       ),
       actions: [
         AdaptiveDialogAction(
@@ -362,7 +364,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               // View Profile
               ListTile(
                 leading: Icon(
-                  CupertinoIcons.person_crop_circle,
+                  Icons.account_circle_outlined,
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
@@ -381,8 +383,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               // Direct Message
               if (targetUserId != currentUserId)
                 ListTile(
-                  leading: Icon(
-                    CupertinoIcons.chat_bubble_fill,
+                  leading: AppIcon(
+                    AppIcons.chat,
+                    selected: true,
                     color: theme.colorScheme.onSurface,
                   ),
                   title: Text(
@@ -410,10 +413,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               // Admin Privileges
               if (isCurrentUserAdmin && targetUserId != currentUserId) ...[
                 ListTile(
-                  leading: Icon(
-                    isTargetAdmin
-                        ? CupertinoIcons.person_badge_minus
-                        : CupertinoIcons.person_badge_plus,
+                  leading: AppIcon(
+                    isTargetAdmin ? AppIcons.personRemove : AppIcons.personAdd,
                     color: AppColors.info,
                   ),
                   title: Text(
@@ -433,8 +434,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(
-                    CupertinoIcons.person_crop_circle_badge_minus,
+                  leading: const AppIcon(
+                    AppIcons.personRemove,
                     color: AppColors.error,
                   ),
                   title: Text(
@@ -584,14 +585,14 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.back),
+        leading: SleraIconButton.ghost(
+          appIcon: AppIcons.back,
           onPressed: () => context.pop(),
         ),
         title: Text(t.groupInfoTitle),
         actions: [
           PopupMenuButton<String>(
-            icon: const Icon(CupertinoIcons.ellipsis_vertical),
+            icon: const AppIcon(AppIcons.ellipsisVertical),
             tooltip: t.chatOptions,
             elevation: 6,
             shape: RoundedRectangleBorder(
@@ -630,17 +631,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 value: 'search',
                 child: Row(
                   children: [
-                    Icon(
-                      CupertinoIcons.search,
+                    AppIcon(
+                      AppIcons.search,
                       size: 18,
                       color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(
                       t.chatSearchInChat,
-                      style: TextStyle(
+                      style: AppTypography.subheadline.copyWith(
                         color: theme.colorScheme.onSurface,
-                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -651,18 +651,19 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 child: Row(
                   children: [
                     Icon(
-                      isMuted ? CupertinoIcons.bell : CupertinoIcons.bell_slash,
+                      isMuted
+                          ? AppIcons.bell.outline
+                          : Icons.notifications_off_outlined,
                       size: 18,
                       color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(
                       isMuted
                           ? t.chatUnmuteNotifications
                           : t.chatMuteNotifications,
-                      style: TextStyle(
+                      style: AppTypography.subheadline.copyWith(
                         color: theme.colorScheme.onSurface,
-                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -674,19 +675,18 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   children: [
                     Icon(
                       isSharingRestricted
-                          ? CupertinoIcons.share_solid
-                          : CupertinoIcons.slash_circle,
+                          ? AppIcons.share.fill
+                          : Icons.block_rounded,
                       size: 18,
                       color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(
                       isSharingRestricted
                           ? 'Enable sharing'
                           : 'Disable sharing',
-                      style: TextStyle(
+                      style: AppTypography.subheadline.copyWith(
                         color: theme.colorScheme.onSurface,
-                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -698,16 +698,15 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 child: Row(
                   children: [
                     const Icon(
-                      CupertinoIcons.clear_thick,
+                      Icons.cleaning_services_outlined,
                       size: 18,
                       color: AppColors.warning,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(
                       t.chatClearHistory,
-                      style: const TextStyle(
+                      style: AppTypography.subheadline.copyWith(
                         color: AppColors.warning,
-                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -717,17 +716,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 value: 'leave',
                 child: Row(
                   children: [
-                    const Icon(
-                      CupertinoIcons.square_arrow_right,
+                    const AppIcon(
+                      AppIcons.logout,
                       size: 18,
                       color: AppColors.error,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(
                       t.leaveGroupAction,
-                      style: const TextStyle(
+                      style: AppTypography.subheadline.copyWith(
                         color: AppColors.error,
-                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -738,17 +736,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   value: 'delete',
                   child: Row(
                     children: [
-                      const Icon(
-                        CupertinoIcons.trash,
+                      const AppIcon(
+                        AppIcons.delete,
                         size: 18,
                         color: AppColors.error,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         t.deleteGroupAction,
-                        style: const TextStyle(
+                        style: AppTypography.subheadline.copyWith(
                           color: AppColors.error,
-                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -804,14 +801,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   fit: BoxFit.cover,
                                   placeholder: (context, url) =>
                                       const AppleLoadingIndicator(size: 24),
-                                  errorWidget: (context, url, error) => Icon(
-                                    CupertinoIcons.group_solid,
+                                  errorWidget: (context, url, error) => AppIcon(
+                                    AppIcons.people,
+                                    selected: true,
                                     size: 48,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 )
-                              : Icon(
-                                  CupertinoIcons.group_solid,
+                              : AppIcon(
+                                  AppIcons.people,
+                                  selected: true,
                                   size: 48,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -834,8 +833,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 width: 2.5,
                               ),
                             ),
-                            child: const Icon(
-                              CupertinoIcons.camera_fill,
+                            child: const AppIcon(
+                              AppIcons.camera,
+                              selected: true,
                               size: 16,
                               color: AppColors.textOnPrimary,
                             ),
@@ -860,8 +860,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                       const SizedBox(width: AppSpacing.xs),
                       GestureDetector(
                         onTap: () => _editGroupName(room),
-                        child: Icon(
-                          CupertinoIcons.pencil,
+                        child: AppIcon(
+                          AppIcons.edit,
                           size: 18,
                           color: theme.colorScheme.primary,
                         ),
@@ -902,8 +902,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                           const SizedBox(width: AppSpacing.xs),
                           GestureDetector(
                             onTap: () => _editGroupDescription(room),
-                            child: Icon(
-                              CupertinoIcons.pencil,
+                            child: AppIcon(
+                              AppIcons.edit,
                               size: 14,
                               color: theme.colorScheme.primary,
                             ),
@@ -914,13 +914,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   ),
                 ] else if (isCurrentUserAdmin) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  TextButton.icon(
+                  SleraButton.ghost(
+                    size: SleraButtonSize.small,
                     onPressed: () => _editGroupDescription(room),
-                    icon: const Icon(CupertinoIcons.plus, size: 14),
-                    label: Text(
-                      t.addGroupDescriptionHint,
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                    icon: const AppIcon(AppIcons.add, size: 14),
+                    label: t.addGroupDescriptionHint,
                   ),
                 ],
               ],
@@ -934,24 +932,24 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _buildQuickActionButton(
-                icon: CupertinoIcons.phone_fill,
+                icon: AppIcons.phone.fill,
                 label: 'Audio',
                 onTap: () => _startGroupCall(CallType.audio, room),
               ),
               _buildQuickActionButton(
-                icon: CupertinoIcons.videocam_fill,
+                icon: AppIcons.videocam.fill,
                 label: 'Video',
                 onTap: () => _startGroupCall(CallType.video, room),
               ),
               _buildQuickActionButton(
-                icon: CupertinoIcons.person_badge_plus,
+                icon: AppIcons.personAdd.fill,
                 label: 'Add',
                 onTap: () => AddGroupMembersSheet.show(context, room),
               ),
               _buildQuickActionButton(
                 icon: isMuted
-                    ? CupertinoIcons.bell_slash_fill
-                    : CupertinoIcons.bell_fill,
+                    ? Icons.notifications_off_rounded
+                    : AppIcons.bell.fill,
                 label: isMuted ? 'Muted' : 'Mute',
                 isActive: isMuted,
                 onTap: () => _showMuteDialog(room),
@@ -974,32 +972,32 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 SleraTabItem(
                   value: 0,
                   label: t.tabMedia,
-                  icon: CupertinoIcons.photo_on_rectangle,
+                  iconPair: AppIcons.gallery,
                 ),
                 SleraTabItem(
                   value: 1,
                   label: t.tabDocs,
-                  icon: CupertinoIcons.doc_text,
+                  iconPair: AppIcons.docText,
                 ),
                 SleraTabItem(
                   value: 2,
                   label: t.tabLinks,
-                  icon: CupertinoIcons.link,
+                  iconPair: AppIcons.link,
                 ),
                 SleraTabItem(
                   value: 3,
                   label: t.tabAudio,
-                  icon: CupertinoIcons.mic,
+                  iconPair: AppIcons.mic,
                 ),
                 SleraTabItem(
                   value: 4,
                   label: t.tabRecipes,
-                  icon: CupertinoIcons.book,
+                  iconPair: AppIcons.recipes,
                 ),
                 SleraTabItem(
                   value: 5,
                   label: t.tabMisc,
-                  icon: CupertinoIcons.square_grid_2x2,
+                  iconPair: AppIcons.grid,
                 ),
               ],
             ),
@@ -1052,12 +1050,13 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                         : AppColors.surfaceAlt,
                                   ),
                                   errorWidget: (context, url, error) =>
-                                      const Icon(CupertinoIcons.photo),
+                                      const AppIcon(AppIcons.gallery),
                                 ),
                                 if (item.isVideo)
                                   const Center(
-                                    child: Icon(
-                                      CupertinoIcons.play_circle_fill,
+                                    child: AppIcon(
+                                      AppIcons.play,
+                                      selected: true,
                                       color: AppColors.textOnDark,
                                       size: 28,
                                     ),
@@ -1084,7 +1083,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                         itemBuilder: (context, idx) {
                           final m = docs[idx];
                           return ListTile(
-                            leading: const Icon(CupertinoIcons.doc_text_fill),
+                            leading: const AppIcon(AppIcons.docText, selected: true),
                             title: Text(
                               m.text,
                               maxLines: 1,
@@ -1111,7 +1110,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                         itemBuilder: (context, idx) {
                           final m = links[idx];
                           return ListTile(
-                            leading: const Icon(CupertinoIcons.link),
+                            leading: const AppIcon(AppIcons.link),
                             title: Text(
                               m.text,
                               maxLines: 1,
@@ -1180,10 +1179,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 color: isDark
                                     ? AppColors.surfaceAltDark
                                     : AppColors.surfaceAlt,
-                                child: Icon(
+                                child: AppIcon(
                                   isRecipe
-                                      ? CupertinoIcons.book
-                                      : CupertinoIcons.play_rectangle,
+                                      ? AppIcons.recipes
+                                      : AppIcons.video,
                                   color: AppColors.primary,
                                   size: 20,
                                 ),
@@ -1201,8 +1200,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            trailing: const Icon(
-                              CupertinoIcons.chevron_right,
+                            trailing: const AppIcon(
+                              AppIcons.forward,
                               size: 14,
                             ),
                             onTap: () {
@@ -1241,30 +1240,30 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             const SizedBox(height: AppSpacing.xs),
                         itemBuilder: (context, idx) {
                           final m = miscMessages[idx];
-                          IconData icon = CupertinoIcons.app_badge;
+                          IconData icon = AppIcons.grid.fill;
                           String title = 'Interactive item';
                           String subtitle = '';
 
                           if (m.pollQuestion != null) {
-                            icon = CupertinoIcons.chart_bar_fill;
+                            icon = AppIcons.chartBar.fill;
                             title = m.pollQuestion!;
                             subtitle = '${m.pollOptions.length} options';
                           } else if (m.shoppingListItems.isNotEmpty ||
                               m.shoppingListTitle != null) {
-                            icon = CupertinoIcons.cart_fill;
+                            icon = AppIcons.shopping.fill;
                             title = m.shoppingListTitle ?? 'Shopping List';
                             subtitle = '${m.shoppingListItems.length} items';
                           } else if (m.checklistItems.isNotEmpty ||
                               m.checklistTitle != null) {
-                            icon = CupertinoIcons.checkmark_square_fill;
+                            icon = AppIcons.checkSquare.fill;
                             title = m.checklistTitle ?? 'Checklist';
                             subtitle = '${m.checklistItems.length} tasks';
                           } else if (m.pantryItemName != null) {
-                            icon = CupertinoIcons.archivebox_fill;
+                            icon = AppIcons.pantry.fill;
                             title = m.pantryItemName!;
                             subtitle = 'Pantry item';
                           } else if (m.cookingSessionId != null) {
-                            icon = CupertinoIcons.flame_fill;
+                            icon = AppIcons.cook.fill;
                             title = m.cookingRecipeTitle ?? 'Cooking Session';
                             subtitle = 'Live session';
                           }
@@ -1320,13 +1319,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                TextButton.icon(
+                SleraButton.ghost(
+                  size: SleraButtonSize.small,
                   onPressed: () => AddGroupMembersSheet.show(context, room),
-                  icon: const Icon(CupertinoIcons.person_badge_plus, size: 16),
-                  label: Text(
-                    t.addMembersButton,
-                    style: const TextStyle(fontSize: 13),
-                  ),
+                  icon: const AppIcon(AppIcons.personAdd, size: 16),
+                  label: t.addMembersButton,
                 ),
               ],
             ),
@@ -1340,7 +1337,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               ),
               child: AppTextField(
                 hintText: t.filterParticipantsHint,
-                prefixIcon: CupertinoIcons.search,
+                prefixIcon: AppIcons.search.outline,
                 onChanged: (val) => setState(
                   () => _memberSearchQuery = val.trim().toLowerCase(),
                 ),
@@ -1477,7 +1474,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               ),
                             ),
                           ),
-                        const Icon(CupertinoIcons.ellipsis_vertical, size: 16),
+                        const AppIcon(AppIcons.ellipsisVertical, size: 16),
                       ],
                     ),
                     onTap: () => _showMemberOptions(
@@ -1511,8 +1508,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(
-                    CupertinoIcons.square_arrow_right,
+                  leading: const AppIcon(
+                    AppIcons.logout,
                     color: AppColors.error,
                   ),
                   title: Text(
@@ -1531,8 +1528,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 if (isCurrentUserAdmin) ...[
                   const SizedBox(height: AppSpacing.sm),
                   ListTile(
-                    leading: const Icon(
-                      CupertinoIcons.trash,
+                    leading: const AppIcon(
+                      AppIcons.delete,
                       color: AppColors.error,
                     ),
                     title: Text(

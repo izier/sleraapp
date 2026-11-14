@@ -1,5 +1,4 @@
 import 'package:share_plus/share_plus.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,8 @@ import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -133,32 +134,11 @@ class RecipeCard extends ConsumerWidget {
                     Positioned(
                       top: AppSpacing.sm,
                       right: AppSpacing.sm,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.success,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.checkmark_circle_fill,
-                              color: AppColors.textOnPrimary,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              t.readyToCook,
-                              style: AppTypography.footnoteEmphasized.copyWith(
-                                color: AppColors.textOnPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
+                      child: SleraBadge(
+                        label: t.readyToCook,
+                        tone: SleraBadgeTone.success,
+                        icon: AppIcons.checkCircle,
+                        solid: true,
                       ),
                     ),
                   Positioned(
@@ -196,16 +176,16 @@ class RecipeCard extends ConsumerWidget {
                           ),
                         ),
                         if (duration != null)
-                          _Metric(icon: CupertinoIcons.timer, label: duration),
+                          _Metric(icon: AppIcons.timer, label: duration),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     if (recipe.sourceAuthor != null)
                       Row(
                         children: [
-                          Icon(
-                            CupertinoIcons.person_circle,
-                            size: 14,
+                          AppIcon(
+                            AppIcons.profile,
+                            size: AppIconSize.inline - 2,
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 6),
@@ -523,11 +503,11 @@ class RecipeCard extends ConsumerWidget {
                     Row(
                       children: [
                         if (duration != null) ...[
-                          _Metric(icon: CupertinoIcons.timer, label: duration),
+                          _Metric(icon: AppIcons.timer, label: duration),
                           const SizedBox(width: AppSpacing.md),
                         ],
                         _Metric(
-                          icon: CupertinoIcons.person_2,
+                          icon: AppIcons.people,
                           label: _servingCountLabel(t, recipe.servings),
                         ),
                       ],
@@ -603,10 +583,10 @@ class _StandardRecipeMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
+        color: AppThemeExtension.of(context).textSecondary,
+        size: AppIconSize.control,
       ),
       onSelected: (value) {
         if (value == 'save') {
@@ -696,9 +676,10 @@ class _StandardRecipeMenu extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: Icon(
-                CupertinoIcons.chat_bubble_2,
+              child: AppIcon(
+                AppIcons.chat,
                 color: theme.colorScheme.primary,
+                size: AppIconSize.control,
               ),
             ),
             title: Text(t.chatShareToSlera, style: AppTypography.labelMedium),
@@ -713,9 +694,10 @@ class _StandardRecipeMenu extends ConsumerWidget {
               backgroundColor: theme.colorScheme.secondary.withValues(
                 alpha: 0.1,
               ),
-              child: Icon(
-                CupertinoIcons.share,
+              child: AppIcon(
+                AppIcons.share,
                 color: theme.colorScheme.secondary,
+                size: AppIconSize.control,
               ),
             ),
             title: Text(t.chatShareToOther, style: AppTypography.labelMedium),
@@ -754,10 +736,10 @@ class _StandardRecipeMenu extends ConsumerWidget {
                 backgroundColor: theme.colorScheme.primary.withValues(
                   alpha: 0.1,
                 ),
-                child: Icon(
-                  CupertinoIcons.plus,
+                child: AppIcon(
+                  AppIcons.add,
                   color: theme.colorScheme.primary,
-                  size: 20,
+                  size: AppIconSize.control,
                 ),
               ),
               title: Text(t.newMessage, style: AppTypography.labelMedium),
@@ -782,7 +764,10 @@ class _StandardRecipeMenu extends ConsumerWidget {
                   otherParticipantName,
                   style: AppTypography.labelMedium,
                 ),
-                trailing: const Icon(CupertinoIcons.paperplane, size: 18),
+                trailing: const AppIcon(
+                  AppIcons.send,
+                  size: AppIconSize.inline + 2,
+                ),
                 onTap: () async {
                   Navigator.pop(context);
                   await ref
@@ -838,7 +823,12 @@ class _RecipeRatingBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(CupertinoIcons.star_fill, color: AppColors.star, size: 12),
+          const AppIcon(
+            AppIcons.star,
+            selected: true,
+            color: AppColors.star,
+            size: 12,
+          ),
           const SizedBox(width: 2),
           Text(
             recipe.ratingAverage.toStringAsFixed(1),
@@ -859,23 +849,20 @@ class _RecipeRatingBadge extends StatelessWidget {
 
 class _Metric extends StatelessWidget {
   const _Metric({required this.icon, required this.label});
-  final IconData icon;
+  final AppIconPair icon;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: theme.colorScheme.primary),
-        const SizedBox(width: 4),
+        AppIcon(icon, size: 12, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: AppSpacing.xs),
         Text(
           label,
-          style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontSize: 11,
-          ),
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
         ),
       ],
     );

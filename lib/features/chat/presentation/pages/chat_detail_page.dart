@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,10 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -338,19 +339,16 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.back),
+        leading: SleraIconButton.ghost(
+          appIcon: AppIcons.back,
           onPressed: () => context.pop(),
         ),
         title: Text(t.chatDetails),
         actions: [
-          IconButton(
-            icon: Icon(
-              isPinned
-                  ? CupertinoIcons.pin_slash_fill
-                  : CupertinoIcons.pin_fill,
-              color: isPinned ? theme.colorScheme.primary : null,
-            ),
+          SleraIconButton.ghost(
+            appIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
+            selected: true,
+            iconColor: isPinned ? theme.colorScheme.primary : null,
             tooltip: isPinned ? t.chatUnpin : t.chatPin,
             onPressed: () {
               ref
@@ -426,19 +424,18 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     children: [
                       Icon(
                         isMuted
-                            ? CupertinoIcons.bell
-                            : CupertinoIcons.bell_slash,
+                            ? AppIcons.bell.outline
+                            : Icons.notifications_off_outlined,
                         size: 18,
                         color: theme.colorScheme.onSurface,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         isMuted
                             ? t.chatUnmuteNotifications
                             : t.chatMuteNotifications,
-                        style: TextStyle(
+                        style: AppTypography.subheadline.copyWith(
                           color: theme.colorScheme.onSurface,
-                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -450,19 +447,18 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     children: [
                       Icon(
                         currentRoom.isSharingRestricted
-                            ? CupertinoIcons.share_solid
-                            : CupertinoIcons.slash_circle,
+                            ? AppIcons.share.fill
+                            : Icons.block_rounded,
                         size: 18,
                         color: theme.colorScheme.onSurface,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         currentRoom.isSharingRestricted
                             ? 'Enable sharing'
                             : 'Disable sharing',
-                        style: TextStyle(
+                        style: AppTypography.subheadline.copyWith(
                           color: theme.colorScheme.onSurface,
-                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -474,16 +470,15 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   child: Row(
                     children: [
                       const Icon(
-                        CupertinoIcons.clear_thick,
+                        Icons.cleaning_services_outlined,
                         size: 18,
                         color: AppColors.warning,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         t.chatClearHistory,
-                        style: const TextStyle(
+                        style: AppTypography.subheadline.copyWith(
                           color: AppColors.warning,
-                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -495,16 +490,15 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     child: Row(
                       children: [
                         const Icon(
-                          CupertinoIcons.slash_circle,
+                          Icons.block_rounded,
                           size: 18,
                           color: AppColors.error,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Text(
                           isBlockedByMe ? 'Unblock user' : 'Block user',
-                          style: const TextStyle(
+                          style: AppTypography.subheadline.copyWith(
                             color: AppColors.error,
-                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -514,18 +508,16 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   value: 'delete',
                   child: Row(
                     children: [
-                      const Icon(
-                        CupertinoIcons.trash,
+                      const AppIcon(
+                        AppIcons.delete,
                         size: 18,
                         color: AppColors.error,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         t.chatDeleteChat,
-                        style: const TextStyle(
+                        style: AppTypography.subheadlineEmphasized.copyWith(
                           color: AppColors.error,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -610,13 +602,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       if (!isGroup) ...[
                         _buildQuickAction(
                           context,
-                          icon: CupertinoIcons.phone_fill,
+                          icon: AppIcons.phone.fill,
                           label: t.chatCall,
                           onTap: () => _startCall(isVideo: false),
                         ),
                         _buildQuickAction(
                           context,
-                          icon: CupertinoIcons.videocam_fill,
+                          icon: AppIcons.videocam.fill,
                           label: t.chatVideo,
                           onTap: () => _startCall(isVideo: true),
                         ),
@@ -624,8 +616,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       _buildQuickAction(
                         context,
                         icon: isMuted
-                            ? CupertinoIcons.bell_slash_fill
-                            : CupertinoIcons.bell_fill,
+                            ? Icons.notifications_off_rounded
+                            : AppIcons.bell.fill,
                         label: isMuted ? t.chatMuted : t.chatMute,
                         isActive: isMuted,
                         onTap: () => _showMuteDialog(context, currentRoom),
@@ -633,7 +625,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       if (!isGroup && widget.otherParticipantId != null)
                         _buildQuickAction(
                           context,
-                          icon: CupertinoIcons.person_crop_circle_fill,
+                          icon: Icons.account_circle_rounded,
                           label: t.profile,
                           onTap: () {
                             context.push(
@@ -646,7 +638,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
               ],
             ),
           ),
@@ -660,32 +652,32 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                 SleraTabItem(
                   value: 0,
                   label: t.tabMedia,
-                  icon: CupertinoIcons.photo_on_rectangle,
+                  iconPair: AppIcons.gallery,
                 ),
                 SleraTabItem(
                   value: 1,
                   label: t.tabDocs,
-                  icon: CupertinoIcons.doc_text,
+                  iconPair: AppIcons.docText,
                 ),
                 SleraTabItem(
                   value: 2,
                   label: t.tabLinks,
-                  icon: CupertinoIcons.link,
+                  iconPair: AppIcons.link,
                 ),
                 SleraTabItem(
                   value: 3,
                   label: t.tabAudio,
-                  icon: CupertinoIcons.mic,
+                  iconPair: AppIcons.mic,
                 ),
                 SleraTabItem(
                   value: 4,
                   label: t.tabRecipes,
-                  icon: CupertinoIcons.book,
+                  iconPair: AppIcons.recipes,
                 ),
                 SleraTabItem(
                   value: 5,
                   label: t.tabMisc,
-                  icon: CupertinoIcons.square_grid_2x2,
+                  iconPair: AppIcons.grid,
                 ),
               ],
             ),
@@ -764,8 +756,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     : AppColors.surfaceAlt,
                                 child: Icon(
                                   item.isVideo
-                                      ? CupertinoIcons.film
-                                      : CupertinoIcons.photo,
+                                      ? Icons.movie_rounded
+                                      : AppIcons.gallery.outline,
                                   color: isDark
                                       ? AppColors.textTertiaryDark
                                       : AppColors.textTertiary,
@@ -780,8 +772,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     color: AppColors.overlayMid,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
-                                    CupertinoIcons.play_fill,
+                                  child: const AppIcon(
+                                    AppIcons.play,
+                                    selected: true,
                                     color: AppColors.textOnDark,
                                     size: 16,
                                   ),
@@ -809,7 +802,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     itemBuilder: (context, idx) {
                       final m = docMessages[idx];
                       return ListTile(
-                        leading: const Icon(CupertinoIcons.doc_text_fill),
+                        leading: const AppIcon(AppIcons.docText, selected: true),
                         title: Text(
                           m.text,
                           maxLines: 1,
@@ -817,7 +810,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         ),
                         subtitle: Text(
                           DateFormat('MMM d, yyyy · HH:mm').format(m.timestamp),
-                          style: const TextStyle(fontSize: 12),
+                          style: AppTypography.caption1,
                         ),
                       );
                     },
@@ -827,7 +820,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             linkMessages.isEmpty
                 ? Center(child: Text(t.chatNoSharedLinks))
                 : ListView.builder(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     itemCount: linkMessages.length,
                     itemBuilder: (context, index) {
                       final item = linkMessages[index];
@@ -837,13 +830,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       final url = urlMatch?.group(0);
 
                       return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                         child: ListTile(
                           leading: CircleAvatar(
                             backgroundColor:
                                 theme.colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              CupertinoIcons.link,
+                            child: AppIcon(
+                              AppIcons.link,
                               color: theme.colorScheme.onSurfaceVariant,
                               size: 18,
                             ),
@@ -858,22 +851,20 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             DateFormat(
                               'MMM d, yyyy · HH:mm',
                             ).format(item.timestamp),
-                            style: const TextStyle(fontSize: 12),
+                            style: AppTypography.caption1,
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                icon: const Icon(
-                                  CupertinoIcons.bubble_left,
-                                  size: 18,
-                                ),
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.chat,
                                 tooltip: t.goToMessage,
                                 onPressed: () =>
                                     Navigator.of(context).pop(item.id),
                               ),
-                              const Icon(
-                                CupertinoIcons.arrow_up_right,
+                              const AppIcon(
+                                AppIcons.externalLink,
                                 size: 16,
                               ),
                             ],
@@ -929,19 +920,14 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                   DateFormat(
                                     'MMM d, yyyy · HH:mm',
                                   ).format(item.timestamp),
-                                  style: TextStyle(
-                                    fontSize: 11,
+                                  style: AppTypography.caption2.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(
-                                    CupertinoIcons.bubble_left,
-                                    size: 16,
-                                  ),
+                                SleraIconButton.ghost(
+                                  size: SleraIconButtonSize.small,
+                                  appIcon: AppIcons.chat,
                                   tooltip: t.goToMessage,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: () =>
                                       Navigator.of(context).pop(item.id),
                                 ),
@@ -963,18 +949,18 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             recipeMessages.isEmpty
                 ? Center(child: Text(t.chatNoSharedRecipes))
                 : ListView.builder(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     itemCount: recipeMessages.length,
                     itemBuilder: (context, index) {
                       final item = recipeMessages[index];
                       final isRecipe =
                           item.recipeId != null && item.recipeId!.isNotEmpty;
                       return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                         child: ListTile(
                           leading: item.imageUrl != null
                               ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(AppRadius.xs),
                                   child: CachedNetworkImage(
                                     imageUrl: item.imageUrl!,
                                     width: 50,
@@ -991,13 +977,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                           ),
                                         ),
                                     errorWidget: (context, url, error) =>
-                                        const Icon(CupertinoIcons.book),
+                                        const AppIcon(AppIcons.recipes),
                                   ),
                                 )
-                              : Icon(
+                              : AppIcon(
                                   isRecipe
-                                      ? CupertinoIcons.book
-                                      : CupertinoIcons.play_rectangle,
+                                      ? AppIcons.recipes
+                                      : AppIcons.video,
                                 ),
                           title: Text(
                             item.recipeTitle ??
@@ -1006,22 +992,20 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                           ),
                           subtitle: Text(
                             DateFormat('MMM d, yyyy').format(item.timestamp),
-                            style: const TextStyle(fontSize: 12),
+                            style: AppTypography.caption1,
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                icon: const Icon(
-                                  CupertinoIcons.bubble_left,
-                                  size: 18,
-                                ),
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.chat,
                                 tooltip: t.goToMessage,
                                 onPressed: () =>
                                     Navigator.of(context).pop(item.id),
                               ),
-                              const Icon(
-                                CupertinoIcons.chevron_right,
+                              const AppIcon(
+                                AppIcons.forward,
                                 size: 16,
                               ),
                             ],
@@ -1063,30 +1047,30 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         const SizedBox(height: AppSpacing.xs),
                     itemBuilder: (context, idx) {
                       final m = miscMessages[idx];
-                      IconData icon = CupertinoIcons.app_badge;
+                      IconData icon = AppIcons.grid.fill;
                       String title = 'Interactive item';
                       String subtitle = '';
 
                       if (m.pollQuestion != null) {
-                        icon = CupertinoIcons.chart_bar_fill;
+                        icon = AppIcons.chartBar.fill;
                         title = m.pollQuestion!;
                         subtitle = '${m.pollOptions.length} options';
                       } else if (m.shoppingListItems.isNotEmpty ||
                           m.shoppingListTitle != null) {
-                        icon = CupertinoIcons.cart_fill;
+                        icon = AppIcons.shopping.fill;
                         title = m.shoppingListTitle ?? 'Shopping List';
                         subtitle = '${m.shoppingListItems.length} items';
                       } else if (m.checklistItems.isNotEmpty ||
                           m.checklistTitle != null) {
-                        icon = CupertinoIcons.checkmark_square_fill;
+                        icon = AppIcons.checkSquare.fill;
                         title = m.checklistTitle ?? 'Checklist';
                         subtitle = '${m.checklistItems.length} tasks';
                       } else if (m.pantryItemName != null) {
-                        icon = CupertinoIcons.archivebox_fill;
+                        icon = AppIcons.pantry.fill;
                         title = m.pantryItemName!;
                         subtitle = 'Pantry item';
                       } else if (m.cookingSessionId != null) {
-                        icon = CupertinoIcons.flame_fill;
+                        icon = AppIcons.cook.fill;
                         title = m.cookingRecipeTitle ?? 'Cooking Session';
                         subtitle = 'Live session';
                       }
@@ -1138,8 +1122,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: Icon(
-              CupertinoIcons.bubble_left,
+            leading: AppIcon(
+              AppIcons.chat,
               color: Theme.of(context).colorScheme.primary,
             ),
             title: Text(t.goToMessage),

@@ -1,11 +1,14 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../layout/slera_grouped_section.dart';
 
 class AppBottomSheet extends StatelessWidget {
   const AppBottomSheet({
@@ -39,7 +42,7 @@ class AppBottomSheet extends StatelessWidget {
     double? maxHeightFactor,
     EdgeInsetsGeometry? contentPadding,
   }) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final height = MediaQuery.sizeOf(context).height;
     final maxFactor = maxHeightFactor ?? 0.9;
 
@@ -49,15 +52,9 @@ class AppBottomSheet extends StatelessWidget {
       isScrollControlled: isScrollControlled,
       showDragHandle: showDragHandle,
       useSafeArea: true,
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: ext.cardColor,
       constraints: BoxConstraints(maxHeight: height * maxFactor),
-      shape:
-          theme.bottomSheetTheme.shape ??
-          const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(AppRadius.xl),
-            ),
-          ),
+      shape: Theme.of(context).bottomSheetTheme.shape ?? SleraShapes.sheet(),
       builder: (context) => AppBottomSheet(
         title: title,
         titleWidget: titleWidget,
@@ -76,7 +73,7 @@ class AppBottomSheet extends StatelessWidget {
     bool includeVideo = false,
     VoidCallback? onRemove,
   }) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context);
     final recordVideoLabel = t?.recordVideo ?? 'Record Video';
     final takePhotoLabel = t?.takePhoto ?? 'Take Photo';
@@ -87,52 +84,32 @@ class AppBottomSheet extends StatelessWidget {
       context: context,
       title: title,
       scrollable: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: SleraGroupedSection(
         children: [
-          ListTile(
-            leading: Icon(
-              includeVideo ? CupertinoIcons.video_camera : CupertinoIcons.camera,
-              color: theme.colorScheme.primary,
-            ),
-            title: Text(includeVideo ? recordVideoLabel : takePhotoLabel),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
+          SleraListTile(
+            title: includeVideo ? recordVideoLabel : takePhotoLabel,
+            leadingIcon: includeVideo ? AppIcons.videocam : AppIcons.camera,
+            leadingTone: ext.primaryText,
+            showChevron: true,
             onTap: () => Navigator.of(context).pop(ImageSource.camera),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          ListTile(
-            leading: Icon(
-              CupertinoIcons.photo_on_rectangle,
-              color: theme.colorScheme.primary,
-            ),
-            title: Text(chooseGalleryLabel),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
+          SleraListTile(
+            title: chooseGalleryLabel,
+            leadingIcon: AppIcons.gallery,
+            leadingTone: ext.primaryText,
+            showChevron: true,
             onTap: () => Navigator.of(context).pop(ImageSource.gallery),
           ),
-          if (onRemove != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.trash,
-                color: theme.colorScheme.error,
-              ),
-              title: Text(
-                removePhotoLabel,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
+          if (onRemove != null)
+            SleraListTile(
+              title: removePhotoLabel,
+              leadingIcon: AppIcons.delete,
+              destructive: true,
               onTap: () {
                 Navigator.of(context).pop();
                 onRemove();
               },
             ),
-          ],
         ],
       ),
     );
@@ -140,7 +117,7 @@ class AppBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
@@ -153,13 +130,11 @@ class AppBottomSheet extends StatelessWidget {
         ),
       );
     } else {
-      sheetChild = Flexible(
-        fit: FlexFit.loose,
-        child: child,
-      );
+      sheetChild = Flexible(fit: FlexFit.loose, child: child);
     }
 
-    final hasHeader = (title != null && title!.isNotEmpty) ||
+    final hasHeader =
+        (title != null && title!.isNotEmpty) ||
         titleWidget != null ||
         (actions != null && actions!.isNotEmpty);
 
@@ -183,7 +158,12 @@ class AppBottomSheet extends StatelessWidget {
                   Expanded(child: titleWidget!)
                 else if (title != null && title!.isNotEmpty)
                   Expanded(
-                    child: Text(title!, style: theme.textTheme.headlineLarge),
+                    child: Text(
+                      title!,
+                      style: AppTypography.title2Emphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
                   )
                 else
                   const Spacer(),

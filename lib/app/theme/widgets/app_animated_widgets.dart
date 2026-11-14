@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tokens/app_spacing.dart';
-import '../tokens/app_radius.dart';
-
 import '../app_decorations.dart';
+import '../app_theme_extension.dart';
 import '../tokens/app_animations.dart';
-import '../../../shared/widgets/loading/loading_widgets.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_gradients.dart';
+import '../tokens/app_icons.dart';
+import '../tokens/app_radius.dart';
 import '../tokens/app_shadows.dart';
+import '../tokens/app_spacing.dart';
 import '../tokens/app_typography.dart';
+import '../../../shared/widgets/loading/loading_widgets.dart';
 
 //  7a. ANIMATED WIDGET HELPERS
 //      Drop-in replacements that bake animation in. All stateless-friendly via
@@ -84,16 +85,16 @@ class _AppAnimatedCardState extends State<AppAnimatedCard>
             decoration: (widget.decoration ?? AppDecorations.foodCard(context))
                 .copyWith(
                   boxShadow: isDark
-                      ? []
+                      ? AppShadows.none
                       : [
                           BoxShadow(
                             color: Color.lerp(
-                              const Color(0x0F000000),
-                              const Color(0x22000000),
+                              AppColors.cardShadowLight,
+                              AppColors.overlayLight,
                               _elevation.value,
                             )!,
-                            blurRadius: 16 + 12 * _elevation.value,
-                            offset: Offset(0, 4 + 4 * _elevation.value),
+                            blurRadius: 12 + 10 * _elevation.value,
+                            offset: Offset(0, 3 + 3 * _elevation.value),
                           ),
                         ],
                 ),
@@ -148,7 +149,7 @@ class AppNavItem extends StatelessWidget {
                 child: Icon(
                   isSelected ? selectedIcon : icon,
                   color: color,
-                  size: 24,
+                  size: AppIconSize.nav,
                 ),
               ),
               if (label != null) ...[
@@ -156,11 +157,10 @@ class AppNavItem extends StatelessWidget {
                 AnimatedDefaultTextStyle(
                   duration: AppAnimations.fast,
                   curve: AppAnimations.standard,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: color,
-                  ),
+                  style: (isSelected
+                          ? AppTypography.caption2Emphasized
+                          : AppTypography.caption2)
+                      .copyWith(color: color),
                   child: Text(label!),
                 ),
               ],
@@ -202,7 +202,7 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
     _ctrl = AnimationController(
       vsync: this,
       duration: AppAnimations.fast,
-      reverseDuration: const Duration(milliseconds: 300),
+      reverseDuration: AppAnimations.medium,
     );
     _scale = Tween(
       begin: 1.0,
@@ -219,6 +219,7 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.isLoading;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTapDown: enabled ? (_) => _ctrl.forward() : null,
       onTapUp: enabled
@@ -235,20 +236,24 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
         child: AnimatedContainer(
           duration: AppAnimations.base,
           curve: AppAnimations.standard,
-          height: 56,
+          height: 52,
           decoration: BoxDecoration(
             gradient: enabled ? AppGradients.primaryGradient : null,
-            color: enabled ? null : const Color(0xFFCCCCCC),
+            color: enabled
+                ? null
+                : (isDark
+                      ? AppColors.disabledBgDark
+                      : AppColors.disabledBgLight),
             borderRadius: AppRadius.buttonRadius,
-            boxShadow: enabled ? AppShadows.ctaButton : [],
+            boxShadow: enabled ? AppShadows.ctaButton : AppShadows.none,
           ),
           child: Center(
             child: AnimatedSwitcher(
               duration: AppAnimations.fast,
               child: widget.isLoading
                   ? const SizedBox(
-                      width: 22,
-                      height: 22,
+                      width: AppIconSize.nav,
+                      height: AppIconSize.nav,
                       child: AppleSmallLoadingIndicator(),
                     )
                   : Row(
@@ -256,13 +261,17 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (widget.icon != null) ...[
-                          Icon(widget.icon, color: Colors.white, size: 20),
+                          Icon(
+                            widget.icon,
+                            color: AppColors.textOnPrimary,
+                            size: AppIconSize.control,
+                          ),
                           const SizedBox(width: AppSpacing.sm),
                         ],
                         Text(
                           widget.label,
                           style: AppTypography.buttonLarge.copyWith(
-                            color: Colors.white,
+                            color: AppColors.textOnPrimary,
                           ),
                         ),
                       ],
@@ -290,13 +299,7 @@ class AppAnimatedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final unselectedBg = isDark
-        ? AppColors.surfaceAltDark
-        : AppColors.surfaceAlt;
-    final unselectedText = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
+    final ext = AppThemeExtension.of(context);
 
     return GestureDetector(
       onTap: onTap,
@@ -305,13 +308,20 @@ class AppAnimatedChip extends StatelessWidget {
         duration: AppAnimations.base,
         curve: AppAnimations.emphasized,
         builder: (context, t, _) {
-          final bg = Color.lerp(unselectedBg, AppColors.primary, t)!;
-          final textColor = Color.lerp(unselectedText, Colors.white, t)!;
+          final bg = Color.lerp(ext.surfaceAltColor, AppColors.primary, t)!;
+          final textColor = Color.lerp(
+            ext.textSecondary,
+            AppColors.textOnPrimary,
+            t,
+          )!;
           final scale = 1.0 + 0.04 * t;
           return Transform.scale(
             scale: scale,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: AppRadius.pillRadius,

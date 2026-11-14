@@ -1,13 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -89,9 +89,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   child: avatarUrl == null || avatarUrl.isEmpty
                       ? Text(
                           name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: TextStyle(
+                          style: AppTypography.subheadlineEmphasized.copyWith(
                             color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
                           ),
                         )
                       : null,
@@ -101,41 +100,24 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                     Flexible(
                       child: Text(
                         isSelf ? '$name (You)' : name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.subheadlineEmphasized,
                       ),
                     ),
                     if (isOwner) ...[
                       const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          t.owner,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      SleraBadge(
+                        label: t.owner,
+                        tone: SleraBadgeTone.primary,
+                        compact: true,
                       ),
                     ],
                   ],
                 ),
                 trailing: !isOwner && list.isOwner(currentUserId)
-                    ? IconButton(
-                        icon: const Icon(
-                          CupertinoIcons.minus_circle,
-                          color: AppColors.error,
-                          size: 20,
-                        ),
+                    ? SleraIconButton.ghost(
+                        appIcon: AppIcons.removeCircle,
+                        color: AppColors.error,
+                        size: SleraIconButtonSize.small,
                         onPressed: () async {
                           await ref
                               .read(listsControllerProvider)
@@ -183,7 +165,10 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                     for (final memberId in memberIds)
                       if (!list.collaboratorIds.contains(memberId))
                         ActionChip(
-                          avatar: const Icon(CupertinoIcons.person_badge_plus, size: 14),
+                          avatar: const AppIcon(
+                            AppIcons.personAdd,
+                            size: AppIconSize.inline - 2,
+                          ),
                           label: Text('+ User $memberId'),
                           onPressed: () async {
                             await ref
@@ -228,7 +213,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             maxLines: 2,
           ),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(
+          SleraButton.filled(
             onPressed: () async {
               if (titleCtrl.text.trim().isEmpty) return;
               await ref
@@ -240,7 +225,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   );
               if (context.mounted) Navigator.of(context).pop();
             },
-            child: Text(t.collectionSaveLabel),
+            label: t.collectionSaveLabel,
+            width: double.infinity,
           ),
         ],
       ),
@@ -261,8 +247,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           if (list == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: AppEmptyState(
-                icon: CupertinoIcons.folder_badge_minus,
+              body: AppEmptyState.empty(
+                iconPair: AppIcons.list,
                 title: t.collectionNotFoundTitle,
                 message: 'This list may have been deleted.',
               ),
@@ -288,8 +274,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                 title: Text(list.title),
                 actions: [
                   if (list.isCollaborative)
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.person_2),
+                    SleraIconButton.ghost(
+                      appIcon: AppIcons.people,
                       tooltip: t.collaboratorsTitle,
                       onPressed: () => _showCollaboratorsSheet(
                         context,
@@ -298,7 +284,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                       ),
                     ),
                   PopupMenuButton<String>(
-                    icon: const Icon(CupertinoIcons.ellipsis_vertical),
+                    icon: const AppIcon(AppIcons.ellipsisVertical),
                     onSelected: (val) async {
                       if (val == 'edit') {
                         _showEditSheet(context, list);
@@ -334,8 +320,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           value: 'edit',
                           child: Row(
                             children: [
-                              const Icon(CupertinoIcons.pencil, size: 18),
-                              const SizedBox(width: 8),
+                              const AppIcon(AppIcons.edit, size: AppIconSize.inline),
+                              const SizedBox(width: AppSpacing.sm),
                               Text(t.editDetailsAction),
                             ],
                           ),
@@ -345,8 +331,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           value: 'collaborators',
                           child: Row(
                             children: [
-                              const Icon(CupertinoIcons.person_2, size: 18),
-                              const SizedBox(width: 8),
+                              const AppIcon(AppIcons.people, size: AppIconSize.inline),
+                              const SizedBox(width: AppSpacing.sm),
                               Text(t.manageCollaboratorsAction),
                             ],
                           ),
@@ -356,12 +342,17 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           value: 'delete',
                           child: Row(
                             children: [
-                              const Icon(CupertinoIcons.trash,
-                                  size: 18, color: AppColors.error),
-                              const SizedBox(width: 8),
+                              const AppIcon(
+                                AppIcons.delete,
+                                size: AppIconSize.inline,
+                                color: AppColors.error,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
                               Text(
                                 t.delete,
-                                style: const TextStyle(color: AppColors.error),
+                                style: AppTypography.body.copyWith(
+                                  color: AppColors.error,
+                                ),
                               ),
                             ],
                           ),
@@ -440,13 +431,11 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                                       .primaryContainer,
                                                   child: Text(
                                                     '${i + 1}',
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      color: theme
-                                                          .colorScheme
+                                                    style: AppTypography
+                                                        .caption2Emphasized
+                                                        .copyWith(
+                                                      color: theme.colorScheme
                                                           .onPrimaryContainer,
-                                                      fontWeight:
-                                                          FontWeight.bold,
                                                     ),
                                                   ),
                                                 ),
@@ -465,21 +454,22 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                    const Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 14,
+                                    const AppIcon(
+                                      AppIcons.forward,
+                                      size: AppIconSize.inline - 2,
                                     ),
                                   ],
                                 ),
                               ),
                             ),
                           ] else ...[
-                            Icon(
-                              CupertinoIcons.lock_fill,
-                              size: 14,
+                            AppIcon(
+                              AppIcons.lock,
+                              selected: true,
+                              size: AppIconSize.inline - 2,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
                               t.privateList,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -534,9 +524,9 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
               if (filteredItems.isEmpty)
                 AppEmptyState.empty(
                   useSliver: true,
-                  icon: list.items.isEmpty
-                      ? CupertinoIcons.tray
-                      : CupertinoIcons.slider_horizontal_3,
+                  iconPair: list.items.isEmpty
+                      ? AppIcons.list
+                      : AppIcons.filter,
                   title: list.items.isEmpty
                       ? t.collectionNotFoundTitle
                       : t.noItemsInFilter,
@@ -638,7 +628,7 @@ class _ListItemCard extends ConsumerWidget {
                 children: [
                   ClipRRect(
                     borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
+                      top: Radius.circular(AppRadius.card),
                     ),
                     child: item.thumbnailUrl != null &&
                             item.thumbnailUrl!.isNotEmpty
@@ -648,20 +638,16 @@ class _ListItemCard extends ConsumerWidget {
                             errorBuilder: (_, _, _) => Container(
                               color:
                                   theme.colorScheme.surfaceContainerHighest,
-                              child: Icon(
-                                isBite
-                                    ? CupertinoIcons.play_rectangle
-                                    : CupertinoIcons.book,
+                              child: AppIcon(
+                                isBite ? AppIcons.video : AppIcons.recipes,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           )
                         : Container(
                             color: theme.colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              isBite
-                                  ? CupertinoIcons.play_rectangle
-                                  : CupertinoIcons.book,
+                            child: AppIcon(
+                              isBite ? AppIcons.video : AppIcons.recipes,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -669,34 +655,31 @@ class _ListItemCard extends ConsumerWidget {
 
                   // Type badge (Recipe / Bite)
                   Positioned(
-                    top: 8,
-                    left: 8,
+                    top: AppSpacing.sm,
+                    left: AppSpacing.sm,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
+                        horizontal: AppSpacing.xs + 2,
+                        vertical: AppSpacing.xxs + 1,
                       ),
                       decoration: const BoxDecoration(
                         color: AppColors.overlayMid,
-                        borderRadius: BorderRadius.all(Radius.circular(4)),
+                        borderRadius: AppRadius.xsRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            isBite
-                                ? CupertinoIcons.play_fill
-                                : CupertinoIcons.book_fill,
-                            size: 10,
+                          AppIcon(
+                            isBite ? AppIcons.play : AppIcons.recipes,
+                            selected: true,
+                            size: AppIconSize.inline - 4,
                             color: AppColors.textOnDark,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
                             isBite ? 'Bite' : 'Recipe',
-                            style: const TextStyle(
+                            style: AppTypography.caption2Emphasized.copyWith(
                               color: AppColors.textOnDark,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ],
@@ -707,14 +690,12 @@ class _ListItemCard extends ConsumerWidget {
                   // Remove button
                   if (onRemove != null)
                     Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton(
-                        icon: const Icon(
-                          CupertinoIcons.xmark_circle_fill,
-                          color: AppColors.textSecondaryDark,
-                          size: 20,
-                        ),
+                      top: AppSpacing.xs,
+                      right: AppSpacing.xs,
+                      child: SleraIconButton.ghost(
+                        appIcon: AppIcons.close,
+                        color: AppColors.textSecondaryDark,
+                        size: SleraIconButtonSize.small,
                         onPressed: onRemove,
                       ),
                     ),
@@ -752,24 +733,22 @@ class _ListItemCard extends ConsumerWidget {
                   if (isCollaborative &&
                       item.addedByName != null &&
                       item.addedByName!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Row(
                       children: [
-                        Icon(
-                          CupertinoIcons.person_crop_circle,
-                          size: 11,
+                        AppIcon(
+                          AppIcons.profile,
+                          size: AppIconSize.inline - 4,
                           color: theme.colorScheme.primary,
                         ),
-                        const SizedBox(width: 3),
+                        const SizedBox(width: AppSpacing.xxs + 1),
                         Flexible(
                           child: Text(
                             t.addedByAuthor(item.addedByName!),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
+                            style: AppTypography.caption2Emphasized.copyWith(
                               color: theme.colorScheme.primary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

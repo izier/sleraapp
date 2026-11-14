@@ -1,6 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
 import 'recipe_image.dart';
 
 class ImageGalleryViewer extends StatefulWidget {
@@ -85,10 +89,10 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
             right: 0,
             child: Container(
               padding: EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top + 8,
-                bottom: 16,
-                left: 16,
-                right: 16,
+                top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+                bottom: AppSpacing.md,
+                left: AppSpacing.md,
+                right: AppSpacing.md,
               ),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -101,23 +105,21 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: const Icon(
-                      CupertinoIcons.xmark,
+                    icon: const AppIcon(
+                      AppIcons.close,
                       color: AppColors.textOnDark,
-                      size: 28,
+                      size: AppIconSize.feature,
                     ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   if (widget.urls.length > 1)
                     Text(
                       '${_currentIndex + 1} / ${widget.urls.length}',
-                      style: const TextStyle(
+                      style: AppTypography.headline.copyWith(
                         color: AppColors.textOnDark,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  const SizedBox(width: 48), // Placeholder to balance X button
+                  const SizedBox(width: AppSpacing.hitTarget),
                 ],
               ),
             ),
@@ -128,18 +130,19 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 16.0),
+                  padding: const EdgeInsets.only(left: AppSpacing.md),
                   child: CircleAvatar(
                     backgroundColor: AppColors.overlayMid,
                     child: IconButton(
-                      icon: const Icon(
-                        CupertinoIcons.chevron_left,
+                      icon: const AppIcon(
+                        AppIcons.back,
                         color: AppColors.textOnDark,
+                        size: AppIconSize.control,
                       ),
                       onPressed: () {
                         _pageController.previousPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
+                          duration: AppAnimations.medium,
+                          curve: AppAnimations.standard,
                         );
                       },
                     ),
@@ -151,18 +154,19 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
               Align(
                 alignment: Alignment.centerRight,
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 16.0),
+                  padding: const EdgeInsets.only(right: AppSpacing.md),
                   child: CircleAvatar(
                     backgroundColor: AppColors.overlayMid,
                     child: IconButton(
-                      icon: const Icon(
-                        CupertinoIcons.chevron_right,
+                      icon: const AppIcon(
+                        AppIcons.forward,
                         color: AppColors.textOnDark,
+                        size: AppIconSize.control,
                       ),
                       onPressed: () {
                         _pageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
+                          duration: AppAnimations.medium,
+                          curve: AppAnimations.standard,
                         );
                       },
                     ),

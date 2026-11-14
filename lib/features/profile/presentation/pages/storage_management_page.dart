@@ -1,23 +1,29 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/media_cache_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'settings_detail_pages.dart';
 
-final storageBreakdownProvider =
-    FutureProvider.autoDispose<CacheSizeBreakdown>((ref) async {
-  final cacheService = ref.watch(mediaCacheServiceProvider);
-  return await cacheService.calculateCacheSizes();
-});
+final storageBreakdownProvider = FutureProvider.autoDispose<CacheSizeBreakdown>(
+  (ref) async {
+    final cacheService = ref.watch(mediaCacheServiceProvider);
+    return await cacheService.calculateCacheSizes();
+  },
+);
 
 class StorageManagementPage extends ConsumerStatefulWidget {
   const StorageManagementPage({super.key});
@@ -27,11 +33,13 @@ class StorageManagementPage extends ConsumerStatefulWidget {
       _StorageManagementPageState();
 }
 
-class _StorageManagementPageState
-    extends ConsumerState<StorageManagementPage> {
+class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
   bool _isClearing = false;
 
-  Future<void> _handleClear(String label, Future<void> Function() clearFn) async {
+  Future<void> _handleClear(
+    String label,
+    Future<void> Function() clearFn,
+  ) async {
     final t = AppLocalizations.of(context)!;
     setState(() => _isClearing = true);
     try {
@@ -69,11 +77,12 @@ class _StorageManagementPageState
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final breakdownAsync = ref.watch(storageBreakdownProvider);
     final cacheService = ref.read(mediaCacheServiceProvider);
 
-    final refreshAction = IconButton(
-      icon: const Icon(CupertinoIcons.arrow_clockwise),
+    final refreshAction = SleraIconButton.ghost(
+      appIcon: AppIcons.refresh,
       tooltip: t.refreshAction,
       onPressed: () => ref.invalidate(storageBreakdownProvider),
     );
@@ -99,10 +108,10 @@ class _StorageManagementPageState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    CupertinoIcons.exclamationmark_circle,
-                    color: AppColors.error,
-                    size: 40,
+                  AppIcon(
+                    AppIcons.error,
+                    color: ext.errorText,
+                    size: AppIconSize.hero,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
@@ -111,9 +120,9 @@ class _StorageManagementPageState
                     style: AppTypography.subheadline,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  FilledButton(
+                  SleraButton.filled(
+                    label: t.retryAction,
                     onPressed: () => ref.invalidate(storageBreakdownProvider),
-                    child: Text(t.retryAction),
                   ),
                 ],
               ),
@@ -129,8 +138,7 @@ class _StorageManagementPageState
           title: t.storageAndDataTitle,
           actions: [refreshAction],
           children: [
-            // TOTAL USAGE CARD
-            SettingsSurface(
+            SleraCard.elevated(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -143,10 +151,10 @@ class _StorageManagementPageState
                           Text(
                             t.storageAppCacheAndData,
                             style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             totalStr,
                             style: AppTypography.largeTitleEmphasized.copyWith(
@@ -158,26 +166,26 @@ class _StorageManagementPageState
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.base),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.12,
+                          ),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          CupertinoIcons.folder_badge_plus,
+                        child: AppIcon(
+                          AppIcons.chartPie,
                           color: theme.colorScheme.primary,
-                          size: 26,
+                          size: AppIconSize.nav,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-
-                  // STORAGE PROGRESS BAR GAUGE
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: AppRadius.smRadius,
                     child: SizedBox(
                       height: 10,
                       child: totalBytes == 0
-                          ? Container(color: theme.colorScheme.outlineVariant)
+                          ? Container(color: ext.borderHairline)
                           : Row(
                               children: [
                                 if (breakdown.imageBytes > 0)
@@ -198,126 +206,121 @@ class _StorageManagementPageState
                                 if (breakdown.tempBytes > 0)
                                   Expanded(
                                     flex: breakdown.tempBytes,
-                                    child: Container(color: AppColors.secondary),
+                                    child: Container(
+                                      color: AppColors.secondary,
+                                    ),
                                   ),
                               ],
                             ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.base),
-
-                  // LEGEND
                   Wrap(
                     spacing: AppSpacing.base,
                     runSpacing: AppSpacing.xs,
                     children: [
-                      _buildLegendDot(context, t.storageLegendImages, AppColors.primary),
-                      _buildLegendDot(context, t.storageLegendAudioVideo, AppColors.aiMagic),
-                      _buildLegendDot(context, t.storageLegendChatMedia, AppColors.info),
-                      _buildLegendDot(context, t.storageLegendTempFiles, AppColors.secondary),
+                      _buildLegendDot(
+                        context,
+                        t.storageLegendImages,
+                        AppColors.primary,
+                      ),
+                      _buildLegendDot(
+                        context,
+                        t.storageLegendAudioVideo,
+                        AppColors.aiMagic,
+                      ),
+                      _buildLegendDot(
+                        context,
+                        t.storageLegendChatMedia,
+                        AppColors.info,
+                      ),
+                      _buildLegendDot(
+                        context,
+                        t.storageLegendTempFiles,
+                        AppColors.secondary,
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-
-            // BREAKDOWN ITEMS LIST
-            Text(
-              t.storageCategoriesTitle,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-
-            SettingsSurface(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  _buildStorageRow(
-                    context,
-                    icon: CupertinoIcons.photo,
-                    iconColor: AppColors.primary,
-                    title: t.cachedImagesAndRecipes,
-                    subtitle: t.cachedImagesDesc,
-                    sizeStr: breakdown.formatBytes(breakdown.imageBytes),
-                    onClear: () => _handleClear(
-                      t.storageImageCacheLabel,
-                      cacheService.clearImageCache,
-                    ),
+            SleraGroupedSection(
+              header: t.storageCategoriesTitle,
+              children: [
+                _buildStorageRow(
+                  context,
+                  icon: AppIcons.gallery,
+                  iconColor: AppColors.primary,
+                  title: t.cachedImagesAndRecipes,
+                  subtitle: t.cachedImagesDesc,
+                  sizeStr: breakdown.formatBytes(breakdown.imageBytes),
+                  onClear: () => _handleClear(
+                    t.storageImageCacheLabel,
+                    cacheService.clearImageCache,
                   ),
-                  const Divider(height: 1, indent: 56),
-                  _buildStorageRow(
-                    context,
-                    icon: CupertinoIcons.music_note_2,
-                    iconColor: AppColors.aiMagic,
-                    title: t.audioAndVideoClips,
-                    subtitle: t.audioAndVideoDesc,
-                    sizeStr: breakdown.formatBytes(breakdown.audioVideoBytes),
-                    onClear: () => _handleClear(
-                      t.storageAudioVideoCacheLabel,
-                      cacheService.clearAudioVideoCache,
-                    ),
+                ),
+                _buildStorageRow(
+                  context,
+                  icon: AppIcons.video,
+                  iconColor: AppColors.aiMagic,
+                  title: t.audioAndVideoClips,
+                  subtitle: t.audioAndVideoDesc,
+                  sizeStr: breakdown.formatBytes(breakdown.audioVideoBytes),
+                  onClear: () => _handleClear(
+                    t.storageAudioVideoCacheLabel,
+                    cacheService.clearAudioVideoCache,
                   ),
-                  const Divider(height: 1, indent: 56),
-                  _buildStorageRow(
-                    context,
-                    icon: CupertinoIcons.chat_bubble_2,
-                    iconColor: AppColors.info,
-                    title: t.chatMediaAndPreviews,
-                    subtitle: t.chatMediaDesc,
-                    sizeStr: breakdown.formatBytes(breakdown.chatMediaBytes),
-                    onClear: () => _handleClear(
-                      t.storageChatMediaCacheLabel,
-                      cacheService.clearChatMediaCache,
-                    ),
+                ),
+                _buildStorageRow(
+                  context,
+                  icon: AppIcons.chat,
+                  iconColor: AppColors.info,
+                  title: t.chatMediaAndPreviews,
+                  subtitle: t.chatMediaDesc,
+                  sizeStr: breakdown.formatBytes(breakdown.chatMediaBytes),
+                  onClear: () => _handleClear(
+                    t.storageChatMediaCacheLabel,
+                    cacheService.clearChatMediaCache,
                   ),
-                  const Divider(height: 1, indent: 56),
-                  _buildStorageRow(
-                    context,
-                    icon: CupertinoIcons.archivebox,
-                    iconColor: AppColors.secondary,
-                    title: t.tempFilesAndCache,
-                    subtitle: t.tempFilesDesc,
-                    sizeStr: breakdown.formatBytes(breakdown.tempBytes),
-                    onClear: () => _handleClear(
-                      t.storageTempFilesLabel,
-                      cacheService.clearAllCache,
-                    ),
+                ),
+                _buildStorageRow(
+                  context,
+                  icon: AppIcons.pantry,
+                  iconColor: AppColors.secondary,
+                  title: t.tempFilesAndCache,
+                  subtitle: t.tempFilesDesc,
+                  sizeStr: breakdown.formatBytes(breakdown.tempBytes),
+                  onClear: () => _handleClear(
+                    t.storageTempFilesLabel,
+                    cacheService.clearAllCache,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.lg),
-
-            // CLEAR ALL BUTTON
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                backgroundColor: AppColors.error.withValues(alpha: 0.12),
-                foregroundColor: AppColors.error,
-              ),
+            SleraButton.destructive(
+              label: t.storageClearAllButton,
               icon: _isClearing
                   ? const AppleLoadingIndicator(size: 16)
-                  : const Icon(CupertinoIcons.trash, size: 20),
-              label: Text(
-                t.storageClearAllButton,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+                  : AppIcon(
+                      AppIcons.delete,
+                      size: AppIconSize.control,
+                      color: ext.errorText,
+                    ),
+              isLoading: _isClearing,
               onPressed: _isClearing ? null : () => _confirmClearAll(context),
             ),
             const SizedBox(height: AppSpacing.lg),
-
-            // OFFLINE CAPABILITY INFO CARD
-            SettingsSurface(
+            SleraCard.elevated(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  const Icon(
-                    CupertinoIcons.checkmark_shield_fill,
-                    color: AppColors.success,
-                    size: 24,
+                  AppIcon(
+                    AppIcons.shieldCheck,
+                    color: ext.successText,
+                    size: AppIconSize.nav,
+                    selected: true,
                   ),
                   const SizedBox(width: AppSpacing.base),
                   Expanded(
@@ -327,14 +330,14 @@ class _StorageManagementPageState
                         Text(
                           t.storageOfflineActiveTitle,
                           style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: ext.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           t.storageOfflineActiveDesc,
                           style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
                       ],
@@ -351,20 +354,19 @@ class _StorageManagementPageState
   }
 
   Widget _buildLegendDot(BuildContext context, String label, Color color) {
+    final ext = AppThemeExtension.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: AppSpacing.sm,
+          height: AppSpacing.sm,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: AppSpacing.xs),
         Text(
           label,
-          style: AppTypography.caption2.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
         ),
       ],
     );
@@ -372,36 +374,21 @@ class _StorageManagementPageState
 
   Widget _buildStorageRow(
     BuildContext context, {
-    required IconData icon,
+    required AppIconPair icon,
     required Color iconColor,
     required String title,
     required String subtitle,
     required String sizeStr,
     required VoidCallback onClear,
   }) {
+    final ext = AppThemeExtension.of(context);
     final theme = Theme.of(context);
 
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Icon(icon, color: iconColor, size: 20),
-      ),
-      title: Text(
-        title,
-        style: AppTypography.subheadline.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: AppTypography.caption1.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+    return SleraListTile(
+      leadingIcon: icon,
+      leadingTone: iconColor,
+      title: title,
+      subtitle: subtitle,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -412,9 +399,10 @@ class _StorageManagementPageState
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(CupertinoIcons.trash, size: 16, color: AppColors.error),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.delete,
+            size: SleraIconButtonSize.small,
+            iconColor: ext.errorText,
             tooltip: AppLocalizations.of(context)!.clearAction,
             onPressed: onClear,
           ),

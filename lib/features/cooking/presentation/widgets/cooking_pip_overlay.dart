@@ -1,19 +1,15 @@
 import 'dart:ui';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../providers/cooking_provider.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
 
 class CookingPipOverlay extends ConsumerStatefulWidget {
   const CookingPipOverlay({super.key});
@@ -230,16 +226,17 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                               // Header Row
                               Row(
                                 children: [
-                                  Icon(
+                                  AppIcon(
                                     isAlarmActive
-                                        ? CupertinoIcons.bell_fill
-                                        : CupertinoIcons.flame_fill,
+                                        ? AppIcons.bell
+                                        : AppIcons.cook,
+                                    selected: true,
                                     size: 15,
                                     color: isAlarmActive
                                         ? theme.colorScheme.error
                                         : theme.colorScheme.primary,
                                   ),
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: AppSpacing.xs),
                                   Expanded(
                                     child: Text(
                                       recipe.title,
@@ -256,6 +253,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 26,
+                                      height: 26,
+                                    ),
                                     onPressed: () {
                                       _toggleExpand(
                                         screenSize,
@@ -265,10 +266,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                     },
                                     icon: Icon(
                                       isExpanded
-                                          ? CupertinoIcons
-                                                .arrow_down_right_arrow_up_left
-                                          : CupertinoIcons
-                                                .arrow_up_left_arrow_down_right,
+                                          ? Icons.close_fullscreen_rounded
+                                          : Icons.open_in_full_rounded,
                                       size: 15,
                                       color: secondaryTextColor,
                                       semanticLabel:
@@ -279,18 +278,26 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 26,
+                                      height: 26,
+                                    ),
                                     onPressed: () => _openCookingPage(recipe),
-                                    icon: Icon(
-                                      CupertinoIcons.fullscreen,
+                                    tooltip: t.openCookingModeTooltip,
+                                    icon: AppIcon(
+                                      AppIcons.fullscreen,
                                       size: 15,
                                       color: secondaryTextColor,
-                                      semanticLabel: t.openCookingModeTooltip,
                                     ),
                                   ),
                                   // Close PiP button
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 26,
+                                      height: 26,
+                                    ),
                                     onPressed: () {
                                       if (isAlarmActive) {
                                         ref
@@ -305,8 +312,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                               .state =
                                           false;
                                     },
-                                    icon: Icon(
-                                      CupertinoIcons.xmark_circle,
+                                    icon: AppIcon(
+                                      AppIcons.close,
                                       size: 16,
                                       color: secondaryTextColor,
                                     ),
@@ -342,10 +349,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                         },
                                         child: Padding(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+                                            horizontal: AppSpacing.xs,
                                           ),
-                                          child: Icon(
-                                            CupertinoIcons.chevron_left,
+                                          child: AppIcon(
+                                            AppIcons.back,
                                             size: 11,
                                             color: secondaryTextColor,
                                           ),
@@ -394,10 +401,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                         },
                                         child: Padding(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+                                            horizontal: AppSpacing.xs,
                                           ),
-                                          child: Icon(
-                                            CupertinoIcons.chevron_right,
+                                          child: AppIcon(
+                                            AppIcons.forward,
                                             size: 11,
                                             color: secondaryTextColor,
                                           ),
@@ -497,11 +504,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .toggleTimer(recipe.id, displayTimer.id),
-                icon: Icon(
-                  displayTimer.isRunning
-                      ? CupertinoIcons.pause_fill
-                      : CupertinoIcons.play_fill,
-                  size: 16,
+                icon: AppIcon(
+                  displayTimer.isRunning ? AppIcons.pause : AppIcons.play,
+                  selected: true,
+                  size: AppIconSize.inline,
                   color: primaryTextColor,
                 ),
               ),
@@ -583,12 +589,12 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
             ),
             child: Row(
               children: [
-                Icon(
-                  CupertinoIcons.timer,
-                  size: 16,
+                AppIcon(
+                  AppIcons.timer,
+                  size: AppIconSize.inline,
                   color: theme.colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   _formatTimer(displayTimer.currentRemaining),
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -606,19 +612,18 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                         .toggleTimer(recipe.id, displayTimer.id);
                     HapticFeedback.lightImpact();
                   },
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      displayTimer.isRunning
-                          ? CupertinoIcons.pause_fill
-                          : CupertinoIcons.play_fill,
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    child: AppIcon(
+                      displayTimer.isRunning ? AppIcons.pause : AppIcons.play,
+                      selected: true,
                       size: 18,
                       color: theme.colorScheme.primary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xs),
                 // +1 Min button
                 InkWell(
                   onTap: () {
@@ -627,15 +632,15 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                         .addTimeToTimer(recipe.id, displayTimer.id, 60);
                     HapticFeedback.lightImpact();
                   },
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
+                      horizontal: AppSpacing.xs,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       t.addOneMinuteAction,
@@ -646,7 +651,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xs),
                 // Reset button
                 InkWell(
                   onTap: () {
@@ -655,11 +660,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                         .resetTimer(recipe.id, displayTimer.id);
                     HapticFeedback.lightImpact();
                   },
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      CupertinoIcons.arrow_counterclockwise,
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    child: AppIcon(
+                      AppIcons.undo,
                       size: 15,
                       color: secondaryTextColor,
                     ),
@@ -668,7 +673,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
         ],
 
         // Navigation Controls Bar
@@ -676,65 +681,46 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             // Previous Step Button
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                visualDensity: VisualDensity.compact,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Flexible(
+              child: SleraButton.outlined(
+                size: SleraButtonSize.small,
+                icon: const AppIcon(AppIcons.back, size: 12),
+                label: t.prevStepAction,
+                onPressed: stepIndex > 0
+                    ? () {
+                        ref
+                            .read(cookingProvider.notifier)
+                            .previousStep(recipe.id);
+                        HapticFeedback.lightImpact();
+                      }
+                    : null,
               ),
-              onPressed: stepIndex > 0
-                  ? () {
-                      ref
-                          .read(cookingProvider.notifier)
-                          .previousStep(recipe.id);
-                      HapticFeedback.lightImpact();
-                    }
-                  : null,
-              icon: const Icon(CupertinoIcons.chevron_left, size: 12),
-              label: Text(t.prevStepAction, style: AppTypography.caption2),
             ),
 
             // Open Full Mode
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                visualDensity: VisualDensity.compact,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Flexible(
+              child: SleraButton.ghost(
+                size: SleraButtonSize.small,
+                label: t.fullViewAction,
+                onPressed: () => _openCookingPage(recipe),
               ),
-              onPressed: () => _openCookingPage(recipe),
-              child: Text(t.fullViewAction, style: AppTypography.caption2),
             ),
 
             // Next Step Button
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+            Flexible(
+              child: SleraButton.filled(
+                size: SleraButtonSize.small,
+                icon: AppIcon(
+                  stepIndex < totalSteps - 1 ? AppIcons.forward : AppIcons.check,
+                  size: 12,
                 ),
-                visualDensity: VisualDensity.compact,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: stepIndex < totalSteps - 1
-                  ? () {
-                      ref.read(cookingProvider.notifier).nextStep(recipe.id);
-                      HapticFeedback.lightImpact();
-                    }
-                  : () => _openCookingPage(recipe),
-              icon: Icon(
-                stepIndex < totalSteps - 1
-                    ? CupertinoIcons.chevron_right
-                    : CupertinoIcons.check_mark,
-                size: 12,
-              ),
-              label: Text(
-                stepIndex < totalSteps - 1 ? t.nextStep : t.finish,
-                style: AppTypography.caption2.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                label: stepIndex < totalSteps - 1 ? t.nextStep : t.finish,
+                onPressed: stepIndex < totalSteps - 1
+                    ? () {
+                        ref.read(cookingProvider.notifier).nextStep(recipe.id);
+                        HapticFeedback.lightImpact();
+                      }
+                    : () => _openCookingPage(recipe),
               ),
             ),
           ],

@@ -27,6 +27,12 @@ class AppAnimations {
   /// Route transitions, theme switch                            (smooth)
   static const Duration slow = Duration(milliseconds: 350);
 
+  /// Tooltip wait duration
+  static const Duration tooltipWait = Duration(milliseconds: 500);
+
+  /// Default toast auto-dismiss duration
+  static const Duration toastDuration = Duration(seconds: 3);
+
   /// Skeleton shimmer cycle                                      (ambient)
   static const Duration shimmer = Duration(milliseconds: 1400);
 

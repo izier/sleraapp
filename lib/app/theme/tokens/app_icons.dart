@@ -433,6 +433,396 @@ abstract final class AppIcons {
     svgOutline: SleraIcons.textbox,
     svgFill: SleraIcons.textboxFill,
   );
+
+  // ── Navigation, Settings & Profile ────────────────────────────────────────
+  static const bell = AppIconPair(
+    CupertinoIcons.bell,
+    CupertinoIcons.bell_fill,
+    svgOutline: SleraIcons.bell,
+    svgFill: SleraIcons.bellFill,
+  );
+  static const calendar = AppIconPair(
+    CupertinoIcons.calendar,
+    CupertinoIcons.calendar,
+    svgOutline: SleraIcons.calendar,
+    svgFill: SleraIcons.calendarFill,
+  );
+  static const settings = AppIconPair(
+    CupertinoIcons.gear,
+    CupertinoIcons.gear_solid,
+    svgOutline: SleraIcons.gear,
+    svgFill: SleraIcons.gearFill,
+  );
+  static const people = AppIconPair(
+    CupertinoIcons.person_2,
+    CupertinoIcons.person_2_fill,
+    svgOutline: SleraIcons.person_2,
+    svgFill: SleraIcons.person_2Fill,
+  );
+  static const personAdd = AppIconPair(
+    CupertinoIcons.person_badge_plus,
+    CupertinoIcons.person_badge_plus_fill,
+    svgOutline: SleraIcons.person_badge_plus,
+    svgFill: SleraIcons.person_badge_plusFill,
+  );
+  static const personRemove = AppIconPair(
+    CupertinoIcons.person_badge_minus,
+    CupertinoIcons.person_badge_minus_fill,
+    svgOutline: SleraIcons.person_badge_minus,
+    svgFill: SleraIcons.person_badge_minusFill,
+  );
+  static const lock = AppIconPair(
+    CupertinoIcons.lock,
+    CupertinoIcons.lock_fill,
+    svgOutline: SleraIcons.lock,
+    svgFill: SleraIcons.lockFill,
+  );
+  static const lockShield = AppIconPair(
+    CupertinoIcons.lock_shield,
+    CupertinoIcons.lock_shield_fill,
+    svgOutline: SleraIcons.lock_shield,
+    svgFill: SleraIcons.lock_shieldFill,
+  );
+  static const shieldCheck = AppIconPair(
+    CupertinoIcons.checkmark_shield,
+    CupertinoIcons.checkmark_shield_fill,
+    svgOutline: SleraIcons.shield_check,
+    svgFill: SleraIcons.shield_checkFill,
+  );
+  static const globe = AppIconPair(
+    CupertinoIcons.globe,
+    CupertinoIcons.globe,
+    svgOutline: SleraIcons.globe,
+    svgFill: SleraIcons.globeFill,
+  );
+  static const eye = AppIconPair(
+    CupertinoIcons.eye,
+    CupertinoIcons.eye_fill,
+    svgOutline: SleraIcons.eye,
+    svgFill: SleraIcons.eyeFill,
+  );
+  static const eyeSlash = AppIconPair(
+    CupertinoIcons.eye_slash,
+    CupertinoIcons.eye_slash_fill,
+    svgOutline: SleraIcons.eye_slash,
+    svgFill: SleraIcons.eye_slashFill,
+  );
+  static const location = AppIconPair(
+    CupertinoIcons.location,
+    CupertinoIcons.location_fill,
+    svgOutline: SleraIcons.location,
+    svgFill: SleraIcons.locationFill,
+  );
+  static const pin = AppIconPair(
+    CupertinoIcons.pin,
+    CupertinoIcons.pin_fill,
+    svgOutline: SleraIcons.pin,
+    svgFill: SleraIcons.pinFill,
+  );
+  static const pinSlash = AppIconPair(
+    CupertinoIcons.pin_slash,
+    CupertinoIcons.pin_slash_fill,
+    svgOutline: SleraIcons.pin_slash,
+    svgFill: SleraIcons.pin_slashFill,
+  );
+  static const logout = AppIconPair(
+    CupertinoIcons.square_arrow_right,
+    CupertinoIcons.square_arrow_right_fill,
+    svgOutline: SleraIcons.square_arrow_right,
+    svgFill: SleraIcons.square_arrow_rightFill,
+  );
+
+  // ── Appearance & Media ────────────────────────────────────────────────────
+  static const sun = AppIconPair(
+    CupertinoIcons.sun_max,
+    CupertinoIcons.sun_max_fill,
+    svgOutline: SleraIcons.sun_max,
+    svgFill: SleraIcons.sun_maxFill,
+  );
+  static const moon = AppIconPair(
+    CupertinoIcons.moon,
+    CupertinoIcons.moon_fill,
+    svgOutline: SleraIcons.moon,
+    svgFill: SleraIcons.moonFill,
+  );
+  static const palette = AppIconPair.svg(
+    svgOutline: SleraIcons.theme_palette,
+    svgFill: SleraIcons.theme_paletteFill,
+  );
+  static const video = AppIconPair(
+    CupertinoIcons.play_rectangle,
+    CupertinoIcons.play_rectangle_fill,
+    svgOutline: SleraIcons.play_rectangle,
+    svgFill: SleraIcons.play_rectangleFill,
+  );
+  static const videocam = AppIconPair(
+    CupertinoIcons.videocam,
+    CupertinoIcons.videocam_fill,
+    svgOutline: SleraIcons.videocam,
+    svgFill: SleraIcons.videocamFill,
+  );
+  static const phone = AppIconPair(
+    CupertinoIcons.phone,
+    CupertinoIcons.phone_fill,
+    svgOutline: SleraIcons.phone,
+    svgFill: SleraIcons.phoneFill,
+  );
+  static const volumeOn = AppIconPair(
+    CupertinoIcons.speaker_2,
+    CupertinoIcons.speaker_2_fill,
+    svgOutline: SleraIcons.speaker_2,
+    svgFill: SleraIcons.speaker_2Fill,
+  );
+  static const volumeOff = AppIconPair(
+    CupertinoIcons.speaker_slash,
+    CupertinoIcons.speaker_slash_fill,
+    svgOutline: SleraIcons.speaker_slash,
+    svgFill: SleraIcons.speaker_slashFill,
+  );
+
+  // ── Chevrons, Directional & Steppers ──────────────────────────────────────
+  static const remove = AppIconPair(
+    CupertinoIcons.minus,
+    CupertinoIcons.minus_circle_fill,
+    svgOutline: SleraIcons.minus,
+    svgFill: SleraIcons.minus_circleFill,
+  );
+  static const removeCircle = AppIconPair(
+    CupertinoIcons.minus_circle,
+    CupertinoIcons.minus_circle_fill,
+    svgOutline: SleraIcons.minus_circle,
+    svgFill: SleraIcons.minus_circleFill,
+  );
+  static const addCircle = AppIconPair(
+    CupertinoIcons.plus_circle,
+    CupertinoIcons.plus_circle_fill,
+    svgOutline: SleraIcons.plus_circle,
+    svgFill: SleraIcons.plus_circleFill,
+  );
+  static const chevronDown = AppIconPair(
+    CupertinoIcons.chevron_down,
+    CupertinoIcons.chevron_down,
+    svgOutline: SleraIcons.chevron_down,
+    svgFill: SleraIcons.chevron_downFill,
+  );
+  static const chevronUp = AppIconPair(
+    CupertinoIcons.chevron_up,
+    CupertinoIcons.chevron_up,
+    svgOutline: SleraIcons.chevron_up,
+    svgFill: SleraIcons.chevron_upFill,
+  );
+  static const arrowUp = AppIconPair(
+    CupertinoIcons.arrow_up,
+    CupertinoIcons.arrow_up,
+    svgOutline: SleraIcons.arrow_up,
+    svgFill: SleraIcons.arrow_upFill,
+  );
+  static const arrowDown = AppIconPair(
+    CupertinoIcons.arrow_down,
+    CupertinoIcons.arrow_down,
+    svgOutline: SleraIcons.arrow_down,
+    svgFill: SleraIcons.arrow_downFill,
+  );
+  static const arrowLeft = AppIconPair(
+    CupertinoIcons.arrow_left,
+    CupertinoIcons.arrow_left,
+    svgOutline: SleraIcons.arrow_left,
+    svgFill: SleraIcons.arrow_leftFill,
+  );
+  static const arrowRight = AppIconPair(
+    CupertinoIcons.arrow_right,
+    CupertinoIcons.arrow_right,
+    svgOutline: SleraIcons.arrow_right,
+    svgFill: SleraIcons.arrow_rightFill,
+  );
+  static const undo = AppIconPair(
+    CupertinoIcons.arrow_counterclockwise,
+    CupertinoIcons.arrow_counterclockwise,
+    svgOutline: SleraIcons.arrow_counterclockwise,
+    svgFill: SleraIcons.arrow_counterclockwiseFill,
+  );
+
+  // ── Lists, Documents, Commerce & Actions ──────────────────────────────────
+  static const list = AppIconPair(
+    CupertinoIcons.list_bullet,
+    CupertinoIcons.list_bullet,
+    svgOutline: SleraIcons.list_bullet,
+    svgFill: SleraIcons.list_bulletFill,
+  );
+  static const grid = AppIconPair(
+    CupertinoIcons.square_grid_2x2,
+    CupertinoIcons.square_grid_2x2_fill,
+    svgOutline: SleraIcons.square_grid_2x2,
+    svgFill: SleraIcons.square_grid_2x2Fill,
+  );
+  static const squareList = AppIconPair(
+    CupertinoIcons.square_list,
+    CupertinoIcons.square_list_fill,
+    svgOutline: SleraIcons.square_list,
+    svgFill: SleraIcons.square_listFill,
+  );
+  static const docText = AppIconPair(
+    CupertinoIcons.doc_text,
+    CupertinoIcons.doc_text_fill,
+    svgOutline: SleraIcons.doc_text,
+    svgFill: SleraIcons.doc_textFill,
+  );
+  static const docSearch = AppIconPair(
+    CupertinoIcons.doc_text_search,
+    CupertinoIcons.doc_text_search,
+    svgOutline: SleraIcons.doc_text_search,
+    svgFill: SleraIcons.doc_text_searchFill,
+  );
+  static const copy = AppIconPair(
+    CupertinoIcons.doc_on_doc,
+    CupertinoIcons.doc_on_doc_fill,
+    svgOutline: SleraIcons.doc_on_doc,
+    svgFill: SleraIcons.doc_on_docFill,
+  );
+  static const downloadDoc = AppIconPair(
+    CupertinoIcons.arrow_down_doc,
+    CupertinoIcons.arrow_down_doc_fill,
+    svgOutline: SleraIcons.arrow_down_doc,
+    svgFill: SleraIcons.arrow_down_docFill,
+  );
+  static const cloudDownload = AppIconPair(
+    CupertinoIcons.cloud_download,
+    CupertinoIcons.cloud_download_fill,
+    svgOutline: SleraIcons.cloud_download,
+    svgFill: SleraIcons.cloud_downloadFill,
+  );
+  static const externalLink = AppIconPair(
+    CupertinoIcons.arrow_up_right_square,
+    CupertinoIcons.arrow_up_right_square_fill,
+    svgOutline: SleraIcons.arrow_up_right_square,
+    svgFill: SleraIcons.arrow_up_right_squareFill,
+  );
+  static const reply = AppIconPair(
+    CupertinoIcons.reply,
+    CupertinoIcons.reply,
+    svgOutline: SleraIcons.reply,
+    svgFill: SleraIcons.replyFill,
+  );
+  static const link = AppIconPair(
+    CupertinoIcons.link,
+    CupertinoIcons.link,
+    svgOutline: SleraIcons.link,
+    svgFill: SleraIcons.linkFill,
+  );
+  static const tag = AppIconPair(
+    CupertinoIcons.tag,
+    CupertinoIcons.tag_fill,
+    svgOutline: SleraIcons.tag,
+    svgFill: SleraIcons.tagFill,
+  );
+  static const flag = AppIconPair(
+    CupertinoIcons.flag,
+    CupertinoIcons.flag_fill,
+    svgOutline: SleraIcons.flag,
+    svgFill: SleraIcons.flagFill,
+  );
+  static const gift = AppIconPair(
+    CupertinoIcons.gift,
+    CupertinoIcons.gift_fill,
+    svgOutline: SleraIcons.gift,
+    svgFill: SleraIcons.giftFill,
+  );
+  static const receipt = AppIconPair.svg(
+    svgOutline: SleraIcons.receipt_scanner,
+    svgFill: SleraIcons.receipt_scannerFill,
+  );
+  static const store = AppIconPair.svg(
+    svgOutline: SleraIcons.storefront,
+    svgFill: SleraIcons.storefrontFill,
+  );
+  static const chartBar = AppIconPair.svg(
+    svgOutline: SleraIcons.chart_bar_poll,
+    svgFill: SleraIcons.chart_bar_pollFill,
+  );
+  static const chartPie = AppIconPair(
+    CupertinoIcons.chart_pie,
+    CupertinoIcons.chart_pie_fill,
+    svgOutline: SleraIcons.chart_pie,
+    svgFill: SleraIcons.chart_pieFill,
+  );
+  static const bag = AppIconPair(
+    CupertinoIcons.bag,
+    CupertinoIcons.bag_fill,
+    svgOutline: SleraIcons.bag,
+    svgFill: SleraIcons.bagFill,
+  );
+  static const addToCart = AppIconPair(
+    CupertinoIcons.cart_badge_plus,
+    CupertinoIcons.cart_badge_plus,
+    svgOutline: SleraIcons.cart_badge_plus,
+    svgFill: SleraIcons.cart_badge_plusFill,
+  );
+  static const creditCard = AppIconPair(
+    CupertinoIcons.creditcard,
+    CupertinoIcons.creditcard_fill,
+    svgOutline: SleraIcons.creditcard,
+    svgFill: SleraIcons.creditcardFill,
+  );
+  static const rocket = AppIconPair(
+    CupertinoIcons.rocket,
+    CupertinoIcons.rocket_fill,
+    svgOutline: SleraIcons.rocket,
+    svgFill: SleraIcons.rocketFill,
+  );
+  static const compass = AppIconPair(
+    CupertinoIcons.compass,
+    CupertinoIcons.compass_fill,
+    svgOutline: SleraIcons.compass,
+    svgFill: SleraIcons.compassFill,
+  );
+  static const ellipsisVertical = AppIconPair(
+    CupertinoIcons.ellipsis_vertical,
+    CupertinoIcons.ellipsis_vertical_circle_fill,
+    svgOutline: SleraIcons.ellipsis_vertical,
+    svgFill: SleraIcons.ellipsis_verticalFill,
+  );
+  static const reorder = AppIconPair(
+    CupertinoIcons.line_horizontal_3,
+    CupertinoIcons.line_horizontal_3,
+    svgOutline: SleraIcons.reorder,
+    svgFill: SleraIcons.reorderFill,
+  );
+  static const hourglass = AppIconPair(
+    CupertinoIcons.hourglass,
+    CupertinoIcons.hourglass,
+    svgOutline: SleraIcons.hourglass,
+    svgFill: SleraIcons.hourglassFill,
+  );
+  static const mail = AppIconPair(
+    CupertinoIcons.mail,
+    CupertinoIcons.mail_solid,
+    svgOutline: SleraIcons.mail,
+    svgFill: SleraIcons.mailFill,
+  );
+  static const help = AppIconPair(
+    CupertinoIcons.question_circle,
+    CupertinoIcons.question_circle_fill,
+    svgOutline: SleraIcons.question_circle,
+    svgFill: SleraIcons.question_circleFill,
+  );
+  static const thumbsUp = AppIconPair(
+    CupertinoIcons.hand_thumbsup,
+    CupertinoIcons.hand_thumbsup_fill,
+    svgOutline: SleraIcons.hand_thumbsup,
+    svgFill: SleraIcons.hand_thumbsupFill,
+  );
+  static const at = AppIconPair(
+    CupertinoIcons.at,
+    CupertinoIcons.at,
+    svgOutline: SleraIcons.at,
+    svgFill: SleraIcons.atFill,
+  );
+  static const checkCircle = AppIconPair(
+    CupertinoIcons.checkmark_circle,
+    CupertinoIcons.checkmark_circle_fill,
+    svgOutline: SleraIcons.checkmark_circle,
+    svgFill: SleraIcons.checkmark_circleFill,
+  );
 }
 
 /// Standardized Slera icon widget rendering kitchen-native vector icons

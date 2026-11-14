@@ -9,9 +9,11 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../buttons/slera_button.dart';
 import '../loading/apple_loading_indicator.dart';
 import '../navigation/slera_back_button.dart';
 
@@ -48,12 +50,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2500, milliseconds: 0),
-    );
-    // Setting anim to repeat every 2.5s with reverse
-    _animationController.duration = const Duration(
-      seconds: 2,
-      milliseconds: 500,
+      duration: const Duration(milliseconds: 2500),
     );
     _animationController.repeat(reverse: true);
 
@@ -236,8 +233,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    CupertinoIcons.camera,
+                  child: const AppIcon(
+                    AppIcons.camera,
                     size: 64,
                     color: AppColors.primary,
                   ),
@@ -260,7 +257,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 ),
               ),
               const Spacer(),
-              ElevatedButton(
+              SleraButton.filled(
+                label: t.grantPermission,
+                width: double.infinity,
                 onPressed: () async {
                   final result = await Permission.camera.request();
                   setState(() {
@@ -270,27 +269,13 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     _initializeCamera();
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-                child: Text(
-                  t.grantPermission,
-                  style: AppTypography.buttonLarge,
-                ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              TextButton(
+              SleraButton.ghost(
+                label: t.openSettings,
+                foregroundColor: AppColors.textSecondaryDark,
+                width: double.infinity,
                 onPressed: () => openAppSettings(),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondaryDark,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                ),
-                child: Text(t.openSettings, style: AppTypography.buttonMedium),
               ),
               const SizedBox(height: AppSpacing.md),
             ],
@@ -312,8 +297,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: AppSpacing.xl),
-              const Icon(
-                CupertinoIcons.camera_fill,
+              const AppIcon(
+                AppIcons.camera,
+                selected: true,
                 size: 64,
                 color: AppColors.primary,
               ),
@@ -336,12 +322,16 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               const SizedBox(height: AppSpacing.xl),
               TextField(
                 controller: simController,
-                style: const TextStyle(color: AppColors.textOnDark),
+                style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
                   labelText: t.barcodeNumberFieldLabel,
-                  labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
+                  labelStyle: AppTypography.footnote.copyWith(
+                    color: AppColors.textSecondaryDark,
+                  ),
                   enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.textOnDark.withValues(alpha: 0.3)),
+                    borderSide: BorderSide(
+                      color: AppColors.textOnDark.withValues(alpha: 0.3),
+                    ),
                   ),
                   focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: AppColors.primary),
@@ -350,7 +340,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 keyboardType: TextInputType.number,
               ),
               const SizedBox(height: AppSpacing.lg),
-              ElevatedButton(
+              SleraButton.filled(
+                label: t.simulateScan,
+                width: double.infinity,
                 onPressed: () {
                   final code = simController.text.trim();
                   if (code.isNotEmpty) {
@@ -359,18 +351,6 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     Navigator.of(context).pop();
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-                child: Text(
-                  t.simulateScan,
-                  style: AppTypography.buttonLarge,
-                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
@@ -409,10 +389,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                   width: 1,
                 ),
               ),
-              child: const Icon(
-                CupertinoIcons.xmark,
+              child: const AppIcon(
+                AppIcons.close,
                 color: AppColors.textOnDark,
-                size: 20,
+                size: AppIconSize.control,
               ),
             ),
           ),
@@ -444,10 +424,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   t.scannerActive,
-                  style: const TextStyle(
+                  style: AppTypography.caption2Emphasized.copyWith(
                     color: AppColors.textOnDark,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
                   ),
                 ),
@@ -468,7 +446,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 ),
               ),
               child: Icon(
-                _isFlashOn ? CupertinoIcons.bolt_fill : CupertinoIcons.bolt_slash_fill,
+                _isFlashOn
+                    ? CupertinoIcons.bolt_fill
+                    : CupertinoIcons.bolt_slash_fill,
                 color: _isFlashOn ? AppColors.secondary : AppColors.textOnDark,
                 size: 20,
               ),
@@ -489,7 +469,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
         leading: const SleraBackButton(color: AppColors.textOnDark),
         title: Text(
           t.barcodeScannerSimulationMode,
-          style: const TextStyle(color: AppColors.textOnDark),
+          style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
       ),
       body: SafeArea(
@@ -539,12 +519,16 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               const SizedBox(height: AppSpacing.xl),
               TextField(
                 controller: simController,
-                style: const TextStyle(color: AppColors.textOnDark),
+                style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
                   labelText: t.barcodeNumberFieldLabel,
-                  labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
+                  labelStyle: AppTypography.footnote.copyWith(
+                    color: AppColors.textSecondaryDark,
+                  ),
                   enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.textOnDark.withValues(alpha: 0.3)),
+                    borderSide: BorderSide(
+                      color: AppColors.textOnDark.withValues(alpha: 0.3),
+                    ),
                   ),
                   focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: AppColors.primary),
@@ -553,7 +537,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 keyboardType: TextInputType.number,
               ),
               const SizedBox(height: AppSpacing.lg),
-              ElevatedButton(
+              SleraButton.filled(
+                label: t.simulateScannedProduct,
+                width: double.infinity,
                 onPressed: () {
                   final code = simController.text.trim();
                   if (code.isNotEmpty) {
@@ -562,18 +548,6 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     Navigator.of(context).pop();
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-                child: Text(
-                  t.simulateScannedProduct,
-                  style: AppTypography.buttonLarge,
-                ),
               ),
             ],
           ),

@@ -41,8 +41,10 @@ class StoreBasketBreakdown {
     this.savingsVsHighest = 0.0,
   });
 
-  final String storeChain; // e.g. 'indomaret', 'alfamart', 'super_indo', 'pasar_tradisional'
-  final String storeDisplayName; // e.g. 'Indomaret', 'Alfamart', 'Super Indo', 'Pasar Tradisional'
+  final String
+  storeChain; // e.g. 'indomaret', 'alfamart', 'super_indo', 'pasar_tradisional'
+  final String
+  storeDisplayName; // e.g. 'Indomaret', 'Alfamart', 'Super Indo', 'Pasar Tradisional'
   final String storeType; // 'supermarket', 'traditional_market', etc.
   final double totalCost;
   final int itemCount;
@@ -143,7 +145,9 @@ class BasketOptimizationResult {
 
   StoreBasketBreakdown? get cheapestStore {
     try {
-      return storeComparisons.firstWhere((s) => s.storeChain == cheapestStoreChain);
+      return storeComparisons.firstWhere(
+        (s) => s.storeChain == cheapestStoreChain,
+      );
     } catch (_) {
       return storeComparisons.firstOrNull;
     }

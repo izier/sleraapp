@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +7,10 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
@@ -158,44 +160,34 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
 
           // Create Kitchen Action
           if (canCreateMore) ...[
-            FilledButton.tonalIcon(
+            SleraButton.tonal(
+              width: double.infinity,
+              isLoading: _isCreating,
+              icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+              label: t.createKitchen,
               onPressed: _isCreating ? null : _showCreateDialog,
-              icon: _isCreating
-                  ? const AppleLoadingIndicator(size: 16)
-                  : const Icon(CupertinoIcons.plus, size: 18),
-              label: Text(t.createKitchen),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              ),
             ),
             const SizedBox(height: AppSpacing.sm),
           ] else if (!isPro) ...[
             // Pro Upgrade Card
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.cardPadding),
-              decoration: BoxDecoration(
-                color: appTheme.cardColor,
-                borderRadius: AppRadius.cardRadius,
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
-                ),
-              ),
+            SleraCard.outlined(
+              borderColor: theme.colorScheme.primary.withValues(alpha: 0.25),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.sparkles,
+                      AppIcon(
+                        AppIcons.aiSparkles,
                         color: theme.colorScheme.primary,
-                        size: 20,
+                        size: AppIconSize.control,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
                           t.multiKitchenProTitle,
                           style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: appTheme.textPrimary,
                           ),
                         ),
                       ),
@@ -205,19 +197,21 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
                   Text(
                     t.multiKitchenProDescription,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: appTheme.textSecondary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
+                  SleraButton.filled(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => AppPaywallSheet.show(
-                        context,
-                        reason: t.multiKitchenProDescription,
-                      ),
-                      icon: const Icon(CupertinoIcons.arrow_up_circle, size: 16),
-                      label: Text(t.upgradeToPro),
+                    icon: const AppIcon(
+                      AppIcons.arrowUp,
+                      size: AppIconSize.inline,
+                      color: AppColors.textOnPrimary,
+                    ),
+                    label: t.upgradeToPro,
+                    onPressed: () => AppPaywallSheet.show(
+                      context,
+                      reason: t.multiKitchenProDescription,
                     ),
                   ),
                 ],
@@ -227,16 +221,18 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
           ],
 
           // Link to Manage Settings
-          OutlinedButton.icon(
+          SleraButton.outlined(
+            width: double.infinity,
+            icon: AppIcon(
+              AppIcons.settings,
+              size: AppIconSize.inline,
+              color: theme.colorScheme.primary,
+            ),
+            label: t.householdSettings,
             onPressed: () {
               Navigator.pop(context);
               context.push(RouteNames.householdSettings);
             },
-            icon: const Icon(CupertinoIcons.settings, size: 16),
-            label: Text(t.householdSettings),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            ),
           ),
           SizedBox(
             height: MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
@@ -301,14 +297,13 @@ class _KitchenTile extends StatelessWidget {
                           .withValues(alpha: 0.5),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  isActive
-                      ? CupertinoIcons.house_fill
-                      : CupertinoIcons.house,
+                child: AppIcon(
+                  AppIcons.home,
+                  selected: isActive,
                   color: isActive
                       ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                  size: 20,
+                      : appTheme.textSecondary,
+                  size: AppIconSize.control,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -324,38 +319,26 @@ class _KitchenTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
+                              color: appTheme.textPrimary,
                             ),
                           ),
                         ),
                         if (isActive) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.full),
-                            ),
-                            child: Text(
-                              t.activeKitchen,
-                              style: AppTypography.caption2.copyWith(
-                                color: theme.colorScheme.onPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                          SleraBadge(
+                            label: t.activeKitchen,
+                            tone: SleraBadgeTone.primary,
+                            compact: true,
+                            solid: true,
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       '${isOwner ? t.owner : t.members} • ${household.memberCount} member(s)',
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: appTheme.textSecondary,
                       ),
                     ),
                   ],
@@ -364,16 +347,17 @@ class _KitchenTile extends StatelessWidget {
               if (isSwitching)
                 const AppleLoadingIndicator(size: 18)
               else if (isActive)
-                Icon(
-                  CupertinoIcons.checkmark_alt_circle_fill,
+                AppIcon(
+                  AppIcons.checkCircle,
+                  selected: true,
                   color: theme.colorScheme.primary,
-                  size: 22,
+                  size: AppIconSize.nav - 2,
                 )
               else
-                Icon(
-                  CupertinoIcons.chevron_right,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  size: 16,
+                AppIcon(
+                  AppIcons.forward,
+                  color: appTheme.textSecondary,
+                  size: AppIconSize.inline,
                 ),
             ],
           ),

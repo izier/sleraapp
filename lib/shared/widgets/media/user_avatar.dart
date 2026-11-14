@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 
 // Item 13: Using conditional imports for web-specific components
 import 'package:slera/shared/widgets/media/user_avatar_stub.dart'
@@ -37,8 +37,9 @@ class UserAvatar extends StatelessWidget {
     Widget placeholder = CircleAvatar(
       radius: radius,
       backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      child: Icon(
-        isGroup ? CupertinoIcons.group_solid : CupertinoIcons.person_fill,
+      child: AppIcon(
+        isGroup ? AppIcons.people : AppIcons.profile,
+        selected: true,
         size: radius * 1.1,
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -67,7 +68,8 @@ class UserAvatar extends StatelessWidget {
       } else if (kIsWeb && url!.startsWith('http')) {
         image = web_avatar.WebAvatarView(url: url!, radius: radius);
       } else {
-        final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120).clamp(60, 400);
+        final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120)
+            .clamp(60, 400);
         image = CachedNetworkImage(
           imageUrl: url!,
           width: radius * 2,

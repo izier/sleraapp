@@ -1,15 +1,16 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 
@@ -129,8 +130,9 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
       appBar: AppBar(
         backgroundColor: AppColors.overlayDark,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: AppColors.textOnDark),
+        leading: SleraIconButton.ghost(
+          appIcon: AppIcons.back,
+          iconColor: AppColors.textOnDark,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -138,18 +140,21 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
           style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
         actions: [
-          IconButton(
-            icon: _isSaving
-                ? const AppleLoadingIndicator(size: 18, color: AppColors.textOnDark)
-                : const Icon(
-                    CupertinoIcons.arrow_down_to_line,
-                    color: AppColors.textOnDark,
-                  ),
-            tooltip: t.savedToPhotos,
-            onPressed: _saveToPhotos,
-          ),
-          IconButton(
-            icon: const Icon(CupertinoIcons.share, color: AppColors.textOnDark),
+          if (_isSaving)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: AppleLoadingIndicator(size: 18, color: AppColors.textOnDark),
+            )
+          else
+            SleraIconButton.ghost(
+              appIcon: AppIcons.cloudDownload,
+              iconColor: AppColors.textOnDark,
+              tooltip: t.savedToPhotos,
+              onPressed: _saveToPhotos,
+            ),
+          SleraIconButton.ghost(
+            appIcon: AppIcons.share,
+            iconColor: AppColors.textOnDark,
             tooltip: t.shareAction,
             onPressed: _shareImage,
           ),
@@ -169,8 +174,8 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                     placeholder: (context, url) =>
                         const Center(child: AppleLoadingIndicator(size: 32)),
                     errorWidget: (context, url, error) => const Center(
-                      child: Icon(
-                        CupertinoIcons.photo,
+                      child: AppIcon(
+                        AppIcons.gallery,
                         size: 64,
                         color: AppColors.textTertiaryDark,
                       ),
@@ -180,8 +185,8 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                     File(widget.imageUrl),
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) => const Center(
-                      child: Icon(
-                        CupertinoIcons.photo,
+                      child: AppIcon(
+                        AppIcons.gallery,
                         size: 64,
                         color: AppColors.textTertiaryDark,
                       ),

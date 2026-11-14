@@ -1,3 +1,4 @@
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
 import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -17,7 +18,12 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.iconPair == AppIcons.back,
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.arrow_back), findsNothing);
 
     await tester.tap(find.byType(SleraBackButton));

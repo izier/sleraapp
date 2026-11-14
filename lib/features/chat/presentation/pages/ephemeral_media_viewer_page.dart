@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/security/screen_security_service.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
@@ -104,19 +108,22 @@ class _EphemeralMediaViewerPageState
                         imageUrl: mediaUrl,
                         fit: BoxFit.contain,
                         placeholder: (ctx, _) => const Center(
-                          child: CupertinoActivityIndicator(color: AppColors.textOnDark),
+                          child: AppleLoadingIndicator(
+                            size: 28,
+                            color: AppColors.textOnDark,
+                          ),
                         ),
                         errorWidget: (ctx, _, error) => const Center(
-                          child: Icon(
-                            CupertinoIcons.exclamationmark_circle,
+                          child: AppIcon(
+                            AppIcons.error,
                             color: AppColors.textSecondaryDark,
                             size: 48,
                           ),
                         ),
                       )
                     : const Center(
-                        child: Icon(
-                          CupertinoIcons.photo,
+                        child: AppIcon(
+                          AppIcons.gallery,
                           color: AppColors.textTertiaryDark,
                           size: 64,
                         ),
@@ -142,40 +149,46 @@ class _EphemeralMediaViewerPageState
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm,
-                        vertical: 8,
+                        vertical: AppSpacing.sm,
                       ),
                       child: Row(
                         children: [
-                          IconButton(
-                            icon: const Icon(
-                              CupertinoIcons.xmark_circle_fill,
-                              color: AppColors.textSecondaryDark,
-                              size: 28,
-                            ),
+                          SleraIconButton.ghost(
+                            appIcon: AppIcons.close,
+                            iconColor: AppColors.textOnDark,
+                            color: AppColors.overlayMid,
+                            size: SleraIconButtonSize.small,
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.overlayMid,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.textOnDark.withValues(alpha: 0.24)),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(
+                                color: AppColors.textOnDark.withValues(alpha: 0.24),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  widget.message.isViewOnce
-                                      ? CupertinoIcons.viewfinder_circle_fill
-                                      : CupertinoIcons.timer,
-                                  size: 16,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 4),
+                                if (widget.message.isViewOnce)
+                                  const Icon(
+                                    Icons.filter_center_focus_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  )
+                                else
+                                  const AppIcon(
+                                    AppIcons.timer,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                const SizedBox(width: AppSpacing.xs),
                                 Text(
                                   _isSender
                                       ? (widget.message.isViewOnce
@@ -184,9 +197,8 @@ class _EphemeralMediaViewerPageState
                                       : (widget.message.isViewOnce
                                           ? t.viewOnce
                                           : '${(_remainingMs / 1000).ceil()}s'),
-                                  style: const TextStyle(
+                                  style: AppTypography.caption1.copyWith(
                                     color: AppColors.textOnDark,
-                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -202,24 +214,25 @@ class _EphemeralMediaViewerPageState
 
               // BOTTOM INSTRUCTION BANNER
               Positioned(
-                bottom: 16,
-                left: 16,
-                right: 16,
+                bottom: AppSpacing.lg,
+                left: AppSpacing.lg,
+                right: AppSpacing.lg,
                 child: Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: AppSpacing.md,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.overlayMid,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          CupertinoIcons.lock_shield_fill,
+                        const AppIcon(
+                          AppIcons.lockShield,
+                          selected: true,
                           color: AppColors.textSecondaryDark,
                           size: 14,
                         ),
@@ -228,9 +241,8 @@ class _EphemeralMediaViewerPageState
                           widget.message.isViewOnce
                               ? 'View once photo • Disappears on close'
                               : 'Ephemeral photo • Disappears in ${widget.message.ephemeralSeconds}s',
-                          style: const TextStyle(
+                          style: AppTypography.caption2.copyWith(
                             color: AppColors.textSecondaryDark,
-                            fontSize: 11,
                           ),
                         ),
                       ],

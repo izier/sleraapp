@@ -1,9 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
@@ -43,7 +43,7 @@ class ShareablePantryItemContent extends ShareableChatContent {
       location != null ? 'Stored in $location' : 'Pantry item';
 
   @override
-  IconData get icon => CupertinoIcons.cube_box_fill;
+  IconData get icon => AppIcons.pantry.fill;
 }
 
 class ShareableShoppingListContent extends ShareableChatContent {
@@ -66,7 +66,7 @@ class ShareableShoppingListContent extends ShareableChatContent {
   String? get previewSubtitle => '${items.length} items to buy';
 
   @override
-  IconData get icon => CupertinoIcons.cart_fill;
+  IconData get icon => AppIcons.shopping.fill;
 }
 
 class ShareableBiteContent extends ShareableChatContent {
@@ -94,7 +94,7 @@ class ShareableBiteContent extends ShareableChatContent {
       authorName != null ? 'By @$authorName · Bite' : 'Video Bite';
 
   @override
-  IconData get icon => CupertinoIcons.play_rectangle_fill;
+  IconData get icon => AppIcons.video.fill;
 }
 
 class ShareableHistoryContent extends ShareableChatContent {
@@ -122,7 +122,7 @@ class ShareableHistoryContent extends ShareableChatContent {
 
   @override
   IconData get icon =>
-      type == 'cooking' ? CupertinoIcons.flame_fill : CupertinoIcons.bag_fill;
+      type == 'cooking' ? AppIcons.cook.fill : AppIcons.bag.fill;
 }
 
 class ShareableMessageContent extends ShareableChatContent {
@@ -146,7 +146,7 @@ class ShareableMessageContent extends ShareableChatContent {
   String? get previewSubtitle => 'Forwarded message';
 
   @override
-  IconData get icon => CupertinoIcons.arrowshape_turn_up_right_fill;
+  IconData get icon => AppIcons.share.fill;
 }
 
 class ShareToChatSheet extends ConsumerStatefulWidget {
@@ -361,9 +361,9 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
         AppTextField(
           controller: _noteController,
           hintText: 'Add an optional message...',
-          prefixIcon: CupertinoIcons.chat_bubble_text,
+          prefixIcon: AppIcons.chat.outline,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
 
         // Search Chat Rooms
         AppSearchBar(
@@ -371,7 +371,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
           onChanged: (val) => setState(() => _searchQuery = val.trim()),
           hintText: 'Search chats...',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         // Chat Rooms List
         ConstrainedBox(
@@ -379,14 +379,13 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
           child: filteredRooms.isEmpty
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Text(
                       rooms.isEmpty
                           ? 'No active chats found. Start a conversation first!'
                           : 'No chats match "$_searchQuery"',
-                      style: TextStyle(
+                      style: AppTypography.footnote.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 13,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -409,24 +408,36 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                                 .value);
 
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs / 2,
+                      ),
                       leading: UserAvatar(
                         radius: 20,
                         url: room.isGroup ? room.groupAvatarUrl : null,
                       ),
                       title: Text(
                         otherName,
-                        style: TextStyle(
+                        style: AppTypography.subheadline.copyWith(
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          fontSize: 14,
                         ),
                       ),
                       subtitle: room.isGroup
-                          ? Text('${room.participantIds.length} members', style: const TextStyle(fontSize: 11))
+                          ? Text(
+                              '${room.participantIds.length} members',
+                              style: AppTypography.caption2,
+                            )
                           : null,
                       trailing: isSelected
-                          ? Icon(CupertinoIcons.checkmark_circle_fill, color: theme.colorScheme.primary)
-                          : Icon(CupertinoIcons.circle, color: theme.colorScheme.outlineVariant),
+                          ? AppIcon(
+                              AppIcons.checkCircle,
+                              selected: true,
+                              color: theme.colorScheme.primary,
+                            )
+                          : Icon(
+                              Icons.radio_button_unchecked_rounded,
+                              color: theme.colorScheme.outlineVariant,
+                            ),
                       onTap: () {
                         setState(() {
                           _selectedRoomId = room.id;
@@ -437,25 +448,19 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                   },
                 ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.md),
 
         // Send Button
-        FilledButton(
+        SleraButton.filled(
+          size: SleraButtonSize.large,
+          width: double.infinity,
+          isLoading: _isSending,
+          label: _selectedRoomId != null
+              ? 'Send to $_selectedRoomName'
+              : 'Select a Chat',
           onPressed: (_selectedRoomId == null || _isSending) ? null : _send,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: _isSending
-              ? const CupertinoActivityIndicator(color: AppColors.textOnPrimary)
-              : Text(
-                  _selectedRoomId != null
-                      ? 'Send to $_selectedRoomName'
-                      : 'Select a Chat',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
       ],
     );
   }

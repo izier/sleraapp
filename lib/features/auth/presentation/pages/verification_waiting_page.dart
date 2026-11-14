@@ -1,19 +1,22 @@
 import 'dart:async';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/buttons/adaptive_button.dart';
-import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../providers/auth_provider.dart';
 
 bool verificationWaitingUsesBoundedCardForWidth(double width) {
@@ -101,16 +104,14 @@ class _VerificationWaitingPageState
                   scrolledUnderElevation: 3.0,
                   title: Text(t.verifyEmail),
                   actions: [
-                    IconButton(
+                    SleraIconButton.ghost(
                       tooltip: t.logout,
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         ref.read(authStateProvider.notifier).logout();
                       },
-                      icon: Icon(
-                        CupertinoIcons.square_arrow_right,
-                        color: theme.colorScheme.error,
-                      ),
+                      appIcon: AppIcons.logout,
+                      iconColor: theme.colorScheme.error,
                     ),
                   ],
                 ),
@@ -129,29 +130,11 @@ class _VerificationWaitingPageState
                       // Solid Auth Content Card
                       AdaptiveContentWidth(
                         maxWidth: isBounded ? 560 : double.infinity,
-                        child: Container(
+                        child: SleraCard.elevated(
                           padding: const EdgeInsets.all(
-                            AppSpacing.cardPadding + 8,
+                            AppSpacing.cardPadding + AppSpacing.sm,
                           ),
-                          decoration: BoxDecoration(
-                            color: isDarkMode
-                                ? AppColors.cardDark
-                                : AppColors.cardLight,
-                            borderRadius: AppRadius.cardRadius,
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant
-                                  .withValues(alpha: 0.5),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: theme.colorScheme.shadow.withValues(
-                                  alpha: isDarkMode ? 0.40 : 0.08,
-                                ),
-                                blurRadius: 32,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
+                          borderRadius: AppRadius.card,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -175,8 +158,9 @@ class _VerificationWaitingPageState
                                         ],
                                       ),
                                     ),
-                                    const Icon(
-                                      CupertinoIcons.mail_solid,
+                                    const AppIcon(
+                                      AppIcons.mail,
+                                      selected: true,
                                       color: AppColors.secondary,
                                       size: 76,
                                     ),
@@ -233,9 +217,9 @@ class _VerificationWaitingPageState
                                     if (_isChecking)
                                       const AppleLoadingIndicator(size: 16)
                                     else
-                                      const Icon(
-                                        CupertinoIcons.clock,
-                                        size: 18,
+                                      const AppIcon(
+                                        AppIcons.history,
+                                        size: AppIconSize.control,
                                         color: AppColors.secondary,
                                       ),
                                     const SizedBox(width: AppSpacing.sm),
@@ -272,7 +256,10 @@ class _VerificationWaitingPageState
                               const SizedBox(height: AppSpacing.md),
 
                               // Resend Email with countdown
-                              TextButton(
+                              SleraButton.ghost(
+                                label: _cooldownSeconds > 0
+                                    ? t.resendEmailCountdown(_cooldownSeconds)
+                                    : t.resendVerificationEmail,
                                 onPressed: _cooldownSeconds > 0
                                     ? null
                                     : () async {
@@ -287,14 +274,6 @@ class _VerificationWaitingPageState
                                           t.verificationEmailSent,
                                         );
                                       },
-                                child: Text(
-                                  _cooldownSeconds > 0
-                                      ? t.resendEmailCountdown(_cooldownSeconds)
-                                      : t.resendVerificationEmail,
-                                  style: AppTypography.buttonMedium.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
                               ),
                             ],
                           ),

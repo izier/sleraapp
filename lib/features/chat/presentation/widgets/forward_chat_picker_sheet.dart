@@ -1,12 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -191,8 +190,8 @@ class _ForwardChatPickerSheetState
       appBar: AppBar(
         backgroundColor: theme.colorScheme.surface,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.xmark),
+        leading: SleraIconButton.ghost(
+          appIcon: AppIcons.close,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(t.forwardToTitle),
@@ -286,9 +285,10 @@ class _ForwardChatPickerSheetState
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          trailing: const Icon(
-                            CupertinoIcons.chevron_forward,
-                            size: 16,
+                          trailing: AppIcon(
+                            AppIcons.forward,
+                            size: AppIconSize.inline,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                           onTap: () => _onSelectRoom(
                             roomId: room.id,
@@ -347,9 +347,10 @@ class _ForwardChatPickerSheetState
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                                trailing: const Icon(
-                                  CupertinoIcons.chevron_forward,
-                                  size: 16,
+                                trailing: AppIcon(
+                                  AppIcons.forward,
+                                  size: AppIconSize.inline,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                                 onTap: () async {
                                   Navigator.of(context).pop();

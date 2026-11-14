@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:slera/shared/widgets/layout/app_empty_state.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +9,13 @@ import 'package:intl/intl.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -235,8 +238,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           if (_isSelectionMode)
             SliverAppBar(
               pinned: true,
-              leading: IconButton(
-                icon: const Icon(CupertinoIcons.xmark),
+              leading: SleraIconButton.ghost(
+                appIcon: AppIcons.close,
                 onPressed: _exitSelectionMode,
               ),
               title: Text(
@@ -246,23 +249,23 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
               ),
               actions: [
-                IconButton(
-                  icon: const Icon(CupertinoIcons.pin),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.pin,
                   tooltip: t.pinUnpinAction,
                   onPressed: () => _batchPin(allRooms),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.bell_slash),
+                SleraIconButton.ghost(
+                  icon: Icons.notifications_off_outlined,
                   tooltip: t.muteAction,
                   onPressed: () => _batchMute(allRooms),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.checkmark_circle),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.checkCircle,
                   tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
                 PopupMenuButton<String>(
-                  icon: const Icon(CupertinoIcons.ellipsis_vertical),
+                  icon: const AppIcon(AppIcons.ellipsisVertical),
                   onSelected: (action) {
                     switch (action) {
                       case 'pin':
@@ -287,12 +290,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'pin',
                       child: Row(
                         children: [
-                          Icon(
-                            CupertinoIcons.pin,
+                          AppIcon(
+                            AppIcons.pin,
                             color: theme.colorScheme.onSurface,
                             size: 20,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Text(
                             t.pinUnpinAction,
                             style: AppTypography.subheadline.copyWith(
@@ -307,11 +310,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       child: Row(
                         children: [
                           Icon(
-                            CupertinoIcons.bell_slash,
+                            Icons.notifications_off_outlined,
                             color: theme.colorScheme.onSurface,
                             size: 20,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Text(
                             t.muteAction,
                             style: AppTypography.subheadline.copyWith(
@@ -325,12 +328,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'read',
                       child: Row(
                         children: [
-                          Icon(
-                            CupertinoIcons.checkmark_circle,
+                          AppIcon(
+                            AppIcons.checkCircle,
                             color: theme.colorScheme.onSurface,
                             size: 20,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Text(
                             t.markReadUnread,
                             style: AppTypography.subheadline.copyWith(
@@ -346,11 +349,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       child: Row(
                         children: [
                           const Icon(
-                            CupertinoIcons.clear_thick,
+                            Icons.cleaning_services_outlined,
                             color: AppColors.warning,
                             size: 20,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Text(
                             t.chatClearHistory,
                             style: AppTypography.subheadline.copyWith(
@@ -365,12 +368,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          const Icon(
-                            CupertinoIcons.delete,
+                          const AppIcon(
+                            AppIcons.delete,
                             color: AppColors.error,
                             size: 20,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Text(
                             t.delete,
                             style: AppTypography.subheadline.copyWith(
@@ -392,18 +395,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               surfaceTintColor: theme.colorScheme.surface,
               scrolledUnderElevation: 3.0,
               actions: [
-                IconButton(
-                  icon: const Icon(CupertinoIcons.person_3),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.people,
                   tooltip: t.chatNewGroup,
                   onPressed: () => CreateGroupSheet.show(context),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.search),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.search,
                   tooltip: t.chatSearchMessages,
                   onPressed: () => _showChatSearch(context),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.square_pencil),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.edit,
                   tooltip: t.newMessage,
                   onPressed: () => _showUserSearch(context, ref),
                 ),
@@ -420,7 +423,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               sliver: rooms.isEmpty
                   ? AppEmptyState.initial(
                       useSliver: true,
-                      icon: CupertinoIcons.chat_bubble_2,
+                      icon: AppIcons.chat.outline,
                       title: t.chatNoMessagesYet,
                       message: t.chatNoMessagesYetMessage,
                     )
@@ -529,8 +532,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                           backgroundColor: theme
                                               .colorScheme
                                               .surfaceContainerHighest,
-                                          child: Icon(
-                                            CupertinoIcons.group_solid,
+                                          child: AppIcon(
+                                            AppIcons.people,
+                                            selected: true,
                                             size: 24,
                                             color: theme
                                                 .colorScheme
@@ -595,10 +599,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                   ),
                                                 ),
                                                 if (isMuted) ...[
-                                                  const SizedBox(width: 4),
+                                                  const SizedBox(width: AppSpacing.xs),
                                                   Icon(
-                                                    CupertinoIcons
-                                                        .bell_slash_fill,
+                                                    Icons.notifications_off_rounded,
                                                     size: 14,
                                                     color: theme
                                                         .colorScheme
@@ -608,14 +611,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                 ],
                                               ],
                                             ),
-                                            const SizedBox(height: 4),
+                                            const SizedBox(height: AppSpacing.xs),
                                             Row(
                                               children: [
                                                 if (isLastSenderMe) ...[
-                                                  Icon(
+                                                  AppIcon(
                                                     isLastMessageRead
-                                                        ? CupertinoIcons.check_mark_circled_solid
-                                                        : CupertinoIcons.check_mark,
+                                                        ? AppIcons.checkCircle
+                                                        : AppIcons.check,
+                                                    selected: isLastMessageRead,
                                                     size: 13,
                                                     color: isLastMessageRead
                                                         ? (theme.brightness == Brightness.dark
@@ -624,7 +628,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                         : theme.colorScheme.onSurfaceVariant
                                                             .withValues(alpha: 0.7),
                                                   ),
-                                                  const SizedBox(width: 4),
+                                                  const SizedBox(width: AppSpacing.xs),
                                                 ],
                                                 Expanded(
                                                   child: Text(
@@ -809,8 +813,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(
-                isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
+              leading: AppIcon(
+                isPinned ? AppIcons.pinSlash : AppIcons.pin,
                 color: theme.colorScheme.onSurface,
               ),
               title: Text(
@@ -820,33 +824,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
               ),
               trailing: isPinned
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.pin_fill,
-                            size: 12,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            t.pinnedLabel,
-                            style: AppTypography.caption2.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
+                  ? SleraBadge(
+                      label: t.pinnedLabel,
+                      icon: AppIcons.pin,
+                      compact: true,
                     )
                   : null,
               onTap: () {
@@ -856,7 +837,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
             ListTile(
               leading: Icon(
-                isMuted ? CupertinoIcons.bell : CupertinoIcons.bell_slash,
+                isMuted ? AppIcons.bell.outline : Icons.notifications_off_outlined,
                 color: theme.colorScheme.onSurface,
               ),
               title: Text(
@@ -866,33 +847,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
               ),
               trailing: isMuted
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.bell_slash_fill,
-                            size: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            t.mutedLabel,
-                            style: AppTypography.caption2.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                  ? SleraBadge(
+                      label: t.mutedLabel,
+                      iconData: Icons.notifications_off_rounded,
+                      compact: true,
                     )
                   : null,
               onTap: () {
@@ -915,8 +873,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
             if (unreadCount > 0)
               ListTile(
-                leading: Icon(
-                  CupertinoIcons.check_mark_circled,
+                leading: AppIcon(
+                  AppIcons.checkCircle,
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
@@ -927,12 +885,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 trailing: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: AppSpacing.sm,
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Text(
                     '$unreadCount',
@@ -949,8 +907,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               )
             else
               ListTile(
-                leading: Icon(
-                  CupertinoIcons.chat_bubble_2,
+                leading: AppIcon(
+                  AppIcons.chat,
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
@@ -965,8 +923,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 },
               ),
             ListTile(
-              leading: Icon(
-                CupertinoIcons.checkmark_circle,
+              leading: AppIcon(
+                AppIcons.checkCircle,
                 color: theme.colorScheme.onSurface,
               ),
               title: Text(
@@ -982,7 +940,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
             ListTile(
               leading: const Icon(
-                CupertinoIcons.clear_thick,
+                Icons.cleaning_services_outlined,
                 color: AppColors.warning,
               ),
               title: Text(
@@ -1000,8 +958,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             const Divider(height: 1),
             if (room.isGroup) ...[
               ListTile(
-                leading: const Icon(
-                  CupertinoIcons.square_arrow_right,
+                leading: const AppIcon(
+                  AppIcons.logout,
                   color: AppColors.error,
                 ),
                 title: Text(
@@ -1018,8 +976,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               if (isAdmin)
                 ListTile(
-                  leading: const Icon(
-                    CupertinoIcons.trash,
+                  leading: const AppIcon(
+                    AppIcons.delete,
                     color: AppColors.error,
                   ),
                   title: Text(
@@ -1036,8 +994,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
             ] else
               ListTile(
-                leading: const Icon(
-                  CupertinoIcons.delete,
+                leading: const AppIcon(
+                  AppIcons.delete,
                   color: AppColors.error,
                 ),
                 title: Text(
@@ -1349,12 +1307,13 @@ class _RoomMeta extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isPinned) ...[
-              Icon(
-                CupertinoIcons.pin_fill,
+              AppIcon(
+                AppIcons.pin,
+                selected: true,
                 size: 14,
                 color: theme.colorScheme.primary,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
             ],
             if (hasUnread)
               Container(

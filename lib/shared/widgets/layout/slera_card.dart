@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_radius.dart';
@@ -149,12 +150,11 @@ class _SleraCardState extends State<SleraCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
-    final resolvedBg = widget.color ?? _resolveBackground(isDark);
-    final resolvedBorderColor = widget.borderColor ?? _resolveBorderColor(isDark);
-    final hasBorder = resolvedBorderColor != Colors.transparent;
+    final resolvedBg = widget.color ?? _resolveBackground(ext);
+    final resolvedBorderColor = widget.borderColor ?? _resolveBorderColor(ext);
+    final hasBorder = resolvedBorderColor != AppColors.transparent;
 
     final borderSide = hasBorder
         ? BorderSide(
@@ -204,10 +204,7 @@ class _SleraCardState extends State<SleraCard> {
         onTapCancel: _handleTapCancel,
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: cardBody,
-        ),
+        child: MouseRegion(cursor: SystemMouseCursors.click, child: cardBody),
       );
     }
 
@@ -218,29 +215,29 @@ class _SleraCardState extends State<SleraCard> {
     return cardBody;
   }
 
-  Color _resolveBackground(bool isDark) {
+  Color _resolveBackground(AppThemeExtension ext) {
     switch (widget.variant) {
       case SleraCardVariant.elevated:
-        return isDark ? AppColors.cardDark : AppColors.cardLight;
+        return ext.cardColor;
       case SleraCardVariant.filled:
-        return isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
+        return ext.surfaceAltColor;
       case SleraCardVariant.outlined:
-        return Colors.transparent;
+        return AppColors.transparent;
       case SleraCardVariant.tonal:
-        return isDark ? const Color(0x22FF383C) : AppColors.primarySurface;
+        return ext.tonalBg;
     }
   }
 
-  Color _resolveBorderColor(bool isDark) {
+  Color _resolveBorderColor(AppThemeExtension ext) {
     switch (widget.variant) {
       case SleraCardVariant.elevated:
-        return isDark ? AppColors.borderDark : AppColors.borderLight;
+        return ext.borderHairline;
       case SleraCardVariant.filled:
-        return Colors.transparent;
+        return AppColors.transparent;
       case SleraCardVariant.outlined:
-        return isDark ? AppColors.borderDark : AppColors.borderLight;
+        return ext.borderHairline;
       case SleraCardVariant.tonal:
-        return isDark ? const Color(0x33FF383C) : const Color(0x1FFF383C);
+        return ext.tonalBorder;
     }
   }
 }

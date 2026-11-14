@@ -1,9 +1,81 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+
+/// Shared decoration builder for [AppTextField] and [AppTextFormField].
+InputDecoration _buildFieldDecoration({
+  required BuildContext context,
+  required bool isPassword,
+  required bool obscureText,
+  required VoidCallback onTogglePassword,
+  String? labelText,
+  String? hintText,
+  String? helperText,
+  String? errorText,
+  IconData? prefixIcon,
+  Widget? prefixWidget,
+  String? prefixText,
+  IconData? suffixIcon,
+  Widget? suffixWidget,
+  String? suffixText,
+  EdgeInsetsGeometry? contentPadding,
+  Color? fillColor,
+}) {
+  final ext = AppThemeExtension.of(context);
+  final hasError = errorText != null;
+  final mutedIconColor = hasError ? AppColors.error : ext.textTertiary;
+
+  final Widget? leadingIconWidget =
+      prefixWidget ??
+      (prefixIcon != null
+          ? Icon(prefixIcon, size: AppIconSize.control, color: mutedIconColor)
+          : null);
+
+  final Widget? trailingIconWidget;
+  if (isPassword) {
+    trailingIconWidget = IconButton(
+      icon: AppIcon(
+        obscureText ? AppIcons.eyeSlash : AppIcons.eye,
+        size: AppIconSize.control,
+        color: ext.textTertiary,
+      ),
+      onPressed: onTogglePassword,
+    );
+  } else if (suffixWidget != null) {
+    trailingIconWidget = suffixWidget;
+  } else if (suffixIcon != null) {
+    trailingIconWidget = Icon(
+      suffixIcon,
+      size: AppIconSize.control,
+      color: mutedIconColor,
+    );
+  } else {
+    trailingIconWidget = null;
+  }
+
+  return InputDecoration(
+    labelText: labelText,
+    hintText: hintText,
+    helperText: helperText,
+    errorText: errorText,
+    prefixIcon: leadingIconWidget,
+    prefixText: prefixText,
+    suffixIcon: trailingIconWidget,
+    suffixText: suffixText,
+    fillColor: fillColor,
+    contentPadding:
+        contentPadding ??
+        const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.base,
+        ),
+  );
+}
 
 /// Standardized text field component for all pages, dialogs, and bottom sheets.
 class AppTextField extends StatefulWidget {
@@ -100,52 +172,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    Widget? leadingIconWidget;
-    if (widget.prefixWidget != null) {
-      leadingIconWidget = widget.prefixWidget;
-    } else if (widget.prefixIcon != null) {
-      leadingIconWidget = Icon(
-        widget.prefixIcon,
-        size: 18,
-        color: widget.errorText != null
-            ? AppColors.error
-            : (isDark
-                ? AppColors.textTertiaryDark
-                : AppColors.textTertiary),
-      );
-    }
-
-    Widget? trailingIconWidget;
-    if (widget.isPassword) {
-      trailingIconWidget = IconButton(
-        icon: Icon(
-          _obscureText
-              ? CupertinoIcons.eye_slash
-              : CupertinoIcons.eye,
-          size: 18,
-          color: isDark
-              ? AppColors.textTertiaryDark
-              : AppColors.textTertiary,
-        ),
-        onPressed: () => setState(() => _obscureText = !_obscureText),
-      );
-    } else if (widget.suffixWidget != null) {
-      trailingIconWidget = widget.suffixWidget;
-    } else if (widget.suffixIcon != null) {
-      trailingIconWidget = Icon(
-        widget.suffixIcon,
-        size: 18,
-        color: widget.errorText != null
-            ? AppColors.error
-            : (isDark
-                ? AppColors.textTertiaryDark
-                : AppColors.textTertiary),
-      );
-    }
-
+    final ext = AppThemeExtension.of(context);
     return TextField(
       controller: widget.controller,
       focusNode: widget.focusNode,
@@ -165,21 +192,24 @@ class _AppTextFieldState extends State<AppTextField> {
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       onTap: widget.onTap,
-      style: AppTypography.subheadline.copyWith(
-        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-      ),
-      decoration: InputDecoration(
+      style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+      decoration: _buildFieldDecoration(
+        context: context,
+        isPassword: widget.isPassword,
+        obscureText: _obscureText,
+        onTogglePassword: () => setState(() => _obscureText = !_obscureText),
         labelText: widget.labelText,
         hintText: widget.hintText,
         helperText: widget.helperText,
         errorText: widget.errorText,
-        prefixIcon: leadingIconWidget,
+        prefixIcon: widget.prefixIcon,
+        prefixWidget: widget.prefixWidget,
         prefixText: widget.prefixText,
-        suffixIcon: trailingIconWidget,
+        suffixIcon: widget.suffixIcon,
+        suffixWidget: widget.suffixWidget,
         suffixText: widget.suffixText,
+        contentPadding: widget.contentPadding,
         fillColor: widget.fillColor,
-        contentPadding: widget.contentPadding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }
@@ -282,44 +312,7 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    Widget? leadingIconWidget;
-    if (widget.prefixWidget != null) {
-      leadingIconWidget = widget.prefixWidget;
-    } else if (widget.prefixIcon != null) {
-      leadingIconWidget = Icon(
-        widget.prefixIcon,
-        size: 18,
-        color: isDark ? AppColors.textTertiaryDark : AppColors.textTertiary,
-      );
-    }
-
-    Widget? trailingIconWidget;
-    if (widget.isPassword) {
-      trailingIconWidget = IconButton(
-        icon: Icon(
-          _obscureText
-              ? CupertinoIcons.eye_slash
-              : CupertinoIcons.eye,
-          size: 18,
-          color: isDark
-              ? AppColors.textTertiaryDark
-              : AppColors.textTertiary,
-        ),
-        onPressed: () => setState(() => _obscureText = !_obscureText),
-      );
-    } else if (widget.suffixWidget != null) {
-      trailingIconWidget = widget.suffixWidget;
-    } else if (widget.suffixIcon != null) {
-      trailingIconWidget = Icon(
-        widget.suffixIcon,
-        size: 18,
-        color: isDark ? AppColors.textTertiaryDark : AppColors.textTertiary,
-      );
-    }
-
+    final ext = AppThemeExtension.of(context);
     return TextFormField(
       controller: widget.controller,
       initialValue: widget.initialValue,
@@ -342,20 +335,23 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
       onSaved: widget.onSaved,
       onFieldSubmitted: widget.onFieldSubmitted,
       onTap: widget.onTap,
-      style: AppTypography.subheadline.copyWith(
-        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-      ),
-      decoration: InputDecoration(
+      style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+      decoration: _buildFieldDecoration(
+        context: context,
+        isPassword: widget.isPassword,
+        obscureText: _obscureText,
+        onTogglePassword: () => setState(() => _obscureText = !_obscureText),
         labelText: widget.labelText,
         hintText: widget.hintText,
         helperText: widget.helperText,
-        prefixIcon: leadingIconWidget,
+        prefixIcon: widget.prefixIcon,
+        prefixWidget: widget.prefixWidget,
         prefixText: widget.prefixText,
-        suffixIcon: trailingIconWidget,
+        suffixIcon: widget.suffixIcon,
+        suffixWidget: widget.suffixWidget,
         suffixText: widget.suffixText,
+        contentPadding: widget.contentPadding,
         fillColor: widget.fillColor,
-        contentPadding: widget.contentPadding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }

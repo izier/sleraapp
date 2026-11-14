@@ -1,17 +1,16 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
+import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
 
 typedef VariationGenerationCallback =
     void Function(String goal, {String? goalKey});
@@ -132,13 +131,14 @@ class _VariationSelectionSheetState
         AppTextField(
           controller: _customGoalController,
           hintText: t.enterCustomGoal,
-          suffixWidget: IconButton(
+          suffixWidget: SleraIconButton.ghost(
+            size: SleraIconButtonSize.small,
             onPressed: () {
               if (_customGoalController.text.isNotEmpty) {
                 widget.onGenerate?.call(_customGoalController.text);
               }
             },
-            icon: const Icon(CupertinoIcons.arrow_right, size: 18),
+            appIcon: AppIcons.arrowRight,
           ),
           onSubmitted: (val) {
             if (val.isNotEmpty) {
@@ -188,14 +188,14 @@ class _AiQuickAction extends StatelessWidget {
     required this.onTap,
   });
   final String label;
-  final IconData icon;
+  final AppIconPair icon;
   final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return ActionChip(
-      avatar: Icon(icon, size: 14, color: color),
+      avatar: AppIcon(icon, size: AppIconSize.inline - 2, color: color),
       label: Text(label, style: AppTypography.caption1Emphasized),
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
@@ -315,16 +315,16 @@ String _suggestionSourceLabel(
   };
 }
 
-IconData _suggestionIcon(VariationGoalSuggestion suggestion) {
+AppIconPair _suggestionIcon(VariationGoalSuggestion suggestion) {
   return switch (suggestion.category) {
-    VariationGoalCategory.dietary => CupertinoIcons.leaf_arrow_circlepath,
-    VariationGoalCategory.restriction => CupertinoIcons.xmark_shield,
-    VariationGoalCategory.allergy => CupertinoIcons.exclamationmark_shield,
-    VariationGoalCategory.goal => CupertinoIcons.sparkles,
-    VariationGoalCategory.equipment => CupertinoIcons.wrench,
-    VariationGoalCategory.household => CupertinoIcons.person_2,
-    VariationGoalCategory.cuisine => CupertinoIcons.globe,
-    VariationGoalCategory.regional => CupertinoIcons.map,
+    VariationGoalCategory.dietary => AppIcons.tasteRescue,
+    VariationGoalCategory.restriction => AppIcons.shieldCheck,
+    VariationGoalCategory.allergy => AppIcons.warning,
+    VariationGoalCategory.goal => AppIcons.aiSparkles,
+    VariationGoalCategory.equipment => AppIcons.cook,
+    VariationGoalCategory.household => AppIcons.people,
+    VariationGoalCategory.cuisine => AppIcons.globe,
+    VariationGoalCategory.regional => AppIcons.location,
   };
 }
 
@@ -358,44 +358,30 @@ class _VariationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
-      elevation: 0,
-      color: isOriginal
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.1)
-          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(
-          color: isOriginal
-              ? theme.colorScheme.primary.withValues(alpha: 0.2)
-              : theme.colorScheme.outlineVariant,
-        ),
-      ),
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Material(
-        color: AppColors.transparent,
-        child: ListTile(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: SleraCard.outlined(
+        color: isOriginal
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.1)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        borderRadius: AppRadius.md,
+        borderColor: isOriginal
+            ? theme.colorScheme.primary.withValues(alpha: 0.2)
+            : theme.colorScheme.outlineVariant,
+        padding: EdgeInsets.zero,
+        child: SleraListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
-          leading: Icon(
-            isOriginal
-                ? CupertinoIcons.arrow_left_circle
-                : CupertinoIcons.sparkles,
+          leading: AppIcon(
+            isOriginal ? AppIcons.back : AppIcons.aiSparkles,
             color: isOriginal
                 ? theme.colorScheme.primary
                 : theme.colorScheme.secondary,
           ),
-          title: Text(title, style: AppTypography.subheadlineEmphasized),
-          subtitle: Text(
-            description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.footnote.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          title: title,
+          subtitle: description,
           onTap: onTap,
         ),
       ),

@@ -3,13 +3,15 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../widgets/ephemeral_media_picker_sheet.dart';
@@ -464,7 +466,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
     if (_isLoading || _decodedImage == null) {
       return const Scaffold(
         backgroundColor: AppColors.bgDark,
-        body: Center(child: CupertinoActivityIndicator(color: AppColors.textOnDark)),
+        body: Center(child: AppleLoadingIndicator(color: AppColors.textOnDark)),
       );
     }
 
@@ -477,11 +479,12 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
               children: [
                 // TOP BAR
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                   child: Row(
                     children: [
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, color: AppColors.textOnDark),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.close,
+                    iconColor: AppColors.textOnDark,
                     tooltip: t.cancel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -505,37 +508,44 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                       );
                     },
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
 
                   // Undo & Redo
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_uturn_left, color: AppColors.textOnDark, size: 20),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.undo,
+                    iconColor: AppColors.textOnDark,
                     tooltip: t.undo,
                     onPressed: (_drawingPaths.isNotEmpty || _textAnnotations.isNotEmpty)
                         ? _undo
                         : null,
                   ),
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_uturn_right, color: AppColors.textOnDark, size: 20),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    icon: Icons.redo_rounded,
+                    iconColor: AppColors.textOnDark,
                     tooltip: t.redo,
                     onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
                   ),
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_counterclockwise, color: AppColors.textOnDark, size: 20),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.refresh,
+                    iconColor: AppColors.textOnDark,
                     tooltip: t.reset,
                     onPressed: _resetAll,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
 
                   // Confirm / Save Button
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    ),
+                  SleraButton.filled(
+                    size: SleraButtonSize.small,
                     onPressed: _exportAndSave,
-                    icon: const Icon(CupertinoIcons.checkmark_alt, size: 16),
-                    label: Text(widget.isSentImage ? 'Confirm Edit' : 'Confirm'),
+                    icon: const AppIcon(
+                      AppIcons.check,
+                      size: 16,
+                      color: AppColors.textOnPrimary,
+                    ),
+                    label: widget.isSentImage ? 'Confirm Edit' : 'Confirm',
                   ),
                 ],
               ),
@@ -685,25 +695,25 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _ToolButton(
-                    icon: CupertinoIcons.crop,
+                    icon: Icons.crop_rounded,
                     label: t.crop,
                     isActive: _activeTool == EditorTool.crop,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.crop ? EditorTool.none : EditorTool.crop),
                   ),
                   _ToolButton(
-                    icon: CupertinoIcons.rotate_right,
+                    icon: Icons.rotate_right_rounded,
                     label: t.rotate,
                     isActive: _activeTool == EditorTool.rotate,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.rotate ? EditorTool.none : EditorTool.rotate),
                   ),
                   _ToolButton(
-                    icon: CupertinoIcons.pencil_outline,
+                    icon: Icons.edit_rounded,
                     label: t.draw,
                     isActive: _activeTool == EditorTool.draw,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.draw ? EditorTool.none : EditorTool.draw),
                   ),
                   _ToolButton(
-                    icon: CupertinoIcons.textbox,
+                    icon: Icons.text_fields_rounded,
                     label: t.addText,
                     isActive: _activeTool == EditorTool.text,
                     onTap: () {
@@ -712,7 +722,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     },
                   ),
                   _ToolButton(
-                    icon: CupertinoIcons.slider_horizontal_3,
+                    icon: Icons.tune_rounded,
                     label: t.adjustments,
                     isActive: _activeTool == EditorTool.adjust,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.adjust ? EditorTool.none : EditorTool.adjust),
@@ -815,15 +825,16 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              ),
+            const SizedBox(width: AppSpacing.sm),
+            SleraButton.filled(
+              size: SleraButtonSize.small,
               onPressed: _applyCrop,
-              icon: const Icon(CupertinoIcons.checkmark, size: 14),
-              label: Text(AppLocalizations.of(context)!.applyAction, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              icon: const AppIcon(
+                AppIcons.check,
+                size: 14,
+                color: AppColors.textOnPrimary,
+              ),
+              label: AppLocalizations.of(context)!.applyAction,
             ),
           ],
         ),
@@ -833,30 +844,37 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
     if (_activeTool == EditorTool.rotate) {
       return Container(
         color: AppColors.overlayDark,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                IconButton(
-                  icon: const Icon(CupertinoIcons.rotate_left, color: AppColors.textOnDark),
+                SleraIconButton.ghost(
+                  icon: Icons.rotate_left_rounded,
+                  iconColor: AppColors.textOnDark,
                   tooltip: '90° Left',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns - 1) % 4),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.rotate_right, color: AppColors.textOnDark),
+                SleraIconButton.ghost(
+                  icon: Icons.rotate_right_rounded,
+                  iconColor: AppColors.textOnDark,
                   tooltip: '90° Right',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.arrow_right_arrow_left, color: AppColors.textOnDark),
+                SleraIconButton.ghost(
+                  icon: Icons.flip_rounded,
+                  iconColor: AppColors.textOnDark,
                   tooltip: t.flipHorizontal,
                   onPressed: () => setState(() => _flipHorizontal = !_flipHorizontal),
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.arrow_up_arrow_down, color: AppColors.textOnDark),
+                SleraIconButton.ghost(
+                  icon: Icons.swap_vert_rounded,
+                  iconColor: AppColors.textOnDark,
                   tooltip: t.flipVertical,
                   onPressed: () => setState(() => _flipVertical = !_flipVertical),
                 ),
@@ -864,8 +882,8 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
             ),
             Row(
               children: [
-                const Icon(CupertinoIcons.compass, color: AppColors.textSecondaryDark, size: 16),
-                const SizedBox(width: 8),
+                const AppIcon(AppIcons.compass, color: AppColors.textSecondaryDark, size: 16),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Slider(
                     value: _fineAngle,
@@ -885,7 +903,10 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
     if (_activeTool == EditorTool.draw) {
       return Container(
         color: AppColors.overlayDark,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -899,14 +920,14 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                 _StyleChip(label: t.highlighter, isSelected: _selectedPenStyle == PenStyle.highlighter, onSelect: () => setState(() => _selectedPenStyle = PenStyle.highlighter)),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             // Color palette
             SizedBox(
               height: 32,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 itemCount: _palette.length,
                 itemBuilder: (ctx, i) {
                   final c = _palette[i];
@@ -915,7 +936,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     child: Container(
                       width: 28,
                       height: 28,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                       decoration: BoxDecoration(
                         color: c,
                         shape: BoxShape.circle,
@@ -929,10 +950,10 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                 },
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                const Icon(CupertinoIcons.circle_fill, size: 10, color: AppColors.textSecondaryDark),
+                const Icon(Icons.circle, size: 10, color: AppColors.textSecondaryDark),
                 Expanded(
                   child: Slider(
                     value: _strokeWidth,
@@ -942,7 +963,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     onChanged: (v) => setState(() => _strokeWidth = v),
                   ),
                 ),
-                const Icon(CupertinoIcons.circle_fill, size: 18, color: AppColors.textSecondaryDark),
+                const Icon(Icons.circle, size: 18, color: AppColors.textSecondaryDark),
               ],
             ),
           ],

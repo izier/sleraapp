@@ -1,15 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
@@ -123,32 +121,35 @@ class ScannedProductModal extends ConsumerWidget {
       children: [
         // Allergen Warning Alert Banner
         if (hasAllergenWarning) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.12),
-              borderRadius: AppRadius.cardRadius,
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  CupertinoIcons.exclamationmark_triangle_fill,
-                  color: AppColors.error,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    t.containsAllergens(matchedAllergens.join(', ')),
-                    style: AppTypography.caption1Emphasized.copyWith(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.bold,
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: SleraCard.outlined(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              color: theme.extension<AppThemeExtension>()?.errorBg ??
+                  AppColors.error.withValues(alpha: 0.12),
+              borderColor: AppColors.error.withValues(alpha: 0.4),
+              child: Row(
+                children: [
+                  AppIcon(
+                    AppIcons.warning,
+                    selected: true,
+                    color: theme.extension<AppThemeExtension>()?.errorText ??
+                        AppColors.error,
+                    size: AppIconSize.control,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      t.containsAllergens(matchedAllergens.join(', ')),
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color:
+                            theme.extension<AppThemeExtension>()?.errorText ??
+                                AppColors.error,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -174,7 +175,10 @@ class ScannedProductModal extends ConsumerWidget {
                   color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: AppRadius.cardRadius,
                 ),
-                child: const Icon(CupertinoIcons.barcode, size: 28),
+                child: const AppIcon(
+                  AppIcons.barcode,
+                  size: AppIconSize.feature,
+                ),
               ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
@@ -223,30 +227,28 @@ class ScannedProductModal extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
+              child: SleraButton.filled(
                 onPressed: () => _addToPantry(context, ref),
-                icon: const Icon(CupertinoIcons.archivebox_fill, size: 18),
-                label: Text(t.pantry),
+                icon: const AppIcon(
+                  AppIcons.pantry,
+                  selected: true,
+                  size: AppIconSize.inline,
+                ),
+                label: t.pantry,
+                width: double.infinity,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
+              child: SleraButton.tonal(
                 onPressed: () => _addToShoppingList(context, ref),
-                icon: const Icon(CupertinoIcons.cart_fill, size: 18),
-                label: Text(t.shopping),
+                icon: const AppIcon(
+                  AppIcons.shopping,
+                  selected: true,
+                  size: AppIconSize.inline,
+                ),
+                label: t.shopping,
+                width: double.infinity,
               ),
             ),
           ],
@@ -255,25 +257,21 @@ class ScannedProductModal extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
 
         // Secondary Action: Find Recipes using this ingredient
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: const RoundedRectangleBorder(
-              borderRadius: AppRadius.buttonRadius,
-            ),
-          ),
+        SleraButton.outlined(
           onPressed: () => _findRecipes(context),
-          icon: const Icon(CupertinoIcons.book, size: 18),
-          label: Text(t.cookWithThis),
+          icon: const AppIcon(AppIcons.recipes, size: AppIconSize.inline),
+          label: t.cookWithThis,
+          width: double.infinity,
         ),
 
         // Full Nutrition Facts Sheet Button
         if (product.nutrition != null) ...[
-          const SizedBox(height: 4),
-          TextButton.icon(
+          const SizedBox(height: AppSpacing.xs),
+          SleraButton.ghost(
             onPressed: () => ProductNutritionSheet.show(context, product),
-            icon: const Icon(CupertinoIcons.info_circle, size: 16),
-            label: Text(t.nutritionFacts),
+            icon: const AppIcon(AppIcons.info, size: AppIconSize.inline),
+            label: t.nutritionFacts,
+            width: double.infinity,
           ),
         ],
       ],

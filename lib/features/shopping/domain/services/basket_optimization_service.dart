@@ -10,21 +10,9 @@ class BasketOptimizationService {
   const BasketOptimizationService();
 
   static const List<Map<String, String>> defaultStoreChains = [
-    {
-      'id': 'indomaret',
-      'name': 'Indomaret',
-      'type': 'supermarket',
-    },
-    {
-      'id': 'alfamart',
-      'name': 'Alfamart',
-      'type': 'supermarket',
-    },
-    {
-      'id': 'super_indo',
-      'name': 'Super Indo',
-      'type': 'supermarket',
-    },
+    {'id': 'indomaret', 'name': 'Indomaret', 'type': 'supermarket'},
+    {'id': 'alfamart', 'name': 'Alfamart', 'type': 'supermarket'},
+    {'id': 'super_indo', 'name': 'Super Indo', 'type': 'supermarket'},
     {
       'id': 'pasar_tradisional',
       'name': 'Pasar Tradisional',
@@ -40,7 +28,11 @@ class BasketOptimizationService {
       {'brand': 'Tropical', 'tier': 'popular', 'multiplier': 1.00},
       {'brand': 'Sania', 'tier': 'value', 'multiplier': 0.92},
       {'brand': 'Fortune', 'tier': 'value', 'multiplier': 0.90},
-      {'brand': 'Store Brand Private Label', 'tier': 'private_label', 'multiplier': 0.85},
+      {
+        'brand': 'Store Brand Private Label',
+        'tier': 'private_label',
+        'multiplier': 0.85,
+      },
       {'brand': 'Minyakita (HET)', 'tier': 'subsidized', 'multiplier': 0.70},
     ],
     'dairy_milk': [
@@ -98,7 +90,9 @@ class BasketOptimizationService {
       );
     }
 
-    final effectiveRegion = region.trim().isNotEmpty ? region.trim().toLowerCase() : 'id_dki_jakarta';
+    final effectiveRegion = region.trim().isNotEmpty
+        ? region.trim().toLowerCase()
+        : 'id_dki_jakarta';
 
     final storeBreakdowns = <StoreBasketBreakdown>[];
     double highestStoreCost = 0.0;
@@ -131,16 +125,22 @@ class BasketOptimizationService {
           final obs = matchedSku.priceFor(effectiveRegion, chainId);
           if (obs != null && obs.lastPrice > 0) {
             unitPrice = obs.lastPrice;
-          } else if (matchedSku.nationalAveragePrice != null && matchedSku.nationalAveragePrice! > 0) {
+          } else if (matchedSku.nationalAveragePrice != null &&
+              matchedSku.nationalAveragePrice! > 0) {
             unitPrice = matchedSku.nationalAveragePrice!;
             isEstimated = true;
           }
         }
 
         if (unitPrice <= 0) {
-          final benchmark = fallbackIngredientPrices[ingredientId] ??
+          final benchmark =
+              fallbackIngredientPrices[ingredientId] ??
               (item.price != null && item.price! > 0 ? item.price! : 15000.0);
-          final modifier = _storeTypePriceModifier(chainId, chainType, ingredientId);
+          final modifier = _storeTypePriceModifier(
+            chainId,
+            chainType,
+            ingredientId,
+          );
           unitPrice = benchmark * modifier;
           isEstimated = true;
         } else {
@@ -161,7 +161,8 @@ class BasketOptimizationService {
             isEstimated: isEstimated,
             matchedSkuId: matchedSku?.id,
             matchedSkuDisplayName: matchedSku?.displayName,
-            brand: matchedSku?.brand ?? _detectBrandName(item.name, ingredientId),
+            brand:
+                matchedSku?.brand ?? _detectBrandName(item.name, ingredientId),
             brandTier: matchedSku?.brandTier,
           ),
         );
@@ -202,7 +203,9 @@ class BasketOptimizationService {
       );
     }).toList();
 
-    final cheapestChain = decoratedStores.isNotEmpty ? decoratedStores.first.storeChain : '';
+    final cheapestChain = decoratedStores.isNotEmpty
+        ? decoratedStores.first.storeChain
+        : '';
     final cheapestStoreBreakdown = decoratedStores.firstOrNull;
 
     final brandSuggestions = <BrandTradeDownSuggestion>[];
@@ -213,12 +216,18 @@ class BasketOptimizationService {
         final category = _resolveBrandCategory(itemBreakdown.ingredientId);
         if (category == null) continue;
 
-        final detectedBrand = itemBreakdown.brand ?? _detectBrandName(itemBreakdown.itemName, category);
+        final detectedBrand =
+            itemBreakdown.brand ??
+            _detectBrandName(itemBreakdown.itemName, category);
         final tiers = brandTiersByCategory[category];
         if (tiers == null || tiers.isEmpty) continue;
 
         final currentMeta = tiers.firstWhere(
-          (t) => detectedBrand != null && t['brand'].toString().toLowerCase().contains(detectedBrand.toLowerCase()),
+          (t) =>
+              detectedBrand != null &&
+              t['brand'].toString().toLowerCase().contains(
+                detectedBrand.toLowerCase(),
+              ),
           orElse: () => tiers.first,
         );
         final currentMultiplier = (currentMeta['multiplier'] as num).toDouble();
@@ -230,10 +239,15 @@ class BasketOptimizationService {
             final suggestedTier = candidate['tier'] as String;
             final ratio = candMultiplier / currentMultiplier;
             final suggestedUnitPrice = itemBreakdown.unitPrice * ratio;
-            final lineSavings = (itemBreakdown.unitPrice - suggestedUnitPrice) * itemBreakdown.quantity;
+            final lineSavings =
+                (itemBreakdown.unitPrice - suggestedUnitPrice) *
+                itemBreakdown.quantity;
 
             if (lineSavings >= 500) {
-              final savingsPct = ((itemBreakdown.unitPrice - suggestedUnitPrice) / itemBreakdown.unitPrice) * 100;
+              final savingsPct =
+                  ((itemBreakdown.unitPrice - suggestedUnitPrice) /
+                      itemBreakdown.unitPrice) *
+                  100;
               brandSuggestions.add(
                 BrandTradeDownSuggestion(
                   shoppingItemId: itemBreakdown.shoppingItemId,
@@ -243,7 +257,8 @@ class BasketOptimizationService {
                   currentPrice: itemBreakdown.totalPrice,
                   suggestedBrand: suggestedBrand,
                   suggestedTier: suggestedTier,
-                  suggestedSkuName: '$suggestedBrand (${itemBreakdown.itemName})',
+                  suggestedSkuName:
+                      '$suggestedBrand (${itemBreakdown.itemName})',
                   suggestedPrice: suggestedUnitPrice * itemBreakdown.quantity,
                   savingsAmount: lineSavings,
                   savingsPercent: savingsPct,
@@ -342,15 +357,24 @@ class BasketOptimizationService {
     final lower = ingredientId.toLowerCase();
     if (lower.contains('oil') || lower.contains('minyak')) return 'cooking_oil';
     if (lower.contains('milk') || lower.contains('susu')) return 'dairy_milk';
-    if (lower.contains('soy') || lower.contains('kecap')) return 'sweet_soy_sauce';
+    if (lower.contains('soy') || lower.contains('kecap')) {
+      return 'sweet_soy_sauce';
+    }
     if (lower.contains('rice') || lower.contains('beras')) return 'rice';
-    if (lower.contains('flour') || lower.contains('terigu')) return 'wheat_flour';
-    if (lower.contains('noodle') || lower.contains('mie') || lower.contains('mi')) return 'instant_noodles';
+    if (lower.contains('flour') || lower.contains('terigu')) {
+      return 'wheat_flour';
+    }
+    if (lower.contains('noodle') ||
+        lower.contains('mie') ||
+        lower.contains('mi')) {
+      return 'instant_noodles';
+    }
     return null;
   }
 
   String? _detectBrandName(String rawText, String categoryOrIngredient) {
-    final category = _resolveBrandCategory(categoryOrIngredient) ?? categoryOrIngredient;
+    final category =
+        _resolveBrandCategory(categoryOrIngredient) ?? categoryOrIngredient;
     return FmcgBrandIntelligenceService.detectBrand(rawText, category);
   }
 
@@ -364,7 +388,8 @@ class BasketOptimizationService {
     final lowerName = itemName.toLowerCase();
 
     for (final sku in knownSkus) {
-      if (sku.ingredientId == ingredientId || lowerName.contains(sku.name.toLowerCase())) {
+      if (sku.ingredientId == ingredientId ||
+          lowerName.contains(sku.name.toLowerCase())) {
         if (sku.pricingMatrix[region]?.containsKey(chain) == true ||
             sku.storePosAliases.containsKey(chain)) {
           return sku;
@@ -391,7 +416,11 @@ class BasketOptimizationService {
         lower.contains('ikan');
   }
 
-  double _storeTypePriceModifier(String chainId, String storeType, String ingredientId) {
+  double _storeTypePriceModifier(
+    String chainId,
+    String storeType,
+    String ingredientId,
+  ) {
     final isFresh = _isFreshMarketCommodity(ingredientId);
 
     if (chainId == 'pasar_tradisional' || storeType == 'traditional_market') {

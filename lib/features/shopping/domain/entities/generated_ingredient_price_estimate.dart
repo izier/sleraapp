@@ -71,8 +71,7 @@ class GeneratedIngredientPriceEstimate {
 
   bool isFresh([DateTime? now]) {
     final clock = now ?? DateTime.now();
-    return estimatedPrice > 0 &&
-        expiresAt.isAfter(clock);
+    return estimatedPrice > 0 && expiresAt.isAfter(clock);
   }
 
   Map<String, dynamic> toMap() {

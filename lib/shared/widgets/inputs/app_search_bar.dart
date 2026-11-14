@@ -1,7 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// Standardized SearchBar widget across all pages, tabs, and bottom sheets.
@@ -87,16 +88,14 @@ class _AppSearchBarState extends State<AppSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
-    final leadingIcon = widget.leading ??
-        Icon(
-          CupertinoIcons.search,
-          size: 18,
-          color: isDark
-              ? AppColors.textTertiaryDark
-              : AppColors.textTertiary,
+    final leadingIcon =
+        widget.leading ??
+        AppIcon(
+          AppIcons.search,
+          size: AppIconSize.control,
+          color: ext.textTertiary,
         );
 
     final List<Widget> trailingWidgets = [];
@@ -107,12 +106,11 @@ class _AppSearchBarState extends State<AppSearchBar> {
     if (_hasText) {
       trailingWidgets.add(
         IconButton(
-          icon: Icon(
-            CupertinoIcons.clear_circled_solid,
-            size: 18,
-            color: isDark
-                ? AppColors.textTertiaryDark
-                : AppColors.textTertiary,
+          icon: AppIcon(
+            AppIcons.close,
+            selected: true,
+            size: AppIconSize.inline,
+            color: ext.textTertiary,
           ),
           onPressed: _handleClear,
           tooltip: AppLocalizations.of(context)?.clearAction ?? 'Clear',
@@ -134,10 +132,15 @@ class _AppSearchBarState extends State<AppSearchBar> {
           ? WidgetStatePropertyAll(widget.backgroundColor)
           : null,
       padding: WidgetStatePropertyAll(
-        widget.padding ?? const EdgeInsets.symmetric(horizontal: 12.0),
+        widget.padding ??
+            const EdgeInsets.symmetric(horizontal: AppSpacing.base),
       ),
-      constraints: widget.constraints ??
-          const BoxConstraints(minHeight: 44.0, maxHeight: 44.0),
+      constraints:
+          widget.constraints ??
+          const BoxConstraints(
+            minHeight: AppSpacing.xxl,
+            maxHeight: AppSpacing.xxl,
+          ),
     );
   }
 }

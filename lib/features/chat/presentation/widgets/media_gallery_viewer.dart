@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -11,9 +10,9 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../providers/chat_provider.dart';
@@ -362,8 +361,8 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                       color: AppColors.textOnDark.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      CupertinoIcons.add,
+                    child: const AppIcon(
+                      AppIcons.add,
                       color: AppColors.textOnDark,
                       size: 18,
                     ),
@@ -460,11 +459,12 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                 ),
                 child: Row(
                   children: [
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.xmark, color: AppColors.textOnDark),
+                    SleraIconButton.ghost(
+                      appIcon: AppIcons.close,
+                      iconColor: AppColors.textOnDark,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,19 +473,16 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                           if (senderName != null && senderName.isNotEmpty)
                             Text(
                               senderName,
-                              style: const TextStyle(
+                              style: AppTypography.subheadlineEmphasized.copyWith(
                                 color: AppColors.textOnDark,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           if (subtitleText.isNotEmpty)
                             Text(
                               subtitleText,
-                              style: const TextStyle(
+                              style: AppTypography.caption1.copyWith(
                                 color: AppColors.textSecondaryDark,
-                                fontSize: 12,
                               ),
                             ),
                         ],
@@ -493,15 +490,17 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                     ),
 
                     // Action 1: React
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.heart, color: AppColors.textOnDark),
+                    SleraIconButton.ghost(
+                      appIcon: AppIcons.heart,
+                      iconColor: AppColors.textOnDark,
                       tooltip: t.reactTooltip,
                       onPressed: () => _showReactionModal(context),
                     ),
 
                     // Action 2: Edit
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.crop_rotate, color: AppColors.textOnDark),
+                    SleraIconButton.ghost(
+                      icon: Icons.crop_rotate_rounded,
+                      iconColor: AppColors.textOnDark,
                       tooltip: t.edit,
                       onPressed: () {
                         if (widget.onEdit != null) {
@@ -512,7 +511,10 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
 
                     // Action 3: Contextual Options Dropdown
                     PopupMenuButton<String>(
-                      icon: const Icon(CupertinoIcons.ellipsis_vertical, color: AppColors.textOnDark),
+                      icon: const AppIcon(
+                        AppIcons.ellipsisVertical,
+                        color: AppColors.textOnDark,
+                      ),
                       tooltip: t.moreOptionsTooltip,
                       elevation: 8,
                       shape: RoundedRectangleBorder(
@@ -573,11 +575,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'goto',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.bubble_left, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: 12),
+                                  const AppIcon(AppIcons.chat, size: 18, color: AppColors.textOnDark),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.goToMessage,
-                                    style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                   ),
                                 ],
                               ),
@@ -587,11 +589,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'reply',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.reply, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: 12),
+                                  const AppIcon(AppIcons.reply, size: 18, color: AppColors.textOnDark),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.chatReply,
-                                    style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                   ),
                                 ],
                               ),
@@ -600,29 +602,28 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                             value: 'pin',
                             child: Row(
                               children: [
-                                Icon(
-                                  isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
+                                AppIcon(
+                                  isPinned ? AppIcons.pinSlash : AppIcons.pin,
                                   size: 18,
                                   color: AppColors.textOnDark,
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppSpacing.md),
                                 Text(
                                   isPinned ? 'Unpin' : 'Pin',
-                                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                  style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                 ),
                                 if (isPinned) ...[
                                   const Spacer(),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: AppColors.textOnDark.withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
                                     ),
                                     child: Text(
                                       t.pinnedLabel,
-                                      style: const TextStyle(
+                                      style: AppTypography.caption2.copyWith(
                                         color: AppColors.textSecondaryDark,
-                                        fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -635,11 +636,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                             value: 'save',
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.arrow_down_to_line, size: 18, color: AppColors.textOnDark),
-                                const SizedBox(width: 12),
+                                const AppIcon(AppIcons.cloudDownload, size: 18, color: AppColors.textOnDark),
+                                const SizedBox(width: AppSpacing.md),
                                 Text(
                                   t.savedToPhotos,
-                                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                  style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                 ),
                               ],
                             ),
@@ -649,11 +650,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'copy',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.doc_on_doc, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: 12),
+                                  const AppIcon(AppIcons.copy, size: 18, color: AppColors.textOnDark),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.chatCopyMessage,
-                                    style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                   ),
                                 ],
                               ),
@@ -663,11 +664,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'forward',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.arrowshape_turn_up_right, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: 12),
+                                  const Icon(Icons.forward_rounded, size: 18, color: AppColors.textOnDark),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.forwardAction,
-                                    style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                   ),
                                 ],
                               ),
@@ -676,11 +677,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'share',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.share, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: 12),
+                                  const AppIcon(AppIcons.share, size: 18, color: AppColors.textOnDark),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.shareAction,
-                                    style: const TextStyle(color: AppColors.textOnDark, fontSize: 14),
+                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
                                   ),
                                 ],
                               ),
@@ -691,11 +692,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                             value: 'delete_for_me',
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.eye_slash, size: 18, color: AppColors.error),
-                                const SizedBox(width: 12),
+                                const AppIcon(AppIcons.eyeSlash, size: 18, color: AppColors.error),
+                                const SizedBox(width: AppSpacing.md),
                                 Text(
                                   t.chatDeleteForMe,
-                                  style: const TextStyle(color: AppColors.error, fontSize: 14),
+                                  style: AppTypography.subheadline.copyWith(color: AppColors.error),
                                 ),
                               ],
                             ),
@@ -705,14 +706,12 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'delete_for_everyone',
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.trash, size: 18, color: AppColors.error),
-                                  const SizedBox(width: 12),
+                                  const AppIcon(AppIcons.delete, size: 18, color: AppColors.error),
+                                  const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.chatDeleteForEveryone,
-                                    style: const TextStyle(
+                                    style: AppTypography.subheadlineEmphasized.copyWith(
                                       color: AppColors.error,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
@@ -833,7 +832,7 @@ class _GalleryVideoPlayerState extends State<_GalleryVideoPlayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(CupertinoIcons.exclamationmark_circle, color: AppColors.textSecondaryDark, size: 48),
+            const AppIcon(AppIcons.error, color: AppColors.textSecondaryDark, size: 48),
             const SizedBox(height: 8),
             Text(t.failedToLoadVideo, style: const TextStyle(color: AppColors.textSecondaryDark)),
           ],
@@ -872,8 +871,9 @@ class _GalleryVideoPlayerState extends State<_GalleryVideoPlayer> {
                     color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.play_arrow_solid,
+                  child: const AppIcon(
+                    AppIcons.play,
+                    selected: true,
                     color: AppColors.textOnDark,
                     size: 32,
                   ),
@@ -992,8 +992,8 @@ class _ZoomablePhotoItemState extends State<_ZoomablePhotoItem>
                       ),
                     ),
                     errorWidget: (context, url, error) => const Center(
-                      child: Icon(
-                        CupertinoIcons.photo,
+                      child: AppIcon(
+                        AppIcons.gallery,
                         color: AppColors.textSecondaryDark,
                         size: 48,
                       ),
@@ -1003,8 +1003,8 @@ class _ZoomablePhotoItemState extends State<_ZoomablePhotoItem>
                     File(widget.url),
                     fit: BoxFit.contain,
                     errorBuilder: (_, _, _) => const Center(
-                      child: Icon(
-                        CupertinoIcons.photo,
+                      child: AppIcon(
+                        AppIcons.gallery,
                         color: AppColors.textSecondaryDark,
                         size: 48,
                       ),

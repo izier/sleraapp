@@ -33,13 +33,17 @@ class RegionalPriceIndex {
     this.isFromCache = false,
   });
 
-  factory RegionalPriceIndex.fromMap(String id, Map<String, dynamic> data, {bool isFromCache = false}) {
+  factory RegionalPriceIndex.fromMap(
+    String id,
+    Map<String, dynamic> data, {
+    bool isFromCache = false,
+  }) {
     final rawPlaces = data['placeRecommendations'];
     final placeRecs = (rawPlaces is List)
         ? rawPlaces
-            .whereType<Map<String, dynamic>>()
-            .map(PlaceRecommendation.fromMap)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(PlaceRecommendation.fromMap)
+              .toList()
         : const <PlaceRecommendation>[];
 
     final rawSynonyms = data['synonyms'];
@@ -64,7 +68,8 @@ class RegionalPriceIndex {
       }
     }
 
-    final resolvedIngredient = parsedNames['id'] ??
+    final resolvedIngredient =
+        parsedNames['id'] ??
         parsedNames['en'] ??
         data['ingredient']?.toString() ??
         data['englishName']?.toString() ??
@@ -87,8 +92,9 @@ class RegionalPriceIndex {
       minPrice: _double(data['minPrice'] ?? data['price']),
       maxPrice: _double(data['maxPrice'] ?? data['price']),
       unit: data['unit']?.toString() ?? 'pcs',
-      referenceGrams:
-          data['referenceGrams'] != null ? _int(data['referenceGrams']) : null,
+      referenceGrams: data['referenceGrams'] != null
+          ? _int(data['referenceGrams'])
+          : null,
       currency: data['currency']?.toString() ?? 'IDR',
       sampleCount: _int(data['sampleCount']),
       confidence: data['confidence']?.toString() ?? 'low',
@@ -153,29 +159,29 @@ class RegionalPriceIndex {
   }
 
   bool get isStrategic => const {
-        'rice',
-        'beras',
-        'shallot',
-        'bawang_merah',
-        'garlic',
-        'bawang_putih',
-        'red_chili',
-        'cabai',
-        'bird_eye_chili',
-        'cabai_rawit',
-        'beef',
-        'daging_sapi',
-        'chicken',
-        'ayam',
-        'chicken_egg',
-        'telur',
-        'sugar',
-        'gula',
-        'cooking_oil',
-        'minyak',
-        'wheat_flour',
-        'terigu',
-      }.contains(ingredientId.toLowerCase());
+    'rice',
+    'beras',
+    'shallot',
+    'bawang_merah',
+    'garlic',
+    'bawang_putih',
+    'red_chili',
+    'cabai',
+    'bird_eye_chili',
+    'cabai_rawit',
+    'beef',
+    'daging_sapi',
+    'chicken',
+    'ayam',
+    'chicken_egg',
+    'telur',
+    'sugar',
+    'gula',
+    'cooking_oil',
+    'minyak',
+    'wheat_flour',
+    'terigu',
+  }.contains(ingredientId.toLowerCase());
 
   RegionalPriceIndex copyWith({
     String? id,
@@ -392,7 +398,8 @@ class PlaceRecommendation {
       typicalPrice: RegionalPriceIndex._double(data['typicalPrice']),
       tagCode: data['tagCode']?.toString() ?? '',
       tag: data['tag']?.toString() ?? '',
-      examples: (data['examples'] as List<dynamic>?)
+      examples:
+          (data['examples'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],

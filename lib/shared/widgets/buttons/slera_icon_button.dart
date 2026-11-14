@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 
-enum SleraIconButtonVariant {
-  tonal,
-  filled,
-  outlined,
-  ghost,
-}
+enum SleraIconButtonVariant { tonal, filled, outlined, ghost }
 
 enum SleraIconButtonSize {
   small(36.0, 18.0),
@@ -23,11 +21,13 @@ enum SleraIconButtonSize {
 }
 
 /// Canonical tactile icon button for Slera.
-/// Built strictly with design tokens and Cupertino/Material adaptive styling.
+/// Accepts either semantic [appIcon] (`AppIconPair`) or fallback [icon] (`IconData`).
 class SleraIconButton extends StatelessWidget {
   const SleraIconButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.appIcon,
+    this.selected = false,
     required this.onPressed,
     this.variant = SleraIconButtonVariant.tonal,
     this.size = SleraIconButtonSize.medium,
@@ -36,11 +36,13 @@ class SleraIconButton extends StatelessWidget {
     this.badgeColor,
     this.color,
     this.iconColor,
-  });
+  }) : assert(icon != null || appIcon != null, 'Provide icon or appIcon');
 
   const SleraIconButton.tonal({
     super.key,
-    required this.icon,
+    this.icon,
+    this.appIcon,
+    this.selected = false,
     required this.onPressed,
     this.size = SleraIconButtonSize.medium,
     this.tooltip,
@@ -48,11 +50,14 @@ class SleraIconButton extends StatelessWidget {
     this.badgeColor,
     this.color,
     this.iconColor,
-  }) : variant = SleraIconButtonVariant.tonal;
+  }) : variant = SleraIconButtonVariant.tonal,
+       assert(icon != null || appIcon != null, 'Provide icon or appIcon');
 
   const SleraIconButton.filled({
     super.key,
-    required this.icon,
+    this.icon,
+    this.appIcon,
+    this.selected = false,
     required this.onPressed,
     this.size = SleraIconButtonSize.medium,
     this.tooltip,
@@ -60,11 +65,14 @@ class SleraIconButton extends StatelessWidget {
     this.badgeColor,
     this.color,
     this.iconColor,
-  }) : variant = SleraIconButtonVariant.filled;
+  }) : variant = SleraIconButtonVariant.filled,
+       assert(icon != null || appIcon != null, 'Provide icon or appIcon');
 
   const SleraIconButton.outlined({
     super.key,
-    required this.icon,
+    this.icon,
+    this.appIcon,
+    this.selected = false,
     required this.onPressed,
     this.size = SleraIconButtonSize.medium,
     this.tooltip,
@@ -72,11 +80,14 @@ class SleraIconButton extends StatelessWidget {
     this.badgeColor,
     this.color,
     this.iconColor,
-  }) : variant = SleraIconButtonVariant.outlined;
+  }) : variant = SleraIconButtonVariant.outlined,
+       assert(icon != null || appIcon != null, 'Provide icon or appIcon');
 
   const SleraIconButton.ghost({
     super.key,
-    required this.icon,
+    this.icon,
+    this.appIcon,
+    this.selected = false,
     required this.onPressed,
     this.size = SleraIconButtonSize.medium,
     this.tooltip,
@@ -84,9 +95,12 @@ class SleraIconButton extends StatelessWidget {
     this.badgeColor,
     this.color,
     this.iconColor,
-  }) : variant = SleraIconButtonVariant.ghost;
+  }) : variant = SleraIconButtonVariant.ghost,
+       assert(icon != null || appIcon != null, 'Provide icon or appIcon');
 
-  final IconData icon;
+  final IconData? icon;
+  final AppIconPair? appIcon;
+  final bool selected;
   final VoidCallback? onPressed;
   final SleraIconButtonVariant variant;
   final SleraIconButtonSize size;
@@ -98,8 +112,7 @@ class SleraIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final isEnabled = onPressed != null;
 
     final Color effectiveBg;
@@ -108,15 +121,9 @@ class SleraIconButton extends StatelessWidget {
 
     switch (variant) {
       case SleraIconButtonVariant.tonal:
-        effectiveBg = color ??
-            (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
-        effectiveFg = iconColor ?? theme.colorScheme.onSurface;
-        border = Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(
-            alpha: isDark ? 0.15 : 0.35,
-          ),
-          width: 0.8,
-        );
+        effectiveBg = color ?? ext.surfaceAltColor;
+        effectiveFg = iconColor ?? ext.textPrimary;
+        border = Border.all(color: ext.borderHairline, width: 0.6);
         break;
       case SleraIconButtonVariant.filled:
         effectiveBg = color ?? AppColors.primary;
@@ -124,19 +131,18 @@ class SleraIconButton extends StatelessWidget {
         break;
       case SleraIconButtonVariant.outlined:
         effectiveBg = color ?? AppColors.transparent;
-        effectiveFg = iconColor ?? theme.colorScheme.onSurface;
-        border = Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(
-            alpha: isDark ? 0.25 : 0.5,
-          ),
-          width: 1.0,
-        );
+        effectiveFg = iconColor ?? ext.textPrimary;
+        border = Border.all(color: ext.borderHairline, width: 1.0);
         break;
       case SleraIconButtonVariant.ghost:
         effectiveBg = color ?? AppColors.transparent;
-        effectiveFg = iconColor ?? theme.colorScheme.onSurfaceVariant;
+        effectiveFg = iconColor ?? ext.textSecondary;
         break;
     }
+
+    final resolvedIconColor = isEnabled
+        ? effectiveFg
+        : effectiveFg.withValues(alpha: 0.4);
 
     Widget button = Material(
       color: isEnabled ? effectiveBg : effectiveBg.withValues(alpha: 0.5),
@@ -163,11 +169,15 @@ class SleraIconButton extends StatelessWidget {
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              Icon(
-                icon,
-                size: size.iconSize,
-                color: isEnabled ? effectiveFg : effectiveFg.withValues(alpha: 0.4),
-              ),
+              if (appIcon != null)
+                AppIcon(
+                  appIcon!,
+                  selected: selected,
+                  size: size.iconSize,
+                  color: resolvedIconColor,
+                )
+              else
+                Icon(icon, size: size.iconSize, color: resolvedIconColor),
               if (hasBadge)
                 Positioned(
                   top: -2,
@@ -178,10 +188,7 @@ class SleraIconButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: badgeColor ?? AppColors.primary,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: theme.scaffoldBackgroundColor,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: ext.bgColor, width: 1.5),
                     ),
                   ),
                 ),
@@ -194,7 +201,7 @@ class SleraIconButton extends StatelessWidget {
     if (tooltip != null && tooltip!.isNotEmpty) {
       button = Tooltip(
         message: tooltip!,
-        waitDuration: const Duration(milliseconds: 500),
+        waitDuration: AppAnimations.tooltipWait,
         child: button,
       );
     }

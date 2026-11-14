@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +8,13 @@ import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
-import '../loading/apple_loading_indicator.dart';
+import '../loading/loading_widgets.dart';
 
 /// Semantic variants for [SleraToast].
 enum SleraToastVariant { success, error, warning, info, loading }
@@ -40,7 +41,7 @@ class SleraToast {
     BuildContext context, {
     required String message,
     SleraToastVariant variant = SleraToastVariant.info,
-    Duration duration = const Duration(milliseconds: 2800),
+    Duration duration = AppAnimations.toastDuration,
     String? actionLabel,
     VoidCallback? onAction,
     String? openRoute,
@@ -125,7 +126,7 @@ class SleraToast {
   static void success(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(milliseconds: 2800),
+    Duration duration = AppAnimations.toastDuration,
     String? actionLabel,
     VoidCallback? onAction,
     String? openRoute,
@@ -147,7 +148,7 @@ class SleraToast {
   static void error(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(milliseconds: 3200),
+    Duration duration = AppAnimations.toastDuration,
     String? actionLabel,
     VoidCallback? onAction,
     String? openRoute,
@@ -169,7 +170,7 @@ class SleraToast {
   static void warning(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(milliseconds: 3000),
+    Duration duration = AppAnimations.toastDuration,
     String? actionLabel,
     VoidCallback? onAction,
     String? openRoute,
@@ -191,7 +192,7 @@ class SleraToast {
   static void info(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(milliseconds: 2800),
+    Duration duration = AppAnimations.toastDuration,
     String? actionLabel,
     VoidCallback? onAction,
     String? openRoute,
@@ -256,8 +257,10 @@ class SleraToast {
       if (rootNavState != null && rootNavState.canPop()) {
         rootNavState.popUntil((r) => r is! PopupRoute);
       } else if (fallbackContext.mounted) {
-        final fallbackNav =
-            Navigator.maybeOf(fallbackContext, rootNavigator: true);
+        final fallbackNav = Navigator.maybeOf(
+          fallbackContext,
+          rootNavigator: true,
+        );
         if (fallbackNav != null && fallbackNav.canPop()) {
           fallbackNav.popUntil((r) => r is! PopupRoute);
         }
@@ -367,22 +370,9 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme = theme.extension<AppThemeExtension>();
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPadding = MediaQuery.paddingOf(context).top;
-
-    final bgColor =
-        appTheme?.cardColor ??
-        (isDark ? AppColors.surfaceAltDark : AppColors.cardLight);
-    final textColor = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final shadowColor = isDark
-        ? AppColors.cardShadowDark
-        : AppColors.cardShadowLight;
-
     final hasAction = widget.actionLabel != null && widget.onAction != null;
 
     return Positioned(
@@ -411,31 +401,27 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm + 2,
+                      vertical: AppSpacing.base,
                     ),
                     decoration: ShapeDecoration(
-                      color: bgColor,
+                      color: ext.surfaceElevatedColor,
                       shape: SleraShapes.pill(
-                        side: BorderSide(color: borderColor, width: 0.5),
+                        side: BorderSide(color: ext.borderHairline, width: 0.6),
                       ),
-                      shadows: [
-                        BoxShadow(
-                          color: shadowColor,
-                          blurRadius: AppSpacing.md,
-                          offset: const Offset(0, AppSpacing.xs),
-                        ),
-                      ],
+                      shadows: isDark
+                          ? AppShadows.none
+                          : AppShadows.floatingNav,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _buildLeadingIndicator(),
-                        const SizedBox(width: AppSpacing.sm + 2),
+                        const SizedBox(width: AppSpacing.base),
                         Flexible(
                           child: Text(
                             widget.message,
                             style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: textColor,
+                              color: ext.textPrimary,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -445,13 +431,11 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                           const SizedBox(width: AppSpacing.sm),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm + 2,
+                              horizontal: AppSpacing.base,
                               vertical: AppSpacing.xs,
                             ),
                             decoration: ShapeDecoration(
-                              color: AppColors.primary.withValues(
-                                alpha: isDark ? 0.18 : 0.10,
-                              ),
+                              color: ext.tonalBg,
                               shape: SleraShapes.pill(),
                             ),
                             child: Row(
@@ -460,14 +444,14 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                                 Text(
                                   widget.actionLabel!,
                                   style: AppTypography.footnoteEmphasized
-                                      .copyWith(color: AppColors.primary),
+                                      .copyWith(color: ext.primaryText),
                                 ),
                                 if (widget.isRouteAction) ...[
-                                  const SizedBox(width: 2),
-                                  const Icon(
-                                    CupertinoIcons.chevron_right,
+                                  const SizedBox(width: AppSpacing.xxs),
+                                  AppIcon(
+                                    AppIcons.forward,
                                     size: 12,
-                                    color: AppColors.primary,
+                                    color: ext.primaryText,
                                   ),
                                 ],
                               ],
@@ -489,25 +473,30 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
   Widget _buildLeadingIndicator() {
     if (widget.variant == SleraToastVariant.loading) {
       return const SizedBox(
-        width: 20,
-        height: 20,
+        width: AppIconSize.control,
+        height: AppIconSize.control,
         child: Center(child: AppleSmallLoadingIndicator()),
       );
     }
-    return Icon(_resolveIcon(), color: _resolveIconColor(), size: 20.0);
+    return AppIcon(
+      _resolveIcon(),
+      selected: true,
+      color: _resolveIconColor(),
+      size: AppIconSize.control,
+    );
   }
 
-  IconData _resolveIcon() {
+  AppIconPair _resolveIcon() {
     switch (widget.variant) {
       case SleraToastVariant.success:
-        return CupertinoIcons.checkmark_circle_fill;
+        return AppIcons.checkCircle;
       case SleraToastVariant.error:
-        return CupertinoIcons.xmark_circle_fill;
+        return AppIcons.close;
       case SleraToastVariant.warning:
-        return CupertinoIcons.exclamationmark_triangle_fill;
+        return AppIcons.warning;
       case SleraToastVariant.info:
       case SleraToastVariant.loading:
-        return CupertinoIcons.info_circle_fill;
+        return AppIcons.info;
     }
   }
 

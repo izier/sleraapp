@@ -1,7 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 
 class EditorSectionHeader extends StatelessWidget {
   const EditorSectionHeader({
@@ -39,10 +39,10 @@ class EditorSectionHeader extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
         ],
         if (actionCallback != null)
-          IconButton.filledTonal(
+          SleraIconButton.tonal(
             tooltip: actionTooltip ?? 'Add from notes',
             onPressed: actionCallback,
-            icon: const Icon(CupertinoIcons.plus),
+            appIcon: AppIcons.add,
           ),
       ],
     );

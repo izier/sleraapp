@@ -2,15 +2,18 @@ import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../services/ai/ai_providers.dart';
 import '../../../shared/utils/unit_converter.dart';
+import '../buttons/slera_button.dart';
 import '../media/barcode_scanner_view.dart';
+import '../tabs/slera_tabs.dart';
 import 'app_dropdown.dart';
 import '../../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../../features/recipe/presentation/widgets/unit_label.dart';
@@ -286,7 +289,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             ? _locationController.text
             : null,
         price: price,
-        currency: widget.initialCurrency ??
+        currency:
+            widget.initialCurrency ??
             ref.read(personalizationProvider).value?.currency ??
             'IDR',
         city: city.isNotEmpty ? city : null,
@@ -333,37 +337,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!widget.isEditing) ...[
-            CupertinoSlidingSegmentedControl<bool>(
-              groupValue: _showSmart,
-              children: {
-                true: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    t.smart,
-                    style: AppTypography.footnote.copyWith(
-                      color: !_showSmart
-                          ? theme.colorScheme.onSurfaceVariant
-                          : null,
-                      fontWeight: _showSmart ? FontWeight.bold : null,
-                    ),
-                  ),
-                ),
-                false: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    t.detailed,
-                    style: AppTypography.footnote.copyWith(
-                      color: _showSmart
-                          ? theme.colorScheme.onSurfaceVariant
-                          : null,
-                      fontWeight: !_showSmart ? FontWeight.bold : null,
-                    ),
-                  ),
-                ),
-              },
-              onValueChanged: (v) {
-                if (v != null) setState(() => _showSmart = v);
-              },
+            SleraTabBar<bool>(
+              selectedValue: _showSmart,
+              items: [
+                SleraTabItem(value: true, label: t.smart),
+                SleraTabItem(value: false, label: t.detailed),
+              ],
+              onChanged: (v) => setState(() => _showSmart = v),
             ),
             const SizedBox(height: AppSpacing.md),
           ],
@@ -379,13 +359,14 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 labelStyle: AppTypography.subheadlineEmphasized,
                 hintText: t.smartHint,
                 hintStyle: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: AppThemeExtension.of(context).textSecondary,
                 ),
-                prefixIcon: const Icon(CupertinoIcons.sparkles, size: 20),
+                prefixIcon: const AppIcon(
+                  AppIcons.aiSparkles,
+                  size: AppIconSize.control,
+                ),
                 filled: true,
-                fillColor: theme.colorScheme.primaryContainer.withValues(
-                  alpha: 0.1,
-                ),
+                fillColor: AppThemeExtension.of(context).tonalBg,
               ),
               validator: (value) {
                 final parsed = UnitConverter.parseSmart(value ?? '');
@@ -434,17 +415,14 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SleraButton.outlined(
+                  label: t.cancel,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(t.cancel, style: AppTypography.buttonMedium),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(t.save, style: AppTypography.buttonMedium),
-                ),
+                child: SleraButton.filled(label: t.save, onPressed: _submit),
               ),
             ],
           ),
@@ -479,7 +457,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             suffixIcon: IconButton(
-              icon: const Icon(CupertinoIcons.barcode_viewfinder),
+              icon: const AppIcon(AppIcons.barcode, size: AppIconSize.control),
               tooltip: t.scanBarcode,
               onPressed: _scanBarcodeForField,
             ),
@@ -550,12 +528,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                         theme.inputDecorationTheme.fillColor ??
                         theme.colorScheme.surface,
                     dividerColor: theme.colorScheme.outlineVariant,
-                    viewShape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    viewShape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.cardRadius,
                     ),
                     builder: (context, controller) {
                       return InkWell(
                         onTap: () => controller.openView(),
+                        borderRadius: AppRadius.inputRadius,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.base,
@@ -563,9 +542,11 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: inputFillColor,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            borderRadius: AppRadius.inputRadius,
                             border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
+                              color: AppThemeExtension.of(
+                                context,
+                              ).borderHairline,
                             ),
                           ),
                           child: Row(
@@ -575,7 +556,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                                 unitLabel(t, _unit),
                                 style: AppTypography.subheadline,
                               ),
-                              const Icon(CupertinoIcons.chevron_down, size: 14),
+                              AppIcon(
+                                AppIcons.chevronDown,
+                                size: AppIconSize.inline,
+                                color: AppThemeExtension.of(
+                                  context,
+                                ).textSecondary,
+                              ),
                             ],
                           ),
                         ),
@@ -730,7 +717,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildPriceField(AppLocalizations t, ThemeData theme) {
-    final currency = widget.initialCurrency ??
+    final currency =
+        widget.initialCurrency ??
         ref.watch(personalizationProvider).value?.currency ??
         'IDR';
     return Column(

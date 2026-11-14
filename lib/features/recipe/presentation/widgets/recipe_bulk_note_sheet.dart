@@ -1,12 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/step_timer_parser.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
@@ -212,9 +210,10 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
           if (parsedCount > 0) ...[
             Row(
               children: [
-                const Icon(
-                  CupertinoIcons.checkmark_alt_circle_fill,
-                  size: 16,
+                const AppIcon(
+                  AppIcons.checkCircle,
+                  selected: true,
+                  size: AppIconSize.inline,
                   color: AppColors.success,
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -250,7 +249,7 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Row(
                               children: [
-                                const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                const Text('• ', style: AppTypography.bodyEmphasized),
                                 Expanded(
                                   child: Text(
                                     item.unit.isNotEmpty
@@ -282,27 +281,19 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
                                   builder: (context) {
                                     final timers = StepTimerParser.detectTimers(_parsedSteps[i]);
                                     if (timers.isEmpty) return const SizedBox.shrink();
-                                    return Container(
-                                      margin: const EdgeInsets.only(left: 4),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(AppRadius.button),
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: AppSpacing.xs,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(CupertinoIcons.timer, size: 11, color: theme.colorScheme.primary),
-                                          const SizedBox(width: 2),
-                                          Text(
-                                            timers.map(StepTimerParser.formatDuration).join(', '),
-                                            style: theme.textTheme.labelSmall?.copyWith(
-                                              color: theme.colorScheme.primary,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 10,
-                                            ),
-                                          ),
-                                        ],
+                                      child: SleraBadge(
+                                        label: timers
+                                            .map(
+                                              StepTimerParser.formatDuration,
+                                            )
+                                            .join(', '),
+                                        tone: SleraBadgeTone.primary,
+                                        icon: AppIcons.timer,
+                                        compact: true,
                                       ),
                                     );
                                   },
@@ -320,28 +311,28 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SleraButton.outlined(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
+                  label: 'Cancel',
+                  width: double.infinity,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
-                child: FilledButton.icon(
+                child: SleraButton.filled(
                   onPressed: parsedCount > 0
                       ? (isIngredients ? _submitIngredients : _submitSteps)
                       : null,
-                  icon: const Icon(CupertinoIcons.plus, size: 16),
-                  label: Text(
-                    isIngredients
-                        ? (parsedCount > 0
-                            ? 'Add $parsedCount Ingredients'
-                            : 'Add Ingredients')
-                        : (parsedCount > 0
-                            ? 'Add $parsedCount Steps'
-                            : 'Add Steps'),
-                  ),
+                  icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+                  label: isIngredients
+                      ? (parsedCount > 0
+                          ? 'Add $parsedCount Ingredients'
+                          : 'Add Ingredients')
+                      : (parsedCount > 0
+                          ? 'Add $parsedCount Steps'
+                          : 'Add Steps'),
+                  width: double.infinity,
                 ),
               ),
             ],

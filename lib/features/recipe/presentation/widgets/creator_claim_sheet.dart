@@ -1,11 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -109,10 +107,11 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(
-          CupertinoIcons.checkmark_seal_fill,
+        const AppIcon(
+          AppIcons.verifiedSeal,
+          selected: true,
           color: AppColors.star,
-          size: 40,
+          size: AppIconSize.hero,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -127,7 +126,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           controller: _handleController,
           labelText: t.verifiedSocialHandle,
           hintText: '@chef_name',
-          prefixIcon: CupertinoIcons.at,
+          prefixIcon: AppIcons.at.outline,
         ),
         if (_errorMessage != null) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -138,11 +137,11 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
-        CupertinoButton.filled(
+        SleraButton.filled(
           onPressed: _isClaiming ? null : _submitClaim,
-          child: _isClaiming
-              ? const CupertinoActivityIndicator()
-              : Text(t.verifyAndClaimRecipe),
+          isLoading: _isClaiming,
+          label: t.verifyAndClaimRecipe,
+          width: double.infinity,
         ),
       ],
     );

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
@@ -94,13 +96,13 @@ class SleraTabBar<T extends Object> extends StatelessWidget
   Widget _buildControl(BuildContext context, TabController? controller) {
     if (items.isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final containerBg = isDark
-        ? AppColors.surfaceAltDark
-        : AppColors.surfaceAlt;
-    final activeThumbColor = isDark ? AppColors.dividerDark : AppColors.surfaceLight;
+    final containerBg = ext.surfaceAltColor;
+    final activeThumbColor = isDark
+        ? AppColors.dividerDark
+        : AppColors.surfaceLight;
 
     final double animValue;
     final int activeIndex;
@@ -160,7 +162,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
             return index == floorIndex ? activeWidth : compactWidth;
           }
           if (index == floorIndex) {
-            return compactWidth + (activeWidth - compactWidth) * (1.0 - fraction);
+            return compactWidth +
+                (activeWidth - compactWidth) * (1.0 - fraction);
           }
           if (index == ceilIndex) {
             return compactWidth + (activeWidth - compactWidth) * fraction;
@@ -181,12 +184,11 @@ class SleraTabBar<T extends Object> extends StatelessWidget
         final thumbWidget = Container(
           decoration: BoxDecoration(
             color: activeThumbColor,
-            borderRadius: BorderRadius.circular(AppRadius.button - 3),
+            borderRadius: AppRadius.pillRadius,
             boxShadow: [
               BoxShadow(
-                color: (isDark ? AppColors.overlayDark : AppColors.overlayLight).withValues(
-                  alpha: isDark ? 0.28 : 0.08,
-                ),
+                color: (isDark ? AppColors.overlayDark : AppColors.overlayLight)
+                    .withValues(alpha: isDark ? 0.28 : 0.08),
                 blurRadius: 4,
                 offset: const Offset(0, 1.5),
               ),
@@ -200,18 +202,12 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           decoration: BoxDecoration(
             color: containerBg,
             borderRadius: AppRadius.buttonRadius,
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(
-                alpha: isDark ? 0.15 : 0.35,
-              ),
-              width: borderWidth,
-            ),
+            border: Border.all(color: ext.borderHairline, width: borderWidth),
           ),
           padding: const EdgeInsets.all(innerPadding),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // Sliding active thumb (Positioned for real-time 1:1 gesture tracking if controller, AnimatedPositioned otherwise)
               if (controller != null)
                 Positioned(
                   left: thumbLeft,
@@ -222,8 +218,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                 )
               else
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeInOutCubic,
+                  duration: AppAnimations.medium,
+                  curve: AppAnimations.emphasized,
                   left: thumbLeft,
                   top: 0,
                   bottom: 0,
@@ -231,13 +227,13 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                   child: thumbWidget,
                 ),
 
-              // Interactive tabs row
               Row(
                 children: List.generate(items.length, (i) {
                   final double tabActivation = controller != null
                       ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
                       : (i == activeIndex ? 1.0 : 0.0);
-                  final hasIcon = items[i].icon != null ||
+                  final hasIcon =
+                      items[i].icon != null ||
                       items[i].svgAsset != null ||
                       items[i].iconPair != null;
                   final canCollapse = shouldCollapse && hasIcon;
@@ -252,15 +248,14 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                         index: i,
                         activation: tabActivation,
                         canCollapse: canCollapse,
-                        isDark: isDark,
-                        theme: theme,
+                        ext: ext,
                         controller: controller,
                       ),
                     );
                   }
                   return AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeInOutCubic,
+                    duration: AppAnimations.medium,
+                    curve: AppAnimations.emphasized,
                     width: getItemWidth(i),
                     height: double.infinity,
                     child: _buildTabItem(
@@ -269,8 +264,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                       index: i,
                       activation: tabActivation,
                       canCollapse: canCollapse,
-                      isDark: isDark,
-                      theme: theme,
+                      ext: ext,
                       controller: controller,
                     ),
                   );
@@ -295,42 +289,47 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     required int index,
     required double activation,
     required bool canCollapse,
-    required bool isDark,
-    required ThemeData theme,
+    required AppThemeExtension ext,
     required TabController? controller,
   }) {
     final isSelected = activation >= 0.5;
 
     Widget buildItemContent(double animT) {
-      final inactiveColor = theme.colorScheme.onSurfaceVariant;
-      final activeColor = isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-      final curvedT = Curves.easeInOutCubic.transform(animT.clamp(0.0, 1.0));
+      final curvedT = AppAnimations.emphasized.transform(animT.clamp(0.0, 1.0));
       final effectiveColor =
-          Color.lerp(inactiveColor, activeColor, curvedT) ?? activeColor;
+          Color.lerp(ext.textSecondary, ext.textPrimary, curvedT) ??
+          ext.textPrimary;
 
-      // Stable FontWeight.w600 prevents width jumps/popping during swipe or selection
-      final effectiveStyle = AppTypography.subheadline.copyWith(
+      final effectiveStyle = AppTypography.subheadlineEmphasized.copyWith(
         color: effectiveColor,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
       );
 
       return Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (item.iconPair != null) ...[
-              AppIcon(item.iconPair!, size: 16, color: effectiveColor),
+              AppIcon(
+                item.iconPair!,
+                size: AppIconSize.inline,
+                color: effectiveColor,
+              ),
             ] else if (item.svgAsset != null) ...[
-              AppIcon.svg(item.svgAsset!, size: 16, color: effectiveColor),
+              AppIcon.svg(
+                item.svgAsset!,
+                size: AppIconSize.inline,
+                color: effectiveColor,
+              ),
             ] else if (item.icon != null) ...[
-              Icon(item.icon, size: 16, color: effectiveColor),
+              Icon(item.icon, size: AppIconSize.inline, color: effectiveColor),
             ],
             if (!canCollapse) ...[
-              if (item.icon != null || item.svgAsset != null || item.iconPair != null)
+              if (item.icon != null ||
+                  item.svgAsset != null ||
+                  item.iconPair != null)
                 const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
@@ -342,7 +341,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
               ),
               if (item.badge != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                _buildBadge(item.badge!, curvedT, theme),
+                _buildBadge(item.badge!, curvedT, ext),
               ],
             ] else if (animT > 0.01) ...[
               Flexible(
@@ -369,7 +368,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                           ),
                           if (item.badge != null) ...[
                             const SizedBox(width: AppSpacing.xs),
-                            _buildBadge(item.badge!, curvedT, theme),
+                            _buildBadge(item.badge!, curvedT, ext),
                           ],
                         ],
                       ),
@@ -389,8 +388,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     } else {
       content = TweenAnimationBuilder<double>(
         tween: Tween<double>(end: activation),
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeInOutCubic,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.emphasized,
         builder: (context, val, _) => buildItemContent(val),
       );
     }
@@ -417,14 +416,10 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     );
   }
 
-  Widget _buildBadge(String badge, double t, ThemeData theme) {
-    final badgeBg = Color.lerp(
-      theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-      AppColors.primary,
-      t,
-    )!;
+  Widget _buildBadge(String badge, double t, AppThemeExtension ext) {
+    final badgeBg = Color.lerp(ext.borderHairline, AppColors.primary, t)!;
     final badgeTextColor = Color.lerp(
-      theme.colorScheme.onSurfaceVariant,
+      ext.textSecondary,
       AppColors.textOnPrimary,
       t,
     )!;
@@ -432,7 +427,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
-        vertical: 1,
+        vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
         color: badgeBg,
@@ -440,11 +435,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
       ),
       child: Text(
         badge,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: badgeTextColor,
-        ),
+        style: AppTypography.caption2Emphasized.copyWith(color: badgeTextColor),
       ),
     );
   }

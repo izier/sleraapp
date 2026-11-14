@@ -9,7 +9,9 @@ import '../../domain/services/basket_optimization_service.dart';
 import 'shopping_list_provider.dart';
 
 /// Provider for the BasketOptimizationService instance.
-final basketOptimizationServiceProvider = Provider<BasketOptimizationService>((ref) {
+final basketOptimizationServiceProvider = Provider<BasketOptimizationService>((
+  ref,
+) {
   return const BasketOptimizationService();
 });
 

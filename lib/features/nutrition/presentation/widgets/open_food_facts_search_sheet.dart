@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -117,8 +115,8 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              IconButton.filledTonal(
-                icon: const Icon(CupertinoIcons.barcode_viewfinder),
+              SleraIconButton.tonal(
+                appIcon: AppIcons.barcode,
                 tooltip: t.scanBarcode,
                 onPressed: () => _scanBarcode(context),
               ),
@@ -165,9 +163,9 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  CupertinoIcons.barcode_viewfinder,
-                                  size: 40,
+                                AppIcon(
+                                  AppIcons.barcode,
+                                  size: AppIconSize.hero,
                                   color: theme.colorScheme.onSurfaceVariant
                                       .withValues(alpha: 0.4),
                                 ),
@@ -225,7 +223,10 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                                       color: theme.colorScheme.surfaceContainerHighest,
                                       borderRadius: AppRadius.cardRadius,
                                     ),
-                                    child: const Icon(CupertinoIcons.cube_box, size: 24),
+                                    child: const AppIcon(
+                                      AppIcons.pantry,
+                                      size: AppIconSize.nav,
+                                    ),
                                   ),
                             title: Text(
                               product.name,
@@ -250,7 +251,10 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                                   NutriScoreBadge(grade: product.nutriScore!, size: NutriScoreSize.small),
                               ],
                             ),
-                            trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                            trailing: const AppIcon(
+                              AppIcons.forward,
+                              size: AppIconSize.inline,
+                            ),
                             onTap: () => ScannedProductModal.show(context, product),
                           );
                         },

@@ -1,16 +1,14 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../app/router/route_names.dart';
-import '../../../../../app/theme/app_theme_extension.dart';
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../../shopping/presentation/providers/shopping_list_provider.dart';
 
@@ -23,19 +21,13 @@ class PantryReadyToCookShelf extends ConsumerWidget {
     if (matches.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
     final t = AppLocalizations.of(context)!;
 
-    return Container(
+    return SleraCard.outlined(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      borderRadius: AppRadius.md,
+      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -44,15 +36,16 @@ class PantryReadyToCookShelf extends ConsumerWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(AppSpacing.xs6),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(
-                  CupertinoIcons.flame_fill,
+                child: AppIcon(
+                  AppIcons.cook,
+                  selected: true,
                   color: theme.colorScheme.primary,
-                  size: 16,
+                  size: AppIconSize.inline,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -65,31 +58,16 @@ class PantryReadyToCookShelf extends ConsumerWidget {
                         Flexible(
                           child: Text(
                             t.readyToCookTitle,
-                            style: AppTypography.subheadline.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: AppTypography.subheadlineEmphasized,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                            borderRadius: AppRadius.pillRadius,
-                          ),
-                          child: Text(
-                            t.readyToCookShelfBadge(matches.length),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
+                        SleraBadge(
+                          label: t.readyToCookShelfBadge(matches.length),
+                          tone: SleraBadgeTone.primary,
+                          compact: true,
                         ),
                       ],
                     ),
@@ -206,10 +184,8 @@ class _PantryMatchCard extends ConsumerWidget {
                       ),
                       child: Text(
                         '${recipe.servings} porsi',
-                        style: const TextStyle(
+                        style: AppTypography.caption2Emphasized.copyWith(
                           color: AppColors.textOnDark,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
@@ -239,107 +215,32 @@ class _PantryMatchCard extends ConsumerWidget {
 
                   // Match Status Badge
                   if (match.isPerfectMatch)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: AppColors.success.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            CupertinoIcons.checkmark_seal_fill,
-                            size: 11,
-                            color: AppColors.success,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            t.perfectPantryMatch,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.success,
-                            ),
-                          ),
-                        ],
-                      ),
+                    SleraBadge(
+                      label: t.perfectPantryMatch,
+                      tone: SleraBadgeTone.success,
+                      icon: AppIcons.verifiedSeal,
+                      compact: true,
+                      showBorder: true,
                     )
                   else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: AppColors.warning.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            CupertinoIcons.exclamationmark_circle_fill,
-                            size: 11,
-                            color: AppColors.warning,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            t.missingItemsCount(match.missingCount),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.warning,
-                            ),
-                          ),
-                        ],
-                      ),
+                    SleraBadge(
+                      label: t.missingItemsCount(match.missingCount),
+                      tone: SleraBadgeTone.warning,
+                      icon: AppIcons.warning,
+                      compact: true,
+                      showBorder: true,
                     ),
 
                   // Zero-Waste Rescue Badge (if applicable)
                   if (match.isRescuingPerishables) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
+                    const SizedBox(height: AppSpacing.xxs * 2),
+                    SleraBadge(
+                      label: t.zeroWasteRescueBadge(
+                        match.rescuedIngredients.first.displayName,
                       ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.leaf_arrow_circlepath,
-                            size: 10,
-                            color: theme.colorScheme.error,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              t.zeroWasteRescueBadge(match.rescuedIngredients.first.displayName),
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.error,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+                      tone: SleraBadgeTone.error,
+                      icon: AppIcons.tasteRescue,
+                      compact: true,
                     ),
                   ],
 
@@ -380,18 +281,16 @@ class _PantryMatchCard extends ConsumerWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                CupertinoIcons.cart_badge_plus,
-                                size: 11,
+                              AppIcon(
+                                AppIcons.addToCart,
+                                size: AppIconSize.inline - 5,
                                 color: theme.colorScheme.primary,
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xxs * 2),
                               Flexible(
                                 child: Text(
                                   '+ Belanja ${match.missingIngredients.first.name}',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
+                                  style: AppTypography.caption2Emphasized.copyWith(
                                     color: theme.colorScheme.primary,
                                   ),
                                   maxLines: 1,
@@ -405,25 +304,11 @@ class _PantryMatchCard extends ConsumerWidget {
                     ),
 
                   // Mulai Masak Button
-                  SizedBox(
+                  SleraButton.tonal(
                     width: double.infinity,
-                    child: FilledButton.tonal(
-                      onPressed: () => context.push('/recipe/${recipe.id}'),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        visualDensity: VisualDensity.compact,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                      ),
-                      child: Text(
-                        t.cookNowAction,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                    size: SleraButtonSize.small,
+                    label: t.cookNowAction,
+                    onPressed: () => context.push('/recipe/${recipe.id}'),
                   ),
                 ],
               ),
@@ -454,9 +339,9 @@ class _FallbackRecipeGradient extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(
-          CupertinoIcons.sparkles,
-          size: 28,
+        child: AppIcon(
+          AppIcons.aiSparkles,
+          size: AppIconSize.feature,
           color: theme.colorScheme.primary.withValues(alpha: 0.6),
         ),
       ),

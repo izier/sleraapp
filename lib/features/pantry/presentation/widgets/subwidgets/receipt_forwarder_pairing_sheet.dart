@@ -1,15 +1,13 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../providers/pantry_providers.dart';
@@ -142,13 +140,14 @@ class _ReceiptForwarderPairingSheetState
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                TextButton.icon(
+                SleraButton.ghost(
+                  size: SleraButtonSize.small,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
                     SleraToast.success(context, t.receiptForwarderCodeCopied);
                   },
-                  icon: const Icon(CupertinoIcons.doc_on_doc, size: 14),
-                  label: Text(t.receiptForwarderCopyCode),
+                  icon: const AppIcon(AppIcons.copy, size: AppIconSize.inline - 2),
+                  label: t.receiptForwarderCopyCode,
                 ),
               ],
             ),
@@ -159,34 +158,36 @@ class _ReceiptForwarderPairingSheetState
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _openWhatsApp,
-                  icon: const Icon(CupertinoIcons.chat_bubble_2_fill, size: 16),
-                  label: Text(t.receiptForwarderOpenWhatsApp),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brandWhatsApp,
-                    foregroundColor: AppColors.textOnPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.button),
-                    ),
+                child: SleraButton.filled(
+                  width: double.infinity,
+                  size: SleraButtonSize.small,
+                  backgroundColor: AppColors.brandWhatsApp,
+                  foregroundColor: AppColors.textOnPrimary,
+                  icon: const AppIcon(
+                    AppIcons.chat,
+                    selected: true,
+                    size: AppIconSize.inline,
+                    color: AppColors.textOnPrimary,
                   ),
+                  label: t.receiptForwarderOpenWhatsApp,
+                  onPressed: _openWhatsApp,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _openTelegram,
-                  icon: const Icon(CupertinoIcons.paperplane_fill, size: 16),
-                  label: Text(t.receiptForwarderOpenTelegram),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brandTelegram,
-                    foregroundColor: AppColors.textOnPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.button),
-                    ),
+                child: SleraButton.filled(
+                  width: double.infinity,
+                  size: SleraButtonSize.small,
+                  backgroundColor: AppColors.brandTelegram,
+                  foregroundColor: AppColors.textOnPrimary,
+                  icon: const AppIcon(
+                    AppIcons.send,
+                    selected: true,
+                    size: AppIconSize.inline,
+                    color: AppColors.textOnPrimary,
                   ),
+                  label: t.receiptForwarderOpenTelegram,
+                  onPressed: _openTelegram,
                 ),
               ),
             ],
@@ -194,19 +195,17 @@ class _ReceiptForwarderPairingSheetState
           const SizedBox(height: AppSpacing.md),
 
           // Instructions Text
-          Container(
+          SleraCard.filled(
             padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
+            borderRadius: AppRadius.md,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  CupertinoIcons.info_circle_fill,
-                  size: 16,
-                  color: AppColors.info,
+                AppIcon(
+                  AppIcons.info,
+                  selected: true,
+                  size: AppIconSize.inline,
+                  color: AppThemeExtension.of(context).infoText,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(

@@ -1,27 +1,33 @@
-import 'package:dio/dio.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../services/sharing/share_card_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
-import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
-import '../../../../services/sharing/share_card_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../kitchen/presentation/widgets/kitchen_switcher_sheet.dart';
 import '../../domain/entities/household_invitation.dart';
@@ -54,9 +60,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         widget.joinHouseholdId!.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _showJoinCodeDialog(
-            initialCode: widget.joinHouseholdId!.trim(),
-          );
+          _showJoinCodeDialog(initialCode: widget.joinHouseholdId!.trim());
         }
       });
     }
@@ -103,25 +107,21 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           ),
           children: [
             const _IncomingHouseholdInvitesSection(),
-            isEmbedded
-                ? SettingsPaneEmptyState(
-                    icon: CupertinoIcons.house,
-                    title: t.householdNoHousehold,
-                    message: t.householdNoHouseholdMessage,
-                  )
-                : AppEmptyState(
-                    icon: CupertinoIcons.house,
-                    title: t.householdNoHousehold,
-                    message: t.householdNoHouseholdMessage,
-                  ),
+            AppEmptyState.empty(
+              iconPair: AppIcons.home,
+              title: t.householdNoHousehold,
+              message: t.householdNoHouseholdMessage,
+              compact: isEmbedded,
+            ),
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _showJoinCodeDialog(),
-                icon: const Icon(CupertinoIcons.arrow_down_doc, size: 18),
-                label: Text(t.joinHousehold),
+            SleraButton.outlined(
+              label: t.joinHousehold,
+              icon: const AppIcon(
+                AppIcons.cloudDownload,
+                size: AppIconSize.control,
               ),
+              width: double.infinity,
+              onPressed: () => _showJoinCodeDialog(),
             ),
           ],
         ),
@@ -157,9 +157,12 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                   backgroundColor: theme.scaffoldBackgroundColor,
                   surfaceTintColor: theme.colorScheme.surface,
                   scrolledUnderElevation: 3.0,
-                  leading: IconButton(
-                    icon: const Icon(CupertinoIcons.back),
-                    onPressed: () => context.pop(),
+                  leading: Center(
+                    child: SleraIconButton.ghost(
+                      appIcon: AppIcons.back,
+                      tooltip: t.back,
+                      onPressed: () => context.pop(),
+                    ),
                   ),
                   title: Text(t.householdSettings),
                 ),
@@ -183,14 +186,16 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                     const _IncomingHouseholdInvitesSection(),
 
                     // Household Info Card
-                    _SettingsCard(
+                    SleraCard.elevated(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             t.householdName,
                             style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: AppThemeExtension.of(
+                                context,
+                              ).textSecondary,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
@@ -200,27 +205,25 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                 child: Text(
                                   householdName,
                                   style: AppTypography.headline.copyWith(
-                                    color: theme.colorScheme.onSurface,
+                                    color: AppThemeExtension.of(
+                                      context,
+                                    ).textPrimary,
                                   ),
                                 ),
                               ),
-                               if (user.id == ownerId)
-                                IconButton(
-                                  icon: const Icon(
-                                    CupertinoIcons.pencil,
-                                    size: 20,
-                                  ),
+                              if (user.id == ownerId)
+                                SleraIconButton.ghost(
+                                  appIcon: AppIcons.edit,
+                                  size: SleraIconButtonSize.small,
                                   tooltip: t.renameHousehold,
                                   onPressed: () => _showRenameDialog(
                                     user.currentHouseholdId!,
                                     householdName,
                                   ),
                                 ),
-                              IconButton(
-                                icon: const Icon(
-                                  CupertinoIcons.arrow_2_squarepath,
-                                  size: 20,
-                                ),
+                              SleraIconButton.ghost(
+                                appIcon: AppIcons.refresh,
+                                size: SleraIconButtonSize.small,
                                 tooltip: t.switchKitchen,
                                 onPressed: () =>
                                     KitchenSwitcherSheet.show(context),
@@ -230,32 +233,26 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Members Section
-                    Text(t.members, style: AppTypography.title3Emphasized),
-                    const SizedBox(height: AppSpacing.sm),
-                    _SettingsCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < memberIds.length; i++) ...[
-                            _MemberTile(
-                              memberId: memberIds[i],
-                              isOwner: memberIds[i] == ownerId,
-                              currentUserId: user.id,
-                              canRemove:
-                                  user.id == ownerId && memberIds[i] != ownerId,
-                              onRemove: () => _removeMember(
-                                user.currentHouseholdId!,
-                                memberIds[i],
-                              ),
+                    SleraGroupedSection(
+                      header: t.members,
+                      dividerIndent: AppSpacing.xxl + AppSpacing.md,
+                      children: [
+                        for (final memberId in memberIds)
+                          _MemberTile(
+                            memberId: memberId,
+                            isOwner: memberId == ownerId,
+                            currentUserId: user.id,
+                            canRemove:
+                                user.id == ownerId && memberId != ownerId,
+                            onRemove: () => _removeMember(
+                              user.currentHouseholdId!,
+                              memberId,
                             ),
-                            if (i < memberIds.length - 1)
-                              const Divider(height: 1, indent: 56),
-                          ],
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
@@ -269,73 +266,54 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
                     // Invite Section (Owner Only)
                     if (user.id == ownerId) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        t.inviteMember,
-                        style: AppTypography.title3Emphasized,
-                      ),
+                      SleraSectionHeader(title: t.inviteMember, dense: true),
                       const SizedBox(height: AppSpacing.sm),
-                      _SettingsCard(
+                      SleraCard.elevated(
                         child: Column(
                           children: [
-                            TextField(
+                            AppTextField(
                               controller: _inviteController,
-                              style: AppTypography.subheadline,
-                              decoration: InputDecoration(
-                                hintText: t.inviteHint,
-                                isDense: true,
-                                filled: true,
-                                fillColor: theme
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                    .withValues(alpha: 0.3),
-                              ),
+                              hintText: t.inviteHint,
                             ),
                             const SizedBox(height: AppSpacing.md),
-                            SizedBox(
+                            SleraButton.filled(
+                              label: t.invite,
                               width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: _isInviting
-                                    ? null
-                                    : () => _inviteMember(
-                                        user.currentHouseholdId!,
-                                        memberIds,
-                                        user.subscriptionTier,
-                                      ),
-                                icon: _isInviting
-                                    ? const AppleLoadingIndicator(size: 16)
-                                    : const Icon(
-                                        CupertinoIcons.person_add,
-                                        size: 18,
-                                      ),
-                                label: Text(t.invite),
+                              isLoading: _isInviting,
+                              icon: const AppIcon(
+                                AppIcons.personAdd,
+                                size: AppIconSize.control,
                               ),
+                              onPressed: _isInviting
+                                  ? null
+                                  : () => _inviteMember(
+                                      user.currentHouseholdId!,
+                                      memberIds,
+                                      user.subscriptionTier,
+                                    ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             Row(
                               children: [
                                 Expanded(
-                                  child: OutlinedButton.icon(
+                                  child: SleraButton.outlined(
+                                    label: t.shareInviteLink,
+                                    icon: const AppIcon(
+                                      AppIcons.share,
+                                      size: AppIconSize.inline,
+                                    ),
                                     onPressed: () =>
                                         ShareCardService.shareHouseholdInvite(
-                                      context,
-                                      householdId: user.currentHouseholdId!,
-                                      householdName: householdName,
-                                    ),
-                                    icon: const Icon(
-                                      CupertinoIcons.share,
-                                      size: 16,
-                                    ),
-                                    label: Text(t.shareInviteLink),
+                                          context,
+                                          householdId: user.currentHouseholdId!,
+                                          householdName: householdName,
+                                        ),
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
-                                IconButton.outlined(
+                                SleraIconButton.outlined(
+                                  appIcon: AppIcons.copy,
                                   tooltip: t.copyInviteCode,
-                                  icon: const Icon(
-                                    CupertinoIcons.doc_on_doc,
-                                    size: 16,
-                                  ),
                                   onPressed: () {
                                     Clipboard.setData(
                                       ClipboardData(
@@ -356,25 +334,17 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                     ],
                     if (user.id != ownerId) ...[
                       const SizedBox(height: AppSpacing.xl),
-                      SizedBox(
+                      SleraButton.destructive(
+                        label: t.leaveHousehold,
                         width: double.infinity,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.md,
-                            ),
-                          ),
-                          onPressed: () => _confirmLeaveHousehold(
-                            user.currentHouseholdId!,
-                            user.id,
-                          ),
-                          icon: const Icon(
-                            CupertinoIcons.square_arrow_right,
-                            size: 18,
-                          ),
-                          label: Text(t.leaveHousehold),
+                        icon: AppIcon(
+                          AppIcons.logout,
+                          size: AppIconSize.control,
+                          color: AppThemeExtension.of(context).errorText,
+                        ),
+                        onPressed: () => _confirmLeaveHousehold(
+                          user.currentHouseholdId!,
+                          user.id,
                         ),
                       ),
                     ],
@@ -383,37 +353,25 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                         builder: (context, ref, _) {
                           final households =
                               ref.watch(userHouseholdsProvider).value ??
-                                  const [];
+                              const [];
                           final ownedCount = households
                               .where((h) => h.isOwner(user.id))
                               .length;
                           if (ownedCount <= 1) return const SizedBox.shrink();
 
                           return Padding(
-                            padding: const EdgeInsets.only(
-                              top: AppSpacing.lg,
-                            ),
-                            child: SizedBox(
+                            padding: const EdgeInsets.only(top: AppSpacing.lg),
+                            child: SleraButton.destructive(
+                              label: t.deleteKitchen,
                               width: double.infinity,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.error,
-                                  side: const BorderSide(
-                                    color: AppColors.error,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.md,
-                                  ),
-                                ),
-                                onPressed: () => _confirmDeleteKitchen(
-                                  user.currentHouseholdId!,
-                                  householdName,
-                                ),
-                                icon: const Icon(
-                                  CupertinoIcons.trash,
-                                  size: 18,
-                                ),
-                                label: Text(t.deleteKitchen),
+                              icon: AppIcon(
+                                AppIcons.delete,
+                                size: AppIconSize.control,
+                                color: AppThemeExtension.of(context).errorText,
+                              ),
+                              onPressed: () => _confirmDeleteKitchen(
+                                user.currentHouseholdId!,
+                                householdName,
                               ),
                             ),
                           );
@@ -421,28 +379,24 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.lg),
-                    SizedBox(
+                    SleraButton.outlined(
+                      label: t.switchKitchen,
                       width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => KitchenSwitcherSheet.show(context),
-                        icon: const Icon(
-                          CupertinoIcons.arrow_2_squarepath,
-                          size: 18,
-                        ),
-                        label: Text(t.switchKitchen),
+                      icon: const AppIcon(
+                        AppIcons.refresh,
+                        size: AppIconSize.control,
                       ),
+                      onPressed: () => KitchenSwitcherSheet.show(context),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    SizedBox(
+                    SleraButton.outlined(
+                      label: t.joinHousehold,
                       width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showJoinCodeDialog(),
-                        icon: const Icon(
-                          CupertinoIcons.arrow_down_doc,
-                          size: 18,
-                        ),
-                        label: Text(t.joinHousehold),
+                      icon: const AppIcon(
+                        AppIcons.cloudDownload,
+                        size: AppIconSize.control,
                       ),
+                      onPressed: () => _showJoinCodeDialog(),
                     ),
                   ]),
                 ),
@@ -454,10 +408,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     );
   }
 
-  Future<void> _showRenameDialog(
-    String householdId,
-    String currentName,
-  ) async {
+  Future<void> _showRenameDialog(String householdId, String currentName) async {
     final t = AppLocalizations.of(context)!;
     final newName = await showSleraTextInputDialog(
       context,
@@ -475,9 +426,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
             .collection('households')
             .doc(householdId)
             .update({
-          'name': newName,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+              'name': newName,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
         if (mounted) {
           SleraToast.success(context, t.renameHouseholdSuccess);
         }
@@ -489,10 +440,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     }
   }
 
-  Future<void> _confirmLeaveHousehold(
-    String householdId,
-    String userId,
-  ) async {
+  Future<void> _confirmLeaveHousehold(String householdId, String userId) async {
     final t = AppLocalizations.of(context)!;
     final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
@@ -530,9 +478,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
     if (confirmed == true && mounted) {
       try {
-        await ref
-            .read(householdServiceProvider)
-            .deleteHousehold(householdId);
+        await ref.read(householdServiceProvider).deleteHousehold(householdId);
         await ref.read(authStateProvider.notifier).refreshProfile();
         if (mounted) {
           SleraToast.info(context, t.deleteKitchenSuccess);
@@ -583,8 +529,8 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           : null;
       final message = switch (err) {
         'member-limit' => t.householdMemberLimitReached(
-            AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts,
-          ),
+          AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts,
+        ),
         'household-not-found' => t.householdNoHousehold,
         _ => t.errorSomethingWentWrong,
       };
@@ -595,9 +541,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     }
   }
 
-  Future<void> _showJoinCodeDialog({
-    String? initialCode,
-  }) async {
+  Future<void> _showJoinCodeDialog({String? initialCode}) async {
     final t = AppLocalizations.of(context)!;
     final code = await showSleraTextInputDialog(
       context,
@@ -696,8 +640,8 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           : null;
       final message = switch (errorCode) {
         'member-limit' => t.householdMemberLimitReached(
-            AiCreditPolicy.entitlementFor(tier).maxAccounts,
-          ),
+          AiCreditPolicy.entitlementFor(tier).maxAccounts,
+        ),
         'already-member' => t.alreadyMember,
         _ => t.errorSomethingWentWrong,
       };
@@ -786,34 +730,17 @@ class _HouseholdSettingsShell extends StatelessWidget {
     return Scaffold(
       appBar: standaloneAppBar
           ? AppBar(
-              leading: IconButton(
-                icon: const Icon(CupertinoIcons.back),
-                onPressed: () => context.pop(),
+              leading: Center(
+                child: SleraIconButton.ghost(
+                  appIcon: AppIcons.back,
+                  tooltip: AppLocalizations.of(context)!.back,
+                  onPressed: () => context.pop(),
+                ),
               ),
               title: Text(title),
             )
           : null,
       body: Center(child: AdaptiveContentWidth(child: child)),
-    );
-  }
-}
-
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.child, this.padding});
-  final Widget child;
-  final EdgeInsets? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final appTheme = Theme.of(context).extension<AppThemeExtension>()!;
-    return Material(
-      color: appTheme.cardColor,
-      borderRadius: AppRadius.cardRadius,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: padding ?? const EdgeInsets.all(AppSpacing.cardPadding),
-        child: child,
-      ),
     );
   }
 }
@@ -836,7 +763,7 @@ class _MemberTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       future: FirebaseFirestore.instance
@@ -852,33 +779,15 @@ class _MemberTile extends StatelessWidget {
             t.unknownUser;
         final isMe = memberId == currentUserId;
 
-        return ListTile(
+        return SleraListTile(
           leading: UserAvatar(url: data['avatarUrl']?.toString(), radius: 18),
-          title: Text(
-            isMe ? '$displayName (${t.profile})' : displayName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.labelMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          subtitle: isOwner
-              ? Text(
-                  t.owner,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                )
-              : null,
+          title: isMe ? '$displayName (${t.profile})' : displayName,
+          subtitle: isOwner ? t.owner : null,
           trailing: canRemove
-              ? IconButton(
-                  icon: Icon(
-                    CupertinoIcons.person_badge_minus,
-                    size: 18,
-                    color: theme.colorScheme.error,
-                  ),
+              ? SleraIconButton.ghost(
+                  appIcon: AppIcons.personRemove,
+                  size: SleraIconButtonSize.small,
+                  iconColor: ext.errorText,
                   onPressed: onRemove,
                 )
               : null,
@@ -996,9 +905,10 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
-    return _SettingsCard(
+    return SleraCard.elevated(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1011,10 +921,13 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  CupertinoIcons.house_fill,
-                  size: 18,
-                  color: theme.colorScheme.primary,
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.home,
+                    selected: true,
+                    size: AppIconSize.control,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -1027,7 +940,7 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.headline.copyWith(
-                        color: theme.colorScheme.onSurface,
+                        color: ext.textPrimary,
                       ),
                     ),
                     Text(
@@ -1035,30 +948,29 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.footnote.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (_isProcessing)
-                const AppleLoadingIndicator(size: 16),
+              if (_isProcessing) const AppleLoadingIndicator(size: 16),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SleraButton.outlined(
+                  label: t.declineInvite,
                   onPressed: _isProcessing ? null : _decline,
-                  child: Text(t.declineInvite),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: FilledButton(
+                child: SleraButton.filled(
+                  label: t.acceptInvite,
                   onPressed: _isProcessing ? null : _accept,
-                  child: Text(t.acceptInvite),
                 ),
               ),
             ],
@@ -1078,28 +990,15 @@ class _OutgoingHouseholdInvitesCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final invites =
         ref.watch(outgoingHouseholdInvitationsProvider(householdId)).value ??
-            const [];
+        const [];
     if (invites.isEmpty) return const SizedBox.shrink();
 
     final t = AppLocalizations.of(context)!;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SleraGroupedSection(
+      header: t.pendingInvitations,
       children: [
-        Text(t.pendingInvitations, style: AppTypography.title3Emphasized),
-        const SizedBox(height: AppSpacing.sm),
-        _SettingsCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < invites.length; i++) ...[
-                _OutgoingInviteTile(invite: invites[i]),
-                if (i < invites.length - 1)
-                  const Divider(height: 1, indent: 56),
-              ],
-            ],
-          ),
-        ),
+        for (final invite in invites) _OutgoingInviteTile(invite: invite),
       ],
     );
   }
@@ -1141,52 +1040,23 @@ class _OutgoingInviteTileState extends ConsumerState<_OutgoingInviteTile> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final username = widget.invite.invitedUsername.isNotEmpty
         ? '@${widget.invite.invitedUsername}'
         : widget.invite.invitedUserId;
 
-    return ListTile(
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest
-              .withValues(alpha: 0.5),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          CupertinoIcons.person_badge_plus,
-          size: 18,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      title: Text(
-        username,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.labelMedium.copyWith(
-          color: theme.colorScheme.onSurface,
-        ),
-      ),
-      subtitle: Text(
-        t.pendingInvitations,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.caption1.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+    return SleraListTile(
+      leadingIcon: AppIcons.personAdd,
+      title: username,
+      subtitle: t.pendingInvitations,
       trailing: _isCancelling
           ? const AppleLoadingIndicator(size: 16)
-          : IconButton(
+          : SleraIconButton.ghost(
+              appIcon: AppIcons.close,
+              size: SleraIconButtonSize.small,
+              iconColor: ext.errorText,
               tooltip: t.cancelInvite,
-              icon: Icon(
-                CupertinoIcons.xmark_circle,
-                size: 20,
-                color: theme.colorScheme.error,
-              ),
               onPressed: _cancel,
             ),
     );

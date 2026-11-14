@@ -1,12 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../providers/zero_waste_expiry_provider.dart';
 
 class ZeroWasteExpiryBanner extends ConsumerWidget {
@@ -55,10 +52,10 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                CupertinoIcons.leaf_arrow_circlepath,
+              const AppIcon(
+                AppIcons.tasteRescue,
                 color: AppColors.textOnDark,
-                size: 28,
+                size: AppIconSize.feature,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -73,7 +70,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                         color: AppColors.textOnDark,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       t?.zeroWastePointsBonus(potentialPoints) ??
                           'Prevent waste & earn +$potentialPoints Slera Points!',
@@ -85,26 +82,12 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                backgroundColor: AppColors.surfaceLight,
+                foregroundColor: AppColors.textPrimary,
+                label: t?.cookNowAction ?? 'Cook Now',
                 onPressed: onGenerateZeroWasteRecipe,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    t?.cookNowAction ?? 'Cook Now',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

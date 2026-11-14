@@ -1,38 +1,42 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flag/flag.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/firestore/users_public_sync.dart';
-import '../providers/social_provider.dart';
-
-import '../../../../shared/utils/language_utils.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../services/billing/in_app_billing_service.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/utils/language_utils.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../cooking/presentation/widgets/cooking_voice_commands_help_sheet.dart';
-import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../providers/social_provider.dart';
 import '../widgets/account_insights_cards.dart';
-import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
-import '../../../../services/billing/in_app_billing_service.dart';
 
 class AccountSettingsPage extends ConsumerWidget {
   const AccountSettingsPage({super.key});
@@ -42,80 +46,94 @@ class AccountSettingsPage extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
     final notifier = ref.read(authStateProvider.notifier);
-    final theme = Theme.of(context);
 
     return SettingsDetailScaffold(
       title: t.accountSettingsTitle,
       children: [
-        SettingsSurface(
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: UserAvatar(url: user?.avatarUrl, radius: 24),
-            title: Row(
-              children: [
-                Expanded(child: Text(_displayName(t, user))),
-                if (user != null)
-                  UserTierBadge(tier: user.subscriptionTier, size: 18),
-              ],
-            ),
-            subtitle: Text(user?.email ?? t.notAuthenticated),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: Column(
+        SleraCard.elevated(
+          child: Row(
             children: [
-              SettingsNavigationTile(
-                icon: CupertinoIcons.pencil,
-                title: t.editProfile,
-                subtitle: user?.username.isNotEmpty == true
-                    ? '@${user!.username}'
-                    : null,
-                enabled: user != null,
-                onTap: () => context.push(RouteNames.editProfile),
-              ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: Icon(
-                  user?.emailVerified == true
-                      ? CupertinoIcons.checkmark_seal
-                      : CupertinoIcons.exclamationmark_triangle,
-                ),
-                title: Text(user?.email ?? t.notAuthenticated),
-                subtitle: Text(
-                  user?.emailVerified == true
-                      ? t.settingsEmailVerified
-                      : t.verifyEmail,
+              UserAvatar(url: user?.avatarUrl, radius: 24),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _displayName(t, user),
+                            style: AppTypography.headline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (user != null)
+                          UserTierBadge(tier: user.subscriptionTier, size: 18),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      user?.email ?? t.notAuthenticated,
+                      style: AppTypography.footnote.copyWith(
+                        color: AppThemeExtension.of(context).textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        FilledButton.tonalIcon(
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.edit,
+              title: t.editProfile,
+              subtitle: user?.username.isNotEmpty == true
+                  ? '@${user!.username}'
+                  : null,
+              enabled: user != null,
+              showChevron: true,
+              onTap: () => context.push(RouteNames.editProfile),
+            ),
+            SleraListTile(
+              leadingIcon: user?.emailVerified == true
+                  ? AppIcons.verifiedSeal
+                  : AppIcons.warning,
+              title: user?.email ?? t.notAuthenticated,
+              subtitle: user?.emailVerified == true
+                  ? t.settingsEmailVerified
+                  : t.verifyEmail,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SleraButton.tonal(
+          label: t.logout,
+          width: double.infinity,
+          icon: const AppIcon(AppIcons.logout, size: AppIconSize.control),
           onPressed: user == null
               ? null
               : () async {
                   await notifier.logout();
                   if (context.mounted) context.go(RouteNames.landing);
                 },
-          icon: const Icon(CupertinoIcons.square_arrow_right),
-          label: Text(t.logout),
         ),
         const SizedBox(height: AppSpacing.base),
-        TextButton.icon(
+        SleraButton.destructive(
+          label: t.deleteAccount,
+          width: double.infinity,
+          icon: AppIcon(
+            AppIcons.personRemove,
+            size: AppIconSize.control,
+            color: AppThemeExtension.of(context).errorText,
+          ),
           onPressed: user == null
               ? null
               : () => _confirmDeleteAccount(context, notifier),
-          icon: Icon(
-            CupertinoIcons.person_badge_minus,
-            color: theme.colorScheme.error,
-          ),
-          label: Text(
-            t.deleteAccount,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
         ),
       ],
     );
@@ -163,18 +181,20 @@ class PreferencesSettingsPage extends ConsumerWidget {
     return SettingsDetailScaffold(
       title: t.preferencesSettingsTitle,
       children: [
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: SettingsNavigationTile(
-            icon: CupertinoIcons.slider_horizontal_3,
-            title: t.personalization,
-            subtitle: t.personalizationSubtitle,
-            onTap: () =>
-                context.push('${RouteNames.personalization}?source=settings'),
-          ),
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.settings,
+              title: t.personalization,
+              subtitle: t.personalizationSubtitle,
+              showChevron: true,
+              onTap: () =>
+                  context.push('${RouteNames.personalization}?source=settings'),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -186,61 +206,91 @@ class PreferencesSettingsPage extends ConsumerWidget {
               Text(
                 t.voiceGuideSettingsSubtitle,
                 style: AppTypography.footnote.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: AppThemeExtension.of(context).textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.speaker_2,
+              SleraListTile(
+                leadingIcon: AppIcons.volumeOn,
                 title: t.voiceGuideEnabled,
                 subtitle: t.voiceGuideEnabledSubtitle,
-                value: settings.voiceGuideEnabled,
-                onChanged: settingsNotifier.setVoiceGuideEnabled,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                trailing: Switch(
+                  value: settings.voiceGuideEnabled,
+                  onChanged: settingsNotifier.setVoiceGuideEnabled,
+                ),
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.text_quote,
+              const Divider(
+                height: 0.5,
+                indent: AppSpacing.xxl + AppSpacing.md,
+              ),
+              SleraListTile(
+                leadingIcon: AppIcons.docText,
                 title: t.voiceAutoReadNextStep,
                 subtitle: t.voiceAutoReadNextStepSubtitle,
-                value: settings.voiceAutoReadNextStep,
                 enabled: settings.voiceGuideEnabled,
-                onChanged: settingsNotifier.setVoiceAutoReadNextStep,
+                trailing: Switch(
+                  value: settings.voiceAutoReadNextStep,
+                  onChanged: settings.voiceGuideEnabled
+                      ? settingsNotifier.setVoiceAutoReadNextStep
+                      : null,
+                ),
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.checkmark_alt_circle,
+              const Divider(
+                height: 0.5,
+                indent: AppSpacing.xxl + AppSpacing.md,
+              ),
+              SleraListTile(
+                leadingIcon: AppIcons.checkCircle,
                 title: t.voiceConfirmActions,
                 subtitle: t.voiceConfirmActionsSubtitle,
-                value: settings.voiceConfirmActions,
                 enabled: settings.voiceGuideEnabled,
-                onChanged: settingsNotifier.setVoiceConfirmActions,
+                trailing: Switch(
+                  value: settings.voiceConfirmActions,
+                  onChanged: settings.voiceGuideEnabled
+                      ? settingsNotifier.setVoiceConfirmActions
+                      : null,
+                ),
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.timer,
+              const Divider(
+                height: 0.5,
+                indent: AppSpacing.xxl + AppSpacing.md,
+              ),
+              SleraListTile(
+                leadingIcon: AppIcons.timer,
                 title: t.voiceTimerAnnouncements,
                 subtitle: t.voiceTimerAnnouncementsSubtitle,
-                value: settings.voiceTimerAnnouncements,
                 enabled: settings.voiceGuideEnabled,
-                onChanged: settingsNotifier.setVoiceTimerAnnouncements,
+                trailing: Switch(
+                  value: settings.voiceTimerAnnouncements,
+                  onChanged: settings.voiceGuideEnabled
+                      ? settingsNotifier.setVoiceTimerAnnouncements
+                      : null,
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(t.voiceGuideLanguage, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.base,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: AppRadius.mdRadius,
                   border: Border.all(
-                    color: theme.colorScheme.outlineVariant.withValues(
-                      alpha: settings.voiceGuideEnabled ? 1.0 : 0.5,
-                    ),
+                    color: AppThemeExtension.of(context).borderHairline
+                        .withValues(
+                          alpha: settings.voiceGuideEnabled ? 1.0 : 0.5,
+                        ),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: (settings.voiceLanguageCode == 'app' ||
+                    value:
+                        (settings.voiceLanguageCode == 'app' ||
                             AppLocalizations.supportedLocales.any(
                               (loc) =>
                                   loc.languageCode ==
@@ -249,9 +299,12 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         ? settings.voiceLanguageCode
                         : 'app',
                     isExpanded: true,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: AppRadius.mdRadius,
                     dropdownColor: theme.colorScheme.surface,
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                    icon: const AppIcon(
+                      AppIcons.chevronDown,
+                      size: AppIconSize.inline,
+                    ),
                     onChanged: settings.voiceGuideEnabled
                         ? (value) {
                             if (value == null) return;
@@ -278,8 +331,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               style: AppTypography.subheadline.copyWith(
                                 color: settings.voiceGuideEnabled
                                     ? null
-                                    : theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.4),
+                                    : theme.colorScheme.onSurface.withValues(
+                                        alpha: 0.4,
+                                      ),
                               ),
                             ),
                           ],
@@ -303,8 +357,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                                 style: AppTypography.subheadline.copyWith(
                                   color: settings.voiceGuideEnabled
                                       ? null
-                                      : theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.4),
+                                      : theme.colorScheme.onSurface.withValues(
+                                          alpha: 0.4,
+                                        ),
                                 ),
                               ),
                             ],
@@ -380,7 +435,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              CupertinoSlider(
+              Slider(
                 value: settings.voiceSpeechRate,
                 min: 0.6,
                 max: 1.4,
@@ -389,11 +444,15 @@ class PreferencesSettingsPage extends ConsumerWidget {
                     ? settingsNotifier.setVoiceSpeechRate
                     : null,
               ),
-              const SizedBox(height: AppSpacing.md),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.question_circle,
+              const SizedBox(height: AppSpacing.sm),
+              SleraListTile(
+                leadingIcon: AppIcons.help,
                 title: t.settingsVoiceCommandsTitle,
                 subtitle: t.settingsVoiceCommandsSubtitle,
+                showChevron: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
                 onTap: () {
                   CookingVoiceCommandsHelpSheet.show(
                     context,
@@ -405,18 +464,22 @@ class PreferencesSettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(t.language, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.base,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                  borderRadius: AppRadius.mdRadius,
+                  border: Border.all(
+                    color: AppThemeExtension.of(context).borderHairline,
+                  ),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<Locale>(
@@ -424,9 +487,12 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         ? locale
                         : AppLocalizations.supportedLocales.first,
                     isExpanded: true,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: AppRadius.mdRadius,
                     dropdownColor: theme.colorScheme.surface,
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                    icon: const AppIcon(
+                      AppIcons.chevronDown,
+                      size: AppIconSize.inline,
+                    ),
                     onChanged: (value) {
                       if (value == null) return;
                       ref.read(appSettingsProvider.notifier).setLocale(value);
@@ -485,89 +551,100 @@ class PreferencesSettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(t.theme, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
-              CupertinoSlidingSegmentedControl<ThemeMode>(
-                groupValue: themeMode,
-                children: {
-                  ThemeMode.system: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Text(t.systemTheme),
+              SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: Text(t.systemTheme),
                   ),
-                  ThemeMode.light: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Text(t.lightTheme),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    label: Text(t.lightTheme),
                   ),
-                  ThemeMode.dark: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Text(t.darkTheme),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    label: Text(t.darkTheme),
                   ),
-                },
-                onValueChanged: (value) {
-                  if (value == null) return;
-                  ref.read(appSettingsProvider.notifier).setThemeMode(value);
+                ],
+                selected: {themeMode},
+                onSelectionChanged: (selected) {
+                  if (selected.isEmpty) return;
+                  ref
+                      .read(appSettingsProvider.notifier)
+                      .setThemeMode(selected.first);
                 },
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                t.soundAndHaptics,
-                style: theme.textTheme.titleSmall,
-              ),
+              Text(t.soundAndHaptics, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.soundHapticsSubtitle,
                 style: AppTypography.footnote.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: AppThemeExtension.of(context).textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.speaker_2,
+              SleraListTile(
+                leadingIcon: AppIcons.volumeOn,
                 title: t.soundEffectsTitle,
                 subtitle: t.soundEffectsSubtitle,
-                value: settings.soundEffectsEnabled,
-                onChanged: (val) {
-                  settingsNotifier.setSoundEffectsEnabled(val);
-                  if (val) {
-                    ref.read(soundServiceProvider).play(
-                          SleraSound.actionPop,
-                          haptic: SleraHaptic.selection,
-                        );
-                  }
-                },
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                trailing: Switch(
+                  value: settings.soundEffectsEnabled,
+                  onChanged: (val) {
+                    settingsNotifier.setSoundEffectsEnabled(val);
+                    if (val) {
+                      ref
+                          .read(soundServiceProvider)
+                          .play(
+                            SleraSound.actionPop,
+                            haptic: SleraHaptic.selection,
+                          );
+                    }
+                  },
+                ),
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.waveform,
+              const Divider(
+                height: 0.5,
+                indent: AppSpacing.xxl + AppSpacing.md,
+              ),
+              SleraListTile(
+                leadingIcon: AppIcons.waveform,
                 title: t.hapticFeedbackTitle,
                 subtitle: t.hapticFeedbackSubtitle,
-                value: settings.hapticsEnabled,
-                onChanged: (val) {
-                  settingsNotifier.setHapticsEnabled(val);
-                  if (val) {
-                    ref.read(soundServiceProvider).play(
-                          SleraSound.actionPop,
-                          haptic: SleraHaptic.medium,
-                        );
-                  }
-                },
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                trailing: Switch(
+                  value: settings.hapticsEnabled,
+                  onChanged: (val) {
+                    settingsNotifier.setHapticsEnabled(val);
+                    if (val) {
+                      ref
+                          .read(soundServiceProvider)
+                          .play(
+                            SleraSound.actionPop,
+                            haptic: SleraHaptic.medium,
+                          );
+                    }
+                  },
+                ),
               ),
             ],
           ),
@@ -612,118 +689,112 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
-    final profileAsync = user != null ? ref.watch(userProfileProvider(user.id)) : null;
+    final profileAsync = user != null
+        ? ref.watch(userProfileProvider(user.id))
+        : null;
     final allowChatFrom = profileAsync?.value?.allowChatFrom ?? 'anyone';
 
     return SettingsDetailScaffold(
       title: t.privacySafetySettingsTitle,
       children: [
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 t.settingsWhoCanMessageTitle,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.settingsWhoCanMessageSubtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: AppTypography.footnote.copyWith(
+                  color: AppThemeExtension.of(context).textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<String>(
-                  groupValue: allowChatFrom,
-                  children: {
-                    'anyone': Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Text(t.privacyAudienceEveryone),
-                    ),
-                    'followed': Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Text(t.privacyAudienceFollowers),
-                    ),
-                  },
-                  onValueChanged: (val) async {
-                    if (val != null && user != null) {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(user.id)
-                          .set({'allowChatFrom': val}, SetOptions(merge: true));
-                      await UsersPublicSync.mergeFields(
-                        uid: user.id,
-                        username: user.username,
-                        displayName: user.displayName,
-                        allowChatFrom: val,
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              SettingsNavigationTile(
-                icon: CupertinoIcons.eye_slash,
-                title: t.blockedUsers,
-                subtitle: settingsBlockedUsersSubtitle(t, blockedUsers.length),
-                onTap: () => context.push('/profile/blocked-users'),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.flag,
-                title: t.reports,
-                subtitle: t.reportsSubtitle,
-                onTap: () => context.push('/profile/reports'),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.doc_text,
-                title: t.privacyPolicy,
-                subtitle: t.privacyPolicySubtitle,
-                onTap: () => context.push('/profile/privacy-policy'),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.person_crop_circle,
-                title: t.settingsOpenAccountControls,
-                subtitle: user?.email,
-                enabled: user != null,
-                onTap: () => context.push(RouteNames.accountSettings),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.person_2,
-                title: t.settingsOpenPublicProfile,
-                subtitle: user?.username.isNotEmpty == true
-                    ? '@${user!.username}'
-                    : null,
-                enabled: user != null,
-                onTap: () {
-                  if (user == null) return;
-                  context.push(RouteNames.userProfilePath(user.id));
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: 'anyone',
+                    label: Text(t.privacyAudienceEveryone),
+                  ),
+                  ButtonSegment(
+                    value: 'followed',
+                    label: Text(t.privacyAudienceFollowers),
+                  ),
+                ],
+                selected: {allowChatFrom},
+                onSelectionChanged: (selected) async {
+                  if (selected.isEmpty || user == null) return;
+                  final val = selected.first;
+                  await FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(user.id)
+                      .set({'allowChatFrom': val}, SetOptions(merge: true));
+                  await UsersPublicSync.mergeFields(
+                    uid: user.id,
+                    username: user.username,
+                    displayName: user.displayName,
+                    allowChatFrom: val,
+                  );
                 },
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.eyeSlash,
+              title: t.blockedUsers,
+              subtitle: settingsBlockedUsersSubtitle(t, blockedUsers.length),
+              showChevron: true,
+              onTap: () => context.push('/profile/blocked-users'),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.flag,
+              title: t.reports,
+              subtitle: t.reportsSubtitle,
+              showChevron: true,
+              onTap: () => context.push('/profile/reports'),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.docText,
+              title: t.privacyPolicy,
+              subtitle: t.privacyPolicySubtitle,
+              showChevron: true,
+              onTap: () => context.push('/profile/privacy-policy'),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.profile,
+              title: t.settingsOpenAccountControls,
+              subtitle: user?.email,
+              enabled: user != null,
+              showChevron: true,
+              onTap: () => context.push(RouteNames.accountSettings),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.people,
+              title: t.settingsOpenPublicProfile,
+              subtitle: user?.username.isNotEmpty == true
+                  ? '@${user!.username}'
+                  : null,
+              enabled: user != null,
+              showChevron: true,
+              onTap: () {
+                if (user == null) return;
+                context.push(RouteNames.userProfilePath(user.id));
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -735,7 +806,9 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 user == null ? t.notAuthenticated : t.privacyRulesSummary,
-                style: AppTypography.footnote,
+                style: AppTypography.footnote.copyWith(
+                  color: AppThemeExtension.of(context).textSecondary,
+                ),
               ),
             ],
           ),
@@ -751,7 +824,6 @@ class NotificationSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final activityUnread = ref.watch(unreadNotificationsCountProvider);
     final chatUnread = ref.watch(unreadChatsCountProvider);
     final controller = ref.read(notificationControllerProvider);
@@ -761,102 +833,101 @@ class NotificationSettingsPage extends ConsumerWidget {
     return SettingsDetailScaffold(
       title: t.notifications,
       children: [
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: SettingsNavigationTile(
-            icon: CupertinoIcons.bell,
-            title: t.notifications,
-            subtitle: t.notificationSettingsSubtitle,
-            onTap: () => context.push(RouteNames.notifications),
-          ),
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.bell,
+              title: t.notifications,
+              subtitle: t.notificationSettingsSubtitle,
+              showChevron: true,
+              onTap: () => context.push(RouteNames.notifications),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              _SettingsMetricPill(
-                icon: CupertinoIcons.bell,
+              SleraBadge(
+                icon: AppIcons.bell,
                 label: t.notificationActivityUnread(activityUnread),
               ),
-              _SettingsMetricPill(
-                icon: CupertinoIcons.chat_bubble_2,
+              SleraBadge(
+                icon: AppIcons.chat,
                 label: t.notificationChatUnread(chatUnread),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              SettingsNavigationTile(
-                icon: CupertinoIcons.checkmark_circle,
-                title: t.notificationMarkActivityRead,
-                subtitle: t.markAllNotificationsRead,
-                enabled: activityUnread > 0,
-                onTap: () => controller.markAllAsRead(),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.chat_bubble_text,
-                title: t.notificationMarkChatRead,
-                subtitle: t.markAllNotificationsRead,
-                enabled: chatUnread > 0,
-                onTap: () => controller.markAllChatAsRead(),
-              ),
-              const Divider(height: 1, indent: 56),
-              SettingsNavigationTile(
-                icon: CupertinoIcons.trash,
-                title: t.notificationClearActivity,
-                subtitle: t.clearAllNotificationsBody,
-                onTap: () => _confirmClearActivity(context, controller),
-              ),
-            ],
-          ),
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.checkCircle,
+              title: t.notificationMarkActivityRead,
+              subtitle: t.markAllNotificationsRead,
+              enabled: activityUnread > 0,
+              onTap: () => controller.markAllAsRead(),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.chat,
+              title: t.notificationMarkChatRead,
+              subtitle: t.markAllNotificationsRead,
+              enabled: chatUnread > 0,
+              onTap: () => controller.markAllChatAsRead(),
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.delete,
+              title: t.notificationClearActivity,
+              subtitle: t.clearAllNotificationsBody,
+              destructive: true,
+              onTap: () => _confirmClearActivity(context, controller),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        Text(t.notificationPreferences, style: theme.textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.xs),
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.sparkles,
-                title: t.notificationRecommendations,
-                subtitle: t.notificationRecommendationsSubtitle,
+        const SizedBox(height: AppSpacing.lg),
+        SleraGroupedSection(
+          header: t.notificationPreferences,
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.aiSparkles,
+              title: t.notificationRecommendations,
+              subtitle: t.notificationRecommendationsSubtitle,
+              trailing: Switch(
                 value: settings.notifyRecommendations,
                 onChanged: settingsNotifier.setNotifyRecommendations,
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.archivebox,
-                title: t.notificationPantry,
-                subtitle: t.notificationPantrySubtitle,
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.pantry,
+              title: t.notificationPantry,
+              subtitle: t.notificationPantrySubtitle,
+              trailing: Switch(
                 value: settings.notifyPantryExpiry,
                 onChanged: settingsNotifier.setNotifyPantryExpiry,
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.person_2,
-                title: t.notificationSocial,
-                subtitle: t.notificationSocialSubtitle,
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.people,
+              title: t.notificationSocial,
+              subtitle: t.notificationSocialSubtitle,
+              trailing: Switch(
                 value: settings.notifySocial,
                 onChanged: settingsNotifier.setNotifySocial,
               ),
-              const Divider(height: 1, indent: 56),
-              _SettingsSwitchTile(
-                icon: CupertinoIcons.timer,
-                title: t.notificationTimers,
-                subtitle: t.notificationTimersSubtitle,
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.timer,
+              title: t.notificationTimers,
+              subtitle: t.notificationTimersSubtitle,
+              trailing: Switch(
                 value: settings.notifyCookingTimers,
                 onChanged: settingsNotifier.setNotifyCookingTimers,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -892,7 +963,7 @@ class BillingPlansSettingsPage extends ConsumerWidget {
     return SettingsDetailScaffold(
       title: t.billingPlansSettingsTitle,
       children: [
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -905,23 +976,27 @@ class BillingPlansSettingsPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 snapshot?.isPooled == true ? t.aiCreditPooled : t.aiCreditSolo,
-                style: AppTypography.footnote,
+                style: AppTypography.footnote.copyWith(
+                  color: AppThemeExtension.of(context).textSecondary,
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
-          padding: EdgeInsets.zero,
-          child: SettingsNavigationTile(
-            icon: CupertinoIcons.sparkles,
-            title: t.aiCreditMeterTitle,
-            subtitle: t.aiCreditMeterSubtitle,
-            onTap: () => context.push(RouteNames.aiCreditsSettings),
-          ),
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.aiSparkles,
+              title: t.aiCreditMeterTitle,
+              subtitle: t.aiCreditMeterSubtitle,
+              showChevron: true,
+              onTap: () => context.push(RouteNames.aiCreditsSettings),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
-        SettingsSurface(
+        SleraCard.elevated(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -941,7 +1016,12 @@ class BillingPlansSettingsPage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               Center(
-                child: OutlinedButton.icon(
+                child: SleraButton.outlined(
+                  label: t.restorePurchasesAction,
+                  icon: const AppIcon(
+                    AppIcons.refresh,
+                    size: AppIconSize.inline,
+                  ),
                   onPressed: () async {
                     final billing = ref.read(inAppBillingServiceProvider);
                     if (billing.isAvailable) {
@@ -955,47 +1035,12 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                       }
                     }
                   },
-                  icon: const Icon(CupertinoIcons.refresh, size: 16),
-                  label: Text(t.restorePurchasesAction),
                 ),
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SettingsMetricPill extends StatelessWidget {
-  const _SettingsMetricPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.base,
-          vertical: AppSpacing.sm,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: theme.colorScheme.primary),
-            const SizedBox(width: AppSpacing.xs),
-            Text(label, style: AppTypography.caption1Emphasized),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1134,10 +1179,16 @@ class _SettingsBullet extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            CupertinoIcons.circle_fill,
-            size: 6,
-            color: theme.colorScheme.primary,
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(text, style: AppTypography.footnote)),
@@ -1214,9 +1265,12 @@ class SettingsDetailScaffold extends StatelessWidget {
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
-              onPressed: () => context.pop(),
+            leading: Center(
+              child: SleraIconButton.ghost(
+                appIcon: AppIcons.back,
+                tooltip: AppLocalizations.of(context)!.back,
+                onPressed: () => context.pop(),
+              ),
             ),
             title: Text(title),
             actions: actions,
@@ -1273,239 +1327,6 @@ class SettingsEmbeddedDetailPane extends StatelessWidget {
     return SettingsDetailPaneScope(
       embedded: true,
       child: ClipRect(child: child),
-    );
-  }
-}
-
-class SettingsPaneEmptyState extends StatelessWidget {
-  const SettingsPaneEmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 44, color: theme.colorScheme.primary),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: AppTypography.headline.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppTypography.footnote.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class SettingsSurface extends StatelessWidget {
-  const SettingsSurface({required this.child, this.padding, super.key});
-
-  final Widget child;
-  final EdgeInsets? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: Padding(
-          padding: padding ?? const EdgeInsets.all(AppSpacing.cardPadding),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class SettingsNavigationTile extends StatelessWidget {
-  const SettingsNavigationTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-    this.enabled = true,
-    this.selected = false,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-  final bool enabled;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ListTile(
-      enabled: enabled,
-      selected: selected,
-      leading: Icon(
-        icon,
-        color: enabled ? theme.colorScheme.primary : theme.disabledColor,
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.subheadline.copyWith(
-          color: enabled ? theme.colorScheme.onSurface : theme.disabledColor,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-      trailing: Icon(
-        CupertinoIcons.chevron_forward,
-        size: 16,
-        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-      ),
-      selectedTileColor: theme.colorScheme.primaryContainer.withValues(
-        alpha: 0.18,
-      ),
-      onTap: enabled ? onTap : null,
-    );
-  }
-}
-
-class SettingsInfoTile extends StatelessWidget {
-  const SettingsInfoTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ListTile(
-      leading: Icon(icon, color: theme.colorScheme.primary),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.subheadline.copyWith(
-          color: theme.colorScheme.onSurface,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.caption1.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsSwitchTile extends StatelessWidget {
-  const _SettingsSwitchTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-    this.enabled = true,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final bool enabled;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ListTile(
-      enabled: enabled,
-      leading: Icon(
-        icon,
-        color: enabled ? theme.colorScheme.primary : theme.disabledColor,
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.subheadline.copyWith(
-          color: enabled ? theme.colorScheme.onSurface : theme.disabledColor,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.caption1.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: value,
-        onChanged: enabled ? onChanged : null,
-      ),
-      onTap: enabled ? () => onChanged(!value) : null,
     );
   }
 }

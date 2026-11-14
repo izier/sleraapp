@@ -1,12 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -91,8 +92,7 @@ class ProfileCollectionHighlights extends ConsumerWidget {
   }
 
   Widget _buildNewHighlightBubble(BuildContext context, AppLocalizations t) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     return GestureDetector(
       onTap: () => CreateListDialog.show(context),
@@ -106,16 +106,18 @@ class ProfileCollectionHighlights extends ConsumerWidget {
               height: 62,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                color: ext.surfaceAltColor,
                 border: Border.all(
                   color: AppColors.primary.withValues(alpha: 0.5),
                   width: 1.5,
                 ),
               ),
-              child: const Icon(
-                CupertinoIcons.add,
-                color: AppColors.primary,
-                size: 24,
+              child: const Center(
+                child: AppIcon(
+                  AppIcons.add,
+                  color: AppColors.primary,
+                  size: AppIconSize.nav,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -124,9 +126,8 @@ class ProfileCollectionHighlights extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: AppTypography.caption2.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface,
+              style: AppTypography.caption2Emphasized.copyWith(
+                color: ext.textPrimary,
               ),
             ),
           ],
@@ -139,8 +140,7 @@ class ProfileCollectionHighlights extends ConsumerWidget {
     BuildContext context,
     SleraList collection,
   ) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final hasCover =
         collection.coverImageUrl != null &&
         collection.coverImageUrl!.isNotEmpty;
@@ -162,12 +162,7 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                   height: 62,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: isDark ? 0.3 : 0.6,
-                      ),
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: ext.borderHairline, width: 1.5),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(2.5),
@@ -176,14 +171,11 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                           ? CachedNetworkImage(
                               imageUrl: collection.coverImageUrl!,
                               fit: BoxFit.cover,
-                              placeholder: (_, _) => Container(
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
-                              ),
-                              errorWidget: (_, _, _) => _fallbackCover(isDark),
+                              placeholder: (_, _) =>
+                                  Container(color: ext.surfaceAltColor),
+                              errorWidget: (_, _, _) => _fallbackCover(ext),
                             )
-                          : _fallbackCover(isDark),
+                          : _fallbackCover(ext),
                     ),
                   ),
                 ),
@@ -197,8 +189,9 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                         color: AppColors.cardDark,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        CupertinoIcons.lock_fill,
+                      child: const AppIcon(
+                        AppIcons.lock,
+                        selected: true,
                         size: 10,
                         color: AppColors.textOnDark,
                       ),
@@ -213,7 +206,7 @@ class ProfileCollectionHighlights extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTypography.caption2.copyWith(
-                color: theme.colorScheme.onSurface,
+                color: ext.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -223,13 +216,13 @@ class ProfileCollectionHighlights extends ConsumerWidget {
     );
   }
 
-  Widget _fallbackCover(bool isDark) {
+  Widget _fallbackCover(AppThemeExtension ext) {
     return Container(
-      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+      color: ext.surfaceAltColor,
       alignment: Alignment.center,
-      child: const Icon(
-        CupertinoIcons.list_bullet,
-        size: 20,
+      child: const AppIcon(
+        AppIcons.list,
+        size: AppIconSize.control,
         color: AppColors.primary,
       ),
     );

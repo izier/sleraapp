@@ -1,6 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/domain/entities/app_user.dart';
 
@@ -30,7 +29,7 @@ class ProfileSettingsDestination {
   final ProfileSettingsPane pane;
   final ProfileSettingsSection section;
   final String route;
-  final IconData icon;
+  final AppIconPair icon;
   final bool requiresUser;
 
   String title(AppLocalizations t) {
@@ -71,63 +70,63 @@ const profileSettingsDestinations = <ProfileSettingsDestination>[
     pane: ProfileSettingsPane.aiCredits,
     section: ProfileSettingsSection.quick,
     route: RouteNames.aiCreditsSettings,
-    icon: CupertinoIcons.sparkles,
+    icon: AppIcons.aiSparkles,
     requiresUser: false,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.sleraPoints,
     section: ProfileSettingsSection.quick,
     route: RouteNames.sleraPointsSettings,
-    icon: CupertinoIcons.gift,
+    icon: AppIcons.gift,
     requiresUser: false,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.account,
     section: ProfileSettingsSection.accountKitchen,
     route: RouteNames.accountSettings,
-    icon: CupertinoIcons.person_crop_circle,
+    icon: AppIcons.profile,
     requiresUser: true,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.household,
     section: ProfileSettingsSection.accountKitchen,
     route: RouteNames.householdSettings,
-    icon: CupertinoIcons.house,
+    icon: AppIcons.home,
     requiresUser: true,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.preferences,
     section: ProfileSettingsSection.accountKitchen,
     route: RouteNames.preferencesSettings,
-    icon: CupertinoIcons.slider_horizontal_3,
+    icon: AppIcons.settings,
     requiresUser: true,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.notifications,
     section: ProfileSettingsSection.trustPlan,
     route: RouteNames.notificationSettings,
-    icon: CupertinoIcons.bell,
+    icon: AppIcons.bell,
     requiresUser: false,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.privacySafety,
     section: ProfileSettingsSection.trustPlan,
     route: RouteNames.privacySafetySettings,
-    icon: CupertinoIcons.lock_shield,
+    icon: AppIcons.lockShield,
     requiresUser: false,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.billingPlans,
     section: ProfileSettingsSection.trustPlan,
     route: RouteNames.billingPlansSettings,
-    icon: CupertinoIcons.creditcard,
+    icon: AppIcons.creditCard,
     requiresUser: false,
   ),
   ProfileSettingsDestination(
     pane: ProfileSettingsPane.storageManagement,
     section: ProfileSettingsSection.trustPlan,
     route: RouteNames.storageSettings,
-    icon: CupertinoIcons.folder_badge_plus,
+    icon: AppIcons.chartPie,
     requiresUser: false,
   ),
 ];

@@ -11,24 +11,24 @@ import '../../domain/entities/household_invitation.dart';
 /// Live stream of pending invitations addressed to the current logged-in user.
 final pendingHouseholdInvitationsProvider =
     StreamProvider<List<HouseholdInvitation>>((ref) {
-  final uid = verifiedAuthenticatedUid(ref);
-  if (uid == null) {
-    return Stream.value(const <HouseholdInvitation>[]);
-  }
+      final uid = verifiedAuthenticatedUid(ref);
+      if (uid == null) {
+        return Stream.value(const <HouseholdInvitation>[]);
+      }
 
-  return resilientFirestoreStream(
-    FirebaseFirestore.instance
-        .collection('household_invitations')
-        .where('invitedUserId', isEqualTo: uid)
-        .where('status', isEqualTo: 'pending')
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs.map(HouseholdInvitation.fromDoc).toList();
-    }),
-    fallback: const <HouseholdInvitation>[],
-    contextLabel: 'household_invitations:pending',
-  );
-});
+      return resilientFirestoreStream(
+        FirebaseFirestore.instance
+            .collection('household_invitations')
+            .where('invitedUserId', isEqualTo: uid)
+            .where('status', isEqualTo: 'pending')
+            .snapshots()
+            .map((snapshot) {
+              return snapshot.docs.map(HouseholdInvitation.fromDoc).toList();
+            }),
+        fallback: const <HouseholdInvitation>[],
+        contextLabel: 'household_invitations:pending',
+      );
+    });
 
 /// Live stream of pending invitations SENT by the current user for [householdId].
 ///
@@ -37,33 +37,33 @@ final pendingHouseholdInvitationsProvider =
 /// prove rule satisfaction without needing additional composite indexes.
 final outgoingHouseholdInvitationsProvider =
     StreamProvider.family<List<HouseholdInvitation>, String>((
-  ref,
-  householdId,
-) {
-  final uid = verifiedAuthenticatedUid(ref);
-  if (uid == null || householdId.isEmpty) {
-    return Stream.value(const <HouseholdInvitation>[]);
-  }
+      ref,
+      householdId,
+    ) {
+      final uid = verifiedAuthenticatedUid(ref);
+      if (uid == null || householdId.isEmpty) {
+        return Stream.value(const <HouseholdInvitation>[]);
+      }
 
-  return resilientFirestoreStream(
-    FirebaseFirestore.instance
-        .collection('household_invitations')
-        .where('inviterId', isEqualTo: uid)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map(HouseholdInvitation.fromDoc)
-          .where(
-            (invite) =>
-                invite.householdId == householdId &&
-                invite.status == HouseholdInviteStatus.pending,
-          )
-          .toList();
-    }),
-    fallback: const <HouseholdInvitation>[],
-    contextLabel: 'household_invitations:outgoing',
-  );
-});
+      return resilientFirestoreStream(
+        FirebaseFirestore.instance
+            .collection('household_invitations')
+            .where('inviterId', isEqualTo: uid)
+            .snapshots()
+            .map((snapshot) {
+              return snapshot.docs
+                  .map(HouseholdInvitation.fromDoc)
+                  .where(
+                    (invite) =>
+                        invite.householdId == householdId &&
+                        invite.status == HouseholdInviteStatus.pending,
+                  )
+                  .toList();
+            }),
+        fallback: const <HouseholdInvitation>[],
+        contextLabel: 'household_invitations:outgoing',
+      );
+    });
 
 /// Service for accepting, declining, and cancelling invitations.
 class HouseholdInvitationService {
@@ -133,7 +133,8 @@ class HouseholdInvitationService {
   }
 }
 
-final householdInvitationServiceProvider =
-    Provider<HouseholdInvitationService>((ref) {
-  return const HouseholdInvitationService();
-});
+final householdInvitationServiceProvider = Provider<HouseholdInvitationService>(
+  (ref) {
+    return const HouseholdInvitationService();
+  },
+);

@@ -1,11 +1,16 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/search_history_entry.dart';
 import '../providers/search_history_provider.dart';
@@ -154,36 +159,13 @@ class SearchSuggestionsView extends ConsumerWidget {
           children: [
             // --- Recent Searches Section ---
             if (hasHistory) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    t.recentSearches,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      color: isDark
-                          ? AppColors.textTertiaryDark
-                          : AppColors.textTertiary,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                    onPressed: () {
-                      ref.read(searchHistoryProvider(scope).notifier).clearHistory();
-                    },
-                    child: Text(
-                      t.clearHistory,
-                      style: AppTypography.caption2Emphasized.copyWith(
-                        color: isDark
-                            ? AppColors.primaryLight
-                            : AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
+              SleraSectionHeader(
+                title: t.recentSearches,
+                actionLabel: t.clearHistory,
+                dense: true,
+                onAction: () {
+                  ref.read(searchHistoryProvider(scope).notifier).clearHistory();
+                },
               ),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
@@ -268,38 +250,32 @@ class _HistoryChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                CupertinoIcons.clock,
+              AppIcon(
+                AppIcons.history,
                 size: 13,
-                color: isDark
-                    ? AppColors.textTertiaryDark
-                    : AppColors.textTertiary,
+                color: AppThemeExtension.of(context).textTertiary,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.footnote.copyWith(
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimary,
+                    color: AppThemeExtension.of(context).textPrimary,
                   ),
                 ),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpacing.xxs),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onDelete,
                 child: Padding(
-                  padding: const EdgeInsets.all(4.0),
-                  child: Icon(
-                    CupertinoIcons.clear,
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  child: AppIcon(
+                    AppIcons.close,
                     size: 12,
-                    color: isDark
-                        ? AppColors.textTertiaryDark
-                        : AppColors.textTertiary,
+                    color: AppThemeExtension.of(context).textTertiary,
                   ),
                 ),
               ),
@@ -322,39 +298,39 @@ class _RecommendationChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     return Material(
-      color: isDark
-          ? AppColors.primaryDark.withValues(alpha: 0.2)
-          : AppColors.primarySurface,
-      borderRadius: BorderRadius.circular(20),
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+      borderRadius: AppRadius.pillRadius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.pillRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: 6,
+            vertical: AppSpacing.xs6,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                suggestion.icon ?? CupertinoIcons.sparkles,
-                size: 12,
-                color: isDark
-                    ? AppColors.primaryLight
-                    : AppColors.primary,
-              ),
-              const SizedBox(width: 4),
+              if (suggestion.icon != null)
+                Icon(
+                  suggestion.icon!,
+                  size: 12,
+                  color: theme.colorScheme.primary,
+                )
+              else
+                AppIcon(
+                  AppIcons.aiSparkles,
+                  size: 12,
+                  color: theme.colorScheme.primary,
+                ),
+              const SizedBox(width: AppSpacing.xxs * 2),
               Text(
                 suggestion.query,
-                style: AppTypography.footnote.copyWith(
-                  color: isDark
-                      ? AppColors.primaryLight
-                      : AppColors.primary,
-                  fontWeight: FontWeight.w500,
+                style: AppTypography.footnoteEmphasized.copyWith(
+                  color: theme.colorScheme.primary,
                 ),
               ),
             ],
@@ -391,65 +367,45 @@ class _AutocompleteTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              item.icon ??
-                  (item.isHistory
-                      ? CupertinoIcons.clock
-                      : CupertinoIcons.search),
-              size: 16,
-              color: item.isHistory
-                  ? (isDark
-                      ? AppColors.textTertiaryDark
-                      : AppColors.textTertiary)
-                  : (isDark
-                      ? AppColors.primaryLight
-                      : AppColors.primary),
-            ),
+            item.icon != null
+                ? Icon(
+                    item.icon,
+                    size: AppIconSize.inline,
+                    color: item.isHistory
+                        ? AppThemeExtension.of(context).textTertiary
+                        : AppThemeExtension.of(context).primaryText,
+                  )
+                : AppIcon(
+                    item.isHistory ? AppIcons.history : AppIcons.search,
+                    size: AppIconSize.inline,
+                    color: item.isHistory
+                        ? AppThemeExtension.of(context).textTertiary
+                        : AppThemeExtension.of(context).primaryText,
+                  ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: _buildHighlightedText(context, item.query, query, isDark),
             ),
             if (item.category != null) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.surfaceAltDark
-                      : AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  item.category!,
-                  style: AppTypography.caption2Emphasized.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary,
-                  ),
-                ),
+              SleraBadge(
+                label: item.category!,
+                tone: SleraBadgeTone.neutral,
+                compact: true,
               ),
               const SizedBox(width: AppSpacing.xs),
             ],
             if (onRemove != null)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: Icon(
-                  CupertinoIcons.clear,
-                  size: 14,
-                  color: isDark
-                      ? AppColors.textTertiaryDark
-                      : AppColors.textTertiary,
-                ),
+              SleraIconButton.ghost(
+                appIcon: AppIcons.close,
+                size: SleraIconButtonSize.small,
+                color: AppThemeExtension.of(context).textTertiary,
                 onPressed: onRemove,
               )
             else
-              Icon(
-                CupertinoIcons.arrow_up_left,
+              AppIcon(
+                AppIcons.search,
                 size: 14,
-                color: isDark
-                    ? AppColors.textTertiaryDark
-                    : AppColors.textTertiary,
+                color: AppThemeExtension.of(context).textTertiary,
               ),
           ],
         ),
@@ -471,7 +427,7 @@ class _AutocompleteTile extends StatelessWidget {
       return Text(
         text,
         style: AppTypography.body.copyWith(
-          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+          color: AppThemeExtension.of(context).textPrimary,
         ),
       );
     }
@@ -479,19 +435,17 @@ class _AutocompleteTile extends StatelessWidget {
     final before = text.substring(0, matchIndex);
     final matched = text.substring(matchIndex, matchIndex + matchQuery.length);
     final after = text.substring(matchIndex + matchQuery.length);
+    final ext = AppThemeExtension.of(context);
 
     return Text.rich(
       TextSpan(
-        style: AppTypography.body.copyWith(
-          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-        ),
+        style: AppTypography.body.copyWith(color: ext.textPrimary),
         children: [
           TextSpan(text: before),
           TextSpan(
             text: matched,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.primaryLight : AppColors.primary,
+            style: AppTypography.bodyEmphasized.copyWith(
+              color: ext.primaryText,
             ),
           ),
           TextSpan(text: after),

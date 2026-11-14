@@ -1,27 +1,30 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../shared/widgets/feedback/slera_toast.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/firebase/storage_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/domain/services/username_policy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
@@ -117,34 +120,41 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             surfaceTintColor: Theme.of(context).colorScheme.surface,
             scrolledUnderElevation: 3.0,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
-              onPressed: () => context.pop(),
+            leading: Center(
+              child: SleraIconButton.ghost(
+                appIcon: AppIcons.back,
+                tooltip: t.back,
+                onPressed: () => context.pop(),
+              ),
             ),
             title: Text(t.editProfile),
             actions: [
               if (!user.emailVerified)
-                TextButton(
+                SleraButton.ghost(
+                  label: t.verifyEmail,
+                  size: SleraButtonSize.small,
                   onPressed: () {
                     ref
                         .read(signInStateProvider.notifier)
                         .sendEmailVerification();
                     SleraToast.info(context, t.verificationEmailSent);
                   },
-                  child: Text(t.verifyEmail),
                 ),
-              TextButton(
-                onPressed: _saving
-                    ? null
-                    : () => _save(
-                        context,
-                        user.id,
-                        user.username,
-                        user.avatarUrl,
-                      ),
-                child: _saving
-                    ? const AppleLoadingIndicator(size: 16)
-                    : Text(t.save),
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: SleraButton.ghost(
+                  label: t.save,
+                  size: SleraButtonSize.small,
+                  isLoading: _saving,
+                  onPressed: _saving
+                      ? null
+                      : () => _save(
+                          context,
+                          user.id,
+                          user.username,
+                          user.avatarUrl,
+                        ),
+                ),
               ),
             ],
           ),
@@ -184,9 +194,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                 color: Theme.of(context).colorScheme.primary,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                CupertinoIcons.camera_fill,
-                                size: 16,
+                              child: const AppIcon(
+                                AppIcons.camera,
+                                selected: true,
+                                size: AppIconSize.inline,
                                 color: AppColors.textOnPrimary,
                               ),
                             ),
@@ -225,13 +236,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   AppTextField(
                     controller: _locationController,
                     labelText: t.location,
-                    prefixIcon: CupertinoIcons.location,
+                    prefixWidget: AppIcon(
+                      AppIcons.location,
+                      size: AppIconSize.control,
+                      color: AppThemeExtension.of(context).textTertiary,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.base),
                   AppTextField(
                     controller: _websiteController,
                     labelText: t.website,
-                    prefixIcon: CupertinoIcons.link,
+                    prefixWidget: AppIcon(
+                      AppIcons.link,
+                      size: AppIconSize.control,
+                      color: AppThemeExtension.of(context).textTertiary,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
@@ -256,9 +275,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     labelText: 'YouTube',
                   ),
                   const SizedBox(height: AppSpacing.huge),
-                  OutlinedButton(
+                  SleraButton.outlined(
+                    label: t.changePassword,
                     onPressed: () => context.push(RouteNames.forgotPassword),
-                    child: Text(t.changePassword),
                   ),
                 ],
               ),

@@ -1,16 +1,17 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/auto_replenish_rule.dart';
 import '../../domain/services/pantry_ingredient.dart';
@@ -276,23 +277,26 @@ class _AutoReplenishStaplesSheetState
                   final labelName = isIndonesian ? p.nameId : p.nameEn;
 
                   return ActionChip(
-                    avatar: Text(p.emoji, style: const TextStyle(fontSize: 13)),
+                    avatar: Text(p.emoji, style: AppTypography.footnote),
                     label: Text(
                       isAlreadyAdded ? '$labelName ✓' : labelName,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isAlreadyAdded ? FontWeight.bold : FontWeight.normal,
-                        color: isAlreadyAdded ? AppColors.success : theme.colorScheme.onSurface,
+                      style: AppTypography.footnote.copyWith(
+                        fontWeight: isAlreadyAdded ? FontWeight.w700 : FontWeight.w500,
+                        color: isAlreadyAdded
+                            ? AppThemeExtension.of(context).successText
+                            : theme.colorScheme.onSurface,
                       ),
                     ),
                     backgroundColor: isAlreadyAdded
-                        ? AppColors.success.withValues(alpha: 0.12)
+                        ? AppThemeExtension.of(context).successBg
                         : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                     side: BorderSide(
-                      color: isAlreadyAdded ? AppColors.success : theme.colorScheme.outlineVariant,
+                      color: isAlreadyAdded
+                          ? AppThemeExtension.of(context).successText
+                          : theme.colorScheme.outlineVariant,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.pillRadius.topLeft.x),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillRadius,
                     ),
                     onPressed: isAlreadyAdded
                         ? null
@@ -317,17 +321,18 @@ class _AutoReplenishStaplesSheetState
                   '${isIndonesian ? "Aturan Aktif" : "Active Staple Rules"} (${rules.length})',
                   style: AppTypography.subheadlineEmphasized,
                 ),
-                TextButton.icon(
+                SleraButton.ghost(
+                  size: SleraButtonSize.small,
                   onPressed: () {
                     setState(() => _isCreatingCustom = !_isCreatingCustom);
                   },
-                  icon: Icon(
-                    _isCreatingCustom ? CupertinoIcons.minus_circle : CupertinoIcons.plus_circle,
-                    size: 16,
+                  icon: AppIcon(
+                    _isCreatingCustom ? AppIcons.removeCircle : AppIcons.addCircle,
+                    size: AppIconSize.inline,
                   ),
-                  label: Text(_isCreatingCustom
+                  label: _isCreatingCustom
                       ? (isIndonesian ? 'Batal' : 'Cancel')
-                      : (isIndonesian ? 'Tambah Baru' : 'Add Custom')),
+                      : (isIndonesian ? 'Tambah Baru' : 'Add Custom'),
                 ),
               ],
             ),
@@ -371,8 +376,9 @@ class _AutoReplenishStaplesSheetState
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  IconButton(
-                                    icon: const Icon(CupertinoIcons.minus_circle, size: 20),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.removeCircle,
                                     onPressed: _minThreshold > 1
                                         ? () => setState(() => _minThreshold -= 1)
                                         : null,
@@ -381,10 +387,11 @@ class _AutoReplenishStaplesSheetState
                                     _minThreshold == _minThreshold.toInt()
                                         ? '${_minThreshold.toInt()}'
                                         : '$_minThreshold',
-                                    style: AppTypography.subheadline.copyWith(fontWeight: FontWeight.bold),
+                                    style: AppTypography.subheadlineEmphasized,
                                   ),
-                                  IconButton(
-                                    icon: const Icon(CupertinoIcons.plus_circle, size: 20),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.addCircle,
                                     onPressed: () => setState(() => _minThreshold += 1),
                                   ),
                                 ],
@@ -403,11 +410,12 @@ class _AutoReplenishStaplesSheetState
                                         : 'Restock Amount (+)'),
                                 style: AppTypography.caption1,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpacing.xxs * 2),
                               Row(
                                 children: [
-                                  IconButton(
-                                    icon: const Icon(CupertinoIcons.minus_circle, size: 20),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.removeCircle,
                                     onPressed: _restockAmount > 1
                                         ? () => setState(() => _restockAmount -= 1)
                                         : null,
@@ -416,10 +424,11 @@ class _AutoReplenishStaplesSheetState
                                     _restockAmount == _restockAmount.toInt()
                                         ? '${_restockAmount.toInt()}'
                                         : '$_restockAmount',
-                                    style: AppTypography.subheadline.copyWith(fontWeight: FontWeight.bold),
+                                    style: AppTypography.subheadlineEmphasized,
                                   ),
-                                  IconButton(
-                                    icon: const Icon(CupertinoIcons.plus_circle, size: 20),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.addCircle,
                                     onPressed: () => setState(() => _restockAmount += 1),
                                   ),
                                 ],
@@ -440,37 +449,26 @@ class _AutoReplenishStaplesSheetState
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     // Trigger Mode Segmented
-                    CupertinoSlidingSegmentedControl<AutoReplenishTriggerType>(
-                      groupValue: _triggerType,
-                      children: {
-                        AutoReplenishTriggerType.threshold: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          child: Text(
-                            t?.triggerWhenLow ??
-                                (isIndonesian ? 'Saat Menipis' : 'When Low'),
-                            style: AppTypography.caption2,
-                          ),
+                    SleraTabBar<AutoReplenishTriggerType>(
+                      selectedValue: _triggerType,
+                      onChanged: (val) => setState(() => _triggerType = val),
+                      items: [
+                        SleraTabItem(
+                          value: AutoReplenishTriggerType.threshold,
+                          label: t?.triggerWhenLow ??
+                              (isIndonesian ? 'Saat Menipis' : 'When Low'),
                         ),
-                        AutoReplenishTriggerType.weeklySchedule: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          child: Text(
-                            t?.triggerWeekly ??
-                                (isIndonesian ? 'Jadwal Mingguan' : 'Weekly'),
-                            style: AppTypography.caption2,
-                          ),
+                        SleraTabItem(
+                          value: AutoReplenishTriggerType.weeklySchedule,
+                          label: t?.triggerWeekly ??
+                              (isIndonesian ? 'Jadwal Mingguan' : 'Weekly'),
                         ),
-                        AutoReplenishTriggerType.both: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          child: Text(
-                            t?.triggerBoth ??
-                                (isIndonesian ? 'Keduanya' : 'Both'),
-                            style: AppTypography.caption2,
-                          ),
+                        SleraTabItem(
+                          value: AutoReplenishTriggerType.both,
+                          label: t?.triggerBoth ??
+                              (isIndonesian ? 'Keduanya' : 'Both'),
                         ),
-                      },
-                      onValueChanged: (val) {
-                        if (val != null) setState(() => _triggerType = val);
-                      },
+                      ],
                     ),
                     if (_triggerType != AutoReplenishTriggerType.threshold) ...[
                       const SizedBox(height: AppSpacing.xs),
@@ -497,9 +495,10 @@ class _AutoReplenishStaplesSheetState
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
-                    FilledButton(
+                    SleraButton.filled(
+                      width: double.infinity,
                       onPressed: _saveCustomRule,
-                      child: Text(isIndonesian ? 'Simpan Aturan' : 'Save Rule'),
+                      label: isIndonesian ? 'Simpan Aturan' : 'Save Rule',
                     ),
                   ],
                 ),
@@ -543,20 +542,15 @@ class _AutoReplenishStaplesSheetState
                         isIndonesian ? 'Saat ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} atau tiap ${_weekdayName(rule.scheduledWeekday, true)}' : 'When ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} or every ${_weekdayName(rule.scheduledWeekday, false)}',
                     };
 
-                    return Container(
+                    return SleraCard.outlined(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.sm,
                       ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(
-                          color: rule.isEnabled
-                              ? theme.colorScheme.outlineVariant
-                              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        ),
-                      ),
+                      borderRadius: AppRadius.md,
+                      borderColor: rule.isEnabled
+                          ? theme.colorScheme.outlineVariant
+                          : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
                       child: Row(
                         children: [
                           Expanded(
@@ -571,28 +565,15 @@ class _AutoReplenishStaplesSheetState
                                         color: rule.isEnabled ? null : theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 1,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        '+${rule.restockQuantity == rule.restockQuantity.toInt() ? rule.restockQuantity.toInt() : rule.restockQuantity} ${rule.quantityUnit}',
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
+                                    const SizedBox(width: AppSpacing.xs6),
+                                    SleraBadge(
+                                      label: '+${rule.restockQuantity == rule.restockQuantity.toInt() ? rule.restockQuantity.toInt() : rule.restockQuantity} ${rule.quantityUnit}',
+                                      tone: SleraBadgeTone.primary,
+                                      compact: true,
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: AppSpacing.xxs),
                                 Text(
                                   triggerDescription,
                                   style: AppTypography.caption1.copyWith(
@@ -611,8 +592,9 @@ class _AutoReplenishStaplesSheetState
                                   .toggleRule(rule, val);
                             },
                           ),
-                          IconButton(
-                            icon: const Icon(CupertinoIcons.trash, size: 16),
+                          SleraIconButton.ghost(
+                            size: SleraIconButtonSize.small,
+                            appIcon: AppIcons.delete,
                             color: theme.colorScheme.error,
                             onPressed: () {
                               ref

@@ -37,10 +37,7 @@ class VenueLocation {
 }
 
 class SpatialVenueMatch {
-  const SpatialVenueMatch({
-    required this.venue,
-    required this.distanceKm,
-  });
+  const SpatialVenueMatch({required this.venue, required this.distanceKm});
 
   final VenueLocation venue;
   final double distanceKm;
@@ -60,7 +57,8 @@ class SpatialVenueResolver {
   }) {
     final dLat = _degToRad(lat2 - lat1);
     final dLon = _degToRad(lon2 - lon1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
         math.cos(_degToRad(lat1)) *
             math.cos(_degToRad(lat2)) *
             math.sin(dLon / 2) *

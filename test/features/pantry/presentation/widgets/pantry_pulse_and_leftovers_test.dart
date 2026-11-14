@@ -9,6 +9,7 @@ import 'package:slera/features/pantry/domain/services/pantry_projection_service.
 import 'package:slera/features/pantry/presentation/widgets/subwidgets/pantry_leftovers_shelf.dart';
 import 'package:slera/features/pantry/presentation/widgets/subwidgets/pantry_pulse_card.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
 
 Widget _buildTestableWidget(Widget child) {
   return MaterialApp(
@@ -196,7 +197,7 @@ void main() {
       expect(find.textContaining('2 servings'), findsOneWidget);
 
       // Tap Eat 1 Serving button
-      final eatButton = find.byType(ElevatedButton);
+      final eatButton = find.byType(SleraButton);
       expect(eatButton, findsOneWidget);
       await tester.tap(eatButton);
       await tester.pump();

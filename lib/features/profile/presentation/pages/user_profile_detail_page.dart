@@ -1,16 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -18,14 +22,12 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 
@@ -72,7 +74,7 @@ class UserProfileDetailPage extends ConsumerWidget {
                 ),
                 SliverFillRemaining(
                   child: AppEmptyState(
-                    icon: CupertinoIcons.person_crop_circle_badge_exclam,
+                    iconPair: AppIcons.profile,
                     title: t.errorSomethingWentWrong,
                   ),
                 ),
@@ -143,9 +145,9 @@ class _ProfileDetailContent extends ConsumerWidget {
               leading: const SleraBackButton(),
               actions: [
                 if (isMe)
-                  IconButton(
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.bookmark,
                     tooltip: t.saved,
-                    icon: const Icon(CupertinoIcons.bookmark),
                     onPressed: () => context.push(RouteNames.saved),
                   ),
                 if (!isMe) _ProfileMenuButton(userId: profile.id),
@@ -188,17 +190,17 @@ class _ProfileDetailContent extends ConsumerWidget {
                   SleraTabItem(
                     value: 0,
                     label: t.recipes,
-                    icon: CupertinoIcons.book,
+                    iconPair: AppIcons.recipes,
                   ),
                   SleraTabItem(
                     value: 1,
                     label: t.bites,
-                    icon: CupertinoIcons.play_rectangle,
+                    iconPair: AppIcons.video,
                   ),
                   SleraTabItem(
                     value: 2,
                     label: t.reposts,
-                    icon: CupertinoIcons.arrow_2_squarepath,
+                    iconPair: AppIcons.repost,
                   ),
                 ],
               ),
@@ -304,10 +306,7 @@ class _PublicProfileHeader extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 4),
-            UserTierBadge(
-              tier: profile.subscriptionTier,
-              size: 18,
-            ),
+            UserTierBadge(tier: profile.subscriptionTier, size: 18),
           ],
         ),
         if (profile.username.isNotEmpty) ...[
@@ -329,37 +328,38 @@ class _PublicProfileHeader extends ConsumerWidget {
             children: [
               Expanded(
                 child: isFollowingAsync.when(
-                  data: (isFollowing) => FilledButton(
-                    style: isFollowing
-                        ? FilledButton.styleFrom(
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            foregroundColor: theme.colorScheme.onSurfaceVariant,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.buttonRadius,
-                            ),
-                          )
-                        : FilledButton.styleFrom(
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.buttonRadius,
-                            ),
-                          ),
-                    onPressed: () => ref
-                        .read(socialServiceProvider)
-                        .toggleFollow(
-                          followerId: currentUser.id,
-                          followingId: profile.id,
-                          currentlyFollowing: isFollowing,
+                  data: (isFollowing) => isFollowing
+                      ? SleraButton.tonal(
+                          label: t.following,
+                          size: SleraButtonSize.small,
+                          onPressed: () => ref
+                              .read(socialServiceProvider)
+                              .toggleFollow(
+                                followerId: currentUser.id,
+                                followingId: profile.id,
+                                currentlyFollowing: isFollowing,
+                              ),
+                        )
+                      : SleraButton.filled(
+                          label: t.follow,
+                          size: SleraButtonSize.small,
+                          onPressed: () => ref
+                              .read(socialServiceProvider)
+                              .toggleFollow(
+                                followerId: currentUser.id,
+                                followingId: profile.id,
+                                currentlyFollowing: isFollowing,
+                              ),
                         ),
-                    child: Text(isFollowing ? t.following : t.follow),
-                  ),
                   loading: () => const Center(child: AppleLoadingIndicator()),
                   error: (_, _) => const SizedBox.shrink(),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               SleraIconButton.tonal(
-                icon: CupertinoIcons.chat_bubble_fill,
+                appIcon: AppIcons.chat,
+                selected: true,
+                size: SleraIconButtonSize.small,
                 tooltip: t.chat,
                 onPressed: () async {
                   final currentUser = ref.read(authStateProvider).value;
@@ -379,7 +379,12 @@ class _PublicProfileHeader extends ConsumerWidget {
                   if (profile.allowChatFrom == 'followed') {
                     final followDoc = await FirebaseFirestore.instance
                         .collection('follows')
-                        .doc(followDocId(followerId: profile.id, followingId: currentUser.id))
+                        .doc(
+                          followDocId(
+                            followerId: profile.id,
+                            followingId: currentUser.id,
+                          ),
+                        )
                         .get();
                     if (!followDoc.exists) {
                       if (context.mounted) {
@@ -414,11 +419,13 @@ class _PublicProfileHeader extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               SleraIconButton.tonal(
-                icon: CupertinoIcons.share,
+                appIcon: AppIcons.share,
+                size: SleraIconButtonSize.small,
                 tooltip: t.shareProfile,
                 onPressed: () {
-                  final handle =
-                      profile.username.isNotEmpty ? profile.username : profile.id;
+                  final handle = profile.username.isNotEmpty
+                      ? profile.username
+                      : profile.id;
                   Clipboard.setData(
                     ClipboardData(text: 'https://slera.app/@$handle'),
                   );
@@ -452,20 +459,14 @@ class _PublicProfileDetails extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             children: [
               if (profile.location != null && profile.location!.isNotEmpty)
-                _InfoItem(
-                  icon: CupertinoIcons.location,
-                  text: profile.location!,
-                ),
+                _InfoItem(icon: AppIcons.location, text: profile.location!),
               if (profile.website != null && profile.website!.isNotEmpty)
                 InkWell(
                   onTap: () => launchUrl(
                     Uri.parse(profile.website!),
                     mode: LaunchMode.externalApplication,
                   ),
-                  child: _InfoItem(
-                    icon: CupertinoIcons.link,
-                    text: profile.website!,
-                  ),
+                  child: _InfoItem(icon: AppIcons.link, text: profile.website!),
                 ),
             ],
           ),
@@ -486,29 +487,27 @@ class _PublicProfileDetails extends StatelessWidget {
 
 class _InfoItem extends StatelessWidget {
   const _InfoItem({required this.icon, required this.text});
-  final IconData icon;
+  final AppIconPair icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final maxTextWidth = (MediaQuery.sizeOf(context).width - 96)
         .clamp(96.0, 360.0)
         .toDouble();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: 4),
+        AppIcon(icon, size: AppIconSize.inline, color: ext.textSecondary),
+        const SizedBox(width: AppSpacing.xs),
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxTextWidth),
           child: Text(
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
           ),
         ),
       ],
@@ -537,7 +536,10 @@ class _PublicSocialChip extends StatelessWidget {
       },
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -546,18 +548,15 @@ class _PublicSocialChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(_getIcon(), size: 12, color: color),
-            const SizedBox(width: 4),
+            AppIcon(_getIcon(), size: 12, color: color),
+            const SizedBox(width: AppSpacing.xs),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxHandleWidth),
               child: Text(
                 handle.startsWith('@') ? handle : '@$handle',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption2.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: AppTypography.caption2Emphasized.copyWith(color: color),
               ),
             ),
           ],
@@ -585,21 +584,20 @@ class _PublicSocialChip extends StatelessWidget {
     }
   }
 
-  IconData _getIcon() {
+  AppIconPair _getIcon() {
     switch (type.toLowerCase()) {
       case 'instagram':
-        return CupertinoIcons.camera;
+        return AppIcons.camera;
       case 'tiktok':
-        return CupertinoIcons.music_note_2;
+        return AppIcons.video;
       case 'youtube':
-        return CupertinoIcons.play_circle;
+        return AppIcons.play;
       case 'x':
       case 'twitter':
-        return CupertinoIcons.at;
       case 'threads':
-        return CupertinoIcons.at_circle;
+        return AppIcons.at;
       default:
-        return CupertinoIcons.globe;
+        return AppIcons.globe;
     }
   }
 
@@ -651,7 +649,6 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-
 class _ProfileMenuButton extends ConsumerWidget {
   const _ProfileMenuButton({required this.userId});
   final String userId;
@@ -665,8 +662,8 @@ class _ProfileMenuButton extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
         color: theme.colorScheme.onSurfaceVariant,
       ),
       onSelected: (value) async {

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -10,6 +9,8 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -842,9 +843,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
       child: Scaffold(
         appBar: AppBar(
           backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
-          leading: IconButton(
-            icon: const Icon(CupertinoIcons.back),
-            color: isAlarmActive ? AppColors.textOnPrimary : null,
+          leading: SleraIconButton.ghost(
+            appIcon: AppIcons.back,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
             onPressed: () => context.pop(),
           ),
           title: Column(
@@ -876,33 +877,29 @@ class _CookingPageState extends ConsumerState<CookingPage>
             ],
           ),
           actions: [
-            IconButton(
-              icon: Icon(
-                session.largeTypeMode
-                    ? CupertinoIcons.textformat_size
-                    : CupertinoIcons.textformat,
-              ),
-              color: isAlarmActive ? AppColors.textOnPrimary : null,
+            SleraIconButton.ghost(
+              icon: session.largeTypeMode
+                  ? Icons.text_fields_rounded
+                  : Icons.format_size_rounded,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cookingLargeTypeMode,
               onPressed: () => ref
                   .read(cookingProvider.notifier)
                   .toggleLargeTypeMode(widget.recipe.id),
             ),
-            IconButton(
-              icon: Icon(
-                session.handsFreeMode
-                    ? CupertinoIcons.mic_fill
-                    : CupertinoIcons.mic,
-              ),
-              color: isAlarmActive ? AppColors.textOnPrimary : null,
+            SleraIconButton.ghost(
+              appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
+              selected: session.handsFreeMode,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cookingHandsFreeMode,
               onPressed: () => ref
                   .read(cookingProvider.notifier)
                   .toggleHandsFreeMode(widget.recipe.id),
             ),
-            IconButton(
-              icon: const Icon(CupertinoIcons.bandage_fill),
-              color: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
+            SleraIconButton.ghost(
+              appIcon: AppIcons.tasteRescue,
+              selected: true,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
               tooltip: t.tasteRescueTooltip,
               onPressed: () => TasteRescueSheet.show(
                 context,
@@ -911,12 +908,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
               ),
             ),
             if (isAlarmActive)
-              IconButton(
-                icon: const Icon(CupertinoIcons.bell_slash_fill),
+              SleraIconButton.ghost(
+                icon: Icons.notifications_off_rounded,
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .dismissAlarm(widget.recipe.id),
-                color: AppColors.textOnPrimary,
+                iconColor: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
             Consumer(
@@ -937,9 +934,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
                 if (hasSession) return const SizedBox.shrink();
 
-                return IconButton(
-                  icon: const Icon(CupertinoIcons.person_2),
-                  color: isAlarmActive ? AppColors.textOnPrimary : null,
+                return SleraIconButton.ghost(
+                  appIcon: AppIcons.people,
+                  iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
                   tooltip: t.startGroupCook,
                   onPressed: () async {
                     final id = await ref
@@ -955,9 +952,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 );
               },
             ),
-            IconButton(
-              icon: const Icon(CupertinoIcons.clear),
-              color: isAlarmActive ? AppColors.textOnPrimary : null,
+            SleraIconButton.ghost(
+              appIcon: AppIcons.close,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cancel,
               onPressed: () => _showCancelDialog(context, ref),
             ),
@@ -1126,58 +1123,41 @@ class _CookingPageState extends ConsumerState<CookingPage>
                             children: [
                               if (session.currentStepIndex > 0)
                                 Expanded(
-                                  child: OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: AppSpacing.lg,
-                                      ),
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: AppRadius.buttonRadius,
-                                      ),
-                                      foregroundColor: isAlarmActive
-                                          ? theme.colorScheme.error
-                                          : null,
-                                      side: isAlarmActive
-                                          ? BorderSide(
-                                              color: theme.colorScheme.error,
-                                            )
-                                          : null,
-                                    ),
+                                  child: SleraButton.outlined(
+                                    size: SleraButtonSize.large,
+                                    width: double.infinity,
+                                    foregroundColor: isAlarmActive
+                                        ? theme.colorScheme.error
+                                        : null,
+                                    label: t.back,
                                     onPressed: () {
                                       _goPreviousStep(widget.recipe.id);
                                     },
-                                    child: Text(t.back),
                                   ),
                                 ),
                               if (session.currentStepIndex > 0)
                                 const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 flex: 2,
-                                child: FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: AppSpacing.lg,
-                                    ),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: AppRadius.buttonRadius,
-                                    ),
-                                    backgroundColor: isAlarmActive
-                                        ? theme.colorScheme.error
-                                        : null,
-                                    foregroundColor: isAlarmActive
-                                        ? AppColors.textOnPrimary
-                                        : null,
-                                  ),
+                                child: SleraButton.filled(
+                                  size: SleraButtonSize.large,
+                                  width: double.infinity,
+                                  backgroundColor: isAlarmActive
+                                      ? theme.colorScheme.error
+                                      : null,
+                                  foregroundColor: isAlarmActive
+                                      ? AppColors.textOnPrimary
+                                      : null,
+                                  label:
+                                      session.currentStepIndex <
+                                          steps.length - 1
+                                      ? t.nextStep
+                                      : t.finish,
                                   onPressed:
                                       session.currentStepIndex <
                                           steps.length - 1
                                       ? () => _goNextStep(widget.recipe.id)
                                       : () => _finishCooking(session, steps),
-                                  child: Text(
-                                    session.currentStepIndex < steps.length - 1
-                                        ? t.nextStep
-                                        : t.finish,
-                                  ),
                                 ),
                               ),
                             ],
@@ -1287,12 +1267,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                CupertinoIcons.list_bullet,
+                              AppIcon(
+                                AppIcons.list,
                                 size: 13,
                                 color: theme.colorScheme.primary,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: AppSpacing.xs),
                               Text(
                                 '${t.ingredients} (${session.recipe.ingredients.length})',
                                 style: theme.textTheme.labelSmall?.copyWith(
@@ -1443,8 +1423,8 @@ class _CookingIngredientsSheet extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(CupertinoIcons.chevron_down),
+                        SleraIconButton.ghost(
+                          appIcon: AppIcons.chevronDown,
                           onPressed: onClose,
                         ),
                       ],
@@ -1781,11 +1761,12 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
           Row(
             children: [
               Expanded(child: Text(t.servings)),
-              IconButton(
+              SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
+                appIcon: AppIcons.removeCircle,
                 onPressed: _servings > 1
                     ? () => setState(() => _servings--)
                     : null,
-                icon: const Icon(CupertinoIcons.minus_circle),
               ),
               Text(
                 '$_servings',
@@ -1793,11 +1774,12 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              IconButton(
+              SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
+                appIcon: AppIcons.addCircle,
                 onPressed: _servings < 12
                     ? () => setState(() => _servings++)
                     : null,
-                icon: const Icon(CupertinoIcons.plus_circle),
               ),
             ],
           ),

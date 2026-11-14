@@ -20,14 +20,14 @@ final userHouseholdsProvider = StreamProvider<List<Household>>((ref) {
       .where('memberIds', arrayContains: user.id)
       .snapshots()
       .map((snapshot) {
-    final list = snapshot.docs.map(Household.fromDoc).toList();
-    list.sort((a, b) {
-      if (a.id == user.currentHouseholdId) return -1;
-      if (b.id == user.currentHouseholdId) return 1;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return list;
-  });
+        final list = snapshot.docs.map(Household.fromDoc).toList();
+        list.sort((a, b) {
+          if (a.id == user.currentHouseholdId) return -1;
+          if (b.id == user.currentHouseholdId) return 1;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        return list;
+      });
 });
 
 class HouseholdService {

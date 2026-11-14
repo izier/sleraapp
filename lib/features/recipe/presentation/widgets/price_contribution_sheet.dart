@@ -1,19 +1,17 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
@@ -166,17 +164,20 @@ class _PriceContributionSheetState
                   ? AppColors.error
                   : (isFalling ? AppColors.success : theme.colorScheme.onSurfaceVariant);
               final trendIcon = isRising
-                  ? CupertinoIcons.arrow_up_right
-                  : (isFalling ? CupertinoIcons.arrow_down_right : CupertinoIcons.minus);
+                  ? AppIcons.arrowUp
+                  : (isFalling ? AppIcons.arrowDown : AppIcons.remove);
+              final trendTone = isRising
+                  ? SleraBadgeTone.error
+                  : (isFalling
+                      ? SleraBadgeTone.success
+                      : SleraBadgeTone.neutral);
               final deltaSign = isRising ? '+' : '';
 
-              return Container(
+              return SleraCard.outlined(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: trendColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: trendColor.withValues(alpha: 0.3)),
-                ),
+                color: trendColor.withValues(alpha: 0.08),
+                borderColor: trendColor.withValues(alpha: 0.3),
+                borderRadius: AppRadius.md,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -185,27 +186,24 @@ class _PriceContributionSheetState
                       children: [
                         Row(
                           children: [
-                            Icon(trendIcon, size: 16, color: trendColor),
-                            const SizedBox(width: 6),
+                            AppIcon(
+                              trendIcon,
+                              size: AppIconSize.inline,
+                              color: trendColor,
+                            ),
+                            const SizedBox(width: AppSpacing.xs + 2),
                             Text(
                               t.priceChangePercent('$deltaSign$deltaPercent'),
                               style: AppTypography.caption1Emphasized.copyWith(color: trendColor),
                             ),
                           ],
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: trendColor.withValues(alpha: 0.15),
-                            borderRadius: AppRadius.pillRadius,
-                          ),
-                          child: Text(
-                            isRising ? t.trendRising : (isFalling ? t.trendFalling : t.trendStable),
-                            style: AppTypography.caption2Emphasized.copyWith(
-                              color: trendColor,
-                              fontSize: 9,
-                            ),
-                          ),
+                        SleraBadge(
+                          label: isRising
+                              ? t.trendRising
+                              : (isFalling ? t.trendFalling : t.trendStable),
+                          tone: trendTone,
+                          compact: true,
                         ),
                       ],
                     ),
@@ -269,12 +267,12 @@ class _PriceContributionSheetState
           },
         ),
         const SizedBox(height: AppSpacing.xl),
-        FilledButton.icon(
+        SleraButton.filled(
           onPressed: _isSubmitting ? null : _submit,
-          icon: _isSubmitting
-              ? const AppleSmallLoadingIndicator()
-              : const Icon(CupertinoIcons.sparkles),
-          label: Text(t.priceContributionSubmit),
+          isLoading: _isSubmitting,
+          icon: const AppIcon(AppIcons.aiSparkles, size: AppIconSize.inline),
+          label: t.priceContributionSubmit,
+          width: double.infinity,
         ),
       ],
     );

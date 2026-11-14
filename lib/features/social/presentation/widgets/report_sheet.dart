@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
-import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../providers/social_actions_provider.dart';
 
@@ -51,7 +51,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
     final List<({String label, String value})> reasons = [
@@ -94,7 +93,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
-        FilledButton(
+        SleraButton.filled(
+          label: t.reportSubmit,
+          isLoading: _isSubmitting,
+          width: double.infinity,
           onPressed: (_selectedReason == null || _isSubmitting)
               ? null
               : () async {
@@ -116,13 +118,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                     openRoute: RouteNames.reports,
                   );
                 },
-          child: _isSubmitting
-              ? SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: AppleLoadingIndicator(size: 20, color: theme.colorScheme.onPrimary),
-                )
-              : Text(t.reportSubmit),
         ),
         const SizedBox(height: AppSpacing.md),
       ],

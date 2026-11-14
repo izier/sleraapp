@@ -1,11 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -58,7 +59,9 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
       error: (err, _) => Center(
         child: Text(
           err.toString(),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          style: AppTypography.subheadline.copyWith(
+            color: AppThemeExtension.of(context).errorText,
+          ),
         ),
       ),
       data: (reposts) {
@@ -119,7 +122,7 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
               else if (reposts.isEmpty)
                 AppEmptyState.empty(
                   useSliver: true,
-                  icon: CupertinoIcons.arrow_2_squarepath,
+                  iconPair: AppIcons.repost,
                   title: t.noRepostsTitle,
                   message: isSelf
                       ? t.noRepostsSelfSubtitle
@@ -176,8 +179,6 @@ class _RepostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return SleraCard.elevated(
       borderRadius: AppRadius.card,
@@ -188,8 +189,8 @@ class _RepostCard extends ConsumerWidget {
           // Repost header banner
           Row(
             children: [
-              const Icon(
-                CupertinoIcons.arrow_2_squarepath,
+              const AppIcon(
+                AppIcons.repost,
                 size: 14,
                 color: AppColors.primary,
               ),
@@ -197,9 +198,8 @@ class _RepostCard extends ConsumerWidget {
               Expanded(
                 child: Text(
                   t.repostedBy(repost.userDisplayName),
-                  style: AppTypography.caption1.copyWith(
+                  style: AppTypography.caption1Emphasized.copyWith(
                     color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -221,12 +221,11 @@ class _RepostCard extends ConsumerWidget {
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(2.0),
-                    child: Icon(
-                      CupertinoIcons.xmark_circle_fill,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
+                    child: AppIcon(
+                      AppIcons.close,
+                      selected: true,
+                      size: AppIconSize.inline,
+                      color: AppThemeExtension.of(context).textTertiary,
                     ),
                   ),
                 ),
@@ -255,9 +254,7 @@ class _RepostCard extends ConsumerWidget {
                   child: Container(
                     width: 72,
                     height: 72,
-                    color: isDark
-                        ? AppColors.surfaceAltDark
-                        : AppColors.surfaceAlt,
+                    color: AppThemeExtension.of(context).surfaceAltColor,
                     child:
                         repost.targetImageUrl != null &&
                             repost.targetImageUrl!.isNotEmpty
@@ -265,22 +262,30 @@ class _RepostCard extends ConsumerWidget {
                             imageUrl: repost.targetImageUrl!,
                             fit: BoxFit.cover,
                             placeholder: (_, _) => Container(
-                              color: isDark
-                                  ? AppColors.surfaceAltDark
-                                  : AppColors.surfaceAlt,
+                              color: AppThemeExtension.of(
+                                context,
+                              ).surfaceAltColor,
                             ),
-                            errorWidget: (_, _, _) => Icon(
-                              repost.isRecipe
-                                  ? CupertinoIcons.book
-                                  : CupertinoIcons.play_rectangle,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            errorWidget: (_, _, _) => Center(
+                              child: AppIcon(
+                                repost.isRecipe
+                                    ? AppIcons.recipes
+                                    : AppIcons.video,
+                                color: AppThemeExtension.of(
+                                  context,
+                                ).textSecondary,
+                              ),
                             ),
                           )
-                        : Icon(
-                            repost.isRecipe
-                                ? CupertinoIcons.book
-                                : CupertinoIcons.play_rectangle,
-                            color: theme.colorScheme.onSurfaceVariant,
+                        : Center(
+                            child: AppIcon(
+                              repost.isRecipe
+                                  ? AppIcons.recipes
+                                  : AppIcons.video,
+                              color: AppThemeExtension.of(
+                                context,
+                              ).textSecondary,
+                            ),
                           ),
                   ),
                 ),
@@ -318,7 +323,7 @@ class _RepostCard extends ConsumerWidget {
                       Text(
                         repost.targetTitle,
                         style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: theme.colorScheme.onSurface,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -328,7 +333,9 @@ class _RepostCard extends ConsumerWidget {
                         Text(
                           t.byAuthor('@${repost.originalAuthorName}'),
                           style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -338,12 +345,10 @@ class _RepostCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                Icon(
-                  CupertinoIcons.chevron_right,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: 0.5,
-                  ),
+                AppIcon(
+                  AppIcons.forward,
+                  size: AppIconSize.inline,
+                  color: AppThemeExtension.of(context).textTertiary,
                 ),
               ],
             ),

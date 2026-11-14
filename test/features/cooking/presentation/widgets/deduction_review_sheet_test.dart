@@ -5,6 +5,7 @@ import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
 
 void main() {
   final now = DateTime(2026, 9, 17);
@@ -125,8 +126,8 @@ void main() {
     await tester.tap(find.text('Open Sheet'));
     await tester.pumpAndSettle();
 
-    // Tap Skip (TextButton)
-    await tester.tap(find.byType(TextButton));
+    // Tap Skip (first SleraButton)
+    await tester.tap(find.byType(SleraButton).first);
     await tester.pumpAndSettle();
 
     expect(capturedResult, isNotNull);

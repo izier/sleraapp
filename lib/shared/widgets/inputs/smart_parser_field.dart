@@ -1,9 +1,13 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../buttons/slera_icon_button.dart';
 import '../loading/loading_widgets.dart';
 
 class SmartParserField extends StatefulWidget {
@@ -16,6 +20,7 @@ class SmartParserField extends StatefulWidget {
     this.maxLines,
     this.textInputAction,
   });
+
   final String hintText;
   final Function(String) onParsed;
   final bool isProcessing;
@@ -27,105 +32,84 @@ class SmartParserField extends StatefulWidget {
   State<SmartParserField> createState() => _SmartParserFieldState();
 }
 
-class _SmartParserFieldState extends State<SmartParserField>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _pulseController;
+class _SmartParserFieldState extends State<SmartParserField> {
   final TextEditingController _controller = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-  }
-
-  @override
   void dispose() {
-    _pulseController.dispose();
     _controller.dispose();
     super.dispose();
   }
 
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    widget.onParsed(text);
+    _controller.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _pulseController,
-      builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.inputRadius,
-            boxShadow: widget.isProcessing
-                ? [
-                    BoxShadow(
-                      color: AppColors.aiMagic.withValues(
-                        alpha: 0.2 * _pulseController.value,
-                      ),
-                      blurRadius: 15,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : [],
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fillColor = widget.isProcessing
+        ? AppColors.aiMagic.withValues(alpha: isDark ? 0.14 : 0.06)
+        : ext.surfaceAltColor;
+
+    return AnimatedContainer(
+      duration: AppAnimations.fast,
+      curve: AppAnimations.standard,
+      decoration: BoxDecoration(
+        color: fillColor,
+        borderRadius: AppRadius.inputRadius,
+        border: Border.all(
+          color: widget.isProcessing ? AppColors.aiMagic : ext.borderHairline,
+          width: widget.isProcessing ? 1.25 : 0.8,
+        ),
+      ),
+      child: TextField(
+        controller: _controller,
+        keyboardType: widget.keyboardType,
+        maxLines: widget.maxLines,
+        textInputAction: widget.textInputAction,
+        onSubmitted: (_) => _submit(),
+        style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          fillColor: AppColors.transparent,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          prefixIcon: AppIcon(
+            AppIcons.aiSparkles,
+            selected: widget.isProcessing,
+            size: AppIconSize.control,
+            color: widget.isProcessing ? AppColors.aiMagic : ext.textTertiary,
           ),
-          child: TextField(
-            controller: _controller,
-            keyboardType: widget.keyboardType,
-            maxLines: widget.maxLines,
-            textInputAction: widget.textInputAction,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              hintText: widget.hintText,
-              fillColor: widget.isProcessing
-                  ? AppColors.aiMagic.withValues(alpha: 0.05)
-                  : Theme.of(context).colorScheme.surface,
-              filled: true,
-              prefixIcon: Icon(
-                CupertinoIcons.sparkles,
-                color: widget.isProcessing
-                    ? AppColors.aiMagic
-                    : AppColors.textTertiary,
-                size: 20,
-              ),
-              suffixIcon: widget.isProcessing
-                  ? const Padding(
-                      padding: EdgeInsets.all(AppSpacing.base),
-                      child: SizedBox(
-                        width: AppSpacing.groupedPadding,
-                        height: AppSpacing.groupedPadding,
-                        child: AppleLoadingIndicator(
-                          size: AppSpacing.groupedPadding,
-                          color: AppColors.aiMagic,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    )
-                  : IconButton(
-                      icon: const Icon(
-                        CupertinoIcons.arrow_up,
-                        color: AppColors.primary,
-                      ),
-                      onPressed: () {
-                        if (_controller.text.isNotEmpty) {
-                          widget.onParsed(_controller.text);
-                          _controller.clear();
-                        }
-                      },
+          suffixIcon: widget.isProcessing
+              ? const Padding(
+                  padding: EdgeInsets.all(AppSpacing.base),
+                  child: SizedBox(
+                    width: AppIconSize.control,
+                    height: AppIconSize.control,
+                    child: AppleLoadingIndicator(
+                      size: AppIconSize.control,
+                      color: AppColors.aiMagic,
+                      strokeWidth: 2,
                     ),
-              border: const OutlineInputBorder(
-                borderRadius: AppRadius.inputRadius,
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: AppRadius.inputRadius,
-                borderSide: widget.isProcessing
-                    ? const BorderSide(color: AppColors.aiMagic, width: 1)
-                    : BorderSide.none,
-              ),
-            ),
-          ),
-        );
-      },
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: SleraIconButton.filled(
+                    appIcon: AppIcons.arrowUp,
+                    size: SleraIconButtonSize.small,
+                    onPressed: _submit,
+                  ),
+                ),
+        ),
+      ),
     );
   }
 }

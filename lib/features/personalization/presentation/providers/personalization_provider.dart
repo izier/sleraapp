@@ -401,7 +401,9 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
       }
     } catch (_) {}
 
-    final docRef = FirebaseFirestore.instance.collection('preferences').doc(uid);
+    final docRef = FirebaseFirestore.instance
+        .collection('preferences')
+        .doc(uid);
 
     try {
       final doc = await docRef
@@ -428,9 +430,14 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
         return cachedPersonalization;
       }
       try {
-        final cachedDoc = await docRef.get(const GetOptions(source: Source.cache));
+        final cachedDoc = await docRef.get(
+          const GetOptions(source: Source.cache),
+        );
         if (cachedDoc.exists && cachedDoc.data() != null) {
-          final fresh = UserPersonalization.fromMap(cachedDoc.data(), userId: uid);
+          final fresh = UserPersonalization.fromMap(
+            cachedDoc.data(),
+            userId: uid,
+          );
           _saveToLocalBox(uid, cachedDoc.data()!);
           return fresh;
         }
@@ -544,7 +551,9 @@ class PersonalizationController {
       return;
     }
 
-    final docRef = FirebaseFirestore.instance.collection('preferences').doc(uid);
+    final docRef = FirebaseFirestore.instance
+        .collection('preferences')
+        .doc(uid);
 
     try {
       try {

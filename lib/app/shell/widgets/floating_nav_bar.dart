@@ -2,8 +2,11 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../theme/app_theme_extension.dart';
+import '../../theme/tokens/app_colors.dart';
 import '../../theme/tokens/app_radius.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
+import '../../theme/tokens/app_shadows.dart';
+import '../../theme/tokens/app_spacing.dart';
 
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
@@ -20,7 +23,7 @@ class FloatingNavBar extends StatelessWidget {
       MediaQuery.sizeOf(context).width,
     );
     if (navigationMode != SleraNavigationMode.bottom) return 0;
-    return 64.0 +
+    return AppSpacing.xxxl +
         _bottomOuterPadding(context) +
         MediaQuery.paddingOf(context).bottom;
   }
@@ -31,23 +34,11 @@ class FloatingNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    // Glass tint: pulls from your navBgLight / navBg tokens via the theme
-    // surface is the closest semantic match for a frosted container
-    final bgColor = isDark
-        ? theme.colorScheme.surface.withValues(alpha: 0.55)
-        : theme.colorScheme.surface.withValues(alpha: 0.72);
-
-    final borderColor = isDark
-        ? theme.colorScheme.outlineVariant.withValues(alpha: 0.15)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.90);
-
-    final shadowColor = theme.colorScheme.shadow.withValues(
-      alpha: isDark ? 0.40 : 0.08,
-    );
-    final horizontalPadding = SleraBreakpoints.of(context).isMini ? 16.0 : 32.0;
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final horizontalPadding = SleraBreakpoints.of(context).isMini
+        ? AppSpacing.md
+        : AppSpacing.xl;
     final bottomPadding = _bottomOuterPadding(context);
 
     return SafeArea(
@@ -61,19 +52,15 @@ class FloatingNavBar extends StatelessWidget {
         child: ClipRRect(
           borderRadius: AppRadius.pillRadius,
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
               decoration: BoxDecoration(
-                color: bgColor,
+                color: ext.surfaceElevatedColor.withValues(
+                  alpha: isDark ? 0.84 : 0.88,
+                ),
                 borderRadius: AppRadius.pillRadius,
-                border: Border.all(color: borderColor, width: 0.8),
-                boxShadow: [
-                  BoxShadow(
-                    color: shadowColor,
-                    blurRadius: 32,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+                border: Border.all(color: ext.borderHairline, width: 0.6),
+                boxShadow: isDark ? AppShadows.none : AppShadows.floatingNav,
               ),
               child: BottomNavigationBar(
                 currentIndex: currentIndex,
@@ -93,6 +80,6 @@ class FloatingNavBar extends StatelessWidget {
   }
 
   static double _bottomOuterPadding(BuildContext context) {
-    return SleraBreakpoints.of(context).isMini ? 16.0 : 24.0;
+    return SleraBreakpoints.of(context).isMini ? AppSpacing.md : AppSpacing.lg;
   }
 }

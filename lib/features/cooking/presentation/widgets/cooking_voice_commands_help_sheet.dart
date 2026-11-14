@@ -1,8 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../app/theme/app_theme.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class CookingVoiceCommandsHelpSheet extends StatelessWidget {
@@ -48,72 +46,68 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
 
   Widget _buildCategoryCard(BuildContext context, _CommandCategory cat) {
     final theme = Theme.of(context);
-    return Card(
+    return SleraCard.filled(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(cat.icon, color: theme.colorScheme.primary, size: 20),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  cat.title,
-                  style: AppTypography.headline.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ...cat.commands.map(
-              (cmd) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '• ',
-                      style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: AppTypography.body.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          children: [
-                            TextSpan(
-                              text: '"${cmd.example}"',
-                              style: AppTypography.body.copyWith(
-                                fontWeight: FontWeight.w600,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' — ${cmd.description}',
-                              style: AppTypography.footnote.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(
+                cat.iconPair,
+                color: theme.colorScheme.primary,
+                size: AppIconSize.control,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                cat.title,
+                style: AppTypography.headline.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ...cat.commands.map(
+            (cmd) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• ',
+                    style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: AppTypography.body.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '"${cmd.example}"',
+                            style: AppTypography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' — ${cmd.description}',
+                            style: AppTypography.footnote.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -122,7 +116,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
     return [
       _CommandCategory(
         title: 'Step Navigation',
-        icon: CupertinoIcons.arrow_right_arrow_left,
+        iconPair: AppIcons.compass,
         commands: [
           _CommandExample('Next step', 'Go to the next step'),
           _CommandExample('Previous step', 'Go to the previous step'),
@@ -135,7 +129,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
       ),
       _CommandCategory(
         title: 'Ingredients View',
-        icon: CupertinoIcons.list_bullet,
+        iconPair: AppIcons.list,
         commands: [
           _CommandExample('Show ingredients', 'Open the ingredients panel'),
           _CommandExample('Hide ingredients', 'Close the ingredients panel'),
@@ -151,7 +145,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
       ),
       _CommandCategory(
         title: 'Kitchen Timers',
-        icon: CupertinoIcons.timer,
+        iconPair: AppIcons.timer,
         commands: [
           _CommandExample(
             'Start timer 5 minutes',
@@ -169,7 +163,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
     return [
       _CommandCategory(
         title: 'Navigasi Langkah',
-        icon: CupertinoIcons.arrow_right_arrow_left,
+        iconPair: AppIcons.compass,
         commands: [
           _CommandExample(
             'Langkah berikutnya',
@@ -188,7 +182,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
       ),
       _CommandCategory(
         title: 'Tampilan Bahan',
-        icon: CupertinoIcons.list_bullet,
+        iconPair: AppIcons.list,
         commands: [
           _CommandExample('Lihat bahan', 'Buka panel daftar bahan'),
           _CommandExample('Tutup bahan', 'Tutup panel daftar bahan'),
@@ -198,7 +192,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
       ),
       _CommandCategory(
         title: 'Timer Dapur',
-        icon: CupertinoIcons.timer,
+        iconPair: AppIcons.timer,
         commands: [
           _CommandExample(
             'Mulai timer 5 menit',
@@ -216,11 +210,11 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
 class _CommandCategory {
   _CommandCategory({
     required this.title,
-    required this.icon,
+    required this.iconPair,
     required this.commands,
   });
   final String title;
-  final IconData icon;
+  final AppIconPair iconPair;
   final List<_CommandExample> commands;
 }
 

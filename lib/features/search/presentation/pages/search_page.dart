@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,17 +8,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/tag_translator.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -715,7 +717,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: SleraButton.outlined(
+                        label: t.filterReset,
+                        width: double.infinity,
                         onPressed: () {
                           HapticFeedback.lightImpact();
                           setModalState(() {
@@ -727,12 +731,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
                             draftAllergens = false;
                           });
                         },
-                        child: Text(t.filterReset),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: FilledButton(
+                      child: SleraButton.filled(
+                        label: t.filterApply,
+                        width: double.infinity,
                         onPressed: () {
                           HapticFeedback.mediumImpact();
                           setState(() {
@@ -746,7 +751,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           Navigator.pop(context);
                           _loadMoreRecipes(clear: true);
                         },
-                        child: Text(t.filterApply),
                       ),
                     ),
                   ],
@@ -792,8 +796,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
+            leading: SleraBackButton(
               onPressed: () {
                 if (context.canPop()) {
                   context.pop();
@@ -894,7 +897,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           SleraIconButton.tonal(
-                            icon: CupertinoIcons.slider_horizontal_3,
+                            appIcon: AppIcons.filter,
                             onPressed: () => _showFilterSheet(context, theme, t),
                             tooltip: t.filtersTooltip,
                             hasBadge: _hasServerFilters || _hasActiveClientFilters,
@@ -1004,22 +1007,22 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 SleraTabItem(
                   value: 0,
                   label: t.tabRecipes,
-                  icon: CupertinoIcons.book,
+                  iconPair: AppIcons.recipes,
                 ),
                 SleraTabItem(
                   value: 1,
                   label: t.bites,
-                  icon: CupertinoIcons.play_rectangle,
+                  iconPair: AppIcons.video,
                 ),
                 SleraTabItem(
                   value: 2,
                   label: t.collections,
-                  icon: CupertinoIcons.folder,
+                  iconPair: AppIcons.bookmark,
                 ),
                 SleraTabItem(
                   value: 3,
                   label: t.tabAccounts,
-                  icon: CupertinoIcons.person_2,
+                  iconPair: AppIcons.people,
                 ),
               ],
             ),
@@ -1099,7 +1102,7 @@ class _AccountsTabBody extends StatelessWidget {
         if (trimmed.isEmpty) {
           return _searchMessageShell(
             child: AppEmptyState.initial(
-              icon: CupertinoIcons.person_2,
+              iconPair: AppIcons.people,
               title: t.searchCreatorsInitialTitle,
               message: t.searchCreatorsInitialMessage,
             ),
@@ -1112,7 +1115,7 @@ class _AccountsTabBody extends StatelessWidget {
               query: trimmed,
               title: t.noSearchResultsForQuery(trimmed),
               message: t.noSearchResultsHint,
-              icon: CupertinoIcons.person_crop_circle_badge_xmark,
+              iconPair: AppIcons.personRemove,
             ),
           );
         }
@@ -1173,7 +1176,7 @@ class _RecipesTabBody extends StatelessWidget {
     if (trimmed.isEmpty && recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
         child: AppEmptyState.initial(
-          icon: CupertinoIcons.sparkles,
+          iconPair: AppIcons.aiSparkles,
           title: t.searchLoadedRecipes,
           message: t.searchRecipesEngage,
         ),
@@ -1185,7 +1188,7 @@ class _RecipesTabBody extends StatelessWidget {
         child: AppEmptyState.error(
           title: t.couldNotLoadRecipes,
           message: errorMessage,
-          action: OutlinedButton(onPressed: onRetry, child: Text(t.tryAgain)),
+          action: SleraButton.outlined(label: t.tryAgain, onPressed: onRetry),
         ),
       );
     }
@@ -1262,7 +1265,7 @@ class _RecipesTabBody extends StatelessWidget {
         return AppEmptyState.error(
           title: t.searchPartialFailureTitle,
           message: errorMessage ?? t.searchPartialFailureMessage,
-          action: OutlinedButton(onPressed: onRetry, child: Text(t.tryAgain)),
+          action: SleraButton.outlined(label: t.tryAgain, onPressed: onRetry),
         );
       }
       return Padding(
@@ -1305,10 +1308,10 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
+        color: AppThemeExtension.of(context).textSecondary,
+        size: AppIconSize.control,
       ),
       onSelected: (value) {
         if (value == 'save') {
@@ -1448,10 +1451,10 @@ class _SearchUserTile extends ConsumerWidget {
                 ),
           ],
         ),
-        trailing: Icon(
-          CupertinoIcons.chevron_forward,
-          size: 16,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        trailing: AppIcon(
+          AppIcons.forward,
+          size: AppIconSize.inline,
+          color: AppThemeExtension.of(context).textTertiary,
         ),
       ),
     );
@@ -1485,7 +1488,7 @@ class _BitesTabBody extends ConsumerWidget {
           if (q.isEmpty) {
             return Center(
               child: AppEmptyState.initial(
-                icon: CupertinoIcons.play_circle,
+                iconPair: AppIcons.play,
                 title: t.searchBitesInitialTitle,
                 message: t.searchBitesInitialMessage,
               ),
@@ -1496,7 +1499,7 @@ class _BitesTabBody extends ConsumerWidget {
               query: query.trim(),
               title: t.noSleraBitesFound,
               message: t.noSearchResultsHint,
-              icon: CupertinoIcons.play_circle,
+              iconPair: AppIcons.play,
             ),
           );
         }
@@ -1562,10 +1565,11 @@ class _BitesTabBody extends ConsumerWidget {
                         ),
                       ),
                       const Center(
-                        child: Icon(
-                          CupertinoIcons.play_fill,
-                          color: AppColors.textSecondaryDark,
-                          size: 40,
+                        child: AppIcon(
+                          AppIcons.play,
+                          selected: true,
+                          color: AppColors.textOnDark,
+                          size: AppIconSize.hero,
                         ),
                       ),
                       Positioned(
@@ -1604,7 +1608,7 @@ class _BitesTabBody extends ConsumerWidget {
           },
         );
       },
-      loading: () => const Center(child: CupertinoActivityIndicator()),
+      loading: () => const Center(child: AppleLoadingIndicator()),
       error: (e, _) => Center(
         child: AppEmptyState.error(
           title: t.couldNotLoadBites,
@@ -1648,7 +1652,7 @@ class _CollectionsTabBody extends ConsumerWidget {
           if (q.isEmpty) {
             return _searchMessageShell(
               child: AppEmptyState.initial(
-                icon: CupertinoIcons.folder_badge_plus,
+                iconPair: AppIcons.bookmark,
                 title: t.searchCollectionsInitialTitle,
                 message: t.searchCollectionsInitialMessage,
               ),
@@ -1659,7 +1663,7 @@ class _CollectionsTabBody extends ConsumerWidget {
               query: query.trim(),
               title: t.noPublicCollectionsFound,
               message: t.noSearchResultsHint,
-              icon: CupertinoIcons.folder_badge_minus,
+              iconPair: AppIcons.bookmark,
             ),
           );
         }
@@ -1717,19 +1721,19 @@ class _CollectionsTabBody extends ConsumerWidget {
                               ? Image.network(
                                   collection.coverImageUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Center(
-                                    child: Icon(
-                                      CupertinoIcons.folder,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: AppIcon(
+                                      AppIcons.bookmark,
                                       size: 36,
-                                      color: AppColors.primary,
+                                      color: AppThemeExtension.of(context).primaryText,
                                     ),
                                   ),
                                 )
-                              : const Center(
-                                  child: Icon(
-                                    CupertinoIcons.folder,
+                              : Center(
+                                  child: AppIcon(
+                                    AppIcons.bookmark,
                                     size: 36,
-                                    color: AppColors.primary,
+                                    color: AppThemeExtension.of(context).primaryText,
                                   ),
                                 ),
                         ),

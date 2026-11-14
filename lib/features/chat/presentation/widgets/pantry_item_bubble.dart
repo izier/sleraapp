@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
@@ -164,22 +165,11 @@ class PantryItemBubble extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: textPrimary,
-                      side: BorderSide(
-                        color: isDark
-                            ? AppColors.dividerDark
-                            : AppColors.dividerLight,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs,
-                        horizontal: AppSpacing.xs,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.buttonRadius,
-                      ),
-                    ),
+                  child: SleraButton.outlined(
+                    size: SleraButtonSize.small,
+                    width: double.infinity,
+                    foregroundColor: textPrimary,
+                    label: t.chatAddToPantry,
                     onPressed: () async {
                       final user = ref.read(authStateProvider).value;
                       if (user == null) return;
@@ -205,31 +195,14 @@ class PantryItemBubble extends ConsumerWidget {
                         );
                       }
                     },
-                    child: Text(
-                      t.chatAddToPantry,
-                      style: AppTypography.caption1.copyWith(
-                        color: textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textOnPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs,
-                        horizontal: AppSpacing.xs,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.buttonRadius,
-                      ),
-                    ),
+                  child: SleraButton.filled(
+                    size: SleraButtonSize.small,
+                    width: double.infinity,
+                    label: t.chatAddToShopping,
                     onPressed: () async {
                       await ref
                           .read(shoppingListControllerProvider)
@@ -245,15 +218,6 @@ class PantryItemBubble extends ConsumerWidget {
                         );
                       }
                     },
-                    child: Text(
-                      t.chatAddToShopping,
-                      style: AppTypography.caption1.copyWith(
-                        color: AppColors.textOnPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                   ),
                 ),
               ],

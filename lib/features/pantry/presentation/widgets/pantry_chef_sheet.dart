@@ -9,6 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
@@ -51,9 +52,7 @@ class PantryChefSheet extends ConsumerStatefulWidget {
             final isGenerating = ref.watch(
               pantryChefNotifierProvider.select((s) => s.isGenerating),
             );
-            final theme = Theme.of(context);
-            final isDark = theme.brightness == Brightness.dark;
-            return IconButton(
+            return SleraIconButton.ghost(
               tooltip: t.pantryChefNewChat,
               onPressed: isGenerating
                   ? null
@@ -64,13 +63,8 @@ class PantryChefSheet extends ConsumerStatefulWidget {
                             localizedGreeting: t.pantryChefWelcomeGreeting,
                           );
                     },
-              icon: AppIcon.svg(
-                SleraIcons.arrow_counterclockwise,
-                size: AppIconSize.control,
-                color: isDark
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondary,
-              ),
+              appIcon: AppIcons.refresh,
+              color: AppThemeExtension.of(context).textSecondary,
             );
           },
         ),

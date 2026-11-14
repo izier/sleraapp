@@ -1,8 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -67,10 +65,12 @@ class ChatDeleteModal extends StatelessWidget {
                 color: AppColors.error.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                CupertinoIcons.trash,
-                color: AppColors.error,
-                size: 26,
+              child: const Center(
+                child: AppIcon(
+                  AppIcons.delete,
+                  color: AppColors.error,
+                  size: 26,
+                ),
               ),
             ),
           ),
@@ -104,7 +104,11 @@ class ChatDeleteModal extends StatelessWidget {
             SleraButton(
               label: t.chatDeleteForEveryone,
               variant: SleraButtonVariant.destructive,
-              icon: const Icon(CupertinoIcons.trash, size: 18),
+              icon: const AppIcon(
+                AppIcons.delete,
+                size: 18,
+                color: AppColors.textOnPrimary,
+              ),
               width: double.infinity,
               onPressed: () {
                 Navigator.of(context).pop();
@@ -117,8 +121,8 @@ class ChatDeleteModal extends StatelessWidget {
           // Action 2: Delete for Me
           SleraButton.outlined(
             label: t.chatDeleteForMe,
-            icon: Icon(
-              CupertinoIcons.eye_slash,
+            icon: AppIcon(
+              AppIcons.eyeSlash,
               size: 18,
               color: theme.colorScheme.onSurfaceVariant,
             ),

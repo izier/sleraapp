@@ -1,23 +1,25 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/user_notification.dart';
 import '../../domain/services/notification_navigation_target.dart';
 import '../providers/notification_provider.dart';
-
-import 'package:go_router/go_router.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
-import '../../../../shared/widgets/navigation/slera_back_button.dart';
-import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
-import '../../../../shared/widgets/layout/app_empty_state.dart';
 
 class NotificationPage extends ConsumerWidget {
   const NotificationPage({super.key});
@@ -46,12 +48,12 @@ class NotificationPage extends ConsumerWidget {
               SleraIconButton.ghost(
                 onPressed: () =>
                     ref.read(notificationControllerProvider).markAllAsRead(),
-                icon: CupertinoIcons.checkmark_circle,
+                appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
               SleraIconButton.ghost(
                 onPressed: () => _showClearAllDialog(context, ref),
-                icon: CupertinoIcons.trash,
+                appIcon: AppIcons.delete,
                 tooltip: t.clearAll,
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -61,7 +63,7 @@ class NotificationPage extends ConsumerWidget {
             data: (notifications) {
               if (notifications.isEmpty) {
                 return AppEmptyState.empty(
-                  icon: CupertinoIcons.bell_slash,
+                  iconPair: AppIcons.bell,
                   title: t.noNotificationsYet,
                   message: t.noNotificationsYetMessage,
                   useSliver: true,
@@ -92,17 +94,12 @@ class NotificationPage extends ConsumerWidget {
                         if (grouped.containsKey(section)) {
                           items.add(
                             _NotificationContentWidth(
-                              child: Padding(
+                              child: SleraSectionHeader(
+                                title: section,
+                                dense: true,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: AppSpacing.sm,
                                   horizontal: AppSpacing.xs,
-                                ),
-                                child: Text(
-                                  section,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
                                 ),
                               ),
                             ),
@@ -199,8 +196,11 @@ class _NotificationTile extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppSpacing.lg),
-        color: theme.colorScheme.error,
-        child: Icon(CupertinoIcons.trash, color: theme.colorScheme.onError),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.error,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: AppIcon(AppIcons.delete, color: theme.colorScheme.onError),
       ),
       onDismissed: (_) => ref
           .read(notificationControllerProvider)
@@ -234,21 +234,26 @@ class _NotificationTile extends ConsumerWidget {
           ),
           title: Text(
             notification.title,
-            style: theme.textTheme.titleSmall?.copyWith(
+            style: AppTypography.subheadline.copyWith(
               fontWeight: notification.isRead
-                  ? FontWeight.normal
-                  : FontWeight.bold,
+                  ? FontWeight.w500
+                  : FontWeight.w700,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(notification.body, style: theme.textTheme.bodySmall),
-              const SizedBox(height: 4),
+              Text(
+                notification.body,
+                style: AppTypography.caption1.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 _formatTime(notification.timestamp),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
+                style: AppTypography.caption2.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -268,14 +273,10 @@ class _NotificationTile extends ConsumerWidget {
                 ),
                 const SizedBox(width: AppSpacing.sm),
               ],
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  CupertinoIcons.trash,
-                  color: theme.colorScheme.error,
-                  size: 20,
-                ),
+              SleraIconButton.ghost(
+                appIcon: AppIcons.delete,
+                iconColor: theme.colorScheme.error,
+                size: SleraIconButtonSize.small,
                 onPressed: () {
                   ref
                       .read(notificationControllerProvider)
@@ -317,34 +318,17 @@ class _NotificationTile extends ConsumerWidget {
       return UserAvatar(url: avatarUrl, radius: 20);
     }
 
-    IconData iconData;
-    Color color;
-
-    switch (type) {
-      case NotificationType.pantry:
-        iconData = CupertinoIcons.archivebox;
-        color = theme.colorScheme.primary;
-        break;
-      case NotificationType.cooking:
-        iconData = CupertinoIcons.flame;
-        color = AppColors.secondary;
-        break;
-      case NotificationType.chat:
-        iconData = CupertinoIcons.chat_bubble;
-        color = theme.colorScheme.secondary;
-        break;
-      case NotificationType.alert:
-        iconData = CupertinoIcons.exclamationmark_triangle;
-        color = theme.colorScheme.error;
-        break;
-      default:
-        iconData = CupertinoIcons.info_circle;
-        color = theme.colorScheme.outline;
-    }
+    final (AppIconPair iconPair, Color color) = switch (type) {
+      NotificationType.pantry => (AppIcons.pantry, theme.colorScheme.primary),
+      NotificationType.cooking => (AppIcons.cook, AppColors.secondary),
+      NotificationType.chat => (AppIcons.chat, theme.colorScheme.secondary),
+      NotificationType.alert => (AppIcons.warning, theme.colorScheme.error),
+      _ => (AppIcons.info, theme.colorScheme.outline),
+    };
 
     return CircleAvatar(
       backgroundColor: color.withValues(alpha: 0.1),
-      child: Icon(iconData, color: color, size: 20),
+      child: AppIcon(iconPair, color: color, size: AppIconSize.control),
     );
   }
 

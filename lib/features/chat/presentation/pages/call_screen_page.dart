@@ -1,15 +1,16 @@
 import 'dart:async';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -353,12 +354,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                         ),
                         child: Row(
                           children: [
-                            IconButton(
-                              icon: const Icon(
-                                CupertinoIcons.chevron_down,
-                                color: AppColors.textSecondaryDark,
-                                size: 26,
-                              ),
+                            SleraIconButton.ghost(
+                              appIcon: AppIcons.chevronDown,
+                              iconColor: AppColors.textSecondaryDark,
                               tooltip: t.callMinimize,
                               onPressed: _minimize,
                             ),
@@ -712,7 +710,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     UserAvatar(url: profile?.avatarUrl, radius: 36),
                 loading: () => const AppleLoadingIndicator(size: 24),
                 error: (_, _) => const Icon(
-                  CupertinoIcons.person_fill,
+                  Icons.person_rounded,
                   size: 40,
                   color: AppColors.textTertiaryDark,
                 ),
@@ -733,10 +731,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    isPeerMuted
-                        ? CupertinoIcons.mic_off
-                        : CupertinoIcons.mic_fill,
+                  AppIcon(
+                    isPeerMuted ? AppIcons.micMuted : AppIcons.mic,
+                    selected: !isPeerMuted,
                     color: isPeerMuted ? AppColors.error : AppColors.success,
                     size: 12,
                   ),
@@ -834,13 +831,13 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 bottom: 0,
                 right: 0,
                 child: Container(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: const BoxDecoration(
                     color: AppColors.error,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.mic_off,
+                  child: const AppIcon(
+                    AppIcons.micMuted,
                     size: 12,
                     color: AppColors.textOnDark,
                   ),
@@ -848,7 +845,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         profileAsync.when(
           data: (profile) => Text(
             isLocal
@@ -856,9 +853,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 : (profile?.displayName.isNotEmpty == true
                       ? profile!.displayName
                       : (profile?.username ?? 'Member')),
-            style: AppTypography.subheadline.copyWith(
+            style: AppTypography.subheadlineEmphasized.copyWith(
               color: AppColors.textOnDark,
-              fontWeight: FontWeight.bold,
             ),
           ),
           loading: () => const SizedBox(width: 40, height: 12),
@@ -874,7 +870,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   /// Receiver Incoming Action Bar (Answer / Decline)
   Widget _buildIncomingAnswerBar(AppLocalizations t) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl, vertical: AppSpacing.xl),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -892,17 +888,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    CupertinoIcons.phone_down_fill,
+                    Icons.call_end_rounded,
                     color: AppColors.textOnDark,
                     size: 28,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   t.callDecline,
-                  style: const TextStyle(
+                  style: AppTypography.footnote.copyWith(
                     color: AppColors.textOnDark,
-                    fontSize: 13,
                   ),
                 ),
               ],
@@ -922,18 +917,18 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     color: AppColors.success,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.phone_fill,
+                  child: const AppIcon(
+                    AppIcons.phone,
+                    selected: true,
                     color: AppColors.textOnDark,
                     size: 28,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   t.callAnswer,
-                  style: const TextStyle(
+                  style: AppTypography.footnote.copyWith(
                     color: AppColors.textOnDark,
-                    fontSize: 13,
                   ),
                 ),
               ],
@@ -947,11 +942,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   /// Connected or Caller Controls Bar
   Widget _buildConnectedControlsBar(ThemeData theme, AppLocalizations t) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.overlayMid,
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         border: Border.all(color: AppColors.dividerDark),
       ),
       child: Row(
@@ -959,7 +954,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
         children: [
           // Mute Mic Button
           _buildCallButton(
-            icon: _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
+            appIcon: _isMuted ? AppIcons.micMuted : AppIcons.mic,
+            iconSelected: !_isMuted,
             isActive: _isMuted,
             label: _isMuted ? t.callUnmute : t.callMute,
             onTap: () {
@@ -970,9 +966,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
           // Video Toggle Button
           _buildCallButton(
-            icon: _isVideoEnabled
-                ? CupertinoIcons.videocam_fill
-                : CupertinoIcons.videocam,
+            appIcon: AppIcons.videocam,
+            iconSelected: _isVideoEnabled,
             isActive: _isVideoEnabled,
             label: t.chatVideo,
             onTap: _toggleCamera,
@@ -981,7 +976,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           // Flip Camera Button (when video is enabled)
           if (_isVideoEnabled)
             _buildCallButton(
-              icon: CupertinoIcons.switch_camera,
+              icon: Icons.flip_camera_ios_rounded,
               isActive: false,
               label: t.callFlipCamera,
               onTap: _flipCamera,
@@ -989,9 +984,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
           // Speaker Button (ALWAYS available, including video call!)
           _buildCallButton(
-            icon: _isSpeakerOn
-                ? CupertinoIcons.volume_up
-                : CupertinoIcons.volume_down,
+            appIcon: _isSpeakerOn ? AppIcons.volumeOn : AppIcons.volumeOff,
             isActive: _isSpeakerOn,
             label: _isSpeakerOn ? t.callSpeaker : t.callEarpiece,
             onTap: () {
@@ -1011,7 +1004,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                CupertinoIcons.phone_down_fill,
+                Icons.call_end_rounded,
                 color: AppColors.textOnDark,
                 size: 26,
               ),
@@ -1023,11 +1016,14 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   }
 
   Widget _buildCallButton({
-    required IconData icon,
+    AppIconPair? appIcon,
+    IconData? icon,
+    bool iconSelected = false,
     required bool isActive,
     required String label,
     required VoidCallback onTap,
   }) {
+    final fgColor = isActive ? AppColors.textPrimary : AppColors.textOnDark;
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -1042,18 +1038,26 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   : AppColors.surfaceLight.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              color: isActive ? AppColors.textPrimary : AppColors.textOnDark,
-              size: 24,
+            child: Center(
+              child: appIcon != null
+                  ? AppIcon(
+                      appIcon,
+                      selected: iconSelected,
+                      color: fgColor,
+                      size: 24,
+                    )
+                  : Icon(
+                      icon,
+                      color: fgColor,
+                      size: 24,
+                    ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(
+            style: AppTypography.caption2.copyWith(
               color: AppColors.textSecondaryDark,
-              fontSize: 11,
             ),
           ),
         ],

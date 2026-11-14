@@ -1,10 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -131,76 +130,67 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
         // Title input
         AppTextField(
           controller: _titleController,
-                autofocus: true,
-                labelText: t.collectionNameLabel,
-                hintText: t.collectionNameHint,
-                prefixIcon: CupertinoIcons.list_bullet,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              const SizedBox(height: AppSpacing.md),
+          autofocus: true,
+          labelText: t.collectionNameLabel,
+          hintText: t.collectionNameHint,
+          prefixIcon: AppIcons.list.outline,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        const SizedBox(height: AppSpacing.md),
 
-              // Description input
-              AppTextField(
-                controller: _descController,
-                labelText: t.collectionDescriptionLabel,
-                hintText: t.collectionDescriptionHint,
-                prefixIcon: CupertinoIcons.text_quote,
-                maxLines: 2,
-              ),
-              const SizedBox(height: AppSpacing.md),
+        // Description input
+        AppTextField(
+          controller: _descController,
+          labelText: t.collectionDescriptionLabel,
+          hintText: t.collectionDescriptionHint,
+          prefixIcon: AppIcons.docText.outline,
+          maxLines: 2,
+        ),
+        const SizedBox(height: AppSpacing.md),
 
-              // Collaborative Switch
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                secondary: Icon(
-                  CupertinoIcons.person_2,
-                  color: _isCollaborative
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                title: Text(t.collaborativeCollectionTitle),
-                subtitle: Text(
-                  t.collabListSubtitle,
-                ),
-                value: _isCollaborative,
-                onChanged: (val) => setState(() => _isCollaborative = val),
-              ),
+        // Collaborative Switch
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          secondary: AppIcon(
+            AppIcons.people,
+            selected: _isCollaborative,
+            color: _isCollaborative
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+          title: Text(t.collaborativeCollectionTitle),
+          subtitle: Text(
+            t.collabListSubtitle,
+          ),
+          value: _isCollaborative,
+          onChanged: (val) => setState(() => _isCollaborative = val),
+        ),
 
-              if (_isCollaborative && hasHousehold) ...[
-                const SizedBox(height: AppSpacing.xs),
-                CheckboxListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(CupertinoIcons.house),
-                  title: Text(t.shareWithHouseholdTitle),
-                  subtitle: Text(
-                    t.householdListSubtitle,
-                  ),
-                  value: _includeHousehold,
-                  onChanged: (val) =>
-                      setState(() => _includeHousehold = val ?? true),
-                ),
-              ],
+        if (_isCollaborative && hasHousehold) ...[
+          const SizedBox(height: AppSpacing.xs),
+          CheckboxListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            secondary: const AppIcon(AppIcons.home),
+            title: Text(t.shareWithHouseholdTitle),
+            subtitle: Text(
+              t.householdListSubtitle,
+            ),
+            value: _includeHousehold,
+            onChanged: (val) =>
+                setState(() => _includeHousehold = val ?? true),
+          ),
+        ],
 
-              const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.lg),
 
-              // Create button
-              FilledButton.icon(
-                onPressed: _isSubmitting ? null : _handleSubmit,
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(CupertinoIcons.checkmark_alt),
-                label: Text(_isSubmitting ? t.creatingAction : t.newCollectionAction),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-              ),
+        // Create button
+        SleraButton.filled(
+          onPressed: _isSubmitting ? null : _handleSubmit,
+          isLoading: _isSubmitting,
+          icon: const AppIcon(AppIcons.check, size: AppIconSize.inline),
+          label: _isSubmitting ? t.creatingAction : t.newCollectionAction,
+          width: double.infinity,
+        ),
             ],
     );
   }

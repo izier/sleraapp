@@ -1,27 +1,30 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/text/markdown_content_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import 'settings_detail_pages.dart';
 import '../settings/profile_settings_page_factory.dart';
 import '../settings/profile_settings_registry.dart';
+import 'settings_detail_pages.dart';
 
 bool profileSettingsUsesSplitPaneForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -89,9 +92,12 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 surfaceTintColor: theme.colorScheme.surface,
                 scrolledUnderElevation: 3.0,
-                leading: IconButton(
-                  icon: const Icon(CupertinoIcons.back),
-                  onPressed: () => context.pop(),
+                leading: Center(
+                  child: SleraIconButton.ghost(
+                    appIcon: AppIcons.back,
+                    tooltip: t.back,
+                    onPressed: () => context.pop(),
+                  ),
                 ),
                 title: Text(t.settings),
               ),
@@ -163,9 +169,9 @@ class _SettingsMenuScroll extends StatelessWidget {
             ),
             child: Row(
               children: [
-                IconButton(
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.back,
                   tooltip: t.back,
-                  icon: const Icon(CupertinoIcons.back),
                   onPressed: () => context.pop(),
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -262,96 +268,77 @@ List<Widget> _settingsMenuChildren(
       ],
     ),
     const SizedBox(height: AppSpacing.md),
-    SettingsSurface(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: _settingsDestinationTiles(
-          t,
-          user,
-          profileSettingsDestinationsForSection(
-            ProfileSettingsSection.accountKitchen,
-          ),
-          selectedPane: selectedPane,
-          useSplitPane: useSplitPane,
-          actionFor: actionFor,
+    SleraGroupedSection(
+      children: _settingsDestinationTiles(
+        context,
+        t,
+        user,
+        profileSettingsDestinationsForSection(
+          ProfileSettingsSection.accountKitchen,
         ),
+        selectedPane: selectedPane,
+        useSplitPane: useSplitPane,
+        actionFor: actionFor,
       ),
     ),
     const SizedBox(height: AppSpacing.md),
-    SettingsSurface(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: _settingsDestinationTiles(
-          t,
-          user,
-          profileSettingsDestinationsForSection(
-            ProfileSettingsSection.trustPlan,
-          ),
-          selectedPane: selectedPane,
-          useSplitPane: useSplitPane,
-          actionFor: actionFor,
-        ),
+    SleraGroupedSection(
+      children: _settingsDestinationTiles(
+        context,
+        t,
+        user,
+        profileSettingsDestinationsForSection(ProfileSettingsSection.trustPlan),
+        selectedPane: selectedPane,
+        useSplitPane: useSplitPane,
+        actionFor: actionFor,
       ),
     ),
     const SizedBox(height: AppSpacing.md),
-    SettingsSurface(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          SettingsNavigationTile(
-            icon: CupertinoIcons.shield_lefthalf_fill,
-            title: t.privacyPolicy,
-            enabled: true,
-            selected: false,
-            onTap: () {
-              final locale = Localizations.localeOf(context);
-              AppBottomSheet.show(
-                context: context,
-                title: LegalDocuments.getPrivacyPolicyTitle(locale),
-                child: MarkdownContentView(
-                  data: LegalDocuments.getPrivacyPolicy(locale),
-                ),
-              );
-            },
-          ),
-          const Divider(height: 1, indent: 56),
-          SettingsNavigationTile(
-            icon: CupertinoIcons.doc_plaintext,
-            title: t.termsOfService,
-            enabled: true,
-            selected: false,
-            onTap: () {
-              final locale = Localizations.localeOf(context);
-              AppBottomSheet.show(
-                context: context,
-                title: LegalDocuments.getTermsOfServiceTitle(locale),
-                child: MarkdownContentView(
-                  data: LegalDocuments.getTermsOfService(locale),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+    SleraGroupedSection(
+      children: [
+        SleraListTile(
+          leadingIcon: AppIcons.shieldCheck,
+          title: t.privacyPolicy,
+          showChevron: true,
+          onTap: () {
+            final locale = Localizations.localeOf(context);
+            AppBottomSheet.show(
+              context: context,
+              title: LegalDocuments.getPrivacyPolicyTitle(locale),
+              child: MarkdownContentView(
+                data: LegalDocuments.getPrivacyPolicy(locale),
+              ),
+            );
+          },
+        ),
+        SleraListTile(
+          leadingIcon: AppIcons.docText,
+          title: t.termsOfService,
+          showChevron: true,
+          onTap: () {
+            final locale = Localizations.localeOf(context);
+            AppBottomSheet.show(
+              context: context,
+              title: LegalDocuments.getTermsOfServiceTitle(locale),
+              child: MarkdownContentView(
+                data: LegalDocuments.getTermsOfService(locale),
+              ),
+            );
+          },
+        ),
+      ],
     ),
     if (user != null) ...[
       const SizedBox(height: AppSpacing.lg),
-      SettingsSurface(
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          leading: const Icon(
-            CupertinoIcons.square_arrow_right,
-            color: AppColors.error,
+      SleraGroupedSection(
+        children: [
+          SleraListTile(
+            leadingIcon: AppIcons.logout,
+            title: t.logOut,
+            destructive: true,
+            onTap: () => _confirmSignOut(context, t),
           ),
-          title: Text(
-            t.logOut,
-            style: AppTypography.subheadline.copyWith(
-              color: AppColors.error,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          onTap: () => _confirmSignOut(context, t),
-        ),
+        ],
       ),
     ],
   ];
@@ -376,6 +363,7 @@ Future<void> _confirmSignOut(BuildContext context, AppLocalizations t) async {
 }
 
 List<Widget> _settingsDestinationTiles(
+  BuildContext context,
   AppLocalizations t,
   AppUser? user,
   List<ProfileSettingsDestination> destinations, {
@@ -384,22 +372,29 @@ List<Widget> _settingsDestinationTiles(
   required VoidCallback Function(ProfileSettingsDestination destination)
   actionFor,
 }) {
-  final children = <Widget>[];
-  for (var i = 0; i < destinations.length; i++) {
-    final destination = destinations[i];
-    if (i > 0) children.add(const Divider(height: 1, indent: 56));
-    children.add(
-      SettingsNavigationTile(
-        icon: destination.icon,
-        title: destination.title(t),
-        subtitle: destination.subtitle(t, user),
-        enabled: !destination.requiresUser || user != null,
-        selected: useSplitPane && selectedPane == destination.pane,
-        onTap: actionFor(destination),
+  final primary = Theme.of(context).colorScheme.primary;
+  return [
+    for (final destination in destinations)
+      Builder(
+        builder: (context) {
+          final isSelected = useSplitPane && selectedPane == destination.pane;
+          return ColoredBox(
+            color: isSelected
+                ? primary.withValues(alpha: 0.08)
+                : AppColors.transparent,
+            child: SleraListTile(
+              leadingIcon: destination.icon,
+              leadingTone: isSelected ? primary : null,
+              title: destination.title(t),
+              subtitle: destination.subtitle(t, user),
+              enabled: !destination.requiresUser || user != null,
+              showChevron: !useSplitPane,
+              onTap: actionFor(destination),
+            ),
+          );
+        },
       ),
-    );
-  }
-  return children;
+  ];
 }
 
 class _ProfileSummaryCard extends StatelessWidget {
@@ -411,9 +406,9 @@ class _ProfileSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = this.user;
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
-    return SettingsSurface(
+    return SleraCard.elevated(
       child: Row(
         children: [
           UserAvatar(url: user?.avatarUrl, radius: 28),
@@ -428,7 +423,7 @@ class _ProfileSummaryCard extends StatelessWidget {
                       child: Text(
                         _displayName(t, user),
                         style: AppTypography.headline.copyWith(
-                          color: theme.colorScheme.onSurface,
+                          color: ext.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -444,7 +439,7 @@ class _ProfileSummaryCard extends StatelessWidget {
                       ? '@${user!.username}'
                       : t.profile,
                   style: AppTypography.footnote.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -452,13 +447,12 @@ class _ProfileSummaryCard extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: t.editProfile,
-            onPressed: user == null
-                ? null
-                : () => context.push(RouteNames.editProfile),
-            icon: const Icon(CupertinoIcons.pencil),
-          ),
+          if (user != null)
+            SleraIconButton.tonal(
+              appIcon: AppIcons.edit,
+              tooltip: t.editProfile,
+              onPressed: () => context.push(RouteNames.editProfile),
+            ),
         ],
       ),
     );
@@ -474,7 +468,7 @@ class _CompactSettingCard extends StatelessWidget {
     this.selected = false,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String title;
   final String value;
   final VoidCallback onTap;
@@ -483,49 +477,36 @@ class _CompactSettingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
-    return SettingsSurface(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.18)
-                : AppColors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+    return SleraCard(
+      variant: selected ? SleraCardVariant.tonal : SleraCardVariant.elevated,
+      borderColor: selected ? theme.colorScheme.primary : null,
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIcon(
+            icon,
+            color: theme.colorScheme.primary,
+            size: AppIconSize.nav,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.xs,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  title,
-                  style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  value,
-                  style: AppTypography.headline.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            value,
+            style: AppTypography.headline.copyWith(color: ext.textPrimary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }

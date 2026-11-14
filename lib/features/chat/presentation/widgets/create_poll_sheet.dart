@@ -1,9 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -120,32 +121,34 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
           autofocus: true,
           labelText: t.chatPollQuestionHint,
           hintText: t.chatPollQuestionHint,
-          prefixIcon: CupertinoIcons.question_circle,
+          prefixIcon: AppIcons.help.outline,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
 
         // Poll Options List
         Text(
           t.collections,
           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         ...List.generate(_optionControllers.length, (index) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Row(
               children: [
                 Expanded(
                   child: AppTextField(
                     controller: _optionControllers[index],
                     hintText: t.chatPollOption(index + 1),
-                    prefixIcon: CupertinoIcons.circle,
+                    prefixIcon: Icons.radio_button_unchecked_rounded,
                   ),
                 ),
                 if (_optionControllers.length > 2)
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.error),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.removeCircle,
+                    iconColor: AppColors.error,
                     onPressed: () => _removeOption(index),
                   ),
               ],
@@ -156,37 +159,35 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
         if (_optionControllers.length < 8)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              icon: const Icon(CupertinoIcons.add, size: 18),
-              label: Text(t.chatPollAddOption),
+            child: SleraButton.ghost(
+              size: SleraButtonSize.small,
+              icon: const AppIcon(AppIcons.add, size: 18),
+              label: t.chatPollAddOption,
               onPressed: _addOption,
             ),
           ),
 
-        const Divider(height: 24),
+        const Divider(height: AppSpacing.xxl),
 
         // Settings Switches
-        SwitchListTile(
+        SwitchListTile.adaptive(
           title: Text(t.chatPollMultipleAnswers),
-          secondary: const Icon(CupertinoIcons.checkmark_square),
+          secondary: const AppIcon(AppIcons.checkSquare),
           value: _allowMultiple,
           onChanged: (val) => setState(() => _allowMultiple = val),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
 
         // Submit Button
-        FilledButton(
+        SleraButton.filled(
+          size: SleraButtonSize.large,
+          width: double.infinity,
+          isLoading: _isSubmitting,
+          label: t.chatCreatePoll,
           onPressed: _isSubmitting ? null : _submitPoll,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: _isSubmitting
-              ? const CupertinoActivityIndicator(color: AppColors.textOnPrimary)
-              : Text(t.chatCreatePoll, style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }

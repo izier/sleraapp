@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,11 +5,14 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -60,8 +62,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           backgroundColor: theme.scaffoldBackgroundColor,
           surfaceTintColor: AppColors.transparent,
           actions: [
-            IconButton(
-              icon: const Icon(CupertinoIcons.chart_bar_alt_fill),
+            SleraIconButton.ghost(
+              appIcon: AppIcons.chartBar,
+              selected: true,
               tooltip: t.activityStatsTitle,
               onPressed: () => context.push(RouteNames.activityStats),
             ),
@@ -120,8 +123,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: AppColors.transparent,
             actions: [
-              IconButton(
-                icon: const Icon(CupertinoIcons.chart_bar_alt_fill),
+              SleraIconButton.ghost(
+                appIcon: AppIcons.chartBar,
+                selected: true,
                 tooltip: t.activityStatsTitle,
                 onPressed: () => context.push(RouteNames.activityStats),
               ),
@@ -195,7 +199,8 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     final cookingState = ref.watch(cookingProvider);
     final t = AppLocalizations.of(context)!;
 
-    final isInitialLoading = shoppingAsync.isLoading &&
+    final isInitialLoading =
+        shoppingAsync.isLoading &&
         cookingAsync.isLoading &&
         plansAsync.isLoading &&
         !shoppingAsync.hasValue &&
@@ -253,22 +258,14 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
               _visibleMonth.year,
               _visibleMonth.month - 1,
             );
-            _selectedDay = DateTime(
-              _visibleMonth.year,
-              _visibleMonth.month,
-              1,
-            );
+            _selectedDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
           }),
           onNext: () => setState(() {
             _visibleMonth = DateTime(
               _visibleMonth.year,
               _visibleMonth.month + 1,
             );
-            _selectedDay = DateTime(
-              _visibleMonth.year,
-              _visibleMonth.month,
-              1,
-            );
+            _selectedDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
           }),
           onMonthChanged: (month) => setState(() {
             _visibleMonth = DateTime(_visibleMonth.year, month);
@@ -286,25 +283,17 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
           onDaySelected: (day) => setState(() => _selectedDay = day),
         ),
         const SizedBox(height: AppSpacing.lg),
-        _DayTimelineHeader(
-          day: _selectedDay,
-          itemCount: selectedItems.length,
-        ),
+        _DayTimelineHeader(day: _selectedDay, itemCount: selectedItems.length),
         const SizedBox(height: AppSpacing.sm),
         if (selectedItems.isEmpty)
           _CalendarEmptyDay(t: t)
         else
-          ...selectedItems.map(
-            (item) => _CalendarEntryTile(item: item),
-          ),
+          ...selectedItems.map((item) => _CalendarEntryTile(item: item)),
         if (!activityUsesSplitWorkspaceForWidth(
           MediaQuery.sizeOf(context).width,
         )) ...[
           const SizedBox(height: AppSpacing.lg),
-          const _UnscheduledPlanShelf(
-            showHeader: true,
-            scrollable: false,
-          ),
+          const _UnscheduledPlanShelf(showHeader: true, scrollable: false),
         ],
       ],
     );
@@ -491,30 +480,22 @@ class _CalendarMonthHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!isCurrentMonth && onToday != null) ...[
-                TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
+                SleraButton.ghost(
+                  label: t.todayAction,
+                  size: SleraButtonSize.small,
                   onPressed: onToday,
-                  child: Text(
-                    t.todayAction,
-                    style: AppTypography.caption1Emphasized.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
               ],
               SleraIconButton.ghost(
                 onPressed: onPrevious,
-                icon: CupertinoIcons.chevron_left,
+                appIcon: AppIcons.back,
                 tooltip: t.prevMonthTooltip,
                 size: SleraIconButtonSize.small,
               ),
               SleraIconButton.ghost(
                 onPressed: onNext,
-                icon: CupertinoIcons.chevron_right,
+                appIcon: AppIcons.forward,
                 tooltip: t.nextMonthTooltip,
                 size: SleraIconButtonSize.small,
               ),
@@ -550,9 +531,9 @@ class _DropdownPill<T> extends StatelessWidget {
         isDense: true,
         icon: Padding(
           padding: const EdgeInsets.only(left: 4),
-          child: Icon(
-            CupertinoIcons.chevron_down,
-            size: 11,
+          child: AppIcon(
+            AppIcons.chevronDown,
+            size: AppIconSize.inline,
             color: theme.colorScheme.primary,
           ),
         ),
@@ -568,10 +549,7 @@ class _DropdownPill<T> extends StatelessWidget {
 }
 
 class _DayTimelineHeader extends StatelessWidget {
-  const _DayTimelineHeader({
-    required this.day,
-    required this.itemCount,
-  });
+  const _DayTimelineHeader({required this.day, required this.itemCount});
 
   final DateTime day;
   final int itemCount;
@@ -632,9 +610,9 @@ class _CalendarEmptyDay extends StatelessWidget {
       borderRadius: AppRadius.md,
       child: Row(
         children: [
-          Icon(
-            CupertinoIcons.calendar,
-            size: 18,
+          AppIcon(
+            AppIcons.calendar,
+            size: AppIconSize.control,
             color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -741,7 +719,8 @@ class _CalendarDayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final isToday = day.day.year == now.year &&
+    final isToday =
+        day.day.year == now.year &&
         day.day.month == now.month &&
         day.day.day == now.day;
     final hasItems = day.totalCount > 0;
@@ -788,8 +767,8 @@ class _CalendarDayCell extends StatelessWidget {
                 color: isSelected
                     ? theme.colorScheme.onPrimary
                     : (isToday
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface),
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface),
                 fontWeight: isSelected || isToday || hasItems
                     ? FontWeight.w700
                     : FontWeight.w500,
@@ -870,87 +849,85 @@ class _CalendarEntryTile extends StatelessWidget {
         padding: EdgeInsets.zero,
         borderRadius: AppRadius.card,
         child: ListTile(
-            leading: Icon(
-              isActiveCooking ? CupertinoIcons.flame_fill : _iconFor(item.type),
-              color: isActiveCooking ? AppColors.error : _colorFor(item.type, theme),
-            ),
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          leading: AppIcon(
+            isActiveCooking ? AppIcons.cook : _iconFor(item.type),
+            selected: isActiveCooking,
+            color: isActiveCooking
+                ? AppColors.error
+                : _colorFor(item.type, theme),
+          ),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (isActiveCooking)
+                const Padding(
+                  padding: EdgeInsets.only(left: AppSpacing.xs),
+                  child: SleraBadge(
+                    label: 'Cooking Now',
+                    tone: SleraBadgeTone.error,
+                    compact: true,
                   ),
                 ),
-                if (isActiveCooking)
-                  Container(
-                    margin: const EdgeInsets.only(left: AppSpacing.xs),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.button),
-                    ),
-                    child: Text(
-                      'Cooking Now',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            subtitle: Text(
-              isActiveCooking
-                  ? item.subtitle
-                  : [
-                      DateFormat.Hm().format(item.date),
-                      if (item.subtitle.isNotEmpty) item.subtitle,
-                      if (amount.isNotEmpty) amount,
-                    ].join(' · '),
-            ),
-            trailing: isActiveCooking
-                ? FilledButton.tonal(
-                    onPressed: () {
-                      final recipe = item.extra['recipe'];
-                      if (recipe is Recipe) {
-                        context.push(RouteNames.cooking, extra: recipe);
-                      } else if (item.route != null) {
-                        context.push(item.route!, extra: item.extra);
-                      }
-                    },
-                    child: const Text('Resume'),
-                  )
-                : (item.route == null
-                    ? null
-                    : const Icon(CupertinoIcons.chevron_right, size: 16)),
-            onTap: item.route == null
-                ? null
-                : () {
+            ],
+          ),
+          subtitle: Text(
+            isActiveCooking
+                ? item.subtitle
+                : [
+                    DateFormat.Hm().format(item.date),
+                    if (item.subtitle.isNotEmpty) item.subtitle,
+                    if (amount.isNotEmpty) amount,
+                  ].join(' · '),
+          ),
+          trailing: isActiveCooking
+              ? SleraButton.tonal(
+                  label: 'Resume',
+                  size: SleraButtonSize.small,
+                  onPressed: () {
                     final recipe = item.extra['recipe'];
-                    if (item.route == RouteNames.cooking && recipe is Recipe) {
+                    if (recipe is Recipe) {
                       context.push(RouteNames.cooking, extra: recipe);
-                    } else if (item.route!.startsWith('/kitchen')) {
-                      context.go(item.route!, extra: item.extra);
-                    } else {
+                    } else if (item.route != null) {
                       context.push(item.route!, extra: item.extra);
                     }
                   },
+                )
+              : (item.route == null
+                    ? null
+                    : AppIcon(
+                        AppIcons.forward,
+                        size: AppIconSize.inline,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      )),
+          onTap: item.route == null
+              ? null
+              : () {
+                  final recipe = item.extra['recipe'];
+                  if (item.route == RouteNames.cooking && recipe is Recipe) {
+                    context.push(RouteNames.cooking, extra: recipe);
+                  } else if (item.route!.startsWith('/kitchen')) {
+                    context.go(item.route!, extra: item.extra);
+                  } else {
+                    context.push(item.route!, extra: item.extra);
+                  }
+                },
         ),
       ),
     );
   }
 
-  IconData _iconFor(ActivityCalendarItemType type) {
+  AppIconPair _iconFor(ActivityCalendarItemType type) {
     return switch (type) {
-      ActivityCalendarItemType.planned => CupertinoIcons.calendar,
-      ActivityCalendarItemType.cooking => CupertinoIcons.flame,
-      ActivityCalendarItemType.shopping => CupertinoIcons.cart,
-      ActivityCalendarItemType.leftover => CupertinoIcons.archivebox,
+      ActivityCalendarItemType.planned => AppIcons.calendar,
+      ActivityCalendarItemType.cooking => AppIcons.cook,
+      ActivityCalendarItemType.shopping => AppIcons.shopping,
+      ActivityCalendarItemType.leftover => AppIcons.pantry,
     };
   }
 
@@ -1118,64 +1095,64 @@ class _ShoppingHistoryCard extends ConsumerWidget {
         child: ExpansionTile(
           shape: const Border(),
           collapsedShape: const Border(),
-            leading: const Icon(CupertinoIcons.cart),
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(t.shoppingHistory),
-                if (total > 0)
-                  Text(
-                    NumberFormat.currency(
-                      symbol: currency,
-                      decimalDigits: 0,
-                    ).format(total),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-              ],
-            ),
-            subtitle: Text(
-              shopperName != null && shopperName.isNotEmpty
-                  ? '$dateStr • Shopper: $shopperName'
-                  : dateStr,
-            ),
-            trailing: IconButton(
-              icon: const Icon(CupertinoIcons.refresh_thick),
-              onPressed: () => _redoList(context, ref, items),
-            ),
+          leading: const AppIcon(AppIcons.shopping),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: _HistoryDetailGroup(
-                  child: Column(
-                    children: [
-                      for (final shopItem in items)
-                        if (shopItem is Map)
-                          _HistoryQuantityRow(
-                            name: shopItem['name']?.toString() ?? '',
-                            quantity: _formatStoredQuantity(
-                              shopItem['quantity']?.toString() ?? '',
-                              personalization,
-                              languageCode,
-                            ),
-                            price: (shopItem['price'] as num?)?.toDouble(),
-                            currency:
-                                shopItem['currency']?.toString() ?? currency,
-                          ),
-                    ],
+              Text(t.shoppingHistory),
+              if (total > 0)
+                Text(
+                  NumberFormat.currency(
+                    symbol: currency,
+                    decimalDigits: 0,
+                  ).format(total),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ),
             ],
           ),
+          subtitle: Text(
+            shopperName != null && shopperName.isNotEmpty
+                ? '$dateStr • Shopper: $shopperName'
+                : dateStr,
+          ),
+          trailing: SleraIconButton.ghost(
+            appIcon: AppIcons.refresh,
+            onPressed: () => _redoList(context, ref, items),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: _HistoryDetailGroup(
+                child: Column(
+                  children: [
+                    for (final shopItem in items)
+                      if (shopItem is Map)
+                        _HistoryQuantityRow(
+                          name: shopItem['name']?.toString() ?? '',
+                          quantity: _formatStoredQuantity(
+                            shopItem['quantity']?.toString() ?? '',
+                            personalization,
+                            languageCode,
+                          ),
+                          price: (shopItem['price'] as num?)?.toDouble(),
+                          currency:
+                              shopItem['currency']?.toString() ?? currency,
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
+      ),
     );
   }
 
@@ -1270,40 +1247,43 @@ class _CookingHistoryCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ListTile(
-              leading: const Icon(CupertinoIcons.flame),
+              leading: const AppIcon(AppIcons.cook),
               title: Text('${t.cookingHistory}: $title'),
-                subtitle: Text(
-                  item['cookedByName'] != null &&
-                          item['cookedByName'].toString().isNotEmpty
-                      ? '${_formatDate(item['completedAt'])} • Chef: ${item['cookedByName']}'
-                      : (item['completedByName'] != null &&
+              subtitle: Text(
+                item['cookedByName'] != null &&
+                        item['cookedByName'].toString().isNotEmpty
+                    ? '${_formatDate(item['completedAt'])} • Chef: ${item['cookedByName']}'
+                    : (item['completedByName'] != null &&
                               item['completedByName'].toString().isNotEmpty
                           ? '${_formatDate(item['completedAt'])} • Chef: ${item['completedByName']}'
                           : _formatDate(item['completedAt'])),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (costTotal > 0) ...[
-                      Text(
-                        _formatHistoryCost(costTotal, costCurrency),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                    const Icon(CupertinoIcons.chevron_right, size: 16),
-                  ],
-                ),
-                onTap: () {
-                  if (recipeId != null) {
-                    context.push(RouteNames.recipeDetailPath(recipeId));
-                  }
-                },
               ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (costTotal > 0) ...[
+                    Text(
+                      _formatHistoryCost(costTotal, costCurrency),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  AppIcon(
+                    AppIcons.forward,
+                    size: AppIconSize.inline,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              onTap: () {
+                if (recipeId != null) {
+                  context.push(RouteNames.recipeDetailPath(recipeId));
+                }
+              },
+            ),
             if (deductions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -1485,9 +1465,9 @@ class _LatestNoteView extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              CupertinoIcons.pencil_outline,
-              size: 12,
+            AppIcon(
+              AppIcons.edit,
+              size: AppIconSize.inline,
               color: theme.colorScheme.primary,
             ),
             const SizedBox(width: 4),
@@ -1566,8 +1546,8 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   onTap: () {
                     context.push(RouteNames.recipeDetailPath(p.recipe.id));
                   },
-                  trailing: IconButton(
-                    icon: const Icon(CupertinoIcons.ellipsis_vertical),
+                  trailing: SleraIconButton.ghost(
+                    appIcon: AppIcons.ellipsisVertical,
                     onPressed: () => _showActions(context, ref, p),
                   ),
                 ),
@@ -1585,9 +1565,9 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 child: Row(
                   children: [
-                    Icon(
-                      CupertinoIcons.sparkles,
-                      size: 16,
+                    AppIcon(
+                      AppIcons.aiSparkles,
+                      size: AppIconSize.inline,
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -1599,22 +1579,10 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                     ),
                     if (unscheduled.isNotEmpty) ...[
                       const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: AppRadius.pillRadius,
-                        ),
-                        child: Text(
-                          '${unscheduled.length}',
-                          style: AppTypography.caption2.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      SleraBadge(
+                        label: '${unscheduled.length}',
+                        tone: SleraBadgeTone.primary,
+                        compact: true,
                       ),
                     ],
                   ],
@@ -1627,9 +1595,9 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   borderRadius: AppRadius.md,
                   child: Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.square_list,
-                        size: 20,
+                      AppIcon(
+                        AppIcons.squareList,
+                        size: AppIconSize.control,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -1674,10 +1642,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
           ListTile(
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: Icon(
-                CupertinoIcons.flame,
-                color: theme.colorScheme.primary,
-              ),
+              child: AppIcon(AppIcons.cook, color: theme.colorScheme.primary),
             ),
             title: Text(t.cookNow, style: AppTypography.labelMedium),
             onTap: () {
@@ -1690,8 +1655,8 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
               backgroundColor: theme.colorScheme.secondary.withValues(
                 alpha: 0.1,
               ),
-              child: Icon(
-                CupertinoIcons.calendar,
+              child: AppIcon(
+                AppIcons.calendar,
                 color: theme.colorScheme.secondary,
               ),
             ),
@@ -1725,8 +1690,9 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
           ListTile(
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: Icon(
-                CupertinoIcons.paperplane_fill,
+              child: AppIcon(
+                AppIcons.send,
+                selected: true,
                 color: theme.colorScheme.primary,
               ),
             ),
@@ -1739,7 +1705,8 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   historyId: p.recipe.id,
                   type: 'cooking',
                   title: p.recipe.title,
-                  subtitle: '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
+                  subtitle:
+                      '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
                   items: p.recipe.ingredients.map((i) => i.name).toList(),
                 ),
               );
@@ -1748,7 +1715,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
           ListTile(
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.error.withValues(alpha: 0.1),
-              child: Icon(CupertinoIcons.trash, color: theme.colorScheme.error),
+              child: AppIcon(AppIcons.delete, color: theme.colorScheme.error),
             ),
             title: Text(
               t.remove,

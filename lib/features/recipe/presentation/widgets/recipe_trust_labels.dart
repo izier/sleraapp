@@ -1,9 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/recipe_trust_signals.dart';
@@ -64,8 +61,12 @@ class _RecipeTrustChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_icon, size: compact ? 11 : 13, color: color),
-          const SizedBox(width: 4),
+          AppIcon(
+            _icon,
+            size: compact ? AppIconSize.inline - 5 : AppIconSize.inline - 3,
+            color: color,
+          ),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               _label(t),
@@ -79,13 +80,13 @@ class _RecipeTrustChip extends StatelessWidget {
     );
   }
 
-  IconData get _icon {
+  AppIconPair get _icon {
     return switch (signal) {
-      RecipeTrustSignal.creator => CupertinoIcons.person_crop_circle,
-      RecipeTrustSignal.imported => CupertinoIcons.square_arrow_down,
-      RecipeTrustSignal.aiVariation => CupertinoIcons.sparkles,
-      RecipeTrustSignal.sourceLinked => CupertinoIcons.link,
-      RecipeTrustSignal.publicRecipe => CupertinoIcons.globe,
+      RecipeTrustSignal.creator => AppIcons.profile,
+      RecipeTrustSignal.imported => AppIcons.downloadDoc,
+      RecipeTrustSignal.aiVariation => AppIcons.aiSparkles,
+      RecipeTrustSignal.sourceLinked => AppIcons.link,
+      RecipeTrustSignal.publicRecipe => AppIcons.globe,
     };
   }
 

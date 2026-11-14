@@ -18,13 +18,13 @@ class SleraPopupMenuItem<T> extends PopupMenuItem<T> {
     Color? color,
     bool isDestructive = false,
   }) : super(
-          child: SleraMenuRow(
-            text: text,
-            svgAsset: svgAsset,
-            icon: icon,
-            color: isDestructive ? AppColors.error : color,
-          ),
-        );
+         child: SleraMenuRow(
+           text: text,
+           svgAsset: svgAsset,
+           icon: icon,
+           color: isDestructive ? AppColors.error : color,
+         ),
+       );
 }
 
 /// Row layout used inside unified popup menus and action sheets.
@@ -51,17 +51,9 @@ class SleraMenuRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (svgAsset != null)
-          AppIcon.svg(
-            svgAsset!,
-            size: 18,
-            color: effectiveColor,
-          )
+          AppIcon.svg(svgAsset!, size: 18, color: effectiveColor)
         else if (icon != null)
-          Icon(
-            icon,
-            size: 18,
-            color: effectiveColor,
-          ),
+          Icon(icon, size: 18, color: effectiveColor),
         const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Text(
@@ -78,4 +70,3 @@ class SleraMenuRow extends StatelessWidget {
     );
   }
 }
-

@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
 /// Canonical tactile filter/grouping pill for Slera.
-/// Designed for smooth selection animations, token compliance, and high-contrast accessibility.
 class SleraFilterChip extends StatelessWidget {
   const SleraFilterChip({
     super.key,
@@ -15,6 +17,7 @@ class SleraFilterChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.icon,
+    this.appIcon,
     this.badge,
   });
 
@@ -22,26 +25,18 @@ class SleraFilterChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onSelected;
   final IconData? icon;
+  final AppIconPair? appIcon;
   final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
-    final backgroundColor = selected
-        ? theme.colorScheme.primary
-        : (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
-
-    final borderColor = selected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.outlineVariant.withValues(
-            alpha: isDark ? 0.15 : 0.35,
-          );
-
+    final backgroundColor = selected ? AppColors.primary : ext.surfaceAltColor;
+    final borderColor = selected ? AppColors.primary : ext.borderHairline;
     final foregroundColor = selected
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface;
+        ? AppColors.textOnPrimary
+        : ext.textPrimary;
 
     return Semantics(
       button: true,
@@ -56,33 +51,39 @@ class SleraFilterChip extends StatelessWidget {
           },
           borderRadius: AppRadius.chipRadius,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: AppAnimations.fast,
+            curve: AppAnimations.springCurve,
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
+              horizontal: AppSpacing.chipHorizontal,
+              vertical: AppSpacing.chipVertical,
             ),
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius: AppRadius.chipRadius,
-              border: Border.all(color: borderColor),
+              border: Border.all(color: borderColor, width: 0.8),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 16,
+                if (appIcon != null) ...[
+                  AppIcon(
+                    appIcon!,
+                    selected: selected,
+                    size: AppIconSize.inline,
                     color: foregroundColor,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  const SizedBox(width: AppSpacing.xs6),
+                ] else if (icon != null) ...[
+                  Icon(icon, size: AppIconSize.inline, color: foregroundColor),
+                  const SizedBox(width: AppSpacing.xs6),
                 ],
                 Text(
                   label,
-                  style: AppTypography.subheadline.copyWith(
-                    color: foregroundColor,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                  ),
+                  style:
+                      (selected
+                              ? AppTypography.subheadlineEmphasized
+                              : AppTypography.subheadline)
+                          .copyWith(color: foregroundColor),
                 ),
                 if (badge != null) ...[
                   const SizedBox(width: AppSpacing.xs),

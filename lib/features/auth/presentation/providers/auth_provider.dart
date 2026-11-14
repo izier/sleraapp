@@ -423,7 +423,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         await storage.deleteFolder('recipes/$uid');
         await storage.deleteFolder('bites/$uid');
       } catch (e, st) {
-        Logger.error('Error during storage folder purge in account cleanup', e, st);
+        Logger.error(
+          'Error during storage folder purge in account cleanup',
+          e,
+          st,
+        );
       }
 
       // 4. Delete / Leave Chat Rooms and Clean Up User Chat Media
@@ -435,7 +439,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         final chatCtrl = _ref.read(chatControllerProvider);
         for (final roomDoc in roomsSnapshot.docs) {
           final isGroup = roomDoc.data()['isGroup'] == true;
-          final participants = List<String>.from(roomDoc.data()['participantIds'] ?? []);
+          final participants = List<String>.from(
+            roomDoc.data()['participantIds'] ?? [],
+          );
           if (!isGroup || participants.length <= 2) {
             // Private 1-on-1 chat: delete room completely & purge storage
             try {
@@ -449,7 +455,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           }
         }
       } catch (e, st) {
-        Logger.error('Error during chat rooms cleanup in account cleanup', e, st);
+        Logger.error(
+          'Error during chat rooms cleanup in account cleanup',
+          e,
+          st,
+        );
       }
 
       // 5. Delete Private Households, Pantries, & Shared Lists
@@ -1005,8 +1015,11 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         try {
           await _auth.signInWithPopup(provider);
         } on FirebaseAuthException catch (e) {
-          if (e.code == 'popup-blocked' || e.code == 'cancelled-popup-request') {
-            Logger.log('Google Sign-In popup blocked or cancelled request, attempting signInWithRedirect');
+          if (e.code == 'popup-blocked' ||
+              e.code == 'cancelled-popup-request') {
+            Logger.log(
+              'Google Sign-In popup blocked or cancelled request, attempting signInWithRedirect',
+            );
             await _auth.signInWithRedirect(provider);
             return;
           } else if (e.code == 'popup-closed-by-user') {

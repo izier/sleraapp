@@ -1,13 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../domain/entities/meal_prep_session.dart';
 import '../../domain/services/meal_prep_order_synthesizer.dart';
@@ -175,13 +173,16 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.caption1.copyWith(fontWeight: FontWeight.bold),
                             ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              onTap: () => _adjustPortion(batch.recipe.id, -1),
-                              child: const Icon(CupertinoIcons.minus_circle, size: 18),
+                            const SizedBox(width: AppSpacing.xs),
+                            SleraIconButton.ghost(
+                              size: SleraIconButtonSize.small,
+                              appIcon: AppIcons.removeCircle,
+                              onPressed: () => _adjustPortion(batch.recipe.id, -1),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                              ),
                               child: Text(
                                 '${batch.targetServings}p',
                                 style: AppTypography.caption1.copyWith(
@@ -190,9 +191,10 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                                 ),
                               ),
                             ),
-                            InkWell(
-                              onTap: () => _adjustPortion(batch.recipe.id, 1),
-                              child: const Icon(CupertinoIcons.plus_circle, size: 18),
+                            SleraIconButton.ghost(
+                              size: SleraIconButtonSize.small,
+                              appIcon: AppIcons.addCircle,
+                              onPressed: () => _adjustPortion(batch.recipe.id, 1),
                             ),
                           ],
                         ),
@@ -203,25 +205,14 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                 const SizedBox(height: AppSpacing.sm),
 
                 // Segmented tab control
-                CupertinoSlidingSegmentedControl<int>(
-                  groupValue: _activeTabIndex,
-                  children: {
-                    0: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(t.mealPrepTimeline),
-                    ),
-                    1: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(t.mealPrepCombinedGrocery),
-                    ),
-                    2: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(t.mealPrepStorageReheat),
-                    ),
-                  },
-                  onValueChanged: (val) {
-                    if (val != null) setState(() => _activeTabIndex = val);
-                  },
+                SleraTabBar<int>(
+                  selectedValue: _activeTabIndex,
+                  onChanged: (val) => setState(() => _activeTabIndex = val),
+                  items: [
+                    SleraTabItem(value: 0, label: t.mealPrepTimeline),
+                    SleraTabItem(value: 1, label: t.mealPrepCombinedGrocery),
+                    SleraTabItem(value: 2, label: t.mealPrepStorageReheat),
+                  ],
                 ),
               ],
             ),
@@ -347,8 +338,13 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(CupertinoIcons.lightbulb_fill, size: 12, color: AppColors.star),
-                                    const SizedBox(width: 4),
+                                    const AppIcon(
+                                      AppIcons.aiSparkles,
+                                      selected: true,
+                                      size: 12,
+                                      color: AppColors.star,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
                                     Expanded(
                                       child: Text(
                                         task.chefTip!,
@@ -475,14 +471,14 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               Row(
                 children: [
                   _StorageChip(
-                    icon: CupertinoIcons.cube_box,
+                    icon: Icons.kitchen_outlined,
                     label: '${isIndonesian ? "Kulkas: " : "Fridge: "}${guide.fridgeShelfLifeDays} ${isIndonesian ? "hari" : "days"}',
                     color: AppColors.info,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   if (guide.freezerShelfLifeMonths > 0)
                     _StorageChip(
-                      icon: CupertinoIcons.snow,
+                      icon: Icons.ac_unit_rounded,
                       label: '${isIndonesian ? "Freezer: " : "Freezer: "}${guide.freezerShelfLifeMonths} ${isIndonesian ? "bulan" : "mo"}',
                       color: AppColors.secondary,
                     ),

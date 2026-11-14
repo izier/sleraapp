@@ -17,8 +17,7 @@ class PasswordPolicy {
   static bool hasUppercase(String password) =>
       RegExp(r'[A-Z]').hasMatch(password);
 
-  static bool hasNumber(String password) =>
-      RegExp(r'[0-9]').hasMatch(password);
+  static bool hasNumber(String password) => RegExp(r'[0-9]').hasMatch(password);
 
   static bool hasSpecialChar(String password) =>
       RegExp(r'[^a-zA-Z0-9]').hasMatch(password);
@@ -30,11 +29,7 @@ class PasswordPolicy {
         hasSpecialChar(password);
   }
 
-  static String? validate(
-    String password,
-    AppLocalizations t,
-    Locale locale,
-  ) {
+  static String? validate(String password, AppLocalizations t, Locale locale) {
     if (password.isEmpty) {
       return t.errorPasswordEmpty;
     }

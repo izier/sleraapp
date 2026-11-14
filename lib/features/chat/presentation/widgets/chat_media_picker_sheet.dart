@@ -1,17 +1,20 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -337,12 +340,12 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
-                    child: const Icon(CupertinoIcons.folder_fill, color: AppColors.primary),
+                    child: const Icon(Icons.folder_rounded, color: AppColors.primary),
                   ),
                   title: Text(album.name, style: AppTypography.labelMedium),
                   subtitle: Text('$count items'),
                   trailing: isSelected
-                      ? const Icon(CupertinoIcons.checkmark, color: AppColors.primary)
+                      ? const AppIcon(AppIcons.check, color: AppColors.primary)
                       : null,
                   onTap: () {
                     Navigator.pop(context);
@@ -365,7 +368,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
     return Consumer(
       builder: (context, ref, _) {
         final user = ref.watch(authStateProvider).value;
-        if (user == null) return const Center(child: CupertinoActivityIndicator());
+        if (user == null) return const Center(child: AppleLoadingIndicator());
         final recipesAsync = ref.watch(userRecipesProvider(user.id));
         return recipesAsync.when(
           data: (recipes) {
@@ -406,7 +409,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
               },
             );
           },
-          loading: () => const Center(child: CupertinoActivityIndicator()),
+          loading: () => const Center(child: AppleLoadingIndicator()),
           error: (e, _) => Center(child: Text(e.toString())),
         );
       },
@@ -430,35 +433,31 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.xs,
                     ),
-                    child: SizedBox(
+                    child: SleraButton.filled(
+                      size: SleraButtonSize.small,
                       width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: theme.colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                        ),
-                        icon: const Icon(CupertinoIcons.cart_badge_plus, size: 16),
-                        label: Text(t.chatShoppingShareAll(items.length)),
-                        onPressed: () {
-                          if (widget.roomId != null) {
-                            final allFormatted = items.map((i) {
-                              final qty = i.quantityUnit.isNotEmpty
-                                  ? '${i.quantity} ${i.quantityUnit}'
-                                  : i.quantity;
-                              return '$qty - ${i.name}';
-                            }).toList();
-                            ref.read(chatControllerProvider).shareShoppingList(
-                                  roomId: widget.roomId!,
-                                  title: 'Shopping List',
-                                  items: allFormatted,
-                                );
-                            Navigator.of(context).pop();
-                          }
-                        },
+                      icon: const AppIcon(
+                        AppIcons.addToCart,
+                        size: 16,
+                        color: AppColors.textOnPrimary,
                       ),
+                      label: t.chatShoppingShareAll(items.length),
+                      onPressed: () {
+                        if (widget.roomId != null) {
+                          final allFormatted = items.map((i) {
+                            final qty = i.quantityUnit.isNotEmpty
+                                ? '${i.quantity} ${i.quantityUnit}'
+                                : i.quantity;
+                            return '$qty - ${i.name}';
+                          }).toList();
+                          ref.read(chatControllerProvider).shareShoppingList(
+                                roomId: widget.roomId!,
+                                title: 'Shopping List',
+                                items: allFormatted,
+                              );
+                          Navigator.of(context).pop();
+                        }
+                      },
                     ),
                   ),
                 Expanded(
@@ -471,12 +470,16 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                           ? '${item.quantity} ${item.quantityUnit}'
                           : item.quantity;
                       return ListTile(
-                        leading: Icon(
-                          item.isChecked
-                              ? CupertinoIcons.check_mark_circled_solid
-                              : CupertinoIcons.circle,
-                          color: item.isChecked ? AppColors.success : theme.colorScheme.onSurfaceVariant,
-                        ),
+                        leading: item.isChecked
+                            ? const AppIcon(
+                                AppIcons.checkCircle,
+                                selected: true,
+                                color: AppColors.success,
+                              )
+                            : Icon(
+                                Icons.radio_button_unchecked_rounded,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                         title: Text(
                           item.name,
                           style: TextStyle(
@@ -501,7 +504,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
               ],
             );
           },
-          loading: () => const Center(child: CupertinoActivityIndicator()),
+          loading: () => const Center(child: AppleLoadingIndicator()),
           error: (e, _) => Center(child: Text(e.toString())),
         );
       },
@@ -528,10 +531,10 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
   }
 
   IconData _getFileIcon(AssetEntity asset) {
-    if (asset.type == AssetType.video) return CupertinoIcons.film;
-    if (asset.type == AssetType.audio) return CupertinoIcons.music_note_2;
-    if (asset.type == AssetType.image) return CupertinoIcons.photo;
-    return CupertinoIcons.doc_fill;
+    if (asset.type == AssetType.video) return Icons.movie_rounded;
+    if (asset.type == AssetType.audio) return Icons.music_note_rounded;
+    if (asset.type == AssetType.image) return AppIcons.gallery.outline;
+    return AppIcons.docText.fill;
   }
 
   @override
@@ -548,11 +551,12 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
           children: [
             // Top Header: Close, Album Dropdown ("Gallery ▾"), More Options ("⋮")
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, size: 20),
+                  SleraIconButton.ghost(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.close,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const Spacer(),
@@ -561,10 +565,10 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                   GestureDetector(
                     onTap: _selectedCategoryIndex == 0 ? _showAlbumPickerSheet : null,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
                       decoration: BoxDecoration(
                         color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -588,14 +592,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                     ? t.chatChecklist
                                                     : t.chatPoll))))),
                             style: AppTypography.title3Emphasized.copyWith(
-                              fontSize: 16,
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
                           if (_selectedCategoryIndex == 0) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              CupertinoIcons.chevron_down,
+                            const SizedBox(width: AppSpacing.xs),
+                            AppIcon(
+                              AppIcons.chevronDown,
                               size: 14,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -608,7 +611,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
 
                   // More Menu Popup
                   PopupMenuButton<String>(
-                    icon: const Icon(CupertinoIcons.ellipsis_vertical, size: 20),
+                    icon: const AppIcon(AppIcons.ellipsisVertical, size: 20),
                     onSelected: (val) {
                       if (val == 'system') {
                         _pickWithSystemAppChooser();
@@ -627,8 +630,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         value: 'system',
                         child: Row(
                           children: [
-                            const Icon(CupertinoIcons.folder, size: 18),
-                            const SizedBox(width: 10),
+                            const Icon(Icons.folder_outlined, size: 18),
+                            const SizedBox(width: AppSpacing.sm),
                             Text(t.chooseAppToOpen),
                           ],
                         ),
@@ -637,14 +640,15 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         value: 'quality',
                         child: Row(
                           children: [
-                            Icon(
+                            AppIcon(
                               _sendInHighQuality
-                                  ? CupertinoIcons.checkmark_seal_fill
-                                  : CupertinoIcons.sparkles,
+                                  ? AppIcons.verifiedSeal
+                                  : AppIcons.aiSparkles,
+                              selected: _sendInHighQuality,
                               size: 18,
                               color: _sendInHighQuality ? AppColors.primary : null,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: AppSpacing.sm),
                             Text(
                               _sendInHighQuality
                                   ? t.highQualityActive
@@ -665,55 +669,66 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                   ? const Center(child: AppleLoadingIndicator(size: 32))
                   : ((_selectedCategoryIndex <= 1 && (!_hasPermission || kIsWeb))
                       ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                CupertinoIcons.photo_fill_on_rectangle_fill,
-                                size: 52,
-                                color: theme.colorScheme.primary.withValues(alpha: 0.8),
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                kIsWeb
-                                    ? 'Select media from your device'
-                                    : 'Browse media or use system picker',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                kIsWeb
-                                    ? 'Choose photos or videos to send to chat'
-                                    : 'Permission needed for gallery grid, or use file chooser',
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                AppIcon(
+                                  AppIcons.gallery,
+                                  selected: true,
+                                  size: 52,
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.8),
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _pickWithSystemAppChooser,
-                                icon: const Icon(CupertinoIcons.folder_badge_plus, size: 18),
-                                label: Text(t.choosePhotosVideos),
-                              ),
-                              if (!kIsWeb) ...[
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    TextButton(
-                                      onPressed: _loadDeviceMedia,
-                                      child: Text(t.grantPermission),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    TextButton(
-                                      onPressed: PhotoManager.openSetting,
-                                      child: Text(t.openAppSettings),
-                                    ),
-                                  ],
+                                const SizedBox(height: AppSpacing.md),
+                                const Text(
+                                  kIsWeb
+                                      ? 'Select media from your device'
+                                      : 'Browse media or use system picker',
+                                  style: AppTypography.title3Emphasized,
+                                  textAlign: TextAlign.center,
                                 ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  kIsWeb
+                                      ? 'Choose photos or videos to send to chat'
+                                      : 'Permission needed for gallery grid, or use file chooser',
+                                  style: AppTypography.footnote.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                                SleraButton.filled(
+                                  onPressed: _pickWithSystemAppChooser,
+                                  icon: const Icon(
+                                    Icons.create_new_folder_rounded,
+                                    size: 18,
+                                    color: AppColors.textOnPrimary,
+                                  ),
+                                  label: t.choosePhotosVideos,
+                                ),
+                                if (!kIsWeb) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SleraButton.ghost(
+                                        size: SleraButtonSize.small,
+                                        onPressed: _loadDeviceMedia,
+                                        label: t.grantPermission,
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      SleraButton.ghost(
+                                        size: SleraButtonSize.small,
+                                        onPressed: PhotoManager.openSetting,
+                                        label: t.openAppSettings,
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         )
                       : Stack(
@@ -737,26 +752,23 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                         height: 44,
                                         decoration: BoxDecoration(
                                           color: AppColors.primary.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
                                         ),
                                         child: const Icon(
-                                          CupertinoIcons.folder_badge_plus,
+                                          Icons.create_new_folder_rounded,
                                           color: AppColors.primary,
                                           size: 24,
                                         ),
                                       ),
                                       title: Text(
                                         t.chooseAppToOpen,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                        ),
+                                        style: AppTypography.labelLarge,
                                       ),
                                       subtitle: Text(
                                         t.browseOtherAppsDesc,
-                                        style: const TextStyle(fontSize: 12),
+                                        style: AppTypography.caption1,
                                       ),
-                                      trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                                      trailing: const AppIcon(AppIcons.forward, size: 16),
                                       onTap: _pickWithSystemAppChooser,
                                     );
                                   }
@@ -895,16 +907,16 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(
-                                              CupertinoIcons.camera_fill,
+                                            AppIcon(
+                                              AppIcons.camera,
+                                              selected: true,
                                               size: 36,
                                               color: theme.colorScheme.primary,
                                             ),
-                                            const SizedBox(height: 4),
+                                            const SizedBox(height: AppSpacing.xs),
                                             Text(
                                               t.chatCamera,
-                                              style: TextStyle(
-                                                fontSize: 12,
+                                              style: AppTypography.caption1.copyWith(
                                                 fontWeight: FontWeight.w600,
                                                 color: theme.colorScheme.onSurface,
                                               ),
@@ -938,25 +950,28 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                             right: 6,
                                             bottom: 6,
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: AppSpacing.xs,
+                                                vertical: 2,
+                                              ),
                                               decoration: BoxDecoration(
                                                 color: AppColors.overlayMid,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius: BorderRadius.circular(AppRadius.xs),
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  const Icon(
-                                                    CupertinoIcons.play_fill,
+                                                  const AppIcon(
+                                                    AppIcons.play,
+                                                    selected: true,
                                                     size: 9,
                                                     color: AppColors.textOnDark,
                                                   ),
                                                   const SizedBox(width: 3),
                                                   Text(
                                                     _formatDuration(asset.duration),
-                                                    style: const TextStyle(
+                                                    style: AppTypography.caption2.copyWith(
                                                       color: AppColors.textOnDark,
-                                                      fontSize: 10,
                                                       fontWeight: FontWeight.bold,
                                                     ),
                                                   ),
@@ -973,7 +988,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () => _toggleAssetSelection(asset),
                                             child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 180),
+                                              duration: AppAnimations.micro,
                                               width: 24,
                                               height: 24,
                                               decoration: BoxDecoration(
@@ -990,9 +1005,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                   ? Center(
                                                       child: Text(
                                                         '${selectIndex + 1}',
-                                                        style: const TextStyle(
+                                                        style: AppTypography.caption1.copyWith(
                                                           color: AppColors.textOnPrimary,
-                                                          fontSize: 12,
                                                           fontWeight: FontWeight.bold,
                                                         ),
                                                       ),
@@ -1010,27 +1024,20 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                             // Floating "Attach (N)" button when items selected
                             if (_selectedAssets.isNotEmpty)
                               Positioned(
-                                bottom: 12,
-                                right: 16,
-                                left: 16,
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                                    ),
-                                    elevation: 6,
-                                  ),
+                                bottom: AppSpacing.md,
+                                right: AppSpacing.lg,
+                                left: AppSpacing.lg,
+                                child: SleraButton.filled(
+                                  size: SleraButtonSize.large,
+                                  width: double.infinity,
                                   onPressed: _submitSelectedMedia,
-                                  icon: const Icon(CupertinoIcons.paperplane_fill, size: 18),
-                                  label: Text(
-                                    t.attachSelectedItems(_selectedAssets.length),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
+                                  icon: const AppIcon(
+                                    AppIcons.send,
+                                    selected: true,
+                                    size: 18,
+                                    color: AppColors.textOnPrimary,
                                   ),
+                                  label: t.attachSelectedItems(_selectedAssets.length),
                                 ),
                               ),
                           ],
@@ -1059,49 +1066,49 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         _BottomActionTab(
-                          icon: CupertinoIcons.photo,
+                          icon: AppIcons.gallery,
                           label: 'Medias',
                           isActive: _selectedCategoryIndex == 0,
                           onTap: () => _onCategoryTapped(0),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.doc_fill,
+                          icon: AppIcons.docText,
                           label: 'Files',
                           isActive: _selectedCategoryIndex == 1,
                           onTap: () => _onCategoryTapped(1),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.location_solid,
+                          icon: AppIcons.location,
                           label: t.chatLocation,
                           isActive: _selectedCategoryIndex == 2,
                           onTap: () => _onCategoryTapped(2),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.book_fill,
+                          icon: AppIcons.recipes,
                           label: t.recipes,
                           isActive: _selectedCategoryIndex == 3,
                           onTap: () => _onCategoryTapped(3),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.cart_fill,
+                          icon: AppIcons.shopping,
                           label: t.shopping,
                           isActive: _selectedCategoryIndex == 4,
                           onTap: () => _onCategoryTapped(4),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.checkmark_square_fill,
+                          icon: AppIcons.checkSquare,
                           label: t.chatChecklist,
                           isActive: _selectedCategoryIndex == 5,
                           onTap: () => _onCategoryTapped(5),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.md),
                         _BottomActionTab(
-                          icon: CupertinoIcons.chart_bar_fill,
+                          icon: AppIcons.chartBar,
                           label: t.chatPoll,
                           isActive: _selectedCategoryIndex == 6,
                           onTap: () => _onCategoryTapped(6),
@@ -1165,7 +1172,7 @@ class _BottomActionTab extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String label;
   final bool isActive;
   final VoidCallback onTap;
@@ -1180,20 +1187,20 @@ class _BottomActionTab extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            AppIcon(
               icon,
+              selected: isActive,
               size: 22,
               color: isActive ? activeColor : inactiveColor,
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 10,
+              style: AppTypography.caption2.copyWith(
                 fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
                 color: isActive ? activeColor : inactiveColor,
               ),

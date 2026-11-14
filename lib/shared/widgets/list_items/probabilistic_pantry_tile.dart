@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../utils/string_utils.dart';
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../utils/string_utils.dart';
 import 'ingredient_status_card.dart';
 
 class ProbabilisticPantryTile extends StatelessWidget {
@@ -50,33 +52,34 @@ class ProbabilisticPantryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
 
-    Color statusColor;
-    String statusLabel;
-    String subtitle;
-    IconData icon;
+    final Color statusColor;
+    final String statusLabel;
+    final String subtitle;
+    final AppIconPair icon;
 
     if (confidence < 0.1) {
-      statusColor = AppColors.error;
+      statusColor = ext.errorText;
       statusLabel = t.pantryStatusOut;
       subtitle = '0 $amount';
-      icon = CupertinoIcons.xmark_circle;
+      icon = AppIcons.error;
     } else if (confidence < 0.9) {
-      statusColor = AppColors.warning;
+      statusColor = ext.warningText;
       statusLabel = t.pantryStatusUnsure;
       subtitle = t.pantryUnsureSubtitle(amount);
-      icon = CupertinoIcons.question_circle;
+      icon = AppIcons.help;
     } else {
-      statusColor = AppColors.success;
+      statusColor = ext.successText;
       statusLabel = t.pantryStatusReady;
       subtitle = amount;
-      icon = CupertinoIcons.archivebox;
+      icon = AppIcons.pantry;
     }
 
     final card = IngredientStatusCard(
       title: name.capitalizeAll(),
       subtitle: subtitle,
-      icon: icon,
+      appIcon: icon,
       statusLabel: isStaple ? t.pantryPersonalizedStaple : statusLabel,
       statusColor: statusColor,
       attributionLabel: attributionLabel,
@@ -92,15 +95,17 @@ class ProbabilisticPantryTile extends StatelessWidget {
           if (selectionMode)
             Checkbox(value: isSelected, onChanged: onSelectionChanged)
           else if (onTap != null)
-            Icon(
-              CupertinoIcons.chevron_right,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            AppIcon(
+              AppIcons.forward,
+              size: AppIconSize.control,
+              color: ext.textTertiary,
             ),
         ],
       ),
     );
 
-    if (selectionMode || (onQuickConsume == null && onQuickAddToShopping == null)) {
+    if (selectionMode ||
+        (onQuickConsume == null && onQuickAddToShopping == null)) {
       return card;
     }
 
@@ -120,16 +125,23 @@ class ProbabilisticPantryTile extends StatelessWidget {
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.85),
+          color: AppColors.success.withValues(alpha: 0.90),
           borderRadius: AppRadius.cardRadius,
         ),
         child: Row(
           children: [
-            const Icon(CupertinoIcons.check_mark_circled_solid, color: AppColors.textOnPrimary, size: 24),
+            const AppIcon(
+              AppIcons.checkCircle,
+              selected: true,
+              color: AppColors.textOnPrimary,
+              size: AppIconSize.nav,
+            ),
             const SizedBox(width: AppSpacing.sm),
             Text(
               t.consumeAction,
-              style: const TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: AppColors.textOnPrimary,
+              ),
             ),
           ],
         ),
@@ -138,7 +150,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
+          color: AppColors.primary.withValues(alpha: 0.90),
           borderRadius: AppRadius.cardRadius,
         ),
         child: Row(
@@ -146,10 +158,16 @@ class ProbabilisticPantryTile extends StatelessWidget {
           children: [
             Text(
               t.addToCartAction,
-              style: const TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: AppColors.textOnPrimary,
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            const Icon(CupertinoIcons.cart_badge_plus, color: AppColors.textOnPrimary, size: 24),
+            const AppIcon(
+              AppIcons.addToCart,
+              color: AppColors.textOnPrimary,
+              size: AppIconSize.nav,
+            ),
           ],
         ),
       ),

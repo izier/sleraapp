@@ -1,9 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -63,9 +63,10 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
               if (bites.isNotEmpty || _query.isNotEmpty)
                 SliverToBoxAdapter(
                   child: AdaptiveContentWidth(
-                    maxWidth: profileUsesBoundedContentForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    )
+                    maxWidth:
+                        profileUsesBoundedContentForWidth(
+                          MediaQuery.sizeOf(context).width,
+                        )
                         ? null
                         : double.infinity,
                     padding: EdgeInsets.fromLTRB(
@@ -102,16 +103,16 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
               else if (bites.isEmpty)
                 AppEmptyState.empty(
                   useSliver: true,
-                  icon: CupertinoIcons.play_rectangle,
+                  iconPair: AppIcons.video,
                   title: t.noBitesYet,
-                  message: isMe
-                      ? t.noBitesYetMe
-                      : t.noBitesYetCreator,
+                  message: isMe ? t.noBitesYetMe : t.noBitesYetCreator,
                   action: isMe
                       ? SleraButton.outlined(
-                          onPressed: () =>
-                              context.push(RouteNames.bitesUpload),
-                          icon: const Icon(CupertinoIcons.plus_circle, size: 16),
+                          onPressed: () => context.push(RouteNames.bitesUpload),
+                          icon: const AppIcon(
+                            AppIcons.addCircle,
+                            size: AppIconSize.inline,
+                          ),
                           label: t.uploadBite,
                         )
                       : null,
@@ -133,30 +134,27 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
                   sliver: SliverGrid(
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 200,
-                      mainAxisSpacing: AppSpacing.md,
-                      crossAxisSpacing: AppSpacing.md,
-                      childAspectRatio: 0.68,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final bite = filtered[index];
-                        return BiteCard(
-                          bite: bite,
-                          showModerationStatus: isMe,
-                          onTap: () {
-                            context.push(
-                              RouteNames.videoFeed,
-                              extra: {
-                                'biteId': bite.id,
-                                'creatorId': widget.userId,
-                              },
-                            );
-                          },
-                        );
-                      },
-                      childCount: filtered.length,
-                    ),
+                          maxCrossAxisExtent: 200,
+                          mainAxisSpacing: AppSpacing.md,
+                          crossAxisSpacing: AppSpacing.md,
+                          childAspectRatio: 0.68,
+                        ),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final bite = filtered[index];
+                      return BiteCard(
+                        bite: bite,
+                        showModerationStatus: isMe,
+                        onTap: () {
+                          context.push(
+                            RouteNames.videoFeed,
+                            extra: {
+                              'biteId': bite.id,
+                              'creatorId': widget.userId,
+                            },
+                          );
+                        },
+                      );
+                    }, childCount: filtered.length),
                   ),
                 ),
             ],

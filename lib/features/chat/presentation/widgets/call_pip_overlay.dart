@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/call_overlay_provider.dart';
@@ -216,10 +215,11 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
                               width: 2,
                             ),
                           ),
-                          child: Icon(
+                          child: AppIcon(
                             callState.isVideo
-                                ? CupertinoIcons.videocam_fill
-                                : CupertinoIcons.phone_fill,
+                                ? AppIcons.videocam
+                                : AppIcons.phone,
+                            selected: true,
                             size: 8,
                             color: AppColors.textOnDark,
                           ),
@@ -274,117 +274,64 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
                   // Action Controls
                   if (isIncoming) ...[
                     // Decline
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(36, 36),
+                    SleraIconButton.filled(
+                      size: SleraIconButtonSize.small,
+                      icon: Icons.call_end_rounded,
+                      color: AppColors.error,
+                      iconColor: AppColors.textOnDark,
                       onPressed: () => notifier.declineCall(),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: const BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.phone_down_fill,
-                          color: AppColors.textOnDark,
-                          size: 16,
-                        ),
-                      ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     // Answer
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(36, 36),
+                    SleraIconButton.filled(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.phone,
+                      selected: true,
+                      color: AppColors.success,
+                      iconColor: AppColors.textOnDark,
                       onPressed: () => notifier.answerCall(),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: const BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.phone_fill,
-                          color: AppColors.textOnDark,
-                          size: 16,
-                        ),
-                      ),
                     ),
                   ] else ...[
                     // Mute Toggle
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(34, 34),
+                    SleraIconButton.filled(
+                      size: SleraIconButtonSize.small,
+                      appIcon: callState.isMuted
+                          ? AppIcons.micMuted
+                          : AppIcons.mic,
+                      selected: !callState.isMuted,
+                      color: callState.isMuted
+                          ? AppColors.error.withValues(alpha: 0.25)
+                          : AppColors.overlayMid,
+                      iconColor: callState.isMuted
+                          ? AppColors.error
+                          : AppColors.textOnDark,
                       onPressed: () => notifier.toggleMute(),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: callState.isMuted
-                              ? AppColors.error.withValues(alpha: 0.25)
-                              : AppColors.overlayMid,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          callState.isMuted
-                              ? CupertinoIcons.mic_off
-                              : CupertinoIcons.mic_fill,
-                          color: callState.isMuted
-                              ? AppColors.error
-                              : AppColors.textOnDark,
-                          size: 15,
-                        ),
-                      ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xs),
 
                     // Speaker Output Toggle
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(34, 34),
+                    SleraIconButton.filled(
+                      size: SleraIconButtonSize.small,
+                      appIcon: callState.isSpeakerOn
+                          ? AppIcons.volumeOn
+                          : AppIcons.volumeOff,
+                      color: callState.isSpeakerOn
+                          ? AppColors.primary.withValues(alpha: 0.3)
+                          : AppColors.overlayMid,
+                      iconColor: callState.isSpeakerOn
+                          ? AppColors.primaryLight
+                          : AppColors.textOnDark,
                       onPressed: () => notifier.toggleSpeaker(),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: callState.isSpeakerOn
-                              ? AppColors.primary.withValues(alpha: 0.3)
-                              : AppColors.overlayMid,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          callState.isSpeakerOn
-                              ? CupertinoIcons.volume_up
-                              : CupertinoIcons.volume_down,
-                          color: callState.isSpeakerOn
-                              ? AppColors.primaryLight
-                              : AppColors.textOnDark,
-                          size: 15,
-                        ),
-                      ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xs),
 
                     // End Call Button
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(36, 36),
+                    SleraIconButton.filled(
+                      size: SleraIconButtonSize.small,
+                      icon: Icons.call_end_rounded,
+                      color: AppColors.error,
+                      iconColor: AppColors.textOnDark,
                       onPressed: () => notifier.endCall(),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: const BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.phone_down_fill,
-                          color: AppColors.textOnDark,
-                          size: 16,
-                        ),
-                      ),
                     ),
                   ],
                 ],

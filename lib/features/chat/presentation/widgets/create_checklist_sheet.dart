@@ -1,12 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/chat_provider.dart';
 
@@ -101,8 +99,8 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
             ),
             child: Row(
               children: [
-                IconButton(
-                  icon: const Icon(CupertinoIcons.xmark),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.close,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const Spacer(),
@@ -135,10 +133,13 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                   controller: _titleController,
                   decoration: InputDecoration(
                     labelText: t.chatChecklistTitleHint,
-                    prefixIcon: const Icon(
-                      CupertinoIcons.checkmark_rectangle,
-                      color: AppColors.primary,
-                      size: 20,
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.all(AppSpacing.sm),
+                      child: AppIcon(
+                        AppIcons.checkSquare,
+                        color: AppColors.primary,
+                        size: AppIconSize.control,
+                      ),
                     ),
                     border: const OutlineInputBorder(
                       borderRadius: AppRadius.inputRadius,
@@ -154,12 +155,12 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                 // Section Label
                 Row(
                   children: [
-                    const Icon(
-                      CupertinoIcons.list_bullet,
-                      size: 16,
+                    const AppIcon(
+                      AppIcons.list,
+                      size: AppIconSize.inline,
                       color: AppColors.primary,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xs),
                     Text(
                       t.tasksAndItems,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -217,13 +218,11 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                           ),
                         ),
                         if (_itemControllers.length > 1) ...[
-                          const SizedBox(width: 4),
-                          IconButton(
-                            icon: const Icon(
-                              CupertinoIcons.trash,
-                              size: 18,
-                              color: AppColors.error,
-                            ),
+                          const SizedBox(width: AppSpacing.xs),
+                          SleraIconButton.ghost(
+                            size: SleraIconButtonSize.small,
+                            appIcon: AppIcons.delete,
+                            iconColor: AppColors.error,
                             onPressed: () => _removeItem(index),
                           ),
                         ],
@@ -232,41 +231,30 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                   );
                 }),
 
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
 
                 // Add Item Button
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.buttonRadius,
-                    ),
-                  ),
+                SleraButton.outlined(
+                  width: double.infinity,
+                  icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+                  label: t.chatChecklistAddItem,
                   onPressed: _addItem,
-                  icon: const Icon(CupertinoIcons.plus, size: 16),
-                  label: Text(t.chatChecklistAddItem),
                 ),
 
                 const SizedBox(height: AppSpacing.xl),
 
                 // Submit Button
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.buttonRadius,
-                    ),
+                SleraButton.filled(
+                  size: SleraButtonSize.large,
+                  width: double.infinity,
+                  icon: const AppIcon(
+                    AppIcons.send,
+                    selected: true,
+                    size: 18,
+                    color: AppColors.textOnPrimary,
                   ),
+                  label: t.chatChecklistShare,
                   onPressed: _submit,
-                  icon: const Icon(CupertinoIcons.paperplane_fill, size: 18),
-                  label: Text(
-                    t.chatChecklistShare,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
                 ),
               ],
             ),

@@ -1,17 +1,16 @@
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
-import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -355,15 +354,15 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             surfaceTintColor: Theme.of(context).colorScheme.surface,
             scrolledUnderElevation: 3.0,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.xmark),
+            leading: SleraIconButton.ghost(
+              appIcon: AppIcons.close,
               onPressed: () => context.pop(),
             ),
             title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
             actions: [
               if (widget.recipe == null &&
                   ref.watch(recipeDraftProvider) != null)
-                IconButton(
+                SleraIconButton.ghost(
                   tooltip: t.clearDraft,
                   onPressed: () {
                     ref.read(recipeDraftProvider.notifier).clearDraft();
@@ -380,18 +379,15 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                       tags = [];
                     });
                   },
-                  icon: const Icon(CupertinoIcons.trash),
+                  appIcon: AppIcons.delete,
                 ),
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.md),
-                child: FilledButton(
+                child: SleraButton.filled(
                   onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-                  child: isSaving
-                      ? const AppleLoadingIndicator(
-                          size: AppSpacing.lg,
-                          color: AppColors.textOnPrimary,
-                        )
-                      : Text(t.saveRecipe),
+                  isLoading: isSaving,
+                  label: t.saveRecipe,
+                  size: SleraButtonSize.small,
                 ),
               ),
             ],

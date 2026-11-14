@@ -1,14 +1,12 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../shared/widgets/media/recipe_image.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
@@ -123,24 +121,20 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(5, (index) {
             final starValue = index + 1;
-            return IconButton(
-              icon: Icon(
-                (_rating ?? 0) >= starValue
-                    ? CupertinoIcons.star_fill
-                    : CupertinoIcons.star,
-                color: (_rating ?? 0) >= starValue
-                    ? AppColors.star
-                    : theme.colorScheme.outline,
-                size: 32,
-              ),
+            final filled = (_rating ?? 0) >= starValue;
+            return SleraIconButton.ghost(
+              icon: filled ? AppIcons.star.fill : AppIcons.star.outline,
+              color: filled ? AppColors.star : theme.colorScheme.outline,
+              size: SleraIconButtonSize.large,
               onPressed: () => setState(() => _rating = starValue),
             );
           }),
         ),
         if (_rating != null)
-          TextButton(
+          SleraButton.ghost(
             onPressed: () => setState(() => _rating = null),
-            child: Text(t.clearRating),
+            label: t.clearRating,
+            size: SleraButtonSize.small,
           ),
         const SizedBox(height: AppSpacing.xl),
         AppTextField(
@@ -189,9 +183,9 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                               color: AppColors.overlayMid,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              CupertinoIcons.xmark,
-                              size: 12,
+                            child: const AppIcon(
+                              AppIcons.close,
+                              size: AppIconSize.inline - 4,
                               color: AppColors.textOnDark,
                             ),
                           ),
@@ -203,13 +197,14 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
               },
             ),
           ),
-        TextButton.icon(
+        SleraButton.ghost(
           onPressed: _pickImage,
-          icon: const Icon(CupertinoIcons.camera),
-          label: Text(t.addPhoto, style: AppTypography.buttonMedium),
+          icon: const AppIcon(AppIcons.camera, size: AppIconSize.inline),
+          label: t.addPhoto,
+          width: double.infinity,
         ),
         const SizedBox(height: AppSpacing.xl),
-        FilledButton(
+        SleraButton.filled(
           onPressed: _isSubmitting
               ? null
               : () async {

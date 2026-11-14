@@ -6,11 +6,7 @@ void main() {
   testWidgets('SleraCard renders static child content', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: SleraCard(
-            child: Text('Culinary Recipe Card'),
-          ),
-        ),
+        home: Scaffold(body: SleraCard(child: Text('Culinary Recipe Card'))),
       ),
     );
 

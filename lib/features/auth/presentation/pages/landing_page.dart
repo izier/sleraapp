@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flag/flag.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -16,10 +16,11 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
@@ -277,12 +278,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               ? AppColors.surfaceDark
               : AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          icon: Icon(
-            CupertinoIcons.chevron_down,
+          icon: AppIcon(
+            AppIcons.chevronDown,
             color: Theme.of(
               context,
             ).colorScheme.onSurface.withValues(alpha: 0.6),
-            size: 14,
+            size: AppIconSize.inline,
           ),
           selectedItemBuilder: (context) {
             return AppLocalizations.supportedLocales.map((loc) {
@@ -361,27 +362,27 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       _WalkthroughStep(
         title: t.landingStepCaptureTitle,
         description: t.landingStepCaptureDesc,
-        icon: CupertinoIcons.sparkles,
+        icon: AppIcons.aiSparkles,
         previewBuilder: (context) =>
             _buildCapturePreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepPantryTitle,
         description: t.landingStepPantryDesc,
-        icon: CupertinoIcons.archivebox,
+        icon: AppIcons.pantry,
         previewBuilder: (context) => _buildPantryPreview(context, t),
       ),
       _WalkthroughStep(
         title: t.landingStepShoppingTitle,
         description: t.landingStepShoppingDesc,
-        icon: CupertinoIcons.cart,
+        icon: AppIcons.shopping,
         previewBuilder: (context) =>
             _buildShoppingPreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepCookingTitle,
         description: t.landingStepCookingDesc,
-        icon: CupertinoIcons.mic_fill,
+        icon: AppIcons.mic,
         previewBuilder: (context) => _buildCookingPreview(context, t),
       ),
     ];
@@ -432,10 +433,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 child: Row(
                                   key: ValueKey('title_$_currentPage'),
                                   children: [
-                                    Icon(
+                                    AppIcon(
                                       steps[_currentPage].icon,
+                                      selected: true,
                                       color: AppColors.primary,
-                                      size: 20,
+                                      size: AppIconSize.control,
                                     ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Flexible(
@@ -477,7 +479,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     maintainAnimation: true,
                                     maintainState: true,
                                     child: SleraIconButton.ghost(
-                                      icon: CupertinoIcons.chevron_left,
+                                      appIcon: AppIcons.back,
                                       size: SleraIconButtonSize.small,
                                       onPressed: () {
                                         _pageController.previousPage(
@@ -533,7 +535,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     maintainAnimation: true,
                                     maintainState: true,
                                     child: SleraIconButton.ghost(
-                                      icon: CupertinoIcons.chevron_right,
+                                      appIcon: AppIcons.forward,
                                       size: SleraIconButtonSize.small,
                                       onPressed: () {
                                         _pageController.nextPage(
@@ -739,18 +741,18 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                             key: ValueKey('compact_title_$_currentPage'),
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
+                              AppIcon(
                                 steps[_currentPage].icon,
+                                selected: true,
                                 color: AppColors.primary,
-                                size: 20,
+                                size: AppIconSize.control,
                               ),
                               const SizedBox(width: AppSpacing.sm),
                               Flexible(
                                 child: Text(
                                   steps[_currentPage].title,
-                                  style: AppTypography.title3Emphasized.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: AppTypography.title3Emphasized
+                                      .copyWith(fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
@@ -790,13 +792,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               maintainAnimation: true,
                               maintainState: true,
                               child: SleraIconButton.ghost(
-                                icon: CupertinoIcons.chevron_left,
+                                appIcon: AppIcons.back,
                                 size: SleraIconButtonSize.small,
                                 onPressed: () {
                                   _pageController.previousPage(
-                                    duration: const Duration(
-                                      milliseconds: 350,
-                                    ),
+                                    duration: const Duration(milliseconds: 350),
                                     curve: Curves.easeInOutCubic,
                                   );
                                 },
@@ -840,13 +840,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               maintainAnimation: true,
                               maintainState: true,
                               child: SleraIconButton.ghost(
-                                icon: CupertinoIcons.chevron_right,
+                                appIcon: AppIcons.forward,
                                 size: SleraIconButtonSize.small,
                                 onPressed: () {
                                   _pageController.nextPage(
-                                    duration: const Duration(
-                                      milliseconds: 350,
-                                    ),
+                                    duration: const Duration(milliseconds: 350),
                                     curve: Curves.easeInOutCubic,
                                   );
                                 },
@@ -910,8 +908,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         vertical: AppSpacing.xs + 2,
                       ),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.05),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.05,
+                        ),
                         borderRadius: BorderRadius.circular(AppRadius.xs),
                         border: Border.all(
                           color: Theme.of(
@@ -921,8 +920,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            CupertinoIcons.link,
+                          AppIcon(
+                            AppIcons.link,
                             size: 14,
                             color: Theme.of(
                               context,
@@ -978,8 +977,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
                     value: _importProgress,
-                    backgroundColor: theme.colorScheme.onSurface
-                        .withValues(alpha: 0.08),
+                    backgroundColor: theme.colorScheme.onSurface.withValues(
+                      alpha: 0.08,
+                    ),
                     color: AppColors.primary,
                     minHeight: 4,
                   ),
@@ -1007,8 +1007,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 .withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
-                          child: Icon(
-                            CupertinoIcons.square_favorites_alt,
+                          child: AppIcon(
+                            AppIcons.recipes,
                             color: theme.colorScheme.primary,
                             size: 32,
                           ),
@@ -1037,8 +1037,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(
-                                          CupertinoIcons.star_fill,
+                                        const AppIcon(
+                                          AppIcons.star,
+                                          selected: true,
                                           color: AppColors.star,
                                           size: 10,
                                         ),
@@ -1067,8 +1068,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 const Spacer(),
                                 Row(
                                   children: [
-                                    Icon(
-                                      CupertinoIcons.timer,
+                                    AppIcon(
+                                      AppIcons.timer,
                                       size: 12,
                                       color: theme.colorScheme.primary,
                                     ),
@@ -1082,8 +1083,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                       ),
                                     ),
                                     const SizedBox(width: AppSpacing.md),
-                                    Icon(
-                                      CupertinoIcons.person_2,
+                                    AppIcon(
+                                      AppIcons.people,
                                       size: 12,
                                       color: theme.colorScheme.primary,
                                     ),
@@ -1103,8 +1104,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Icon(
-                          CupertinoIcons.ellipsis_vertical,
+                        AppIcon(
+                          AppIcons.ellipsisVertical,
                           color: theme.colorScheme.onSurfaceVariant,
                           size: 18,
                         ),
@@ -1114,16 +1115,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Center(
-                  child: TextButton(
+                  child: SleraButton.ghost(
+                    label: t.cancel,
+                    size: SleraButtonSize.small,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.6),
                     onPressed: _resetMockImport,
-                    child: Text(
-                      t.cancel,
-                      style: AppTypography.buttonSmall.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
                   ),
                 ),
               ] else ...[
@@ -1132,9 +1130,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   height: 90,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurface.withValues(
-                      alpha: 0.02,
-                    ),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(
                       color: Theme.of(
@@ -1202,9 +1198,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     return IngredientStatusCard(
       title: name,
       subtitle: isOutOfStock ? '0 pcs' : '$count pcs',
-      icon: isOutOfStock
-          ? CupertinoIcons.xmark_circle
-          : CupertinoIcons.archivebox,
+      appIcon: isOutOfStock ? AppIcons.close : AppIcons.pantry,
       statusLabel: isOutOfStock ? t.pantryStatusOut : t.pantryStatusReady,
       statusColor: isOutOfStock ? AppColors.error : AppColors.success,
       trailing: Row(
@@ -1223,7 +1217,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 shape: BoxShape.circle,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              child: const Icon(CupertinoIcons.minus, size: 14),
+              child: const AppIcon(AppIcons.remove, size: 14),
             ),
           ),
           const SizedBox(width: 8),
@@ -1245,7 +1239,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 shape: BoxShape.circle,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              child: const Icon(CupertinoIcons.plus, size: 14),
+              child: const AppIcon(AppIcons.add, size: 14),
             ),
           ),
         ],
@@ -1354,7 +1348,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     return IngredientStatusCard(
       title: name,
       subtitle: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
-      icon: isChecked ? CupertinoIcons.check_mark_circled : CupertinoIcons.cart,
+      appIcon: isChecked ? AppIcons.checkCircle : AppIcons.shopping,
       statusLabel: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
       statusColor: isChecked ? AppColors.success : AppColors.warning,
       priceLabel: price,
@@ -1480,50 +1474,36 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               Row(
                 children: [
                   Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.xs),
-                          ),
-                        ),
-                        onPressed: _activeStep > 0
-                            ? () {
-                                setState(() => _activeStep--);
-                                HapticFeedback.lightImpact();
-                              }
-                            : null,
-                        icon: const Icon(CupertinoIcons.chevron_left, size: 14),
-                        label: Text(
-                          t.landingCookPrevCommand,
-                          style: AppTypography.buttonSmall,
-                        ),
+                    child: SleraButton.outlined(
+                      label: t.landingCookPrevCommand,
+                      icon: const AppIcon(
+                        AppIcons.back,
+                        size: AppIconSize.inline,
                       ),
+                      size: SleraButtonSize.regular,
+                      onPressed: _activeStep > 0
+                          ? () {
+                              setState(() => _activeStep--);
+                              HapticFeedback.lightImpact();
+                            }
+                          : null,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.xs),
-                          ),
-                        ),
-                        onPressed: _activeStep < stepsList.length - 1
-                            ? () {
-                                setState(() => _activeStep++);
-                                HapticFeedback.lightImpact();
-                              }
-                            : null,
-                        icon: const Icon(CupertinoIcons.arrow_right, size: 14),
-                        label: Text(
-                          t.landingCookNextCommand,
-                          style: AppTypography.buttonSmall,
-                        ),
+                    child: SleraButton.filled(
+                      label: t.landingCookNextCommand,
+                      icon: const AppIcon(
+                        AppIcons.arrowRight,
+                        size: AppIconSize.inline,
                       ),
+                      size: SleraButtonSize.regular,
+                      onPressed: _activeStep < stepsList.length - 1
+                          ? () {
+                              setState(() => _activeStep++);
+                              HapticFeedback.lightImpact();
+                            }
+                          : null,
                     ),
                   ),
                 ],
@@ -1545,6 +1525,6 @@ class _WalkthroughStep {
   });
   final String title;
   final String description;
-  final IconData icon;
+  final AppIconPair icon;
   final WidgetBuilder previewBuilder;
 }

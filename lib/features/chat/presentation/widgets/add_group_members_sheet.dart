@@ -1,12 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -142,8 +139,8 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                                   color: AppColors.error,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  CupertinoIcons.xmark,
+                                child: const AppIcon(
+                                  AppIcons.close,
                                   size: 10,
                                   color: AppColors.textOnPrimary,
                                 ),
@@ -177,7 +174,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           AppTextField(
             controller: _searchController,
             hintText: t.searchFriendsToAdd,
-            prefixIcon: CupertinoIcons.search,
+            prefixIcon: AppIcons.search.outline,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
 
@@ -258,8 +255,8 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                               ),
                             ),
                             child: isSelected
-                                ? const Icon(
-                                    CupertinoIcons.checkmark,
+                                ? const AppIcon(
+                                    AppIcons.check,
                                     size: 14,
                                     color: AppColors.textOnPrimary,
                                   )
@@ -293,30 +290,12 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           const SizedBox(height: AppSpacing.md),
 
           // Add CTA Button
-          FilledButton(
+          SleraButton.filled(
+            size: SleraButtonSize.large,
+            width: double.infinity,
+            isLoading: _isAdding,
+            label: '${t.addMembersButton} (${_selectedUsers.length})',
             onPressed: (_selectedUsers.isEmpty || _isAdding) ? null : _addMembers,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.pillRadius,
-              ),
-            ),
-            child: _isAdding
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.textOnPrimary,
-                    ),
-                  )
-                : Text(
-                    '${t.addMembersButton} (${_selectedUsers.length})',
-                    style: AppTypography.headline.copyWith(
-                      color: AppColors.textOnPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
           ),
         ],
       );

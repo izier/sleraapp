@@ -1,11 +1,14 @@
 import 'dart:io';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../widgets/ephemeral_media_picker_sheet.dart';
 
@@ -206,13 +209,14 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                             VideoPlayer(_controller),
                             if (!_isPlaying)
                               Container(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(AppSpacing.lg),
                                 decoration: const BoxDecoration(
                                   color: AppColors.overlayMid,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  CupertinoIcons.play_fill,
+                                child: const AppIcon(
+                                  AppIcons.play,
+                                  selected: true,
                                   color: AppColors.textOnDark,
                                   size: 40,
                                 ),
@@ -231,7 +235,10 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [AppColors.overlayDark, AppColors.transparent],
@@ -242,25 +249,22 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, color: AppColors.textOnDark, size: 24),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.close,
+                    iconColor: AppColors.textOnDark,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   Row(
                     children: [
                       // Sound / Mute Toggle Button
-                      IconButton(
-                        icon: Icon(
-                          _isMuted
-                              ? CupertinoIcons.speaker_slash_fill
-                              : CupertinoIcons.speaker_2_fill,
-                          color: _isMuted ? AppColors.warning : AppColors.textOnDark,
-                          size: 24,
-                        ),
+                      SleraIconButton.ghost(
+                        appIcon: _isMuted ? AppIcons.volumeOff : AppIcons.volumeOn,
+                        selected: true,
+                        iconColor: _isMuted ? AppColors.warning : AppColors.textOnDark,
                         tooltip: _isMuted ? t.chatMuted : t.chatMute,
                         onPressed: _toggleMute,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
 
                       // Ephemeral Toggle Button
                       EphemeralMediaButton(
@@ -268,21 +272,14 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                         ephemeralSeconds: _ephemeralSeconds,
                         onTap: _showEphemeralSheet,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
 
                       // Done / Confirm Button
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          shape: const CircleBorder(),
-                          padding: const EdgeInsets.all(12),
-                        ),
+                      SleraIconButton.filled(
+                        appIcon: AppIcons.check,
+                        color: AppColors.primary,
+                        iconColor: AppColors.textOnPrimary,
                         onPressed: _isInitialized ? _onDone : null,
-                        child: const Icon(
-                          CupertinoIcons.checkmark,
-                          color: AppColors.textOnPrimary,
-                          size: 20,
-                        ),
                       ),
                     ],
                   ),
@@ -294,14 +291,17 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
           // Bottom Trimming & Scrubber Bar with Precision Controls
           if (_isInitialized && _totalDurationSeconds > 0.5)
             Positioned(
-              bottom: 16,
-              left: 14,
-              right: 14,
+              bottom: AppSpacing.lg,
+              left: AppSpacing.md,
+              right: AppSpacing.md,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.md,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceDark.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                   border: Border.all(color: AppColors.textOnDark.withValues(alpha: 0.12)),
                   boxShadow: const [
                     BoxShadow(
@@ -318,7 +318,11 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                       children: [
                         Row(
                           children: [
-                            const Icon(CupertinoIcons.scissors, color: AppColors.primary, size: 16),
+                            const Icon(
+                              Icons.content_cut_rounded,
+                              color: AppColors.primary,
+                              size: 16,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               t.chatTrimVideo,
@@ -337,7 +341,7 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                         ),
                       ],
                     ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
 
                       RangeSlider(
                         values: RangeValues(_startSeconds, _endSeconds),
@@ -368,12 +372,14 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                                 label: '-0.1s',
                                 onTap: () => _adjustStart(-0.1),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               Text(
                                 t.startTimeLabel(_formatDuration(_startSeconds, showTenths: true)),
-                                style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
+                                style: AppTypography.caption2.copyWith(
+                                  color: AppColors.textSecondaryDark,
+                                ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               _StepButton(
                                 label: '+0.1s',
                                 onTap: () => _adjustStart(0.1),
@@ -388,12 +394,14 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                                 label: '-0.1s',
                                 onTap: () => _adjustEnd(-0.1),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               Text(
                                 t.endTimeLabel(_formatDuration(_endSeconds, showTenths: true)),
-                                style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
+                                style: AppTypography.caption2.copyWith(
+                                  color: AppColors.textSecondaryDark,
+                                ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               _StepButton(
                                 label: '+0.1s',
                                 onTap: () => _adjustEnd(0.1),

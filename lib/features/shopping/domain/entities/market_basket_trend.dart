@@ -71,7 +71,10 @@ class StoreTypeBasketCost {
     required this.savingsVsSupermarketPercent,
   });
 
-  factory StoreTypeBasketCost.fromMap(String storeType, Map<String, dynamic> data) {
+  factory StoreTypeBasketCost.fromMap(
+    String storeType,
+    Map<String, dynamic> data,
+  ) {
     return StoreTypeBasketCost(
       storeType: storeType,
       basketCost: (data['basketCost'] as num?)?.toDouble() ?? 0.0,

@@ -1,9 +1,7 @@
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../../app/theme/app_theme.dart';
 
 class VariationSelector extends StatelessWidget {
   const VariationSelector({
@@ -42,12 +40,12 @@ class VariationSelector extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              CupertinoIcons.sparkles,
+            AppIcon(
+              AppIcons.aiSparkles,
               color: isOriginal
                   ? theme.colorScheme.onSurfaceVariant
                   : theme.colorScheme.primary,
-              size: 20,
+              size: AppIconSize.control,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -74,9 +72,9 @@ class VariationSelector extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              CupertinoIcons.chevron_right,
-              size: 16,
+            AppIcon(
+              AppIcons.forward,
+              size: AppIconSize.inline,
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ],

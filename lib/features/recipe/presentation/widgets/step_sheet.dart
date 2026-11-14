@@ -1,13 +1,12 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/step.dart';
@@ -209,9 +208,9 @@ class _StepSheetState extends State<StepSheet> {
                                 color: AppColors.overlayMid,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                CupertinoIcons.xmark,
-                                size: 12,
+                              child: const AppIcon(
+                                AppIcons.close,
+                                size: AppIconSize.inline - 4,
                                 color: AppColors.textOnPrimary,
                               ),
                             ),
@@ -258,9 +257,10 @@ class _StepSheetState extends State<StepSheet> {
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              const Icon(
-                                CupertinoIcons.play_circle_fill,
-                                size: 36,
+                              const AppIcon(
+                                AppIcons.play,
+                                selected: true,
+                                size: AppIconSize.feature + 8,
                                 color: AppColors.overlayMid,
                               ),
                               Positioned(
@@ -294,9 +294,9 @@ class _StepSheetState extends State<StepSheet> {
                                 color: AppColors.overlayMid,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                CupertinoIcons.xmark,
-                                size: 12,
+                              child: const AppIcon(
+                                AppIcons.close,
+                                size: AppIconSize.inline - 4,
                                 color: AppColors.textOnPrimary,
                               ),
                             ),
@@ -329,26 +329,25 @@ class _StepSheetState extends State<StepSheet> {
               Expanded(
                 child: Text(t.addTimer, style: AppTypography.labelLarge),
               ),
-              TextButton.icon(
+              SleraButton.ghost(
+                size: SleraButtonSize.small,
                 onPressed: () =>
                     setState(() => _isAddingTimer = !_isAddingTimer),
-                icon: Icon(
-                  _isAddingTimer ? CupertinoIcons.xmark : CupertinoIcons.timer,
+                icon: AppIcon(
+                  _isAddingTimer ? AppIcons.close : AppIcons.timer,
+                  size: AppIconSize.inline,
                 ),
-                label: Text(
-                  _isAddingTimer ? t.cancel : t.addTimer,
-                  style: AppTypography.buttonMedium,
-                ),
+                label: _isAddingTimer ? t.cancel : t.addTimer,
               ),
-              IconButton.filledTonal(
+              SleraIconButton.tonal(
                 onPressed: _pickImage,
-                icon: const Icon(CupertinoIcons.camera),
+                appIcon: AppIcons.camera,
                 tooltip: t.addImage,
               ),
               const SizedBox(width: AppSpacing.xs),
-              IconButton.filledTonal(
+              SleraIconButton.tonal(
                 onPressed: _showVideoLinkDialog,
-                icon: const Icon(CupertinoIcons.video_camera),
+                appIcon: AppIcons.videocam,
                 tooltip: t.addVideoLink,
               ),
             ],
@@ -372,7 +371,10 @@ class _StepSheetState extends State<StepSheet> {
 
                 return Chip(
                   label: Text(label, style: AppTypography.footnote),
-                  deleteIcon: const Icon(CupertinoIcons.xmark, size: 14),
+                  deleteIcon: const AppIcon(
+                    AppIcons.close,
+                    size: AppIconSize.inline - 2,
+                  ),
                   onDeleted: () =>
                       setState(() => _timers = [..._timers]..removeAt(index)),
                   visualDensity: VisualDensity.compact,
@@ -419,13 +421,14 @@ class _StepSheetState extends State<StepSheet> {
                         ],
                       ),
                     ),
-                    TextButton.icon(
+                    SleraButton.ghost(
+                      size: SleraButtonSize.small,
                       onPressed: _addTimer,
-                      icon: const Icon(CupertinoIcons.check_mark),
-                      label: Text(
-                        t.addTimer,
-                        style: AppTypography.buttonMedium,
+                      icon: const AppIcon(
+                        AppIcons.check,
+                        size: AppIconSize.inline,
                       ),
+                      label: t.addTimer,
                     ),
                   ],
                 ),
@@ -436,19 +439,18 @@ class _StepSheetState extends State<StepSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SleraButton.outlined(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(t.cancel, style: AppTypography.buttonMedium),
+                  label: t.cancel,
+                  width: double.infinity,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: ElevatedButton(
+                child: SleraButton.filled(
                   onPressed: _submit,
-                  child: Text(
-                    widget.step == null ? t.addStep : t.saveStep,
-                    style: AppTypography.buttonMedium,
-                  ),
+                  label: widget.step == null ? t.addStep : t.saveStep,
+                  width: double.infinity,
                 ),
               ),
             ],

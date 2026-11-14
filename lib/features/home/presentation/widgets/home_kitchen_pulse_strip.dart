@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,10 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 
@@ -22,9 +24,7 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
     final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
     final shoppingItems = ref.watch(shoppingListProvider).asData?.value ?? [];
 
@@ -38,17 +38,10 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
       return days <= 2;
     }).length;
 
-    return Container(
+    return SleraCard.outlined(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-        ),
+        horizontal: AppSpacing.base,
+        vertical: AppSpacing.xs6,
       ),
       child: Row(
         children: [
@@ -59,14 +52,14 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
               child: Row(
                 children: [
                   _PulseChip(
-                    icon: CupertinoIcons.archivebox_fill,
-                    iconColor: theme.colorScheme.primary,
+                    icon: AppIcons.pantry,
+                    iconColor: ext.primaryText,
                     label: t.homeKitchenPulseInStock(pantryCount),
                     onTap: () => context.go('${RouteNames.kitchen}?tab=pantry'),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _PulseChip(
-                    icon: CupertinoIcons.cart_fill,
+                    icon: AppIcons.shopping,
                     iconColor: AppColors.secondary,
                     label: t.homeKitchenPulseToBuy(toBuyCount),
                     onTap: () => context.go('${RouteNames.kitchen}?tab=shopping'),
@@ -74,8 +67,8 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
                   if (expiringCount > 0) ...[
                     const SizedBox(width: AppSpacing.sm),
                     _PulseChip(
-                      icon: CupertinoIcons.exclamationmark_triangle_fill,
-                      iconColor: AppColors.warning,
+                      icon: AppIcons.warning,
+                      iconColor: ext.warningText,
                       label: t.homeKitchenPulseExpiring(expiringCount),
                       isWarning: true,
                       onTap: () => context.go('${RouteNames.kitchen}?tab=pantry'),
@@ -86,17 +79,12 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          IconButton(
+          SleraIconButton.ghost(
             onPressed: () => context.go(RouteNames.kitchen),
-            icon: Icon(
-              CupertinoIcons.chevron_right,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            appIcon: AppIcons.forward,
+            color: ext.textSecondary,
+            size: SleraIconButtonSize.small,
             tooltip: t.kitchen,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
           ),
         ],
       ),
@@ -113,7 +101,7 @@ class _PulseChip extends StatelessWidget {
     this.isWarning = false,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final Color iconColor;
   final String label;
   final VoidCallback onTap;
@@ -121,27 +109,23 @@ class _PulseChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
-    final bg = isWarning
-        ? AppColors.warning.withValues(alpha: 0.12)
-        : appTheme.surfaceAltColor;
+    final bg = isWarning ? appTheme.warningBg : appTheme.surfaceAltColor;
 
     final border = isWarning
-        ? AppColors.warning.withValues(alpha: 0.35)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.2);
+        ? appTheme.warningText.withValues(alpha: 0.3)
+        : appTheme.borderHairline;
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadius.chipRadius,
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: 4,
+            vertical: AppSpacing.xs,
           ),
           decoration: BoxDecoration(
             color: bg,
@@ -151,15 +135,17 @@ class _PulseChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: iconColor),
-              const SizedBox(width: 5),
+              AppIcon(
+                icon,
+                selected: true,
+                size: AppIconSize.inline - 2,
+                color: iconColor,
+              ),
+              const SizedBox(width: AppSpacing.inlineGap),
               Text(
                 label,
-                style: AppTypography.caption1Emphasized.copyWith(
-                  color: isWarning
-                      ? AppColors.warning
-                      : theme.colorScheme.onSurface,
-                  fontSize: 12,
+                style: AppTypography.footnoteEmphasized.copyWith(
+                  color: isWarning ? appTheme.warningText : appTheme.textPrimary,
                 ),
               ),
             ],

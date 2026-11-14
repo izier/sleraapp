@@ -1,11 +1,12 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/entities/household_invitation.dart';
@@ -83,22 +84,8 @@ class _PendingHouseholdInviteBannerState
         theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final t = AppLocalizations.of(context)!;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.colorScheme.primary.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+    return SleraCard.outlined(
+      borderColor: theme.colorScheme.primary.withValues(alpha: 0.25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -112,10 +99,13 @@ class _PendingHouseholdInviteBannerState
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  CupertinoIcons.person_2_fill,
-                  color: theme.colorScheme.primary,
-                  size: 20,
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.people,
+                    selected: true,
+                    color: theme.colorScheme.primary,
+                    size: AppIconSize.control,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -126,17 +116,17 @@ class _PendingHouseholdInviteBannerState
                     Text(
                       t.kitchenInviteBannerTitle,
                       style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
+                        color: appTheme.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       t.kitchenInviteBannerBody(
                         widget.invite.inviterName,
                         widget.invite.householdName,
                       ),
                       style: AppTypography.footnote.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: appTheme.textSecondary,
                       ),
                     ),
                   ],
@@ -153,27 +143,17 @@ class _PendingHouseholdInviteBannerState
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
+              SleraButton.ghost(
+                size: SleraButtonSize.small,
+                label: t.declineInvite,
+                foregroundColor: appTheme.textSecondary,
                 onPressed: _isProcessing ? null : _decline,
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurfaceVariant,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                ),
-                child: Text(t.declineInvite),
               ),
               const SizedBox(width: AppSpacing.xs),
-              FilledButton.tonal(
+              SleraButton.tonal(
+                size: SleraButtonSize.small,
+                label: t.acceptInvite,
                 onPressed: _isProcessing ? null : _accept,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                ),
-                child: Text(t.acceptInvite),
               ),
             ],
           ),

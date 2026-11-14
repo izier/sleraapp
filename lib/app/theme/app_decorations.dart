@@ -1,25 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme_extension.dart';
 import 'tokens/app_colors.dart';
 import 'tokens/app_gradients.dart';
 import 'tokens/app_radius.dart';
 import 'tokens/app_shadows.dart';
 
 //  10. COMPONENT STYLE HELPERS
-//     Reusable decoration & style factories for food-specific UI patterns
+//     Reusable decoration & style factories backed strictly by design tokens.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AppDecorations {
   AppDecorations._();
 
   // ── Food Card (hero photo card with rounded corners) ─────────────────────
-  // Usage: AppDecorations.foodCard(context)
   static BoxDecoration foodCard(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      color: isDark ? AppColors.cardDark : AppColors.cardLight,
+      color: ext.cardColor,
       borderRadius: AppRadius.cardRadius,
-      boxShadow: isDark ? [] : AppShadows.card,
+      border: Border.all(color: ext.borderHairline, width: 0.5),
+      boxShadow: isDark ? AppShadows.none : AppShadows.subtle,
     );
   }
 
@@ -31,9 +33,9 @@ class AppDecorations {
 
   // ── Category Chip (unselected) ────────────────────────────────────────────
   static BoxDecoration categoryChipDefault(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return BoxDecoration(
-      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+      color: ext.surfaceAltColor,
       borderRadius: AppRadius.pillRadius,
     );
   }
@@ -46,26 +48,20 @@ class AppDecorations {
 
   // ── Rating Badge ──────────────────────────────────────────────────────────
   static BoxDecoration ratingBadge(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      color: (isDark ? AppColors.surfaceDark : AppColors.surfaceLight)
-          .withValues(alpha: 0.9),
+      color: ext.cardColor.withValues(alpha: 0.92),
       borderRadius: AppRadius.chipRadius,
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
+      boxShadow: isDark ? AppShadows.none : AppShadows.subtle,
     );
   }
 
   // ── Search Bar ────────────────────────────────────────────────────────────
   static BoxDecoration searchBar(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return BoxDecoration(
-      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+      color: ext.surfaceAltColor,
       borderRadius: AppRadius.inputRadius,
     );
   }
@@ -75,48 +71,40 @@ class AppDecorations {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       color: isDark ? AppColors.navBg : AppColors.navBgLight,
-      boxShadow: AppShadows.navBar,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      boxShadow: isDark ? AppShadows.none : AppShadows.navBar,
+      borderRadius: AppRadius.sheetRadius,
     );
   }
 
   // ── Quantity Stepper ──────────────────────────────────────────────────────
   static BoxDecoration quantityStepper(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return BoxDecoration(
-      color: isDark
-          ? AppColors.primaryDarker.withValues(alpha: 0.3)
-          : AppColors.primarySurface,
+      color: ext.tonalBg,
       borderRadius: AppRadius.pillRadius,
     );
   }
 
-  // ── Probabilistic Glass (Slera 2026) ──────────────────────────────────────
-  static BoxDecoration glass(BuildContext context, {double opacity = 0.1}) {
+  // ── Subtle Tinted Surface ─────────────────────────────────────────────────
+  static BoxDecoration glass(BuildContext context, {double opacity = 0.08}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = isDark ? AppColors.white : AppColors.black;
     return BoxDecoration(
-      color: (isDark ? Colors.white : Colors.black).withValues(alpha: opacity),
+      color: tint.withValues(alpha: opacity),
       borderRadius: AppRadius.cardRadius,
       border: Border.all(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        color: AppThemeExtension.of(context).borderHairline,
         width: 0.5,
       ),
     );
   }
 
   static BoxDecoration probabilistic(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return BoxDecoration(
-      color: isDark
-          ? AppColors.surfaceAltDark.withValues(alpha: 0.5)
-          : AppColors.surfaceAlt.withValues(alpha: 0.5),
+      color: ext.surfaceAltColor.withValues(alpha: 0.55),
       borderRadius: AppRadius.cardRadius,
-      border: Border.all(
-        color: AppColors.probabilisticBorder,
-        width: 1,
-        style: BorderStyle
-            .solid, // Note: Flutter doesn't natively support dashed borders in BoxDecoration easily without a custom painter
-      ),
+      border: Border.all(color: AppColors.probabilisticBorder, width: 1),
     );
   }
 

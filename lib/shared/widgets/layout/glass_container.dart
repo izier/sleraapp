@@ -1,6 +1,9 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_shadows.dart';
 
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
@@ -10,11 +13,12 @@ class GlassContainer extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
-    this.blur = 24.0,
-    this.opacity = 0.65,
+    this.blur = 16.0,
+    this.opacity = 0.78,
     this.color,
     this.border,
   });
+
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double? width;
@@ -27,35 +31,17 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveBorderRadius = borderRadius ?? AppRadius.cardRadius;
-
     final effectiveColor =
         color ??
-        (isDark
-            ? theme.colorScheme.surface.withValues(alpha: 0.55)
-            : theme.colorScheme.surface.withValues(alpha: 0.72));
-
-    final borderColor = isDark
-        ? theme.colorScheme.outlineVariant.withValues(alpha: 0.15)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.80);
-
-    final shadowColor = theme.colorScheme.shadow.withValues(
-      alpha: isDark ? 0.40 : 0.08,
-    );
+        ext.surfaceElevatedColor.withValues(alpha: isDark ? 0.72 : opacity);
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: effectiveBorderRadius,
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor,
-            blurRadius: 32,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: isDark ? AppShadows.none : AppShadows.floatingNav,
       ),
       child: ClipRRect(
         borderRadius: effectiveBorderRadius,
@@ -68,7 +54,8 @@ class GlassContainer extends StatelessWidget {
             decoration: BoxDecoration(
               color: effectiveColor,
               borderRadius: effectiveBorderRadius,
-              border: border ?? Border.all(color: borderColor, width: 0.8),
+              border:
+                  border ?? Border.all(color: ext.borderHairline, width: 0.6),
             ),
             child: child,
           ),

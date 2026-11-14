@@ -1,10 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../domain/entities/nutrition_info.dart';
 import 'nutriscore_badge.dart';
 
@@ -61,10 +58,11 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
             children: [
               Row(
                 children: [
-                  const Icon(
-                    CupertinoIcons.flame_fill,
+                  const AppIcon(
+                    AppIcons.cook,
+                    selected: true,
                     color: AppColors.primary,
-                    size: 20,
+                    size: AppIconSize.control,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -82,27 +80,16 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
 
           if (widget.showServingToggle && widget.servings > 1) ...[
             const SizedBox(height: AppSpacing.sm),
-            CupertinoSlidingSegmentedControl<bool>(
-              groupValue: _showPerServing,
-              children: {
-                true: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  child: Text(
-                    t.perServing,
-                    style: AppTypography.caption1Emphasized,
-                  ),
+            SleraTabBar<bool>(
+              selectedValue: _showPerServing,
+              onChanged: (val) => setState(() => _showPerServing = val),
+              items: [
+                SleraTabItem(value: true, label: t.perServing),
+                SleraTabItem(
+                  value: false,
+                  label: '${t.totalRecipe} (${widget.servings}x)',
                 ),
-                false: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  child: Text(
-                    '${t.totalRecipe} (${widget.servings}x)',
-                    style: AppTypography.caption1Emphasized,
-                  ),
-                ),
-              },
-              onValueChanged: (val) {
-                if (val != null) setState(() => _showPerServing = val);
-              },
+              ],
             ),
           ],
 

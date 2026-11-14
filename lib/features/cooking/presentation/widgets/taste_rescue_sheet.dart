@@ -1,17 +1,16 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/taste_rescue_ai_service.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -160,56 +159,22 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header Mode Switch (Instant Catalog vs Custom AI Chef)
-          Padding(
+          SleraTabBar<bool>(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CupertinoSlidingSegmentedControl<bool>(
-                    groupValue: _showAiTab,
-                    children: {
-                      false: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(CupertinoIcons.bolt_fill, size: 14),
-                            const SizedBox(width: 6),
-                            Text(
-                              t.instantFixes,
-                              style: AppTypography.footnote.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      true: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(CupertinoIcons.sparkles, size: 14),
-                            const SizedBox(width: 6),
-                            Text(
-                              t.askAiChef,
-                              style: AppTypography.footnote.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    },
-                    onValueChanged: (val) {
-                      if (val != null) {
-                        setState(() => _showAiTab = val);
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
+            selectedValue: _showAiTab,
+            onChanged: (val) => setState(() => _showAiTab = val),
+            items: [
+              SleraTabItem(
+                value: false,
+                label: t.instantFixes,
+                iconPair: AppIcons.tasteRescue,
+              ),
+              SleraTabItem(
+                value: true,
+                label: t.askAiChef,
+                iconPair: AppIcons.aiSparkles,
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -267,8 +232,9 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.info_circle_fill,
+                      AppIcon(
+                        AppIcons.info,
+                        selected: true,
                         size: 14,
                         color: theme.colorScheme.primary,
                       ),
@@ -396,12 +362,13 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(
-                                    CupertinoIcons.sparkles,
-                                    size: 16,
+                                  AppIcon(
+                                    AppIcons.aiSparkles,
+                                    selected: true,
+                                    size: AppIconSize.inline,
                                     color: theme.colorScheme.primary,
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(
                                       t.tasteTroubleshootingPrompt,
@@ -412,7 +379,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpacing.xs),
                               Text(
                                 t.tasteTroubleshootingDesc,
                                 style: AppTypography.caption1.copyWith(
@@ -420,7 +387,13 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              OutlinedButton.icon(
+                              SleraButton.outlined(
+                                size: SleraButtonSize.small,
+                                icon: const AppIcon(
+                                  AppIcons.magicWand,
+                                  size: 14,
+                                ),
+                                label: t.consultAiChef,
                                 onPressed: () {
                                   setState(() {
                                     _showAiTab = true;
@@ -431,11 +404,6 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                     }
                                   });
                                 },
-                                icon: const Icon(CupertinoIcons.wand_stars, size: 14),
-                                label: Text(
-                                  t.consultAiChef,
-                                  style: AppTypography.caption1.copyWith(fontWeight: FontWeight.bold),
-                                ),
                               ),
                             ],
                           ),
@@ -495,33 +463,11 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                         ),
                         if (matchedPantryItem != null) ...[
                           const SizedBox(height: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.success.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  CupertinoIcons.checkmark_seal_fill,
-                                  size: 12,
-                                  color: AppColors.success,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  t.inYourPantryItem(matchedPantryItem),
-                                  style: AppTypography.caption2.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.success,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          SleraBadge(
+                            label: t.inYourPantryItem(matchedPantryItem),
+                            tone: SleraBadgeTone.success,
+                            icon: AppIcons.verifiedSeal,
+                            compact: true,
                           ),
                         ],
                         const SizedBox(height: AppSpacing.sm),
@@ -575,26 +521,25 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                       hintText: isIndonesian
                           ? 'Contoh: "Kuah gulai saya kemanisan dan kecapnya kebanyakan..."'
                           : 'e.g. "I added too much soy sauce and now the soup is too salty and dark..."',
-                      suffixWidget: IconButton(
-                        icon: const Icon(CupertinoIcons.sparkles, size: 18),
+                      suffixWidget: SleraIconButton.ghost(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.aiSparkles,
                         onPressed: _isAiDiagnosing
                             ? null
                             : () => _submitAiDiagnosis(pantryLines, isIndonesian),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    FilledButton.icon(
+                    SleraButton.filled(
+                      width: double.infinity,
+                      isLoading: _isAiDiagnosing,
+                      icon: const AppIcon(AppIcons.magicWand, size: 16),
+                      label: _isAiDiagnosing
+                          ? (isIndonesian ? 'Mendiagnosis...' : 'Diagnosing...')
+                          : (isIndonesian ? 'Dapatkan Solusi AI' : 'Get AI Rescue Solution'),
                       onPressed: _isAiDiagnosing
                           ? null
                           : () => _submitAiDiagnosis(pantryLines, isIndonesian),
-                      icon: _isAiDiagnosing
-                          ? AppleLoadingIndicator(size: 16, color: theme.colorScheme.onPrimary)
-                          : const Icon(CupertinoIcons.wand_stars, size: 16),
-                      label: Text(
-                        _isAiDiagnosing
-                            ? (isIndonesian ? 'Mendiagnosis...' : 'Diagnosing...')
-                            : (isIndonesian ? 'Dapatkan Solusi AI' : 'Get AI Rescue Solution'),
-                      ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
@@ -611,8 +556,9 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           children: [
                             Row(
                               children: [
-                                const Icon(
-                                  CupertinoIcons.sparkles,
+                                const AppIcon(
+                                  AppIcons.aiSparkles,
+                                  selected: true,
                                   color: AppColors.star,
                                   size: 18,
                                 ),

@@ -1,15 +1,13 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
@@ -172,20 +170,18 @@ class _ImportSheetActions extends ConsumerWidget {
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton(
+                SleraButton.ghost(
                   onPressed: () {
                     ref.read(recipeParserControllerProvider.notifier).stop();
                   },
-                  child: Text(
-                    t.cancel,
-                    style: AppTypography.buttonMedium.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
+                  label: t.cancel,
+                  foregroundColor: theme.colorScheme.error,
+                  size: SleraButtonSize.small,
                 ),
-                TextButton(
+                SleraButton.ghost(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(t.minimize, style: AppTypography.buttonMedium),
+                  label: t.minimize,
+                  size: SleraButtonSize.small,
                 ),
               ],
             )
@@ -232,10 +228,10 @@ class _ImportStatus extends StatelessWidget {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            CupertinoIcons.exclamationmark_circle,
+          AppIcon(
+            AppIcons.error,
             color: theme.colorScheme.error,
-            size: 16,
+            size: AppIconSize.inline,
           ),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
@@ -309,7 +305,6 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
     final recipe = widget.recipe;
     final reusedExistingRecipe = widget.reusedExistingRecipe;
     final importedRecipeId = widget.importedRecipeId;
@@ -326,37 +321,33 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
       servings: recipe.servings,
     );
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: AppRadius.cardRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  CupertinoIcons.sparkles,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    reusedExistingRecipe
-                        ? t.existingRecipeFound
-                        : t.aiParsedResult,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+    return SleraCard.filled(
+      borderRadius: AppRadius.card,
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(
+                AppIcons.aiSparkles,
+                color: theme.colorScheme.primary,
+                size: AppIconSize.control,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  reusedExistingRecipe
+                      ? t.existingRecipeFound
+                      : t.aiParsedResult,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
             const SizedBox(height: AppSpacing.sm),
             if (recipe.mainImageUrl != null || recipe.imageUrls.isNotEmpty)
               Padding(
@@ -426,7 +417,10 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                     .map(
                       (h) => Chip(
                         label: Text(h, style: AppTypography.caption1),
-                        avatar: const Icon(CupertinoIcons.wrench, size: 12),
+                        avatar: const AppIcon(
+                          AppIcons.cook,
+                          size: AppIconSize.inline - 4,
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                     )
@@ -474,7 +468,7 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
               return IgnorePointer(child: tile);
             }),
             const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
+            SleraButton.filled(
               onPressed: isSaving
                   ? null
                   : () async {
@@ -531,22 +525,20 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       Navigator.of(context).pop();
                       router.push(RouteNames.recipeDetailPath(id));
                     },
-              icon: isSaving
-                  ? const AppleLoadingIndicator(size: 18, strokeWidth: 2)
-                  : Icon(
-                      reusedExistingRecipe
-                          ? CupertinoIcons.arrow_right_circle
-                          : CupertinoIcons.cloud_download,
-                    ),
-              label: Text(
-                isImported || reusedExistingRecipe
-                    ? t.openRecipe
-                    : t.importToCommunity,
+              isLoading: isSaving,
+              icon: AppIcon(
+                reusedExistingRecipe
+                    ? AppIcons.forward
+                    : AppIcons.cloudDownload,
+                size: AppIconSize.inline,
               ),
+              label: isImported || reusedExistingRecipe
+                  ? t.openRecipe
+                  : t.importToCommunity,
+              width: double.infinity,
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -568,7 +560,11 @@ class _ImportPriceCoverageRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(CupertinoIcons.tag, size: 18, color: theme.colorScheme.primary),
+        AppIcon(
+          AppIcons.tag,
+          size: AppIconSize.inline,
+          color: theme.colorScheme.primary,
+        ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Column(

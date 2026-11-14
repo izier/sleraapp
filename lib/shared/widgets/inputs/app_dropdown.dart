@@ -1,6 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
 class AppDropdown<T> extends StatelessWidget {
@@ -25,10 +29,8 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final inputTheme = theme.inputDecorationTheme;
-    final inputFillColor =
-        inputTheme.fillColor ?? theme.colorScheme.surfaceContainerHighest;
+    final ext = AppThemeExtension.of(context);
+    final inputTheme = Theme.of(context).inputDecorationTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,59 +39,54 @@ class AppDropdown<T> extends StatelessWidget {
         if (labelText != null) ...[
           Text(
             labelText!,
-            style: AppTypography.footnote.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            style: AppTypography.footnoteEmphasized.copyWith(
+              color: ext.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
         ],
         DropdownButtonFormField<T>(
           initialValue: value,
           items: items,
           onChanged: onChanged,
           validator: validator,
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurface,
-          ),
-          dropdownColor: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          icon: Icon(
-            CupertinoIcons.chevron_down,
-            size: 14,
-            color: theme.colorScheme.onSurfaceVariant,
+          style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+          dropdownColor: ext.surfaceElevatedColor,
+          borderRadius: AppRadius.lgRadius,
+          icon: AppIcon(
+            AppIcons.chevronDown,
+            size: AppIconSize.inline,
+            color: ext.textSecondary,
           ),
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: ext.textTertiary,
             ),
             prefixIcon: prefixIcon,
             filled: inputTheme.filled,
-            fillColor: inputFillColor,
+            fillColor: inputTheme.fillColor ?? ext.surfaceAltColor,
             contentPadding:
                 inputTheme.contentPadding ??
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.base,
+                  vertical: AppSpacing.base,
+                ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+              borderRadius: AppRadius.inputRadius,
+              borderSide: BorderSide(color: ext.borderHairline),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide: BorderSide(
-                color: theme.colorScheme.primary,
-                width: 1.5,
-              ),
+            focusedBorder: const OutlineInputBorder(
+              borderRadius: AppRadius.inputRadius,
+              borderSide: BorderSide(color: AppColors.primary, width: 1.5),
             ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide: BorderSide(color: theme.colorScheme.error),
+            errorBorder: const OutlineInputBorder(
+              borderRadius: AppRadius.inputRadius,
+              borderSide: BorderSide(color: AppColors.error),
             ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide: BorderSide(
-                color: theme.colorScheme.error,
-                width: 1.5,
-              ),
+            focusedErrorBorder: const OutlineInputBorder(
+              borderRadius: AppRadius.inputRadius,
+              borderSide: BorderSide(color: AppColors.error, width: 1.5),
             ),
           ),
         ),

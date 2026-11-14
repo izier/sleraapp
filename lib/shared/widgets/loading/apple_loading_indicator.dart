@@ -1,9 +1,10 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
 
 /// Unified adaptive loading indicator.
 /// Uses a Cupertino-style activity affordance across SLERA.
@@ -73,7 +74,7 @@ class AppleLoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Container(
       color: backgroundColor,
@@ -81,13 +82,13 @@ class AppleLoadingOverlay extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppleLoadingIndicator(size: 32.0),
+            const AppleLoadingIndicator(size: AppSpacing.xl),
             if (message != null) ...[
               const SizedBox(height: AppSpacing.md),
               Text(
                 message!,
                 style: AppTypography.subheadlineEmphasized.copyWith(
-                  color: theme.colorScheme.onSurface,
+                  color: ext.textPrimary,
                 ),
                 textAlign: TextAlign.center,
               ),

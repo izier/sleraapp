@@ -1,11 +1,9 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
-import '../../../../../app/theme/tokens/app_colors.dart';
-import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
@@ -31,13 +29,17 @@ List<Widget> buildIngredientTiles({
   if (ingredients.isEmpty) {
     return [
       AppEmptyState(
-        icon: CupertinoIcons.info,
+        iconPair: AppIcons.info,
         title: t.noIngredients,
         action: onNote != null
-            ? OutlinedButton.icon(
+            ? SleraButton.outlined(
                 onPressed: onNote,
-                icon: const Icon(CupertinoIcons.doc_text, size: 16),
-                label: const Text('Paste / Note'),
+                icon: const AppIcon(
+                  AppIcons.docText,
+                  size: AppIconSize.inline,
+                ),
+                label: 'Paste / Note',
+                size: SleraButtonSize.small,
               )
             : null,
         compact: true,
@@ -78,13 +80,17 @@ List<Widget> buildStepTiles({
   if (steps.isEmpty) {
     return [
       AppEmptyState(
-        icon: CupertinoIcons.info,
+        iconPair: AppIcons.info,
         title: t.noSteps,
         action: onNote != null
-            ? OutlinedButton.icon(
+            ? SleraButton.outlined(
                 onPressed: onNote,
-                icon: const Icon(CupertinoIcons.doc_text, size: 16),
-                label: const Text('Paste / Note'),
+                icon: const AppIcon(
+                  AppIcons.docText,
+                  size: AppIconSize.inline,
+                ),
+                label: 'Paste / Note',
+                size: SleraButtonSize.small,
               )
             : null,
         compact: true,
@@ -184,13 +190,12 @@ class EditorTile extends StatelessWidget {
                 ? null
                 : Text(subtitle!, style: AppTypography.footnote),
             trailing: showRemoveButton
-                ? IconButton(
+                ? SleraIconButton.ghost(
                     tooltip: tooltip,
                     onPressed: onRemove,
-                    icon: const Icon(
-                      CupertinoIcons.minus_circle,
-                      color: AppColors.primary,
-                    ),
+                    appIcon: AppIcons.removeCircle,
+                    color: AppColors.primary,
+                    size: SleraIconButtonSize.small,
                   )
                 : null,
           ),

@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../domain/entities/chat_message.dart';
 
 class HistoryItemBubble extends StatelessWidget {
@@ -150,37 +151,19 @@ class HistoryItemBubble extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
 
             // View in Activity Page Button
-            SizedBox(
+            SleraButton.outlined(
+              size: SleraButtonSize.small,
               width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: AppIcon.svg(
-                  SleraIcons.arrow_up_right_square,
-                  size: AppIconSize.control,
-                  color: textPrimary,
-                ),
-                label: Text(
-                  t.viewActivityAction,
-                  style: AppTypography.footnote.copyWith(
-                    color: textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: textPrimary,
-                  side: BorderSide(
-                    color: isDark
-                        ? AppColors.dividerDark
-                        : AppColors.dividerLight,
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonRadius,
-                  ),
-                ),
-                onPressed: () {
-                  context.push(RouteNames.activity);
-                },
+              foregroundColor: textPrimary,
+              icon: AppIcon.svg(
+                SleraIcons.arrow_up_right_square,
+                size: AppIconSize.control,
+                color: textPrimary,
               ),
+              label: t.viewActivityAction,
+              onPressed: () {
+                context.push(RouteNames.activity);
+              },
             ),
           ],
         ),

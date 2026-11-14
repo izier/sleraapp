@@ -1,17 +1,14 @@
 import 'dart:io';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -165,8 +162,9 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                             File(_selectedAvatarPath!),
                             fit: BoxFit.cover,
                           )
-                        : Icon(
-                            CupertinoIcons.group_solid,
+                        : AppIcon(
+                            AppIcons.people,
+                            selected: true,
                             size: 38,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -184,8 +182,9 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                           width: 2,
                         ),
                       ),
-                      child: const Icon(
-                        CupertinoIcons.camera_fill,
+                      child: const AppIcon(
+                        AppIcons.camera,
+                        selected: true,
                         size: 14,
                         color: AppColors.textOnPrimary,
                       ),
@@ -212,7 +211,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             controller: _groupNameController,
             textCapitalization: TextCapitalization.words,
             hintText: t.chatGroupNameHint,
-            prefixIcon: CupertinoIcons.group,
+            prefixIcon: AppIcons.people.outline,
             onChanged: (_) => setState(() {}),
           ),
 
@@ -223,7 +222,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             controller: _descriptionController,
             textCapitalization: TextCapitalization.sentences,
             hintText: t.groupDescriptionOptional,
-            prefixIcon: CupertinoIcons.text_alignleft,
+            prefixIcon: AppIcons.docText.outline,
             onChanged: (_) => setState(() {}),
           ),
 
@@ -279,8 +278,8 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                                   color: AppColors.error,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  CupertinoIcons.xmark,
+                                child: const AppIcon(
+                                  AppIcons.close,
                                   size: 10,
                                   color: AppColors.textOnPrimary,
                                 ),
@@ -314,7 +313,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           AppTextField(
             controller: _searchController,
             hintText: t.searchFriendsHint,
-            prefixIcon: CupertinoIcons.search,
+            prefixIcon: AppIcons.search.outline,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
 
@@ -392,8 +391,8 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                               ),
                             ),
                             child: isSelected
-                                ? const Icon(
-                                    CupertinoIcons.checkmark,
+                                ? const AppIcon(
+                                    AppIcons.check,
                                     size: 14,
                                     color: AppColors.textOnPrimary,
                                   )
@@ -427,34 +426,16 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           const SizedBox(height: AppSpacing.md),
 
           // Create CTA Button
-          FilledButton(
+          SleraButton.filled(
+            size: SleraButtonSize.large,
+            width: double.infinity,
+            isLoading: _isCreating,
+            label: '${t.chatCreateGroup} (${_selectedUsers.length})',
             onPressed: (_groupNameController.text.trim().isEmpty ||
                     _selectedUsers.isEmpty ||
                     _isCreating)
                 ? null
                 : _createGroup,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.pillRadius,
-              ),
-            ),
-            child: _isCreating
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.textOnPrimary,
-                    ),
-                  )
-                : Text(
-                    '${t.chatCreateGroup} (${_selectedUsers.length})',
-                    style: AppTypography.headline.copyWith(
-                      color: AppColors.textOnPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
           ),
         ],
       );

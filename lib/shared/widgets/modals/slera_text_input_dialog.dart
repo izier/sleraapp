@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
+import '../inputs/app_text_field.dart';
 import 'adaptive_dialog.dart';
 
 /// Displays a Slera-styled modal dialog with a single validated text field and
@@ -81,17 +84,12 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      backgroundColor: theme.colorScheme.surface,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.lg,
-      ),
+      shape: SleraShapes.card(radius: AppRadius.dialog),
+      backgroundColor: ext.surfaceElevatedColor,
+      insetPadding: const EdgeInsets.all(AppSpacing.lg),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: Padding(
@@ -102,50 +100,23 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
             children: [
               Text(
                 widget.title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               Form(
                 key: _formKey,
-                child: TextFormField(
+                child: AppTextFormField(
                   controller: _controller,
                   autofocus: true,
+                  hintText: widget.hintText,
                   textCapitalization: widget.textCapitalization,
                   keyboardType: widget.keyboardType,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    filled: true,
-                    fillColor: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.md,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: BorderSide(
-                        color: theme.dividerColor.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: BorderSide(
-                        color: theme.dividerColor.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                  validator: widget.validator ??
+                  validator:
+                      widget.validator ??
                       (val) {
                         if (val == null || val.trim().isEmpty) {
                           return widget.hintText;

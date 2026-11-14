@@ -101,7 +101,9 @@ final shoppingTripPriceEstimateProvider =
             : PantryIngredientIds.localFromDisplayName(entry.key.name);
         final proxy = CommodityProxyRegistry.findProxy(rawId);
 
-        final resolvedUnit = quantity.unit.isNotEmpty ? quantity.unit : index.unit;
+        final resolvedUnit = quantity.unit.isNotEmpty
+            ? quantity.unit
+            : index.unit;
         final estimate =
             (proxy != null && index.ingredientId == proxy.targetIngredientId)
             ? IngredientCostResolver.fromProxyCommodityIndex(

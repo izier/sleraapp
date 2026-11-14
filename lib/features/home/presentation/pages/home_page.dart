@@ -1,16 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
@@ -67,8 +69,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (_scrollController.hasClients) {
       _scrollController.animateTo(
         280,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.standard,
       );
     }
   }
@@ -258,23 +260,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                           tooltip: t.parsingInBackground,
                           onPressed: () => RecipeImportSheet.show(context),
                           icon: const AppleLoadingIndicator(
-                            size: 20,
+                            size: AppIconSize.control,
                             strokeWidth: 2,
                           ),
                         )
                       : IconButton(
                           tooltip: t.magicAiParser,
                           onPressed: () => RecipeImportSheet.show(context),
-                          icon: const Icon(CupertinoIcons.sparkles),
+                          icon: const AppIcon(AppIcons.aiSparkles),
                         ),
                   loading: () => const IconButton(
                     onPressed: null,
-                    icon: AppleLoadingIndicator(size: 20, strokeWidth: 2),
+                    icon: AppleLoadingIndicator(
+                      size: AppIconSize.control,
+                      strokeWidth: 2,
+                    ),
                   ),
                   error: (_, _) => IconButton(
                     tooltip: t.magicAiParser,
                     onPressed: () => RecipeImportSheet.show(context),
-                    icon: const Icon(CupertinoIcons.sparkles),
+                    icon: const AppIcon(AppIcons.aiSparkles),
                   ),
                 ),
                 IconButton(
@@ -288,7 +293,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       return Badge(
                         isLabelVisible: unreadCount > 0,
                         label: Text('$unreadCount'),
-                        child: const Icon(CupertinoIcons.bell),
+                        child: const AppIcon(AppIcons.bell),
                       );
                     },
                   ),
@@ -296,7 +301,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 IconButton(
                   tooltip: t.searchTitle,
                   onPressed: () => context.push(RouteNames.search),
-                  icon: const Icon(CupertinoIcons.search),
+                  icon: const AppIcon(AppIcons.search),
                 ),
               ],
             ),
@@ -449,37 +454,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     required AppLocalizations t,
     required ThemeData theme,
   }) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              CupertinoIcons.search,
-              size: 40,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              t.noRecipesFound,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyEmphasized.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (currentFilter != HomeFilter.all) ...[
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                onPressed: () {
-                  ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
-                },
-                child: Text(t.filterReset),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return AppEmptyState.empty(
+      iconPair: AppIcons.search,
+      title: t.noRecipesFound,
+      compact: true,
+      action: currentFilter != HomeFilter.all
+          ? SleraButton.tonal(
+              label: t.filterReset,
+              size: SleraButtonSize.small,
+              onPressed: () {
+                ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
+              },
+            )
+          : null,
     );
   }
 

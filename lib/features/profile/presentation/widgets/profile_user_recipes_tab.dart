@@ -1,11 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/slera_icons.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
@@ -103,13 +103,12 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
               else if (recipes.isEmpty)
                 AppEmptyState.empty(
                   useSliver: true,
-                  icon: CupertinoIcons.doc_text,
+                  iconPair: AppIcons.docText,
                   title: t.profileNoRecipesYetTitle,
                   message: t.profileNoRecipesYetBody,
                   action: SleraButton.outlined(
-                    onPressed: () =>
-                        context.push(RouteNames.recipeEditor),
-                    icon: const Icon(CupertinoIcons.add, size: 16),
+                    onPressed: () => context.push(RouteNames.recipeEditor),
+                    icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
                     label: t.createRecipe,
                   ),
                 )
@@ -169,13 +168,13 @@ class _UserRecipeMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
+      icon: AppIcon(
+        AppIcons.ellipsisVertical,
+        color: ext.textSecondary,
+        size: AppIconSize.control,
       ),
       onSelected: (value) {
         if (value == 'edit') {
