@@ -856,35 +856,40 @@ class _CalendarEntryTile extends StatelessWidget {
                 ? AppColors.error
                 : _colorFor(item.type, theme),
           ),
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (isActiveCooking)
-                const Padding(
-                  padding: EdgeInsets.only(left: AppSpacing.xs),
-                  child: SleraBadge(
-                    label: 'Cooking Now',
-                    tone: SleraBadgeTone.error,
-                    compact: true,
-                  ),
-                ),
-            ],
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          subtitle: Text(
-            isActiveCooking
-                ? item.subtitle
-                : [
+          subtitle: isActiveCooking
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xxs,
+                    children: [
+                      const SleraBadge(
+                        label: 'Cooking Now',
+                        tone: SleraBadgeTone.error,
+                        compact: true,
+                      ),
+                      if (item.subtitle.isNotEmpty)
+                        Text(
+                          item.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                )
+              : Text(
+                  [
                     DateFormat.Hm().format(item.date),
                     if (item.subtitle.isNotEmpty) item.subtitle,
                     if (amount.isNotEmpty) amount,
                   ].join(' · '),
-          ),
+                ),
           trailing: isActiveCooking
               ? SleraButton.tonal(
                   label: 'Resume',

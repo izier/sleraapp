@@ -1,7 +1,34 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
 import 'package:slera/features/pantry/domain/entities/unit_family.dart';
 import 'package:slera/services/firebase/notification_service.dart';
-import 'package:flutter_test/flutter_test.dart';
+
+class _FakeFirebaseMessaging extends Fake implements FirebaseMessaging {
+  _FakeFirebaseMessaging({this.permissionError});
+
+  final Object? permissionError;
+  int requestPermissionCalls = 0;
+
+  @override
+  Future<NotificationSettings> requestPermission({
+    bool alert = true,
+    bool announcement = false,
+    bool badge = true,
+    bool carPlay = false,
+    bool criticalAlert = false,
+    bool provisional = false,
+    bool sound = true,
+    bool providesAppNotificationSettings = false,
+  }) async {
+    requestPermissionCalls++;
+    if (permissionError != null) {
+      throw permissionError!;
+    }
+    throw UnimplementedError();
+  }
+}
 
 void main() {
   test('cookingTimerNotificationId is stable and bounded', () {
@@ -100,6 +127,75 @@ void main() {
     expect(checkedItems, hasLength(2));
 
     scheduler.dispose();
+  });
+
+  group('NotificationService web guards', () {
+    test('skips requestPermission when web messaging is unsupported', () async {
+      final messaging = _FakeFirebaseMessaging(
+        permissionError: StateError('should not be called'),
+      );
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      late NotificationService service;
+      final testProvider = Provider<NotificationService>((ref) {
+        service = NotificationService(
+          ref,
+          messaging: messaging,
+          isWeb: true,
+          isMessagingSupported: () async => false,
+        );
+        return service;
+      });
+      container.read(testProvider);
+
+      await service.init();
+      expect(messaging.requestPermissionCalls, 0);
+    });
+
+    test(
+      'handles requestPermission failure and skips local notification plugins on web',
+      () async {
+        final messaging = _FakeFirebaseMessaging(permissionError: TypeError());
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        late NotificationService service;
+        final testProvider = Provider<NotificationService>((ref) {
+          service = NotificationService(
+            ref,
+            messaging: messaging,
+            isWeb: true,
+            isMessagingSupported: () async => true,
+            onMessageStream: const Stream<RemoteMessage>.empty(),
+            onMessageOpenedAppStream: const Stream<RemoteMessage>.empty(),
+          );
+          return service;
+        });
+        container.read(testProvider);
+
+        await service.init();
+        await service.showLocalNotification(title: 'Test', body: 'Body');
+        await service.scheduleCookingTimerAlarm(
+          id: 1,
+          recipeId: 'r1',
+          recipeTitle: 'Dish',
+          timerId: 't1',
+          seconds: 30,
+        );
+        await service.showOngoingCookingNotification(
+          recipeId: 'r1',
+          recipeTitle: 'Dish',
+          stepIndex: 0,
+          totalSteps: 2,
+          stepInstruction: 'Cook',
+        );
+        await service.cancelCookingTimerAlarm(1);
+        await service.cancelOngoingCookingNotification();
+
+        expect(messaging.requestPermissionCalls, 1);
+      },
+    );
   });
 }
 

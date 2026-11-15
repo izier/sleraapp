@@ -81,7 +81,7 @@ class PantryPulseCard extends StatelessWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                color: ext.textSecondary,
+                iconColor: ext.textSecondary,
                 tooltip: t.pantryPulseLater,
                 onPressed: onDismiss,
               ),

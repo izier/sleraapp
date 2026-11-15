@@ -401,7 +401,9 @@ class _StepperControl extends StatelessWidget {
         SleraIconButton.ghost(
           appIcon: AppIcons.removeCircle,
           size: SleraIconButtonSize.medium,
-          color: canDecrement ? theme.colorScheme.primary : theme.disabledColor,
+          iconColor: canDecrement
+              ? theme.colorScheme.primary
+              : theme.disabledColor,
           onPressed: canDecrement ? onDecrement : null,
         ),
         Padding(
@@ -414,7 +416,7 @@ class _StepperControl extends StatelessWidget {
         SleraIconButton.ghost(
           appIcon: AppIcons.addCircle,
           size: SleraIconButtonSize.medium,
-          color: theme.colorScheme.primary,
+          iconColor: theme.colorScheme.primary,
           onPressed: onIncrement,
         ),
       ],

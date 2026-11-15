@@ -27,6 +27,16 @@ class UserAvatar extends StatelessWidget {
   final VoidCallback? onTap;
   final bool isGroup;
 
+  static bool hasImage(String? url) {
+    final cleanUrl = url?.trim();
+    return cleanUrl != null &&
+        cleanUrl.isNotEmpty &&
+        cleanUrl != 'null' &&
+        cleanUrl != 'undefined' &&
+        !cleanUrl.contains('placeholder') &&
+        !cleanUrl.startsWith('assets/');
+  }
+
   bool get _isLocal =>
       url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
 
@@ -46,13 +56,7 @@ class UserAvatar extends StatelessWidget {
     );
 
     Widget content;
-    final cleanUrl = url?.trim();
-    if (cleanUrl != null &&
-        cleanUrl.isNotEmpty &&
-        cleanUrl != 'null' &&
-        cleanUrl != 'undefined' &&
-        !cleanUrl.contains('placeholder') &&
-        !cleanUrl.startsWith('assets/')) {
+    if (hasImage(url)) {
       Widget image;
       if (!kIsWeb && _isLocal) {
         image = Image.file(

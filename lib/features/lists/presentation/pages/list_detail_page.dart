@@ -116,7 +116,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                 trailing: !isOwner && list.isOwner(currentUserId)
                     ? SleraIconButton.ghost(
                         appIcon: AppIcons.removeCircle,
-                        color: AppColors.error,
+                        iconColor: AppColors.error,
                         size: SleraIconButtonSize.small,
                         onPressed: () async {
                           await ref
@@ -694,7 +694,7 @@ class _ListItemCard extends ConsumerWidget {
                       right: AppSpacing.xs,
                       child: SleraIconButton.ghost(
                         appIcon: AppIcons.close,
-                        color: AppColors.textSecondaryDark,
+                        iconColor: AppColors.textSecondaryDark,
                         size: SleraIconButtonSize.small,
                         onPressed: onRemove,
                       ),

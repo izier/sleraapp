@@ -266,6 +266,8 @@ class _SleraButtonState extends State<SleraButton> {
 
     final effectivePadding = widget.padding ?? metrics.padding;
 
+    final effectiveWidthFactor = widget.width != null ? null : 1.0;
+
     Widget visualButton = AnimatedContainer(
       duration: AppAnimations.pressDuration,
       curve: AppAnimations.springCurve,
@@ -276,6 +278,7 @@ class _SleraButtonState extends State<SleraButton> {
         shape: StadiumBorder(side: colors.border ?? BorderSide.none),
       ),
       child: Center(
+        widthFactor: effectiveWidthFactor,
         child: DefaultTextStyle.merge(
           style: metrics.textStyle.copyWith(color: colors.foreground),
           child: content,
@@ -297,7 +300,7 @@ class _SleraButtonState extends State<SleraButton> {
         minWidth: AppSpacing.hitTarget,
         minHeight: AppSpacing.hitTarget,
       ),
-      child: Center(child: interactive),
+      child: Center(widthFactor: effectiveWidthFactor, child: interactive),
     );
 
     if (widget.width != null) {
@@ -336,8 +339,9 @@ class _SleraButtonState extends State<SleraButton> {
         break;
 
       case SleraButtonVariant.tonal:
-        defaultBg = ext.tonalBg;
-        defaultFg = ext.primaryText;
+        defaultBg = ext.surfaceAltColor;
+        defaultFg = ext.textPrimary;
+        defaultBorder = BorderSide(color: ext.borderHairline, width: 0.6);
         break;
 
       case SleraButtonVariant.outlined:

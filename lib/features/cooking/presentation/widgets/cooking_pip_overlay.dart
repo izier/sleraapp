@@ -270,24 +270,29 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                           : Icons.open_in_full_rounded,
                                       size: 15,
                                       color: secondaryTextColor,
-                                      semanticLabel:
-                                          isExpanded ? 'Collapse' : 'Expand',
+                                      semanticLabel: isExpanded
+                                          ? 'Collapse'
+                                          : 'Expand',
                                     ),
                                   ),
-                                  // Fullscreen button
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints.tightFor(
-                                      width: 26,
-                                      height: 26,
-                                    ),
-                                    onPressed: () => _openCookingPage(recipe),
-                                    tooltip: t.openCookingModeTooltip,
-                                    icon: AppIcon(
-                                      AppIcons.fullscreen,
-                                      size: 15,
-                                      color: secondaryTextColor,
+                                  // Fullscreen button (Semantics instead of Tooltip because PiP mounts above Navigator's Overlay)
+                                  Semantics(
+                                    label: t.openCookingModeTooltip,
+                                    button: true,
+                                    child: IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 26,
+                                            height: 26,
+                                          ),
+                                      onPressed: () => _openCookingPage(recipe),
+                                      icon: AppIcon(
+                                        AppIcons.fullscreen,
+                                        size: 15,
+                                        color: secondaryTextColor,
+                                      ),
                                     ),
                                   ),
                                   // Close PiP button
@@ -711,7 +716,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
               child: SleraButton.filled(
                 size: SleraButtonSize.small,
                 icon: AppIcon(
-                  stepIndex < totalSteps - 1 ? AppIcons.forward : AppIcons.check,
+                  stepIndex < totalSteps - 1
+                      ? AppIcons.forward
+                      : AppIcons.check,
                   size: 12,
                 ),
                 label: stepIndex < totalSteps - 1 ? t.nextStep : t.finish,

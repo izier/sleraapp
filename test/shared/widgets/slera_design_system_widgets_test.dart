@@ -1,8 +1,10 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
+import 'package:slera/shared/widgets/inputs/app_text_field.dart';
 import 'package:slera/shared/widgets/layout/slera_bottom_action_bar.dart';
 import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/layout/slera_section_header.dart';
@@ -160,5 +162,49 @@ void main() {
       expect(find.text('Confirm Order'), findsOneWidget);
       expect(find.byType(SleraBottomActionBar), findsOneWidget);
     });
+  });
+
+  group('AppIcon in InputDecoration', () {
+    testWidgets(
+      'keeps leading prefix icon at AppIconSize.control instead of expanding to 48px',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  AppTextField(
+                    labelText: 'Email',
+                    prefixWidget: AppIcon(
+                      AppIcons.mail,
+                      size: AppIconSize.control,
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  TextField(
+                    decoration: InputDecoration(
+                      labelText: 'Search',
+                      prefixIcon: AppIcon(
+                        AppIcons.search,
+                        size: AppIconSize.control,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final svgWidgets = find.byType(SvgPicture);
+        expect(svgWidgets, findsNWidgets(2));
+        for (var i = 0; i < 2; i++) {
+          final size = tester.getSize(svgWidgets.at(i));
+          expect(size.width, AppIconSize.control);
+          expect(size.height, AppIconSize.control);
+        }
+      },
+    );
   });
 }

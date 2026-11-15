@@ -398,7 +398,7 @@ class _AutocompleteTile extends StatelessWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                color: AppThemeExtension.of(context).textTertiary,
+                iconColor: AppThemeExtension.of(context).textTertiary,
                 onPressed: onRemove,
               )
             else

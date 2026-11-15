@@ -595,7 +595,7 @@ class _AutoReplenishStaplesSheetState
                           SleraIconButton.ghost(
                             size: SleraIconButtonSize.small,
                             appIcon: AppIcons.delete,
-                            color: theme.colorScheme.error,
+                            iconColor: theme.colorScheme.error,
                             onPressed: () {
                               ref
                                   .read(autoReplenishControllerProvider.notifier)

@@ -68,7 +68,6 @@ import '../widgets/create_checklist_sheet.dart';
 import '../widgets/bite_bubble.dart';
 import '../widgets/history_item_bubble.dart';
 import '../widgets/forward_chat_picker_sheet.dart';
-import 'profile_picture_viewer_page.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -1264,32 +1263,6 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 },
                 child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: () {
-                        final avatarUrl = currentRoom.isGroup
-                            ? currentRoom.groupAvatarUrl
-                            : otherProfileAsync.value?.avatarUrl;
-                        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-                          ProfilePictureViewerPage.show(
-                            context,
-                            imageUrl: avatarUrl,
-                            heroTag: 'chat_avatar_${widget.roomId}',
-                            title: resolvedParticipantName,
-                          );
-                        }
-                      },
-                      child: Hero(
-                        tag: 'chat_avatar_${widget.roomId}',
-                        child: UserAvatar(
-                          url: currentRoom.isGroup
-                              ? currentRoom.groupAvatarUrl
-                              : otherProfileAsync.value?.avatarUrl,
-                          isGroup: currentRoom.isGroup,
-                          radius: 16,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -6085,27 +6058,21 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 // Attachment Icon Button
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  icon: AppIcon(
-                                    AppIcons.paperclip,
-                                    color: theme.colorScheme.primary,
-                                    size: 22,
-                                  ),
+                                SleraIconButton.ghost(
+                                  appIcon: AppIcons.paperclip,
+                                  iconColor: theme.colorScheme.primary,
+                                  size: SleraIconButtonSize.small,
                                   tooltip: t.chatAttach,
                                   onPressed: widget.onAttach,
                                 ),
 
                                 // Emoji & Stickers Panel Toggle Button (like Telegram)
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  icon: AppIcon(
-                                    widget.isEmojiPanelOpen
-                                        ? AppIcons.keyboard
-                                        : AppIcons.smiley,
-                                    color: theme.colorScheme.primary,
-                                    size: 22,
-                                  ),
+                                SleraIconButton.ghost(
+                                  appIcon: widget.isEmojiPanelOpen
+                                      ? AppIcons.keyboard
+                                      : AppIcons.smiley,
+                                  iconColor: theme.colorScheme.primary,
+                                  size: SleraIconButtonSize.small,
                                   tooltip: 'Emoji & Stickers',
                                   onPressed: widget.onToggleEmojiPanel,
                                 ),
@@ -6147,46 +6114,38 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                 ),
                                 const SizedBox(width: 4),
 
-                                // Unified Action Button: Identical 40x40 circle container and styling for Send and VN
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
+                                // Unified Action Button: Identical container and styling for Send and VN
+                                if (hasContent && widget.isUploading)
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Center(
+                                      child: AppleLoadingIndicator(
+                                        size: 16,
+                                        color: AppColors.textOnPrimary,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  SleraIconButton.filled(
+                                    appIcon: hasContent
+                                        ? (widget.isEditing
+                                              ? AppIcons.check
+                                              : AppIcons.send)
+                                        : AppIcons.mic,
+                                    tooltip: hasContent
+                                        ? null
+                                        : t.chatRecordVoiceNote,
                                     color: theme.colorScheme.primary,
-                                    shape: BoxShape.circle,
+                                    iconColor: AppColors.textOnPrimary,
+                                    onPressed: hasContent
+                                        ? widget.onSend
+                                        : widget.onStartVoiceNote,
                                   ),
-                                  child: hasContent
-                                      ? IconButton(
-                                          padding: EdgeInsets.zero,
-                                          onPressed: widget.isUploading
-                                              ? null
-                                              : widget.onSend,
-                                          icon: widget.isUploading
-                                              ? const AppleLoadingIndicator(
-                                                  size: 16,
-                                                  color:
-                                                      AppColors.textOnPrimary,
-                                                )
-                                              : AppIcon(
-                                                  widget.isEditing
-                                                      ? AppIcons.check
-                                                      : AppIcons.send,
-                                                  size: 20,
-                                                  color:
-                                                      AppColors.textOnPrimary,
-                                                ),
-                                        )
-                                      : IconButton(
-                                          padding: EdgeInsets.zero,
-                                          tooltip: t.chatRecordVoiceNote,
-                                          onPressed: widget.onStartVoiceNote,
-                                          icon: const AppIcon(
-                                            AppIcons.mic,
-                                            size: 20,
-                                            color: AppColors.textOnPrimary,
-                                          ),
-                                        ),
-                                ),
                                 const SizedBox(width: 2),
                               ],
                             ),

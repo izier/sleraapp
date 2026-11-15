@@ -860,22 +860,38 @@ class AppIcon extends StatelessWidget {
           color ??
           iconTheme.color ??
           CupertinoColors.label.resolveFrom(context);
-      return SvgPicture.asset(
-        asset,
-        width: size,
-        height: size,
-        colorFilter: ColorFilter.mode(effectiveColor, BlendMode.srcIn),
+      // Preserve exact `size` inside min-constrained slots such as InputDecoration.prefixIcon.
+      return Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: SizedBox.square(
+          dimension: size,
+          child: SvgPicture.asset(
+            asset,
+            width: size,
+            height: size,
+            colorFilter: ColorFilter.mode(effectiveColor, BlendMode.srcIn),
+          ),
+        ),
       );
     }
 
     if (iconPair != null) {
-      return Icon(
-        iconPair!.resolve(selected: selected),
-        size: size,
-        color: color,
+      return Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Icon(
+          iconPair!.resolve(selected: selected),
+          size: size,
+          color: color,
+        ),
       );
     }
 
-    return SizedBox(width: size, height: size);
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox.square(dimension: size),
+    );
   }
 }

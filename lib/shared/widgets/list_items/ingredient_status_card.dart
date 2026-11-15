@@ -26,6 +26,7 @@ class IngredientStatusCard extends StatelessWidget {
     this.trailing,
     this.titleDecoration,
     this.badge,
+    this.margin = const EdgeInsets.only(bottom: AppSpacing.sm),
   }) : assert(icon != null || appIcon != null);
 
   final String title;
@@ -42,6 +43,7 @@ class IngredientStatusCard extends StatelessWidget {
   final Widget? trailing;
   final TextDecoration? titleDecoration;
   final Widget? badge;
+  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +54,7 @@ class IngredientStatusCard extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: margin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

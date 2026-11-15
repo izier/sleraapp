@@ -4,12 +4,11 @@ import 'package:flutter/services.dart';
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
-import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
-import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../utils/string_utils.dart';
 import 'ingredient_status_card.dart';
+import 'slera_swipe_card.dart';
 
 class ProbabilisticPantryTile extends StatelessWidget {
   const ProbabilisticPantryTile({
@@ -84,11 +83,11 @@ class ProbabilisticPantryTile extends StatelessWidget {
       statusColor: statusColor,
       attributionLabel: attributionLabel,
       attributionIcon: attributionIcon,
+      margin: EdgeInsets.zero,
       onTap: selectionMode
           ? () => onSelectionChanged?.call(!isSelected)
           : onTap,
       onLongPress: onLongPress,
-      badge: badge,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -104,14 +103,28 @@ class ProbabilisticPantryTile extends StatelessWidget {
       ),
     );
 
-    if (selectionMode ||
-        (onQuickConsume == null && onQuickAddToShopping == null)) {
-      return card;
-    }
-
-    return Dismissible(
-      key: ValueKey('dismiss_${id ?? name}_$amount'),
-      direction: DismissDirection.horizontal,
+    final swipeCard = SleraSwipeCard(
+      dismissKey: ValueKey('dismiss_${id ?? name}_$amount'),
+      enabled:
+          !selectionMode &&
+          (onQuickConsume != null || onQuickAddToShopping != null),
+      startToEndAction: onQuickConsume != null
+          ? SleraSwipeAction(
+              backgroundColor: AppColors.success.withValues(alpha: 0.90),
+              icon: AppIcons.checkCircle,
+              selected: true,
+              foregroundColor: AppColors.textOnPrimary,
+              label: t.consumeAction,
+            )
+          : null,
+      endToStartAction: onQuickAddToShopping != null
+          ? SleraSwipeAction(
+              backgroundColor: AppColors.primary.withValues(alpha: 0.90),
+              icon: AppIcons.addToCart,
+              foregroundColor: AppColors.textOnPrimary,
+              label: t.addToCartAction,
+            )
+          : null,
       confirmDismiss: (direction) async {
         HapticFeedback.mediumImpact();
         if (direction == DismissDirection.startToEnd) {
@@ -121,57 +134,25 @@ class ProbabilisticPantryTile extends StatelessWidget {
         }
         return false;
       },
-      background: Container(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.90),
-          borderRadius: AppRadius.cardRadius,
-        ),
-        child: Row(
-          children: [
-            const AppIcon(
-              AppIcons.checkCircle,
-              selected: true,
-              color: AppColors.textOnPrimary,
-              size: AppIconSize.nav,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              t.consumeAction,
-              style: AppTypography.subheadlineEmphasized.copyWith(
-                color: AppColors.textOnPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      secondaryBackground: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.90),
-          borderRadius: AppRadius.cardRadius,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text(
-              t.addToCartAction,
-              style: AppTypography.subheadlineEmphasized.copyWith(
-                color: AppColors.textOnPrimary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            const AppIcon(
-              AppIcons.addToCart,
-              color: AppColors.textOnPrimary,
-              size: AppIconSize.nav,
-            ),
-          ],
-        ),
-      ),
       child: card,
+    );
+
+    if (badge == null) {
+      return swipeCard;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.sm,
+            bottom: AppSpacing.xs,
+          ),
+          child: badge!,
+        ),
+        swipeCard,
+      ],
     );
   }
 }

@@ -66,9 +66,13 @@ Stream<List<Map<String, dynamic>>> _historyStreamForUser({
     return Stream.value(const <Map<String, dynamic>>[]);
   }
 
-  final householdId = user.currentHouseholdId;
+  final householdId = user.currentHouseholdId?.trim();
+  final useSharedHousehold =
+      householdId != null &&
+      householdId.isNotEmpty &&
+      !householdId.startsWith('private_');
   final baseQuery = FirebaseFirestore.instance.collection(collection);
-  final filteredQuery = (householdId != null && householdId.isNotEmpty)
+  final filteredQuery = useSharedHousehold
       ? baseQuery.where('householdId', isEqualTo: householdId)
       : baseQuery.where('userId', isEqualTo: uid);
 

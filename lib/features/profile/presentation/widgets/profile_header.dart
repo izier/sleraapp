@@ -18,6 +18,7 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
+import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
 import '../providers/social_provider.dart';
 
 class ProfileHeader extends ConsumerWidget {
@@ -42,7 +43,23 @@ class ProfileHeader extends ConsumerWidget {
         // ── TOP ROW: Avatar on left, Stats on right ──────────────────────────
         Row(
           children: [
-            UserAvatar(url: user.avatarUrl, radius: 40),
+            Hero(
+              tag: 'profile_avatar_${user.id}',
+              child: UserAvatar(
+                url: user.avatarUrl,
+                radius: 40,
+                onTap: UserAvatar.hasImage(user.avatarUrl)
+                    ? () => ProfilePictureViewerPage.show(
+                        context,
+                        imageUrl: user.avatarUrl!.trim(),
+                        heroTag: 'profile_avatar_${user.id}',
+                        title: user.displayName.isEmpty
+                            ? user.email
+                            : user.displayName,
+                      )
+                    : null,
+              ),
+            ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: statsAsync.when(

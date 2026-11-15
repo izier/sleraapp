@@ -2,35 +2,56 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/firestore_permission_logger.dart';
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/group_cook_session.dart';
 
+/// Solo accounts use synthetic `private_<uid>` IDs without a shared Firestore
+/// household document, so multi-chef group cook sessions are only active for
+/// real shared household IDs.
+bool isSharedHouseholdId(String? householdId) {
+  if (householdId == null) return false;
+  final trimmed = householdId.trim();
+  return trimmed.isNotEmpty && !trimmed.startsWith('private_');
+}
+
 final activeHouseholdGroupCooksProvider =
     StreamProvider.family.autoDispose<List<GroupCookSession>, String>((ref, householdId) {
-      if (householdId.trim().isEmpty) {
+      if (!isSharedHouseholdId(householdId) ||
+          verifiedAuthenticatedUid(ref) == null) {
         return Stream.value(const <GroupCookSession>[]);
       }
 
-      return FirebaseFirestore.instance
+      final stream = FirebaseFirestore.instance
           .collection('group_cook_sessions')
           .where('householdId', isEqualTo: householdId)
           .snapshots()
-          .handleError((error, stackTrace) {
-            FirestorePermissionLogger.logIfPermissionDenied(
-              feature: 'GroupCookSessions',
-              operation: 'listenActiveSessions',
-              path: 'group_cook_sessions?householdId=$householdId',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            Logger.error('Failed to listen to group cook sessions', error, stackTrace);
-          })
+          .handleError(
+            (error, stackTrace) {},
+            test: (error) {
+              FirestorePermissionLogger.logIfPermissionDenied(
+                feature: 'GroupCookSessions',
+                operation: 'listenActiveSessions',
+                path: 'group_cook_sessions?householdId=$householdId',
+                error: error,
+              );
+              // Let the error propagate to resilientFirestoreStream so it emits
+              // the fallback list instead of leaving listeners in a loading state.
+              return false;
+            },
+          )
           .map(
             (snapshot) => snapshot.docs
                 .map((doc) => GroupCookSession.fromMap(doc.id, doc.data()))
                 .toList(),
           );
+
+      return resilientFirestoreStream(
+        stream,
+        fallback: const <GroupCookSession>[],
+        contextLabel: 'GroupCookSessions($householdId)',
+      );
     });
 
 final groupCookControllerProvider = Provider.autoDispose<GroupCookController>((ref) {
@@ -47,7 +68,8 @@ class GroupCookController {
     required String recipeTitle,
   }) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null || user.currentHouseholdId == null) return null;
+    final householdId = user?.currentHouseholdId;
+    if (user == null || !isSharedHouseholdId(householdId)) return null;
 
     final docRef = FirebaseFirestore.instance.collection('group_cook_sessions').doc();
     final hostChef = GroupCookChef(

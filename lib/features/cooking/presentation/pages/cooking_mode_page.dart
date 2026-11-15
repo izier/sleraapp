@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,8 +42,22 @@ import '../../domain/services/taste_rescue_catalog.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 
+const double _kCookingSheetMinHeightPx = 72.0;
+const double _kCookingSheetDefaultMinFraction = 0.09;
+const double _kCookingSheetMaxFraction = 0.65;
+
 bool cookingUsesWideStationForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
+}
+
+/// Computes a collapsed sheet height fraction that keeps the ingredients bar
+/// tall enough for its header across compact mobile and web viewports.
+double cookingCollapsedSheetFractionForHeight(double availableHeight) {
+  if (availableHeight <= 0) {
+    return _kCookingSheetDefaultMinFraction;
+  }
+  return (_kCookingSheetMinHeightPx / availableHeight)
+      .clamp(_kCookingSheetDefaultMinFraction, 0.45);
 }
 
 class CookingPage extends ConsumerStatefulWidget {
@@ -57,6 +72,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
     with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   final _sheetController = DraggableScrollableController();
+  double _collapsedSheetFraction = _kCookingSheetDefaultMinFraction;
   late final AnimationController _alarmController;
   late final StateController<bool> _activeStateNotifier;
   late final StateController<bool> _pipVisibleNotifier;
@@ -119,9 +135,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
   void _minimizeSheet() {
     if (!mounted) return;
-    if (_sheetController.isAttached && _sheetController.size > 0.08) {
+    if (_sheetController.isAttached &&
+        _sheetController.size > _collapsedSheetFraction) {
       _sheetController.animateTo(
-        0.08,
+        _collapsedSheetFraction,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
@@ -131,7 +148,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
   void _expandIngredientsSheet() {
     if (!mounted) return;
     if (_sheetController.isAttached) {
-      final target = _sheetController.size > 0.2 ? 0.08 : 0.65;
+      final target = _sheetController.size > (_collapsedSheetFraction + 0.12)
+          ? _collapsedSheetFraction
+          : _kCookingSheetMaxFraction;
       _sheetController.animateTo(
         target,
         duration: const Duration(milliseconds: 280),
@@ -920,12 +939,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
               builder: (context, ref, _) {
                 final user = ref.watch(authStateProvider).value;
                 final householdId = user?.currentHouseholdId;
-                if (householdId == null || householdId.startsWith('private_')) {
+                if (!isSharedHouseholdId(householdId)) {
                   return const SizedBox.shrink();
                 }
 
                 final groupCooksAsync = ref.watch(
-                  activeHouseholdGroupCooksProvider(householdId),
+                  activeHouseholdGroupCooksProvider(householdId!),
                 );
 
                 final hasSession = groupCooksAsync.value?.any(
@@ -965,6 +984,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
             final useWideStation = cookingUsesWideStationForWidth(
               constraints.maxWidth,
             );
+            final collapsedSheetFraction =
+                cookingCollapsedSheetFractionForHeight(constraints.maxHeight);
+            _collapsedSheetFraction = collapsedSheetFraction;
             if (useWideStation) {
               _activeScrollController = _wideIngredientsScrollController;
             }
@@ -999,10 +1021,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         builder: (context, ref, _) {
                           final user = ref.watch(authStateProvider).value;
                           final householdId = user?.currentHouseholdId;
-                          if (householdId == null) return const SizedBox.shrink();
+                          if (!isSharedHouseholdId(householdId)) {
+                            return const SizedBox.shrink();
+                          }
 
                           final groupCooksAsync = ref.watch(
-                            activeHouseholdGroupCooksProvider(householdId),
+                            activeHouseholdGroupCooksProvider(householdId!),
                           );
 
                           return groupCooksAsync.when(
@@ -1289,20 +1313,25 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 if (!useWideStation)
                   DraggableScrollableSheet(
                     controller: _sheetController,
-                    initialChildSize: 0.08,
-                    minChildSize: 0.08,
-                    maxChildSize: 0.65,
+                    initialChildSize: collapsedSheetFraction,
+                    minChildSize: collapsedSheetFraction,
+                    maxChildSize: _kCookingSheetMaxFraction,
                     snap: true,
-                    snapSizes: const [0.08, 0.65],
+                    snapSizes: [
+                      collapsedSheetFraction,
+                      _kCookingSheetMaxFraction,
+                    ],
                     builder: (context, scrollController) {
                       _activeScrollController = scrollController;
-                      return _CookingIngredientsSheet(
+                      return CookingIngredientsSheet(
                         recipeId: widget.recipe.id,
                         session: session,
                         personalization: personalization,
                         languageCode: languageCode,
                         scrollController: scrollController,
                         sheetController: _sheetController,
+                        minChildSize: collapsedSheetFraction,
+                        maxChildSize: _kCookingSheetMaxFraction,
                         onClose: _minimizeSheet,
                       );
                     },
@@ -1341,8 +1370,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
   }
 }
 
-class _CookingIngredientsSheet extends StatelessWidget {
-  const _CookingIngredientsSheet({
+@visibleForTesting
+class CookingIngredientsSheet extends StatelessWidget {
+  const CookingIngredientsSheet({
+    super.key,
     required this.recipeId,
     required this.session,
     required this.personalization,
@@ -1350,6 +1381,8 @@ class _CookingIngredientsSheet extends StatelessWidget {
     required this.scrollController,
     required this.sheetController,
     required this.onClose,
+    this.minChildSize = _kCookingSheetDefaultMinFraction,
+    this.maxChildSize = _kCookingSheetMaxFraction,
   });
 
   final String recipeId;
@@ -1359,11 +1392,72 @@ class _CookingIngredientsSheet extends StatelessWidget {
   final ScrollController scrollController;
   final DraggableScrollableController sheetController;
   final VoidCallback onClose;
+  final double minChildSize;
+  final double maxChildSize;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final scaledTitleHeight = MediaQuery.textScalerOf(context).scale(32.0);
+    final minExpandedLayoutHeight = 32.0 + math.max(36.0, scaledTitleHeight);
+
+    final header = GestureDetector(
+      onVerticalDragUpdate: (details) {
+        final delta = details.primaryDelta ?? 0;
+        final currentSize = sheetController.size;
+        final viewportHeight = MediaQuery.sizeOf(context).height;
+        if (viewportHeight <= 0) return;
+        final newSize = (currentSize - delta / viewportHeight).clamp(
+          minChildSize,
+          maxChildSize,
+        );
+        sheetController.jumpTo(newSize);
+      },
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.4,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    t.ingredients,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.chevronDown,
+                  size: SleraIconButtonSize.small,
+                  onPressed: onClose,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+      ),
+    );
 
     return Container(
       decoration: const BoxDecoration(
@@ -1377,74 +1471,32 @@ class _CookingIngredientsSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadius.xxl),
         ),
-        child: Column(
-          children: [
-            GestureDetector(
-              onVerticalDragUpdate: (details) {
-                final delta = details.primaryDelta ?? 0;
-                final currentSize = sheetController.size;
-                final newSize =
-                    (currentSize - delta / MediaQuery.sizeOf(context).height)
-                        .clamp(0.1, 0.6);
-                sheetController.jumpTo(newSize);
-              },
-              behavior: HitTestBehavior.opaque,
-              child: Column(
-                children: [
-                  Center(
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md,
-                      ),
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.4,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.xs),
-                      ),
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxHeight < minExpandedLayoutHeight) {
+              return SingleChildScrollView(
+                controller: scrollController,
+                physics: const ClampingScrollPhysics(),
+                child: header,
+              );
+            }
+
+            return Column(
+              children: [
+                header,
+                Expanded(
+                  child: _CookingIngredientsList(
+                    recipeId: recipeId,
+                    session: session,
+                    personalization: personalization,
+                    languageCode: languageCode,
+                    scrollController: scrollController,
+                    horizontalPadding: AppSpacing.xl,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xl,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            t.ingredients,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        SleraIconButton.ghost(
-                          appIcon: AppIcons.chevronDown,
-                          onPressed: onClose,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _CookingIngredientsList(
-                recipeId: recipeId,
-                session: session,
-                personalization: personalization,
-                languageCode: languageCode,
-                scrollController: scrollController,
-                horizontalPadding: AppSpacing.xl,
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

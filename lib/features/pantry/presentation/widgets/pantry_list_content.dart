@@ -695,7 +695,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
-                    color: AppColors.error,
+                    iconColor: AppColors.error,
                     tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),

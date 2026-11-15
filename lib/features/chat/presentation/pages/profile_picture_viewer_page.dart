@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -59,7 +60,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
   bool _isSaving = false;
 
   Future<void> _saveToPhotos() async {
-    if (_isSaving) return;
+    if (_isSaving || kIsWeb) return;
     setState(() => _isSaving = true);
     final t = AppLocalizations.of(context)!;
 
@@ -98,6 +99,13 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
 
   Future<void> _shareImage() async {
     try {
+      if (kIsWeb) {
+        await SharePlus.instance.share(
+          ShareParams(text: widget.imageUrl, subject: widget.title),
+        );
+        return;
+      }
+
       File? file;
       if (widget.imageUrl.startsWith('http')) {
         file = await DefaultCacheManager().getSingleFile(widget.imageUrl);
@@ -140,18 +148,22 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
           style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
         actions: [
-          if (_isSaving)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: AppleLoadingIndicator(size: 18, color: AppColors.textOnDark),
-            )
-          else
-            SleraIconButton.ghost(
-              appIcon: AppIcons.cloudDownload,
-              iconColor: AppColors.textOnDark,
-              tooltip: t.savedToPhotos,
-              onPressed: _saveToPhotos,
-            ),
+          if (!kIsWeb)
+            if (_isSaving)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: AppleLoadingIndicator(
+                  size: 18,
+                  color: AppColors.textOnDark,
+                ),
+              )
+            else
+              SleraIconButton.ghost(
+                appIcon: AppIcons.cloudDownload,
+                iconColor: AppColors.textOnDark,
+                tooltip: t.savedToPhotos,
+                onPressed: _saveToPhotos,
+              ),
           SleraIconButton.ghost(
             appIcon: AppIcons.share,
             iconColor: AppColors.textOnDark,
@@ -181,17 +193,26 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                       ),
                     ),
                   )
-                : Image.file(
-                    File(widget.imageUrl),
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Center(
-                      child: AppIcon(
-                        AppIcons.gallery,
-                        size: 64,
-                        color: AppColors.textTertiaryDark,
-                      ),
-                    ),
-                  ),
+                : (!kIsWeb
+                      ? Image.file(
+                          File(widget.imageUrl),
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                child: AppIcon(
+                                  AppIcons.gallery,
+                                  size: 64,
+                                  color: AppColors.textTertiaryDark,
+                                ),
+                              ),
+                        )
+                      : const Center(
+                          child: AppIcon(
+                            AppIcons.gallery,
+                            size: 64,
+                            color: AppColors.textTertiaryDark,
+                          ),
+                        )),
           ),
         ),
       ),

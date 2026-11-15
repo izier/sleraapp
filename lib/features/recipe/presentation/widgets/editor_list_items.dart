@@ -194,7 +194,7 @@ class EditorTile extends StatelessWidget {
                     tooltip: tooltip,
                     onPressed: onRemove,
                     appIcon: AppIcons.removeCircle,
-                    color: AppColors.primary,
+                    iconColor: AppColors.primary,
                     size: SleraIconButtonSize.small,
                   )
                 : null,

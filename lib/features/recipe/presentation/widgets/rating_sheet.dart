@@ -124,7 +124,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             final filled = (_rating ?? 0) >= starValue;
             return SleraIconButton.ghost(
               icon: filled ? AppIcons.star.fill : AppIcons.star.outline,
-              color: filled ? AppColors.star : theme.colorScheme.outline,
+              iconColor: filled ? AppColors.star : theme.colorScheme.outline,
               size: SleraIconButtonSize.large,
               onPressed: () => setState(() => _rating = starValue),
             );

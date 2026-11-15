@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,7 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
+import '../../../../shared/widgets/list_items/slera_swipe_card.dart';
 import '../../domain/entities/regional_price_index.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../providers/shopping_list_provider.dart';
@@ -282,7 +284,7 @@ class _ShoppingListTabContentState
                   ),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
-                    color: AppColors.error,
+                    iconColor: AppColors.error,
                     tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
@@ -723,11 +725,41 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       attributionIcon = null;
     }
 
-    return InkWell(
-      onLongPress: widget.onLongPress,
-      onTap: widget.selectionMode
-          ? () => widget.onSelectionChanged?.call(!widget.isSelected)
-          : () => _showOptions(context, ref, t),
+    final badge = _buildBadge(context, ref, t, item);
+    final swipeCard = SleraSwipeCard(
+      dismissKey: ValueKey('shopping_dismiss_${item.id}'),
+      enabled: !widget.selectionMode,
+      startToEndAction: SleraSwipeAction(
+        backgroundColor: (isChecked ? AppColors.warning : AppColors.success)
+            .withValues(alpha: 0.90),
+        icon: isChecked ? AppIcons.undo : AppIcons.checkCircle,
+        selected: !isChecked,
+        foregroundColor: AppColors.textOnPrimary,
+        label: isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
+      ),
+      endToStartAction: SleraSwipeAction(
+        backgroundColor: AppColors.error.withValues(alpha: 0.90),
+        icon: AppIcons.delete,
+        foregroundColor: AppColors.textOnPrimary,
+        label: t.delete,
+      ),
+      confirmDismiss: (direction) async {
+        HapticFeedback.mediumImpact();
+        if (direction == DismissDirection.startToEnd) {
+          await _toggle(context, t, !isChecked);
+        } else if (direction == DismissDirection.endToStart) {
+          try {
+            await ref
+                .read(shoppingListControllerProvider)
+                .deleteItem(item.id);
+          } catch (e) {
+            if (context.mounted) {
+              SleraToast.error(context, _shoppingErrorMessage(e, t));
+            }
+          }
+        }
+        return false;
+      },
       child: IngredientStatusCard(
         title: item.name.capitalizeAll(),
         subtitle: [
@@ -742,10 +774,11 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         attributionLabel: attributionLabel,
         attributionIcon: attributionIcon,
         titleDecoration: isChecked ? TextDecoration.lineThrough : null,
+        margin: EdgeInsets.zero,
         onTap: widget.selectionMode
             ? () => widget.onSelectionChanged?.call(!widget.isSelected)
             : () => _showOptions(context, ref, t),
-        badge: _buildBadge(context, ref, t, item),
+        onLongPress: widget.onLongPress,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -765,6 +798,24 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
           ],
         ),
       ),
+    );
+
+    if (badge == null) {
+      return swipeCard;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.sm,
+            bottom: AppSpacing.xs,
+          ),
+          child: badge,
+        ),
+        swipeCard,
+      ],
     );
   }
 

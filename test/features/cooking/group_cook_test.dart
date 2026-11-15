@@ -1,5 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/cooking/domain/entities/group_cook_session.dart';
+import 'package:slera/features/cooking/presentation/providers/group_cook_provider.dart';
+
+class _NullAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    with Fake
+    implements AuthNotifier {
+  _NullAuthNotifier() : super(const AsyncData(null));
+}
 
 void main() {
   group('GroupCookSession Unit Tests', () {
@@ -106,6 +117,40 @@ void main() {
 
       expect(updatedSession.coChefs.length, equals(1));
       expect(updatedSession.coChefs.first.userId, equals('u1'));
+    });
+
+    test('isSharedHouseholdId rejects empty and private_* solo IDs', () {
+      expect(isSharedHouseholdId(null), isFalse);
+      expect(isSharedHouseholdId(''), isFalse);
+      expect(isSharedHouseholdId('   '), isFalse);
+      expect(
+        isSharedHouseholdId('private_7BHUeyw2KESrlUbtWbBv4F7MzSB2'),
+        isFalse,
+      );
+      expect(isSharedHouseholdId('household_123'), isTrue);
+    });
+
+    test('activeHouseholdGroupCooksProvider emits empty for private_* and unauthenticated', () async {
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _NullAuthNotifier()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      Future<List<GroupCookSession>> readHouseholdSessions(String householdId) {
+        final provider = activeHouseholdGroupCooksProvider(householdId);
+        final sub = container.listen(provider, (_, _) {});
+        addTearDown(sub.close);
+        return container.read(provider.future);
+      }
+
+      expect(
+        await readHouseholdSessions('private_7BHUeyw2KESrlUbtWbBv4F7MzSB2'),
+        isEmpty,
+      );
+      expect(await readHouseholdSessions(''), isEmpty);
+      expect(await readHouseholdSessions('household_123'), isEmpty);
     });
   });
 }

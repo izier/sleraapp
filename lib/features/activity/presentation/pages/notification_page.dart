@@ -12,6 +12,7 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
+import '../../../../shared/widgets/list_items/slera_swipe_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -190,23 +191,19 @@ class _NotificationTile extends ConsumerWidget {
         ? ref.watch(userProfileProvider(userId))
         : const AsyncValue.data(null);
 
-    return Dismissible(
-      key: Key(notification.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.error,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: AppIcon(AppIcons.delete, color: theme.colorScheme.onError),
+    return SleraSwipeCard(
+      dismissKey: Key(notification.id),
+      borderRadius: AppRadius.lg,
+      endToStartAction: SleraSwipeAction(
+        backgroundColor: theme.colorScheme.error,
+        icon: AppIcons.delete,
+        foregroundColor: theme.colorScheme.onError,
       ),
       onDismissed: (_) => ref
           .read(notificationControllerProvider)
           .deleteNotification(notification.id),
       child: Card(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+        margin: EdgeInsets.zero,
         elevation: 0,
         color: notification.isRead
             ? theme.cardColor

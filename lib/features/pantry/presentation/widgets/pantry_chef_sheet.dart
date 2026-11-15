@@ -64,7 +64,7 @@ class PantryChefSheet extends ConsumerStatefulWidget {
                           );
                     },
               appIcon: AppIcons.refresh,
-              color: AppThemeExtension.of(context).textSecondary,
+              iconColor: AppThemeExtension.of(context).textSecondary,
             );
           },
         ),

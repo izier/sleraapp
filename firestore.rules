@@ -2449,7 +2449,10 @@ service cloud.firestore {
     match /shopping_history/{id} {
       allow read: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        isHouseholdMember(resource.data.get('householdId', ''))
+        (
+          resource.data.householdId is string &&
+          isHouseholdMember(resource.data.householdId)
+        )
       );
 
       allow create: if signedIn()
@@ -2464,7 +2467,10 @@ service cloud.firestore {
     match /cooking_history/{id} {
       allow read: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        isHouseholdMember(resource.data.get('householdId', ''))
+        (
+          resource.data.householdId is string &&
+          isHouseholdMember(resource.data.householdId)
+        )
       );
 
       allow create: if signedIn()
@@ -2876,34 +2882,6 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == userId;
         allow update, delete: if false;
       }
-    }
-
-    // --------------------
-    // Group Cook Sessions
-    // --------------------
-    match /group_cook_sessions/{sessionId} {
-      allow read: if signedIn()
-                  && (
-                    resource.data.hostUserId == request.auth.uid ||
-                    isHouseholdMember(resource.data.get('householdId', '')) ||
-                    isAdmin()
-                  );
-
-      allow create: if signedIn()
-                    && request.resource.data.hostUserId == request.auth.uid;
-
-      allow update: if signedIn()
-                    && (
-                      resource.data.hostUserId == request.auth.uid ||
-                      isHouseholdMember(resource.data.get('householdId', '')) ||
-                      isAdmin()
-                    );
-
-      allow delete: if signedIn()
-                    && (
-                      resource.data.hostUserId == request.auth.uid ||
-                      isAdmin()
-                    );
     }
 
     // --------------------

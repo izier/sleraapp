@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
@@ -415,11 +414,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }) {
     return [
       SleraIconButton.ghost(
-        tooltip: t.householdSettings,
-        appIcon: AppIcons.people,
-        onPressed: () => context.push(RouteNames.householdSettings),
-      ),
-      SleraIconButton.ghost(
         tooltip: t.openFoodFactsSearch,
         appIcon: AppIcons.search,
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
@@ -612,34 +606,36 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                   color: theme.dividerColor.withValues(alpha: 0.15),
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(
-                    memberCount > 1 ? AppIcons.people : AppIcons.home,
-                    selected: true,
-                    size: AppIconSize.inline - 2,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.xs6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      memberCount > 1 ? AppIcons.people : AppIcons.home,
+                      selected: true,
+                      size: AppIconSize.inline - 2,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs6),
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.xxs * 2),
-                  AppIcon(
-                    AppIcons.chevronDown,
-                    size: AppIconSize.inline - 4,
-                    color: appTheme.textSecondary,
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.xxs * 2),
+                    AppIcon(
+                      AppIcons.chevronDown,
+                      size: AppIconSize.inline - 4,
+                      color: appTheme.textSecondary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

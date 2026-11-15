@@ -186,7 +186,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                 feature: AppFeature.bitesUpload,
                 child: SleraIconButton.ghost(
                   appIcon: AppIcons.addCircle,
-                  color: AppColors.textOnDark,
+                  iconColor: AppColors.textOnDark,
                   size: SleraIconButtonSize.large,
                   onPressed: () => _showUploadSheet(context),
                 ),
@@ -830,22 +830,14 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                 ),
                 if (widget.post.category == 'ad') ...[
                   const SizedBox(height: AppSpacing.sm),
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    color: AppColors.dividerDark,
-                    borderRadius: AppRadius.pillRadius,
+                  SleraButton.tonal(
+                    size: SleraButtonSize.small,
+                    backgroundColor: AppColors.dividerDark,
+                    foregroundColor: AppColors.textOnDark,
+                    label: t.upgradeAdFree,
                     onPressed: () {
                       context.push(RouteNames.billingPlansSettings);
                     },
-                    child: Text(
-                      t.upgradeAdFree,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: AppColors.textOnDark,
-                      ),
-                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xs),

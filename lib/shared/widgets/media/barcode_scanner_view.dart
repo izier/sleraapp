@@ -353,12 +353,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
-              TextButton(
+              SleraButton.ghost(
+                label: t.back,
+                foregroundColor: AppColors.textSecondaryDark,
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondaryDark,
-                ),
-                child: Text(t.back, style: AppTypography.buttonMedium),
               ),
             ],
           ),

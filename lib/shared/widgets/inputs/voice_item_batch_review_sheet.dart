@@ -360,7 +360,7 @@ class _ReviewItemCard extends StatelessWidget {
                 tooltip: t.delete,
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                color: appTheme.textSecondary,
+                iconColor: appTheme.textSecondary,
                 onPressed: onRemove,
               ),
             ],

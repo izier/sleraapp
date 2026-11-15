@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -256,52 +257,65 @@ class _HomePageState extends ConsumerState<HomePage> {
               actions: [
                 parserState.when(
                   data: (job) => job != null && job.isBusy
-                      ? IconButton(
-                          tooltip: t.parsingInBackground,
-                          onPressed: () => RecipeImportSheet.show(context),
-                          icon: const AppleLoadingIndicator(
-                            size: AppIconSize.control,
-                            strokeWidth: 2,
+                      ? Tooltip(
+                          message: t.parsingInBackground,
+                          child: InkResponse(
+                            radius: 22,
+                            onTap: () => RecipeImportSheet.show(context),
+                            child: const SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: AppleLoadingIndicator(
+                                  size: AppIconSize.control,
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
                           ),
                         )
-                      : IconButton(
+                      : SleraIconButton.ghost(
+                          appIcon: AppIcons.aiSparkles,
                           tooltip: t.magicAiParser,
                           onPressed: () => RecipeImportSheet.show(context),
-                          icon: const AppIcon(AppIcons.aiSparkles),
                         ),
-                  loading: () => const IconButton(
-                    onPressed: null,
-                    icon: AppleLoadingIndicator(
-                      size: AppIconSize.control,
-                      strokeWidth: 2,
+                  loading: () => const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: AppleLoadingIndicator(
+                        size: AppIconSize.control,
+                        strokeWidth: 2,
+                      ),
                     ),
                   ),
-                  error: (_, _) => IconButton(
+                  error: (_, _) => SleraIconButton.ghost(
+                    appIcon: AppIcons.aiSparkles,
                     tooltip: t.magicAiParser,
                     onPressed: () => RecipeImportSheet.show(context),
-                    icon: const AppIcon(AppIcons.aiSparkles),
                   ),
                 ),
-                IconButton(
-                  tooltip: t.notifications,
-                  onPressed: () => context.pushNamed('notifications'),
-                  icon: Consumer(
-                    builder: (context, ref, _) {
-                      final unreadCount = ref.watch(
-                        unreadNotificationsCountProvider,
-                      );
-                      return Badge(
-                        isLabelVisible: unreadCount > 0,
-                        label: Text('$unreadCount'),
-                        child: const AppIcon(AppIcons.bell),
-                      );
-                    },
-                  ),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final unreadCount = ref.watch(
+                      unreadNotificationsCountProvider,
+                    );
+                    return Badge(
+                      isLabelVisible: unreadCount > 0,
+                      label: Text('$unreadCount'),
+                      offset: const Offset(-4, 4),
+                      child: SleraIconButton.ghost(
+                        appIcon: AppIcons.bell,
+                        tooltip: t.notifications,
+                        onPressed: () => context.pushNamed('notifications'),
+                      ),
+                    );
+                  },
                 ),
-                IconButton(
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.search,
                   tooltip: t.searchTitle,
                   onPressed: () => context.push(RouteNames.search),
-                  icon: const AppIcon(AppIcons.search),
                 ),
               ],
             ),

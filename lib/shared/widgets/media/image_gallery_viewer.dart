@@ -5,6 +5,7 @@ import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../buttons/slera_icon_button.dart';
 import 'recipe_image.dart';
 
 class ImageGalleryViewer extends StatefulWidget {
@@ -104,12 +105,10 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    icon: const AppIcon(
-                      AppIcons.close,
-                      color: AppColors.textOnDark,
-                      size: AppIconSize.feature,
-                    ),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.close,
+                    iconColor: AppColors.textOnDark,
+                    size: SleraIconButtonSize.large,
                     onPressed: () => Navigator.pop(context),
                   ),
                   if (widget.urls.length > 1)
@@ -131,21 +130,16 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 alignment: Alignment.centerLeft,
                 child: Padding(
                   padding: const EdgeInsets.only(left: AppSpacing.md),
-                  child: CircleAvatar(
-                    backgroundColor: AppColors.overlayMid,
-                    child: IconButton(
-                      icon: const AppIcon(
-                        AppIcons.back,
-                        color: AppColors.textOnDark,
-                        size: AppIconSize.control,
-                      ),
-                      onPressed: () {
-                        _pageController.previousPage(
-                          duration: AppAnimations.medium,
-                          curve: AppAnimations.standard,
-                        );
-                      },
-                    ),
+                  child: SleraIconButton.tonal(
+                    appIcon: AppIcons.back,
+                    color: AppColors.overlayMid,
+                    iconColor: AppColors.textOnDark,
+                    onPressed: () {
+                      _pageController.previousPage(
+                        duration: AppAnimations.medium,
+                        curve: AppAnimations.standard,
+                      );
+                    },
                   ),
                 ),
               ),
@@ -155,21 +149,16 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 alignment: Alignment.centerRight,
                 child: Padding(
                   padding: const EdgeInsets.only(right: AppSpacing.md),
-                  child: CircleAvatar(
-                    backgroundColor: AppColors.overlayMid,
-                    child: IconButton(
-                      icon: const AppIcon(
-                        AppIcons.forward,
-                        color: AppColors.textOnDark,
-                        size: AppIconSize.control,
-                      ),
-                      onPressed: () {
-                        _pageController.nextPage(
-                          duration: AppAnimations.medium,
-                          curve: AppAnimations.standard,
-                        );
-                      },
-                    ),
+                  child: SleraIconButton.tonal(
+                    appIcon: AppIcons.forward,
+                    color: AppColors.overlayMid,
+                    iconColor: AppColors.textOnDark,
+                    onPressed: () {
+                      _pageController.nextPage(
+                        duration: AppAnimations.medium,
+                        curve: AppAnimations.standard,
+                      );
+                    },
                   ),
                 ),
               ),

@@ -119,7 +119,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                color: theme.colorScheme.onSurfaceVariant,
+                iconColor: theme.colorScheme.onSurfaceVariant,
                 tooltip: t.receiptInboxDismiss,
                 onPressed: () {
                   ref

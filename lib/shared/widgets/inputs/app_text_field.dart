@@ -30,11 +30,19 @@ InputDecoration _buildFieldDecoration({
   final hasError = errorText != null;
   final mutedIconColor = hasError ? AppColors.error : ext.textTertiary;
 
-  final Widget? leadingIconWidget =
-      prefixWidget ??
-      (prefixIcon != null
-          ? Icon(prefixIcon, size: AppIconSize.control, color: mutedIconColor)
-          : null);
+  final Widget? leadingIconWidget = prefixWidget != null
+      ? Center(widthFactor: 1, heightFactor: 1, child: prefixWidget)
+      : (prefixIcon != null
+            ? Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Icon(
+                  prefixIcon,
+                  size: AppIconSize.control,
+                  color: mutedIconColor,
+                ),
+              )
+            : null);
 
   final Widget? trailingIconWidget;
   if (isPassword) {
@@ -47,12 +55,16 @@ InputDecoration _buildFieldDecoration({
       onPressed: onTogglePassword,
     );
   } else if (suffixWidget != null) {
-    trailingIconWidget = suffixWidget;
+    trailingIconWidget = Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: suffixWidget,
+    );
   } else if (suffixIcon != null) {
-    trailingIconWidget = Icon(
-      suffixIcon,
-      size: AppIconSize.control,
-      color: mutedIconColor,
+    trailingIconWidget = Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Icon(suffixIcon, size: AppIconSize.control, color: mutedIconColor),
     );
   } else {
     trailingIconWidget = null;

@@ -461,7 +461,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
           SleraIconButton.ghost(
             tooltip: t.removeAction,
             appIcon: AppIcons.delete,
-            color: AppColors.error,
+            iconColor: AppColors.error,
             onPressed: () => setState(() => _videoPath = null),
           ),
         ],
@@ -577,7 +577,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                 SleraIconButton.ghost(
                   appIcon: AppIcons.close,
                   size: SleraIconButtonSize.small,
-                  color: AppColors.error,
+                  iconColor: AppColors.error,
                   onPressed: () => setState(() => _selectedRecipe = null),
                 ),
               ],

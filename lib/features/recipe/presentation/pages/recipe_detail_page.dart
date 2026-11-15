@@ -663,17 +663,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                       ],
                       if (recipe.sourceUrl != null &&
                           recipe.sourceUrl!.isNotEmpty) ...[
-                        TextButton.icon(
+                        SleraButton.ghost(
+                          size: SleraButtonSize.small,
+                          padding: EdgeInsets.zero,
+                          foregroundColor: theme.colorScheme.primary,
                           onPressed: () =>
                               launchUrl(Uri.parse(recipe.sourceUrl!)),
                           icon: const AppIcon.svg(SleraIcons.link, size: 14),
-                          label: Text(
-                            t.viewOriginalOn(_getSourceName(recipe.sourceUrl!)),
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          label: t.viewOriginalOn(
+                            _getSourceName(recipe.sourceUrl!),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -1425,17 +1423,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                           ],
                           if (recipe.sourceUrl != null &&
                               recipe.sourceUrl!.isNotEmpty) ...[
-                            TextButton.icon(
+                            SleraButton.ghost(
+                              size: SleraButtonSize.small,
+                              padding: EdgeInsets.zero,
+                              foregroundColor: theme.colorScheme.primary,
                               onPressed: () =>
                                   launchUrl(Uri.parse(recipe.sourceUrl!)),
                               icon: const AppIcon.svg(
                                 SleraIcons.link,
                                 size: 14,
                               ),
-                              label: Text(
-                                t.viewOriginalOn(
-                                  _getSourceName(recipe.sourceUrl!),
-                                ),
+                              label: t.viewOriginalOn(
+                                _getSourceName(recipe.sourceUrl!),
                               ),
                             ),
                             const SizedBox(height: AppSpacing.md),
@@ -1840,12 +1839,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     String? locale,
   }) {
     return [
-      _AppBarAction(
-        icon: const AppIcon(AppIcons.share),
-        onPressed: () => ShareCardService.shareRecipe(
-          context,
-          recipeId: recipe.id,
-          recipeTitle: recipe.title,
+      Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.sm),
+        child: SleraIconButton.tonal(
+          appIcon: AppIcons.share,
+          color: Theme.of(
+            context,
+          ).scaffoldBackgroundColor.withValues(alpha: 0.75),
+          onPressed: () => ShareCardService.shareRecipe(
+            context,
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+          ),
         ),
       ),
       Consumer(
@@ -1853,34 +1858,44 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           final isSaved =
               ref.watch(isRecipeSavedProvider(recipe.id)).value ??
               recipe.isSavedByMe;
-          return _AppBarAction(
-            icon: AppIcon(
-              AppIcons.bookmark,
+          return Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.sm),
+            child: SleraIconButton.tonal(
+              appIcon: AppIcons.bookmark,
               selected: isSaved,
-              color: isSaved ? AppColors.primary : null,
+              color: Theme.of(
+                context,
+              ).scaffoldBackgroundColor.withValues(alpha: 0.75),
+              iconColor: isSaved ? AppColors.primary : null,
+              onPressed: () {
+                ref
+                    .read(socialActionsProvider.notifier)
+                    .toggleSave(recipe.id, isSaved);
+              },
             ),
-            onPressed: () {
-              ref
-                  .read(socialActionsProvider.notifier)
-                  .toggleSave(recipe.id, isSaved);
-            },
           );
         },
       ),
-      _AppBarAction(
-        icon: const AppIcon(AppIcons.more),
-        onPressed: () {
-          if (isOwner) {
-            _showEditMenu(recipe, displayRecipe);
-          } else {
-            _showSocialMenu(
-              recipe,
-              displayRecipe: displayRecipe,
-              canTranslate: canTranslate,
-              locale: locale,
-            );
-          }
-        },
+      Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.sm),
+        child: SleraIconButton.tonal(
+          appIcon: AppIcons.more,
+          color: Theme.of(
+            context,
+          ).scaffoldBackgroundColor.withValues(alpha: 0.75),
+          onPressed: () {
+            if (isOwner) {
+              _showEditMenu(recipe, displayRecipe);
+            } else {
+              _showSocialMenu(
+                recipe,
+                displayRecipe: displayRecipe,
+                canTranslate: canTranslate,
+                locale: locale,
+              );
+            }
+          },
+        ),
       ),
       const SizedBox(width: AppSpacing.sm),
     ];
@@ -2835,29 +2850,6 @@ class _StepItem extends StatelessWidget {
   }
 }
 
-class _AppBarAction extends StatelessWidget {
-  const _AppBarAction({required this.icon, this.onPressed});
-  final Widget icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.sm),
-      child: IconButton(
-        icon: icon,
-        style: IconButton.styleFrom(
-          backgroundColor: theme.scaffoldBackgroundColor.withValues(
-            alpha: 0.75,
-          ),
-        ),
-        onPressed: onPressed,
-      ),
-    );
-  }
-}
-
 class _DetailTagChip extends StatelessWidget {
   const _DetailTagChip({required this.label, this.onTap});
   final String label;
@@ -3092,7 +3084,7 @@ class _IngredientListItem extends ConsumerWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.tag,
                 tooltip: t.contributePriceTooltip,
-                color: theme.colorScheme.onSurfaceVariant.withValues(
+                iconColor: theme.colorScheme.onSurfaceVariant.withValues(
                   alpha: 0.6,
                 ),
                 size: SleraIconButtonSize.small,
@@ -3108,7 +3100,7 @@ class _IngredientListItem extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.addToCart,
-                  color: theme.colorScheme.primary,
+                  iconColor: theme.colorScheme.primary,
                   size: SleraIconButtonSize.small,
                   onPressed: () async {
                     final t = AppLocalizations.of(context)!;
@@ -4711,18 +4703,19 @@ class _RecipeCostMissingPriceAction extends ConsumerWidget {
         const SizedBox(height: AppSpacing.xs),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
+          child: SleraButton.ghost(
+            size: SleraButtonSize.small,
+            padding: EdgeInsets.zero,
+            foregroundColor: Theme.of(context).colorScheme.primary,
             onPressed: state.canGenerateNationalEstimate
                 ? () => _generateMissingPrices(context, ref, t)
                 : null,
             icon: state.isGeneratingNationalEstimate
                 ? const AppleSmallLoadingIndicator()
                 : const AppIcon.svg(SleraIcons.sparkles, size: 16),
-            label: Text(
-              state.isGeneratingNationalEstimate
-                  ? t.recipeCostGeneratingMissing
-                  : t.recipeCostGenerateMissing,
-            ),
+            label: state.isGeneratingNationalEstimate
+                ? t.recipeCostGeneratingMissing
+                : t.recipeCostGenerateMissing,
           ),
         ),
       ],

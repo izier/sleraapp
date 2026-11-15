@@ -205,7 +205,7 @@ class SaveToListSheet extends ConsumerWidget {
                           icon: isSaved
                               ? AppIcons.bookmark.fill
                               : AppIcons.bookmark.outline,
-                          color: isSaved
+                          iconColor: isSaved
                               ? theme.colorScheme.primary
                               : theme.colorScheme.onSurfaceVariant,
                           onPressed: () async {

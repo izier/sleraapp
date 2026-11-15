@@ -714,7 +714,7 @@ class CookingPlanWidget extends ConsumerWidget {
                                   SleraIconButton.tonal(
                                     size: SleraIconButtonSize.small,
                                     appIcon: AppIcons.play,
-                                    color: theme.colorScheme.primary,
+                                    iconColor: theme.colorScheme.primary,
                                     onPressed: () {
                                       context.push(
                                         RouteNames.cooking,
@@ -808,7 +808,7 @@ class CookingPlanWidget extends ConsumerWidget {
           ),
           SleraIconButton.tonal(
             appIcon: AppIcons.play,
-            color: theme.colorScheme.primary,
+            iconColor: theme.colorScheme.primary,
             onPressed: () {
               context.push(RouteNames.cooking, extra: p.recipe);
             },

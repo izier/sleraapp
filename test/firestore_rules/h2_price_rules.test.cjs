@@ -6,11 +6,15 @@ const {
   initializeTestEnvironment,
 } = require('@firebase/rules-unit-testing');
 const {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  query,
   setDoc,
   updateDoc,
+  where,
   serverTimestamp,
   Timestamp,
 } = require('firebase/firestore');
@@ -218,8 +222,32 @@ describe('H2 Firestore price and history rules', function () {
 
     const bobDb = authed('bob');
     await assertSucceeds(getDoc(doc(bobDb, 'shopping_history/shop_1')));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(bobDb, 'shopping_history'),
+          where('householdId', '==', 'house_1'),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(aliceDb, 'shopping_history'),
+          where('userId', '==', 'alice'),
+        ),
+      ),
+    );
     const charlieDb = authed('charlie');
     await assertFails(getDoc(doc(charlieDb, 'shopping_history/shop_1')));
+    await assertFails(
+      getDocs(
+        query(
+          collection(charlieDb, 'shopping_history'),
+          where('householdId', '==', 'house_1'),
+        ),
+      ),
+    );
     await assertFails(getDoc(doc(anon(), 'shopping_history/shop_1')));
   });
 
@@ -261,8 +289,32 @@ describe('H2 Firestore price and history rules', function () {
 
     const bobDb = authed('bob');
     await assertSucceeds(getDoc(doc(bobDb, 'cooking_history/cook_1')));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(bobDb, 'cooking_history'),
+          where('householdId', '==', 'house_1'),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(aliceDb, 'cooking_history'),
+          where('userId', '==', 'alice'),
+        ),
+      ),
+    );
     const charlieDb = authed('charlie');
     await assertFails(getDoc(doc(charlieDb, 'cooking_history/cook_1')));
+    await assertFails(
+      getDocs(
+        query(
+          collection(charlieDb, 'cooking_history'),
+          where('householdId', '==', 'house_1'),
+        ),
+      ),
+    );
   });
 
   it('rejects invalid cooking history cost snapshots', async () => {

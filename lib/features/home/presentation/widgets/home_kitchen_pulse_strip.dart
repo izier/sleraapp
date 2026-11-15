@@ -82,7 +82,7 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
           SleraIconButton.ghost(
             onPressed: () => context.go(RouteNames.kitchen),
             appIcon: AppIcons.forward,
-            color: ext.textSecondary,
+            iconColor: ext.textSecondary,
             size: SleraIconButtonSize.small,
             tooltip: t.kitchen,
           ),

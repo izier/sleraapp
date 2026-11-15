@@ -26,6 +26,7 @@ import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
+import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -256,7 +257,23 @@ class _PublicProfileHeader extends ConsumerWidget {
         // ── TOP ROW: Avatar on left, Stats on right ──────────────────────────
         Row(
           children: [
-            UserAvatar(url: profile.avatarUrl, radius: 40),
+            Hero(
+              tag: 'user_profile_avatar_${profile.id}',
+              child: UserAvatar(
+                url: profile.avatarUrl,
+                radius: 40,
+                onTap: UserAvatar.hasImage(profile.avatarUrl)
+                    ? () => ProfilePictureViewerPage.show(
+                        context,
+                        imageUrl: profile.avatarUrl!.trim(),
+                        heroTag: 'user_profile_avatar_${profile.id}',
+                        title: profile.displayName.isNotEmpty
+                            ? profile.displayName
+                            : profile.username,
+                      )
+                    : null,
+              ),
+            ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: statsAsync.when(

@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/router/route_names.dart';
 import '../../app/theme/app_theme_extension.dart';
+import '../../app/theme/tokens/app_icons.dart';
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import '../../app/theme/tokens/app_typography.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/ads/ad_service.dart';
 import '../../services/feature_flags/feature_flag_service.dart';
+import '../../shared/widgets/buttons/slera_button.dart';
 import '../../shared/widgets/feedback/slera_toast.dart';
 import '../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../feature_flags/app_features.dart';
@@ -142,14 +144,16 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
+        SleraButton.filled(
+          width: double.infinity,
           onPressed: () => Navigator.of(context).pop(true),
-          icon: const Icon(CupertinoIcons.sparkles),
-          label: Text(t.aiCreditConfirmUse(cost)),
+          icon: const AppIcon(AppIcons.aiSparkles),
+          label: t.aiCreditConfirmUse(cost),
         ),
         if (ref.watch(isFeatureEnabledProvider(AppFeature.ads))) ...[
           const SizedBox(height: AppSpacing.xs),
-          OutlinedButton.icon(
+          SleraButton.outlined(
+            width: double.infinity,
             onPressed: () {
               ref.read(adServiceProvider).showRewardedAd(
                 onUserRewarded: (amount) {
@@ -163,14 +167,15 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
                 onAdDismissedOrFailed: () {},
               );
             },
-            icon: const Icon(CupertinoIcons.play_circle_fill),
-            label: Text(t.watchAdForBonusCredits),
+            icon: const AppIcon(AppIcons.play),
+            label: t.watchAdForBonusCredits,
           ),
         ],
         const SizedBox(height: AppSpacing.xs),
-        TextButton(
+        SleraButton.ghost(
+          width: double.infinity,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(t.cancel),
+          label: t.cancel,
         ),
       ],
     );

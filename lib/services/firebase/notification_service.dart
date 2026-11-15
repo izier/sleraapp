@@ -1,21 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
 import '../../app/router/app_router.dart';
 import '../../app/router/route_names.dart';
-import '../../features/pantry/domain/entities/pantry_line.dart';
+import '../../core/utils/logger.dart';
 import '../../features/activity/domain/entities/user_notification.dart';
 import '../../features/activity/domain/services/notification_navigation_target.dart';
-import 'dart:ui';
-import '../../l10n/app_localizations.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/pantry/domain/entities/pantry_line.dart';
+import '../../l10n/app_localizations.dart';
 
 const int _cookingTimerNotificationBase = 100000;
 const int _cookingTimerNotificationRange = 800000;
@@ -175,11 +179,33 @@ class PantryExpiryNotificationScheduler {
 }
 
 class NotificationService {
-  NotificationService(this._ref);
-  final Ref _ref;
+  NotificationService(
+    this._ref, {
+    FirebaseMessaging? messaging,
+    FlutterLocalNotificationsPlugin? localNotifications,
+    bool? isWeb,
+    Future<bool> Function()? isMessagingSupported,
+    Stream<RemoteMessage>? onMessageStream,
+    Stream<RemoteMessage>? onMessageOpenedAppStream,
+  }) : _injectedMessaging = messaging,
+       _injectedLocalNotifications = localNotifications,
+       _isWeb = isWeb ?? kIsWeb,
+       _isMessagingSupported = isMessagingSupported,
+       _onMessageStream = onMessageStream,
+       _onMessageOpenedAppStream = onMessageOpenedAppStream;
 
-  final _messaging = FirebaseMessaging.instance;
-  final _localNotifications = FlutterLocalNotificationsPlugin();
+  final Ref _ref;
+  final FirebaseMessaging? _injectedMessaging;
+  final FlutterLocalNotificationsPlugin? _injectedLocalNotifications;
+  final bool _isWeb;
+  final Future<bool> Function()? _isMessagingSupported;
+  final Stream<RemoteMessage>? _onMessageStream;
+  final Stream<RemoteMessage>? _onMessageOpenedAppStream;
+
+  FirebaseMessaging get _messaging =>
+      _injectedMessaging ?? FirebaseMessaging.instance;
+  FlutterLocalNotificationsPlugin get _localNotifications =>
+      _injectedLocalNotifications ?? FlutterLocalNotificationsPlugin();
 
   void _handleNotificationClick(String payload) {
     try {
@@ -231,7 +257,47 @@ class NotificationService {
     );
   }
 
+  Future<bool> _checkMessagingSupported() async {
+    try {
+      return await (_isMessagingSupported?.call() ?? _messaging.isSupported());
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> init() async {
+    if (_isWeb) {
+      final supported = await _checkMessagingSupported();
+      if (!supported) {
+        Logger.log(
+          'Notifications: Web push messaging is not supported in this browser context',
+        );
+        return;
+      }
+
+      try {
+        await _messaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      } catch (e) {
+        Logger.log('Notifications: Web permission request skipped ($e)');
+        return;
+      }
+
+      _listenToMessagingStreams();
+      try {
+        final initialMessage = await _messaging.getInitialMessage();
+        if (initialMessage != null) {
+          _handleRemoteMessageClick(initialMessage);
+        }
+      } catch (e) {
+        Logger.log('Notifications: Web initial message check skipped ($e)');
+      }
+      return;
+    }
+
     // 1. Request Permissions
     await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
@@ -256,7 +322,17 @@ class NotificationService {
     );
 
     // 3. Handle Foreground Messages
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    _listenToMessagingStreams();
+    final initialMessage = await _messaging.getInitialMessage();
+    if (initialMessage != null) {
+      _handleRemoteMessageClick(initialMessage);
+    }
+  }
+
+  void _listenToMessagingStreams() {
+    (_onMessageStream ?? FirebaseMessaging.onMessage).listen((
+      RemoteMessage message,
+    ) {
       final notification = message.notification;
       if (notification != null) {
         final type = _notificationTypeForData(message.data);
@@ -271,11 +347,9 @@ class NotificationService {
       }
     });
 
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteMessageClick);
-    final initialMessage = await _messaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleRemoteMessageClick(initialMessage);
-    }
+    (_onMessageOpenedAppStream ?? FirebaseMessaging.onMessageOpenedApp).listen(
+      _handleRemoteMessageClick,
+    );
   }
 
   Future<void> showLocalNotification({
@@ -303,28 +377,30 @@ class NotificationService {
       if (!savedBeforeDisplay) return;
     }
 
-    final androidDetails = AndroidNotificationDetails(
-      channelId,
-      channelName,
-      importance: importance,
-      priority: priority,
-      showWhen: true,
-    );
-    const iosDetails = DarwinNotificationDetails();
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
+    if (!_isWeb) {
+      final androidDetails = AndroidNotificationDetails(
+        channelId,
+        channelName,
+        importance: importance,
+        priority: priority,
+        showWhen: true,
+      );
+      const iosDetails = DarwinNotificationDetails();
+      final details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
 
-    await _localNotifications.show(
-      id: dedupeKey != null
-          ? dedupedLocalNotificationId(dedupeKey)
-          : DateTime.now().millisecondsSinceEpoch % 1000000,
-      title: title,
-      body: body,
-      notificationDetails: details,
-      payload: payload,
-    );
+      await _localNotifications.show(
+        id: dedupeKey != null
+            ? dedupedLocalNotificationId(dedupeKey)
+            : DateTime.now().millisecondsSinceEpoch % 1000000,
+        title: title,
+        body: body,
+        notificationDetails: details,
+        payload: payload,
+      );
+    }
 
     if (saveToHistory && !savedBeforeDisplay) {
       await saveNotification(
@@ -343,6 +419,7 @@ class NotificationService {
     required String timerId,
     required int seconds,
   }) async {
+    if (_isWeb) return;
     if (seconds <= 0) {
       await cancelCookingTimerAlarm(id);
       return;
@@ -384,6 +461,7 @@ class NotificationService {
   }
 
   Future<void> cancelCookingTimerAlarm(int id) async {
+    if (_isWeb) return;
     await _localNotifications.cancel(id: id);
   }
 
@@ -397,6 +475,7 @@ class NotificationService {
     required String stepInstruction,
     String? timerText,
   }) async {
+    if (_isWeb) return;
     const androidDetails = AndroidNotificationDetails(
       'active_cooking_session',
       'Active Cooking Session',
@@ -437,6 +516,7 @@ class NotificationService {
   }
 
   Future<void> cancelOngoingCookingNotification() async {
+    if (_isWeb) return;
     await _localNotifications.cancel(id: ongoingCookingNotificationId);
   }
 
