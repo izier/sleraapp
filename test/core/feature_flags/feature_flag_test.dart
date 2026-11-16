@@ -30,10 +30,7 @@ void main() {
     test('Pro-only tier capabilities are correctly locked and unlocked', () {
       const proFeatures = [
         AppFeature.liveVideoCalling,
-        AppFeature.aiRecipeParserVideo,
         AppFeature.basketOptimization,
-        AppFeature.multiKitchenHousehold,
-        AppFeature.bitesUpload,
       ];
 
       for (final feature in proFeatures) {
@@ -61,10 +58,8 @@ void main() {
 
     test('Plus-tier capabilities are unlocked for Plus and Pro, locked for Free', () {
       const plusFeatures = [
-        AppFeature.aiRecipeParserWeb,
-        AppFeature.aiReceiptOcr,
         AppFeature.aiRecipeAdaptation,
-        AppFeature.aiMealSuggestions,
+        AppFeature.multiKitchenHousehold,
         AppFeature.storePriceComparison,
         AppFeature.marketRadarTrends,
         AppFeature.offlineRecipeCache,
@@ -95,12 +90,17 @@ void main() {
       }
     });
 
-    test('Common & low-cost features are accessible to Free tier', () {
+    test('Core acquisition & utility features are accessible to Free tier', () {
       const freeFeatures = [
+        AppFeature.aiRecipeParserWeb,
+        AppFeature.aiRecipeParserVideo,
+        AppFeature.aiReceiptOcr,
+        AppFeature.aiMealSuggestions,
         AppFeature.aiRecipeTranslation,
         AppFeature.voiceNotes,
         AppFeature.barcodeScanner,
         AppFeature.bitesVideoFeed,
+        AppFeature.bitesUpload,
       ];
 
       for (final feature in freeFeatures) {
@@ -181,34 +181,34 @@ void main() {
     test('Differentiates between tierLocked and globallyDisabled', () {
       final service = container.read(featureFlagServiceProvider);
 
-      // Web parser is enabled globally
-      remoteConfigService.setFeatureOverride(AppFeature.aiRecipeParserWeb, true);
+      // Dietary recipe adaptation is enabled globally
+      remoteConfigService.setFeatureOverride(AppFeature.aiRecipeAdaptation, true);
 
       // Free user -> tierLocked (shows paywall)
       expect(
-        service.checkAccess(AppFeature.aiRecipeParserWeb, userTier: SubscriptionTier.free),
+        service.checkAccess(AppFeature.aiRecipeAdaptation, userTier: SubscriptionTier.free),
         FeatureAccessStatus.tierLocked,
       );
 
       // Plus user -> available
       expect(
-        service.checkAccess(AppFeature.aiRecipeParserWeb, userTier: SubscriptionTier.plus),
+        service.checkAccess(AppFeature.aiRecipeAdaptation, userTier: SubscriptionTier.plus),
         FeatureAccessStatus.available,
       );
 
       // If budget kill-switch turns it off globally -> globallyDisabled for all
-      remoteConfigService.setFeatureOverride(AppFeature.aiRecipeParserWeb, false);
+      remoteConfigService.setFeatureOverride(AppFeature.aiRecipeAdaptation, false);
 
       expect(
-        service.checkAccess(AppFeature.aiRecipeParserWeb, userTier: SubscriptionTier.free),
+        service.checkAccess(AppFeature.aiRecipeAdaptation, userTier: SubscriptionTier.free),
         FeatureAccessStatus.globallyDisabled,
       );
       expect(
-        service.checkAccess(AppFeature.aiRecipeParserWeb, userTier: SubscriptionTier.plus),
+        service.checkAccess(AppFeature.aiRecipeAdaptation, userTier: SubscriptionTier.plus),
         FeatureAccessStatus.globallyDisabled,
       );
       expect(
-        service.checkAccess(AppFeature.aiRecipeParserWeb, userTier: SubscriptionTier.pro),
+        service.checkAccess(AppFeature.aiRecipeAdaptation, userTier: SubscriptionTier.pro),
         FeatureAccessStatus.globallyDisabled,
       );
     });
@@ -231,6 +231,24 @@ void main() {
       expect(
         container.read(isFeatureEnabledProvider(AppFeature.bitesVideoFeed)),
         isFalse,
+      );
+    });
+
+    test('Phase 1 default feature flags disable deferred Horizon features', () {
+      for (final feature in RemoteConfigService.deferredHorizonFeatures) {
+        expect(
+          RemoteConfigService.defaultFeatureEnabled(feature),
+          isFalse,
+          reason: '${feature.name} should default off in Phase 1',
+        );
+      }
+      expect(
+        RemoteConfigService.defaultFeatureEnabled(AppFeature.aiRecipeParserWeb),
+        isTrue,
+      );
+      expect(
+        RemoteConfigService.defaultFeatureEnabled(AppFeature.aiReceiptOcr),
+        isTrue,
       );
     });
   });

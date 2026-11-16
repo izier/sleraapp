@@ -1,129 +1,108 @@
-# Slera Master Product Specification & Product Vision
+# Slera — Master Product Vision & Consumer Kitchen Architecture
 
-> **Last verified against code: 2026-08-06**  
-> **Target Audience: Product Manager, Founders, Stakeholders**
+> **Product Direction:** Customer-First (B2C Home Kitchen Companion)
+>
+> **Strategic Rule:** Prove single-player and household consumer kitchen retention (**Phase 1–2**) before activating creator video networks, messaging bots, B2B catering, or food-intelligence DaaS (**Future Goals**).
 
 ---
 
-## 1. Executive Summary & Strategic Wedge
+## 1. Core Kitchen Loop (Customer-First Phase 1)
 
-[Status: Implemented]
+`[Status: Implemented]`
 
-Slera is **the execution and utility layer for food content**, not an open social video platform.
-
-Mainstream social platforms (TikTok, Instagram, YouTube) excel at top-of-funnel content discovery. Slera complements them by capturing the high-intent moment when a user decides:
-
-> **"See a food video anywhere → make it reliable, personalized, shoppable, and cookable."**
-
-Slera avoids fighting mainstream social media apps on their home ground (endless video scrolling or generic content feeds). Instead, it acts as the kitchen execution engine that turns passive media consumption into active cooking success.
+Slera closes the daily consumer loop between discovering food and getting dinner on the table:
 
 ```
-       ┌────────────────────────────────────────────────────────┐
-       │                       CAPTURE                          │ [Status: Implemented]
-       │  Import shared links, scan recipes, record native Bites│
-       └───────────────────────────┬────────────────────────────┘
-                                   │
+┌──────────────────────────────────────────────────────────────────────┐
+│                       1. BROWSE / CAPTURE                            │ [Status: Implemented]
+│  Explore public recipes as Guest; sign in free to import text/links  │
+└──────────────────────────────────┬───────────────────────────────────┘
                                    ▼
-       ┌────────────────────────────────────────────────────────┐
-       │                      UNDERSTAND                        │ [Status: Implemented]
-       │ Compare with household pantry, dietary & health rules  │
-       └───────────────────────────┬────────────────────────────┘
-                                   │
+┌──────────────────────────────────────────────────────────────────────┐
+│                       2. UNDERSTAND & MATCH                          │ [Status: Implemented]
+│  Match ingredients against Pantry stock; free recipe translation     │
+└──────────────────────────────────┬───────────────────────────────────┘
                                    ▼
-       ┌────────────────────────────────────────────────────────┐
-       │                        SHOP                            │ [Status: Implemented]
-       │   Consolidate gaps, estimate costs & scan receipts     │
-       └───────────────────────────┬────────────────────────────┘
-                                   │
+┌──────────────────────────────────────────────────────────────────────┐
+│                       3. SHOP & BUDGET                               │ [Status: Implemented]
+│  Consolidate missing gaps into shopping lists & local price baseline │
+└──────────────────────────────────┬───────────────────────────────────┘
                                    ▼
-       ┌────────────────────────────────────────────────────────┐
-       │                        COOK                            │ [Status: Implemented]
-       │ Step guidance, timers, checklists & session recovery   │
-       └───────────────────────────┬────────────────────────────┘
-                                   │
-                                   ▼
-       ┌────────────────────────────────────────────────────────┐
-       │                        LEARN                           │ [Status: Implemented]
-       │ Leftovers, pantry deduction, price & rating updates    │
-       └────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                       4. COOK GUIDED MODE                            │ [Status: Implemented]
+│  Step-by-step cook mode, parallel timers, voice help, pantry deduct  │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Brand Personality & Language
+## 2. Active Consumer Personas (Phase 1–2)
 
-[Status: Implemented]
+`[Status: Implemented]`
 
-Slera is the feeling of a kitchen that remembers. The brand is intelligent, calm, local, practical, and honest.
-
-| Trait | Meaning | Brand Language Example |
-| --- | --- | --- |
-| **Practical** | Solves daily kitchen friction before adding novel features. | *"You have 4 of 6 ingredients for this dish."* |
-| **Warm** | Helpful, supportive guidance from a seasoned kitchen companion. | *"Use your spinach soon — expiring in 2 days."* |
-| **Honest** | Explicitly shows uncertainty instead of presenting AI guesses as fact. | *"We extracted this quantity with 70% confidence. Please review."* |
-| **Local** | Respects regional ingredients, local prices, and dialect unit aliases. | *"Prices estimated using Surabaya regional averages."* |
-| **Calm** | Minimizes decision fatigue during meal prep. | *"This recipe contains peanuts, matching your kitchen allergy setting."* |
-
-> [!IMPORTANT]
-> **Forbidden Jargon**: Slera strictly avoids vague marketing buzzwords like *"Magically revolutionize your culinary journey"* or *"Autonomous AI chef"*. AI output must remain explainable, evidence-first, and user-reversible.
+1. **First-Time Visitor (Guest Mode)**: Browses public recipes, inspects ingredients and costs, and opens Guided Cook Mode immediately from Landing without mandatory sign-up (`guestModeProvider`). Prompted to sign in free when saving recipes, scanning receipts, or spending AI credits.
+2. **Solo Home Cook & Budget Planner (Free)**: Manages personal recipes, pantry staples, shopping lists, and tests AI imports/receipt OCR using a monthly starter allowance (`10` credits/month, `3`/day guardrail, ad-supported).
+3. **Serious Home Cook / Couple (Plus)**: Coordinates 2 accounts across 1 shared kitchen with `180` pooled monthly AI credits, `20`/day guardrail, recipe adaptation, voice item capture, unlimited offline recipe cache, and ad-free cooking.
+4. **Multi-Cook Household (Pro)**: Coordinates up to `6` accounts across `2` shared kitchens with `600` pooled monthly AI credits, `50`/day guardrail, and priority support.
 
 ---
 
-## 3. Target User Personas
+## 3. Core App Surfaces
 
-[Status: Implemented]
+### Active in Phase 1 (Customer-First Default)
 
-1. **Curious Solo Cook / Student**: Budget-conscious solo cook seeking quick URL imports, automated single-portion grocery lists, and simple hands-free cooking mode.
-2. **Couples & Starter Households**: Shared responsibilities with real-time synchronized pantry state, collaborative shopping lists, and joint AI budgets.
-3. **Multi-Cook Families**: High-volume households managing pooled credit budgets, multi-kitchen setups, strict allergy rules, and meal prep scaling.
-4. **Culinary Creators & Home Chefs**: Cooks publishing structured, tested recipe "Bites" with verifiable outcome signals (cooked count, pantry match rate, save-to-cook ratio).
+| Surface | User Question Answered | Current Implementation Status |
+| :--- | :--- | :--- |
+| **Landing & Guest Entry** | *Can I try Slera before creating an account?* | `[Status: Implemented]` Interactive walkthrough + `"Browse as Guest"` CTA |
+| **Home Discovery** | *What can I cook right now?* | `[Status: Implemented]` Public recipe feed + pantry readiness filter |
+| **AI Recipe Import** | *How do I save recipes from links or text?* | `[Status: Implemented]` URL/text parser + translation (`0` credits) |
+| **Kitchen (Pantry & Shopping)** | *What do I have, and what do I need to buy?* | `[Status: Implemented]` Probabilistic pantry, barcode/receipt OCR, consolidated shopping list |
+| **Guided Cooking Mode** | *How do I cook without losing my place?* | `[Status: Implemented]` Step-by-step view, timers, TTS/voice help |
+| **Activity & Chat** | *How do I plan meals and share recipes?* | `[Status: Implemented]` Cooking calendar & basic kitchen chat (calls/ephemeral media gated off) |
+| **Profile & Settings** | *How do I manage household, credits, and plans?* | `[Status: Implemented]` Guest sign-in CTA, AI credits ledger, household sync, subscription paywall |
+
+### Deferred / Feature-Gated Off in Phase 1 (Future Goals)
+
+| Surface | Flag / Gate | Target Phase |
+| :--- | :--- | :--- |
+| **Bites Video Feed & Creator Uploads** | `feature_bites_video_feed = false`, `feature_bites_upload = false` | Phase 2–3 (`Future Goal`) |
+| **Live Video / Audio Calls in Chat** | `FeatureFlags.enableChatCalls = false`, `feature_live_*_calling = false` | Phase 3 (`Future Goal`) |
+| **Market Radar & Multi-Store Optimization** | `feature_market_radar_trends = false`, `feature_basket_optimization = false`, `feature_store_price_comparison = false` | Phase 2–3 (`Future Goal`) |
+| **WhatsApp / Telegram Receipt Forwarder** | `FeatureFlags.enableMessagingReceiptForwarder = false` (`receipt_webhook.js` stub only) | Phase 3 (`Future Goal`) |
+| **B2B Catering Quotations & HPP Tools** | `FeatureFlags.enableB2BCatering = false` | Phase 4 (`Future Goal`) |
 
 ---
 
-## 4. Main App Surfaces & Capabilities
+## 4. Consumer Monetization & AI Credit Model
 
-| Surface | Primary User Goal | Slera Core Utility | Status |
-| --- | --- | --- | --- |
-| **Home** | *What can I cook right now?* | Displays pantry-matched recipes, expiring ingredients, and quick actions. | `[Status: Implemented]` |
-| **Recipes** | *How do I save, adapt, or translate recipes?* | AI link import, structured recipe extraction, scaling, translation, custom tags. | `[Status: Implemented]` |
-| **Pantry** | *What ingredients do I have in stock?* | Household inventory tracking with quantity, unit, confidence score, and expiry dates. | `[Status: Implemented]` |
-| **Shopping** | *What do I need to buy & how much will it cost?* | Automatic ingredient gap extraction, duplicate merging, receipt put-away, price estimates. | `[Status: Implemented]` |
-| **Cooking Mode**| *How do I cook without losing my place?* | Step guidance, video syncing, interactive timers, checklists, session recovery, leftover logging. | `[Status: Implemented]` |
-| **Social / Creator Bites**| *What tested recipes are creators cooking?* | A prototype video upload/feed exists, but public Creator Bites require P0 security, moderation, and outcome metrics. | `[Status: Planned — blocked by P0]` |
-| **Profile & Settings**| *How do I manage household & AI credits?* | AI credit allocation, household permissions, dietary/allergy guardrails, contribution ledger. | `[Status: Implemented]` |
+`[Status: Implemented]`
+
+| Tier | Accounts / Kitchens | Monthly AI Credits | Daily Guardrail | Ads |
+| :--- | :--- | :--- | :--- | :--- |
+| **Free** | `1` account / `1` kitchen | `10` (not pooled) | `3` | Enabled |
+| **Slera Plus** | `2` accounts / `1` kitchen | `180` (pooled) | `20` | Ad-free |
+| **Slera Pro** | `6` accounts / `2` kitchens | `600` (pooled) | `50` | Ad-free |
+
+**Action Credit Schedule (`AiCreditPolicy` & `functions/src/config.js`):**
+- `recipe_translation`: `0` credits (always free)
+- `recipe_text_import`, `recipe_web_import`, `receipt_ocr`, `recipe_adaptation`, `recipe_price_estimate`, `pantry_meal_suggestion`: `1` credit
+- `recipe_video_import`: `3` credits
 
 ---
 
-## 5. Consumer Tiers & Monetization Strategy
+## 5. Pending Monetization & Funnel Hardening
 
-[Status: Implemented]
+`[Status: Planned]`
 
-Slera's business model aligns with practical utility. Core kitchen memory (saving recipes, guided cooking mode, basic pantry tracking, free translation) remains free forever to build daily trust. Subscription tiers unlock pooled household coordination and higher AI credit quotas.
-
-### Subscription Tiers
-
-| Dimension | Free Tier | Plus Tier (Couples) | Pro Tier (Families) |
-| --- | --- | --- | --- |
-| **Primary Scope** | Solo cook, student | Couple / 2 accounts | Multi-cook family / up to 6 accounts |
-| **Monthly AI Credits** | **10 credits** | **180 credits** (Pooled) | **600 credits** (Pooled) |
-| **Daily Guardrail** | 3 credits / day | 20 credits / day | 50 credits / day |
-| **Kitchen Scope** | 1 private kitchen | 1 shared kitchen | Up to 2 shared kitchens |
-| **Guided Cooking & Timers** | Included | Included | Included |
-| **Recipe Translation** | **Free** | **Free** | **Free** |
-
-### Ad & Monetization Rules
-
-[Status: Planned]
-
-- **No Generic In-Feed Video Ads**: Third-party video ads (such as hardcoded brand banners) are removed from the early retention feed.
-- **Affiliate Grocery Handoffs**: Monetization focuses on subscription upgrades, affiliate grocery handoffs (direct cart checkout integration), and premium creator tooling once high weekly cooking retention is proven.
+- Add Google Play Real-Time Developer Notifications (RTDN) and App Store Server Notifications V2 webhooks to `functions/src/billing.js` (replacing on-demand legacy Apple `verifyReceipt` checks alone).
+- Validate free-to-Plus conversion and Day-30 household retention before introducing creator monetization or B2B plans.
 
 ---
 
 ## 6. Document Navigation
 
 - [Master README](../README.md)
-- [Master Roadmap & P0 Safety Gate](./MASTER_ROADMAP.md)
+- [Master Roadmap: Current Phases vs. Future Goals](./MASTER_ROADMAP.md)
 - [Master Rights & Legal Policy](./MASTER_RIGHTS_RISK.md)
 - [Technical Architecture](../technical/TECH_ARCHITECTURE.md)
 - [Technical Security Rules](../technical/TECH_SECURITY_RULES.md)

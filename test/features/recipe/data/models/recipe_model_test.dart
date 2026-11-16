@@ -263,5 +263,49 @@ void main() {
         'Turn it into a vegan lentil curry',
       );
     });
+
+    test('round-trips step video clip start and end timestamps', () {
+      final recipe = RecipeModel.fromMap('video_1', {
+        'title': 'Clipped Video Recipe',
+        'description': '',
+        'ingredients': [],
+        'steps': [
+          {
+            'index': 0,
+            'instruction': 'Chop garlic',
+            'timers': <int>[],
+            'imageUrls': <String>[],
+            'videoUrls': <String>[],
+            'videoTimestamp': 0,
+            'videoEndTimestamp': 14,
+          },
+          {
+            'index': 1,
+            'instruction': 'Saute garlic',
+            'timers': <int>[],
+            'imageUrls': <String>[],
+            'videoUrls': ['https://example.com/step2.mp4'],
+            'videoTimestamp': 20,
+            'videoEndTimestamp': 15, // Invalid: <= start
+          },
+        ],
+        'authorId': 'user1',
+        'createdAt': DateTime(2026, 1, 1),
+        'servings': 2,
+        'sourceType': 'imported',
+        'originalLanguage': 'en',
+        'videoUrl': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      });
+
+      expect(recipe.steps[0].videoTimestamp, 0);
+      expect(recipe.steps[0].videoEndTimestamp, 14);
+      expect(recipe.steps[1].videoTimestamp, 20);
+      expect(recipe.steps[1].videoEndTimestamp, isNull);
+
+      final roundTripped = recipe.toMap()['steps'] as List<dynamic>;
+      expect(roundTripped[0]['videoTimestamp'], 0);
+      expect(roundTripped[0]['videoEndTimestamp'], 14);
+      expect(roundTripped[1]['videoEndTimestamp'], isNull);
+    });
   });
 }

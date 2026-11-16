@@ -1022,8 +1022,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
           servings: 4,
           ingredients: const [],
           steps: const [],
-          mainImageUrl:
-              'https://images.unsplash.com/photo-1596797038530-2c107229654b?w=400',
+          mainImageUrl: '',
           sourceType: 'sponsored',
           originalLanguage: 'en',
           createdAt: DateTime.now(),
@@ -1033,8 +1032,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
           id: 'bango_official',
           username: 'bango_official',
           displayName: 'Kecap Bango',
-          avatarUrl:
-              'https://images.unsplash.com/photo-1596797038530-2c107229654b?w=100',
+          avatarUrl: '',
           subscriptionTier: SubscriptionTier.pro,
         );
 

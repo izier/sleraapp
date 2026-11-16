@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -931,19 +932,21 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildQuickActionButton(
-                icon: AppIcons.phone.fill,
-                label: 'Audio',
-                onTap: () => _startGroupCall(CallType.audio, room),
-              ),
-              _buildQuickActionButton(
-                icon: AppIcons.videocam.fill,
-                label: 'Video',
-                onTap: () => _startGroupCall(CallType.video, room),
-              ),
+              if (FeatureFlags.enableChatCalls) ...[
+                _buildQuickActionButton(
+                  icon: AppIcons.phone.fill,
+                  label: t.chatAudioCall,
+                  onTap: () => _startGroupCall(CallType.audio, room),
+                ),
+                _buildQuickActionButton(
+                  icon: AppIcons.videocam.fill,
+                  label: t.chatVideoCall,
+                  onTap: () => _startGroupCall(CallType.video, room),
+                ),
+              ],
               _buildQuickActionButton(
                 icon: AppIcons.personAdd.fill,
-                label: 'Add',
+                label: t.add,
                 onTap: () => AddGroupMembersSheet.show(context, room),
               ),
               _buildQuickActionButton(

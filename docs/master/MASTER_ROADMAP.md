@@ -1,115 +1,99 @@
-# Slera Master Roadmap & Defensible Metrics
+# Slera — Master Roadmap: Current Phases vs. Future Goals
 
-> **Last verified against code: 2026-08-06**  
-> **Target Audience: Product Manager, Team Leads**
-
----
-
-## 1. Phase 0 (P0 Gate) - Platform Safety & Integrity
-
-`[Status: Implemented / Verified]`
-
-> [!CAUTION]
-> **P0 Prerequisite Gate**: Public user-generated video publishing ("Creator Bites") is BLOCKED until every item in the Phase 0 Safety Gate passes its concrete acceptance test.
-
-### P0 Pass/Fail Acceptance Criteria Matrix
-
-| Security & Safety Area | Target Component | Concrete Pass/Fail Acceptance Criteria | Status |
-| --- | --- | --- | --- |
-| **Server-Side Auth & App Check Verification** | `functions/src/video.js` | **PASS**: Requests missing a valid `Authorization: Bearer <idToken>` or `X-Firebase-AppCheck` header return HTTP 401/403 immediately without triggering Gemini processing. | `[Status: Implemented]` |
-| **Firestore `video_posts` Hardening** | `firestore.rules` | **PASS**: Security rule tests confirm signed-in User A cannot mutate or delete User B's post, and cannot tamper with metrics (`viewsCount`, `likesCount`). | `[Status: Implemented]` |
-| **Storage Upload Security** | `storage.rules` | **PASS**: Storage upload to `bites/$userId/$fileName` fails if unauthenticated, if `contentType` is non-video, or if file size exceeds 100MB cap. | `[Status: Implemented]` |
-| **Moderation & Review Queue** | Firestore & Functions | **PASS**: Uploaded video post defaults to `status: "pending_review"` and is hidden from public feeds until status becomes `approved`. | `[Status: Implemented]` |
-| **Controller Ownership & Lifecycle Fix** | `video_feed_page.dart` & `video_preload_manager.dart` | **PASS**: Video feed page navigation throws zero `late final` reassignment exceptions and performs zero double-disposals of `VideoPlayerController`. | `[Status: Implemented]` |
-| **Reporting & Audit Operations** | `functions/src/social_triggers.js` | **PASS**: Submitting a video report creates a `/video_reports/{id}` document, logs audit trail, and auto-flags posts exceeding report threshold. | `[Status: Implemented]` |
+> **Strategic Principle (Customer-First):** Slera prioritizes validating and polishing the **B2C Consumer Kitchen Loop** (Phase 0–2) before unlocking high-burn social video feeds, messaging bots, B2B catering workflows, or institutional Food Intelligence DaaS (Phase 3–4 Future Goals).
 
 ---
 
-## 2. Product Development Roadmap
+## Summary Comparison
 
-### Phase 1: Kitchen Execution Utility
+| Horizon | Focus | Shipped / Default State | Gate to Advance |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Release, Security, Credit & Billing Hardening | **Active** (Safety rules & tests implemented; store webhooks planned) | Zero P0 blockers + store renewal webhook coverage |
+| **Phase 1** | **Customer-First Core Kitchen Loop + Guest Try** | **Active Target** (Enabled by default in `remote_config.json`) | Day-7 / Day-30 consumer activation & cook completion |
+| **Phase 2** | Consumer Retention, Household Depth & Controlled Discovery | **Next Validation Phase** (Pantry/shopping partial; Bites/Price Radar gated off) | Verified weekly repeat cooking & Plus/Pro conversion |
+| **Phase 3–4** | **Future Goals:** Messaging Bot, Creator Bites, B2B Catering, DaaS | **Deferred / Feature-Gated Off** | Consumer scale + explicit legal/B2B validation |
 
-`[Status: Implemented / Polishing]`
+---
 
-- [x] AI Recipe Import from URLs (`recipe_import_service.dart`). `[Status: Implemented]`
-- [x] Multi-source recipe parsing (HTML, YouTube captions, Gemini 2.5 Flash). `[Status: Implemented]`
-- [x] Pantry matching engine & ingredient gap detection (`recipe_pantry_matcher.dart`). `[Status: Implemented]`
-- [x] Step-by-step cooking mode with interactive timers & checklists. `[Status: Implemented]`
-- [x] Cooking session state persistence & recovery (`cooking_provider.dart`). `[Status: Implemented]`
+## Phase 0: Foundation, Security & Billing Hardening (Current)
 
-### Phase 2: Household Collaboration & Regional Grocery
+`[Status: Active]`
 
-`[Status: Implemented]`
+- [x] Firestore & Cloud Storage rules + App Check enforcement across sensitive Cloud Functions (`functions/src/`). `[Status: Implemented]`
+- [x] Server-authoritative AI credit spend/refund ledger (`functions/src/ai_credits.js`) synced with `AiCreditPolicy` (`recipe_translation: 0`). `[Status: Implemented]`
+- [x] Feature-flag isolation keeping incomplete/Horizon-2 surfaces disabled by default (`remote_config.json`, `RemoteConfigService`, `lib/app/config/feature_flags.dart`). `[Status: Implemented]`
+- [ ] Play Store RTDN & App Store Server Notifications V2 renewal/cancellation webhooks in `functions/src/billing.js` (currently on-demand client verification with legacy Apple `verifyReceipt` fallback). `[Status: Planned]`
+- [ ] Resolve AI parser copyright/media compliance review in `functions/src/video.js` and stand up a staffed DMCA takedown channel ([MASTER_RIGHTS_RISK.md](./MASTER_RIGHTS_RISK.md)). `[Status: Planned]`
 
-- [x] Multi-account household sync (`household.js`, Firestore rules). `[Status: Implemented]`
-- [x] Automated shopping gap consolidation & duplicate item merging. `[Status: Implemented]`
-- [x] Regional grocery price estimation (Indonesia regional datasets). `[Status: Implemented]`
-- [x] Receipt scanning OCR & put-away automation. `[Status: Implemented]`
-- [x] AI Credit daily guardrails & tier management (`ai_credit_policy.dart`). `[Status: Implemented]`
+---
 
-### Phase 3: Creator-Led Cookable Bites
+## Phase 1: Customer-First Core Kitchen Loop (Current Target)
 
-`[Status: Implemented]`
+`[Status: Implemented — Polishing Activation & Conversion]`
 
-- [x] P0 Platform Safety Gate execution & verification. `[Status: Implemented]`
-- [x] Creator publishing requirement: every Bite must link to a verified structured recipe. `[Status: Implemented]`
-- [x] Outcome metrics tracking (Cooked count, Pantry match %, Save-to-cook conversion). `[Status: Implemented]`
-- [x] Paginated, pantry-aware feed algorithm replacing global newest-first query. `[Status: Implemented]`
-- [ ] Verified Creator Profiles & attribution badges. `[Status: Planned]`
+Focus exclusively on giving home cooks immediate value with minimum friction:
 
-### Phase 4: Indirect Growth & Grocery Handoff
+- [x] **Guest Browse Mode**: Visitors can enter from Landing into Home Discovery, Recipe Detail, Search, and Guided Cook Mode without forced registration (`guestModeProvider`, `LandingPage`, `AppRouter`), with clear free sign-in prompts for saves, OCR, and AI credits. `[Status: Implemented]`
+- [x] **AI Recipe Capture & Free Translation**: Import recipes from text/HTML/validated sources (`recipe_import_service.dart`) and translate recipes free (`0` credits). `[Status: Implemented]`
+- [x] **Pantry & On-Device Receipt Pre-Filtering**: Track household pantry items with storage-aware confidence decay, manual/barcode entry, and on-device ML Kit OCR + Indonesian retail regex (`OnDeviceOcrService`). `[Status: Implemented]`
+- [x] **Smart Shopping List & Clipboard Handoff**: Consolidate missing recipe ingredients with `GroceryEcommerceService` (copies shopping list to clipboard and opens a single-item search URL; no direct partner cart API). `[Status: Implemented — Basic Search Handoff]`
+- [x] **Guided Cook Mode & Recovery**: Step-by-step instructions, interactive timers, voice guidance, and local Hive session recovery (`cooking_provider.dart`). `[Status: Implemented]`
+- [x] **Honest Tier Paywall**: Free (`10` credits), Plus (`180` credits, `2` accounts), Pro (`600` credits, `6` accounts) advertising only active Phase 1 capabilities. `[Status: Implemented]`
+
+---
+
+## Phase 2: Household Retention & Local Utility Validation (Next)
 
 `[Status: Planned]`
 
-- [x] Affiliate grocery checkout handoff (direct cart insertion & text payload). `[Status: Implemented]`
-- [ ] Platform oEmbed & official creator integration partnerships. `[Status: Planned]`
-- [ ] Shared household meal prep scheduling & calendar sync. `[Status: Planned]`
-- [ ] Creator monetization & tips distribution based on cook completions. `[Status: Planned]`
+Only expand once Phase 1 proves repeatable home-cook retention:
 
-### Phase 5: Food Intelligence & Multi-Scale Analytics
-
-`[Status: Implemented / Expanding]`
-
-- [x] On-device edge OCR pre-filtering (`google_mlkit_text_recognition`) & deterministic retail regex (`OnDeviceOcrService`). `[Status: Implemented]`
-- [x] Zero-friction messaging receipt ingestion (WhatsApp & Telegram webhooks + FCM alerts). `[Status: Implemented]`
-- [x] Commercial kitchen costing & catering quotation suite (`CateringQuotationSheet`). `[Status: Implemented]`
-- [x] Google BigQuery lakehouse Change Data Capture (CDC) streaming triggers with K-anonymity ($k \ge 50$) and Uber H3 spatial indexing (`bigquery_export.js`). `[Status: Implemented]`
-- [ ] Self-serve B2B restaurant subscription tier & supplier benchmarking. `[Status: Planned]`
-- [ ] Monthly public Volatile Food CPI bulletin export. `[Status: Planned]`
+- [ ] **Local Pantry Guest Trial (Optional)**: Evaluate allowing limited offline local pantry/shopping trial before sign-up if activation drop-off occurs at Kitchen tab sign-in. `[Status: Planned]`
+- [ ] **Expanded Verified Local Price Dataset**: Replace the static 43-item sample in `exports/retail_market_prices.json` and empty `tools/scrapers/retail_dataset_builder.js` (0 bytes) with curated regional price data anchored against public sources (Bank Indonesia PIHPS / Bapanas). `[Status: Planned]`
+- [ ] **Controlled Market Radar & Store Price Spread Rollout**: Enable `feature_market_radar_trends` / `feature_store_price_comparison` only in neighborhoods where validated SKU density is sufficient. `[Status: Planned]`
+- [ ] **P0 Video Safety & Moderation Verification**: Complete DMCA & App Check review before lifting Remote Config gate on Bites discovery (`feature_bites_video_feed`). `[Status: Planned]`
 
 ---
 
-## 3. Defensible Execution Metrics
+## Phase 3–4: Future Long-Term Goals (Deferred / Feature-Gated)
 
-Slera measures success through kitchen execution and user retention outcomes, NOT passive video scroll time:
+`[Status: Planned — Future Goal]`
 
-```
-┌───────────────────────────────┐      ┌───────────────────────────────┐
-│     IMPORT COMPLETION RATE    │      │  RECIPE-TO-SHOPPING CONV. %   │
-│  % of shared links turned into│ ────►│ % of saved recipes turned into│
-│      structured recipes       │      │     active shopping lists     │
-└───────────────────────────────┘      └───────────────┬───────────────┘
-                                                       │
-                                                       ▼
-┌───────────────────────────────┐      ┌───────────────────────────────┐
-│  CREATOR SAVE-TO-COOK RATE %  │      │  SHOPPING-TO-COOKED CONV. %   │
-│   % of saved Creator Bites    │◄─────│ % of shopping list items that │
-│      actually cooked          │      │     result in cooked meals    │
-└───────────────────────────────┘      └───────────────────────────────┘
-```
+These initiatives are **not part of the active consumer launch**. Existing prototype code stays behind kill-switches so it neither clutters consumer UX nor incurs premature infrastructure/support liabilities:
 
-| Metric | Business Focus | Target Benchmark | Status |
-| --- | --- | --- | --- |
-| **Import-to-Recipe Completion %** | Import reliability & parser quality | > 85% successful imports | `[Status: Implemented]` |
-| **Recipe-to-Shopping Conversion %** | Intent activation | > 40% recipes added to shopping | `[Status: Implemented]` |
-| **Shopping-to-Cooked Conversion %** | Execution completion | > 60% list items cooked | `[Status: Implemented]` |
-| **Weekly Meals Completed** | Core user retention & habit loop | > 3.5 meals / household / week | `[Status: Implemented]` |
-| **Pantry-Match Accuracy %** | Inventory trust & confidence | > 90% accurate pantry matches | `[Status: Implemented]` |
-| **Creator Bite Save-to-Cook Rate** | Creator content utility | > 25% saves converted to cooks | `[Status: Planned]` |
+### Future Goal A: Creator Bites Video Ecosystem & Live Calls
+- **Current Repo State**: UI & Cloud Function triggers exist (`video_feed_page.dart`, `bites_upload_page.dart`, `social_triggers.js` with `> 3` report flag threshold), gated off via `feature_bites_video_feed = false`, `feature_bites_upload = false`, `feature_live_video_calling = false`, `feature_live_audio_calling = false`, and `FeatureFlags.enableChatCalls = false`.
+- **Gate to Revisit**: Proven organic cooking retention without requiring subsidized creator payouts (unlike ad-funded incumbents like Yummy App / Cookpad ID) and verified oEmbed/copyright compliance.
+
+### Future Goal B: WhatsApp & Telegram Receipt Ingestion Bot
+- **Current Repo State**: `functions/src/receipt_webhook.js` currently creates placeholder `receipt_inbox` docs (`items: []`, `total: 0`, `sourceMediaUrl: "whatsapp_media://..."`) with no media download, OCR execution, or user reply; UI pairing banners are disabled behind `FeatureFlags.enableMessagingReceiptForwarder = false`.
+- **Gate to Revisit**: Proven weekly receipt logging habit inside the mobile app first.
+
+### Future Goal C: Commercial Catering & SME Kitchen Tools (`SLERA for Kitchens`)
+- **Current Repo State**: Interactive quotation modal (`CateringQuotationSheet`) exists, gated off behind `FeatureFlags.enableB2BCatering = false`.
+- **Gate to Revisit**: Dedicated customer discovery proving willingness to pay beyond entrenched Indonesian F&B POS/HPP incumbents (Moka, Majoo, ESB).
+
+### Future Goal D: Institutional Food Intelligence & BigQuery Lakehouse (Horizon 2 DaaS)
+- **Current Repo State**: No `bigquery_export.js` Cloud Function CDC pipeline or Uber H3 spatial indexer exists in `functions/src/`. `functions/src/market_trends.js` is a prototype with `MIN_K_ANONYMITY = 3`, and `scripts/export_market_basket_bigquery.js` is an offline NDJSON generator reading static seed JSONs.
+- **Prerequisites Before Launch**: Sustained high density of validated consumer receipt telemetry, explicit institutional $k \ge 50$ k-anonymity enforcement, Indonesian UU PDP compliance, and formal updates to [Terms of Service.txt](../legal/Terms%20of%20Service.txt) and [Privacy Policy.txt](../legal/Privacy%20Policy.txt) (which currently limit processing to non-commercial consumer use and state user data is not sold).
 
 ---
 
-## 4. Document Navigation
+## Consumer Success Metrics (Phase 1–2 Targets)
+
+`[Status: Planned]`
+
+| Metric | Question | Phase 1 Target |
+| :--- | :--- | :--- |
+| **Landing-to-Home Entry Rate** | Do visitors explore Slera via Sign-Up or Guest mode? | Measure baseline in Phase 1 beta |
+| **Import-to-Recipe Completion %** | Does parsing work reliably on real user links/text? | `> 85%` successful parses |
+| **Recipe-to-Cooking Start %** | Do saved/viewed recipes lead to actual cooking? | Track baseline before gating Bites |
+| **Day-7 / Day-30 Consumer Retention** | Do households come back weekly to cook & plan? | Beat Food & Drink category median (`~2.4%–3.7%` D30) |
+| **Free-to-Plus Trial Conversion** | Will home cooks pay for household sync & pooled AI credits? | Validate with live store cohorts |
+
+---
+
+## Document Navigation
 
 - [Master Product Vision](./MASTER_PRODUCT.md)
 - [Master Rights & Legal Policy](./MASTER_RIGHTS_RISK.md)

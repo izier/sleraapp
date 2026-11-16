@@ -11,13 +11,17 @@ import '../../../../app/router/route_names.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../recipe/presentation/widgets/editor_list_items.dart';
 import '../../../recipe/presentation/widgets/editor_section_header.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -70,35 +74,44 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
   }
 
   Future<void> _parseWithSpendConfirmation(String input) async {
-    final t = AppLocalizations.of(context)!;
-    final sourceUrl = recipeImportUrlFromInput(input.trim());
-    if (sourceUrl != null) {
-      final isVideoUrl = isVideoRecipeSourceUrl(sourceUrl);
-      final requiredFeature = isVideoUrl
-          ? AppFeature.aiRecipeParserVideo
-          : AppFeature.aiRecipeParserWeb;
-      if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
-        return;
-      }
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return;
 
-      final creditAction = isVideoUrl
-          ? AiCreditAction.recipeVideoImport
-          : AiCreditAction.recipeWebImport;
-      final confirmed = await confirmAiCreditSpend(
-        context,
-        t: t,
-        action: t.recipeParser,
-        cost: AiCreditPolicy.costFor(creditAction),
-        detail: t.recipeCostGenerateCreditHint(
-          AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate),
-        ),
-      );
-      if (!confirmed || !mounted) return;
+    final t = AppLocalizations.of(context)!;
+    if (ref.read(authStateProvider).value == null) {
+      final router = GoRouter.of(context);
+      SleraToast.info(context, t.guestActionRequiresSignIn);
+      if (mounted) Navigator.of(context).pop();
+      router.push(RouteNames.auth);
+      return;
     }
+    final sourceUrl = recipeImportUrlFromInput(trimmed);
+    final isVideoUrl = sourceUrl != null && isVideoRecipeSourceUrl(sourceUrl);
+    final requiredFeature = isVideoUrl
+        ? AppFeature.aiRecipeParserVideo
+        : AppFeature.aiRecipeParserWeb;
+    if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
+      return;
+    }
+
+    final creditAction = sourceUrl == null
+        ? AiCreditAction.recipeTextImport
+        : (isVideoUrl
+              ? AiCreditAction.recipeVideoImport
+              : AiCreditAction.recipeWebImport);
+    final cost = AiCreditPolicy.costFor(creditAction);
+    final confirmed = await confirmAiCreditSpend(
+      context,
+      t: t,
+      action: t.recipeParser,
+      cost: cost,
+      detail: t.recipeImportCreditHint(cost),
+    );
+    if (!confirmed || !mounted) return;
 
     await ref
         .read(recipeParserControllerProvider.notifier)
-        .parse(input, locale: Localizations.localeOf(context).languageCode);
+        .parse(trimmed, locale: Localizations.localeOf(context).languageCode);
   }
 
   @override
@@ -106,10 +119,28 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final state = ref.watch(recipeParserControllerProvider);
+    final creditSnapshot = ref.watch(aiCreditSnapshotProvider).asData?.value;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (creditSnapshot != null) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SleraBadge(
+              icon: AppIcons.aiSparkles,
+              label: t.aiCreditMonthlyRemaining(
+                creditSnapshot.monthlyRemaining,
+                creditSnapshot.monthlyGranted,
+              ),
+              tone: creditSnapshot.monthlyRemaining > 0
+                  ? SleraBadgeTone.ai
+                  : SleraBadgeTone.warning,
+              compact: true,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         SmartParserField(
           hintText: t.pasteLinkOrText,
           isProcessing: state.maybeWhen(
@@ -315,11 +346,26 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     final languageCode = Localizations.localeOf(context).languageCode;
-    final priceCoverage = _ImportPriceCoverage.fromEstimates(
-      estimates: widget.nationalPriceEstimates,
-      ingredientCount: recipe.ingredients.length,
-      servings: recipe.servings,
+    final costRequest = RecipeCostRequest.forRecipe(
+      recipe,
+      region: personalization.region,
+      currency: personalization.currency,
     );
+    final costState = ref.watch(recipeCostProvider(costRequest));
+    final priceCoverage = costState.priceCount > 0
+        ? _ImportPriceCoverage.fromCostState(
+            costState: costState,
+            ingredientCount: recipe.ingredients.length,
+            servings: recipe.servings,
+          )
+        : _ImportPriceCoverage.fromEstimates(
+            estimates: widget.nationalPriceEstimates,
+            ingredientCount: recipe.ingredients.length,
+            servings: recipe.servings,
+          );
+    final displayCurrency = costState.priceCount > 0
+        ? costState.currency
+        : (widget.nationalPriceEstimates.firstOrNull?.currency ?? '');
 
     return SleraCard.filled(
       borderRadius: AppRadius.card,
@@ -377,7 +423,7 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                 coverage: priceCoverage,
                 formatAmount: (amount) => _formatImportCurrency(
                   amount,
-                  widget.nationalPriceEstimates.firstOrNull?.currency ?? '',
+                  displayCurrency,
                   personalization,
                 ),
               ),
@@ -612,6 +658,22 @@ class _ImportPriceCoverage {
     required this.subtotal,
     required this.pricePerServing,
   });
+
+  factory _ImportPriceCoverage.fromCostState({
+    required RecipeCostState costState,
+    required int ingredientCount,
+    required int servings,
+  }) {
+    final safeServings = servings <= 0 ? 1 : servings;
+    return _ImportPriceCoverage(
+      pricedCount: costState.priceCount,
+      ingredientCount: ingredientCount,
+      subtotal: costState.totalCost,
+      pricePerServing: costState.totalCost > 0
+          ? costState.totalCost / safeServings
+          : 0,
+    );
+  }
 
   factory _ImportPriceCoverage.fromEstimates({
     required List<GeneratedIngredientPriceEstimate> estimates,

@@ -1,11 +1,24 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
+import '../../core/config/cloud_functions_config.dart';
 import '../../core/monetization/ai_credit_policy.dart';
+import '../../core/network/dio_client.dart';
+import '../../core/utils/logger.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+
+typedef PurchaseVerifier = Future<SubscriptionTier?> Function({
+  required String platform,
+  required String productId,
+  required String verificationData,
+  String? purchaseId,
+});
 
 final inAppBillingServiceProvider = Provider<InAppBillingService>((ref) {
   final service = InAppBillingService(ref);
@@ -14,11 +27,15 @@ final inAppBillingServiceProvider = Provider<InAppBillingService>((ref) {
 });
 
 class InAppBillingService {
-  InAppBillingService(this._ref) {
+  InAppBillingService(
+    this._ref, {
+    PurchaseVerifier? purchaseVerifier,
+  }) : _purchaseVerifierOverride = purchaseVerifier {
     _init();
   }
 
   final Ref _ref;
+  final PurchaseVerifier? _purchaseVerifierOverride;
   final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
 
@@ -128,7 +145,7 @@ class InAppBillingService {
           break;
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          _handleSuccessfulPurchase(purchaseDetails);
+          unawaited(_handleSuccessfulPurchase(purchaseDetails));
           break;
         case PurchaseStatus.error:
           debugPrint('[IAP] Purchase error: ${purchaseDetails.error}');
@@ -145,29 +162,106 @@ class InAppBillingService {
     }
   }
 
-  void _handleSuccessfulPurchase(PurchaseDetails purchaseDetails) {
+  Future<void> _handleSuccessfulPurchase(PurchaseDetails purchaseDetails) async {
     final productId = purchaseDetails.productID;
-    SubscriptionTier tier = SubscriptionTier.free;
+    SubscriptionTier expectedTier = SubscriptionTier.free;
 
     if (productId == plusMonthlySku || productId == plusAnnualSku) {
-      tier = SubscriptionTier.plus;
+      expectedTier = SubscriptionTier.plus;
     } else if (productId == proMonthlySku || productId == proAnnualSku) {
-      tier = SubscriptionTier.pro;
+      expectedTier = SubscriptionTier.pro;
     }
 
-    if (tier != SubscriptionTier.free) {
-      final user = _ref.read(authStateProvider).value;
-      if (user != null) {
-        final updatedUser = user.copyWith(subscriptionTier: tier);
-        final notifier = _ref.read(authStateProvider.notifier);
-        try {
-          (notifier as dynamic).state = AsyncValue.data(updatedUser);
-        } catch (_) {}
-      }
+    if (expectedTier == SubscriptionTier.free) {
+      return;
+    }
+
+    final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+    final verificationData =
+        purchaseDetails.verificationData.serverVerificationData.isNotEmpty
+            ? purchaseDetails.verificationData.serverVerificationData
+            : purchaseDetails.verificationData.localVerificationData;
+
+    final verifiedTier = await verifyAndPersistPurchase(
+      platform: platform,
+      productId: productId,
+      verificationData: verificationData,
+      purchaseId: purchaseDetails.purchaseID,
+    );
+
+    if (verifiedTier == null || verifiedTier == SubscriptionTier.free) {
+      Logger.warn('[IAP] Server purchase verification failed for $productId');
+      return;
+    }
+
+    try {
+      await _ref.read(authStateProvider.notifier).refreshProfile();
+    } catch (e) {
+      Logger.warn('[IAP] Profile refresh after purchase failed: $e');
     }
 
     if (purchaseDetails.pendingCompletePurchase) {
-      _iap.completePurchase(purchaseDetails);
+      await _iap.completePurchase(purchaseDetails);
+    }
+  }
+
+  /// Sends the store receipt/token to Cloud Functions to verify and persist tier.
+  @visibleForTesting
+  Future<SubscriptionTier?> verifyAndPersistPurchase({
+    required String platform,
+    required String productId,
+    required String verificationData,
+    String? purchaseId,
+  }) async {
+    if (_purchaseVerifierOverride != null) {
+      return _purchaseVerifierOverride(
+        platform: platform,
+        productId: productId,
+        verificationData: verificationData,
+        purchaseId: purchaseId,
+      );
+    }
+
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        return null;
+      }
+
+      String? appCheckToken;
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken();
+      } catch (_) {}
+
+      final headers = <String, dynamic>{
+        'Authorization': 'Bearer $idToken',
+      };
+      if (appCheckToken != null && appCheckToken.isNotEmpty) {
+        headers['X-Firebase-AppCheck'] = appCheckToken;
+      }
+
+      final dio = DioClient.createDio();
+      final response = await dio.post<Map<String, dynamic>>(
+        CloudFunctionsConfig.endpoint('verifysubscriptionpurchase'),
+        data: {
+          'platform': platform,
+          'productId': productId,
+          'verificationData': verificationData,
+          if (purchaseId != null && purchaseId.isNotEmpty)
+            'purchaseId': purchaseId,
+        },
+        options: Options(headers: headers),
+      );
+
+      final data = response.data;
+      if (data == null || data['verified'] != true) {
+        return null;
+      }
+
+      return SubscriptionTier.fromId(data['subscriptionTier']?.toString());
+    } catch (e, st) {
+      Logger.error('[IAP] Purchase verification request failed', e, st);
+      return null;
     }
   }
 

@@ -335,15 +335,13 @@ final uploadVideoPostProvider = Provider((ref) {
 
     final thumbnail = customThumbnailUrl?.isNotEmpty == true
         ? customThumbnailUrl!
-        : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600';
+        : '';
 
     await FirebaseFirestore.instance.collection('video_posts').add({
       'userId': userId,
       'creatorId': userId,
       'creatorName': creatorName,
-      'creatorAvatar': creatorAvatar.isNotEmpty
-          ? creatorAvatar
-          : 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=150',
+      'creatorAvatar': creatorAvatar.trim(),
       'title': resolvedTitle,
       'videoUrl': videoUrl,
       'caption': caption.trim(),

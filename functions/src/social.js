@@ -24,7 +24,7 @@ const rendersharecard = onRequest(
 
       let title = "Slera Cooking";
       let description = "AI-powered cooking companion and social media recipe ecosystem.";
-      let imageUrl = "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=800";
+      let imageUrl = "";
 
       try {
         if (type === "bite") {
@@ -33,7 +33,7 @@ const rendersharecard = onRequest(
             const data = doc.data() || {};
             title = safeString(data.caption, 100) || `Bite by ${safeString(data.creatorName, 50) || "Chef"}`;
             description = `Watch cooking bite by ${safeString(data.creatorName, 50) || "Chef"} on Slera!`;
-            imageUrl = safeString(data.thumbnail || data.creatorAvatar, 1000) || imageUrl;
+            imageUrl = safeString(data.thumbnail || data.creatorAvatar, 1000);
           }
         } else {
           const doc = await db.collection("recipes").doc(id).get();
@@ -42,7 +42,7 @@ const rendersharecard = onRequest(
             title = safeString(data.title, 120) || "Recipe on Slera";
             description = safeString(data.description, 300) || "Check out this delicious recipe on Slera!";
             const rawImage = data.mainImageUrl || (Array.isArray(data.imageUrls) ? data.imageUrls[0] : null);
-            imageUrl = safeString(rawImage, 1000) || imageUrl;
+            imageUrl = safeString(rawImage, 1000);
           }
         }
       } catch (_) {
@@ -52,6 +52,15 @@ const rendersharecard = onRequest(
       const safeTitle = title.replace(/"/g, "&quot;");
       const safeDesc = description.replace(/"/g, "&quot;");
       const safeImage = imageUrl.replace(/"/g, "&quot;");
+      const ogImageMeta = safeImage ?
+        `  <meta property="og:image" content="${safeImage}">\n` :
+        "";
+      const twitterImageMeta = safeImage ?
+        `  <meta name="twitter:image" content="${safeImage}">\n` :
+        "";
+      const bodyImageTag = safeImage ?
+        `  <img src="${safeImage}" style="max-width: 100%; height: auto; border-radius: 12px; margin-top: 16px;" alt="${safeTitle}">\n` :
+        "";
 
       const html = `<!DOCTYPE html>
 <html lang="en">
@@ -61,18 +70,15 @@ const rendersharecard = onRequest(
   <meta property="og:site_name" content="Slera">
   <meta property="og:title" content="${safeTitle}">
   <meta property="og:description" content="${safeDesc}">
-  <meta property="og:image" content="${safeImage}">
-  <meta property="og:type" content="article">
-  <meta name="twitter:card" content="summary_large_image">
+${ogImageMeta}  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="${safeImage ? "summary_large_image" : "summary"}">
   <meta name="twitter:title" content="${safeTitle}">
   <meta name="twitter:description" content="${safeDesc}">
-  <meta name="twitter:image" content="${safeImage}">
-</head>
+${twitterImageMeta}</head>
 <body style="font-family: system-ui, sans-serif; text-align: center; padding: 40px; background-color: #000; color: #fff;">
   <h2>${safeTitle}</h2>
   <p>${safeDesc}</p>
-  <img src="${safeImage}" style="max-width: 100%; height: auto; border-radius: 12px; margin-top: 16px;" alt="${safeTitle}">
-</body>
+${bodyImageTag}</body>
 </html>`;
 
       res.setHeader("Content-Type", "text/html; charset=utf-8");

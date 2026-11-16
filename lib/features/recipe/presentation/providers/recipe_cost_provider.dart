@@ -26,6 +26,44 @@ import '../../../shopping/domain/services/regional_price_index_service.dart';
 
 const Object _recipeCostUnset = Object();
 
+/// Resolves a non-empty region/currency pricing scope, falling back to the
+/// Indonesian price index benchmark when user personalization is unset.
+({String region, String currency}) resolveRecipeCostScope({
+  String? region,
+  String? currency,
+}) {
+  final trimmedRegion = region?.trim() ?? '';
+  final trimmedCurrency = currency?.trim().toUpperCase() ?? '';
+  if (trimmedRegion.isNotEmpty) {
+    return (
+      region: trimmedRegion,
+      currency: trimmedCurrency.isNotEmpty
+          ? trimmedCurrency
+          : _defaultCurrencyForRecipeRegion(trimmedRegion),
+    );
+  }
+  return (
+    region: 'Indonesia',
+    currency: trimmedCurrency.isNotEmpty ? trimmedCurrency : 'IDR',
+  );
+}
+
+String _defaultCurrencyForRecipeRegion(String region) {
+  final normalized = region.trim().toLowerCase();
+  if (normalized.contains('indonesia') || normalized.startsWith('id')) {
+    return 'IDR';
+  }
+  if (normalized == 'usa' || normalized.contains('united states')) return 'USD';
+  if (normalized == 'uk' || normalized.contains('united kingdom')) return 'GBP';
+  if (normalized.contains('europe')) return 'EUR';
+  if (normalized.contains('australia')) return 'AUD';
+  if (normalized.contains('japan')) return 'JPY';
+  if (normalized.contains('korea')) return 'KRW';
+  if (normalized.contains('mexico')) return 'MXN';
+  if (normalized.contains('india')) return 'INR';
+  return 'IDR';
+}
+
 class RecipeCostRequest {
   RecipeCostRequest._({
     required this.recipe,
@@ -44,10 +82,11 @@ class RecipeCostRequest {
     String? region,
     String? currency,
   }) {
+    final scope = resolveRecipeCostScope(region: region, currency: currency);
     return RecipeCostRequest._(
       recipe: recipe,
-      region: region?.trim() ?? '',
-      currency: currency?.trim() ?? '',
+      region: scope.region,
+      currency: scope.currency,
       ingredientRevision: RecipeCostSidecarService.ingredientRevisionFor(
         recipe,
       ),
@@ -190,16 +229,28 @@ final recipeCostProvider =
       RecipeCostState,
       RecipeCostRequest
     >((ref, request) {
-      return RecipeCostController(ref, request.recipe);
+      return RecipeCostController(
+        ref,
+        request.recipe,
+        initialRegion: request.region,
+        initialCurrency: request.currency,
+      );
     });
 
 class RecipeCostController extends StateNotifier<RecipeCostState> {
-  RecipeCostController(this.ref, this.recipe) : super(const RecipeCostState()) {
+  RecipeCostController(
+    this.ref,
+    this.recipe, {
+    this.initialRegion = 'Indonesia',
+    this.initialCurrency = 'IDR',
+  }) : super(RecipeCostState(currency: initialCurrency)) {
     calculate();
   }
 
   final Ref ref;
   final Recipe recipe;
+  final String initialRegion;
+  final String initialCurrency;
 
   Future<int> calculate({bool allowAiGeneration = false}) async {
     state = state.copyWith(
@@ -214,7 +265,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       final pantryLines = await ref.read(pantryLinesProvider.future);
       double total = 0;
       int count = 0;
-      String currency = 'IDR';
+      String currency = initialCurrency.isNotEmpty ? initialCurrency : 'IDR';
       bool anyAi = false;
       int missingPriceCount = 0;
       int generatedPriceCount = 0;
@@ -225,9 +276,10 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       final Map<String, IngredientCostResolution> ingredientResolutions = {};
 
       for (final ing in recipe.ingredients) {
-        final ingredientId = ing.ingredientId?.trim().isNotEmpty == true
-            ? ing.ingredientId!.trim()
-            : PantryIngredientIds.localFromDisplayName(ing.name);
+        final ingredientId = PantryIngredientIds.canonicalize(
+          ingredientId: ing.ingredientId,
+          name: ing.name,
+        );
         final line = pantryLines.cast<PantryLine?>().firstWhere(
           (l) => l?.id == ingredientId,
           orElse: () => null,
@@ -236,11 +288,14 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         if (line != null &&
             line.lastPurchasePrice != null &&
             line.quantityValue > 0) {
+          final requestedUnit = ing.unit.trim().isNotEmpty
+              ? ing.unit.trim()
+              : (ing.quantity <= 0 ? 'secukupnya' : 'pcs');
           final resolution = IngredientCostResolver.fromPantryLine(
             itemId: ing.id,
             itemName: ing.name,
             quantity: ing.quantity > 0 ? ing.quantity : 1,
-            unit: ing.unit.isNotEmpty ? ing.unit : 'pcs',
+            unit: requestedUnit,
             line: line,
           );
           if (resolution == null) {
@@ -262,13 +317,19 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         final personalization =
             ref.read(personalizationProvider).asData?.value ??
             UserPersonalization.empty();
-        final userRegion = personalization.region;
-        final currencyCode = personalization.currency;
+        final scope = resolveRecipeCostScope(
+          region: personalization.region.trim().isNotEmpty
+              ? personalization.region
+              : initialRegion,
+          currency: personalization.currency.trim().isNotEmpty
+              ? personalization.currency
+              : initialCurrency,
+        );
 
         final resolutionResult = await _fetchResolutions(
           missingPriceIngredients,
-          userRegion,
-          currencyCode,
+          scope.region,
+          scope.currency,
           allowAiGeneration: allowAiGeneration,
         );
 
@@ -368,15 +429,16 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     ingredientLoop:
     for (final ingredient in ingredients) {
       final name = ingredient.name;
-      final ingredientId = ingredient.ingredientId?.trim().isNotEmpty == true
-          ? ingredient.ingredientId!.trim()
-          : PantryIngredientIds.localFromDisplayName(name);
+      final ingredientId = PantryIngredientIds.canonicalize(
+        ingredientId: ingredient.ingredientId,
+        name: name,
+      );
       final requestedQuantity = ingredient.quantity > 0
           ? ingredient.quantity
           : 1.0;
-      final requestedUnit = ingredient.unit.isNotEmpty
-          ? ingredient.unit
-          : 'pcs';
+      final requestedUnit = ingredient.unit.trim().isNotEmpty
+          ? ingredient.unit.trim()
+          : (ingredient.quantity <= 0 ? 'secukupnya' : 'pcs');
       final checkedDocIds = <String>[];
 
       final indexDocIds = RegionalPriceIndexService.candidateDocIds(
@@ -403,7 +465,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           if (!doc.exists) continue;
 
           final index = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
-          if (index.averagePrice <= 0 || !_isFreshPrice(index.updatedAt)) {
+          if (index.averagePrice <= 0 || !_isFreshIndexEntry(index)) {
             continue;
           }
 
@@ -495,7 +557,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
 
             final parentIndex = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
             if (parentIndex.averagePrice <= 0 ||
-                !_isFreshPrice(parentIndex.updatedAt)) {
+                !_isFreshIndexEntry(parentIndex)) {
               continue;
             }
 
@@ -700,6 +762,13 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       ),
       generatedCount: generatedResolutionCount,
     );
+  }
+
+  bool _isFreshIndexEntry(RegionalPriceIndex index) {
+    // Grounded regional baselines (sampleCount == 0) remain valid across seed
+    // cycles; live crowdsourced aggregates expire after 180 days.
+    if (index.sampleCount <= 0) return true;
+    return _isFreshPrice(index.updatedAt, maxAgeDays: 180);
   }
 
   bool _isFreshPrice(DateTime? updatedAt, {int maxAgeDays = 45}) {

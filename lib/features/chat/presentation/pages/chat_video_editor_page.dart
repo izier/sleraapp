@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -266,13 +267,15 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                       ),
                       const SizedBox(width: AppSpacing.sm),
 
-                      // Ephemeral Toggle Button
-                      EphemeralMediaButton(
-                        isViewOnce: _isViewOnce,
-                        ephemeralSeconds: _ephemeralSeconds,
-                        onTap: _showEphemeralSheet,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
+                      if (FeatureFlags.enableEphemeralChatMedia) ...[
+                        // Ephemeral Toggle Button
+                        EphemeralMediaButton(
+                          isViewOnce: _isViewOnce,
+                          ephemeralSeconds: _ephemeralSeconds,
+                          onTap: _showEphemeralSheet,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
 
                       // Done / Confirm Button
                       SleraIconButton.filled(

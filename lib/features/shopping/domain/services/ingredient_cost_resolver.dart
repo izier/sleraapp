@@ -518,23 +518,70 @@ class IngredientCostResolver {
   }
 
   static double? _fallbackReferenceGrams(String requested, String priced) {
-    if (requested == 'pcs' ||
-        requested == 'piece' ||
-        requested == 'buah' ||
-        requested == 'butir' ||
-        requested == 'item') {
-      return 120.0;
+    switch (requested) {
+      case 'pcs':
+      case 'piece':
+      case 'pieces':
+      case 'buah':
+      case 'butir':
+      case 'item':
+      case 'items':
+        return 120.0;
+      case 'clove':
+      case 'siung':
+        return 5.0;
+      case 'bulb':
+      case 'bonggol':
+      case 'head':
+        return 40.0;
+      case 'leaf':
+      case 'leaves':
+      case 'lembar':
+        return 2.0;
+      case 'stalk':
+      case 'stalks':
+      case 'batang':
+        return 20.0;
+      case 'ruas':
+        return 15.0;
+      case 'sprig':
+      case 'sprigs':
+      case 'tangkai':
+        return 5.0;
+      case 'slice':
+      case 'potong':
+        return 50.0;
+      case 'papan':
+        return 200.0;
+      case 'ikat':
+      case 'bunch':
+      case 'cluster':
+      case 'dompolan':
+        return 150.0;
+      case 'ekor':
+        return 250.0;
+      case 'tongkol':
+      case 'ear':
+        return 200.0;
+      case 'sisir':
+      case 'comb':
+        return 1000.0;
+      case 'pack':
+      case 'bungkus':
+      case 'pouch':
+      case 'sachet':
+      case 'can':
+      case 'kaleng':
+      case 'bottle':
+      case 'botol':
+      case 'jar':
+      case 'toples':
+      case 'box':
+      case 'kotak':
+        return 250.0;
+      default:
+        return null;
     }
-    if (requested == 'clove' || requested == 'siung') {
-      return 5.0;
-    }
-    if (requested == 'bulb' || requested == 'bonggol') {
-      return 40.0;
-    }
-    if (requested == 'pack' || requested == 'bungkus') {
-      return 250.0;
-    }
-    return null;
   }
 
   static bool _canScaleCountUnits(String requested, String priced) {

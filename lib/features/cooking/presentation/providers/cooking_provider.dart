@@ -38,10 +38,10 @@ class StepTimer {
 
   factory StepTimer.fromMap(Map<String, dynamic> map) {
     return StepTimer(
-      id: map['id'] ?? '',
+      id: map['id']?.toString() ?? '',
       duration: intFromCookingValue(map['duration']) ?? 0,
       remaining: intFromCookingValue(map['remaining']) ?? 0,
-      isRunning: map['isRunning'] ?? false,
+      isRunning: map['isRunning'] == true,
       startTime: dateTimeFromCookingValue(
         map['startTime'] ?? map['startTimeMillis'],
       ),
@@ -293,81 +293,83 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
             // 2. Handle updates/additions
             for (final doc in snapshot.docs) {
-              final data = doc.data();
               final recipeId = doc.id;
-              final updatedAt =
-                  (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+              try {
+                final data = _normalizeCookingMap(doc.data());
+                final updatedAt =
+                    dateTimeFromCookingValue(
+                      data['updatedAt'] ?? data['updatedAtMillis'],
+                    ) ??
+                    DateTime.now();
 
-              final current = nextSessions[recipeId];
+                final current = nextSessions[recipeId];
 
-              // If we don't have it or it's newer from remote
-              if (current == null || updatedAt.isAfter(current.updatedAt)) {
-                var recipe = recipeFromSessionSnapshot(recipeId, data);
+                // If we don't have it or it's newer from remote
+                if (current == null || updatedAt.isAfter(current.updatedAt)) {
+                  var recipe = recipeFromSessionSnapshot(recipeId, data);
 
-                if (recipe == null) {
-                  final legacyVariationId = LegacyRecipeVariationId.parse(
-                    recipeId,
-                  );
-                  final parentRecipeId =
-                      legacyVariationId?.parentId ?? recipeId;
-                  try {
-                    final recipeDoc = await FirebaseFirestore.instance
-                        .collection('recipes')
-                        .doc(parentRecipeId)
-                        .get();
+                  if (recipe == null) {
+                    final legacyVariationId = LegacyRecipeVariationId.parse(
+                      recipeId,
+                    );
+                    final parentRecipeId =
+                        legacyVariationId?.parentId ?? recipeId;
+                    try {
+                      final recipeDoc = await FirebaseFirestore.instance
+                          .collection('recipes')
+                          .doc(parentRecipeId)
+                          .get();
 
-                    if (recipeDoc.exists) {
-                      recipe = RecipeModel.fromMap(
-                        recipeDoc.id,
-                        recipeDoc.data(),
-                      );
+                      if (recipeDoc.exists) {
+                        final recipeData = recipeDoc.data();
+                        recipe = RecipeModel.fromMap(
+                          recipeDoc.id,
+                          recipeData == null
+                              ? null
+                              : _normalizeCookingMap(recipeData),
+                        );
 
-                      final legacyVariation = legacyVariationId == null
-                          ? null
-                          : legacyRecipeVariationFromParent(
-                              parent: recipe,
-                              variationId: legacyVariationId,
-                            );
-                      if (legacyVariation != null) {
-                        recipe = legacyVariation;
+                        final legacyVariation = legacyVariationId == null
+                            ? null
+                            : legacyRecipeVariationFromParent(
+                                parent: recipe,
+                                variationId: legacyVariationId,
+                              );
+                        if (legacyVariation != null) {
+                          recipe = legacyVariation;
+                        }
+                      }
+                    } on FirebaseException catch (e, st) {
+                      if (e.code == 'permission-denied' ||
+                          e.code == 'not-found') {
+                        Logger.log(
+                          'Skipped inaccessible cooking session recipe ($parentRecipeId): ${e.code}',
+                        );
+                      } else {
+                        Logger.warn(
+                          'Failed to load cooking session recipe ($parentRecipeId): ${e.code}',
+                          e,
+                          st,
+                        );
                       }
                     }
-                  } on FirebaseException catch (e, st) {
-                    if (e.code == 'permission-denied' ||
-                        e.code == 'not-found') {
-                      Logger.log(
-                        'Skipped inaccessible cooking session recipe ($parentRecipeId): ${e.code}',
-                      );
-                    } else {
-                      Logger.warn(
-                        'Failed to load cooking session recipe ($parentRecipeId): ${e.code}',
-                        e,
-                        st,
-                      );
-                    }
+                  }
+
+                  if (recipe != null) {
+                    nextSessions[recipeId] = _cookingStateFromMap(
+                      recipe: recipe,
+                      data: data,
+                      updatedAt: updatedAt,
+                    );
+                    changed = true;
                   }
                 }
-
-                if (recipe != null) {
-                  nextSessions[recipeId] = RecipeCookingState(
-                    recipe: recipe,
-                    currentStepIndex: data['currentStepIndex'] ?? 0,
-                    timers: (data['timers'] as List? ?? [])
-                        .map((t) => StepTimer.fromMap(t))
-                        .toList(),
-                    checkedIngredients: Set<String>.from(
-                      data['checkedIngredients'] ?? [],
-                    ),
-                    adjustedQuantities: parseCookingAdjustedQuantities(
-                      data['adjustedQuantities'],
-                    ),
-                    updatedAt: updatedAt,
-                    alarmActive: data['alarmActive'] ?? false,
-                    handsFreeMode: data['handsFreeMode'] == true,
-                    largeTypeMode: data['largeTypeMode'] == true,
-                  );
-                  changed = true;
-                }
+              } catch (e, st) {
+                Logger.warn(
+                  'Failed to parse active cooking session ($recipeId)',
+                  e,
+                  st,
+                );
               }
             }
 
@@ -1931,31 +1933,38 @@ Recipe? recipeFromSessionSnapshot(String recipeId, Map<String, dynamic> data) {
   final rawSnapshot = data['recipeSnapshot'];
   if (rawSnapshot is! Map) return null;
 
-  final snapshot = {
-    for (final entry in rawSnapshot.entries) entry.key.toString(): entry.value,
-  };
+  final snapshot = _normalizeCookingMap(rawSnapshot);
   if (snapshot.isEmpty) return null;
 
   return RecipeModel.fromMap(recipeId, snapshot);
 }
 
 RecipeCookingState? cookingSessionFromCacheMap(String recipeId, Map raw) {
-  final data = {
-    for (final entry in raw.entries) entry.key.toString(): entry.value,
-  };
+  final data = _normalizeCookingMap(raw);
   final recipe = recipeFromSessionSnapshot(recipeId, data);
   if (recipe == null) return null;
 
+  return _cookingStateFromMap(
+    recipe: recipe,
+    data: data,
+    updatedAt:
+        dateTimeFromCookingValue(
+          data['updatedAt'] ?? data['updatedAtMillis'],
+        ) ??
+        DateTime.now(),
+  );
+}
+
+RecipeCookingState _cookingStateFromMap({
+  required Recipe recipe,
+  required Map<String, dynamic> data,
+  required DateTime updatedAt,
+}) {
   final timersRaw = data['timers'];
   final timers = timersRaw is List
       ? timersRaw
             .whereType<Map>()
-            .map(
-              (timer) => StepTimer.fromMap({
-                for (final entry in timer.entries)
-                  entry.key.toString(): entry.value,
-              }),
-            )
+            .map((timer) => StepTimer.fromMap(_normalizeCookingMap(timer)))
             .toList()
       : const <StepTimer>[];
 
@@ -1972,15 +1981,28 @@ RecipeCookingState? cookingSessionFromCacheMap(String recipeId, Map raw) {
     adjustedQuantities: parseCookingAdjustedQuantities(
       data['adjustedQuantities'],
     ),
-    updatedAt:
-        dateTimeFromCookingValue(
-          data['updatedAt'] ?? data['updatedAtMillis'],
-        ) ??
-        DateTime.now(),
+    updatedAt: updatedAt,
     alarmActive: data['alarmActive'] == true,
     handsFreeMode: data['handsFreeMode'] == true,
     largeTypeMode: data['largeTypeMode'] == true,
   );
+}
+
+Map<String, dynamic> _normalizeCookingMap(Map raw) {
+  return <String, dynamic>{
+    for (final entry in raw.entries)
+      entry.key.toString(): _normalizeCookingValue(entry.value),
+  };
+}
+
+dynamic _normalizeCookingValue(dynamic value) {
+  if (value is Map) {
+    return _normalizeCookingMap(value);
+  }
+  if (value is List) {
+    return value.map(_normalizeCookingValue).toList();
+  }
+  return value;
 }
 
 Map<String, double> parseCookingAdjustedQuantities(dynamic value) {

@@ -81,17 +81,17 @@
 
     "feature_live_video_calling": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global kill-switch for live WebRTC video calling in chat"
+      "description": "Future Phase 3+: Global kill-switch for live WebRTC video calling in chat"
     },
     "feature_live_audio_calling": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global kill-switch for hands-free audio calling in chat"
+      "description": "Future Phase 3+: Global kill-switch for hands-free audio calling in chat"
     },
     "feature_voice_notes": {
       "defaultValue": {
@@ -110,39 +110,39 @@
 
     "feature_bites_video_feed": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global kill-switch for TikTok-style Bites vertical video feed"
+      "description": "Future Phase 2/3: Global kill-switch for TikTok-style Bites vertical video feed"
     },
     "feature_bites_upload": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global kill-switch for Bites video creator and Cloud Storage upload"
+      "description": "Future Phase 2/3: Global kill-switch for Bites video creator and Cloud Storage upload"
     },
 
     "feature_market_radar_trends": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global toggle for 9 Bahan Pokok commodity radar and price movers"
+      "description": "Future Phase 2/3: Global toggle for 9 Bahan Pokok commodity radar and price movers"
     },
     "feature_basket_optimization": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global toggle for multi-store basket route optimization"
+      "description": "Future Phase 2/3: Global toggle for multi-store basket route optimization"
     },
     "feature_store_price_comparison": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global toggle for traditional market vs supermarket price comparison"
+      "description": "Future Phase 2/3: Global toggle for traditional market vs supermarket price comparison"
     },
 
     "feature_multi_kitchen_household": {

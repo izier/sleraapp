@@ -60,7 +60,7 @@ const AI_ACTION_COSTS = {
   recipe_video_import: 3,
   receipt_ocr: 1,
   recipe_adaptation: 1,
-  recipe_translation: 1,
+  recipe_translation: 0,
   recipe_price_estimate: 1,
   pantry_meal_suggestion: 1,
 };
@@ -320,12 +320,23 @@ function cleanRecipeSteps(value) {
     const timers = rawTimers
         .map((t) => safeNumber(t, null))
         .filter((t) => t !== null && t > 0);
+    const videoTimestamp = item.videoTimestamp !== null &&
+      item.videoTimestamp !== undefined ?
+      clampedInt(item.videoTimestamp, 0, 86400, 0) :
+      null;
+    const rawEnd = item.videoEndTimestamp !== null &&
+      item.videoEndTimestamp !== undefined ?
+      clampedInt(item.videoEndTimestamp, 0, 86400, 0) :
+      null;
+    const videoEndTimestamp =
+      rawEnd !== null && rawEnd > (videoTimestamp || 0) ? rawEnd : null;
     result.push({
       instruction,
       timers,
       imageUrls: cleanHttpUrlList(item.imageUrls, 10),
       videoUrls: cleanHttpUrlList(item.videoUrls, 10),
-      videoTimestamp: clampedInt(item.videoTimestamp, 0, 86400, 0),
+      videoTimestamp,
+      videoEndTimestamp,
     });
     if (result.length >= 150) break;
   }

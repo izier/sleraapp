@@ -33,6 +33,7 @@ import '../providers/group_cook_provider.dart';
 import '../widgets/co_chef_header_banner.dart';
 import '../providers/cooking_provider.dart';
 import '../widgets/deduction_review_sheet.dart';
+import '../widgets/step_youtube_embed.dart';
 import '../widgets/timer_widget.dart';
 import '../widgets/step_video_sync.dart';
 import '../widgets/voice_control.dart';
@@ -221,6 +222,20 @@ class _CookingPageState extends ConsumerState<CookingPage>
         curve: Curves.easeOut,
       );
     }
+  }
+
+  String? _sharedCookingVideoUrl(Recipe recipe) {
+    final direct = recipe.videoUrl?.trim();
+    if (direct != null && direct.isNotEmpty) {
+      return direct;
+    }
+    final source = recipe.sourceUrl?.trim();
+    if (source != null &&
+        source.isNotEmpty &&
+        extractYouTubeVideoId(source) != null) {
+      return source;
+    }
+    return null;
   }
 
   void _nextMedia() {
@@ -1057,6 +1072,45 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         },
                       ),
 
+                      Builder(
+                        builder: (context) {
+                          final sharedVideoUrl = _sharedCookingVideoUrl(
+                            session.recipe,
+                          );
+                          if (sharedVideoUrl == null) {
+                            return const SizedBox.shrink();
+                          }
+                          final activeStep =
+                              session.currentStepIndex >= 0 &&
+                                  session.currentStepIndex < steps.length
+                              ? steps[session.currentStepIndex]
+                              : null;
+                          return Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              useWideStation ? AppSpacing.sm : 44,
+                              AppSpacing.md,
+                              AppSpacing.xs,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: useWideStation ? 560 : double.infinity,
+                              ),
+                              child: StepVideoSync(
+                                key: _stepMediaKey,
+                                imageUrls: const [],
+                                videoUrls: const [],
+                                fallbackVideoUrl: sharedVideoUrl,
+                                videoTimestamp: activeStep?.videoTimestamp,
+                                enforceClipEnd: false,
+                                autoActivateEmbed: true,
+                                height: useWideStation ? 220 : 195,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
                       Expanded(
                         child: PageView.builder(
                           controller: _pageController,
@@ -1067,6 +1121,15 @@ class _CookingPageState extends ConsumerState<CookingPage>
                           itemCount: steps.length,
                           itemBuilder: (context, index) {
                             final step = steps[index];
+                            final sharedVideoUrl = _sharedCookingVideoUrl(
+                              session.recipe,
+                            );
+                            final stepSpecificVideos = step.videoUrls
+                                .where((u) => u.trim() != sharedVideoUrl)
+                                .toList(growable: false);
+                            final hasStepMedia =
+                                step.imageUrls.isNotEmpty ||
+                                stepSpecificVideos.isNotEmpty;
                             final isCurrentStep =
                                 index == session.currentStepIndex;
                             final stepBadgeText = t.stepNumberBadge(index + 1);
@@ -1077,15 +1140,19 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  StepVideoSync(
-                                    key: isCurrentStep ? _stepMediaKey : null,
-                                    imageUrls: step.imageUrls,
-                                    videoUrls: step.videoUrls,
-                                    videoTimestamp: step.videoTimestamp,
-                                    fallbackVideoUrl: session.recipe.videoUrl,
-                                  ),
-
-                                  const SizedBox(height: AppSpacing.md),
+                                  if (hasStepMedia) ...[
+                                    StepVideoSync(
+                                      key: sharedVideoUrl == null && isCurrentStep
+                                          ? _stepMediaKey
+                                          : null,
+                                      imageUrls: step.imageUrls,
+                                      videoUrls: stepSpecificVideos,
+                                      videoTimestamp: step.videoTimestamp,
+                                      videoEndTimestamp: step.videoEndTimestamp,
+                                      enforceClipEnd: false,
+                                    ),
+                                    const SizedBox(height: AppSpacing.md),
+                                  ],
                                   Text(
                                     stepBadgeText.toUpperCase(),
                                     style: theme.textTheme.labelLarge?.copyWith(

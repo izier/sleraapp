@@ -1949,38 +1949,43 @@ service cloud.firestore {
         )
         && (!householdId.matches('^private_.*') || request.resource.data.memberIds == [request.auth.uid]);
 
-      allow read: if signedIn() && (
-        request.auth.uid in resource.data.memberIds ||
-        resource.data.ownerId == request.auth.uid ||
-        isHouseholdMember(householdId)
-      );
+      allow read: if signedIn()
+        && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid)
+        && (
+          request.auth.uid in resource.data.memberIds ||
+          resource.data.ownerId == request.auth.uid ||
+          isHouseholdMember(householdId)
+        );
 
       // Safer:
       // - Owner can manage household.
       // - Members can update non-sensitive household fields.
       // - Membership changes should ideally go through Cloud Functions.
-      allow update: if signedIn() && (
-        (
-          isHouseholdOwner(householdId) &&
-          request.resource.data.ownerId == resource.data.ownerId &&
-          validHouseholdMemberIds(
-            resource.data.ownerId,
-            request.resource.data.memberIds
+      allow update: if signedIn()
+        && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid)
+        && (
+          (
+            isHouseholdOwner(householdId) &&
+            request.resource.data.ownerId == resource.data.ownerId &&
+            validHouseholdMemberIds(
+              resource.data.ownerId,
+              request.resource.data.memberIds
+            )
+          ) ||
+          (
+            isHouseholdMember(householdId) &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'ownerId',
+              'memberIds',
+              'accessId',
+              'inviteCode',
+              'joinCode'
+            ])
           )
-        ) ||
-        (
-          isHouseholdMember(householdId) &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'ownerId',
-            'memberIds',
-            'accessId',
-            'inviteCode',
-            'joinCode'
-          ])
-        )
-      );
+        );
 
-      allow delete: if isHouseholdOwner(householdId);
+      allow delete: if isHouseholdOwner(householdId)
+        && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid);
 
       match /pantry_lines/{lineId} {
         allow read: if isHouseholdMember(householdId);
@@ -2616,7 +2621,10 @@ service cloud.firestore {
         allow delete: if signedIn()
                       && (
                         resource.data.senderId == request.auth.uid ||
-                        isRoomParticipant(roomId) ||
+                        (
+                          exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
+                          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
+                        ) ||
                         isAdmin()
                       );
       }
@@ -2921,42 +2929,6 @@ service cloud.firestore {
     match /market_trends_aggregated/{docId} {
       allow read: if true;
       allow write: if isAdmin();
-    }
-
-    // --------------------
-    // Secure Crowdsourced Price Contributions & Observations
-    // --------------------
-    match /ingredient_price_contributions/{contributionId} {
-      allow read: if signedIn() && (
-        request.auth.uid == resource.data.userId ||
-        isAdmin()
-      );
-
-      allow create: if signedIn()
-                    && request.resource.data.userId == request.auth.uid
-                    && requiredString('ingredientId', 120)
-                    && requiredPositiveNumber('price', 100000000)
-                    && requiredPositiveNumber('quantity', 10000)
-                    && validString('unit', 40)
-                    && validString('region', 80)
-                    && validString('city', 80)
-                    && validString('storeName', 160)
-                    && validString('storeType', 60)
-                    && validString('currency', 10);
-
-      allow update, delete: if isAdmin();
-    }
-
-    match /product_mapping_contributions/{contributionId} {
-      allow read: if signedIn() && (
-        request.auth.uid == resource.data.userId ||
-        isAdmin()
-      );
-      allow create: if signedIn()
-                    && request.resource.data.userId == request.auth.uid
-                    && requiredString('productId', 160)
-                    && requiredString('ingredientId', 120);
-      allow update, delete: if isAdmin();
     }
   }
 }

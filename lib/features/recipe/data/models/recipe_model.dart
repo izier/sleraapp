@@ -131,17 +131,12 @@ class RecipeModel extends Recipe {
       title: map['title']?.toString() ?? '',
       description: map['description']?.toString() ?? '',
       ingredients: (map['ingredients'] as List? ?? [])
-          .map(
-            (e) => IngredientModel.fromMap(
-              Map<String, dynamic>.from(e as Map? ?? {}),
-            ),
-          )
+          .whereType<Map>()
+          .map((e) => IngredientModel.fromMap(_asStringKeyedMap(e)))
           .toList(),
       steps: (map['steps'] as List? ?? [])
-          .map(
-            (e) =>
-                StepModel.fromMap(Map<String, dynamic>.from(e as Map? ?? {})),
-          )
+          .whereType<Map>()
+          .map((e) => StepModel.fromMap(_asStringKeyedMap(e)))
           .toList(),
       authorId: map['authorId']?.toString() ?? '',
       createdAt: _dateTimeFromMap(map['createdAt']),
@@ -172,7 +167,9 @@ class RecipeModel extends Recipe {
       isLikedByMe: false,
       isSavedByMe: false,
       isPlanned: false,
-      translations: Map<String, dynamic>.from(map['translations'] ?? {}),
+      translations: map['translations'] is Map
+          ? _asStringKeyedMap(map['translations'] as Map)
+          : const {},
       visibility: visibility,
       authorName: map['authorName']?.toString(),
       isVerifiedCreator: map['isVerifiedCreator'] == true,
@@ -185,22 +182,26 @@ class RecipeModel extends Recipe {
       relationshipReason: map['relationshipReason']?.toString(),
       inspiredByRecipeId: map['inspiredByRecipeId']?.toString(),
       inspiredByVariationRequest: map['inspiredByVariationRequest']?.toString(),
-      nutrition: map['nutrition'] != null
-          ? NutritionInfo.fromMap(
-              Map<String, dynamic>.from(map['nutrition'] as Map),
-            )
+      nutrition: map['nutrition'] is Map
+          ? NutritionInfo.fromMap(_asStringKeyedMap(map['nutrition'] as Map))
           : null,
       variations: (map['variations'] as Map? ?? {}).map(
         (key, value) => MapEntry(
           key.toString(),
           RecipeModel.fromMap(
             '${id}_var_$key',
-            value != null ? Map<String, dynamic>.from(value as Map) : null,
+            value is Map ? _asStringKeyedMap(value) : null,
             currentUserId: currentUserId,
           ),
         ),
       ),
     );
+  }
+
+  static Map<String, dynamic> _asStringKeyedMap(Map raw) {
+    return <String, dynamic>{
+      for (final entry in raw.entries) entry.key.toString(): entry.value,
+    };
   }
 
   @override
@@ -380,6 +381,7 @@ class RecipeModel extends Recipe {
       'imageUrls': step.imageUrls,
       'videoUrls': step.videoUrls,
       'videoTimestamp': step.videoTimestamp,
+      'videoEndTimestamp': step.videoEndTimestamp,
     };
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -566,6 +567,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: AppSpacing.xs),
+                              SleraButton.ghost(
+                                label: t.browseAsGuest,
+                                size: SleraButtonSize.small,
+                                width: double.infinity,
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  ref
+                                      .read(guestModeProvider.notifier)
+                                      .enterGuestMode();
+                                  context.go(RouteNames.home);
+                                },
+                              ),
                             ],
                           ),
                         ),
@@ -868,6 +882,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        SleraButton.ghost(
+                          label: t.browseAsGuest,
+                          size: SleraButtonSize.small,
+                          width: double.infinity,
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            ref
+                                .read(guestModeProvider.notifier)
+                                .enterGuestMode();
+                            context.go(RouteNames.home);
+                          },
                         ),
                       ],
                     ),

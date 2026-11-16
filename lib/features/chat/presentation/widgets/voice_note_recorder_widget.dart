@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/voice_recording_service.dart';
@@ -559,24 +560,25 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
             ),
             const SizedBox(width: AppSpacing.xs),
 
-            // Ephemeral Toggle Button
-            EphemeralMediaButton(
-              isViewOnce: _isViewOnce,
-              ephemeralSeconds: _ephemeralSeconds,
-              onTap: () {
-                EphemeralMediaPickerSheet.show(
-                  context,
-                  isViewOnce: _isViewOnce,
-                  ephemeralSeconds: _ephemeralSeconds,
-                  onSelected: (viewOnce, seconds) {
-                    setState(() {
-                      _isViewOnce = viewOnce;
-                      _ephemeralSeconds = seconds;
-                    });
-                  },
-                );
-              },
-            ),
+            if (FeatureFlags.enableEphemeralChatMedia)
+              // Ephemeral Toggle Button
+              EphemeralMediaButton(
+                isViewOnce: _isViewOnce,
+                ephemeralSeconds: _ephemeralSeconds,
+                onTap: () {
+                  EphemeralMediaPickerSheet.show(
+                    context,
+                    isViewOnce: _isViewOnce,
+                    ephemeralSeconds: _ephemeralSeconds,
+                    onSelected: (viewOnce, seconds) {
+                      setState(() {
+                        _isViewOnce = viewOnce;
+                        _ephemeralSeconds = seconds;
+                      });
+                    },
+                  );
+                },
+              ),
 
             ..._buildDiscardAndSendButtons(theme, t),
           ],

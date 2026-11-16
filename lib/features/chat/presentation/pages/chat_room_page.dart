@@ -13,6 +13,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -1322,7 +1323,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       });
                     },
                   ),
-                  if (!currentRoom.isGroup &&
+                  if (FeatureFlags.enableChatCalls &&
+                      !currentRoom.isGroup &&
                       widget.otherParticipantId != null) ...[
                     _buildCallActionButton(
                       isVideo: false,
@@ -1356,7 +1358,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         }
                       },
                     ),
-                  ] else if (currentRoom.isGroup) ...[
+                  ] else if (FeatureFlags.enableChatCalls &&
+                      currentRoom.isGroup) ...[
                     _buildCallActionButton(
                       isVideo: false,
                       isOngoing: isRelatedCall,

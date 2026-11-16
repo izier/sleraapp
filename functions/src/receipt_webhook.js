@@ -1,20 +1,26 @@
 const {onRequest} = require("firebase-functions/v2/https");
+const crypto = require("crypto");
 const {
   db,
   Timestamp,
   logger,
   safeString,
   safeNumber,
+  verifyServerAuth,
 } = require("./config");
 
 /**
  * Validates Meta WhatsApp Webhook Subscription Challenge
+ * Fails closed unless expectedToken is explicitly provided or configured.
  * @param {Object} query Express request query object
- * @param {string} expectedToken Expected verify token
+ * @param {string=} expectedToken Expected verify token
  * @return {string|null} The challenge string if valid, null otherwise
  */
-function verifyWhatsAppChallenge(query, expectedToken = "slera_receipt_webhook_token") {
-  if (!query) return null;
+function verifyWhatsAppChallenge(
+    query,
+    expectedToken = process.env.WHATSAPP_VERIFY_TOKEN || "",
+) {
+  if (!query || !expectedToken) return null;
   const mode = query["hub.mode"];
   const token = query["hub.verify_token"];
   const challenge = query["hub.challenge"];
@@ -23,6 +29,49 @@ function verifyWhatsAppChallenge(query, expectedToken = "slera_receipt_webhook_t
     return String(challenge);
   }
   return null;
+}
+
+/**
+ * Verifies Meta WhatsApp X-Hub-Signature-256 HMAC header against raw request bytes.
+ * @param {Buffer|string} rawBody Raw HTTP payload buffer or UTF-8 string
+ * @param {string} signatureHeader X-Hub-Signature-256 header ("sha256=...")
+ * @param {string=} appSecret WhatsApp App Secret
+ * @return {boolean} True when signature is valid
+ */
+function verifyWhatsAppSignature(
+    rawBody,
+    signatureHeader,
+    appSecret = process.env.WHATSAPP_APP_SECRET || "",
+) {
+  if (!appSecret || !signatureHeader || !rawBody) return false;
+  const header = String(signatureHeader).trim();
+  if (!header.startsWith("sha256=")) return false;
+
+  const expectedHex = crypto
+      .createHmac("sha256", appSecret)
+      .update(rawBody)
+      .digest("hex");
+  const expectedBuf = Buffer.from(`sha256=${expectedHex}`, "utf8");
+  const actualBuf = Buffer.from(header, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+/**
+ * Verifies Telegram X-Telegram-Bot-Api-Secret-Token header.
+ * @param {string} secretHeader Header value sent by Telegram
+ * @param {string=} expectedSecret Configured Telegram webhook secret
+ * @return {boolean} True when secret token matches
+ */
+function verifyTelegramSecret(
+    secretHeader,
+    expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET || "",
+) {
+  if (!expectedSecret || !secretHeader) return false;
+  const expectedBuf = Buffer.from(String(expectedSecret), "utf8");
+  const actualBuf = Buffer.from(String(secretHeader), "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
 /**
@@ -211,6 +260,17 @@ const receiptwebhook = onRequest(
 
         // 2. WhatsApp Webhook Payload (POST)
         if (req.method === "POST" && path.includes("whatsapp")) {
+          if (process.env.FUNCTIONS_EMULATOR !== "true") {
+            const rawPayload = req.rawBody || JSON.stringify(req.body || {});
+            const validSig = verifyWhatsAppSignature(
+                rawPayload,
+                req.get("x-hub-signature-256"),
+            );
+            if (!validSig) {
+              return res.status(401).json({error: "invalid_webhook_signature"});
+            }
+          }
+
           const parsed = extractWhatsAppMessage(req.body);
           if (!parsed) {
             return res.status(200).json({status: "ignored_no_message"});
@@ -285,6 +345,15 @@ const receiptwebhook = onRequest(
 
         // 3. Telegram Webhook Payload (POST)
         if (req.method === "POST" && path.includes("telegram")) {
+          if (process.env.FUNCTIONS_EMULATOR !== "true") {
+            const validSecret = verifyTelegramSecret(
+                req.get("x-telegram-bot-api-secret-token"),
+            );
+            if (!validSecret) {
+              return res.status(401).json({error: "invalid_telegram_secret"});
+            }
+          }
+
           const parsed = extractTelegramMessage(req.body);
           if (!parsed) {
             return res.status(200).json({status: "ignored_no_message"});
@@ -348,17 +417,33 @@ const receiptwebhook = onRequest(
           return res.status(200).json({status: "intake_created", batchId: batch.id});
         }
 
-        // 4. Direct / API Ingestion (POST)
+        // 4. Direct / API Ingestion (POST) - requires authenticated household member
         if (req.method === "POST" && (path.includes("ingest") || path === "/")) {
+          const user = await verifyServerAuth(req, false);
+          if (!user) {
+            return res.status(401).json({error: "unauthenticated"});
+          }
+
           const body = req.body || {};
           const householdId = safeString(body.householdId, 128);
           if (!householdId) {
             return res.status(400).json({error: "householdId_required"});
           }
 
+          if (householdId !== `private_${user.uid}`) {
+            const householdDoc = await db.collection("households").doc(householdId).get();
+            const householdData = householdDoc.data() || {};
+            const memberIds = Array.isArray(householdData.memberIds) ?
+              householdData.memberIds :
+              [];
+            if (!householdDoc.exists || !memberIds.includes(user.uid)) {
+              return res.status(403).json({error: "forbidden"});
+            }
+          }
+
           const batch = buildReceiptIntakeBatch({
             householdId,
-            senderId: safeString(body.senderId, 64) || "direct_api",
+            senderId: user.uid,
             channel: safeString(body.channel, 32) || "api",
             storeName: body.storeName,
             total: body.total,
@@ -388,6 +473,8 @@ const receiptwebhook = onRequest(
 module.exports = {
   receiptwebhook,
   verifyWhatsAppChallenge,
+  verifyWhatsAppSignature,
+  verifyTelegramSecret,
   extractWhatsAppMessage,
   extractTelegramMessage,
   parsePairingCommand,

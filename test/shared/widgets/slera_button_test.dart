@@ -7,6 +7,7 @@ import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+import 'package:slera/shared/widgets/layout/slera_bottom_action_bar.dart';
 
 void main() {
   testWidgets('SleraButton renders filled button and handles tap', (
@@ -193,6 +194,57 @@ void main() {
       await tester.tap(find.text('Resume'));
       await tester.pumpAndSettle();
       expect(resumed, isTrue);
+    },
+  );
+
+  testWidgets(
+    'SleraButton inside SleraBottomActionBar does not expand over Scaffold.body',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+          home: Scaffold(
+            body: NestedScrollView(
+              headerSliverBuilder: (context, _) => [
+                const SliverAppBar(title: Text('Egg Fried Rice')),
+              ],
+              body: const Center(child: Text('Recipe Content')),
+            ),
+            bottomNavigationBar: SleraBottomActionBar(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SleraButton.outlined(
+                      label: 'Add to Plan',
+                      width: double.infinity,
+                      onPressed: () {},
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: SleraButton.filled(
+                      label: 'Start Cooking',
+                      width: double.infinity,
+                      onPressed: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final barSize = tester.getSize(find.byType(SleraBottomActionBar));
+      final bodyRect = tester.getRect(find.text('Recipe Content'));
+      final barRect = tester.getRect(find.byType(SleraBottomActionBar));
+
+      expect(barSize.height, lessThan(120));
+      expect(bodyRect.bottom, lessThanOrEqualTo(barRect.top));
+      expect(find.text('Egg Fried Rice'), findsOneWidget);
+      expect(find.text('Recipe Content'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

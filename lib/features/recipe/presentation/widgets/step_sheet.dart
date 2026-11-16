@@ -34,6 +34,7 @@ class _StepSheetState extends State<StepSheet> {
   List<String> _imageUrls = [];
   List<String> _videoUrls = [];
   int? _videoTimestamp;
+  int? _videoEndTimestamp;
   var _isAddingTimer = false;
   final _picker = ImagePicker();
 
@@ -47,6 +48,7 @@ class _StepSheetState extends State<StepSheet> {
       _imageUrls = List.from(step.imageUrls);
       _videoUrls = List.from(step.videoUrls);
       _videoTimestamp = step.videoTimestamp;
+      _videoEndTimestamp = step.videoEndTimestamp;
     }
     _initPickerControllers();
   }
@@ -159,6 +161,7 @@ class _StepSheetState extends State<StepSheet> {
         imageUrls: List.unmodifiable(_imageUrls),
         videoUrls: List.unmodifiable(_videoUrls),
         videoTimestamp: _videoTimestamp,
+        videoEndTimestamp: _videoEndTimestamp,
       ),
     );
   }

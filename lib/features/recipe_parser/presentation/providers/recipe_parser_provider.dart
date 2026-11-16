@@ -19,8 +19,6 @@ import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
-import '../../../../services/ai/recipe_price_estimator_service.dart';
-import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -28,8 +26,6 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
-import '../../../shopping/domain/services/generated_ingredient_price_cache_service.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
@@ -86,11 +82,70 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final sourceUrl = recipeImportUrlFromInput(trimmed);
 
     if (sourceUrl == null) {
-      await _rejectBeforeSpend(
-        user.id,
-        trimmed,
-        null,
-        t.errorRecipeUrlRequired,
+      if (trimmed.length < 15) {
+        await _rejectBeforeSpend(
+          user.id,
+          trimmed,
+          null,
+          t.errorRecipeUrlRequired,
+        );
+        return;
+      }
+
+      const requiredFeature = AppFeature.aiRecipeParserWeb;
+      final accessStatus = ref
+          .read(featureFlagServiceProvider)
+          .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+      if (!accessStatus.isAvailable) {
+        final message = accessStatus.isGloballyDisabled
+            ? '${requiredFeature.displayName} is temporarily unavailable.'
+            : 'Upgrade your plan to use ${requiredFeature.displayName}.';
+        await _rejectBeforeSpend(
+          user.id,
+          trimmed,
+          null,
+          message,
+          status: RecipeImportStatus.error,
+        );
+        return;
+      }
+
+      final textHash = sha256
+          .convert(utf8.encode(trimmed.toLowerCase()))
+          .toString();
+      final creditResult = await ref
+          .read(aiCreditServiceProvider)
+          .spend(
+            user: user,
+            action: AiCreditAction.recipeTextImport,
+            sourceId: textHash,
+          );
+
+      if (!creditResult.allowed) {
+        await _rejectBeforeSpend(
+          user.id,
+          trimmed,
+          null,
+          _getAiCreditDeniedMessage(locale, creditResult.reason),
+          status: RecipeImportStatus.error,
+        );
+        return;
+      }
+
+      state = const AsyncLoading();
+      final jobId = await ref
+          .read(recipeImportServiceProvider)
+          .createJob(userId: user.id, input: trimmed, sourceUrl: null);
+
+      unawaited(
+        _runTextParsingJob(
+          jobId,
+          trimmed,
+          locale,
+          user.id,
+          textHash,
+          creditResult.spend,
+        ),
       );
       return;
     }
@@ -138,6 +193,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                             'imageUrls': e.imageUrls,
                             'videoUrls': e.videoUrls,
                             'videoTimestamp': e.videoTimestamp,
+                            'videoEndTimestamp': e.videoEndTimestamp,
                           },
                         )
                         .toList(),
@@ -190,15 +246,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         '',
         data,
       ).copyWith(authorId: 'external_source');
-      final priceEstimates = await _estimateNationalPricesForJob(
-        recipe: cachedRecipe,
-        userId: user.id,
-      );
       await _completeParsedRecipeImport(
         userId: user.id,
         jobId: jobId,
         recipe: cachedRecipe,
-        nationalPriceEstimates: priceEstimates,
         locale: locale,
       );
       return;
@@ -275,6 +326,95 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     await ref
         .read(recipeImportServiceProvider)
         .updateJobStatus(userId, jobId, status, error: message);
+  }
+
+  Future<void> _runTextParsingJob(
+    String jobId,
+    String trimmed,
+    String? locale,
+    String userId,
+    String inputHash,
+    AiCreditSpend? creditSpend,
+  ) async {
+    final service = ref.read(recipeImportServiceProvider);
+
+    try {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.processing,
+      );
+
+      final parser = ref.read(aiServiceProvider);
+      final result = await parser.process(trimmed, locale: locale);
+      if (result['needsMoreContent'] == true) {
+        final reason = result['reason']?.toString();
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.needsMoreContent,
+          error: reason ?? _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      final recipe = _recipeFromResult(
+        result,
+        input: trimmed,
+        detectedSourceUrl: null,
+        fallbackLanguage: locale ?? 'en',
+      );
+      if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.error,
+          error: _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      final model = RecipeModel(
+        id: '',
+        title: recipe.title,
+        description: recipe.description,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        authorId: recipe.authorId,
+        createdAt: recipe.createdAt,
+        servings: recipe.servings,
+        sourceType: 'imported',
+        sourceUrl: null,
+        sourceAuthor: recipe.sourceAuthor,
+        originalLanguage: recipe.originalLanguage,
+        visibility: 'public',
+        tags: recipe.tags,
+        imageUrls: recipe.imageUrls,
+        videoUrl: recipe.videoUrl,
+        mainImageUrl: recipe.mainImageUrl,
+        thumbnailUrl: recipe.thumbnailUrl,
+        hardware: recipe.hardware,
+        originRegion: recipe.originRegion,
+      );
+
+      await _completeParsedRecipeImport(
+        userId: userId,
+        jobId: jobId,
+        recipe: model,
+        locale: locale,
+      );
+    } catch (e, st) {
+      Logger.error('Text recipe parser job failed', e, st);
+      await _refundCredit(creditSpend);
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.error,
+        error: _localizationsFor(locale).errorNoRecipeContent,
+      );
+    }
   }
 
   Future<void> _runParsingJob(
@@ -382,16 +522,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                 hardware: recipe.hardware,
                 originRegion: recipe.originRegion,
               );
-              final priceEstimates = await _estimateNationalPricesForJob(
-                recipe: model,
-                userId: userId,
-              );
 
               await _completeParsedRecipeImport(
                 userId: userId,
                 jobId: jobId,
                 recipe: model,
-                nationalPriceEstimates: priceEstimates,
                 locale: locale,
               );
 
@@ -495,16 +630,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           hardware: recipe.hardware,
           originRegion: recipe.originRegion,
         );
-        final priceEstimates = await _estimateNationalPricesForJob(
-          recipe: model,
-          userId: userId,
-        );
 
         await _completeParsedRecipeImport(
           userId: userId,
           jobId: jobId,
           recipe: model,
-          nationalPriceEstimates: priceEstimates,
           locale: locale,
         );
 
@@ -748,16 +878,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         hardware: recipe.hardware,
         originRegion: recipe.originRegion,
       );
-      final priceEstimates = await _estimateNationalPricesForJob(
-        recipe: model,
-        userId: userId,
-      );
 
       await _completeParsedRecipeImport(
         userId: userId,
         jobId: jobId,
         recipe: model,
-        nationalPriceEstimates: priceEstimates,
         locale: locale,
       );
 
@@ -834,11 +959,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     required String userId,
     required String jobId,
     required RecipeModel recipe,
-    required List<GeneratedIngredientPriceEstimate> nationalPriceEstimates,
     required String? locale,
   }) async {
     final service = ref.read(recipeImportServiceProvider);
-    final priceSummary = _priceEstimateSummary(nationalPriceEstimates);
 
     await service.updateJobStatus(
       userId,
@@ -846,8 +969,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       RecipeImportStatus.importing,
       parsedRecipe: recipe,
       reusedExistingRecipe: false,
-      nationalPriceEstimates: nationalPriceEstimates,
-      priceEstimateSummary: priceSummary,
     );
 
     try {
@@ -856,13 +977,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           UserPersonalization.empty();
       final region = personalization.region.trim().isNotEmpty
           ? personalization.region
-          : priceSummary['region']?.toString();
+          : null;
       final currency = personalization.currency.trim().isNotEmpty
           ? personalization.currency
-          : priceSummary['currency']?.toString();
+          : null;
       final recipeId = await service.importParsedRecipe(
         recipe,
-        nationalPriceEstimates: nationalPriceEstimates,
         sourceJobId: jobId,
         region: region,
         currency: currency,
@@ -875,8 +995,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         parsedRecipe: importedRecipe,
         importedRecipeId: recipeId,
         reusedExistingRecipe: false,
-        nationalPriceEstimates: nationalPriceEstimates,
-        priceEstimateSummary: priceSummary,
       );
 
       if (locale != null) {
@@ -927,190 +1045,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         error: _importErrorMessage(e),
         parsedRecipe: recipe,
         reusedExistingRecipe: false,
-        nationalPriceEstimates: nationalPriceEstimates,
-        priceEstimateSummary: priceSummary,
       );
     }
-  }
-
-  Future<List<GeneratedIngredientPriceEstimate>> _estimateNationalPricesForJob({
-    required RecipeModel recipe,
-    required String userId,
-  }) async {
-    try {
-      final user = ref.read(authStateProvider).value;
-      if (user == null) return const [];
-
-      final personalization =
-          ref.read(personalizationProvider).asData?.value ??
-          UserPersonalization.empty();
-      final targets = parsedRecipePriceTargets(
-        recipe: recipe,
-        personalization: personalization,
-      );
-      if (targets.isEmpty || recipe.ingredients.isEmpty) return const [];
-      final allEstimates = <GeneratedIngredientPriceEstimate>[];
-
-      for (final target in targets) {
-        final targetEstimates = await _estimateNationalPricesForTarget(
-          recipe: recipe,
-          userId: userId,
-          user: user,
-          region: target.region,
-          currency: target.currency,
-        );
-        allEstimates.addAll(targetEstimates);
-      }
-
-      return allEstimates;
-    } catch (e) {
-      if (kDebugMode) {
-        print('PARSER: National price estimate enrichment failed: $e');
-      }
-      return const [];
-    }
-  }
-
-  Future<List<GeneratedIngredientPriceEstimate>>
-  _estimateNationalPricesForTarget({
-    required RecipeModel recipe,
-    required String userId,
-    required AppUser user,
-    required String region,
-    required String currency,
-  }) async {
-    AiCreditSpend? creditSpend;
-    try {
-      if (region.isEmpty || currency.isEmpty) return const [];
-
-      final requests = recipe.ingredients
-          .where((ingredient) => ingredient.name.trim().isNotEmpty)
-          .where((ingredient) => ingredient.quantity > 0)
-          .map((ingredient) {
-            final ingredientId =
-                ingredient.ingredientId?.trim().isNotEmpty == true
-                ? ingredient.ingredientId!.trim()
-                : PantryIngredientIds.localFromDisplayName(ingredient.name);
-            return _ParsedRecipePriceRequest(
-              ingredient: ingredient,
-              ingredientId: ingredientId,
-              request: IngredientPriceRequest(
-                name: ingredient.name,
-                quantity: ingredient.quantity,
-                unit: ingredient.unit.isNotEmpty ? ingredient.unit : 'pcs',
-              ),
-            );
-          })
-          .take(80)
-          .toList();
-      if (requests.isEmpty) return const [];
-
-      final cached = <GeneratedIngredientPriceEstimate>[];
-      final missing = <_ParsedRecipePriceRequest>[];
-      final cacheService = ref.read(
-        generatedIngredientPriceCacheServiceProvider,
-      );
-      for (final request in requests) {
-        final estimate = await cacheService.getFreshEstimate(
-          userId: userId,
-          ingredientId: request.ingredientId,
-          ingredient: request.ingredient.name,
-          region: region,
-          currency: currency,
-          quantity: request.request.quantity,
-          unit: request.request.unit,
-        );
-        if (estimate != null) {
-          cached.add(estimate);
-        } else {
-          missing.add(request);
-        }
-      }
-
-      if (missing.isEmpty) return cached;
-
-      final creditResult = await ref
-          .read(aiCreditServiceProvider)
-          .spend(
-            user: user,
-            action: AiCreditAction.recipePriceEstimate,
-            sourceId: _recipeImportPriceSourceId(
-              recipe: recipe,
-              region: region,
-              currency: currency,
-            ),
-          );
-      if (!creditResult.allowed) return cached;
-      creditSpend = creditResult.spend;
-
-      final estimator = ref.read(recipePriceEstimatorServiceProvider);
-      final aiEstimates = await estimator.estimatePrices(
-        ingredients: missing.map((item) => item.request).toList(),
-        location: region,
-        currency: currency,
-        servings: recipe.servings,
-      );
-
-      if (aiEstimates.isEmpty) {
-        await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-        return cached;
-      }
-
-      final generated = <GeneratedIngredientPriceEstimate>[];
-      final matchedIds = <String>{};
-      for (final estimate in aiEstimates) {
-        final request = _matchParsedRecipePriceRequest(
-          estimate,
-          missing,
-          matchedIds,
-        );
-        if (request == null || estimate.price <= 0) continue;
-        matchedIds.add(request.ingredient.id);
-        generated.add(
-          _generatedEstimateFromParsedRecipePrice(
-            estimate,
-            request,
-            userId,
-            region,
-            currency,
-            estimator.templateVersion,
-          ),
-        );
-      }
-
-      if (generated.isNotEmpty) {
-        await cacheService.setEstimates(userId, generated);
-      }
-      return [...cached, ...generated];
-    } catch (e) {
-      await _refundCredit(creditSpend);
-      if (kDebugMode) {
-        print('PARSER: National price estimate enrichment failed: $e');
-      }
-      return const [];
-    }
-  }
-
-  String _recipeImportPriceSourceId({
-    required RecipeModel recipe,
-    required String region,
-    required String currency,
-  }) {
-    final stableKey = [
-      recipe.sourceUrl ?? recipe.title,
-      region,
-      currency,
-      recipe.servings,
-      for (final ingredient in recipe.ingredients)
-        [
-          ingredient.ingredientId ?? ingredient.id,
-          ingredient.name,
-          ingredient.quantity,
-          ingredient.unit,
-        ].join(':'),
-    ].join('|').toLowerCase();
-    final hash = sha256.convert(utf8.encode(stableKey)).toString();
-    return 'recipe_import_price_$hash';
   }
 
   Future<void> reset() async {
@@ -1164,7 +1100,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             : qty.toString();
         final displayName = isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
         final note = _cleanNullableText(item['note']);
-        final ingredientId = _cleanNullableText(item['ingredientId']);
+        final rawIngredientId = _cleanNullableText(item['ingredientId']);
+        final ingredientId = PantryIngredientIds.canonicalize(
+          ingredientId: rawIngredientId,
+          name: name,
+        );
 
         ingredients.add(
           Ingredient(
@@ -1180,7 +1120,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             note: note != null && note.length > 500
                 ? note.substring(0, 500)
                 : note,
-            ingredientId: ingredientId != null && ingredientId.length > 160
+            ingredientId: ingredientId.length > 160
                 ? ingredientId.substring(0, 160)
                 : ingredientId,
           ),
@@ -1243,6 +1183,20 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             }
           }
 
+          final rawStart = stepData['videoTimestamp'];
+          final parsedStart = rawStart != null
+              ? _safeToInt(rawStart, fallback: -1)
+              : -1;
+          final videoTimestamp = parsedStart >= 0 ? parsedStart : null;
+          final rawEnd = stepData['videoEndTimestamp'];
+          final parsedEnd = rawEnd != null
+              ? _safeToInt(rawEnd, fallback: -1)
+              : -1;
+          final videoEndTimestamp =
+              videoTimestamp != null && parsedEnd > videoTimestamp
+              ? parsedEnd
+              : null;
+
           steps.add(
             Step(
               index: steps.length,
@@ -1252,9 +1206,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               timers: timers.take(20).toList(),
               imageUrls: stepImages,
               videoUrls: stepVideos,
-              videoTimestamp: _safeToInt(stepData['videoTimestamp']) > 0
-                  ? _safeToInt(stepData['videoTimestamp'])
-                  : null,
+              videoTimestamp: videoTimestamp,
+              videoEndTimestamp: videoEndTimestamp,
             ),
           );
         } else {
@@ -1321,7 +1274,14 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       ingredients: ingredients.map((ingredient) => ingredient.name),
     );
 
+    final resolvedSteps = normalizeParsedStepClips(steps);
     final videoUrlRaw = result['videoUrl']?.toString().trim() ?? '';
+    final fallbackYouTubeVideoUrl = sourceUrl != null
+        ? _normalizedYouTubeWatchUrl(sourceUrl)
+        : null;
+    final effectiveVideoUrl = videoUrlRaw.isNotEmpty
+        ? videoUrlRaw
+        : (fallbackYouTubeVideoUrl ?? '');
     final thumbnailUrlRaw = result['thumbnailUrl']?.toString().trim() ?? '';
 
     final rawSourceAuthor = _cleanNullableText(result['sourceAuthor']);
@@ -1333,7 +1293,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           ? rawDescription.substring(0, 3000)
           : rawDescription,
       ingredients: ingredients,
-      steps: steps,
+      steps: resolvedSteps,
       authorId: 'external_source',
       createdAt: DateTime.now(),
       servings: _safeToInt(result['servings'], fallback: 1).clamp(1, 100),
@@ -1348,11 +1308,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       visibility: 'public',
       tags: tags,
       imageUrls: finalImageUrls,
-      videoUrl: videoUrlRaw.isEmpty
+      videoUrl: effectiveVideoUrl.isEmpty
           ? null
-          : (videoUrlRaw.length > 1500
-                ? videoUrlRaw.substring(0, 1500)
-                : videoUrlRaw),
+          : (effectiveVideoUrl.length > 1500
+                ? effectiveVideoUrl.substring(0, 1500)
+                : effectiveVideoUrl),
       mainImageUrl: finalMainImg,
       thumbnailUrl: thumbnailUrlRaw.isEmpty
           ? null
@@ -1520,25 +1480,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
   }
 }
 
-class _ParsedRecipePriceRequest {
-  const _ParsedRecipePriceRequest({
-    required this.ingredient,
-    required this.ingredientId,
-    required this.request,
-  });
-
-  final Ingredient ingredient;
-  final String ingredientId;
-  final IngredientPriceRequest request;
-}
-
-class ParsedRecipePriceTarget {
-  const ParsedRecipePriceTarget({required this.region, required this.currency});
-
-  final String region;
-  final String currency;
-}
-
 Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
   final payload = recipe.toMap(includeSearchIndex: false);
   const allowedKeys = {
@@ -1567,173 +1508,6 @@ Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
   return payload;
 }
 
-List<ParsedRecipePriceTarget> parsedRecipePriceTargets({
-  required RecipeModel recipe,
-  required UserPersonalization personalization,
-}) {
-  final targets = <ParsedRecipePriceTarget>[];
-  final seen = <String>{};
-
-  void addTarget(String? region, String? currency) {
-    final resolvedRegion = region?.trim() ?? '';
-    if (resolvedRegion.isEmpty) return;
-    final resolvedCurrency = currency?.trim().isNotEmpty == true
-        ? currency!.trim().toUpperCase()
-        : _currencyForRegion(resolvedRegion);
-    if (resolvedCurrency.isEmpty) return;
-    final key = '${resolvedRegion.toLowerCase()}|$resolvedCurrency';
-    if (!seen.add(key)) return;
-    targets.add(
-      ParsedRecipePriceTarget(
-        region: resolvedRegion,
-        currency: resolvedCurrency,
-      ),
-    );
-  }
-
-  addTarget(personalization.region, personalization.currency);
-  addTarget(recipe.originRegion, null);
-
-  return targets;
-}
-
-String _currencyForRegion(String region) {
-  final normalized = region.trim().toLowerCase();
-  if (normalized.contains('indonesia')) return 'IDR';
-  if (normalized == 'usa' || normalized.contains('united states')) return 'USD';
-  if (normalized == 'uk' || normalized.contains('united kingdom')) return 'GBP';
-  if (normalized.contains('europe')) return 'EUR';
-  if (normalized.contains('australia')) return 'AUD';
-  if (normalized.contains('japan')) return 'JPY';
-  if (normalized.contains('korea')) return 'KRW';
-  if (normalized.contains('mexico')) return 'MXN';
-  if (normalized.contains('india')) return 'INR';
-  return 'USD';
-}
-
-_ParsedRecipePriceRequest? _matchParsedRecipePriceRequest(
-  IngredientPriceEstimate estimate,
-  List<_ParsedRecipePriceRequest> requests,
-  Set<String> alreadyMatchedIds,
-) {
-  final estimateName = _normalizedPriceName(estimate.name);
-  if (estimateName.isEmpty) {
-    return _firstUnmatchedPriceRequest(requests, alreadyMatchedIds);
-  }
-
-  for (final request in requests) {
-    if (alreadyMatchedIds.contains(request.ingredient.id)) continue;
-    if (_normalizedPriceName(request.request.name) == estimateName) {
-      return request;
-    }
-  }
-
-  for (final request in requests) {
-    if (alreadyMatchedIds.contains(request.ingredient.id)) continue;
-    final requestName = _normalizedPriceName(request.request.name);
-    if (requestName.contains(estimateName) ||
-        estimateName.contains(requestName)) {
-      return request;
-    }
-  }
-
-  return _firstUnmatchedPriceRequest(requests, alreadyMatchedIds);
-}
-
-_ParsedRecipePriceRequest? _firstUnmatchedPriceRequest(
-  List<_ParsedRecipePriceRequest> requests,
-  Set<String> alreadyMatchedIds,
-) {
-  for (final request in requests) {
-    if (!alreadyMatchedIds.contains(request.ingredient.id)) return request;
-  }
-  return null;
-}
-
-GeneratedIngredientPriceEstimate _generatedEstimateFromParsedRecipePrice(
-  IngredientPriceEstimate estimate,
-  _ParsedRecipePriceRequest request,
-  String userId,
-  String region,
-  String currency,
-  String templateVersion,
-) {
-  final now = DateTime.now();
-  final requestedQuantity = request.request.quantity > 0
-      ? request.request.quantity
-      : 1.0;
-  final requestedUnit = request.request.unit.isNotEmpty
-      ? request.request.unit
-      : 'pcs';
-  final resolvedCurrency = estimate.currency.isNotEmpty
-      ? estimate.currency
-      : currency;
-  final id = GeneratedIngredientPriceCacheService.estimateId(
-    ingredientId: request.ingredientId,
-    ingredient: request.ingredient.name,
-    region: region,
-    currency: resolvedCurrency,
-    quantity: requestedQuantity,
-    unit: requestedUnit,
-  );
-  final price = estimate.price;
-
-  return GeneratedIngredientPriceEstimate(
-    id: id,
-    userId: userId,
-    ingredientId: request.ingredientId,
-    ingredient: request.ingredient.name,
-    region: region,
-    currency: resolvedCurrency,
-    quantity: requestedQuantity,
-    unit: requestedUnit,
-    estimatedPrice: price,
-    minPrice: estimate.minPrice ?? price,
-    maxPrice: estimate.maxPrice ?? price,
-    confidence: estimate.confidence,
-    source: 'generated_national',
-    generatedAt: now,
-    expiresAt: now.add(const Duration(days: 14)),
-    model: 'firebase_ai',
-    templateVersion: templateVersion,
-  );
-}
-
-Map<String, dynamic> _priceEstimateSummary(
-  List<GeneratedIngredientPriceEstimate> estimates,
-) {
-  final totalCost = estimates.fold<double>(
-    0,
-    (runningTotal, estimate) => runningTotal + estimate.estimatedPrice,
-  );
-  final totalMin = estimates.fold<double>(
-    0,
-    (runningTotal, estimate) => runningTotal + estimate.minPrice,
-  );
-  final totalMax = estimates.fold<double>(
-    0,
-    (runningTotal, estimate) => runningTotal + estimate.maxPrice,
-  );
-  final first = estimates.isEmpty ? null : estimates.first;
-  return {
-    'source': 'generated_national',
-    'priceCount': estimates.length,
-    'totalCost': totalCost,
-    'totalMin': totalMin,
-    'totalMax': totalMax,
-    'region': first?.region,
-    'currency': first?.currency,
-  };
-}
-
-String _normalizedPriceName(String value) {
-  return value
-      .trim()
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-      .trim();
-}
-
 AppLocalizations _localizationsFor(String? locale) {
   return locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
 }
@@ -1746,6 +1520,59 @@ AiCreditAction _creditActionForSourceUrl(String sourceUrl) {
 
 bool isVideoRecipeSourceUrl(String sourceUrl) =>
     _isVideoOnlyRecipeSource(sourceUrl);
+
+String? _normalizedYouTubeWatchUrl(String url) {
+  final match = RegExp(
+    r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+    caseSensitive: false,
+  ).firstMatch(url);
+  final videoId = match?.group(1);
+  if (videoId == null || videoId.isEmpty) return null;
+  return 'https://www.youtube.com/watch?v=$videoId';
+}
+
+/// Normalizes extracted step video clip bounds so each timestamped step has a
+/// valid `[videoTimestamp, videoEndTimestamp]` range when possible.
+List<Step> normalizeParsedStepClips(List<Step> steps) {
+  if (steps.isEmpty) return steps;
+
+  final updated = <Step>[
+    for (var i = 0; i < steps.length; i++) steps[i],
+  ];
+
+  for (var i = 0; i < updated.length; i++) {
+    final step = updated[i];
+    final start = step.videoTimestamp;
+    if (start == null || start < 0) continue;
+
+    var end = step.videoEndTimestamp;
+    if (end == null || end <= start) {
+      end = null;
+      for (var j = i + 1; j < updated.length; j++) {
+        final nextStart = updated[j].videoTimestamp;
+        if (nextStart != null && nextStart > start) {
+          end = nextStart;
+          break;
+        }
+      }
+    }
+
+    // Clear degenerate 0s start when neither an end bound nor another step's
+    // later timestamp establishes an actual timeline range.
+    final normalizedStart = (start == 0 && end == null) ? null : start;
+    updated[i] = Step(
+      index: step.index,
+      instruction: step.instruction,
+      timers: step.timers,
+      imageUrls: step.imageUrls,
+      videoUrls: step.videoUrls,
+      videoTimestamp: normalizedStart,
+      videoEndTimestamp: normalizedStart == null ? null : end,
+    );
+  }
+
+  return updated;
+}
 
 bool _isVideoOnlyRecipeSource(String sourceUrl) {
   final host =
@@ -1809,6 +1636,7 @@ List<Map<String, dynamic>> _extractSchemaOrgSteps(dynamic rawSteps) {
       'timers': _extractTimersFromText(instruction),
       'imageUrls': stepImages,
       'videoTimestamp': null,
+      'videoEndTimestamp': null,
     });
   }
 

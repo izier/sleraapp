@@ -7,7 +7,10 @@ const {
   parseSchemaOrgRecipe,
   isVideoSocialUrl,
   extractYouTubeVideoId,
+  extractYoutubeTranscriptPackageText,
+  normalizeStepClips,
 } = require("../src/video");
+const {cleanRecipeSteps} = require("../src/config");
 
 describe("Schema.org Recipe Parser Unit Tests", () => {
   it("findRecipeJsonLd detects root Recipe @type", () => {
@@ -140,5 +143,47 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(isVideoSocialUrl("https://www.facebook.com/share/r/12345/"), true);
     assert.equal(isVideoSocialUrl("https://x.com/chef/status/12345"), true);
     assert.equal(isVideoSocialUrl("https://cookpad.com/id/resep/123"), false);
+  });
+
+  it("extractYoutubeTranscriptPackageText preserves timestamps in ms and seconds", () => {
+    const msText = extractYoutubeTranscriptPackageText({
+      status: "fulfilled",
+      value: [
+        {text: "Heat the wok", offset: 12000, duration: 3200},
+        {text: "Add beaten eggs", offset: 25400, duration: 2800},
+      ],
+    });
+    assert.equal(msText, "[12s] Heat the wok\n[25s] Add beaten eggs");
+
+    const secText = extractYoutubeTranscriptPackageText({
+      status: "fulfilled",
+      value: [
+        {text: "Add garlic", offset: 8.4, duration: 2.5},
+        {text: "Stir fry rice", offset: 19.2, duration: 3.1},
+      ],
+    });
+    assert.equal(secText, "[8s] Add garlic\n[19s] Stir fry rice");
+  });
+
+  it("normalizeStepClips and cleanRecipeSteps preserve valid clip bounds", () => {
+    const normalized = normalizeStepClips([
+      {instruction: "Prep", videoTimestamp: 0},
+      {instruction: "Fry", videoTimestamp: 15},
+      {instruction: "Simmer", videoTimestamp: 40, videoEndTimestamp: 65},
+      {instruction: "Invalid end", videoTimestamp: 80, videoEndTimestamp: 70},
+    ]);
+    assert.equal(normalized[0].videoTimestamp, 0);
+    assert.equal(normalized[0].videoEndTimestamp, 15);
+    assert.equal(normalized[1].videoTimestamp, 15);
+    assert.equal(normalized[1].videoEndTimestamp, 40);
+    assert.equal(normalized[2].videoEndTimestamp, 65);
+    assert.equal(normalized[3].videoEndTimestamp, null);
+
+    const cleaned = cleanRecipeSteps(normalized);
+    assert.equal(cleaned[0].videoTimestamp, 0);
+    assert.equal(cleaned[0].videoEndTimestamp, 15);
+    assert.equal(cleaned[2].videoTimestamp, 40);
+    assert.equal(cleaned[2].videoEndTimestamp, 65);
+    assert.equal(cleaned[3].videoEndTimestamp, null);
   });
 });

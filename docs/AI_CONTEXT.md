@@ -83,10 +83,10 @@ Before building new UI elements, reference these canonical widgets:
 
 ## Current Development Priorities
 
-1. **AI Credit Metering Transparency**: Ensure pre-spend warning modals display credit costs before initiating AI actions.
-2. **Receipt OCR Put-Away Pipeline**: Complete receipt text parsing for auto-populating pantry inventory.
-3. **Offline Cooking Cache**: Persist active cooking session state via Hive local storage.
-4. **B2B / Commercial Features**: Deferred until consumer kitchen loop is fully validated.
+1. **Customer-First Phase 0/1 Focus**: Ship and validate the core B2C kitchen loop (**Guest Browse -> Capture -> Pantry/Receipt -> Shopping -> Cook Mode**).
+2. **AI Credit & Billing Hardening**: Maintain consistent client/backend AI credit costs (`recipe_translation: 0` across client and `functions/src/config.js`) and add Play RTDN / App Store Server Notifications V2 lifecycle webhooks to `functions/src/billing.js`.
+3. **Future-Goal Gating**: Keep Horizon 2/3 surfaces (`bitesVideoFeed`, `bitesUpload`, `liveVideoCalling`, `liveAudioCalling`, `marketRadarTrends`, `basketOptimization`, `storePriceComparison` in `remote_config.json`, plus `enableMessagingReceiptForwarder`, `enableChatCalls`, `enableB2BCatering`, `enableEphemeralChatMedia` in `lib/app/config/feature_flags.dart`) disabled by default until Phase 1 consumer retention is proven.
+4. **Offline Cooking Cache**: Persist active cooking session state cleanly via Hive local storage.
 
 ---
 **[ ⬆ Back to top ](#slera-ai-context--permanent-session-memory)**

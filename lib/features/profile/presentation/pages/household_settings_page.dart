@@ -524,13 +524,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       }
     } on DioException catch (e) {
       if (!mounted) return;
-      final err = e.response?.data is Map
-          ? (e.response?.data as Map)['error']?.toString()
-          : null;
+      final data = e.response?.data;
+      final err = data is Map ? data['error']?.toString() : null;
+      final rawMax = data is Map ? data['maxAccounts'] : null;
+      final serverMax = rawMax is num
+          ? rawMax.toInt()
+          : AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts;
       final message = switch (err) {
-        'member-limit' => t.householdMemberLimitReached(
-          AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts,
-        ),
+        'member-limit' => t.householdMemberLimitReached(serverMax),
         'household-not-found' => t.householdNoHousehold,
         _ => t.errorSomethingWentWrong,
       };

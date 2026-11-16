@@ -15,7 +15,6 @@
   },
   "main": "index.js",
   "dependencies": {
-    "@distube/ytdl-core": "^4.16.12",
     "@google/generative-ai": "^0.21.0",
     "axios": "^1.16.1",
     "cheerio": "^1.2.0",

@@ -6,6 +6,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -49,7 +50,12 @@ class ProfilePage extends ConsumerWidget {
                     : AppEmptyState(
                         isFullPage: true,
                         iconPair: AppIcons.profile,
-                        title: t.notAuthenticated,
+                        title: t.browseAsGuest,
+                        message: t.guestProfileDescription,
+                        action: SleraButton.filled(
+                          label: t.guestSignInAction,
+                          onPressed: () => context.push(RouteNames.auth),
+                        ),
                       ),
               ),
             ),

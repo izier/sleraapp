@@ -22,19 +22,26 @@ class CreatorClaimService {
   bool canUserClaimRecipe(Recipe recipe, AppUser? user) {
     if (user == null) return false;
     if (recipe.isVerifiedCreator == true) return false;
+    if (recipe.authorId != 'external_source') return false;
     if (recipe.sourceType != 'imported' && recipe.sourceUrl == null) return false;
 
-    final userHandle = (user.username.isNotEmpty ? user.username : user.displayName)
-        .replaceAll('@', '')
-        .trim()
-        .toLowerCase();
+    final userHandles = <String>{
+      if (user.username.trim().isNotEmpty)
+        user.username.replaceAll('@', '').trim().toLowerCase(),
+      if (user.displayName.trim().isNotEmpty)
+        user.displayName.replaceAll('@', '').trim().toLowerCase(),
+    }..removeWhere((h) => h.isEmpty);
 
-    if (userHandle.isEmpty) return false;
+    if (userHandles.isEmpty) return false;
 
-    final authorName = (recipe.authorName ?? '').replaceAll('@', '').trim().toLowerCase();
-    final sourceAuthor = (recipe.sourceAuthor ?? '').replaceAll('@', '').trim().toLowerCase();
+    final sourceAuthor =
+        (recipe.sourceAuthor ?? '').replaceAll('@', '').trim().toLowerCase();
+    final authorName =
+        (recipe.authorName ?? '').replaceAll('@', '').trim().toLowerCase();
+    final targetAttribution = sourceAuthor.isNotEmpty ? sourceAuthor : authorName;
 
-    return userHandle == authorName || userHandle == sourceAuthor || authorName.contains(userHandle);
+    if (targetAttribution.isEmpty) return false;
+    return userHandles.contains(targetAttribution);
   }
 
   Future<bool> claimRecipe({

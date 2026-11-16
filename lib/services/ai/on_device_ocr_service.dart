@@ -210,7 +210,7 @@ class OnDeviceOcrService {
   }
 
   bool _isNoiseOrMetadata(String lower) {
-    const noiseTokens = [
+    const prefixTokens = [
       'selamat datang',
       'terima kasih',
       'layanan konsumen',
@@ -228,6 +228,8 @@ class OnDeviceOcrService {
       'jam',
       'wib',
       'tunai',
+      'bayar',
+      'pembayaran',
       'cash',
       'kembali',
       'kembalian',
@@ -239,6 +241,7 @@ class OnDeviceOcrService {
       'bri',
       'card',
       'kartu',
+      'voucher',
       'potongan promo',
       'diskon',
       'disc',
@@ -252,11 +255,27 @@ class OnDeviceOcrService {
       'jalan',
       'kota',
       'telp',
+      'pt ',
+      'subtotal',
+      'sub total',
     ];
 
-    for (final token in noiseTokens) {
+    for (final token in prefixTokens) {
       if (lower.startsWith(token) || lower == token) return true;
     }
+
+    if (lower.contains('kasir:') ||
+        lower.contains('kasir ') ||
+        lower.endsWith(' tbk')) {
+      return true;
+    }
+
+    // Reject standalone date or date-time metadata lines (e.g. "2026-08-15", "2026-09-26 10:15")
+    if (RegExp(r'^\s*\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}\b').hasMatch(lower) ||
+        RegExp(r'^\s*\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b').hasMatch(lower)) {
+      return true;
+    }
+
     return false;
   }
 
@@ -289,9 +308,19 @@ class OnDeviceOcrService {
     final cleanName = _cleanItemName(nameLine);
     if (cleanName.length < 3 || !_containsAlphabet(cleanName)) return null;
 
+    final lowerData = dataLine.trim().toLowerCase();
+    if (_isNoiseOrMetadata(lowerData) || _isTotalLine(lowerData)) return null;
+
+    // Reject date/time strings so header lines before a receipt date never pair as items.
+    if (RegExp(r'\b\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}\b').hasMatch(lowerData) ||
+        RegExp(r'\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b').hasMatch(lowerData) ||
+        RegExp(r'\b\d{1,2}:\d{2}\b').hasMatch(lowerData)) {
+      return null;
+    }
+
     // DataLine typically contains: [Qty] [Unit] [UnitPrice] [TotalPrice]
     // e.g. "1 38.500 38.500" or "2 PCS 3.100 6.200" or "1 x 38.500"
-    final prices = RegExp(r'([\d\.,]{3,10})')
+    final prices = RegExp(r'(?:^|\s)([\d\.,]{3,10})(?=\s|$)')
         .allMatches(dataLine)
         .map((m) => _parsePrice(m.group(1)!))
         .where((p) => p > 0)

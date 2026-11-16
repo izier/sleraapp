@@ -3541,5 +3541,19 @@
   "pantryChefSavedPersonalHint": "Disimpan pribadi di resep Anda. Bisa diedit kapan saja atau langsung dimasak.",
   "pantryChefReplyToTweakHint": "Balas untuk ubah resep (mis. ganti bahan, atur porsi)...",
   "pantryChefEmptyPantryStrictHint": "Stok dapur kosong. Tambah bahan atau pindah ke mode Fleksibel.",
-  "pantryChefExpiringTag": "Segera Habis"
+  "pantryChefExpiringTag": "Segera Habis",
+  "recipeImportCreditHint": "Memakai {cost} kredit AI untuk menyusun bahan dan langkah",
+  "@recipeImportCreditHint": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "billingUnavailableError": "Pembayaran toko tidak tersedia di perangkat ini.",
+  "subscriptionVerifyFailed": "Gagal memverifikasi pembelian Anda. Silakan coba lagi.",
+  "browseAsGuest": "Jelajahi sebagai Tamu",
+  "guestSignInAction": "Masuk / Buat Akun",
+  "guestProfileDescription": "Masuk gratis untuk menyimpan resep, menyinkronkan dapur & daftar belanja, serta mendapatkan kredit AI bulanan.",
+  "guestActionRequiresSignIn": "Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI."
 }

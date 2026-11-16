@@ -3,10 +3,14 @@ const {
   onDocumentDeleted,
   onDocumentWritten,
 } = require("firebase-functions/v2/firestore");
+const axios = require("axios");
+const {GoogleGenerativeAI} = require("@google/generative-ai");
 const {
   db,
   FieldValue,
   NOTIFICATION_TYPE,
+  geminiApiKey,
+  logger,
   safeString,
   createNotification,
 } = require("./config");
@@ -286,8 +290,280 @@ const BLOCKED_BITE_TERMS = [
   "phishing",
 ];
 
+const DEFAULT_TRUSTED_BITE_HOSTS = [
+  "firebasestorage.googleapis.com",
+  "storage.googleapis.com",
+  "sleraapp.appspot.com",
+  "sleraapp.firebasestorage.app",
+];
+
+/**
+ * Checks whether a parsed hostname matches Slera's trusted media storage hosts.
+ * @param {string} hostname Lowercase URL hostname.
+ * @param {string[]} [extraHosts] Optional comma-split override list.
+ * @return {boolean} True if first-party / trusted CDN host.
+ */
+function isTrustedBiteMediaHost(hostname, extraHosts) {
+  const host = String(hostname || "").trim().toLowerCase();
+  if (!host) return false;
+  const configured = Array.isArray(extraHosts) ?
+    extraHosts :
+    String(process.env.TRUSTED_BITE_MEDIA_HOSTS || "")
+        .split(",")
+        .map((value) => value.trim().toLowerCase())
+        .filter(Boolean);
+  const allowedHosts = DEFAULT_TRUSTED_BITE_HOSTS.concat(configured);
+  return allowedHosts.some(
+      (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
+
+/**
+ * Evaluates a newly created Bite post before transitioning status out of
+ * pending_review. Unverified external URLs remain in pending_review instead of
+ * being auto-approved solely on keyword checks.
+ * @param {Object} data Raw Firestore video_posts document data.
+ * @return {Object} Moderation decision with status, auditAction, and optional flags.
+ */
+function evaluateBiteModeration(data) {
+  const payload = data || {};
+  const creatorId = safeString(payload.creatorId || payload.userId, 128);
+  const videoUrl = safeString(payload.videoUrl, 2000);
+  const recipeId = safeString(payload.recipeId, 180);
+  const combinedText = `${payload.title || ""} ${payload.caption || ""}`
+      .toLowerCase();
+
+  let parsedUrl = null;
+  try {
+    if (videoUrl) {
+      parsedUrl = new URL(videoUrl);
+    }
+  } catch (_err) {
+    parsedUrl = null;
+  }
+
+  const isValidHttpsUrl = Boolean(parsedUrl && parsedUrl.protocol === "https:");
+  // Word-boundary match prevents false positives like "nasi goreng" matching "gore".
+  const hasProhibitedTerm = BLOCKED_BITE_TERMS.some((term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(combinedText);
+  });
+
+  if (!creatorId || !recipeId || !isValidHttpsUrl || hasProhibitedTerm) {
+    return {
+      creatorId: creatorId || "unknown",
+      status: "flagged_moderation",
+      auditAction: "video_post_auto_flagged",
+      flagReason: hasProhibitedTerm ?
+        "automated_text_policy_violation" :
+        "invalid_video_post_metadata",
+      moderationReason: null,
+    };
+  }
+
+  if (!isTrustedBiteMediaHost(parsedUrl.hostname)) {
+    return {
+      creatorId,
+      status: "pending_review",
+      auditAction: "video_post_queued_manual_review",
+      flagReason: null,
+      moderationReason: "unverified_external_media_host",
+    };
+  }
+
+  return {
+    creatorId,
+    status: "approved",
+    auditAction: "video_post_auto_approved",
+    flagReason: null,
+    moderationReason: null,
+  };
+}
+
+/**
+ * Reads configured Gemini API key without throwing outside secret bindings.
+ * @return {string}
+ */
+function readGeminiApiKeySafely() {
+  try {
+    const secretVal = safeString(geminiApiKey.value(), 500);
+    if (secretVal) return secretVal;
+  } catch (_err) {
+    // Fallback to process.env below when running in tests/emulators.
+  }
+  return safeString(process.env.GEMINI_API_KEY, 500);
+}
+
+/**
+ * Parses Gemini JSON moderation output into a structured safety verdict.
+ * @param {string} rawText Raw response text from Gemini.
+ * @return {Object} Parsed verdict or {valid: false}.
+ */
+function parseGeminiModerationVerdict(rawText) {
+  const cleaned = String(rawText || "")
+      .replace(/```json\s*/gi, "")
+      .replace(/```/g, "")
+      .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end < start) {
+    return {valid: false};
+  }
+
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    if (!parsed || typeof parsed.safe !== "boolean") {
+      return {valid: false};
+    }
+    return {
+      valid: true,
+      safe: parsed.safe,
+      category: safeString(parsed.category, 60) || "none",
+      reason: safeString(parsed.reason, 200) || "",
+    };
+  } catch (_err) {
+    return {valid: false};
+  }
+}
+
+/**
+ * Inspects Bite metadata (and trusted-host thumbnail image when available)
+ * using Gemini before approving a post.
+ * @param {Object} params Moderation inputs and optional dependencies.
+ * @return {Promise<Object>} Availability and safety classification result.
+ */
+async function moderateBiteWithGemini({
+  data,
+  apiKey = "",
+  genAI = null,
+  httpClient = axios,
+}) {
+  const key = safeString(apiKey, 500);
+  if (!key && !genAI) {
+    return {available: false, reason: "ai_moderation_unavailable"};
+  }
+
+  const payload = data || {};
+  const prompt = [
+    "You are moderating a culinary short-video post (Bite) for Slera.",
+    "Evaluate whether the title, caption, and thumbnail image (if attached)",
+    "contain adult/NSFW content, graphic violence, hate speech, spam/scam,",
+    "or non-food abusive material.",
+    "Respond ONLY with valid JSON:",
+    "{\"safe\": true|false, \"category\": \"none|adult|violence|hate|scam|other\",",
+    "\"reason\": \"short summary\"}",
+    `Title: ${safeString(payload.title, 200)}`,
+    `Caption: ${safeString(payload.caption, 600)}`,
+    `RecipeId: ${safeString(payload.recipeId, 180)}`,
+  ].join("\n");
+
+  const parts = [{text: prompt}];
+  const thumbUrlRaw = safeString(payload.thumbnailUrl, 2000);
+  if (thumbUrlRaw && httpClient && typeof httpClient.get === "function") {
+    try {
+      const parsedThumb = new URL(thumbUrlRaw);
+      if (
+        parsedThumb.protocol === "https:" &&
+        isTrustedBiteMediaHost(parsedThumb.hostname)
+      ) {
+        const resp = await httpClient.get(thumbUrlRaw, {
+          responseType: "arraybuffer",
+          timeout: 4000,
+          maxContentLength: 5 * 1024 * 1024,
+        });
+        const headers = (resp && resp.headers) || {};
+        const contentType = safeString(headers["content-type"], 80) || "image/jpeg";
+        if (resp && resp.data && contentType.startsWith("image/")) {
+          parts.push({
+            inlineData: {
+              mimeType: contentType.split(";")[0],
+              data: Buffer.from(resp.data).toString("base64"),
+            },
+          });
+        }
+      }
+    } catch (_err) {
+      // Proceed with text/metadata moderation if thumbnail fetch fails.
+    }
+  }
+
+  try {
+    const client = genAI || new GoogleGenerativeAI(key);
+    const modelName = safeString(process.env.GEMINI_MODERATION_MODEL, 80) || "gemini-2.0-flash";
+    const model = client.getGenerativeModel({
+      model: modelName,
+      generationConfig: {responseMimeType: "application/json"},
+    });
+    const result = await model.generateContent(parts);
+    const rawText = result && result.response && typeof result.response.text === "function" ?
+      result.response.text() :
+      "";
+    const parsed = parseGeminiModerationVerdict(rawText);
+    if (!parsed.valid) {
+      return {available: false, reason: "ai_moderation_unavailable"};
+    }
+    return {
+      available: true,
+      safe: parsed.safe,
+      category: parsed.category,
+      reason: parsed.reason,
+    };
+  } catch (err) {
+    logger.warn("Bite Gemini moderation failed", {
+      error: safeString(err && err.message, 200),
+    });
+    return {available: false, reason: "ai_moderation_unavailable"};
+  }
+}
+
+/**
+ * Runs deterministic checks first, then Gemini safety screening before
+ * approving a Bite uploaded to a trusted media host.
+ * @param {Object} params Pipeline inputs and injectable AI checker.
+ * @return {Promise<Object>} Final moderation decision.
+ */
+async function runBiteModerationPipeline({
+  data,
+  apiKey = "",
+  moderateWithGemini = null,
+}) {
+  const baseDecision = evaluateBiteModeration(data);
+  if (baseDecision.status !== "approved") {
+    return baseDecision;
+  }
+
+  const checker = moderateWithGemini ||
+    ((biteData) => moderateBiteWithGemini({data: biteData, apiKey}));
+  const verdict = await checker(data);
+
+  if (!verdict || !verdict.available) {
+    return {
+      creatorId: baseDecision.creatorId,
+      status: "pending_review",
+      auditAction: "video_post_queued_ai_unavailable",
+      flagReason: null,
+      moderationReason: "ai_moderation_unavailable",
+    };
+  }
+
+  if (!verdict.safe) {
+    return {
+      creatorId: baseDecision.creatorId,
+      status: "flagged_moderation",
+      auditAction: "video_post_ai_flagged",
+      flagReason: "automated_ai_safety_violation",
+      moderationReason: safeString(verdict.reason || verdict.category, 200) || null,
+    };
+  }
+
+  return baseDecision;
+}
+
 const onVideoPostCreated = onDocumentCreated(
-    "video_posts/{postId}",
+    {
+      document: "video_posts/{postId}",
+      secrets: [geminiApiKey],
+    },
     async (event) => {
       if (!event.data) return;
       const {postId} = event.params;
@@ -295,37 +571,26 @@ const onVideoPostCreated = onDocumentCreated(
       const currentStatus = safeString(data.status, 60) || "pending_review";
       if (currentStatus !== "pending_review") return;
 
-      const creatorId = safeString(data.creatorId || data.userId, 128);
-      const videoUrl = safeString(data.videoUrl, 2000);
-      const recipeId = safeString(data.recipeId, 180);
-      const combinedText = `${data.title || ""} ${data.caption || ""}`
-          .toLowerCase();
-
-      const hasValidVideo = videoUrl.startsWith("https://");
-      const hasProhibitedTerm = BLOCKED_BITE_TERMS.some(
-          (term) => combinedText.includes(term),
-      );
-      const isValid = Boolean(creatorId) &&
-        Boolean(recipeId) &&
-        hasValidVideo &&
-        !hasProhibitedTerm;
-
-      const nextStatus = isValid ? "approved" : "flagged_moderation";
+      const decision = await runBiteModerationPipeline({
+        data,
+        apiKey: readGeminiApiKeySafely(),
+      });
       const updatePayload = {
-        status: nextStatus,
+        status: decision.status,
         moderatedAt: FieldValue.serverTimestamp(),
       };
-      if (!isValid) {
-        updatePayload.flagReason = hasProhibitedTerm ?
-          "automated_text_policy_violation" :
-          "invalid_video_post_metadata";
+      if (decision.flagReason) {
+        updatePayload.flagReason = decision.flagReason;
+      }
+      if (decision.moderationReason) {
+        updatePayload.moderationReason = decision.moderationReason;
       }
 
       await event.data.ref.update(updatePayload);
       await db.collection("audit_logs").add({
-        action: isValid ? "video_post_auto_approved" : "video_post_auto_flagged",
+        action: decision.auditAction,
         postId,
-        creatorId: creatorId || "unknown",
+        creatorId: decision.creatorId,
         timestamp: FieldValue.serverTimestamp(),
       });
     },
@@ -442,6 +707,11 @@ const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async
 });
 
 module.exports = {
+  isTrustedBiteMediaHost,
+  evaluateBiteModeration,
+  parseGeminiModerationVerdict,
+  moderateBiteWithGemini,
+  runBiteModerationPipeline,
   onRecipeRatingWritten,
   onRecipeLikeCreated,
   onRecipeLikeDeleted,

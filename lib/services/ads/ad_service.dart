@@ -122,7 +122,7 @@ class AdService {
         : _testIosInterstitialId;
   }
 
-  /// Shows Rewarded Ad or falls back to granting reward if unavailable/non-mobile
+  /// Shows Rewarded Ad or invokes [onAdDismissedOrFailed] when unavailable.
   void showRewardedAd({
     required void Function(int amount) onUserRewarded,
     required VoidCallback onAdDismissedOrFailed,
@@ -130,7 +130,6 @@ class AdService {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.iOS)) {
-      onUserRewarded(5);
       onAdDismissedOrFailed();
       return;
     }
@@ -155,7 +154,6 @@ class AdService {
               },
               onAdFailedToShowFullScreenContent: (ad, err) {
                 ad.dispose();
-                onUserRewarded(5);
                 onAdDismissedOrFailed();
               },
             );
@@ -168,13 +166,11 @@ class AdService {
             );
           },
           onAdFailedToLoad: (err) {
-            onUserRewarded(5);
             onAdDismissedOrFailed();
           },
         ),
       );
     } catch (_) {
-      onUserRewarded(5);
       onAdDismissedOrFailed();
     }
   }

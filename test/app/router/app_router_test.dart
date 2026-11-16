@@ -195,6 +195,73 @@ void main() {
       );
     });
 
+    test('allows browse routes and redirects landing to home in guest mode', () {
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: false,
+          emailVerified: false,
+          hasUsername: false,
+          location: RouteNames.landing,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+          isGuestMode: true,
+        ),
+        RouteNames.home,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: false,
+          emailVerified: false,
+          hasUsername: false,
+          location: RouteNames.home,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+          isGuestMode: true,
+        ),
+        isNull,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: false,
+          emailVerified: false,
+          hasUsername: false,
+          location: RouteNames.recipeDetailPath('recipe-1'),
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+          isGuestMode: true,
+        ),
+        isNull,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: false,
+          emailVerified: false,
+          hasUsername: false,
+          location: RouteNames.profileMenu,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+          isGuestMode: true,
+        ),
+        RouteNames.auth,
+      );
+    });
+
     test(
       'routes signed-in users without usernames to username setup first',
       () {

@@ -7,6 +7,7 @@ import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
@@ -776,14 +777,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                             SleraToast.info(context, t.pantryScanComingSoon);
                           },
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    SleraIconButton.tonal(
-                      size: SleraIconButtonSize.small,
-                      appIcon: AppIcons.chat,
-                      tooltip: t.receiptForwarderTitle,
-                      onPressed: () =>
-                          ReceiptForwarderPairingSheet.show(context),
-                    ),
+                    if (FeatureFlags.enableMessagingReceiptForwarder) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraIconButton.tonal(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.chat,
+                        tooltip: t.receiptForwarderTitle,
+                        onPressed: () =>
+                            ReceiptForwarderPairingSheet.show(context),
+                      ),
+                    ],
                     const SizedBox(width: AppSpacing.xs),
                     SleraIconButton.tonal(
                       size: SleraIconButtonSize.small,

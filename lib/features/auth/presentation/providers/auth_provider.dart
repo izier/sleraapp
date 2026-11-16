@@ -296,20 +296,6 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
-  Future<void> updateSubscriptionTier(SubscriptionTier tier) async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-
-    final userRef = _firestore.collection('users').doc(user.uid);
-    try {
-      await userRef.update({'subscriptionTier': tier.id});
-      await refreshProfile();
-    } catch (e, st) {
-      Logger.error('Failed to update subscription tier', e, st);
-      rethrow;
-    }
-  }
-
   Future<void> logout() async {
     state = const AsyncData(null);
     _ref.invalidate(signInStateProvider);

@@ -37,7 +37,7 @@ The current backend pipeline relies on metadata extraction and HTML parsing (`vi
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  TIER 1: OFFICIAL CREATOR PUBLISHING & DIRECT OEMBED   │ [Status: Planned]
+│  TIER 1: OFFICIAL CREATOR PUBLISHING & DIRECT OEMBED   │ [Status: Planned — Gated Off in Phase 1]
 │  Native Creator Bites & official platform oEmbed APIs  │
 └───────────────────────────▲────────────────────────────┘
                             │
@@ -52,7 +52,7 @@ The current backend pipeline relies on metadata extraction and HTML parsing (`vi
 └────────────────────────────────────────────────────────┘
 ```
 
-1. **Tier 1 (Target)**: Direct creator publishing and official platform oEmbed integration.
+1. **Tier 1 (Future Goal — Gated Off in Phase 1)**: Direct creator publishing (`feature_bites_video_feed = false`, `feature_bites_upload = false`) and official platform oEmbed integration.
 2. **Tier 2 (Current Baseline)**: Public metadata, OpenGraph tags, YouTube transcript APIs, and Gemini multi-modal text/image parsing.
 3. **Tier 3 (Deprecated)**: Direct scraping, proxy bypasses, and unauthorized video downloading are strictly deprecated due to legal and operational fragility.
 
@@ -60,7 +60,7 @@ The current backend pipeline relies on metadata extraction and HTML parsing (`vi
 
 ## 4. DMCA & Takedown Operations
 
-[Status: Planned — no `video_reports`, takedown trigger, or audit-log implementation exists yet]
+[Status: Planned — automated `/video_reports` flag trigger (`> 3` flags) & `/audit_logs` exist in `functions/src/social_triggers.js`, but staffed DMCA intake & counter-notice workflows are not yet operational]
 
 This is the target operational policy. It must not be presented as an active service commitment until reporting, moderation access, and audit logging are implemented and staffed.
 

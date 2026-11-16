@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const {describe, it} = require("node:test");
 const {
   verifyWhatsAppChallenge,
+  verifyWhatsAppSignature,
+  verifyTelegramSecret,
   extractWhatsAppMessage,
   extractTelegramMessage,
   parsePairingCommand,
@@ -31,9 +34,35 @@ describe("Receipt Ingestion Webhook Pipeline Tests", () => {
       assert.equal(result, null);
     });
 
-    it("returns null for non-subscribe mode or empty query", () => {
-      assert.equal(verifyWhatsAppChallenge(null), null);
-      assert.equal(verifyWhatsAppChallenge({"hub.mode": "other"}), null);
+    it("returns null for non-subscribe mode, empty query, or missing token", () => {
+      assert.equal(verifyWhatsAppChallenge(null, "secret"), null);
+      assert.equal(verifyWhatsAppChallenge({"hub.mode": "other"}, "secret"), null);
+      assert.equal(
+          verifyWhatsAppChallenge({
+            "hub.mode": "subscribe",
+            "hub.verify_token": "slera_receipt_webhook_token",
+            "hub.challenge": "1158201292",
+          }, ""),
+          null,
+      );
+    });
+  });
+
+  describe("webhook authentication helpers", () => {
+    it("verifies valid WhatsApp X-Hub-Signature-256 and rejects tampered payloads", () => {
+      const payload = JSON.stringify({entry: []});
+      const secret = "wa_app_secret_123";
+      const sig = `sha256=${crypto.createHmac("sha256", secret).update(payload).digest("hex")}`;
+
+      assert.equal(verifyWhatsAppSignature(payload, sig, secret), true);
+      assert.equal(verifyWhatsAppSignature(payload, "sha256=deadbeef", secret), false);
+      assert.equal(verifyWhatsAppSignature(payload, sig, ""), false);
+    });
+
+    it("verifies Telegram secret token fail-closed", () => {
+      assert.equal(verifyTelegramSecret("tg_secret_1", "tg_secret_1"), true);
+      assert.equal(verifyTelegramSecret("wrong", "tg_secret_1"), false);
+      assert.equal(verifyTelegramSecret("tg_secret_1", ""), false);
     });
   });
 

@@ -194,6 +194,69 @@ void main() {
     expect(restored.handsFreeMode, isTrue);
     expect(restored.largeTypeMode, isTrue);
   });
+
+  test(
+    'recipeFromSessionSnapshot and cookingSessionFromCacheMap normalize dynamic nested maps safely',
+    () {
+      final rawNestedIngredients = <dynamic>[
+        <dynamic, dynamic>{
+          'id': 'ing-1',
+          'name': 'egg',
+          'displayName': 'Egg',
+          'quantity': 2,
+          'unit': 'pcs',
+        },
+        null,
+      ];
+      final rawNestedSteps = <dynamic>[
+        <dynamic, dynamic>{
+          'index': 0,
+          'instruction': 'Scramble eggs',
+          'timers': <dynamic>[30],
+        },
+      ];
+
+      final snapshot = recipeFromSessionSnapshot('recipe-dyn', {
+        'recipeSnapshot': <dynamic, dynamic>{
+          'title': 'Egg Fried Rice',
+          'description': 'Classic fried rice',
+          'sourceType': 'manual',
+          'ingredients': rawNestedIngredients,
+          'steps': rawNestedSteps,
+          'translations': <dynamic, dynamic>{
+            'id': <dynamic, dynamic>{'title': 'Nasi Goreng Telur'},
+          },
+          'nutrition': <dynamic, dynamic>{'calories': 450},
+        },
+      });
+
+      expect(snapshot, isNotNull);
+      expect(snapshot!.title, 'Egg Fried Rice');
+      expect(snapshot.ingredients, hasLength(1));
+      expect(snapshot.ingredients.single.name, 'egg');
+      expect(snapshot.steps, hasLength(1));
+      expect(snapshot.steps.single.instruction, 'Scramble eggs');
+      expect(snapshot.nutrition?.calories, 450);
+
+      final restored = cookingSessionFromCacheMap('recipe-dyn', {
+        'recipeSnapshot': <dynamic, dynamic>{
+          'title': 'Egg Fried Rice',
+          'sourceType': 'manual',
+          'ingredients': rawNestedIngredients,
+          'steps': rawNestedSteps,
+        },
+        'timers': <dynamic>[
+          <dynamic, dynamic>{'id': 42, 'duration': 60, 'remaining': 30},
+          'malformed-timer',
+        ],
+      });
+
+      expect(restored, isNotNull);
+      expect(restored!.timers, hasLength(1));
+      expect(restored.timers.single.id, '42');
+      expect(restored.timers.single.remaining, 30);
+    },
+  );
 }
 
 Recipe _recipe({String id = 'recipe-1'}) {

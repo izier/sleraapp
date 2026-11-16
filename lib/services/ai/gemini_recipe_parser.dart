@@ -35,7 +35,7 @@ RULES:
 3. Never invent ingredients, steps, titles, or authors.
 4. If the input lacks clear ingredients AND steps, return: {"needsMoreContent":true,"reason":"SLERA could not read the recipe from this link yet. Please paste the ingredients and steps from the description or caption."}
 5. PRESERVE SOURCE UNITS: Keep author's exact units verbatim (e.g., ikat, siung, lembar, sdm, sdt, bks, btg, ruas, sm, st, butir, ekor, cup, tbsp). Do not convert or normalize units.
-6. CANONICAL INGREDIENT ID: Map each ingredient to an "ingredientId" in snake_case and singular form (e.g. 'bawang_putih', 'daun_salam', 'ayam', 'telur').
+6. CANONICAL INGREDIENT ID: Map each ingredient to an English canonical "ingredientId" in snake_case singular form matching food database keys (e.g. 'garlic', 'shallot', 'bay_leaf', 'chicken', 'chicken_egg', 'cooking_oil').
 7. Missing quantity or to taste (e.g. 'Secukupnya', 'as needed', 'to taste') -> quantity: 0.0, unit: "secukupnya" (or "as needed"). Never default to 1.0 if not specified.
 8. servings: integer, default 1.
 9. portionSize: optional string describing size per serving (e.g. "250g", "1 bowl", "approx 500 kcal").
@@ -56,9 +56,10 @@ RULES:
 17. STEP IMAGES: Identify ALL step-specific images and put them in the "imageUrls" array for that step.
 18. INGREDIENT NOTES: Each ingredient has an optional "note" field for specific details like "chilled", "finely chopped", "room temperature".
 19. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as authoritative complete evidence. Never set needsMoreContent to true if ingredients and steps are present in the evidence.
+20. VIDEO STEP CLIPS & TIMESTAMPS: For video sources or timestamped transcripts (e.g. [42s]), populate each step's "videoTimestamp" (clip start in integer seconds) and "videoEndTimestamp" (clip end in integer seconds) when clearly supported by the video or transcript timeline. Ensure videoEndTimestamp > videoTimestamp. For plain text recipes without video timeline evidence, leave both null.
 
 JSON SCHEMA (output must match exactly):
-{"needsMoreContent":false,"reason":null,"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null,"ingredientId":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoTimestamp":null}]}
+{"needsMoreContent":false,"reason":null,"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"videoUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null,"ingredientId":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoUrls":[],"videoTimestamp":null,"videoEndTimestamp":null}]}
 ''';
 
   @override

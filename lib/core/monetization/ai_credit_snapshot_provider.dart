@@ -18,13 +18,12 @@ final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
   final fallback = AiCreditSnapshot.fromLocalUser(user, DateTime.now());
   yield fallback;
 
-  final periodRef = FirebaseFirestore.instance
-      .collection('ai_credit_accounts')
-      .doc(fallback.accountId)
-      .collection('periods')
-      .doc(fallback.periodId);
-
   try {
+    final periodRef = FirebaseFirestore.instance
+        .collection('ai_credit_accounts')
+        .doc(fallback.accountId)
+        .collection('periods')
+        .doc(fallback.periodId);
     final stream = periodRef.snapshots().handleError((error, stackTrace) {
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'ai_credits',

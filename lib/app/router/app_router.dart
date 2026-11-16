@@ -52,6 +52,21 @@ import 'package:slera/app/router/route_names.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+class GuestModeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void enterGuestMode() => state = true;
+
+  void exitGuestMode() => state = false;
+}
+
+/// Session flag allowing unauthenticated visitors to explore Phase 1 discovery
+/// and cook-mode surfaces before signing up.
+final guestModeProvider = NotifierProvider<GuestModeNotifier, bool>(
+  GuestModeNotifier.new,
+);
+
 Recipe? recipeRouteExtra(Object? extra) => extra is Recipe ? extra : null;
 
 enum PersonalizationGateState { unknown, needsOnboarding, completed }
@@ -85,6 +100,25 @@ PersonalizationGateState personalizationGateState({
       : PersonalizationGateState.needsOnboarding;
 }
 
+bool isGuestAllowedRoute(String location) {
+  if (location == RouteNames.home ||
+      location == RouteNames.kitchen ||
+      location == RouteNames.pantry ||
+      location == RouteNames.shopping ||
+      location == RouteNames.activity ||
+      location == RouteNames.chat ||
+      location == RouteNames.profile ||
+      location == RouteNames.search ||
+      location == RouteNames.cooking ||
+      location == RouteNames.privacyPolicy) {
+    return true;
+  }
+  return location.startsWith('${RouteNames.recipeDetail}/') ||
+      location == RouteNames.recipeDetail ||
+      location.startsWith('${RouteNames.listDetail}/') ||
+      location == RouteNames.listDetail;
+}
+
 String? appRedirectLocation({
   required bool authIsLoading,
   required bool isLoggedIn,
@@ -97,6 +131,7 @@ String? appRedirectLocation({
   required bool personalizationSeen,
   required bool personalizationDismissedForUser,
   bool isFromSettings = false,
+  bool isGuestMode = false,
 }) {
   if (authIsLoading) return null;
 
@@ -112,7 +147,13 @@ String? appRedirectLocation({
       location == RouteNames.personalization;
 
   if (!isLoggedIn) {
-    if (isLanding || isGuestAuth) return null;
+    if (isGuestAuth) return null;
+    if (isGuestMode) {
+      if (isSplash || isLanding) return RouteNames.home;
+      if (isGuestAllowedRoute(location)) return null;
+      return RouteNames.auth;
+    }
+    if (isLanding) return null;
     return RouteNames.landing;
   }
 
@@ -206,6 +247,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isLocallyComplete ||
             (user != null && personalizationAsync.hasError),
         isFromSettings: isFromSettings,
+        isGuestMode: ref.read(guestModeProvider),
       );
     },
     errorBuilder: (context, state) => const _RouteFallbackPage(),
@@ -569,7 +611,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(Ref ref) {
-    ref.listen(authStateProvider, (_, _) => notifyListeners());
+    ref.listen(authStateProvider, (_, next) {
+      if (next.value != null && ref.read(guestModeProvider)) {
+        ref.read(guestModeProvider.notifier).exitGuestMode();
+      }
+      notifyListeners();
+    });
+    ref.listen(guestModeProvider, (_, _) => notifyListeners());
     ref.listen(personalizationProvider, (_, _) => notifyListeners());
     ref.listen(
       personalizationDismissedUserProvider,
@@ -584,8 +632,9 @@ class _RouteFallbackPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
+    final isGuestMode = ref.watch(guestModeProvider);
     final target = user == null
-        ? RouteNames.landing
+        ? (isGuestMode ? RouteNames.home : RouteNames.landing)
         : (user.emailVerified ? RouteNames.home : RouteNames.verifyEmail);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -40,6 +40,7 @@ class RecipeTranslationService {
               'imageUrls': s.imageUrls,
               'videoUrls': s.videoUrls,
               'videoTimestamp': s.videoTimestamp,
+              'videoEndTimestamp': s.videoEndTimestamp,
             },
           )
           .toList(),
@@ -176,6 +177,7 @@ class RecipeTranslationService {
       imageUrls: fallback?.imageUrls ?? [],
       videoUrls: fallback?.videoUrls ?? const [],
       videoTimestamp: fallback?.videoTimestamp,
+      videoEndTimestamp: fallback?.videoEndTimestamp,
     );
   }
 

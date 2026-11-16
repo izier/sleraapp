@@ -52,12 +52,15 @@ module.exports = {
     return require("./src/household").deletehousehold;
   },
 
-  // AI Credits Ledger
+  // AI Credits Ledger & Billing
   get spendaicredit() {
     return require("./src/ai_credits").spendaicredit;
   },
   get refundaicredit() {
     return require("./src/ai_credits").refundaicredit;
+  },
+  get verifysubscriptionpurchase() {
+    return require("./src/billing").verifysubscriptionpurchase;
   },
 
   // Recipes & Variations

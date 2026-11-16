@@ -7199,4 +7199,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pantryChefExpiringTag => 'Expiring';
+
+  @override
+  String recipeImportCreditHint(int cost) {
+    return 'Uses $cost AI credit to extract ingredients and steps';
+  }
+
+  @override
+  String get billingUnavailableError => 'Store billing is unavailable on this device.';
+
+  @override
+  String get subscriptionVerifyFailed => 'Could not verify your purchase. Please try again.';
+
+  @override
+  String get browseAsGuest => 'Browse as Guest';
+
+  @override
+  String get guestSignInAction => 'Sign In / Create Account';
+
+  @override
+  String get guestProfileDescription => 'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.';
+
+  @override
+  String get guestActionRequiresSignIn => 'Sign in free to save recipes, scan receipts, or use AI credits.';
 }

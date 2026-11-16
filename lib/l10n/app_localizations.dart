@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
@@ -83,7 +83,7 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static final List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -13229,6 +13229,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expiring'**
   String get pantryChefExpiringTag;
+
+  /// No description provided for @recipeImportCreditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {cost} AI credit to extract ingredients and steps'**
+  String recipeImportCreditHint(int cost);
+
+  /// No description provided for @billingUnavailableError.
+  ///
+  /// In en, this message translates to:
+  /// **'Store billing is unavailable on this device.'**
+  String get billingUnavailableError;
+
+  /// No description provided for @subscriptionVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify your purchase. Please try again.'**
+  String get subscriptionVerifyFailed;
+
+  /// No description provided for @browseAsGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse as Guest'**
+  String get browseAsGuest;
+
+  /// No description provided for @guestSignInAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In / Create Account'**
+  String get guestSignInAction;
+
+  /// No description provided for @guestProfileDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.'**
+  String get guestProfileDescription;
+
+  /// No description provided for @guestActionRequiresSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in free to save recipes, scan receipts, or use AI credits.'**
+  String get guestActionRequiresSignIn;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

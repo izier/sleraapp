@@ -34,10 +34,18 @@ const spendaicredit = onRequest(
 
       const action = safeString(req.body && req.body.action, 80);
       const cost = AI_ACTION_COSTS[action];
-      if (!cost) {
+      if (!Number.isFinite(cost) || cost < 0) {
         return res.status(400).json({
           allowed: false,
           reason: "invalid_action",
+        });
+      }
+      if (cost === 0) {
+        return res.status(200).json({
+          allowed: true,
+          action,
+          cost: 0,
+          freeAction: true,
         });
       }
 

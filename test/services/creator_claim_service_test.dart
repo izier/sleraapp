@@ -29,7 +29,7 @@ void main() {
         description: 'Classic scrambled eggs',
         ingredients: const [],
         steps: const [],
-        authorId: 'import_bot',
+        authorId: 'external_source',
         createdAt: DateTime.now(),
         servings: 2,
         sourceType: 'imported',
@@ -50,6 +50,43 @@ void main() {
 
       final canClaim = service.canUserClaimRecipe(recipe, user);
       expect(canClaim, isTrue);
+    });
+
+    test('canUserClaimRecipe returns false for user-authored recipe or substring handle match', () {
+      final userOwnedRecipe = Recipe(
+        id: 'r2',
+        title: 'Homemade Eggs',
+        description: 'User authored recipe',
+        ingredients: const [],
+        steps: const [],
+        authorId: 'other_user_1',
+        createdAt: DateTime.now(),
+        servings: 2,
+        sourceType: 'imported',
+        sourceUrl: 'https://instagram.com/p/123',
+        sourceAuthor: '@gordonramsay',
+        authorName: '@gordonramsay',
+        isVerifiedCreator: false,
+        originalLanguage: 'en',
+      );
+
+      final importedRecipe = userOwnedRecipe.copyWith(authorId: 'external_source');
+
+      const matchingUser = AppUser(
+        id: 'u1',
+        email: 'gordon@example.com',
+        displayName: 'Gordon Ramsay',
+        username: 'gordonramsay',
+      );
+      const substringUser = AppUser(
+        id: 'u2',
+        email: 'gordon@other.com',
+        displayName: 'Chef',
+        username: 'gordon',
+      );
+
+      expect(service.canUserClaimRecipe(userOwnedRecipe, matchingUser), isFalse);
+      expect(service.canUserClaimRecipe(importedRecipe, substringUser), isFalse);
     });
 
     test('canUserClaimRecipe returns false if recipe is already verified', () {

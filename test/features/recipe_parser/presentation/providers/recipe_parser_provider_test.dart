@@ -1,12 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/monetization/ai_credit_service.dart';
+import 'package:slera/core/monetization/feature_entitlement_policy.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/recipe_parser/data/services/recipe_import_service.dart';
+import 'package:slera/features/recipe_parser/domain/entities/recipe_import_job.dart';
 import 'package:slera/features/recipe_parser/domain/services/recipe_import_input.dart';
 import 'package:slera/features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
-import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/pantry/domain/services/pantry_ingredient.dart';
+import 'package:slera/features/recipe/presentation/providers/recipe_cost_provider.dart';
 import 'package:slera/features/recipe/data/models/recipe_model.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:slera/features/recipe/domain/services/recipe_pantry_matcher.dart';
 import 'package:slera/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import 'package:slera/l10n/app_localizations_en.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -75,30 +88,46 @@ void main() {
     );
   });
 
-  group('parsedRecipePriceTargets', () {
-    test('includes user region and distinct recipe origin region', () {
-      final targets = parsedRecipePriceTargets(
-        recipe: _recipeModel(originRegion: 'Japan'),
-        personalization: UserPersonalization.empty(
-          userId: 'alice',
-        ).copyWith(region: 'Indonesia', currency: 'IDR'),
+  group('Canonical ingredient & database price scope', () {
+    test('PantryIngredientIds.canonicalize maps Indonesian AI slugs to database keys', () {
+      expect(
+        PantryIngredientIds.canonicalize(
+          ingredientId: 'bawang_putih',
+          name: 'Bawang putih',
+        ),
+        'garlic',
       );
-
-      expect(targets.map((target) => target.region), ['Indonesia', 'Japan']);
-      expect(targets.map((target) => target.currency), ['IDR', 'JPY']);
+      expect(
+        PantryIngredientIds.canonicalize(
+          ingredientId: 'daun_salam',
+          name: 'Daun salam',
+        ),
+        'bay_leaf',
+      );
+      expect(
+        PantryIngredientIds.canonicalize(
+          ingredientId: 'telur',
+          name: 'Telur ayam',
+        ),
+        'chicken_egg',
+      );
+      expect(
+        PantryIngredientIds.canonicalize(
+          ingredientId: 'ayam',
+          name: 'Daging ayam',
+        ),
+        'chicken',
+      );
     });
 
-    test('deduplicates matching user and recipe regions', () {
-      final targets = parsedRecipePriceTargets(
-        recipe: _recipeModel(originRegion: 'Indonesia'),
-        personalization: UserPersonalization.empty(
-          userId: 'alice',
-        ).copyWith(region: 'Indonesia', currency: 'IDR'),
-      );
+    test('resolveRecipeCostScope falls back to Indonesia/IDR when personalization is empty', () {
+      final fallback = resolveRecipeCostScope(region: '', currency: '');
+      expect(fallback.region, 'Indonesia');
+      expect(fallback.currency, 'IDR');
 
-      expect(targets, hasLength(1));
-      expect(targets.single.region, 'Indonesia');
-      expect(targets.single.currency, 'IDR');
+      final explicit = resolveRecipeCostScope(region: 'Japan', currency: '');
+      expect(explicit.region, 'Japan');
+      expect(explicit.currency, 'JPY');
     });
   });
 
@@ -232,6 +261,26 @@ void main() {
 
       expect(missingCount, 1); // kecap_manis is missing
       expect(matchPercentage, closeTo(66.67, 0.1));
+    });
+  });
+
+  group('normalizeParsedStepClips', () {
+    test('infers missing videoEndTimestamp from subsequent step start and clears degenerate zero', () {
+      final normalized = normalizeParsedStepClips(const [
+        Step(index: 0, instruction: 'Gather ingredients', videoTimestamp: 0),
+        Step(index: 1, instruction: 'Sear chicken', videoTimestamp: 18),
+        Step(index: 2, instruction: 'Add sauce', videoTimestamp: 45, videoEndTimestamp: 62),
+        Step(index: 3, instruction: 'Plate dish', videoTimestamp: 0),
+      ]);
+
+      expect(normalized[0].videoTimestamp, 0);
+      expect(normalized[0].videoEndTimestamp, 18);
+      expect(normalized[1].videoTimestamp, 18);
+      expect(normalized[1].videoEndTimestamp, 45);
+      expect(normalized[2].videoTimestamp, 45);
+      expect(normalized[2].videoEndTimestamp, 62);
+      expect(normalized[3].videoTimestamp, isNull);
+      expect(normalized[3].videoEndTimestamp, isNull);
     });
   });
 
@@ -389,6 +438,69 @@ void main() {
       expect(steps[1]['timers'], [1200]);
     });
   });
+
+  group('RecipeParserController plain-text import', () {
+    const freeUser = AppUser(
+      id: 'user_free',
+      email: 'free@slera.app',
+      subscriptionTier: SubscriptionTier.free,
+    );
+
+    test('rejects short text under 15 chars before spending AI credits', () async {
+      final importService = _FakeRecipeImportService();
+      final creditService = _FakeAiCreditService();
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+          latestRecipeImportJobProvider('user_free').overrideWith(
+            (ref) => Stream.value(null),
+          ),
+          recipeImportServiceProvider.overrideWithValue(importService),
+          aiCreditServiceProvider.overrideWithValue(creditService),
+          featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(recipeParserControllerProvider.future);
+      await container
+          .read(recipeParserControllerProvider.notifier)
+          .parse('short text', locale: 'en');
+
+      expect(creditService.spentActions, isEmpty);
+      expect(importService.createdInputs, ['short text']);
+      expect(
+        importService.lastError,
+        AppLocalizationsEn().errorRecipeUrlRequired,
+      );
+    });
+
+    test('routes pasted recipe text >= 15 chars to AiCreditAction.recipeTextImport for Free users', () async {
+      final importService = _FakeRecipeImportService();
+      final creditService = _FakeAiCreditService();
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+          latestRecipeImportJobProvider('user_free').overrideWith(
+            (ref) => Stream.value(null),
+          ),
+          recipeImportServiceProvider.overrideWithValue(importService),
+          aiCreditServiceProvider.overrideWithValue(creditService),
+          featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(recipeParserControllerProvider.future);
+      const recipeText = '250g flour, 2 eggs, 300ml milk, mix and bake 20 min.';
+      await container
+          .read(recipeParserControllerProvider.notifier)
+          .parse(recipeText, locale: 'en');
+
+      expect(creditService.spentActions, [AiCreditAction.recipeTextImport]);
+      expect(importService.lastStatus, RecipeImportStatus.error);
+    });
+  });
 }
 
 RecipeModel _recipeModel({
@@ -433,4 +545,83 @@ RecipeModel _recipeModel({
     inspiredByRecipeId: inspiredByRecipeId,
     inspiredByVariationRequest: inspiredByVariationRequest,
   );
+}
+
+class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    implements AuthNotifier {
+  _FakeAuthNotifier(AppUser? user) : super(AsyncValue.data(user));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeRecipeImportService implements RecipeImportService {
+  final List<String> createdInputs = [];
+  RecipeImportStatus? lastStatus;
+  String? lastError;
+
+  @override
+  Future<String> createJob({
+    required String userId,
+    required String input,
+    String? sourceUrl,
+  }) async {
+    createdInputs.add(input);
+    return 'job_${createdInputs.length}';
+  }
+
+  @override
+  Future<void> updateJobStatus(
+    String userId,
+    String jobId,
+    RecipeImportStatus status, {
+    String? error,
+    RecipeModel? parsedRecipe,
+    String? importedRecipeId,
+    bool? reusedExistingRecipe,
+    List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
+    Map<String, dynamic>? priceEstimateSummary,
+  }) async {
+    lastStatus = status;
+    lastError = error;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAiCreditService implements AiCreditService {
+  final List<AiCreditAction> spentActions = [];
+
+  @override
+  Future<AiCreditSpendResult> spend({
+    required AppUser user,
+    required AiCreditAction action,
+    String? sourceId,
+    bool allowFallbackOnUnavailable = false,
+  }) async {
+    spentActions.add(action);
+    return AiCreditSpendResult.denied(
+      action: action,
+      reason: AiCreditDenialReason.insufficientCredits,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeFeatureFlagService implements FeatureFlagService {
+  @override
+  FeatureAccessStatus checkAccess(
+    AppFeature feature, {
+    required SubscriptionTier userTier,
+  }) {
+    return FeatureEntitlementPolicy.isTierEntitled(feature, userTier)
+        ? FeatureAccessStatus.available
+        : FeatureAccessStatus.tierLocked;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

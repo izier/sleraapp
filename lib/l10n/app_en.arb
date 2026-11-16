@@ -3555,5 +3555,19 @@
   "pantryChefSavedPersonalHint": "Saved privately to your recipes. Edit anytime or start cooking.",
   "pantryChefReplyToTweakHint": "Reply to tweak this recipe (e.g. swap ingredient, servings)...",
   "pantryChefEmptyPantryStrictHint": "Your pantry is empty. Add items or switch to Flexible mode for ideas.",
-  "pantryChefExpiringTag": "Expiring"
+  "pantryChefExpiringTag": "Expiring",
+  "recipeImportCreditHint": "Uses {cost} AI credit to extract ingredients and steps",
+  "@recipeImportCreditHint": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "billingUnavailableError": "Store billing is unavailable on this device.",
+  "subscriptionVerifyFailed": "Could not verify your purchase. Please try again.",
+  "browseAsGuest": "Browse as Guest",
+  "guestSignInAction": "Sign In / Create Account",
+  "guestProfileDescription": "Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.",
+  "guestActionRequiresSignIn": "Sign in free to save recipes, scan receipts, or use AI credits."
 }

@@ -14,6 +14,9 @@ enum GroceryEcommercePlatform {
   whatsapp,
 }
 
+/// Copies the shopping list to clipboard and opens a single-item search URL
+/// on external grocery storefronts (no partner checkout API or affiliate links
+/// in Phase 1).
 class GroceryEcommerceService {
   const GroceryEcommerceService();
 

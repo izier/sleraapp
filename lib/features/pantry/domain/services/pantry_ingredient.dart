@@ -1,5 +1,47 @@
 /// Stable local ingredient ID mapping with logical multilingual alias matching.
 abstract final class PantryIngredientIds {
+  /// Canonicalizes an ingredient using a candidate `ingredientId` (if it maps to
+  /// a known alias) and/or `name` so database lookups hit canonical English keys.
+  static String canonicalize({
+    String? ingredientId,
+    required String name,
+  }) {
+    final rawId = ingredientId?.trim() ?? '';
+    if (rawId.isNotEmpty) {
+      if (_hasCanonicalAlias(rawId)) {
+        return localFromDisplayName(rawId);
+      }
+      if (name.trim().isNotEmpty && _hasCanonicalAlias(name)) {
+        return localFromDisplayName(name);
+      }
+      return localFromDisplayName(rawId);
+    }
+    return localFromDisplayName(name);
+  }
+
+  static bool _hasCanonicalAlias(String value) {
+    final raw = value.toLowerCase().trim();
+    if (raw.isEmpty) return false;
+    if (_aliases.containsKey(raw)) return true;
+
+    final cleaned = raw
+        .replaceAll('&', ' and ')
+        .replaceAll(RegExp(r'[^a-z0-9\s_]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (cleaned.isEmpty) return false;
+    if (_aliases.containsKey(cleaned)) return true;
+
+    final spaceNormalized = cleaned
+        .replaceAll('_', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (_aliases.containsKey(spaceNormalized)) return true;
+
+    final withoutNoise = _stripDescriptors(spaceNormalized);
+    return withoutNoise.isNotEmpty && _aliases.containsKey(withoutNoise);
+  }
+
   /// Deterministic ID per normalized display name (one line per logical ingredient).
   static String localFromDisplayName(String displayName) {
     final raw = displayName.toLowerCase().trim();

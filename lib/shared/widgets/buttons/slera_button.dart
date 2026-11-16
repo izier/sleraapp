@@ -279,6 +279,7 @@ class _SleraButtonState extends State<SleraButton> {
       ),
       child: Center(
         widthFactor: effectiveWidthFactor,
+        heightFactor: 1.0,
         child: DefaultTextStyle.merge(
           style: metrics.textStyle.copyWith(color: colors.foreground),
           child: content,
@@ -300,7 +301,11 @@ class _SleraButtonState extends State<SleraButton> {
         minWidth: AppSpacing.hitTarget,
         minHeight: AppSpacing.hitTarget,
       ),
-      child: Center(widthFactor: effectiveWidthFactor, child: interactive),
+      child: Center(
+        widthFactor: effectiveWidthFactor,
+        heightFactor: 1.0,
+        child: interactive,
+      ),
     );
 
     if (widget.width != null) {

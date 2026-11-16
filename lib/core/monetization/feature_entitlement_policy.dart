@@ -13,19 +13,23 @@ abstract final class FeatureEntitlementPolicy {
   /// - If empty, the feature is accessible to all tiers (including Free).
   static const Map<AppFeature, Set<SubscriptionTier>> _matrix = {
     // --- AI & Intelligent Automation ---
-    // Web URL import: Plus and Pro
+    // Core acquisition wedge: Free users can spend their 10 monthly credits across Web, Video, OCR & Pantry Chef.
     AppFeature.aiRecipeParserWeb: {
+      SubscriptionTier.free,
       SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
 
-    // Video recipe import (high compute): Pro only
+    // Video recipe import (3 credits per import; gated cleanly by daily/monthly credit ledger)
     AppFeature.aiRecipeParserVideo: {
+      SubscriptionTier.free,
+      SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
 
-    // Receipt OCR scanner: Plus and Pro
+    // Receipt OCR scanner (1 credit per cloud scan; deterministic Indonesian receipt OCR runs on-device)
     AppFeature.aiReceiptOcr: {
+      SubscriptionTier.free,
       SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
@@ -43,8 +47,9 @@ abstract final class FeatureEntitlementPolicy {
       SubscriptionTier.pro,
     },
 
-    // Smart Pantry meal suggestions: Plus and Pro
+    // Smart Pantry meal suggestions (1 credit per suggestion)
     AppFeature.aiMealSuggestions: {
+      SubscriptionTier.free,
       SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
@@ -82,8 +87,11 @@ abstract final class FeatureEntitlementPolicy {
       SubscriptionTier.pro,
     },
 
-    // Uploading video bites: Pro only (moderation & storage costs)
+    // Uploading video bites: Available to all signed-in creators when enabled
+    // remotely (deferred behind feature_bites_upload kill-switch in Phase 1).
     AppFeature.bitesUpload: {
+      SubscriptionTier.free,
+      SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
 
@@ -106,8 +114,9 @@ abstract final class FeatureEntitlementPolicy {
     },
 
     // --- Household & Offline Storage ---
-    // Multi-account household sharing: Pro only (up to 6 family members)
+    // Multi-account household sharing: Plus (2 accounts, 1 kitchen) and Pro (6 accounts, 2 kitchens)
     AppFeature.multiKitchenHousehold: {
+      SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
 
@@ -180,25 +189,23 @@ abstract final class FeatureEntitlementPolicy {
           'Basic pantry and shopping list management',
           'Standard public recipe discovery',
           'Step-by-step guided cooking mode with timers',
-          '10 monthly AI credits (basic text import)',
+          '10 monthly AI credits (text, web, video & receipt trial)',
           'Ad-supported experience',
         ],
       SubscriptionTier.plus => [
           '100% Ad-Free uninterrupted experience',
-          '180 monthly AI credits (web recipe scraper & receipt OCR)',
+          '180 pooled monthly AI credits (web, video, OCR & adaptation)',
+          'Couple Kitchen sharing (2 accounts, 1 shared kitchen)',
+          'Voice item capture for hands-free pantry & shopping lists',
           'Unlimited offline recipe caching',
-          'Store price spread comparison (Pasar vs Supermarket)',
           'Automated pantry restock evaluator',
-          'Up to 2 connected devices',
         ],
       SubscriptionTier.pro => [
           'Everything in Slera Plus',
-          '600 monthly AI credits (video import from TikTok/Reels)',
-          'Multi-user Household Kitchen sharing (up to 6 family members)',
-          'Live group video cooking calls',
-          'Multi-store Smart Basket route optimization',
-          'Full Market Radar & 9 Bahan Pokok commodity trends',
-          'Creator status: Upload and publish video Bites',
+          '600 pooled monthly AI credits',
+          'Multi-user Household Kitchen sharing (up to 6 accounts, 2 kitchens)',
+          'Priority support & full cooking history',
+          'Early access to upcoming kitchen planning capabilities',
         ],
     };
   }

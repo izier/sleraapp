@@ -544,6 +544,75 @@ void main() {
       expect(resolution!.estimatedPrice, 60000);
       expect(resolution.conversionKind, 'same_family');
     });
+
+    test('scales Indonesian culinary count units against kg benchmarks without referenceGrams', () {
+      const bayLeafIndex = RegionalPriceIndex(
+        id: 'id_dki_jakarta_bay_leaf',
+        ingredientId: 'bay_leaf',
+        names: {'en': 'Bay Leaf', 'id': 'Daun Salam'},
+        region: 'id_dki_jakarta',
+        averagePrice: 50000,
+        minPrice: 40000,
+        maxPrice: 60000,
+        unit: 'kg',
+        currency: 'IDR',
+      );
+      const lemongrassIndex = RegionalPriceIndex(
+        id: 'id_dki_jakarta_lemongrass',
+        ingredientId: 'lemongrass',
+        names: {'en': 'Lemongrass', 'id': 'Serai'},
+        region: 'id_dki_jakarta',
+        averagePrice: 20000,
+        minPrice: 15000,
+        maxPrice: 25000,
+        unit: 'kg',
+        currency: 'IDR',
+      );
+      const saltIndex = RegionalPriceIndex(
+        id: 'id_dki_jakarta_salt',
+        ingredientId: 'salt',
+        names: {'en': 'Salt', 'id': 'Garam'},
+        region: 'id_dki_jakarta',
+        averagePrice: 12000,
+        minPrice: 10000,
+        maxPrice: 15000,
+        unit: 'kg',
+        currency: 'IDR',
+      );
+
+      // 3 lembar = 3 * 2g = 6g -> 0.006 * 50,000 = 300 IDR
+      final bayLeaf = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'bay_1',
+        itemName: 'Daun salam',
+        quantity: 3,
+        unit: 'lembar',
+        index: bayLeafIndex,
+      );
+      expect(bayLeaf, isNotNull);
+      expect(bayLeaf!.estimatedPrice, closeTo(300, 0.01));
+
+      // 2 batang = 2 * 20g = 40g -> 0.04 * 20,000 = 800 IDR
+      final lemongrass = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'serai_1',
+        itemName: 'Serai',
+        quantity: 2,
+        unit: 'batang',
+        index: lemongrassIndex,
+      );
+      expect(lemongrass, isNotNull);
+      expect(lemongrass!.estimatedPrice, closeTo(800, 0.01));
+
+      // secukupnya against kg -> 0.01 * 12,000 = 120 IDR
+      final salt = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'salt_1',
+        itemName: 'Garam',
+        quantity: 1,
+        unit: 'secukupnya',
+        index: saltIndex,
+      );
+      expect(salt, isNotNull);
+      expect(salt!.estimatedPrice, closeTo(120, 0.01));
+    });
   });
 }
 

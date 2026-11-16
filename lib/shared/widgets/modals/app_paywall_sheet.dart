@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme_extension.dart';
@@ -193,7 +194,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                 _FeatureRow(text: t.paywallFeatureAiCredits),
                 _FeatureRow(text: t.paywallFeatureAdFree),
                 _FeatureRow(text: t.paywallFeatureHousehold),
-                _FeatureRow(text: t.paywallFeaturePriceRadar),
+                _FeatureRow(text: t.planHighlightRecipeAdapt),
                 _FeatureRow(text: t.paywallFeatureVoicePantry),
               ],
             ),
@@ -273,28 +274,38 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
         return;
       }
 
-      // Fallback mock upgrade for testing environments
-      final user = ref.read(authStateProvider).value;
-      if (user != null) {
-        final updatedUser = user.copyWith(subscriptionTier: _selectedTier);
-        final notifier = ref.read(authStateProvider.notifier);
+      if (kDebugMode) {
+        // Local debug-only mock upgrade when store billing is unavailable.
+        final user = ref.read(authStateProvider).value;
+        if (user != null) {
+          final updatedUser = user.copyWith(subscriptionTier: _selectedTier);
+          final notifier = ref.read(authStateProvider.notifier);
+          try {
+            (notifier as dynamic).state = AsyncValue.data(updatedUser);
+          } catch (_) {}
+        }
 
-        try {
-          (notifier as dynamic).state = AsyncValue.data(updatedUser);
-        } catch (_) {}
+        if (mounted) {
+          final t = AppLocalizations.of(context)!;
+          final tierName = _selectedTier == SubscriptionTier.plus
+              ? 'Slera Plus'
+              : 'Slera Pro';
+          SleraToast.success(context, t.subscriptionUpgradeSuccess(tierName));
+          Navigator.of(context).pop(true);
+        }
+        return;
       }
 
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        final tierName = _selectedTier == SubscriptionTier.plus
-            ? 'Slera Plus'
-            : 'Slera Pro';
-        SleraToast.success(context, t.subscriptionUpgradeSuccess(tierName));
-        Navigator.of(context).pop(true);
+        setState(() => _isSubscribing = false);
+        SleraToast.error(context, t.billingUnavailableError);
       }
     } catch (_) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         setState(() => _isSubscribing = false);
+        SleraToast.error(context, t.subscriptionVerifyFailed);
       }
     }
   }

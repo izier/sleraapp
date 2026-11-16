@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -67,18 +68,20 @@ class KitchenToolsSheet extends StatelessWidget {
             SleraMarketRadarSheet.show(context);
           },
         ),
-        const SizedBox(height: AppSpacing.sm),
-        _ToolTile(
-          svgIcon: SleraIcons.chat_bubble_2Fill,
-          iconColor: AppColors.info,
-          iconBg: isDark ? AppColors.infoSurfaceDark : AppColors.infoSurface,
-          title: t.receiptForwarderTitle,
-          subtitle: t.receiptForwarderSubtitle,
-          onTap: () {
-            Navigator.pop(context);
-            ReceiptForwarderPairingSheet.show(context);
-          },
-        ),
+        if (FeatureFlags.enableMessagingReceiptForwarder) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _ToolTile(
+            svgIcon: SleraIcons.chat_bubble_2Fill,
+            iconColor: AppColors.info,
+            iconBg: isDark ? AppColors.infoSurfaceDark : AppColors.infoSurface,
+            title: t.receiptForwarderTitle,
+            subtitle: t.receiptForwarderSubtitle,
+            onTap: () {
+              Navigator.pop(context);
+              ReceiptForwarderPairingSheet.show(context);
+            },
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         _ToolTile(
           svgIcon: SleraIcons.person_2Fill,

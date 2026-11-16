@@ -97,6 +97,8 @@ flowchart LR
 
 ### Main App Surfaces
 
+> **Phase 1 Customer-First Rollout:** Landing includes **Guest Mode** (`Browse as Guest`) so new visitors can explore public recipes and Cook Mode before creating an account. Experimental social video (`Bites`), live calls, Market Radar, WhatsApp forwarder pairing, and B2B catering quotes stay behind feature flags (`false`) until core consumer kitchen retention is proven.
+
 | Surface | Purpose |
 | --- | --- |
 | Home | Shows what to cook next, with reasons. |
@@ -489,6 +491,8 @@ The strategic posture is:
 - B2B stays separate until consumer workflows and data quality are proven.
 
 ### Future Commercial Line
+
+> **Current Phase Status:** Deferred / Future Goal (`FeatureFlags.enableB2BCatering = false`).
 
 B2B should be separate from consumer Pro. Pro is still a household plan, not a restaurant plan.
 

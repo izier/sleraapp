@@ -2,8 +2,11 @@
 ## An Objective, Critical Analysis of Standalone App Viability and Multi-Scale Enterprise Transformation
 
 > **Document Type**: Comprehensive Business & Strategic Potential Analysis  
-> **Status**: Active Reference & Strategic Evaluation  
-> **Methodology**: Rigorous evaluation distinguishing **[FACT]**, **[ASSUMPTION]**, **[HYPOTHESIS]**, and **[CONCLUSION]**. Does not presume commercial success.
+> **Status**: Exploratory Future-Horizon Blueprint (Not Current Phase 1 Launch Scope)
+>
+> **Active Product Direction**: Slera executes **Horizon 1 (Customer-First Consumer Kitchen Loop + Guest Browse)** exclusively in Phase 0–2 (`remote_config.json` and `lib/app/config/feature_flags.dart` disable Horizon 2 / B2B / Bites / Market Radar features by default). Horizon 2 (Meso/Macro Food Intelligence DaaS) remains a **Future Long-Term Goal** gated on proven consumer retention, density, competitive validation (vs. PIHPS/Bapanas and POS incumbents Moka/Majoo/ESB), and formal UU PDP / Terms / Privacy amendments.
+>
+> **Methodology**: Rigorous evaluation distinguishing **[FACT]**, **[ASSUMPTION]**, **[HYPOTHESIS]**, and **[CONCLUSION]**. TAM/SAM/SOM figures below are unvalidated top-down estimates unless marked otherwise.
 
 ---
 
@@ -20,9 +23,9 @@ To maintain analytical rigor, this document strictly separates empirical realiti
 
 ## 2. Executive Summary: The Dual-Identity Dilemma & The Solo Developer Reality
 
-Slera is positioned across two distinct business horizons:
-1. **Horizon 1 (The Standalone Consumer App)**: A mobile kitchen execution companion combining recipe capture, inventory tracking, guided cooking, and household grocery coordination.
-2. **Horizon 2 (The Food Intelligence Company)**: An enterprise data-as-a-service (DaaS) and software-as-a-service (SaaS) platform providing real-time food telemetry, supply-chain demand sensing, commodity price tracking, and public health surveillance.
+Slera is conceptually framed across two distinct business horizons, **only Horizon 1 is active in current development phases**:
+1. **Horizon 1 (Active Phase 0–2 — Customer-First Consumer App)**: A mobile kitchen execution companion combining guest discovery, recipe capture, inventory tracking, guided cooking, and household grocery coordination.
+2. **Horizon 2 (Future Long-Term Goal — Deferred)**: An exploratory B2B/enterprise data-as-a-service (DaaS) and commercial software concept (`receipt_webhook.js` placeholder only; `market_trends.js` `k=3` prototype; no live BigQuery CDC or Uber H3 pipeline; gated off by feature flags and excluded by current consumer `Terms of Service.txt` / `Privacy Policy.txt`).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐

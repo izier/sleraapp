@@ -38,6 +38,22 @@ class RemoteConfigService {
   static const _receiptParserId = 'prompt_receipt_parser';
   static const _recipePriceEstimatorId = 'prompt_recipe_price_estimator';
 
+  /// Features deferred beyond the Phase 1 Customer-First kitchen loop.
+  static const Set<AppFeature> deferredHorizonFeatures = {
+    AppFeature.liveVideoCalling,
+    AppFeature.liveAudioCalling,
+    AppFeature.bitesVideoFeed,
+    AppFeature.bitesUpload,
+    AppFeature.marketRadarTrends,
+    AppFeature.basketOptimization,
+    AppFeature.storePriceComparison,
+  };
+
+  /// Default local Remote Config flag state before server activation.
+  static bool defaultFeatureEnabled(AppFeature feature) {
+    return !deferredHorizonFeatures.contains(feature);
+  }
+
   Future<void> initialize() async {
     try {
       final defaults = <String, dynamic>{
@@ -48,9 +64,10 @@ class RemoteConfigService {
         _recipePriceEstimatorId: 'recipe-price-estimator',
       };
 
-      // Register all feature flag kill-switches (enabled by default)
+      // Register feature flag defaults aligned with Phase 1 Customer-First rollout.
+      // Future-horizon features stay off by default until remotely enabled.
       for (final feature in AppFeature.values) {
-        defaults[feature.remoteConfigKey] = true;
+        defaults[feature.remoteConfigKey] = defaultFeatureEnabled(feature);
       }
 
       await _remoteConfig.setDefaults(defaults);

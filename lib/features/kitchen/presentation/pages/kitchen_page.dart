@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
@@ -105,7 +106,16 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     if (!_tabController.indexIsChanging) setState(() {});
   }
 
+  bool _requireSignedInUser(BuildContext context) {
+    if (ref.read(authStateProvider).value != null) return true;
+    final t = AppLocalizations.of(context)!;
+    SleraToast.info(context, t.guestActionRequiresSignIn);
+    context.push(RouteNames.auth);
+    return false;
+  }
+
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
+    if (!_requireSignedInUser(context)) return;
     if (_isProcessingReceipt) return;
     if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.aiReceiptOcr)) {
       return;
@@ -286,6 +296,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             _scanReceipt(context, ref);
             break;
           case KitchenActionType.scanBarcode:
+            if (!_requireSignedInUser(context)) return;
             const PantryPage().openScanner(context, ref);
             break;
           case KitchenActionType.voiceAdd:
@@ -293,6 +304,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             break;
           case KitchenActionType.manualAdd:
             if (!context.mounted) return;
+            if (!_requireSignedInUser(context)) return;
             if (_tabController.index == 1) {
               ShoppingListTabContent.showAddSheet(context, ref);
             } else {
@@ -305,6 +317,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }
 
   Future<void> _startVoiceAdd(BuildContext context) async {
+    if (!_requireSignedInUser(context)) return;
     if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.voiceItemCapture)) {
       return;
     }

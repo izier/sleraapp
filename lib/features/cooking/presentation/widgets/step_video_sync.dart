@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -6,6 +7,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import 'step_youtube_embed.dart';
 
 class StepVideoSync extends StatefulWidget {
   const StepVideoSync({
@@ -13,13 +15,25 @@ class StepVideoSync extends StatefulWidget {
     required this.imageUrls,
     required this.videoUrls,
     this.videoTimestamp,
+    this.videoEndTimestamp,
     this.fallbackVideoUrl,
+    this.fallbackSourceUrl,
+    this.requireStepClipForFallback = false,
+    this.enforceClipEnd = true,
+    this.autoActivateEmbed = false,
+    this.height,
   });
 
   final List<String> imageUrls;
   final List<String> videoUrls;
   final int? videoTimestamp;
+  final int? videoEndTimestamp;
   final String? fallbackVideoUrl;
+  final String? fallbackSourceUrl;
+  final bool requireStepClipForFallback;
+  final bool enforceClipEnd;
+  final bool autoActivateEmbed;
+  final double? height;
 
   @override
   State<StepVideoSync> createState() => StepVideoSyncState();
@@ -27,15 +41,31 @@ class StepVideoSync extends StatefulWidget {
 
 class StepVideoSyncState extends State<StepVideoSync> {
   int _currentPage = 0;
+  int _ytReplayToken = 0;
   late final PageController _mediaPageController;
   final _videoPlayerKey = GlobalKey<_StepVideoPlayerState>();
+
+  bool get _hasExplicitStepClip =>
+      (widget.videoTimestamp != null && widget.videoTimestamp! > 0) ||
+      (widget.videoEndTimestamp != null &&
+          widget.videoEndTimestamp! > (widget.videoTimestamp ?? 0));
 
   List<String> get _effectiveVideoUrls {
     if (widget.videoUrls.isNotEmpty) {
       return widget.videoUrls;
     }
-    if (widget.fallbackVideoUrl != null && widget.fallbackVideoUrl!.trim().isNotEmpty) {
-      return [widget.fallbackVideoUrl!.trim()];
+    if (widget.requireStepClipForFallback && !_hasExplicitStepClip) {
+      return const [];
+    }
+    final fallbackVideo = widget.fallbackVideoUrl?.trim();
+    if (fallbackVideo != null && fallbackVideo.isNotEmpty) {
+      return [fallbackVideo];
+    }
+    final fallbackSource = widget.fallbackSourceUrl?.trim();
+    if (fallbackSource != null &&
+        fallbackSource.isNotEmpty &&
+        extractYouTubeVideoId(fallbackSource) != null) {
+      return [fallbackSource];
     }
     return const [];
   }
@@ -80,7 +110,13 @@ class StepVideoSyncState extends State<StepVideoSync> {
   }
 
   void playVideo() {
-    _videoPlayerKey.currentState?.playVideo();
+    if (_videoPlayerKey.currentState != null) {
+      _videoPlayerKey.currentState!.playVideo();
+      return;
+    }
+    if (_effectiveVideoUrls.any((u) => extractYouTubeVideoId(u) != null)) {
+      setState(() => _ytReplayToken++);
+    }
   }
 
   void pauseVideo() {
@@ -99,7 +135,8 @@ class StepVideoSyncState extends State<StepVideoSync> {
     }
 
     final theme = Theme.of(context);
-    final mediaHeight = MediaQuery.sizeOf(context).width < 380 ? 210.0 : 240.0;
+    final mediaHeight =
+        widget.height ?? (MediaQuery.sizeOf(context).width < 380 ? 210.0 : 240.0);
 
     return Column(
       children: [
@@ -126,17 +163,29 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   ),
                 );
               } else {
-                // Render video
+                // Render video or YouTube step clip
                 final videoUrl = effectiveVideos[index - totalImages];
+                final youtubeVideoId = extractYouTubeVideoId(videoUrl);
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
                   ),
-                  child: _StepVideoPlayer(
-                    key: index == _currentPage ? _videoPlayerKey : null,
-                    url: videoUrl,
-                    videoTimestamp: widget.videoTimestamp,
-                  ),
+                  child: youtubeVideoId != null
+                      ? StepYouTubeEmbed(
+                          videoId: youtubeVideoId,
+                          startSeconds: widget.videoTimestamp,
+                          endSeconds: widget.videoEndTimestamp,
+                          replayToken: _ytReplayToken,
+                          enforceClipEnd: widget.enforceClipEnd,
+                          autoActivate: widget.autoActivateEmbed,
+                        )
+                      : _StepVideoPlayer(
+                          key: index == _currentPage ? _videoPlayerKey : null,
+                          url: videoUrl,
+                          videoTimestamp: widget.videoTimestamp,
+                          videoEndTimestamp: widget.videoEndTimestamp,
+                          enforceClipEnd: widget.enforceClipEnd,
+                        ),
                 );
               }
             },
@@ -210,10 +259,14 @@ class _StepVideoPlayer extends StatefulWidget {
     super.key,
     required this.url,
     this.videoTimestamp,
+    this.videoEndTimestamp,
+    this.enforceClipEnd = true,
   });
 
   final String url;
   final int? videoTimestamp;
+  final int? videoEndTimestamp;
+  final bool enforceClipEnd;
 
   @override
   State<_StepVideoPlayer> createState() => _StepVideoPlayerState();
@@ -223,6 +276,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
   VideoPlayerController? _controller;
   bool _hasError = false;
   bool _showControls = true;
+  bool _clipEnded = false;
 
   void playVideo() {
     if (_controller == null || !_controller!.value.isInitialized) return;
@@ -244,6 +298,28 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     _initializePlayer();
   }
 
+  @override
+  void didUpdateWidget(covariant _StepVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _controller?.removeListener(_onVideoProgress);
+      _controller?.dispose();
+      _controller = null;
+      _hasError = false;
+      _clipEnded = false;
+      _initializePlayer();
+      return;
+    }
+
+    if (oldWidget.videoTimestamp != widget.videoTimestamp &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
+      _clipEnded = false;
+      final seekTarget = widget.videoTimestamp ?? 0;
+      _controller!.seekTo(Duration(seconds: seekTarget));
+    }
+  }
+
   Future<void> _initializePlayer() async {
     final uri = Uri.tryParse(widget.url);
     final isNetwork =
@@ -252,10 +328,13 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     try {
       if (isNetwork && uri != null) {
         _controller = VideoPlayerController.networkUrl(uri);
-      } else {
+      } else if (!kIsWeb) {
         _controller = VideoPlayerController.file(File(widget.url));
+      } else {
+        throw UnsupportedError('Unsupported video source on web');
       }
       await _controller!.initialize();
+      _controller!.addListener(_onVideoProgress);
       if (widget.videoTimestamp != null && widget.videoTimestamp! > 0) {
         await _controller!.seekTo(
           Duration(seconds: widget.videoTimestamp!),
@@ -271,35 +350,76 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     }
   }
 
+  void _onVideoProgress() {
+    if (!widget.enforceClipEnd) return;
+    final controller = _controller;
+    final endSec = widget.videoEndTimestamp;
+    if (controller == null ||
+        endSec == null ||
+        endSec <= (widget.videoTimestamp ?? 0)) {
+      return;
+    }
+    if (!controller.value.isInitialized || !controller.value.isPlaying) return;
+    if (controller.value.position >= Duration(seconds: endSec)) {
+      controller.pause();
+      if (mounted) {
+        setState(() {
+          _clipEnded = true;
+          _showControls = true;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _controller?.removeListener(_onVideoProgress);
     _controller?.dispose();
     super.dispose();
   }
 
-  void _togglePlay() {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-    setState(() {
-      if (_controller!.value.isPlaying) {
-        _controller!.pause();
-        _showControls = true;
-      } else {
-        _controller!.play();
-        Future.delayed(const Duration(milliseconds: 800), () {
-          if (mounted && _controller!.value.isPlaying) {
-            setState(() => _showControls = false);
-          }
-        });
+  Future<void> _togglePlay() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+      if (mounted) setState(() => _showControls = true);
+      return;
+    }
+
+    if (widget.enforceClipEnd) {
+      final startSec = widget.videoTimestamp ?? 0;
+      final endSec = widget.videoEndTimestamp;
+      final position = controller.value.position;
+      final shouldRewindToClipStart =
+          _clipEnded ||
+          (startSec > 0 && position < Duration(seconds: startSec)) ||
+          (endSec != null &&
+              endSec > startSec &&
+              position >= Duration(seconds: endSec));
+      if (shouldRewindToClipStart) {
+        await controller.seekTo(Duration(seconds: startSec));
+      }
+    }
+
+    _clipEnded = false;
+    await controller.play();
+    if (mounted) setState(() {});
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted && _controller?.value.isPlaying == true) {
+        setState(() => _showControls = false);
       }
     });
   }
 
-  String _formatTimestamp(int seconds) {
-    final m = seconds ~/ 60;
-    final s = seconds % 60;
-    final mStr = m.toString().padLeft(2, '0');
-    final sStr = s.toString().padLeft(2, '0');
-    return '$mStr:$sStr';
+  Future<void> _replayClip() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final startSec = widget.videoTimestamp ?? 0;
+    _clipEnded = false;
+    await controller.seekTo(Duration(seconds: startSec));
+    await controller.play();
+    if (mounted) setState(() => _showControls = false);
   }
 
   @override
@@ -406,8 +526,11 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               ),
             ),
           ),
-          // Step Video Timestamp Chip Badge
-          if (widget.videoTimestamp != null && widget.videoTimestamp! > 0)
+          // Step Video Timestamp Clip Badge
+          if ((widget.videoTimestamp != null && widget.videoTimestamp! > 0) ||
+              (widget.enforceClipEnd &&
+                  widget.videoEndTimestamp != null &&
+                  widget.videoEndTimestamp! > (widget.videoTimestamp ?? 0)))
             Positioned(
               top: AppSpacing.sm,
               left: AppSpacing.sm,
@@ -417,11 +540,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                 child: IgnorePointer(
                   ignoring: !_showControls,
                   child: GestureDetector(
-                    onTap: () {
-                      _controller?.seekTo(
-                        Duration(seconds: widget.videoTimestamp!),
-                      );
-                    },
+                    onTap: _replayClip,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -442,7 +561,12 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                           ),
                           const SizedBox(width: AppSpacing.xs),
                           Text(
-                            _formatTimestamp(widget.videoTimestamp!),
+                            formatClipTimestampRange(
+                              widget.videoTimestamp,
+                              widget.enforceClipEnd
+                                  ? widget.videoEndTimestamp
+                                  : null,
+                            ),
                             style: AppTypography.caption2.copyWith(
                               color: AppColors.textOnDark,
                               fontWeight: FontWeight.bold,

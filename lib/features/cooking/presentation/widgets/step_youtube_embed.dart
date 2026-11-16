@@ -1,0 +1,104 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'step_youtube_embed_stub.dart'
+    if (dart.library.js_interop) 'step_youtube_embed_web.dart' as impl;
+
+/// Extracts a YouTube video ID from watch, share, shorts, or embed URLs.
+String? extractYouTubeVideoId(String url) {
+  final match = RegExp(
+    r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+    caseSensitive: false,
+  ).firstMatch(url.trim());
+  final id = match?.group(1);
+  return (id == null || id.isEmpty) ? null : id;
+}
+
+/// Builds a YouTube embed URL scoped to `[startSeconds, endSeconds]` (when
+/// `enforceClipEnd` is true) with `enablejsapi=1` for seamless timestamp seeks.
+String buildYouTubeClipEmbedUrl({
+  required String videoId,
+  int? startSeconds,
+  int? endSeconds,
+  bool autoplay = false,
+  bool enforceClipEnd = true,
+  String? origin,
+}) {
+  final trimmedOrigin = origin?.trim();
+  final query = <String, String>{
+    'playsinline': '1',
+    'rel': '0',
+    'enablejsapi': '1',
+    if (autoplay) 'autoplay': '1',
+    if (startSeconds != null && startSeconds > 0)
+      'start': startSeconds.toString(),
+    if (enforceClipEnd &&
+        endSeconds != null &&
+        endSeconds > (startSeconds ?? 0))
+      'end': endSeconds.toString(),
+    if (trimmedOrigin != null && trimmedOrigin.isNotEmpty)
+      'origin': trimmedOrigin,
+  };
+  return Uri.https('www.youtube.com', '/embed/$videoId', query).toString();
+}
+
+/// Builds a standard YouTube watch URL jumping to `startSeconds`.
+String buildYouTubeClipWatchUrl({
+  required String videoId,
+  int? startSeconds,
+}) {
+  final query = <String, String>{
+    'v': videoId,
+    if (startSeconds != null && startSeconds > 0) 't': '${startSeconds}s',
+  };
+  return Uri.https('www.youtube.com', '/watch', query).toString();
+}
+
+/// Formats clip bounds as `MM:SS` or `MM:SS – MM:SS`.
+String formatClipTimestampRange(int? startSeconds, int? endSeconds) {
+  String fmt(int totalSeconds) {
+    final safe = totalSeconds < 0 ? 0 : totalSeconds;
+    final m = (safe ~/ 60).toString().padLeft(2, '0');
+    final s = (safe % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  final start = startSeconds ?? 0;
+  if (endSeconds != null && endSeconds > start) {
+    return '${fmt(start)} – ${fmt(endSeconds)}';
+  }
+  return fmt(start);
+}
+
+class StepYouTubeEmbed extends StatelessWidget {
+  const StepYouTubeEmbed({
+    super.key,
+    required this.videoId,
+    this.startSeconds,
+    this.endSeconds,
+    this.autoplay = false,
+    this.replayToken = 0,
+    this.enforceClipEnd = true,
+    this.autoActivate = false,
+  });
+
+  final String videoId;
+  final int? startSeconds;
+  final int? endSeconds;
+  final bool autoplay;
+  final int replayToken;
+  final bool enforceClipEnd;
+  final bool autoActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    return impl.StepYouTubeEmbedImpl(
+      videoId: videoId,
+      startSeconds: startSeconds,
+      endSeconds: endSeconds,
+      autoplay: autoplay,
+      replayToken: replayToken,
+      enforceClipEnd: enforceClipEnd,
+      autoActivate: autoActivate,
+    );
+  }
+}

@@ -9,6 +9,7 @@ class StepModel extends Step {
     super.imageUrls = const [],
     super.videoUrls = const [],
     super.videoTimestamp,
+    super.videoEndTimestamp,
   });
 
   factory StepModel.fromMap(Map<String, dynamic> map) {
@@ -44,15 +45,24 @@ class StepModel extends Step {
       if (legacyUrl.isNotEmpty) videoUrls.add(legacyUrl);
     }
 
+    final rawStart = map['videoTimestamp'] != null
+        ? NumberUtils.safeParseInt(map['videoTimestamp'])
+        : null;
+    final videoTimestamp = rawStart != null && rawStart >= 0 ? rawStart : null;
+    final rawEnd = map['videoEndTimestamp'] != null
+        ? NumberUtils.safeParseInt(map['videoEndTimestamp'])
+        : null;
+    final videoEndTimestamp =
+        rawEnd != null && rawEnd > (videoTimestamp ?? 0) ? rawEnd : null;
+
     return StepModel(
       index: index,
       instruction: map['instruction'] ?? '',
       timers: timers,
       imageUrls: imageUrls,
       videoUrls: videoUrls,
-      videoTimestamp: map['videoTimestamp'] != null
-          ? NumberUtils.safeParseInt(map['videoTimestamp'])
-          : null,
+      videoTimestamp: videoTimestamp,
+      videoEndTimestamp: videoEndTimestamp,
     );
   }
 
@@ -64,6 +74,7 @@ class StepModel extends Step {
       'imageUrls': imageUrls,
       'videoUrls': videoUrls,
       'videoTimestamp': videoTimestamp,
+      'videoEndTimestamp': videoEndTimestamp,
     };
   }
 }

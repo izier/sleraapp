@@ -751,6 +751,68 @@ const backfillrecipesearchindex = onRequest(async (req, res) => {
   }
 });
 
+/**
+ * Normalizes a creator handle for case-insensitive comparison.
+ * @param {*} value Raw handle or username.
+ * @return {string}
+ */
+function normalizeClaimHandle(value) {
+  return safeString(value, 100).replace(/^@+/, "").trim().toLowerCase();
+}
+
+/**
+ * Validates whether a user can claim an imported recipe.
+ * @param {Object} params Validation inputs.
+ * @return {Object} Validation outcome with ok/status/reason/updateData.
+ */
+function evaluateRecipeClaim({
+  recipeData,
+  user,
+  userHandles = [],
+  creatorHandle,
+}) {
+  const data = recipeData && typeof recipeData === "object" ? recipeData : {};
+  const claimHandle = normalizeClaimHandle(creatorHandle);
+  if (!claimHandle) {
+    return {ok: false, status: 400, reason: "invalid_payload"};
+  }
+
+  const isImported = data.authorId === SOURCE_IMPORT_AUTHOR_ID &&
+    (data.sourceType === "imported" || Boolean(data.sourceUrl));
+  if (!isImported || data.isVerifiedCreator === true) {
+    return {ok: false, status: 403, reason: "recipe_not_claimable"};
+  }
+
+  const isAdmin = Boolean(user && user.admin === true);
+  const callerHandles = new Set(
+      (Array.isArray(userHandles) ? userHandles : [])
+          .map((h) => normalizeClaimHandle(h))
+          .filter(Boolean),
+  );
+  if (!isAdmin && !callerHandles.has(claimHandle)) {
+    return {ok: false, status: 403, reason: "handle_mismatch"};
+  }
+
+  const attributedSourceAuthor = normalizeClaimHandle(data.sourceAuthor);
+  const attributedAuthorName = normalizeClaimHandle(data.authorName);
+  const targetAttribution = attributedSourceAuthor || attributedAuthorName;
+  if (!isAdmin && (!targetAttribution || targetAttribution !== claimHandle)) {
+    return {ok: false, status: 403, reason: "source_attribution_mismatch"};
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    updateData: {
+      authorId: user.uid,
+      authorName: safeString(user.name, 100) || safeString(creatorHandle, 100),
+      isVerifiedCreator: true,
+      claimedFromAuthorId: data.authorId,
+      claimedAt: FieldValue.serverTimestamp(),
+    },
+  };
+}
+
 const claimcreatorrecipe = onRequest(
     {
       cors: true,
@@ -759,6 +821,10 @@ const claimcreatorrecipe = onRequest(
       maxInstances: 20,
     },
     async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({reason: "method_not_allowed"});
+      }
+
       try {
         const user = await verifyRequestUser(req);
         if (!user) {
@@ -773,17 +839,31 @@ const claimcreatorrecipe = onRequest(
         }
 
         const docRef = db.collection("recipes").doc(recipeId);
-        const doc = await docRef.get();
+        const [doc, publicUserDoc] = await Promise.all([
+          docRef.get(),
+          db.collection("users_public").doc(user.uid).get(),
+        ]);
         if (!doc.exists) {
           return res.status(404).json({reason: "recipe_not_found"});
         }
 
-        await docRef.update({
-          authorId: user.uid,
-          authorName: user.name || creatorHandle,
-          isVerifiedCreator: true,
-          claimedAt: FieldValue.serverTimestamp(),
+        const publicData = publicUserDoc.exists ? (publicUserDoc.data() || {}) : {};
+        const evaluation = evaluateRecipeClaim({
+          recipeData: doc.data(),
+          user,
+          userHandles: [
+            publicData.username,
+            publicData.displayName,
+            user.name,
+          ],
+          creatorHandle,
         });
+
+        if (!evaluation.ok) {
+          return res.status(evaluation.status).json({reason: evaluation.reason});
+        }
+
+        await docRef.update(evaluation.updateData);
 
         return res.status(200).json({recipeId, success: true});
       } catch (error) {
@@ -798,5 +878,7 @@ module.exports = {
   publishpublicvariation,
   backfillrecipesearchindex,
   claimcreatorrecipe,
+  normalizeClaimHandle,
+  evaluateRecipeClaim,
 };
 

@@ -1,0 +1,291 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
+import 'step_youtube_embed.dart';
+
+class StepYouTubeEmbedImpl extends StatefulWidget {
+  const StepYouTubeEmbedImpl({
+    super.key,
+    required this.videoId,
+    this.startSeconds,
+    this.endSeconds,
+    this.autoplay = false,
+    this.replayToken = 0,
+    this.enforceClipEnd = true,
+    this.autoActivate = false,
+  });
+
+  final String videoId;
+  final int? startSeconds;
+  final int? endSeconds;
+  final bool autoplay;
+  final int replayToken;
+  final bool enforceClipEnd;
+  final bool autoActivate;
+
+  @override
+  State<StepYouTubeEmbedImpl> createState() => _StepYouTubeEmbedImplState();
+}
+
+class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
+  static const _appOrigin = 'https://sleraapp.web.app';
+
+  WebViewController? _controller;
+  late bool _activated;
+  bool _webViewUnavailable = false;
+  bool _pageLoaded = false;
+  int? _pendingSeekSeconds;
+  bool _pendingAutoPlay = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _activated = widget.autoActivate || widget.autoplay;
+    if (_activated) {
+      _initWebView(autoplay: widget.autoplay);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StepYouTubeEmbedImpl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.videoId != widget.videoId ||
+        oldWidget.enforceClipEnd != widget.enforceClipEnd ||
+        (widget.enforceClipEnd && oldWidget.endSeconds != widget.endSeconds)) {
+      if (_activated) {
+        _initWebView(autoplay: widget.autoplay);
+      }
+      return;
+    }
+
+    if (widget.autoActivate && !_activated) {
+      _activateInlinePlayer(autoplay: widget.autoplay);
+      return;
+    }
+
+    final startChanged = oldWidget.startSeconds != widget.startSeconds;
+    final replayChanged = oldWidget.replayToken != widget.replayToken;
+    if (_activated && _controller != null && (startChanged || replayChanged)) {
+      _seekInPlayer(widget.startSeconds ?? 0, play: replayChanged);
+    }
+  }
+
+  void _activateInlinePlayer({bool autoplay = true}) {
+    setState(() => _activated = true);
+    _initWebView(autoplay: autoplay);
+  }
+
+  void _seekInPlayer(int seconds, {bool play = false}) {
+    final controller = _controller;
+    if (controller == null) return;
+    final safeSeconds = seconds < 0 ? 0 : seconds;
+    if (!_pageLoaded) {
+      _pendingSeekSeconds = safeSeconds;
+      _pendingAutoPlay = _pendingAutoPlay || play;
+      return;
+    }
+    final playScript = play
+        ? "if (player && typeof player.playVideo === 'function') { player.playVideo(); } else if (video && typeof video.play === 'function') { video.play(); }"
+        : '';
+    controller.runJavaScript('''
+      (function() {
+        var sec = $safeSeconds;
+        var player = document.getElementById('movie_player');
+        var video = document.querySelector('video');
+        if (player && typeof player.seekTo === 'function') {
+          player.seekTo(sec, true);
+        } else if (video) {
+          video.currentTime = sec;
+        }
+        $playScript
+      })();
+    ''');
+  }
+
+  void _initWebView({required bool autoplay}) {
+    try {
+      _pageLoaded = false;
+      _pendingSeekSeconds = null;
+      _pendingAutoPlay = false;
+
+      final controller = _controller ?? WebViewController();
+      if (_controller == null) {
+        controller
+          ..setJavaScriptMode(JavaScriptMode.unrestricted)
+          ..setBackgroundColor(AppColors.bgDark)
+          ..setNavigationDelegate(
+            NavigationDelegate(
+              onNavigationRequest: (request) {
+                final uri = Uri.tryParse(request.url);
+                if (uri == null) return NavigationDecision.prevent;
+                if (uri.scheme == 'about' || uri.scheme == 'data') {
+                  return NavigationDecision.navigate;
+                }
+                final host = uri.host.toLowerCase();
+                final isYouTubeEmbedHost =
+                    host.contains('youtube.com') ||
+                    host.contains('youtube-nocookie.com');
+                // Allow /embed/ main frames and non-main-frame subresources; prevent leaving to watch pages.
+                if (isYouTubeEmbedHost && uri.path.startsWith('/embed/')) {
+                  return NavigationDecision.navigate;
+                }
+                if (!request.isMainFrame) {
+                  return NavigationDecision.navigate;
+                }
+                return NavigationDecision.prevent;
+              },
+              onPageFinished: (_) {
+                _pageLoaded = true;
+                final pending = _pendingSeekSeconds;
+                if (pending != null) {
+                  final shouldPlay = _pendingAutoPlay;
+                  _pendingSeekSeconds = null;
+                  _pendingAutoPlay = false;
+                  _seekInPlayer(pending, play: shouldPlay);
+                }
+              },
+            ),
+          );
+        _controller = controller;
+      }
+
+      final embedUrl = buildYouTubeClipEmbedUrl(
+        videoId: widget.videoId,
+        startSeconds: widget.startSeconds,
+        endSeconds: widget.endSeconds,
+        autoplay: autoplay,
+        enforceClipEnd: widget.enforceClipEnd,
+        origin: _appOrigin,
+      );
+      controller.loadRequest(
+        Uri.parse(embedUrl),
+        headers: const {'Referer': '$_appOrigin/'},
+      );
+    } on Object {
+      // Widget test VM harness lacks a registered WebViewPlatform implementation.
+      _webViewUnavailable = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnailUrl = 'https://i.ytimg.com/vi/${widget.videoId}/hqdefault.jpg';
+    final hasClipRange =
+        (widget.startSeconds != null && widget.startSeconds! > 0) ||
+        (widget.enforceClipEnd &&
+            widget.endSeconds != null &&
+            widget.endSeconds! > (widget.startSeconds ?? 0));
+
+    if (_activated && _controller != null && !_webViewUnavailable) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            WebViewWidget(controller: _controller!),
+            if (hasClipRange)
+              Positioned(
+                top: AppSpacing.sm,
+                left: AppSpacing.sm,
+                child: IgnorePointer(
+                  child: _YouTubeTimestampBadge(
+                    startSeconds: widget.startSeconds,
+                    endSeconds: widget.enforceClipEnd
+                        ? widget.endSeconds
+                        : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Material(
+      color: AppColors.bgDark,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _activateInlinePlayer(autoplay: true),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RecipeImage(
+              url: thumbnailUrl,
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+            ),
+            Container(color: AppColors.overlayMid),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.bgDark.withValues(alpha: 0.78),
+                  shape: BoxShape.circle,
+                ),
+                child: const AppIcon(
+                  AppIcons.play,
+                  selected: true,
+                  color: AppColors.textOnDark,
+                  size: AppIconSize.feature,
+                ),
+              ),
+            ),
+            if (hasClipRange)
+              Positioned(
+                top: AppSpacing.sm,
+                left: AppSpacing.sm,
+                child: _YouTubeTimestampBadge(
+                  startSeconds: widget.startSeconds,
+                  endSeconds: widget.enforceClipEnd
+                      ? widget.endSeconds
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _YouTubeTimestampBadge extends StatelessWidget {
+  const _YouTubeTimestampBadge({this.startSeconds, this.endSeconds});
+
+  final int? startSeconds;
+  final int? endSeconds;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.overlayMid,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.dividerDark, width: 0.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppIcon(
+            AppIcons.timer,
+            color: AppColors.warning,
+            size: 12,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            formatClipTimestampRange(startSeconds, endSeconds),
+            style: AppTypography.caption2.copyWith(
+              color: AppColors.textOnDark,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -133,6 +133,7 @@ class PublicVariationService {
               'imageUrls': step.imageUrls,
               'videoUrls': step.videoUrls,
               'videoTimestamp': step.videoTimestamp,
+              'videoEndTimestamp': step.videoEndTimestamp,
             },
           )
           .toList(),

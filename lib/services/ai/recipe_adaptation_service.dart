@@ -45,6 +45,7 @@ class RecipeAdaptationService {
               'imageUrls': s.imageUrls,
               'videoUrls': s.videoUrls,
               'videoTimestamp': s.videoTimestamp,
+              'videoEndTimestamp': s.videoEndTimestamp,
             },
           )
           .toList(),
@@ -170,6 +171,7 @@ class RecipeAdaptationService {
       imageUrls: fallback?.imageUrls ?? [],
       videoUrls: fallback?.videoUrls ?? const [],
       videoTimestamp: fallback?.videoTimestamp,
+      videoEndTimestamp: fallback?.videoEndTimestamp,
     );
   }
 

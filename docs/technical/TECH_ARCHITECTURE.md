@@ -146,31 +146,30 @@ Slera's Food Intelligence engine bridges personal household pantry management wi
 - **Ontology-Synchronized Auto-Replenishment**: Cross-language deduplication and replenishment candidate evaluation when inventory decays below 0.4.
 
 ### Domain 4: Ecosystem & Aggregation Readiness
-- **Commodity Basket Engine**: Computes weighted basket totals (e.g. *Sembako*, Protein Staples) and store-type price spreads (`traditional_market` vs `supermarket` vs `wholesale`).
-- **Privacy & K-Anonymity**: Enforces minimum sample thresholds ($k \ge 3$) with zero contributor PII leakage.
-- **Public Aggregate Caching**: Anonymized snapshots written to `market_trends_aggregated/{region}_{city}_{basketId}`.
+- **Commodity Basket Engine**: Computes weighted basket totals (e.g. *Sembako*, Protein Staples) and store-type price spreads (`traditional_market` vs `supermarket` vs `wholesale`) inside `functions/src/market_trends.js`.
+- **Privacy & K-Anonymity**: Current aggregation prototype uses `MIN_K_ANONYMITY = 3` in `market_trends.js` (`k >= 50` target and formal DP/anonymization gates are deferred to future commercial release).
+- **Phase 1 Remote Gate**: Consumer-facing Market Radar, Basket Optimization, and Store Price Comparison UI surfaces default to **disabled** via Remote Config (`feature_market_radar_trends`, `feature_basket_optimization`, `feature_store_price_comparison` = `false`) during Phase 1 Customer-First rollout.
 
 ### Domain 5: Edge Pre-Filtering & Token Shield (On-Device OCR)
 `[Status: Implemented]`
 - **Edge Text Recognition**: On-device `google_mlkit_text_recognition` (`OnDeviceOcrService`) extracting line blocks before network transmission.
 - **Deterministic Retail Regex**: Instant $0 token parser for high-frequency Indonesian modern trade (Indomaret, Alfamart, Super Indo, Hypermart).
-- **3-Tier Hybrid Ingestion Routing**: Deterministic Regex ($0 cost) $\to$ Text-Only LLM Fast-Path (~70% token reduction) $\to$ Multi-modal Gemini Vision Fallback.
+- **3-Tier Hybrid Ingestion Routing**: Deterministic Regex ($0 cost) $\to$ Text-Only LLM Fast-Path $\to$ Multi-modal Gemini Vision Fallback.
 
 ### Domain 6: Zero-Friction Messaging Ingestion (WhatsApp & Telegram Webhooks)
-`[Status: Implemented]`
-- **Messaging Webhook Gateway**: Cloud Function `receiptwebhook` handling inbound media, phone pairing via short codes (`SLR-xxxx`), and instant FCM push notification alerts.
-- **Hero Pantry Prompts**: Prominent action banners across empty pantry views and intake menus driving WhatsApp adoption.
+`[Status: Planned — Future Goal]`
+- **Current State**: `functions/src/receipt_webhook.js` (`receiptwebhook`) creates placeholder `receipt_inbox` records (`items: []`, `total: 0`, `sourceMediaUrl: "whatsapp_media://..."`) and pairing short codes (`SLR-xxxx`), without downloading WhatsApp/Telegram binary media, running webhook OCR, or replying via bot APIs.
+- **Phase 1 Gate**: Hidden behind `FeatureFlags.enableMessagingReceiptForwarder = false` until full media ingestion and consumer retention are validated.
 
 ### Domain 7: Commercial Kitchen & Catering Intelligence
-`[Status: Implemented]`
-- **Interactive Batch Costing**: `CateringQuotationSheet` with portion presets (25, 50, 100, 250, 500 portions), target gross margin slider (20% to 75%), packaging and overhead adders.
-- **Direct Recipe Surface Integration**: One-tap "Mode Bisnis & Penawaran Katering" trigger directly on `RecipeDetailPage` cost summary card.
+`[Status: Implemented — Feature-Gated Off in Phase 1]`
+- **Current State**: `CateringQuotationSheet` provides portion presets (25–500 portions), target margin slider, and packaging/overhead inputs.
+- **Phase 1 Gate**: Gated behind `FeatureFlags.enableB2BCatering = false` as a **Future Goal** while core focus remains on B2C home cooks, pending validation against entrenched Indonesian F&B POS/HPP incumbents (Moka, Majoo, ESB).
 
-### Domain 8: Enterprise BigQuery Lakehouse & Change Data Capture (CDC)
-`[Status: Implemented]`
-- **CDC Streaming Triggers**: `bigquery_export.js` streaming validated price contributions and daily commodity baskets into Google BigQuery.
-- **Spatial Resolution & Anonymization**: Strips raw GPS into Uber H3 spatial index tokens (resolution 7, ~5km²) and hashes contributor IDs via HMAC-SHA256 with server-side salt.
-- **Institutional K-Anonymity Gate**: Rejects any analytical or public inflation queries where sample contributor density is $k < 50$.
+### Domain 8: Offline Market Data Exporter & Future BigQuery Lakehouse
+`[Status: Planned — Future Goal]`
+- **Current State**: No `bigquery_export.js` Cloud Function CDC trigger or Uber H3 spatial indexer exists in `functions/src/`. An offline utility (`scripts/export_market_basket_bigquery.js`) transforms static seed JSON files into sample `functions/schemas/*.ndjson` exports, and `exports/retail_market_prices.json` holds 43 static SKUs while `tools/scrapers/retail_dataset_builder.js` is empty (0 bytes).
+- **Future Horizon Requirements**: Live BigQuery streaming, institutional $k \ge 50$ enforcement, UU PDP consent/privacy updates, and ToS amendments are deferred until verified B2C consumer density and legal review are completed.
 
 ---
 

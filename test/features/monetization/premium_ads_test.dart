@@ -21,7 +21,7 @@ void main() {
     HttpOverrides.global = _MockHttpOverrides();
   });
 
-  test('AdService grants reward on rewarded ad fallback', () {
+  test('AdService does not grant free reward when rewarded ad is unavailable', () {
     final adService = AdService();
     int rewardedAmount = 0;
     bool isCompleted = false;
@@ -35,7 +35,7 @@ void main() {
       },
     );
 
-    expect(rewardedAmount, equals(5));
+    expect(rewardedAmount, equals(0));
     expect(isCompleted, isTrue);
   });
 

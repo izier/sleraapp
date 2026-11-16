@@ -8,7 +8,6 @@ const path = require("path");
 const os = require("os");
 
 const {YoutubeTranscript} = require("youtube-transcript");
-const ytdl = require("@distube/ytdl-core");
 const {logger, geminiApiKey, verifyServerAuth} = require("./config");
 
 const MODEL_NAME = "gemini-3.8-flash";
@@ -42,7 +41,7 @@ CRITICAL RULES:
 7. VIDEO FILE RULE: If a video file is attached, inspect the visible text,
    spoken audio, scene context, ingredients, quantities, timers, and steps.
    Only extract what is visible or audible.
-8. TIMESTAMPS & STEP MEDIA: For video sources, populate the step's "videoTimestamp" with the start time of the step in seconds (integer) whenever the evidence supports it. Do not invent timestamps. If the evidence provides step-specific video URLs or step-specific image URLs, extract them strictly into their respective step's "videoUrls" or "imageUrls" array.
+8. TIMESTAMPS & STEP CLIPS: For video sources or timestamped transcripts (e.g. [42s]), populate each step's "videoTimestamp" (clip start time in integer seconds) and "videoEndTimestamp" (clip end time in integer seconds) whenever the evidence supports it, ensuring videoEndTimestamp > videoTimestamp. Do not invent timestamps. If the evidence provides step-specific video URLs or step-specific image URLs, extract them strictly into their respective step's "videoUrls" or "imageUrls" array. Set root "videoUrl" if a playable source video URL is present.
 9. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
    Extract other high-level finished dish images into root-level "imageUrls".
    Extract step-by-step preparation or cooking instruction images strictly into
@@ -64,6 +63,7 @@ JSON SCHEMA:
   "description": "",
   "mainImageUrl": "",
   "imageUrls": [],
+  "videoUrl": "",
   "servings": 1,
   "ingredients": [
     {
@@ -79,7 +79,8 @@ JSON SCHEMA:
       "timers": [],
       "imageUrls": [],
       "videoUrls": [],
-      "videoTimestamp": 0
+      "videoTimestamp": null,
+      "videoEndTimestamp": null
     }
   ],
   "originalLanguage": "en",
@@ -222,22 +223,27 @@ async function fetchCaptionTrackText(baseUrl) {
   const data = response.data;
 
   if (data && typeof data === "object" && Array.isArray(data.events)) {
-    const parts = [];
+    const lines = [];
 
     for (const event of data.events) {
       if (!Array.isArray(event.segs)) continue;
 
-      for (const seg of event.segs) {
-        if (seg && seg.utf8) {
-          parts.push(seg.utf8);
-        }
+      const text = event.segs
+          .map((seg) => (seg && seg.utf8 ? seg.utf8 : ""))
+          .join("")
+          .replace(/\s+/g, " ")
+          .trim();
+      if (!text) continue;
+
+      if (typeof event.tStartMs === "number" && event.tStartMs >= 0) {
+        const startSec = Math.floor(event.tStartMs / 1000);
+        lines.push(`[${startSec}s] ${text}`);
+      } else {
+        lines.push(text);
       }
     }
 
-    return parts
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
+    return lines.join("\n").trim();
   }
 
   return decodeHtmlEntities(String(data || ""))
@@ -352,11 +358,38 @@ function extractYoutubeTranscriptPackageText(result) {
     return "";
   }
 
-  return result.value
-      .map((item) => item.text || "")
+  const items = result.value.filter(
+      (item) => item && typeof item.text === "string" && item.text.trim(),
+  );
+  if (items.length === 0) return "";
+
+  const durations = items
+      .map((item) => Number(item.duration))
+      .filter((d) => Number.isFinite(d) && d > 0);
+  const offsets = items
+      .map((item) => Number(item.offset))
+      .filter((o) => Number.isFinite(o) && o >= 0);
+  // youtube-transcript emits milliseconds for srv3 XML and seconds for classic XML.
+  const avgDuration = durations.length > 0 ?
+    durations.reduce((sum, val) => sum + val, 0) / durations.length :
+    0;
+  const maxOffset = offsets.length > 0 ? Math.max(...offsets) : 0;
+  const isMilliseconds = avgDuration >= 200 || maxOffset >= 2000;
+
+  return items
+      .map((item) => {
+        const cleanText = item.text.replace(/\s+/g, " ").trim();
+        const rawOffset = Number(item.offset);
+        if (Number.isFinite(rawOffset) && rawOffset >= 0) {
+          const seconds = isMilliseconds ?
+            Math.floor(rawOffset / 1000) :
+            Math.floor(rawOffset);
+          return `[${seconds}s] ${cleanText}`;
+        }
+        return cleanText;
+      })
       .filter(Boolean)
-      .join(" ")
-      .replace(/\s+/g, " ")
+      .join("\n")
       .trim();
 }
 
@@ -705,27 +738,6 @@ async function uploadVideoForGemini(url, tempVideoPath, fileManager) {
   }
 
   return uploadedFile;
-}
-
-/**
- * @param {string} videoId YouTube video ID.
- * @param {string} tempVideoPath Temp file path.
- * @return {Promise<void>}
- */
-async function downloadYouTubeVideoDirectly(videoId, tempVideoPath) {
-  const stream = ytdl(`https://www.youtube.com/watch?v=${videoId}`, {
-    quality: "lowest",
-    filter: "audioandvideo",
-  });
-
-  const writer = fs.createWriteStream(tempVideoPath);
-  stream.pipe(writer);
-
-  await new Promise((resolve, reject) => {
-    writer.on("finish", resolve);
-    writer.on("error", reject);
-    stream.on("error", reject);
-  });
 }
 
 /**
@@ -1301,6 +1313,7 @@ const scrapevideometadata = onRequest(
         let hasReadableEvidence = false;
         let hasVideoEvidence = false;
         let proxyData = null;
+        let resolvedDirectVideoUrl = "";
 
         if (sharedText && typeof sharedText === "string" && sharedText.trim()) {
           promptEvidence += `USER SHARED CAPTION:\n${sharedText.trim()}\n`;
@@ -1419,6 +1432,7 @@ const scrapevideometadata = onRequest(
               const directVideoUrl = findDirectVideoUrl(proxyData);
 
               if (directVideoUrl) {
+                resolvedDirectVideoUrl = directVideoUrl;
                 try {
                   logger.info("Direct video URL found. Uploading to Gemini.");
 
@@ -1483,13 +1497,8 @@ const scrapevideometadata = onRequest(
           });
         }
 
-        const sanitizedEvidence = promptEvidence
-            .replace(/New York Times/gi, "Classic Cooking")
-            .replace(/NYT/gi, "Classic Cooking")
-            .replace(/nytimes\.com/gi, "cooking.com");
-
         let finalPrompt =
-          `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${sanitizedEvidence}`;
+          `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${promptEvidence}`;
 
         if (uploadedFile || useNativeYouTubeUri) {
           finalPrompt +=
@@ -1525,32 +1534,11 @@ const scrapevideometadata = onRequest(
           }
         }
 
-        if (!result && useNativeYouTubeUri) {
+        if (!result && useNativeYouTubeUri && promptEvidence.trim()) {
           logger.info(
-              "Native YouTube fileUri failed across models; trying ytdl / text-only fallback.",
+              "Native YouTube fileUri failed across models; trying text-only fallback.",
           );
-          try {
-            await downloadYouTubeVideoDirectly(videoId, tempVideoPath);
-            uploadedFile = await fileManager.uploadFile(tempVideoPath, {
-              mimeType: "video/mp4",
-              displayName: "recipe_video",
-            });
-          } catch (ytdlError) {
-            logger.warn("Direct YouTube video download fallback failed", {
-              message: ytdlError.message,
-            });
-          }
-
-          const fallbackContent = [];
-          if (uploadedFile && uploadedFile.file) {
-            fallbackContent.push({
-              fileData: {
-                mimeType: uploadedFile.file.mimeType,
-                fileUri: uploadedFile.file.uri,
-              },
-            });
-          }
-          fallbackContent.push({text: finalPrompt});
+          const fallbackContent = [{text: finalPrompt}];
 
           for (const candidateModel of candidateModels) {
             try {
@@ -1598,6 +1586,17 @@ const scrapevideometadata = onRequest(
             return res.status(200).json(scrapedStandard.schemaRecipe);
           }
           recipeJson = needsMoreContent();
+        }
+
+        if (recipeJson && recipeJson.needsMoreContent !== true) {
+          if (!recipeJson.videoUrl) {
+            if (isYouTube && normalizedUrl) {
+              recipeJson.videoUrl = normalizedUrl;
+            } else if (resolvedDirectVideoUrl) {
+              recipeJson.videoUrl = resolvedDirectVideoUrl;
+            }
+          }
+          recipeJson.steps = normalizeStepClips(recipeJson.steps);
         }
 
         return res.status(200).json(recipeJson);
@@ -1652,6 +1651,57 @@ const scrapevideometadata = onRequest(
     },
 );
 
+/**
+ * Normalizes per-step clip bounds so end timestamps strictly follow starts.
+ * When a step has a start timestamp without an explicit end timestamp, falls
+ * back to the next step's start timestamp if strictly greater.
+ *
+ * @param {Array<Object>=} rawSteps Parsed steps array.
+ * @return {Array<Object>}
+ */
+function normalizeStepClips(rawSteps) {
+  if (!Array.isArray(rawSteps)) return [];
+
+  const cleaned = rawSteps.map((step) => {
+    if (!step || typeof step !== "object") return step;
+    const rawStart = Number(step.videoTimestamp);
+    const hasStart = Number.isFinite(rawStart) && rawStart >= 0;
+    const start = hasStart ? Math.floor(rawStart) : null;
+    const rawEnd = Number(step.videoEndTimestamp);
+    const hasEnd =
+      start !== null && Number.isFinite(rawEnd) && rawEnd > start;
+    const end = hasEnd ? Math.floor(rawEnd) : null;
+    return Object.assign({}, step, {
+      videoTimestamp: start,
+      videoEndTimestamp: end,
+    });
+  });
+
+  for (let i = 0; i < cleaned.length - 1; i++) {
+    const cur = cleaned[i];
+    if (!cur || typeof cur !== "object") continue;
+    if (cur.videoTimestamp === null || cur.videoTimestamp === undefined) {
+      continue;
+    }
+    if (cur.videoEndTimestamp !== null && cur.videoEndTimestamp !== undefined) {
+      continue;
+    }
+    for (let j = i + 1; j < cleaned.length; j++) {
+      const next = cleaned[j];
+      const nextStart = next && next.videoTimestamp;
+      if (
+        typeof nextStart === "number" &&
+        nextStart > cur.videoTimestamp
+      ) {
+        cur.videoEndTimestamp = nextStart;
+        break;
+      }
+    }
+  }
+
+  return cleaned;
+}
+
 module.exports = {
   scrapevideometadata,
   findRecipeJsonLd,
@@ -1661,5 +1711,7 @@ module.exports = {
   scrapeStandardPageEvidence,
   isVideoSocialUrl,
   extractYouTubeVideoId,
+  extractYoutubeTranscriptPackageText,
+  normalizeStepClips,
 };
 

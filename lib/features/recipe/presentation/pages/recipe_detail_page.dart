@@ -1,4 +1,5 @@
 import 'package:slera/features/chat/presentation/providers/chat_provider.dart';
+import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
@@ -897,7 +898,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           Text(t.steps, style: AppTypography.title3Emphasized),
           const SizedBox(height: AppSpacing.sm),
           for (var index = 0; index < displayRecipe.steps.length; index++)
-            _StepItem(index: index, step: displayRecipe.steps[index]),
+            _StepItem(
+              index: index,
+              step: displayRecipe.steps[index],
+              recipeVideoUrl: displayRecipe.videoUrl,
+              recipeSourceUrl: displayRecipe.sourceUrl,
+            ),
           const SizedBox(height: AppSpacing.lg),
           _CookRatingsSection(recipeId: recipe.id),
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
@@ -1771,6 +1777,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                           _StepItem(
                             index: index,
                             step: displayRecipe.steps[index],
+                            recipeVideoUrl: displayRecipe.videoUrl,
+                            recipeSourceUrl: displayRecipe.sourceUrl,
                           ),
                       ],
                     ),
@@ -2772,14 +2780,27 @@ class _QuickSpecPill extends StatelessWidget {
 }
 
 class _StepItem extends StatelessWidget {
-  const _StepItem({required this.index, required this.step});
+  const _StepItem({
+    required this.index,
+    required this.step,
+    this.recipeVideoUrl,
+    this.recipeSourceUrl,
+  });
   final int index;
   final Step step;
+  final String? recipeVideoUrl;
+  final String? recipeSourceUrl;
+
+  bool get _hasStepClipTiming =>
+      (step.videoTimestamp != null && step.videoTimestamp! > 0) ||
+      (step.videoEndTimestamp != null &&
+          step.videoEndTimestamp! > (step.videoTimestamp ?? 0));
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final showStepVideo = step.videoUrls.isNotEmpty || _hasStepClipTiming;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -2824,6 +2845,19 @@ class _StepItem extends StatelessWidget {
                         );
                       },
                     ),
+                  ),
+                ],
+                if (showStepVideo) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  StepVideoSync(
+                    imageUrls: const [],
+                    videoUrls: step.videoUrls,
+                    videoTimestamp: step.videoTimestamp,
+                    videoEndTimestamp: step.videoEndTimestamp,
+                    fallbackVideoUrl: recipeVideoUrl,
+                    fallbackSourceUrl: recipeSourceUrl,
+                    requireStepClipForFallback: true,
+                    height: 200,
                   ),
                 ],
                 if (step.timers.isNotEmpty) ...[

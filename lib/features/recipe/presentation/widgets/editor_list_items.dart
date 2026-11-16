@@ -104,13 +104,19 @@ List<Widget> buildStepTiles({
     if (i > 0) tiles.add(const SizedBox(height: AppSpacing.sm));
 
     final totalDuration = step.timers.fold(0, (sum, val) => sum + val);
+    final durationLabel = totalDuration == 0
+        ? null
+        : friendlyDurationLabel(t, Duration(seconds: totalDuration));
+    final clipLabel = _stepClipSubtitleLabel(step);
+    final subtitleParts = [
+      ?durationLabel,
+      ?clipLabel,
+    ];
 
     tiles.add(
       EditorTile(
         title: '${step.index + 1}. ${step.instruction}',
-        subtitle: totalDuration == 0
-            ? null
-            : friendlyDurationLabel(t, Duration(seconds: totalDuration)),
+        subtitle: subtitleParts.isEmpty ? null : subtitleParts.join(' • '),
         imageUrls: step.imageUrls,
         tooltip: t.removeStep,
         onRemove: () => onRemove(i),
@@ -120,6 +126,28 @@ List<Widget> buildStepTiles({
     );
   }
   return tiles;
+}
+
+String? _stepClipSubtitleLabel(Step step) {
+  final start = step.videoTimestamp;
+  final end = step.videoEndTimestamp;
+  final hasTimedClip =
+      start != null && (start > 0 || (end != null && end > start));
+  if (hasTimedClip) {
+    final startStr = _formatClipSeconds(start);
+    if (end != null && end > start) {
+      return 'Clip $startStr–${_formatClipSeconds(end)}';
+    }
+    return 'Clip $startStr';
+  }
+  if (step.videoUrls.isNotEmpty) return 'Video clip';
+  return null;
+}
+
+String _formatClipSeconds(int seconds) {
+  final m = (seconds ~/ 60).toString().padLeft(2, '0');
+  final s = (seconds % 60).toString().padLeft(2, '0');
+  return '$m:$s';
 }
 
 // ── EditorTile ───────────────────────────────────────────────────────────────

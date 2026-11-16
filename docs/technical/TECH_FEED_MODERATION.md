@@ -108,6 +108,8 @@ Every video upload passes through an automated review pipeline before reaching p
 
 ### Automated Takedown Triggers (`functions/src/social_triggers.js`)
 
+> **Phase 1 Rollout Note:** During Phase 1 Customer-First rollout, the Bites video reel feed (`feature_bites_video_feed`) and Bites creator uploads (`feature_bites_upload`) are disabled by default via Remote Config (`remote_config.json`) while core home discovery (`recipes` feed) and cook-mode retention are validated.
+
 - When `/video_reports` count for a `postId` exceeds **3 unique reporter flags**, post status automatically transitions to `flagged_moderation` and is hidden from public feeds immediately.
 - Writes an immutable audit entry into `/audit_logs/{logId}` for compliance review.
 

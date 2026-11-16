@@ -1,0 +1,93 @@
+const assert = require("node:assert/strict");
+const {describe, it} = require("node:test");
+const {evaluateRecipeClaim} = require("../src/recipes");
+
+describe("Creator Recipe Claim Validation Tests", () => {
+  it("rejects claiming a recipe not authored by external_source", () => {
+    const res = evaluateRecipeClaim({
+      recipeData: {
+        authorId: "other_user_123",
+        sourceType: "original",
+        sourceAuthor: "chef_budi",
+      },
+      user: {uid: "attacker_1"},
+      userHandles: ["chef_budi"],
+      creatorHandle: "chef_budi",
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 403);
+    assert.equal(res.reason, "recipe_not_claimable");
+  });
+
+  it("rejects already-verified recipes", () => {
+    const res = evaluateRecipeClaim({
+      recipeData: {
+        authorId: "external_source",
+        sourceType: "imported",
+        sourceAuthor: "chef_budi",
+        isVerifiedCreator: true,
+      },
+      user: {uid: "user_1"},
+      userHandles: ["chef_budi"],
+      creatorHandle: "chef_budi",
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 403);
+    assert.equal(res.reason, "recipe_not_claimable");
+  });
+
+  it("rejects caller whose profile handles do not match creatorHandle", () => {
+    const res = evaluateRecipeClaim({
+      recipeData: {
+        authorId: "external_source",
+        sourceType: "imported",
+        sourceAuthor: "chef_budi",
+      },
+      user: {uid: "attacker_1"},
+      userHandles: ["random_user"],
+      creatorHandle: "@chef_budi",
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 403);
+    assert.equal(res.reason, "handle_mismatch");
+  });
+
+  it("rejects claim when source attribution belongs to a different creator", () => {
+    const res = evaluateRecipeClaim({
+      recipeData: {
+        authorId: "external_source",
+        sourceType: "imported",
+        sourceAuthor: "chef_sinta",
+      },
+      user: {uid: "user_1"},
+      userHandles: ["chef_budi"],
+      creatorHandle: "chef_budi",
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 403);
+    assert.equal(res.reason, "source_attribution_mismatch");
+  });
+
+  it("allows verified handle match on unclaimed imported recipe", () => {
+    const res = evaluateRecipeClaim({
+      recipeData: {
+        authorId: "external_source",
+        sourceType: "imported",
+        sourceAuthor: "@Chef_Budi",
+      },
+      user: {uid: "uid_budi", name: "Chef Budi"},
+      userHandles: ["chef_budi"],
+      creatorHandle: "chef_budi",
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.status, 200);
+    assert.equal(res.updateData.authorId, "uid_budi");
+    assert.equal(res.updateData.isVerifiedCreator, true);
+    assert.equal(res.updateData.claimedFromAuthorId, "external_source");
+  });
+});

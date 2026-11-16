@@ -1,56 +1,60 @@
-# Slera Documentation Portal & Navigation Index
+# Slera Master Documentation Index
 
-> **Last verified against code: 2026-08-06**  
-> **Welcome to the Slera Documentation Hub**
-
-Slera's documentation is organized into two specialized tracks to support both human product strategy management and technical implementation by software engineers and AI agents.
-
----
-
-## 1. Master Track — Product Strategy & Business (PM View)
-
-Humane, strategic, and business-focused documentation designed for Product Managers, Founders, and Stakeholders.
-
-| Document | Description | Target Audience | Status |
-| --- | --- | --- | --- |
-| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Product vision, strategic wedge ("See it → Cook it"), 5-step loop, brand voice, personas, consumer tier limits. | Product Manager, Stakeholders | `[Status: Implemented]` |
-| **[MASTER_ROADMAP.md](./master/MASTER_ROADMAP.md)** | Phase 0 P0 Safety Gate & Pass/Fail Matrix, 4-phase feature backlog, and metric instrumentation plan. | Product Manager, Team Leads | `[Status: Implemented]` |
-| **[MASTER_RIGHTS_RISK.md](./master/MASTER_RIGHTS_RISK.md)** | Target social-content ingestion and takedown policy; current-code gaps are stated explicitly. | Product Manager, Legal, Ops | `[Status: Planned]` |
+> **Status:** Active Documentation Portal (Last Aligned: November 2026 — Customer-First Phase 0/1)
+>
+> **Quick Navigation:** Always keep this index as your starting point before modifying product code or writing new docs.
 
 ---
 
-## 2. Technical Track — System Architecture & Engineering (Dev/Agent View)
+## Strategic & Product Foundations
 
-Precise technical specifications, API contracts, security rule schemas, feed algorithms, and engineering conventions for Developers and AI Agents.
-
-| Document | Description | Target Audience | Status |
-| --- | --- | --- | --- |
-| **[TECH_ARCHITECTURE.md](./technical/TECH_ARCHITECTURE.md)** | Client/backend system topology, directory structure, Gemini `gemini-3.8-flash` engine spec, controller lifecycle fixes. | Developers, Architects, Agents | `[Status: Implemented]` |
-| **[TECH_SECURITY_RULES.md](./technical/TECH_SECURITY_RULES.md)** | Cloud Functions Auth & App Check contract, hardened Firestore rules (`/video_posts`), Storage rules (`bites/$userId/$fileName`). | Backend Engineers, Auditors, Agents | `[Status: Implemented]` |
-| **[TECH_FEED_MODERATION.md](./technical/TECH_FEED_MODERATION.md)** | Paginated pantry-aware feed engine algorithm, upload review pipeline (`pending`, `approved`, `flagged`), abuse reporting queue. | Backend/Feed Engineers, Agents | `[Status: Implemented]` |
-| **[TECH_DEV_RULES_GATES.md](./technical/TECH_DEV_RULES_GATES.md)** | Engineering standards, AI agent core constraints, relative Markdown link rules, automated release gates. | Developers, QA, AI Agents | `[Status: Implemented]` |
+| Document | Scope & Purpose | Status |
+| :--- | :--- | :--- |
+| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Consumer-first kitchen loop, personas (with Guest browse), core app surfaces, AI credit policy, and future-horizon exclusions | `[Status: Active — Customer-First]` |
+| **[MASTER_ROADMAP.md](./master/MASTER_ROADMAP.md)** | Honest separation of Current Phases (Phase 0–2 Consumer Kitchen) vs. Future Goals (Phase 3–4 B2B, Bites, DaaS) | `[Status: Active]` |
+| **[MASTER_RIGHTS_RISK.md](./master/MASTER_RIGHTS_RISK.md)** | Copyright risk assessment, `video.js` external URL policy, DMCA gap, and Bites Phase 2/3 remote gating | `[Status: Active]` |
 
 ---
 
-## 3. Retained Operational Runbooks & Historical Logs
+## Technical Architecture & Engineering Specs
 
-Dedicated operational tools, test matrices, design tokens, and logs retained alongside the strategic layer.
-
-| Document | Operational Purpose |
-| --- | --- |
-| **[AI_CONTEXT.md](./AI_CONTEXT.md)** | Agent constraints, forbidden behaviors, and prompt boundaries. |
-| **[APP_CHECK_TROUBLESHOOTING.md](./APP_CHECK_TROUBLESHOOTING.md)** | Device, emulator, and token debug runbook for Firebase App Check. |
-| **[AUDIT.md](./AUDIT.md)** | Living security audit history log and remediation tracking. |
-| **[CHANGELOG.md](./CHANGELOG.md)** | Version release history and change log. |
-| **[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)** | UI design tokens, typography, radius tokens, and core components. |
-| **[FIRESTORE_RULES_MATRIX.md](./FIRESTORE_RULES_MATRIX.md)** | Executable Firestore rules unit test coverage matrix. |
-| **[DEVELOPMENT_RULES.md](./DEVELOPMENT_RULES.md)** | Detailed engineering conventions and PR checklist. |
-| **[RELEASE_GATE.md](./RELEASE_GATE.md)** | Current executable release commands and smoke-test checklist. |
+| Document | Scope & Purpose | Status |
+| :--- | :--- | :--- |
+| **[TECH_ARCHITECTURE.md](./technical/TECH_ARCHITECTURE.md)** | Client/backend topology, Gemini ingestion, Edge OCR, plus accurate status for gated/future Domains 4–8 | `[Status: Active]` |
+| **[TECH_SECURITY_RULES.md](./technical/TECH_SECURITY_RULES.md)** | Cloud Firestore Security Rules, Cloud Storage rules, App Check, and AI credit server integrity | `[Status: Implemented]` |
+| **[TECH_FEED_MODERATION.md](./technical/TECH_FEED_MODERATION.md)** | Pantry-aware ranking formula, moderation states, and automated flag threshold (`> 3` unique reports in `social_triggers.js`) | `[Status: Active — Bites Gated]` |
+| **[TECH_DEV_RULES_GATES.md](./technical/TECH_DEV_RULES_GATES.md)** | Engineering standards, state management rules, relative link conventions, and CI gates | `[Status: Implemented]` |
+| **[WORKFLOW_MICRO_MESO_INTELLIGENCE.md](./technical/WORKFLOW_MICRO_MESO_INTELLIGENCE.md)** | Micro (active consumer) vs. Meso/Macro (future B2B & BigQuery goals) pipeline status | `[Status: Active]` |
 
 ---
 
-## 4. Documentation Principles
+## Strategy & Product Reference
 
-1. **Explicit Status Labels**: Every roadmap item, feature section, and security control is tagged with `[Status: Implemented]`, `[Status: Planned]`, `[Status: Blocked]`, or `[Status: Deprecated]`.
-2. **Relative Markdown Links**: All documentation links use relative paths for universal portability across git platforms and local IDEs.
-3. **Repository Source of Truth**: Technical parameters are checked against repository source. Deployment state requires a separate release verification.
+| Document | Scope & Purpose | Status |
+| :--- | :--- | :--- |
+| **[slera_description.md](./technical/slera_description.md)** | Brand, B2C kitchen loop, Free/Plus/Pro tier boundaries, and future commercial notes | `[Status: Active]` |
+| **[slera_food_intelligence_blueprint.md](./technical/slera_food_intelligence_blueprint.md)** | Horizon 1 (Consumer-First) vs. Horizon 2 (Future DaaS hypothesis) strategic evaluation & validation gates | `[Status: Reference — Exploratory]` |
+| **[CHAT_COMPETITIVE_ANALYSIS.md](./technical/CHAT_COMPETITIVE_ANALYSIS.md)** | Messaging benchmark analysis (Horizon 2+ collaboration parity) | `[Status: Reference]` |
+
+---
+
+## Operational & Developer Logs
+
+| Document | Scope & Purpose | Status |
+| :--- | :--- | :--- |
+| **[AI_CONTEXT.md](./AI_CONTEXT.md)** | Agent constraints, reusable widgets, core services, active debt, and current priorities | `[Status: Active]` |
+| **[APP_CHECK_TROUBLESHOOTING.md](./APP_CHECK_TROUBLESHOOTING.md)** | Device Play Integrity & App Check token setup guide | `[Status: Implemented]` |
+| **[AUDIT.md](./AUDIT.md)** | Living security audit history log and remediation checks | `[Status: Implemented]` |
+| **[CHANGELOG.md](./CHANGELOG.md)** | Version release history and change logs | `[Status: Implemented]` |
+| **[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)** | UI design tokens, typography, spacing, and adaptive breakpoints | `[Status: Implemented]` |
+| **[FIRESTORE_RULES_MATRIX.md](./FIRESTORE_RULES_MATRIX.md)** | Executable verification matrix for `firestore.rules` | `[Status: Implemented]` |
+| **[DEVELOPMENT_RULES.md](./DEVELOPMENT_RULES.md)** | Detailed engineering rules (see canonical summary in `TECH_DEV_RULES_GATES.md`) | `[Status: Reference]` |
+| **[RELEASE_GATE.md](./RELEASE_GATE.md)** | Executable release verification commands (`flutter analyze`, `flutter test`, `check:release:nonflutter`) | `[Status: Implemented]` |
+
+---
+
+## Documentation Standards
+
+1. **Explicit Status Labels**: Every roadmap item, feature section, and blueprint capability MUST carry an explicit status tag (`[Status: Implemented]`, `[Status: Implemented — Feature-Gated Off in Phase 1]`, `[Status: Planned]`, `[Status: Planned — Future Goal]`, `[Status: Blocked / Decision Needed]`).
+2. **Relative Markdown Links**: Always link across docs using relative paths (`[Label](./path/file.md)`).
+3. **Current Phase vs. Future Goal Discipline**: Never describe gated, stubbed, or future-horizon features as active shipped functionality.

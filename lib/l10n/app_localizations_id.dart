@@ -7163,4 +7163,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get pantryChefExpiringTag => 'Segera Habis';
+
+  @override
+  String recipeImportCreditHint(int cost) {
+    return 'Memakai $cost kredit AI untuk menyusun bahan dan langkah';
+  }
+
+  @override
+  String get billingUnavailableError => 'Pembayaran toko tidak tersedia di perangkat ini.';
+
+  @override
+  String get subscriptionVerifyFailed => 'Gagal memverifikasi pembelian Anda. Silakan coba lagi.';
+
+  @override
+  String get browseAsGuest => 'Jelajahi sebagai Tamu';
+
+  @override
+  String get guestSignInAction => 'Masuk / Buat Akun';
+
+  @override
+  String get guestProfileDescription => 'Masuk gratis untuk menyimpan resep, menyinkronkan dapur & daftar belanja, serta mendapatkan kredit AI bulanan.';
+
+  @override
+  String get guestActionRequiresSignIn => 'Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI.';
 }

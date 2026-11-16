@@ -1,3 +1,5 @@
+import '../../core/config/cloud_functions_config.dart';
+
 class EnvConfig {
   const EnvConfig({
     required this.environment,
@@ -12,14 +14,14 @@ class EnvConfig {
 
   static EnvConfig dev() => const EnvConfig(
     environment: 'dev',
-    apiBaseUrl: 'https://dev.api.slera.app',
+    apiBaseUrl: CloudFunctionsConfig.baseUrl,
     enableLogging: true,
     enableAnalytics: false,
   );
 
   static EnvConfig prod() => const EnvConfig(
     environment: 'prod',
-    apiBaseUrl: 'https://api.slera.app',
+    apiBaseUrl: CloudFunctionsConfig.baseUrl,
     enableLogging: false,
     enableAnalytics: true,
   );

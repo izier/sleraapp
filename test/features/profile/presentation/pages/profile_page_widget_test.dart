@@ -121,7 +121,7 @@ void main() {
   }
 
   group('ProfilePage Widget Tests', () {
-    testWidgets('renders unauthenticated state when user is null', (
+    testWidgets('renders guest sign-in prompt when user is null', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 1200);
@@ -137,7 +137,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Profile'), findsAtLeast(1));
-      expect(find.text('Not authenticated'), findsOneWidget);
+      expect(find.text('Browse as Guest'), findsOneWidget);
+      expect(find.text('Sign In / Create Account'), findsOneWidget);
     });
 
     testWidgets(

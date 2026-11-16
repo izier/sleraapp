@@ -6,6 +6,7 @@ class Step {
     this.imageUrls = const [],
     this.videoUrls = const [],
     this.videoTimestamp,
+    this.videoEndTimestamp,
   });
 
   final int index;
@@ -14,6 +15,7 @@ class Step {
   final List<String> imageUrls;
   final List<String> videoUrls;
   final int? videoTimestamp;
+  final int? videoEndTimestamp;
 }
 
 List<Step> normalizedSteps(List<Step> steps) {
@@ -27,6 +29,7 @@ List<Step> normalizedSteps(List<Step> steps) {
       imageUrls: List.from(s.imageUrls),
       videoUrls: List.from(s.videoUrls),
       videoTimestamp: s.videoTimestamp,
+      videoEndTimestamp: s.videoEndTimestamp,
     );
   }).toList();
 }

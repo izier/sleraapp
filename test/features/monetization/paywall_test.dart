@@ -9,6 +9,8 @@ import 'package:slera/core/monetization/ai_credit_policy.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/l10n/app_localizations_en.dart';
+import 'package:slera/l10n/app_localizations_id.dart';
 import 'package:slera/services/monetization/regional_pricing_service.dart';
 import 'package:slera/shared/widgets/modals/app_paywall_sheet.dart';
 
@@ -81,6 +83,25 @@ void main() {
 
       // Verify CTA button
       expect(find.text('Start 7-Day Free Trial'), findsOneWidget);
+    });
+
+    test('localizes billing failures, import credit hint, and household account limits', () {
+      final en = AppLocalizationsEn();
+      final id = AppLocalizationsId();
+
+      expect(en.billingUnavailableError, isNotEmpty);
+      expect(id.billingUnavailableError, isNotEmpty);
+      expect(en.subscriptionVerifyFailed, isNotEmpty);
+      expect(id.subscriptionVerifyFailed, isNotEmpty);
+      expect(en.recipeImportCreditHint(1), contains('1'));
+      expect(id.recipeImportCreditHint(3), contains('3'));
+
+      final plusMax = AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts;
+      final proMax = AiCreditPolicy.entitlementFor(SubscriptionTier.pro).maxAccounts;
+      expect(plusMax, 2);
+      expect(proMax, 6);
+      expect(en.householdMemberLimitReached(proMax), contains('6'));
+      expect(id.householdMemberLimitReached(plusMax), contains('2'));
     });
   });
 }

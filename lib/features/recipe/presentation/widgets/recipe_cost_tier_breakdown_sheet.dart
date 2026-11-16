@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -77,9 +78,10 @@ final recipeCostTiersProvider =
       final result = <IngredientTierBreakdown>[];
 
       for (final ing in recipe.ingredients) {
-        final ingredientId = ing.ingredientId?.trim().isNotEmpty == true
-            ? ing.ingredientId!.trim()
-            : PantryIngredientIds.localFromDisplayName(ing.name);
+        final ingredientId = PantryIngredientIds.canonicalize(
+          ingredientId: ing.ingredientId,
+          name: ing.name,
+        );
 
         final activeRes = activeCost.ingredientResolutions[ing.id];
         final activeSource = activeRes?.source;
@@ -136,11 +138,14 @@ final recipeCostTiersProvider =
               placeRecommendations = index.placeRecommendations;
             }
 
+            final requestedUnit = ing.unit.trim().isNotEmpty
+                ? ing.unit.trim()
+                : (ing.quantity <= 0 ? 'secukupnya' : 'pcs');
             final res = IngredientCostResolver.fromRegionalIndex(
               itemId: ing.id,
               itemName: ing.name,
               quantity: ing.quantity > 0 ? ing.quantity : 1,
-              unit: ing.unit.isNotEmpty ? ing.unit : 'pcs',
+              unit: requestedUnit,
               index: index,
             );
 
@@ -1095,28 +1100,30 @@ class _CogsMarginSimulatorView extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: AppSpacing.lg),
-        SleraButton.filled(
-          onPressed: () => CateringQuotationSheet.show(
-            context,
-            recipeTitle: recipe.title,
-            servings: scaledServings,
-            sellingPricePerServing: sellingPrice,
-            cogsPerServing: cogsPerServing,
-            grandTotalCogs: grandTotal,
-            currency: currency,
-            personalization: personalization,
-            topCostDrivers: costDrivers,
-            scale: scale,
+        if (FeatureFlags.enableB2BCatering) ...[
+          const SizedBox(height: AppSpacing.lg),
+          SleraButton.filled(
+            onPressed: () => CateringQuotationSheet.show(
+              context,
+              recipeTitle: recipe.title,
+              servings: scaledServings,
+              sellingPricePerServing: sellingPrice,
+              cogsPerServing: cogsPerServing,
+              grandTotalCogs: grandTotal,
+              currency: currency,
+              personalization: personalization,
+              topCostDrivers: costDrivers,
+              scale: scale,
+            ),
+            icon: const AppIcon(
+              AppIcons.docText,
+              selected: true,
+              size: AppIconSize.inline,
+            ),
+            label: t.exportQuotationButton,
+            width: double.infinity,
           ),
-          icon: const AppIcon(
-            AppIcons.docText,
-            selected: true,
-            size: AppIconSize.inline,
-          ),
-          label: t.exportQuotationButton,
-          width: double.infinity,
-        ),
+        ],
         const SizedBox(height: AppSpacing.huge),
       ],
     );
