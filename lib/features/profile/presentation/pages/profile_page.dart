@@ -82,6 +82,7 @@ class ProfilePage extends ConsumerWidget {
                   tooltip: t.saved,
                   onPressed: () => context.push(RouteNames.saved),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 PopupMenuButton<String>(
                   tooltip: t.create,
                   icon: const AppIcon(
@@ -124,11 +125,13 @@ class ProfilePage extends ConsumerWidget {
                     ),
                   ],
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.list,
                   tooltip: t.settings,
                   onPressed: () => context.push(RouteNames.profileMenu),
                 ),
+                const SizedBox(width: AppSpacing.xs),
               ],
             ),
             SliverToBoxAdapter(

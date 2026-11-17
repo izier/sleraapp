@@ -254,16 +254,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   tooltip: t.pinUnpinAction,
                   onPressed: () => _batchPin(allRooms),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
                   icon: Icons.notifications_off_outlined,
                   tooltip: t.muteAction,
                   onPressed: () => _batchMute(allRooms),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.checkCircle,
                   tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 PopupMenuButton<String>(
                   icon: const AppIcon(AppIcons.ellipsisVertical),
                   onSelected: (action) {
@@ -400,16 +403,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   tooltip: t.chatNewGroup,
                   onPressed: () => CreateGroupSheet.show(context),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.search,
                   tooltip: t.chatSearchMessages,
                   onPressed: () => _showChatSearch(context),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.edit,
                   tooltip: t.newMessage,
                   onPressed: () => _showUserSearch(context, ref),
                 ),
+                const SizedBox(width: AppSpacing.xs),
               ],
             ),
           roomsAsync.when(

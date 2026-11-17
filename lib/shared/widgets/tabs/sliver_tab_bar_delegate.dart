@@ -14,6 +14,7 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
     this.isScrollable = false,
     this.collapseInactive,
     this.padding,
+    this.containerKey,
   }) : tabs = null;
 
   /// Backward-compatible constructor for legacy code passing [tabs].
@@ -23,6 +24,7 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
   }) : isScrollable = false,
        collapseInactive = null,
        padding = null,
+       containerKey = null,
        items = [
          for (int i = 0; i < tabs.length; i++)
            SleraTabItem<int>(
@@ -37,6 +39,7 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
   final bool isScrollable;
   final bool? collapseInactive;
   final EdgeInsetsGeometry? padding;
+  final Key? containerKey;
 
   /// Height for the pinned capsule row including padding.
   static const double height = 56.0;
@@ -59,6 +62,7 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
         tabController ?? DefaultTabController.maybeOf(context);
 
     return Container(
+      key: containerKey,
       height: height,
       color: theme.scaffoldBackgroundColor,
       alignment: Alignment.center,
@@ -82,7 +86,8 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
       oldDelegate.items != items ||
       oldDelegate.isScrollable != isScrollable ||
       oldDelegate.collapseInactive != collapseInactive ||
-      oldDelegate.padding != padding;
+      oldDelegate.padding != padding ||
+      oldDelegate.containerKey != containerKey;
 }
 
 /// Backward-compatible alias for [SliverSleraTabBarDelegate].

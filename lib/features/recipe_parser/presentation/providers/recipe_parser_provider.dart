@@ -26,6 +26,7 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
@@ -513,12 +514,16 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                     recipe.mainImageUrl ??
                     (extraction?.metaImages?.isNotEmpty == true
                         ? extraction!.metaImages!.first
-                        : null),
+                        : youtubeVideoThumbnailUrl(
+                            recipe.videoUrl ?? recipe.sourceUrl,
+                          )),
                 thumbnailUrl:
                     recipe.thumbnailUrl ??
                     (extraction?.metaImages?.isNotEmpty == true
                         ? extraction!.metaImages!.first
-                        : null),
+                        : youtubeVideoThumbnailUrl(
+                            recipe.videoUrl ?? recipe.sourceUrl,
+                          )),
                 hardware: recipe.hardware,
                 originRegion: recipe.originRegion,
               );
@@ -621,12 +626,16 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               recipe.mainImageUrl ??
               (extraction?.metaImages?.isNotEmpty == true
                   ? extraction!.metaImages!.first
-                  : null),
+                  : youtubeVideoThumbnailUrl(
+                      recipe.videoUrl ?? recipe.sourceUrl,
+                    )),
           thumbnailUrl:
               recipe.thumbnailUrl ??
               (extraction?.metaImages?.isNotEmpty == true
                   ? extraction!.metaImages!.first
-                  : null),
+                  : youtubeVideoThumbnailUrl(
+                      recipe.videoUrl ?? recipe.sourceUrl,
+                    )),
           hardware: recipe.hardware,
           originRegion: recipe.originRegion,
         );

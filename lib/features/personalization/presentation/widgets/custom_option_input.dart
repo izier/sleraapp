@@ -65,11 +65,14 @@ class _CustomOptionInputState extends State<CustomOptionInput> {
               onSubmitted: (_) => _submit(),
             ),
           ),
-          SleraIconButton.ghost(
-            appIcon: AppIcons.addCircle,
-            selected: true,
-            iconColor: theme.colorScheme.primary,
-            onPressed: _submit,
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: SleraIconButton.ghost(
+              appIcon: AppIcons.addCircle,
+              selected: true,
+              iconColor: theme.colorScheme.primary,
+              onPressed: _submit,
+            ),
           ),
         ],
       ),

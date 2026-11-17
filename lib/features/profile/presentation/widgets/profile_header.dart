@@ -129,14 +129,15 @@ class ProfileHeader extends ConsumerWidget {
             Expanded(
               child: SleraButton.tonal(
                 label: t.editProfile,
-                size: SleraButtonSize.small,
+                size: SleraButtonSize.regular,
+                width: double.infinity,
                 onPressed: () => context.push(RouteNames.editProfile),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             SleraIconButton.tonal(
               appIcon: AppIcons.share,
-              size: SleraIconButtonSize.small,
+              size: SleraIconButtonSize.medium,
               tooltip: t.shareProfile,
               onPressed: () {
                 final handle = user.username.isNotEmpty

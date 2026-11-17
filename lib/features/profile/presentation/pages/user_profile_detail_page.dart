@@ -348,7 +348,8 @@ class _PublicProfileHeader extends ConsumerWidget {
                   data: (isFollowing) => isFollowing
                       ? SleraButton.tonal(
                           label: t.following,
-                          size: SleraButtonSize.small,
+                          size: SleraButtonSize.regular,
+                          width: double.infinity,
                           onPressed: () => ref
                               .read(socialServiceProvider)
                               .toggleFollow(
@@ -359,7 +360,8 @@ class _PublicProfileHeader extends ConsumerWidget {
                         )
                       : SleraButton.filled(
                           label: t.follow,
-                          size: SleraButtonSize.small,
+                          size: SleraButtonSize.regular,
+                          width: double.infinity,
                           onPressed: () => ref
                               .read(socialServiceProvider)
                               .toggleFollow(
@@ -376,7 +378,7 @@ class _PublicProfileHeader extends ConsumerWidget {
               SleraIconButton.tonal(
                 appIcon: AppIcons.chat,
                 selected: true,
-                size: SleraIconButtonSize.small,
+                size: SleraIconButtonSize.medium,
                 tooltip: t.chat,
                 onPressed: () async {
                   final currentUser = ref.read(authStateProvider).value;
@@ -437,7 +439,7 @@ class _PublicProfileHeader extends ConsumerWidget {
               const SizedBox(width: AppSpacing.sm),
               SleraIconButton.tonal(
                 appIcon: AppIcons.share,
-                size: SleraIconButtonSize.small,
+                size: SleraIconButtonSize.medium,
                 tooltip: t.shareProfile,
                 onPressed: () {
                   final handle = profile.username.isNotEmpty

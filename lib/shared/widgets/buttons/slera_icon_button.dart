@@ -5,7 +5,6 @@ import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
-import '../../../app/theme/tokens/app_radius.dart';
 
 enum SleraIconButtonVariant { tonal, filled, outlined, ghost }
 
@@ -117,13 +116,13 @@ class SleraIconButton extends StatelessWidget {
 
     final Color effectiveBg;
     final Color effectiveFg;
-    Border? border;
+    var borderSide = BorderSide.none;
 
     switch (variant) {
       case SleraIconButtonVariant.tonal:
         effectiveBg = color ?? ext.surfaceAltColor;
         effectiveFg = iconColor ?? ext.textPrimary;
-        border = Border.all(color: ext.borderHairline, width: 0.6);
+        borderSide = BorderSide(color: ext.borderHairline, width: 0.6);
         break;
       case SleraIconButtonVariant.filled:
         effectiveBg = color ?? AppColors.primary;
@@ -132,7 +131,7 @@ class SleraIconButton extends StatelessWidget {
       case SleraIconButtonVariant.outlined:
         effectiveBg = color ?? AppColors.transparent;
         effectiveFg = iconColor ?? ext.textPrimary;
-        border = Border.all(color: ext.borderHairline, width: 1.0);
+        borderSide = BorderSide(color: ext.borderHairline, width: 1.0);
         break;
       case SleraIconButtonVariant.ghost:
         effectiveBg = color ?? AppColors.transparent;
@@ -144,56 +143,63 @@ class SleraIconButton extends StatelessWidget {
         ? effectiveFg
         : effectiveFg.withValues(alpha: 0.4);
 
-    Widget button = Material(
-      color: isEnabled ? effectiveBg : effectiveBg.withValues(alpha: 0.5),
-      borderRadius: AppRadius.buttonRadius,
-      child: InkWell(
-        onTap: isEnabled
-            ? () {
-                HapticFeedback.lightImpact();
-                onPressed!();
-              }
-            : null,
-        borderRadius: AppRadius.buttonRadius,
-        splashColor: AppColors.primary.withValues(alpha: 0.12),
-        highlightColor: AppColors.primary.withValues(alpha: 0.08),
-        child: Container(
-          width: size.dimension,
-          height: size.dimension,
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.buttonRadius,
-            border: border,
-          ),
-          alignment: Alignment.center,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              if (appIcon != null)
-                AppIcon(
-                  appIcon!,
-                  selected: selected,
-                  size: size.iconSize,
-                  color: resolvedIconColor,
-                )
-              else
-                Icon(icon, size: size.iconSize, color: resolvedIconColor),
-              if (hasBadge)
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: badgeColor ?? AppColors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: ext.bgColor, width: 1.5),
-                    ),
+    Widget button = Center(
+      widthFactor: 1.0,
+      heightFactor: 1.0,
+      child: SizedBox.square(
+        dimension: size.dimension,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: Material(
+                color: isEnabled
+                    ? effectiveBg
+                    : effectiveBg.withValues(alpha: 0.5),
+                shape: CircleBorder(side: borderSide),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: isEnabled
+                      ? () {
+                          HapticFeedback.lightImpact();
+                          onPressed!();
+                        }
+                      : null,
+                  customBorder: const CircleBorder(),
+                  splashColor: AppColors.primary.withValues(alpha: 0.12),
+                  highlightColor: AppColors.primary.withValues(alpha: 0.08),
+                  child: Center(
+                    child: appIcon != null
+                        ? AppIcon(
+                            appIcon!,
+                            selected: selected,
+                            size: size.iconSize,
+                            color: resolvedIconColor,
+                          )
+                        : Icon(
+                            icon,
+                            size: size.iconSize,
+                            color: resolvedIconColor,
+                          ),
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+            if (hasBadge)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: badgeColor ?? AppColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ext.bgColor, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

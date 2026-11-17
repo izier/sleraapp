@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:slera/shared/widgets/inputs/app_text_field.dart';
+import 'package:slera/shared/widgets/inputs/smart_parser_field.dart';
 import 'package:slera/shared/widgets/layout/slera_bottom_action_bar.dart';
 import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/layout/slera_section_header.dart';
@@ -204,6 +206,47 @@ void main() {
           expect(size.width, AppIconSize.control);
           expect(size.height, AppIconSize.control);
         }
+      },
+    );
+  });
+
+  group('SleraIconButton circular geometry', () {
+    testWidgets(
+      'keeps exact square circular dimensions even inside tight 56x56 leading or suffix slots',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            Column(
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints.tightFor(
+                    width: 56,
+                    height: 56,
+                  ),
+                  child: SleraIconButton.tonal(
+                    appIcon: AppIcons.back,
+                    size: SleraIconButtonSize.medium,
+                    onPressed: () {},
+                  ),
+                ),
+                SmartParserField(
+                  hintText: 'Paste a recipe link...',
+                  onParsed: (_) {},
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final materials = find.descendant(
+          of: find.byType(SleraIconButton),
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.shape is CircleBorder,
+          ),
+        );
+        expect(materials, findsNWidgets(2));
+        expect(tester.getSize(materials.at(0)), const Size(44, 44));
+        expect(tester.getSize(materials.at(1)), const Size(36, 36));
       },
     );
   });

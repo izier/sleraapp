@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -15,6 +18,9 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.replayToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
+    this.fullscreenMode = false,
+    this.allowHorizontalDragGestures = true,
+    this.onActivated,
   });
 
   final String videoId;
@@ -24,6 +30,9 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final int replayToken;
   final bool enforceClipEnd;
   final bool autoActivate;
+  final bool fullscreenMode;
+  final bool allowHorizontalDragGestures;
+  final VoidCallback? onActivated;
 
   @override
   State<StepYouTubeEmbedImpl> createState() => _StepYouTubeEmbedImplState();
@@ -31,6 +40,22 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
 
 class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
   static const _appOrigin = 'https://sleraapp.web.app';
+  static const _fullscreenRecognizers = <Factory<OneSequenceGestureRecognizer>>{
+    Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+  };
+  static const _inlineWithHorizontalRecognizers =
+      <Factory<OneSequenceGestureRecognizer>>{
+        Factory<TapGestureRecognizer>(TapGestureRecognizer.new),
+        Factory<LongPressGestureRecognizer>(LongPressGestureRecognizer.new),
+        Factory<HorizontalDragGestureRecognizer>(
+          HorizontalDragGestureRecognizer.new,
+        ),
+      };
+  static const _inlineNoHorizontalRecognizers =
+      <Factory<OneSequenceGestureRecognizer>>{
+        Factory<TapGestureRecognizer>(TapGestureRecognizer.new),
+        Factory<LongPressGestureRecognizer>(LongPressGestureRecognizer.new),
+      };
 
   WebViewController? _controller;
   late bool _activated;
@@ -61,21 +86,29 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
       return;
     }
 
-    if (widget.autoActivate && !_activated) {
-      _activateInlinePlayer(autoplay: widget.autoplay);
+    final startChanged = oldWidget.startSeconds != widget.startSeconds;
+    final replayChanged = oldWidget.replayToken != widget.replayToken;
+    if (replayChanged && !_activated) {
+      _activateInlinePlayer(autoplay: true, notify: false);
       return;
     }
 
-    final startChanged = oldWidget.startSeconds != widget.startSeconds;
-    final replayChanged = oldWidget.replayToken != widget.replayToken;
+    if (widget.autoActivate && !_activated) {
+      _activateInlinePlayer(autoplay: widget.autoplay, notify: false);
+      return;
+    }
+
     if (_activated && _controller != null && (startChanged || replayChanged)) {
       _seekInPlayer(widget.startSeconds ?? 0, play: replayChanged);
     }
   }
 
-  void _activateInlinePlayer({bool autoplay = true}) {
+  void _activateInlinePlayer({bool autoplay = true, bool notify = true}) {
     setState(() => _activated = true);
     _initWebView(autoplay: autoplay);
+    if (notify) {
+      widget.onActivated?.call();
+    }
   }
 
   void _seekInPlayer(int seconds, {bool play = false}) {
@@ -149,6 +182,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
               },
             ),
           );
+        if (controller.platform case final AndroidWebViewController android) {
+          android.setMediaPlaybackRequiresUserGesture(false);
+        }
         _controller = controller;
       }
 
@@ -180,12 +216,39 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
             widget.endSeconds! > (widget.startSeconds ?? 0));
 
     if (_activated && _controller != null && !_webViewUnavailable) {
+      final gestureRecognizers = widget.fullscreenMode
+          ? _fullscreenRecognizers
+          : (widget.allowHorizontalDragGestures
+                ? _inlineWithHorizontalRecognizers
+                : _inlineNoHorizontalRecognizers);
+      final platformController = _controller!.platform;
+      final webViewKey = ValueKey<Object>(_controller!);
+      final webViewWidget = platformController is AndroidWebViewController
+          ? WebViewWidget.fromPlatformCreationParams(
+              key: webViewKey,
+              params:
+                  AndroidWebViewWidgetCreationParams.fromPlatformWebViewWidgetCreationParams(
+                    PlatformWebViewWidgetCreationParams(
+                      controller: platformController,
+                      gestureRecognizers: gestureRecognizers,
+                    ),
+                    displayWithHybridComposition: true,
+                  ),
+            )
+          : WebViewWidget(
+              key: webViewKey,
+              controller: _controller!,
+              gestureRecognizers: gestureRecognizers,
+            );
+
       return ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: widget.fullscreenMode
+            ? BorderRadius.zero
+            : BorderRadius.circular(AppRadius.xl),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            WebViewWidget(controller: _controller!),
+            webViewWidget,
             if (hasClipRange)
               Positioned(
                 top: AppSpacing.sm,

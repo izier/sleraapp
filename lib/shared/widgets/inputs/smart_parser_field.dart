@@ -81,6 +81,14 @@ class _SmartParserFieldState extends State<SmartParserField> {
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.base,
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: AppSpacing.hitTarget,
+            minHeight: AppSpacing.hitTarget,
+          ),
           prefixIcon: AppIcon(
             AppIcons.aiSparkles,
             selected: widget.isProcessing,
@@ -100,12 +108,16 @@ class _SmartParserFieldState extends State<SmartParserField> {
                     ),
                   ),
                 )
-              : Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xs),
-                  child: SleraIconButton.filled(
-                    appIcon: AppIcons.arrowUp,
-                    size: SleraIconButtonSize.small,
-                    onPressed: _submit,
+              : Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xs6),
+                    child: SleraIconButton.filled(
+                      appIcon: AppIcons.arrowUp,
+                      size: SleraIconButtonSize.small,
+                      onPressed: _submit,
+                    ),
                   ),
                 ),
         ),

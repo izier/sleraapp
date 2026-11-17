@@ -202,6 +202,7 @@ void main() {
 
         expect(find.byType(ShoppingSummaryCard), findsOneWidget);
         expect(find.byType(ShoppingListTabContent), findsOneWidget);
+        expect(find.byTooltip('Add by voice'), findsOneWidget);
       },
     );
   });

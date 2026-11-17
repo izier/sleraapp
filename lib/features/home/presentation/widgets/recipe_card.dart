@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
@@ -104,6 +105,11 @@ class RecipeCard extends ConsumerWidget {
     final actualTrailing = trailing ?? _StandardRecipeMenu(recipe: recipe);
 
     final ratingWidget = _RecipeRatingBadge(recipe: recipe);
+    final cardImageUrl =
+        recipe.mainImageUrl ??
+        recipe.thumbnailUrl ??
+        (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null) ??
+        youtubeVideoThumbnailUrl(recipe.videoUrl ?? recipe.sourceUrl);
 
     if (expanded) {
       final expandedCard = Card(
@@ -122,11 +128,7 @@ class RecipeCard extends ConsumerWidget {
                   AspectRatio(
                     aspectRatio: 16 / 9,
                     child: RecipeImage(
-                      url:
-                          recipe.mainImageUrl ??
-                          (recipe.imageUrls.isNotEmpty
-                              ? recipe.imageUrls.first
-                              : null),
+                      url: cardImageUrl,
                       borderRadius: BorderRadius.zero,
                     ),
                   ),
@@ -335,15 +337,17 @@ class RecipeCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment
                 .start, // Align to top for static height consistency
             children: [
-              RecipeImage(
-                url:
-                    recipe.mainImageUrl ??
-                    (recipe.imageUrls.isNotEmpty
-                        ? recipe.imageUrls.first
-                        : null),
-                width: 120, // Increased width
-                height: 120, // Tallest possible height
-                borderRadius: BorderRadius.circular(AppRadius.lg),
+              Builder(
+                builder: (context) {
+                  final thumbSize =
+                      MediaQuery.sizeOf(context).width < 400 ? 100.0 : 116.0;
+                  return RecipeImage(
+                    url: cardImageUrl,
+                    width: thumbSize,
+                    height: thumbSize,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  );
+                },
               ),
               const SizedBox(width: AppSpacing.base),
               Expanded(
@@ -477,8 +481,7 @@ class RecipeCard extends ConsumerWidget {
                             ),
                         if (missingCount > 0)
                           _TagBadge(
-                            label:
-                                '$missingCount ${t.missingIngredients.toLowerCase()}',
+                            label: t.missingItemsCount(missingCount),
                             color: theme.colorScheme.error,
                           )
                         else if (recipe.ingredients.isNotEmpty)
@@ -884,8 +887,11 @@ class _TagBadge extends StatelessWidget {
         : theme.colorScheme.onSecondaryContainer;
 
     Widget content = Container(
-      constraints: const BoxConstraints(maxWidth: 120),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      constraints: const BoxConstraints(maxWidth: 168),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: bgColor.withValues(alpha: color != null ? 0.8 : 0.6),
         borderRadius: BorderRadius.circular(AppRadius.xs),

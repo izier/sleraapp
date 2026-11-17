@@ -14,22 +14,18 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
-import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
-import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
-import '../../../../shared/utils/unit_converter.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
-import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/pages/pantry_page.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
+import '../utils/kitchen_voice_add_helper.dart';
 import '../widgets/kitchen_action_hub_sheet.dart';
 import '../widgets/kitchen_tools_sheet.dart';
 import '../widgets/kitchen_switcher_sheet.dart';
@@ -318,106 +314,13 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
 
   Future<void> _startVoiceAdd(BuildContext context) async {
     if (!_requireSignedInUser(context)) return;
-    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.voiceItemCapture)) {
-      return;
-    }
-    final t = AppLocalizations.of(context)!;
-    final locale = Localizations.localeOf(context);
-
-    final transcript = await VoiceItemCaptureSheet.show(
-      context: context,
-      languageCode: locale.languageCode,
-    );
-    if (!mounted || transcript == null || transcript.trim().isEmpty) return;
-
-    final parsedBatch = UnitConverter.parseSmartBatch(transcript);
-    final itemsToReview = parsedBatch.isNotEmpty
-        ? parsedBatch
-        : [UnitConverter.parseSmart(transcript)];
-
     final isShopping = _tabController.index == 1;
-
-    if (!context.mounted) return;
-    final reviewedItems = await VoiceItemBatchReviewSheet.show(
-      context: context,
-      title: isShopping ? t.shoppingAddItem : t.pantryAddSheetTitle,
-      items: [
-        for (final parsed in itemsToReview)
-          UnifiedItemData(
-            name: parsed.name,
-            quantity: parsed.quantity,
-            unit: parsed.unit,
-            status: parsed.unit.isNotEmpty ? 1.0 : 0.5,
-            price: parsed.price,
-            isRemove: parsed.isRemove,
-          ),
-      ],
-      source: 'voice',
+    await runKitchenVoiceAddFlow(
+      context,
+      ref,
+      isShopping: isShopping,
+      onViewList: () => _tabController.animateTo(isShopping ? 1 : 0),
     );
-    if (!mounted || reviewedItems == null || reviewedItems.isEmpty) return;
-
-    if (isShopping) {
-      final shoppingCtrl = ref.read(shoppingListControllerProvider);
-      int added = 0;
-      for (final item in reviewedItems) {
-        if (item.name.trim().isEmpty) continue;
-        await shoppingCtrl.addItem(
-          name: item.name.toLowerCase(),
-          quantity: item.unit.isNotEmpty
-              ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}'
-              : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity}',
-        );
-        added++;
-      }
-      if (mounted && context.mounted && added > 0) {
-        SleraToast.success(
-          context,
-          t.shoppingRecipeIngredientsAdded(added),
-          actionLabel: t.tapToView,
-          onAction: () => _tabController.animateTo(1),
-        );
-      }
-    } else {
-      final user = ref.read(authStateProvider).value;
-      if (user == null) {
-        if (context.mounted) {
-          SleraToast.error(context, t.notAuthenticated);
-        }
-        return;
-      }
-      try {
-        final householdId = await resolvePantryHouseholdId(user);
-        final pantryRepo = ref.read(pantryRepositoryProvider);
-        int added = 0;
-        for (final item in reviewedItems) {
-          if (item.name.trim().isEmpty) continue;
-          await pantryRepo.appendSmartParseAdd(
-            userId: user.id,
-            householdId: householdId,
-            actorUserId: user.id,
-            draft: (
-              name: item.name.toLowerCase(),
-              amount: item.quantity,
-              unit: item.unit,
-              confidence: ConfidenceLevel.high,
-            ),
-          );
-          added++;
-        }
-        if (mounted && context.mounted && added > 0) {
-          SleraToast.success(
-            context,
-            t.pantryItemAdded,
-            actionLabel: t.tapToView,
-            onAction: () => _tabController.animateTo(0),
-          );
-        }
-      } catch (_) {
-        if (mounted && context.mounted) {
-          SleraToast.error(context, t.errorSomethingWentWrong);
-        }
-      }
-    }
   }
 
   List<Widget> _kitchenActions(
@@ -431,6 +334,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         appIcon: AppIcons.search,
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
       ),
+      const SizedBox(width: AppSpacing.xs),
       if (_isProcessingReceipt)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -449,16 +353,19 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           appIcon: AppIcons.addCircle,
           onPressed: () => _showActionHub(context),
         ),
+      const SizedBox(width: AppSpacing.xs),
       SleraIconButton.ghost(
         tooltip: t.cookWithAiChefTooltip,
         appIcon: AppIcons.aiSparkles,
         onPressed: () => PantryChefSheet.show(context),
       ),
+      const SizedBox(width: AppSpacing.xs),
       SleraIconButton.ghost(
         tooltip: t.kitchenToolsTitle,
         appIcon: AppIcons.more,
         onPressed: () => KitchenToolsSheet.show(context),
       ),
+      const SizedBox(width: AppSpacing.xs),
     ];
   }
 }

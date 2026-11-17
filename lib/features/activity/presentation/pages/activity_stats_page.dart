@@ -223,6 +223,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                             tooltip: t.prevMonthTooltip,
                             size: SleraIconButtonSize.small,
                           ),
+                          const SizedBox(width: AppSpacing.xs),
                           SleraIconButton.ghost(
                             onPressed: _nextMonth,
                             appIcon: AppIcons.forward,

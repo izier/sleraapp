@@ -70,19 +70,78 @@ class CookingPage extends ConsumerStatefulWidget {
 }
 
 class _CookingPageState extends ConsumerState<CookingPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final PageController _pageController;
   final _sheetController = DraggableScrollableController();
   double _collapsedSheetFraction = _kCookingSheetDefaultMinFraction;
   late final AnimationController _alarmController;
+  late final AnimationController _videoFlightController;
   late final StateController<bool> _activeStateNotifier;
   late final StateController<bool> _pipVisibleNotifier;
   final _wideIngredientsScrollController = ScrollController();
   ScrollController? _activeScrollController;
   final Map<int, ScrollController> _stepScrollControllers = {};
   final _stepMediaKey = GlobalKey<StepVideoSyncState>();
+  final _cookingHostStackKey = GlobalKey();
+  final _cookingVideoSlotKey = GlobalKey();
+  final ValueNotifier<Rect?> _cookingVideoRectNotifier = ValueNotifier<Rect?>(
+    null,
+  );
+  var _isVideoFullscreen = false;
+  var _cookingSyncScheduled = false;
+  Rect? _flightFromRect;
+  Rect? _lastPaintedRect;
   final _voiceGuide = const CookingVoiceGuideService();
   String? _lastVoiceResponse;
+
+  void _scheduleCookingVideoRectSync() {
+    if (_cookingSyncScheduled) return;
+    _cookingSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cookingSyncScheduled = false;
+      if (!mounted) return;
+      final stackBox =
+          _cookingHostStackKey.currentContext?.findRenderObject()
+              as RenderBox?;
+      final slotBox =
+          _cookingVideoSlotKey.currentContext?.findRenderObject()
+              as RenderBox?;
+      if (stackBox == null ||
+          !stackBox.hasSize ||
+          slotBox == null ||
+          !slotBox.hasSize) {
+        return;
+      }
+      final topLeft = slotBox.localToGlobal(Offset.zero, ancestor: stackBox);
+      final nextRect = topLeft & slotBox.size;
+      final prev = _cookingVideoRectNotifier.value;
+      if (prev != null &&
+          (prev.left - nextRect.left).abs() < 0.5 &&
+          (prev.top - nextRect.top).abs() < 0.5 &&
+          (prev.width - nextRect.width).abs() < 0.5 &&
+          (prev.height - nextRect.height).abs() < 0.5) {
+        return;
+      }
+      _cookingVideoRectNotifier.value = nextRect;
+    });
+  }
+
+  void _toggleVideoFullscreen(bool fullscreen) {
+    if (!mounted || _isVideoFullscreen == fullscreen) return;
+    setState(() {
+      _isVideoFullscreen = fullscreen;
+      if (_lastPaintedRect != null) {
+        _flightFromRect = _lastPaintedRect;
+        _videoFlightController.forward(from: 0.0);
+      } else {
+        _flightFromRect = null;
+        _videoFlightController.value = 1.0;
+      }
+    });
+    if (!fullscreen) {
+      _scheduleCookingVideoRectSync();
+    }
+  }
 
   ScrollController _getScrollController(int index) {
     return _stepScrollControllers.putIfAbsent(index, () => ScrollController());
@@ -105,6 +164,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
       duration: const Duration(milliseconds: 500),
     )..repeat(reverse: true);
 
+    _videoFlightController = AnimationController(
+      vsync: this,
+      duration: AppAnimations.medium,
+      value: 1.0,
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(cookingProvider.notifier).startCooking(widget.recipe);
@@ -121,6 +186,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
     _pageController.dispose();
     _sheetController.dispose();
     _alarmController.dispose();
+    _videoFlightController.dispose();
+    _cookingVideoRectNotifier.dispose();
     _wideIngredientsScrollController.dispose();
     for (final controller in _stepScrollControllers.values) {
       controller.dispose();
@@ -867,20 +934,40 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
     final isAlarmActive = session.alarmActive;
     final steps = session.recipe.steps;
+    final sharedVideoUrl = _sharedCookingVideoUrl(session.recipe);
+    final activeStep =
+        session.currentStepIndex >= 0 &&
+            session.currentStepIndex < steps.length
+        ? steps[session.currentStepIndex]
+        : null;
+    if (sharedVideoUrl != null) {
+      _scheduleCookingVideoRectSync();
+    }
 
     return PopScope(
+      canPop: !_isVideoFullscreen,
       onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isVideoFullscreen) {
+          _toggleVideoFullscreen(false);
+          return;
+        }
         if (didPop) {
           ref.read(isCookingPageActiveProvider.notifier).state = false;
         }
       },
-      child: Scaffold(
+      child: Stack(
+        key: _cookingHostStackKey,
+        children: [
+          Scaffold(
         appBar: AppBar(
           backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
-          leading: SleraIconButton.ghost(
-            appIcon: AppIcons.back,
-            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-            onPressed: () => context.pop(),
+          leading: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.xs),
+            child: SleraIconButton.ghost(
+              appIcon: AppIcons.back,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+              onPressed: () => context.pop(),
+            ),
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -921,6 +1008,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   .read(cookingProvider.notifier)
                   .toggleLargeTypeMode(widget.recipe.id),
             ),
+            const SizedBox(width: AppSpacing.xs),
             SleraIconButton.ghost(
               appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
               selected: session.handsFreeMode,
@@ -930,6 +1018,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   .read(cookingProvider.notifier)
                   .toggleHandsFreeMode(widget.recipe.id),
             ),
+            const SizedBox(width: AppSpacing.xs),
             SleraIconButton.ghost(
               appIcon: AppIcons.tasteRescue,
               selected: true,
@@ -941,7 +1030,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 currentStepIndex: session.currentStepIndex,
               ),
             ),
-            if (isAlarmActive)
+            const SizedBox(width: AppSpacing.xs),
+            if (isAlarmActive) ...[
               SleraIconButton.ghost(
                 icon: Icons.notifications_off_rounded,
                 onPressed: () => ref
@@ -950,6 +1040,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 iconColor: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
             Consumer(
               builder: (context, ref, _) {
                 final user = ref.watch(authStateProvider).value;
@@ -968,21 +1060,24 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
                 if (hasSession) return const SizedBox.shrink();
 
-                return SleraIconButton.ghost(
-                  appIcon: AppIcons.people,
-                  iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-                  tooltip: t.startGroupCook,
-                  onPressed: () async {
-                    final id = await ref
-                        .read(groupCookControllerProvider)
-                        .startSession(
-                          recipeId: widget.recipe.id,
-                          recipeTitle: widget.recipe.title,
-                        );
-                    if (id != null && context.mounted) {
-                      SleraToast.success(context, t.groupCookStarted);
-                    }
-                  },
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: SleraIconButton.ghost(
+                    appIcon: AppIcons.people,
+                    iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+                    tooltip: t.startGroupCook,
+                    onPressed: () async {
+                      final id = await ref
+                          .read(groupCookControllerProvider)
+                          .startSession(
+                            recipeId: widget.recipe.id,
+                            recipeTitle: widget.recipe.title,
+                          );
+                      if (id != null && context.mounted) {
+                        SleraToast.success(context, t.groupCookStarted);
+                      }
+                    },
+                  ),
                 );
               },
             ),
@@ -992,6 +1087,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               tooltip: t.cancel,
               onPressed: () => _showCancelDialog(context, ref),
             ),
+            const SizedBox(width: AppSpacing.xs),
           ],
         ),
         body: LayoutBuilder(
@@ -1074,17 +1170,16 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
                       Builder(
                         builder: (context) {
-                          final sharedVideoUrl = _sharedCookingVideoUrl(
-                            session.recipe,
-                          );
                           if (sharedVideoUrl == null) {
                             return const SizedBox.shrink();
                           }
-                          final activeStep =
-                              session.currentStepIndex >= 0 &&
-                                  session.currentStepIndex < steps.length
-                              ? steps[session.currentStepIndex]
-                              : null;
+                          final inlineHeight = StepVideoSync.preferredInlineHeight(
+                            context,
+                            videoUrl: sharedVideoUrl,
+                            fallbackSourceUrl: session.recipe.sourceUrl,
+                            compactPortrait: !useWideStation,
+                            explicitHeight: useWideStation ? 220 : 195,
+                          );
                           return Padding(
                             padding: EdgeInsets.fromLTRB(
                               AppSpacing.md,
@@ -1096,15 +1191,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               constraints: BoxConstraints(
                                 maxWidth: useWideStation ? 560 : double.infinity,
                               ),
-                              child: StepVideoSync(
-                                key: _stepMediaKey,
-                                imageUrls: const [],
-                                videoUrls: const [],
-                                fallbackVideoUrl: sharedVideoUrl,
-                                videoTimestamp: activeStep?.videoTimestamp,
-                                enforceClipEnd: false,
-                                autoActivateEmbed: true,
-                                height: useWideStation ? 220 : 195,
+                              child: SizedBox(
+                                key: _cookingVideoSlotKey,
+                                height: inlineHeight,
+                                width: double.infinity,
                               ),
                             ),
                           );
@@ -1147,9 +1237,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                           : null,
                                       imageUrls: step.imageUrls,
                                       videoUrls: stepSpecificVideos,
+                                      fallbackSourceUrl:
+                                          session.recipe.sourceUrl,
                                       videoTimestamp: step.videoTimestamp,
                                       videoEndTimestamp: step.videoEndTimestamp,
                                       enforceClipEnd: false,
+                                      compactPortrait: !useWideStation,
                                     ),
                                     const SizedBox(height: AppSpacing.md),
                                   ],
@@ -1432,6 +1525,99 @@ class _CookingPageState extends ConsumerState<CookingPage>
             );
           },
         ),
+      ),
+      if (sharedVideoUrl != null)
+        ValueListenableBuilder<Rect?>(
+          valueListenable: _cookingVideoRectNotifier,
+          builder: (context, slotRect, _) {
+            final screenSize = MediaQuery.sizeOf(context);
+            final useWideStation = cookingUsesWideStationForWidth(
+              screenSize.width,
+            );
+            final inlineHeight = useWideStation ? 220.0 : 195.0;
+
+            return AnimatedBuilder(
+              animation: _videoFlightController,
+              builder: (context, _) {
+                final targetVisible = _isVideoFullscreen || slotRect != null;
+                final targetRect = _isVideoFullscreen
+                    ? Rect.fromLTWH(0, 0, screenSize.width, screenSize.height)
+                    : (slotRect ??
+                          Rect.fromLTWH(
+                            0,
+                            -inlineHeight - AppSpacing.xxl,
+                            screenSize.width,
+                            inlineHeight,
+                          ));
+                final flightT = Curves.easeOutCubic.transform(
+                  _videoFlightController.value,
+                );
+                final isFlying =
+                    flightT < 1.0 && _flightFromRect != null && targetVisible;
+                final paintRect = isFlying
+                    ? Rect.lerp(_flightFromRect!, targetRect, flightT)!
+                    : targetRect;
+
+                final wasFullscreenFlight =
+                    isFlying &&
+                    !_isVideoFullscreen &&
+                    _flightFromRect != null &&
+                    (_flightFromRect!.width - screenSize.width).abs() < 2.0 &&
+                    (_flightFromRect!.height - screenSize.height).abs() < 2.0;
+                final backdropOpacity = _isVideoFullscreen
+                    ? (isFlying ? flightT : 1.0)
+                    : (wasFullscreenFlight ? (1.0 - flightT) : 0.0);
+
+                if (targetVisible) {
+                  _lastPaintedRect = paintRect;
+                }
+
+                return Stack(
+                  children: [
+                    if (backdropOpacity > 0.0)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: !_isVideoFullscreen,
+                          child: Opacity(
+                            opacity: backdropOpacity.clamp(0.0, 1.0),
+                            child: const ColoredBox(color: AppColors.bgDark),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: paintRect.left,
+                      top: paintRect.top,
+                      width: paintRect.width,
+                      height: paintRect.height,
+                      child: Offstage(
+                        offstage: !targetVisible,
+                        child: StepVideoSync(
+                          key: _stepMediaKey,
+                          imageUrls: const [],
+                          videoUrls: const [],
+                          fallbackVideoUrl: sharedVideoUrl,
+                          fallbackSourceUrl: session.recipe.sourceUrl,
+                          videoTimestamp: activeStep?.videoTimestamp,
+                          enforceClipEnd: false,
+                          autoActivateEmbed: true,
+                          compactPortrait:
+                              !_isVideoFullscreen && !useWideStation,
+                          fullscreenMode: _isVideoFullscreen,
+                          onFullscreenRequested: () =>
+                              _toggleVideoFullscreen(true),
+                          onExitFullscreen: () =>
+                              _toggleVideoFullscreen(false),
+                          height: paintRect.height,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+        ],
       ),
     );
   }

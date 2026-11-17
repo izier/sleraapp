@@ -792,23 +792,31 @@ class _SearchPageState extends ConsumerState<SearchPage>
       body: NestedScrollView(
         controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar.large(
+          SliverAppBar(
+            floating: true,
+            snap: true,
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            leading: SleraBackButton(
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(RouteNames.home);
-                }
-              },
+            scrolledUnderElevation: 2.0,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.xs),
+              child: SleraBackButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(RouteNames.home);
+                  }
+                },
+              ),
             ),
-            title: Text(t.searchTitle),
+            title: Text(t.searchTitle, style: AppTypography.title3Emphasized),
           ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            padding: const EdgeInsets.only(
+              top: AppSpacing.xs,
+              bottom: AppSpacing.sm,
+            ),
             sliver: SliverToBoxAdapter(
               child: _boundedSearchRow(
                 context,
@@ -825,7 +833,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                             child: AppSearchBar(
                               controller: _searchController,
                               focusNode: _searchFocusNode,
-                              hintText: t.searchPeopleAndRecipes,
+                              hintText: t.searchRecipes,
                               onChanged: (value) {
                                 if (value.isEmpty) {
                                   _searchDebounce?.cancel();
@@ -934,7 +942,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                         },
                       ),
                     ],
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.sm),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,

@@ -453,11 +453,13 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.xs),
           SleraIconButton.ghost(
             tooltip: t.changeVideo,
             appIcon: AppIcons.refresh,
             onPressed: _showVideoSourceDialog,
           ),
+          const SizedBox(width: AppSpacing.xs),
           SleraIconButton.ghost(
             tooltip: t.removeAction,
             appIcon: AppIcons.delete,

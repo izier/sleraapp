@@ -18,6 +18,9 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.replayToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
+    this.fullscreenMode = false,
+    this.allowHorizontalDragGestures = true,
+    this.onActivated,
   });
 
   final String videoId;
@@ -27,6 +30,9 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final int replayToken;
   final bool enforceClipEnd;
   final bool autoActivate;
+  final bool fullscreenMode;
+  final bool allowHorizontalDragGestures;
+  final VoidCallback? onActivated;
 
   @override
   State<StepYouTubeEmbedImpl> createState() => _StepYouTubeEmbedImplState();
@@ -109,7 +115,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
             widget.endSeconds! > (widget.startSeconds ?? 0));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+      borderRadius: widget.fullscreenMode
+          ? BorderRadius.zero
+          : BorderRadius.circular(AppRadius.xl),
       child: Stack(
         fit: StackFit.expand,
         children: [

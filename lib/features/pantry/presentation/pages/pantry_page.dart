@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
@@ -44,21 +45,25 @@ class PantryPage extends ConsumerWidget {
             tooltip: t.openFoodFactsSearch,
             onPressed: () => OpenFoodFactsSearchSheet.show(context),
           ),
+          const SizedBox(width: AppSpacing.xs),
           SleraIconButton.ghost(
             appIcon: AppIcons.aiSparkles,
             tooltip: t.cookWithAiChefTooltip,
             onPressed: () => PantryChefSheet.show(context),
           ),
+          const SizedBox(width: AppSpacing.xs),
           SleraIconButton.ghost(
             appIcon: AppIcons.refresh,
             tooltip: t.autoReplenishStaplesTooltip,
             onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
+          const SizedBox(width: AppSpacing.xs),
           SleraIconButton.ghost(
             appIcon: AppIcons.barcode,
             tooltip: t.scanBarcode,
             onPressed: () => _scanBarcode(context, ref),
           ),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: CustomScrollView(

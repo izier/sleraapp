@@ -39,6 +39,7 @@ import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../search/domain/entities/search_history_entry.dart';
 import '../../../search/presentation/providers/search_history_provider.dart';
+import '../../../kitchen/presentation/utils/kitchen_voice_add_helper.dart';
 import '../../../../services/audio/sound_service.dart';
 
 String _shoppingErrorMessage(Object error, AppLocalizations t) {
@@ -259,6 +260,7 @@ class _ShoppingListTabContentState
                                 {};
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
@@ -282,6 +284,7 @@ class _ShoppingListTabContentState
                             );
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
                     iconColor: AppColors.error,
@@ -289,6 +292,16 @@ class _ShoppingListTabContentState
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
                 ] else ...[
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.mic,
+                    tooltip: t.voiceItemTitle,
+                    onPressed: () => runKitchenVoiceAddFlow(
+                      context,
+                      ref,
+                      isShopping: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
@@ -312,6 +325,7 @@ class _ShoppingListTabContentState
                             );
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.add,
                     tooltip: t.shoppingAddItem,

@@ -238,5 +238,57 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Page 2'), findsOneWidget);
     });
+
+    testWidgets(
+      'auto-collapses inactive labels for 4 tabs on compact phone widths to prevent truncation',
+      (tester) async {
+        tester.view.physicalSize = const Size(392, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SleraTabBar<int>(
+                selectedValue: 3,
+                onChanged: (_) {},
+                items: const [
+                  SleraTabItem(
+                    value: 0,
+                    label: 'Recipes',
+                    icon: CupertinoIcons.book,
+                  ),
+                  SleraTabItem(
+                    value: 1,
+                    label: 'Bites',
+                    icon: CupertinoIcons.play_rectangle,
+                  ),
+                  SleraTabItem(
+                    value: 2,
+                    label: 'Lists',
+                    icon: CupertinoIcons.bookmark,
+                  ),
+                  SleraTabItem(
+                    value: 3,
+                    label: 'Creators',
+                    icon: CupertinoIcons.person_2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Creators'), findsOneWidget);
+        expect(find.text('Recipes'), findsNothing);
+        expect(find.text('Bites'), findsNothing);
+        expect(find.text('Lists'), findsNothing);
+      },
+    );
   });
 }

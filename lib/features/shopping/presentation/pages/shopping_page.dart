@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -40,12 +41,14 @@ class ShoppingPage extends ConsumerWidget {
                 tooltip: t.marketRadarBannerTitle,
                 onPressed: () => SleraMarketRadarSheet.show(context),
               ),
+              const SizedBox(width: AppSpacing.xs),
               SleraIconButton.ghost(
                 appIcon: AppIcons.add,
                 tooltip: t.shoppingAddItem,
                 onPressed: () =>
                     ShoppingListTabContent.showAddSheet(context, ref),
               ),
+              const SizedBox(width: AppSpacing.xs),
             ],
           ),
           SliverFillRemaining(

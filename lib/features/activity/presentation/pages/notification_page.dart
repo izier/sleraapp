@@ -52,6 +52,7 @@ class NotificationPage extends ConsumerWidget {
                 appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
+              const SizedBox(width: AppSpacing.xs),
               SleraIconButton.ghost(
                 onPressed: () => _showClearAllDialog(context, ref),
                 appIcon: AppIcons.delete,

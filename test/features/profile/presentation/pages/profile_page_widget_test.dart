@@ -20,6 +20,7 @@ import 'package:slera/features/social/presentation/providers/repost_provider.dar
 import 'package:slera/features/social/presentation/providers/video_post_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
 
 class MockAppSettingsNotifier extends AppSettingsNotifier {
   @override
@@ -157,6 +158,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileHeader), findsOneWidget);
+        expect(find.text('Edit profile'), findsOneWidget);
+        final editButtonBox = tester.getSize(
+          find.ancestor(
+            of: find.text('Edit profile'),
+            matching: find.byType(SleraButton),
+          ).first,
+        );
+        expect(editButtonBox.width, greaterThan(400));
         expect(find.text('Chef Mario'), findsOneWidget);
         expect(find.text('@chefmario'), findsOneWidget);
         expect(find.text('Passionate Italian chef in Jakarta'), findsOneWidget);

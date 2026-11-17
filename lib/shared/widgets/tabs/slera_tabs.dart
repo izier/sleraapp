@@ -136,7 +136,9 @@ class SleraTabBar<T extends Object> extends StatelessWidget
         // Determine if inactive tabs should collapse to icons
         final shouldCollapse =
             collapseInactive ??
-            (items.length >= 5 || (items.length > 2 && availableWidth < 340.0));
+            (items.length >= 5 ||
+                (items.length >= 4 && availableWidth < 400.0) ||
+                (items.length > 2 && availableWidth < 340.0));
 
         final double compactWidth;
         final double activeWidth;

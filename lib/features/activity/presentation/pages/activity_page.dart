@@ -493,6 +493,7 @@ class _CalendarMonthHeader extends StatelessWidget {
                 tooltip: t.prevMonthTooltip,
                 size: SleraIconButtonSize.small,
               ),
+              const SizedBox(width: AppSpacing.xs),
               SleraIconButton.ghost(
                 onPressed: onNext,
                 appIcon: AppIcons.forward,

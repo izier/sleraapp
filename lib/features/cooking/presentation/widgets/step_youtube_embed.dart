@@ -13,6 +13,24 @@ String? extractYouTubeVideoId(String url) {
   return (id == null || id.isEmpty) ? null : id;
 }
 
+/// Returns true when [url] targets a vertical YouTube Shorts format.
+bool isPortraitYouTubeUrl(String url) {
+  return RegExp(
+    r'youtube\.com\/shorts\/',
+    caseSensitive: false,
+  ).hasMatch(url.trim());
+}
+
+/// Returns the canonical YouTube thumbnail URL when [url] references a YouTube
+/// watch, share, embed, or Shorts video; otherwise returns null.
+String? youtubeVideoThumbnailUrl(String? url) {
+  final trimmed = url?.trim();
+  if (trimmed == null || trimmed.isEmpty) return null;
+  final id = extractYouTubeVideoId(trimmed);
+  if (id == null) return null;
+  return 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
+}
+
 /// Builds a YouTube embed URL scoped to `[startSeconds, endSeconds]` (when
 /// `enforceClipEnd` is true) with `enablejsapi=1` for seamless timestamp seeks.
 String buildYouTubeClipEmbedUrl({
@@ -79,6 +97,9 @@ class StepYouTubeEmbed extends StatelessWidget {
     this.replayToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
+    this.fullscreenMode = false,
+    this.allowHorizontalDragGestures = true,
+    this.onActivated,
   });
 
   final String videoId;
@@ -88,6 +109,9 @@ class StepYouTubeEmbed extends StatelessWidget {
   final int replayToken;
   final bool enforceClipEnd;
   final bool autoActivate;
+  final bool fullscreenMode;
+  final bool allowHorizontalDragGestures;
+  final VoidCallback? onActivated;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +123,9 @@ class StepYouTubeEmbed extends StatelessWidget {
       replayToken: replayToken,
       enforceClipEnd: enforceClipEnd,
       autoActivate: autoActivate,
+      fullscreenMode: fullscreenMode,
+      allowHorizontalDragGestures: allowHorizontalDragGestures,
+      onActivated: onActivated,
     );
   }
 }

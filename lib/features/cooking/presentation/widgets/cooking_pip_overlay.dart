@@ -26,6 +26,39 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
   Offset? _offset;
   late final AnimationController _alarmController;
+  final _cardKey = GlobalKey();
+  Rect? _lastReportedRect;
+
+  void _syncReportedPipRect({required bool visible}) {
+    if (!visible) {
+      if (_lastReportedRect != null) {
+        _lastReportedRect = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ref.read(cookingPipRectProvider.notifier).state = null;
+          }
+        });
+      }
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _cardKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final nextRect = box.localToGlobal(Offset.zero) & box.size;
+      final prev = _lastReportedRect;
+      final changed =
+          prev == null ||
+          (prev.left - nextRect.left).abs() > 0.5 ||
+          (prev.top - nextRect.top).abs() > 0.5 ||
+          (prev.width - nextRect.width).abs() > 0.5 ||
+          (prev.height - nextRect.height).abs() > 0.5;
+      if (!changed) return;
+      _lastReportedRect = nextRect;
+      ref.read(cookingPipRectProvider.notifier).state = nextRect;
+    });
+  }
 
   @override
   void initState() {
@@ -52,8 +85,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     final isExpanded = ref.watch(cookingPipExpandedProvider);
 
     if (state.sessions.isEmpty || !isVisible || isCookingPageActive) {
+      _syncReportedPipRect(visible: false);
       return const SizedBox.shrink();
     }
+
+    _syncReportedPipRect(visible: true);
 
     final session = state.activeSession ?? state.sessions.values.first;
     final recipe = session.recipe;
@@ -179,6 +215,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                   child: AnimatedContainer(
+                    key: _cardKey,
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.fastOutSlowIn,
                     width: cardWidth,

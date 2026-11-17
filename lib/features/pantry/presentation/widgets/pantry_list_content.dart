@@ -43,6 +43,7 @@ import 'subwidgets/pantry_leftovers_shelf.dart';
 import 'subwidgets/pantry_ready_to_cook_shelf.dart';
 import '../../../search/domain/entities/search_history_entry.dart';
 import '../../../search/presentation/providers/search_history_provider.dart';
+import '../../../kitchen/presentation/utils/kitchen_voice_add_helper.dart';
 import '../../../../services/audio/sound_service.dart';
 
 /// Pantry list UI (smart add, sections, tiles). Use inside a [TabBarView], full
@@ -672,6 +673,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                                 {};
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
@@ -694,6 +696,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                             );
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
                     iconColor: AppColors.error,
@@ -701,6 +704,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
                 ] else ...[
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.mic,
+                    tooltip: t.voiceItemTitle,
+                    onPressed: () => runKitchenVoiceAddFlow(
+                      context,
+                      ref,
+                      isShopping: false,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.send,
                     tooltip: t.shareListToChat,
@@ -721,6 +734,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                             );
                           },
                   ),
+                  const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.add,
                     tooltip: t.pantryAddSheetTitle,

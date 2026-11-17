@@ -1853,6 +1853,8 @@ final cookingPipExpandedProvider = StateProvider<bool>((ref) => false);
 
 final isCookingPageActiveProvider = StateProvider<bool>((ref) => false);
 
+final cookingPipRectProvider = StateProvider<Rect?>((ref) => null);
+
 Map<String, dynamic> recipeSnapshotMap(Recipe recipe) {
   return _compactCookingSnapshotMap({
     'id': recipe.id,
