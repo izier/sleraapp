@@ -1,8 +1,10 @@
+import 'package:flag/flag.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../shared/utils/language_utils.dart';
 
 enum SelectionType { checkbox, radio }
 
@@ -15,6 +17,7 @@ class PersonalizationOptionTile extends StatelessWidget {
     this.icon,
     this.iconPair,
     this.svgAsset,
+    this.flagCode,
     this.emoji,
     this.type = SelectionType.checkbox,
   });
@@ -25,12 +28,52 @@ class PersonalizationOptionTile extends StatelessWidget {
   final IconData? icon;
   final AppIconPair? iconPair;
   final String? svgAsset;
+  final FlagsCode? flagCode;
   final String? emoji;
   final SelectionType type;
+
+  Widget? _buildLeadingContent(ThemeData theme) {
+    final iconColor = isSelected
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+
+    if (flagCode != null) {
+      return SleraFlagIcon(
+        code: flagCode!,
+        width: 22,
+        height: 15,
+        borderRadius: 3,
+      );
+    }
+    if (emoji != null) {
+      return Text(emoji!, style: AppTypography.title3);
+    }
+    if (iconPair != null) {
+      return AppIcon(
+        iconPair!,
+        selected: isSelected,
+        size: AppIconSize.control,
+        color: iconColor,
+      );
+    }
+    if (svgAsset != null) {
+      return AppIcon.svg(
+        svgAsset!,
+        selected: isSelected,
+        size: AppIconSize.control,
+        color: iconColor,
+      );
+    }
+    if (icon != null) {
+      return Icon(icon, size: AppIconSize.control, color: iconColor);
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final leadingContent = _buildLeadingContent(theme);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -56,34 +99,19 @@ class PersonalizationOptionTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (emoji != null) ...[
-                Text(emoji!, style: AppTypography.title3),
-                const SizedBox(width: AppSpacing.md),
-              ] else if (iconPair != null) ...[
-                AppIcon(
-                  iconPair!,
-                  selected: isSelected,
-                  size: AppIconSize.control,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-              ] else if (svgAsset != null) ...[
-                AppIcon.svg(
-                  svgAsset!,
-                  size: AppIconSize.control,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-              ] else if (icon != null) ...[
-                Icon(
-                  icon,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
+              if (leadingContent != null) ...[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: ShapeDecoration(
+                    color: isSelected
+                        ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                        : theme.colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.45,
+                          ),
+                    shape: SleraShapes.badge(radius: AppRadius.sm),
+                  ),
+                  child: Center(child: leadingContent),
                 ),
                 const SizedBox(width: AppSpacing.md),
               ],
@@ -98,37 +126,22 @@ class PersonalizationOptionTile extends StatelessWidget {
                 ),
               ),
               if (type == SelectionType.checkbox)
-                isSelected
-                    ? AppIcon(
-                        AppIcons.checkCircle,
-                        selected: true,
-                        size: AppIconSize.control,
-                        color: theme.colorScheme.primary,
-                      )
-                    : Container(
-                        width: AppIconSize.control,
-                        height: AppIconSize.control,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: theme.colorScheme.outline,
-                            width: 1.5,
-                          ),
-                        ),
-                      )
+                AppIcon(
+                  isSelected ? AppIcons.checkCircle : AppIcons.circle,
+                  selected: isSelected,
+                  size: AppIconSize.control,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                )
               else
-                Container(
-                  width: AppIconSize.control,
-                  height: AppIconSize.control,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.outline,
-                      width: isSelected ? 6 : 1.5,
-                    ),
-                  ),
+                AppIcon(
+                  isSelected ? AppIcons.radioButton : AppIcons.circle,
+                  selected: isSelected,
+                  size: AppIconSize.control,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
                 ),
             ],
           ),

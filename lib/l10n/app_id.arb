@@ -3555,5 +3555,20 @@
   "browseAsGuest": "Jelajahi sebagai Tamu",
   "guestSignInAction": "Masuk / Buat Akun",
   "guestProfileDescription": "Masuk gratis untuk menyimpan resep, menyinkronkan dapur & daftar belanja, serta mendapatkan kredit AI bulanan.",
-  "guestActionRequiresSignIn": "Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI."
+  "guestActionRequiresSignIn": "Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI.",
+  "recipeTabIngredients": "Bahan",
+  "recipeTabSteps": "Langkah",
+  "videoPlayTooltip": "Putar",
+  "videoPauseTooltip": "Jeda",
+  "videoReplayTooltip": "Ulangi",
+  "videoLoopOnTooltip": "Putar Ulang: Aktif",
+  "videoLoopOffTooltip": "Putar Ulang: Mati",
+  "videoMuteTooltip": "Bisukan",
+  "videoUnmuteTooltip": "Bunyikan",
+  "videoSeekBackTooltip": "Mundur 5 detik",
+  "videoSeekForwardTooltip": "Maju 5 detik",
+  "pipExpandTooltip": "Perbesar video",
+  "pipCollapseTooltip": "Perkecil video",
+  "cookingVideoExpandTooltip": "Perbesar video",
+  "cookingVideoCollapseTooltip": "Perkecil video"
 }

@@ -202,9 +202,8 @@ class SaveToListSheet extends ConsumerWidget {
                           ),
                         ),
                         trailing: SleraIconButton.ghost(
-                          icon: isSaved
-                              ? AppIcons.bookmark.fill
-                              : AppIcons.bookmark.outline,
+                          appIcon: AppIcons.bookmark,
+                          selected: isSaved,
                           iconColor: isSaved
                               ? theme.colorScheme.primary
                               : theme.colorScheme.onSurfaceVariant,

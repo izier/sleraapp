@@ -823,6 +823,180 @@ abstract final class AppIcons {
     svgOutline: SleraIcons.checkmark_circle,
     svgFill: SleraIcons.checkmark_circleFill,
   );
+  static const circle = AppIconPair(
+    CupertinoIcons.circle,
+    CupertinoIcons.circle_fill,
+    svgOutline: SleraIcons.circle,
+    svgFill: SleraIcons.circleFill,
+  );
+  static const radioButton = AppIconPair(
+    CupertinoIcons.circle,
+    CupertinoIcons.smallcircle_fill_circle,
+    svgOutline: SleraIcons.radio_button,
+    svgFill: SleraIcons.radio_buttonFill,
+  );
+  static const bellSlash = AppIconPair(
+    CupertinoIcons.bell_slash,
+    CupertinoIcons.bell_slash_fill,
+    svgOutline: SleraIcons.bell_slash,
+    svgFill: SleraIcons.bell_slashFill,
+  );
+  static const callEnd = AppIconPair(
+    CupertinoIcons.phone_down,
+    CupertinoIcons.phone_down_fill,
+    svgOutline: SleraIcons.phone_down_fill,
+    svgFill: SleraIcons.phone_down_fillFill,
+  );
+  static const switchCamera = AppIconPair(
+    CupertinoIcons.camera_rotate,
+    CupertinoIcons.camera_rotate_fill,
+    svgOutline: SleraIcons.switch_camera,
+    svgFill: SleraIcons.switch_cameraFill,
+  );
+  static const block = AppIconPair(
+    CupertinoIcons.nosign,
+    CupertinoIcons.nosign,
+    svgOutline: SleraIcons.slash_circle,
+    svgFill: SleraIcons.slash_circleFill,
+  );
+  static const personCircle = AppIconPair(
+    CupertinoIcons.person_crop_circle,
+    CupertinoIcons.person_crop_circle_fill,
+    svgOutline: SleraIcons.person_circle,
+    svgFill: SleraIcons.person_circleFill,
+  );
+  static const redo = AppIconPair(
+    CupertinoIcons.arrow_uturn_right,
+    CupertinoIcons.arrow_uturn_right,
+    svgOutline: SleraIcons.arrow_uturn_right,
+    svgFill: SleraIcons.arrow_uturn_rightFill,
+  );
+  static const crop = AppIconPair(
+    CupertinoIcons.crop,
+    CupertinoIcons.crop,
+    svgOutline: SleraIcons.crop,
+    svgFill: SleraIcons.cropFill,
+  );
+  static const rotateLeft = AppIconPair(
+    CupertinoIcons.rotate_left,
+    CupertinoIcons.rotate_left_fill,
+    svgOutline: SleraIcons.rotate_left,
+    svgFill: SleraIcons.rotate_leftFill,
+  );
+  static const rotateRight = AppIconPair(
+    CupertinoIcons.rotate_right,
+    CupertinoIcons.rotate_right_fill,
+    svgOutline: SleraIcons.rotate_right,
+    svgFill: SleraIcons.rotate_rightFill,
+  );
+  static const flipHorizontal = AppIconPair(
+    CupertinoIcons.arrow_right_arrow_left,
+    CupertinoIcons.arrow_right_arrow_left,
+    svgOutline: SleraIcons.arrow_right_arrow_left,
+    svgFill: SleraIcons.arrow_right_arrow_leftFill,
+  );
+  static const flipVertical = AppIconPair(
+    CupertinoIcons.arrow_up_arrow_down,
+    CupertinoIcons.arrow_up_arrow_down,
+    svgOutline: SleraIcons.arrow_up_arrow_down,
+    svgFill: SleraIcons.arrow_up_arrow_downFill,
+  );
+  static const textFormatSize = AppIconPair(
+    CupertinoIcons.textformat_size,
+    CupertinoIcons.textformat_size,
+    svgOutline: SleraIcons.textformat_size,
+    svgFill: SleraIcons.textformat_sizeFill,
+  );
+  static const viewfinder = AppIconPair(
+    CupertinoIcons.viewfinder_circle,
+    CupertinoIcons.viewfinder_circle_fill,
+    svgOutline: SleraIcons.viewfinder_circle_fill,
+    svgFill: SleraIcons.viewfinder_circle_fillFill,
+  );
+  static const socialForward = AppIconPair(
+    CupertinoIcons.arrowshape_turn_up_right,
+    CupertinoIcons.arrowshape_turn_up_right_fill,
+    svgOutline: SleraIcons.arrowshape_turn_up_right,
+    svgFill: SleraIcons.arrowshape_turn_up_rightFill,
+  );
+  static const videoClip = AppIconPair(
+    CupertinoIcons.scissors,
+    CupertinoIcons.scissors,
+    svgOutline: SleraIcons.bite_video_card,
+    svgFill: SleraIcons.bite_video_cardFill,
+  );
+  static const folder = AppIconPair(
+    CupertinoIcons.folder,
+    CupertinoIcons.folder_fill,
+    svgOutline: SleraIcons.folder,
+    svgFill: SleraIcons.folderFill,
+  );
+  static const folderAdd = AppIconPair(
+    CupertinoIcons.folder_badge_plus,
+    CupertinoIcons.folder_fill_badge_plus,
+    svgOutline: SleraIcons.folder_badge_plus,
+    svgFill: SleraIcons.folder_badge_plusFill,
+  );
+  static const musicNote = AppIconPair(
+    CupertinoIcons.music_note_2,
+    CupertinoIcons.music_note_2,
+    svgOutline: SleraIcons.music_note_2,
+    svgFill: SleraIcons.music_note_2Fill,
+  );
+  static const infinite = AppIconPair(
+    CupertinoIcons.infinite,
+    CupertinoIcons.infinite,
+    svgOutline: SleraIcons.infinite,
+    svgFill: SleraIcons.infiniteFill,
+  );
+  static const chilledRest = AppIconPair(
+    CupertinoIcons.snow,
+    CupertinoIcons.snow,
+    svgOutline: SleraIcons.chilled_rest,
+    svgFill: SleraIcons.chilled_restFill,
+  );
+  static const flashOn = AppIconPair(
+    CupertinoIcons.bolt,
+    CupertinoIcons.bolt_fill,
+    svgOutline: SleraIcons.lightning_bolt,
+    svgFill: SleraIcons.lightning_boltFill,
+  );
+  static const flashOff = AppIconPair(
+    CupertinoIcons.bolt_slash,
+    CupertinoIcons.bolt_slash_fill,
+    svgOutline: SleraIcons.bolt_slash_fill,
+    svgFill: SleraIcons.bolt_slash_fillFill,
+  );
+  static const laptop = AppIconPair(
+    CupertinoIcons.device_laptop,
+    CupertinoIcons.device_laptop,
+    svgOutline: SleraIcons.device_laptop,
+    svgFill: SleraIcons.device_laptopFill,
+  );
+  static const trayInbox = AppIconPair(
+    CupertinoIcons.tray,
+    CupertinoIcons.tray_fill,
+    svgOutline: SleraIcons.tray_inbox,
+    svgFill: SleraIcons.tray_inboxFill,
+  );
+  static const hashtag = AppIconPair(
+    CupertinoIcons.number,
+    CupertinoIcons.number,
+    svgOutline: SleraIcons.number,
+    svgFill: SleraIcons.numberFill,
+  );
+  static const notes = AppIconPair(
+    CupertinoIcons.text_alignleft,
+    CupertinoIcons.text_alignleft,
+    svgOutline: SleraIcons.text_alignleft,
+    svgFill: SleraIcons.text_alignleftFill,
+  );
+  static const textbox = AppIconPair(
+    CupertinoIcons.textbox,
+    CupertinoIcons.textbox,
+    svgOutline: SleraIcons.textbox,
+    svgFill: SleraIcons.textboxFill,
+  );
 }
 
 /// Standardized Slera icon widget rendering kitchen-native vector icons
@@ -832,44 +1006,59 @@ class AppIcon extends StatelessWidget {
     AppIconPair this.iconPair, {
     super.key,
     this.selected = false,
-    this.size = AppIconSize.nav,
+    this.size,
     this.color,
+    this.semanticLabel,
   }) : svgAssetPath = null;
 
-  /// Const constructor for rendering an icon from an SVG asset path
+  /// Const constructor for rendering an icon from an SVG asset path.
+  /// Automatically resolves outline paths to filled variants when [selected] is true.
   const AppIcon.svg(
     String this.svgAssetPath, {
     super.key,
-    this.size = AppIconSize.nav,
+    this.selected = false,
+    this.size,
     this.color,
-  }) : iconPair = null,
-       selected = false;
+    this.semanticLabel,
+  }) : iconPair = null;
 
   final AppIconPair? iconPair;
   final String? svgAssetPath;
   final bool selected;
-  final double size;
+  final double? size;
   final Color? color;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final asset = svgAssetPath ?? iconPair?.resolveSvg(selected: selected);
+    final iconTheme = IconTheme.of(context);
+    final effectiveSize = size ?? iconTheme.size ?? AppIconSize.nav;
+    final asset = svgAssetPath != null
+        ? SleraIcons.resolve(svgAssetPath!, selected: selected)
+        : iconPair?.resolveSvg(selected: selected);
+
     if (asset != null) {
-      final iconTheme = IconTheme.of(context);
-      final effectiveColor =
+      final baseColor =
           color ??
           iconTheme.color ??
           CupertinoColors.label.resolveFrom(context);
-      // Preserve exact `size` inside min-constrained slots such as InputDecoration.prefixIcon.
+      final opacity = iconTheme.opacity ?? 1.0;
+      final effectiveColor = opacity < 1.0
+          ? baseColor.withValues(alpha: baseColor.a * opacity)
+          : baseColor;
+
+      // Preserve exact `effectiveSize` inside min-constrained slots such as InputDecoration.prefixIcon.
       return Center(
         widthFactor: 1,
         heightFactor: 1,
         child: SizedBox.square(
-          dimension: size,
+          dimension: effectiveSize,
           child: SvgPicture.asset(
             asset,
-            width: size,
-            height: size,
+            width: effectiveSize,
+            height: effectiveSize,
+            fit: BoxFit.contain,
+            semanticsLabel: semanticLabel,
             colorFilter: ColorFilter.mode(effectiveColor, BlendMode.srcIn),
           ),
         ),
@@ -882,8 +1071,9 @@ class AppIcon extends StatelessWidget {
         heightFactor: 1,
         child: Icon(
           iconPair!.resolve(selected: selected),
-          size: size,
+          size: effectiveSize,
           color: color,
+          semanticLabel: semanticLabel,
         ),
       );
     }
@@ -891,7 +1081,7 @@ class AppIcon extends StatelessWidget {
     return Center(
       widthFactor: 1,
       heightFactor: 1,
-      child: SizedBox.square(dimension: size),
+      child: SizedBox.square(dimension: effectiveSize),
     );
   }
 }

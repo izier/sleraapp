@@ -17,7 +17,7 @@ sealed class ShareableChatContent {
 
   String get previewTitle;
   String? get previewSubtitle;
-  IconData get icon;
+  AppIconPair get icon;
 }
 
 class ShareablePantryItemContent extends ShareableChatContent {
@@ -43,7 +43,7 @@ class ShareablePantryItemContent extends ShareableChatContent {
       location != null ? 'Stored in $location' : 'Pantry item';
 
   @override
-  IconData get icon => AppIcons.pantry.fill;
+  AppIconPair get icon => AppIcons.pantry;
 }
 
 class ShareableShoppingListContent extends ShareableChatContent {
@@ -66,7 +66,7 @@ class ShareableShoppingListContent extends ShareableChatContent {
   String? get previewSubtitle => '${items.length} items to buy';
 
   @override
-  IconData get icon => AppIcons.shopping.fill;
+  AppIconPair get icon => AppIcons.shopping;
 }
 
 class ShareableBiteContent extends ShareableChatContent {
@@ -94,7 +94,7 @@ class ShareableBiteContent extends ShareableChatContent {
       authorName != null ? 'By @$authorName · Bite' : 'Video Bite';
 
   @override
-  IconData get icon => AppIcons.video.fill;
+  AppIconPair get icon => AppIcons.video;
 }
 
 class ShareableHistoryContent extends ShareableChatContent {
@@ -121,8 +121,8 @@ class ShareableHistoryContent extends ShareableChatContent {
   String? get previewSubtitle => subtitle ?? (type == 'cooking' ? 'Cooking History' : 'Shopping Trip');
 
   @override
-  IconData get icon =>
-      type == 'cooking' ? AppIcons.cook.fill : AppIcons.bag.fill;
+  AppIconPair get icon =>
+      type == 'cooking' ? AppIcons.cook : AppIcons.bag;
 }
 
 class ShareableMessageContent extends ShareableChatContent {
@@ -146,7 +146,7 @@ class ShareableMessageContent extends ShareableChatContent {
   String? get previewSubtitle => 'Forwarded message';
 
   @override
-  IconData get icon => AppIcons.share.fill;
+  AppIconPair get icon => AppIcons.share;
 }
 
 class ShareToChatSheet extends ConsumerStatefulWidget {
@@ -317,8 +317,9 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                   color: theme.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
+                child: AppIcon(
                   widget.content.icon,
+                  selected: true,
                   color: theme.colorScheme.primary,
                   size: 22,
                 ),
@@ -361,7 +362,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
         AppTextField(
           controller: _noteController,
           hintText: 'Add an optional message...',
-          prefixIcon: AppIcons.chat.outline,
+          prefixAppIcon: AppIcons.chat,
         ),
         const SizedBox(height: AppSpacing.md),
 
@@ -434,8 +435,8 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                               selected: true,
                               color: theme.colorScheme.primary,
                             )
-                          : Icon(
-                              Icons.radio_button_unchecked_rounded,
+                          : AppIcon(
+                              AppIcons.circle,
                               color: theme.colorScheme.outlineVariant,
                             ),
                       onTap: () {

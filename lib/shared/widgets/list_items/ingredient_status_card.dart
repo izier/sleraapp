@@ -21,6 +21,8 @@ class IngredientStatusCard extends StatelessWidget {
     this.priceLabel,
     this.attributionLabel,
     this.attributionIcon,
+    this.attributionAppIcon,
+    this.attributionIconSelected = false,
     this.onTap,
     this.onLongPress,
     this.trailing,
@@ -34,6 +36,8 @@ class IngredientStatusCard extends StatelessWidget {
   final String? priceLabel;
   final String? attributionLabel;
   final IconData? attributionIcon;
+  final AppIconPair? attributionAppIcon;
+  final bool attributionIconSelected;
   final IconData? icon;
   final AppIconPair? appIcon;
   final String statusLabel;
@@ -150,7 +154,14 @@ class IngredientStatusCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (attributionIcon != null)
+                            if (attributionAppIcon != null)
+                              AppIcon(
+                                attributionAppIcon!,
+                                selected: attributionIconSelected,
+                                size: 12,
+                                color: ext.textTertiary,
+                              )
+                            else if (attributionIcon != null)
                               Icon(
                                 attributionIcon,
                                 size: 12,

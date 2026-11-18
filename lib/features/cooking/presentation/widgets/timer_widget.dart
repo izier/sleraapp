@@ -120,8 +120,9 @@ class _IndividualTimer extends ConsumerWidget {
             if (isTriggered)
               SleraButton.filled(
                 size: SleraButtonSize.small,
-                icon: Icon(
-                  Icons.notifications_off_rounded,
+                icon: AppIcon(
+                  AppIcons.bellSlash,
+                  selected: true,
                   size: 16,
                   color: theme.colorScheme.error,
                 ),

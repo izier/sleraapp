@@ -211,7 +211,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             controller: _groupNameController,
             textCapitalization: TextCapitalization.words,
             hintText: t.chatGroupNameHint,
-            prefixIcon: AppIcons.people.outline,
+            prefixAppIcon: AppIcons.people,
             onChanged: (_) => setState(() {}),
           ),
 
@@ -222,7 +222,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             controller: _descriptionController,
             textCapitalization: TextCapitalization.sentences,
             hintText: t.groupDescriptionOptional,
-            prefixIcon: AppIcons.docText.outline,
+            prefixAppIcon: AppIcons.docText,
             onChanged: (_) => setState(() {}),
           ),
 
@@ -313,7 +313,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           AppTextField(
             controller: _searchController,
             hintText: t.searchFriendsHint,
-            prefixIcon: AppIcons.search.outline,
+            prefixAppIcon: AppIcons.search,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -45,7 +46,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 const double _kCookingSheetMinHeightPx = 72.0;
 const double _kCookingSheetDefaultMinFraction = 0.09;
-const double _kCookingSheetMaxFraction = 0.65;
+const double _kCookingSheetMaxFraction = 0.85;
 
 bool cookingUsesWideStationForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -75,7 +76,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
   final _sheetController = DraggableScrollableController();
   double _collapsedSheetFraction = _kCookingSheetDefaultMinFraction;
   late final AnimationController _alarmController;
-  late final AnimationController _videoFlightController;
   late final StateController<bool> _activeStateNotifier;
   late final StateController<bool> _pipVisibleNotifier;
   final _wideIngredientsScrollController = ScrollController();
@@ -87,12 +87,18 @@ class _CookingPageState extends ConsumerState<CookingPage>
   final ValueNotifier<Rect?> _cookingVideoRectNotifier = ValueNotifier<Rect?>(
     null,
   );
-  var _isVideoFullscreen = false;
+  final ValueNotifier<bool> _sheetExpandedNotifier = ValueNotifier<bool>(false);
   var _cookingSyncScheduled = false;
-  Rect? _flightFromRect;
-  Rect? _lastPaintedRect;
   final _voiceGuide = const CookingVoiceGuideService();
   String? _lastVoiceResponse;
+
+  void _handleSheetExtentChanged() {
+    if (!mounted || !_sheetController.isAttached) return;
+    final expanded = _sheetController.size > (_collapsedSheetFraction + 0.08);
+    if (_sheetExpandedNotifier.value != expanded) {
+      _sheetExpandedNotifier.value = expanded;
+    }
+  }
 
   void _scheduleCookingVideoRectSync() {
     if (_cookingSyncScheduled) return;
@@ -126,21 +132,15 @@ class _CookingPageState extends ConsumerState<CookingPage>
     });
   }
 
-  void _toggleVideoFullscreen(bool fullscreen) {
-    if (!mounted || _isVideoFullscreen == fullscreen) return;
-    setState(() {
-      _isVideoFullscreen = fullscreen;
-      if (_lastPaintedRect != null) {
-        _flightFromRect = _lastPaintedRect;
-        _videoFlightController.forward(from: 0.0);
-      } else {
-        _flightFromRect = null;
-        _videoFlightController.value = 1.0;
-      }
-    });
-    if (!fullscreen) {
-      _scheduleCookingVideoRectSync();
-    }
+  void _toggleIngredientsSheet() {
+    if (!mounted || !_sheetController.isAttached) return;
+    final isExpanded =
+        _sheetController.size > (_collapsedSheetFraction + 0.08);
+    _sheetController.animateTo(
+      isExpanded ? _collapsedSheetFraction : _kCookingSheetMaxFraction,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   ScrollController _getScrollController(int index) {
@@ -163,12 +163,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     )..repeat(reverse: true);
-
-    _videoFlightController = AnimationController(
-      vsync: this,
-      duration: AppAnimations.medium,
-      value: 1.0,
-    );
+    _sheetController.addListener(_handleSheetExtentChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -184,10 +179,11 @@ class _CookingPageState extends ConsumerState<CookingPage>
   void dispose() {
     unawaited(WakelockPlus.disable());
     _pageController.dispose();
+    _sheetController.removeListener(_handleSheetExtentChanged);
     _sheetController.dispose();
     _alarmController.dispose();
-    _videoFlightController.dispose();
     _cookingVideoRectNotifier.dispose();
+    _sheetExpandedNotifier.dispose();
     _wideIngredientsScrollController.dispose();
     for (final controller in _stepScrollControllers.values) {
       controller.dispose();
@@ -945,20 +941,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
 
     return PopScope(
-      canPop: !_isVideoFullscreen,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _isVideoFullscreen) {
-          _toggleVideoFullscreen(false);
-          return;
-        }
         if (didPop) {
           ref.read(isCookingPageActiveProvider.notifier).state = false;
         }
       },
-      child: Stack(
-        key: _cookingHostStackKey,
-        children: [
-          Scaffold(
+      child: Scaffold(
         appBar: AppBar(
           backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
           leading: Padding(
@@ -999,9 +988,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
           ),
           actions: [
             SleraIconButton.ghost(
-              icon: session.largeTypeMode
-                  ? Icons.text_fields_rounded
-                  : Icons.format_size_rounded,
+              appIcon: AppIcons.textFormatSize,
+              selected: session.largeTypeMode,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cookingLargeTypeMode,
               onPressed: () => ref
@@ -1033,7 +1021,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
             const SizedBox(width: AppSpacing.xs),
             if (isAlarmActive) ...[
               SleraIconButton.ghost(
-                icon: Icons.notifications_off_rounded,
+                appIcon: AppIcons.bellSlash,
+                selected: true,
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .dismissAlarm(widget.recipe.id),
@@ -1117,6 +1106,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
             );
 
             final cookingStage = Stack(
+              key: _cookingHostStackKey,
               children: [
                 GestureDetector(
                   onTap: useWideStation ? null : _minimizeSheet,
@@ -1168,22 +1158,85 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         },
                       ),
 
+                      if (sharedVideoUrl != null &&
+                          activeStep?.videoTimestamp != null &&
+                          activeStep!.videoTimestamp! > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            AppSpacing.sm,
+                            AppSpacing.md,
+                            AppSpacing.xs,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.full,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const AppIcon(
+                                    AppIcons.timer,
+                                    size: 12,
+                                    color: AppColors.warning,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    formatClipTimestampRange(
+                                      activeStep.videoTimestamp,
+                                      activeStep.videoEndTimestamp,
+                                    ),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       Builder(
                         builder: (context) {
                           if (sharedVideoUrl == null) {
                             return const SizedBox.shrink();
                           }
-                          final inlineHeight = StepVideoSync.preferredInlineHeight(
-                            context,
-                            videoUrl: sharedVideoUrl,
-                            fallbackSourceUrl: session.recipe.sourceUrl,
-                            compactPortrait: !useWideStation,
-                            explicitHeight: useWideStation ? 220 : 195,
-                          );
+                          final isPortrait =
+                              isPortraitSocialVideoUrl(sharedVideoUrl) ||
+                              (session.recipe.sourceUrl != null &&
+                                  isPortraitSocialVideoUrl(
+                                    session.recipe.sourceUrl!,
+                                  ));
+                          final double inlineHeight;
+                          if (isPortrait) {
+                            inlineHeight = useWideStation
+                                ? 320.0
+                                : (constraints.maxHeight * 0.40)
+                                      .clamp(280.0, 360.0)
+                                      .toDouble();
+                          } else {
+                            final baseWidth = useWideStation
+                                ? 560.0
+                                : math.max(
+                                    280.0,
+                                    constraints.maxWidth - AppSpacing.md * 2,
+                                  );
+                            inlineHeight = (baseWidth * (9 / 16))
+                                .clamp(200.0, 320.0)
+                                .toDouble();
+                          }
                           return Padding(
-                            padding: EdgeInsets.fromLTRB(
+                            padding: const EdgeInsets.fromLTRB(
                               AppSpacing.md,
-                              useWideStation ? AppSpacing.sm : 44,
+                              AppSpacing.xs,
                               AppSpacing.md,
                               AppSpacing.xs,
                             ),
@@ -1351,6 +1404,53 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     ],
                   ),
                 ),
+                if (sharedVideoUrl != null)
+                  ValueListenableBuilder<Rect?>(
+                    valueListenable: _cookingVideoRectNotifier,
+                    builder: (context, slotRect, _) {
+                      return ValueListenableBuilder<bool>(
+                        valueListenable: _sheetExpandedNotifier,
+                        builder: (context, isSheetExpanded, _) {
+                          final screenSize = MediaQuery.sizeOf(context);
+                          final targetVisible = slotRect != null;
+                          final hideForWebSheet =
+                              kIsWeb && !useWideStation && isSheetExpanded;
+                          final targetRect =
+                              slotRect ??
+                              Rect.fromLTWH(0, -300, screenSize.width, 240);
+
+                          return Positioned(
+                            left: targetRect.left,
+                            top: targetRect.top,
+                            width: targetRect.width,
+                            height: targetRect.height,
+                            child: Offstage(
+                              offstage: !targetVisible || hideForWebSheet,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.xl,
+                                ),
+                                child: StepVideoSync(
+                                  key: _stepMediaKey,
+                                  imageUrls: const [],
+                                  videoUrls: const [],
+                                  fallbackVideoUrl: sharedVideoUrl,
+                                  fallbackSourceUrl: session.recipe.sourceUrl,
+                                  videoTimestamp: activeStep?.videoTimestamp,
+                                  enforceClipEnd: false,
+                                  autoActivateEmbed: true,
+                                  compactPortrait: !useWideStation,
+                                  fillFrame: true,
+                                  showTimestampBadge: false,
+                                  height: targetRect.height,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
                 if (session.handsFreeMode)
                   VoiceControl(
                     onNextStep: () => _goNextStep(widget.recipe.id),
@@ -1425,52 +1525,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     ),
                   ),
                 if (!useWideStation)
-                  Positioned(
-                    top: AppSpacing.sm,
-                    right: AppSpacing.md,
-                    child: Material(
-                      color: AppColors.transparent,
-                      child: InkWell(
-                        onTap: _expandIngredientsSheet,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant
-                                  .withValues(alpha: 0.4),
-                            ),
-                            boxShadow: AppShadows.card,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AppIcon(
-                                AppIcons.list,
-                                size: 13,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(
-                                '${t.ingredients} (${session.recipe.ingredients.length})',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (!useWideStation)
                   DraggableScrollableSheet(
                     controller: _sheetController,
                     initialChildSize: collapsedSheetFraction,
@@ -1493,6 +1547,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         minChildSize: collapsedSheetFraction,
                         maxChildSize: _kCookingSheetMaxFraction,
                         onClose: _minimizeSheet,
+                        onToggle: _toggleIngredientsSheet,
                       );
                     },
                   ),
@@ -1526,99 +1581,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
           },
         ),
       ),
-      if (sharedVideoUrl != null)
-        ValueListenableBuilder<Rect?>(
-          valueListenable: _cookingVideoRectNotifier,
-          builder: (context, slotRect, _) {
-            final screenSize = MediaQuery.sizeOf(context);
-            final useWideStation = cookingUsesWideStationForWidth(
-              screenSize.width,
-            );
-            final inlineHeight = useWideStation ? 220.0 : 195.0;
-
-            return AnimatedBuilder(
-              animation: _videoFlightController,
-              builder: (context, _) {
-                final targetVisible = _isVideoFullscreen || slotRect != null;
-                final targetRect = _isVideoFullscreen
-                    ? Rect.fromLTWH(0, 0, screenSize.width, screenSize.height)
-                    : (slotRect ??
-                          Rect.fromLTWH(
-                            0,
-                            -inlineHeight - AppSpacing.xxl,
-                            screenSize.width,
-                            inlineHeight,
-                          ));
-                final flightT = Curves.easeOutCubic.transform(
-                  _videoFlightController.value,
-                );
-                final isFlying =
-                    flightT < 1.0 && _flightFromRect != null && targetVisible;
-                final paintRect = isFlying
-                    ? Rect.lerp(_flightFromRect!, targetRect, flightT)!
-                    : targetRect;
-
-                final wasFullscreenFlight =
-                    isFlying &&
-                    !_isVideoFullscreen &&
-                    _flightFromRect != null &&
-                    (_flightFromRect!.width - screenSize.width).abs() < 2.0 &&
-                    (_flightFromRect!.height - screenSize.height).abs() < 2.0;
-                final backdropOpacity = _isVideoFullscreen
-                    ? (isFlying ? flightT : 1.0)
-                    : (wasFullscreenFlight ? (1.0 - flightT) : 0.0);
-
-                if (targetVisible) {
-                  _lastPaintedRect = paintRect;
-                }
-
-                return Stack(
-                  children: [
-                    if (backdropOpacity > 0.0)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: !_isVideoFullscreen,
-                          child: Opacity(
-                            opacity: backdropOpacity.clamp(0.0, 1.0),
-                            child: const ColoredBox(color: AppColors.bgDark),
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      left: paintRect.left,
-                      top: paintRect.top,
-                      width: paintRect.width,
-                      height: paintRect.height,
-                      child: Offstage(
-                        offstage: !targetVisible,
-                        child: StepVideoSync(
-                          key: _stepMediaKey,
-                          imageUrls: const [],
-                          videoUrls: const [],
-                          fallbackVideoUrl: sharedVideoUrl,
-                          fallbackSourceUrl: session.recipe.sourceUrl,
-                          videoTimestamp: activeStep?.videoTimestamp,
-                          enforceClipEnd: false,
-                          autoActivateEmbed: true,
-                          compactPortrait:
-                              !_isVideoFullscreen && !useWideStation,
-                          fullscreenMode: _isVideoFullscreen,
-                          onFullscreenRequested: () =>
-                              _toggleVideoFullscreen(true),
-                          onExitFullscreen: () =>
-                              _toggleVideoFullscreen(false),
-                          height: paintRect.height,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        ),
-        ],
-      ),
     );
   }
 }
@@ -1634,6 +1596,7 @@ class CookingIngredientsSheet extends StatelessWidget {
     required this.scrollController,
     required this.sheetController,
     required this.onClose,
+    this.onToggle,
     this.minChildSize = _kCookingSheetDefaultMinFraction,
     this.maxChildSize = _kCookingSheetMaxFraction,
   });
@@ -1645,6 +1608,7 @@ class CookingIngredientsSheet extends StatelessWidget {
   final ScrollController scrollController;
   final DraggableScrollableController sheetController;
   final VoidCallback onClose;
+  final VoidCallback? onToggle;
   final double minChildSize;
   final double maxChildSize;
 
@@ -1656,6 +1620,7 @@ class CookingIngredientsSheet extends StatelessWidget {
     final minExpandedLayoutHeight = 32.0 + math.max(36.0, scaledTitleHeight);
 
     final header = GestureDetector(
+      onTap: onToggle ?? onClose,
       onVerticalDragUpdate: (details) {
         final delta = details.primaryDelta ?? 0;
         final currentSize = sheetController.size;
@@ -1699,10 +1664,20 @@ class CookingIngredientsSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.chevronDown,
-                  size: SleraIconButtonSize.small,
-                  onPressed: onClose,
+                AnimatedBuilder(
+                  animation: sheetController,
+                  builder: (context, _) {
+                    final isExpanded =
+                        sheetController.isAttached &&
+                        sheetController.size > (minChildSize + 0.08);
+                    return SleraIconButton.ghost(
+                      appIcon: isExpanded
+                          ? AppIcons.chevronDown
+                          : AppIcons.chevronUp,
+                      size: SleraIconButtonSize.small,
+                      onPressed: onToggle ?? onClose,
+                    );
+                  },
                 ),
               ],
             ),

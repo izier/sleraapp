@@ -7222,4 +7222,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guestActionRequiresSignIn => 'Sign in free to save recipes, scan receipts, or use AI credits.';
+
+  @override
+  String get recipeTabIngredients => 'Ingredients';
+
+  @override
+  String get recipeTabSteps => 'Steps';
+
+  @override
+  String get videoPlayTooltip => 'Play';
+
+  @override
+  String get videoPauseTooltip => 'Pause';
+
+  @override
+  String get videoReplayTooltip => 'Replay';
+
+  @override
+  String get videoLoopOnTooltip => 'Repeat: On';
+
+  @override
+  String get videoLoopOffTooltip => 'Repeat: Off';
+
+  @override
+  String get videoMuteTooltip => 'Mute';
+
+  @override
+  String get videoUnmuteTooltip => 'Unmute';
+
+  @override
+  String get videoSeekBackTooltip => 'Rewind 5 seconds';
+
+  @override
+  String get videoSeekForwardTooltip => 'Forward 5 seconds';
+
+  @override
+  String get pipExpandTooltip => 'Enlarge video';
+
+  @override
+  String get pipCollapseTooltip => 'Shrink video';
+
+  @override
+  String get cookingVideoExpandTooltip => 'Larger video';
+
+  @override
+  String get cookingVideoCollapseTooltip => 'Compact video';
 }

@@ -725,18 +725,22 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     }
 
     final String? attributionLabel;
-    final IconData? attributionIcon;
+    final AppIconPair? attributionAppIcon;
+    final bool attributionIconSelected;
     if (item.isChecked &&
         item.boughtByName != null &&
         item.boughtByName!.isNotEmpty) {
       attributionLabel = t.shoppingBoughtBy(item.boughtByName!);
-      attributionIcon = AppIcons.bag.resolve(selected: true);
+      attributionAppIcon = AppIcons.bag;
+      attributionIconSelected = true;
     } else if (item.addedByName != null && item.addedByName!.isNotEmpty) {
       attributionLabel = t.shoppingAddedBy(item.addedByName!);
-      attributionIcon = AppIcons.profile.resolve();
+      attributionAppIcon = AppIcons.profile;
+      attributionIconSelected = false;
     } else {
       attributionLabel = null;
-      attributionIcon = null;
+      attributionAppIcon = null;
+      attributionIconSelected = false;
     }
 
     final badge = _buildBadge(context, ref, t, item);
@@ -786,7 +790,8 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         statusColor: statusColor,
         priceLabel: priceLabel,
         attributionLabel: attributionLabel,
-        attributionIcon: attributionIcon,
+        attributionAppIcon: attributionAppIcon,
+        attributionIconSelected: attributionIconSelected,
         titleDecoration: isChecked ? TextDecoration.lineThrough : null,
         margin: EdgeInsets.zero,
         onTap: widget.selectionMode

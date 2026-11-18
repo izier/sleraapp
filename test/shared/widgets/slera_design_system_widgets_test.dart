@@ -1,8 +1,11 @@
+import 'package:flag/flag.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
+import 'package:slera/features/personalization/presentation/widgets/personalization_option_tile.dart';
+import 'package:slera/shared/utils/language_utils.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
 import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:slera/shared/widgets/inputs/app_text_field.dart';
@@ -247,6 +250,55 @@ void main() {
         expect(materials, findsNWidgets(2));
         expect(tester.getSize(materials.at(0)), const Size(44, 44));
         expect(tester.getSize(materials.at(1)), const Size(36, 36));
+      },
+    );
+  });
+
+  group('PersonalizationOptionTile flags & SleraIcons', () {
+    testWidgets(
+      'renders Flag for country and cuisine options and SleraIcons for Other',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            Column(
+              children: [
+                PersonalizationOptionTile(
+                  label: 'Indonesia',
+                  flagCode: flagForRegion('Indonesia'),
+                  svgAsset: SleraIcons.region_other,
+                  isSelected: true,
+                  onTap: () {},
+                  type: SelectionType.radio,
+                ),
+                PersonalizationOptionTile(
+                  label: 'Japanese',
+                  flagCode: flagForCuisine('Japanese'),
+                  svgAsset: SleraIcons.cuisine_japanese,
+                  isSelected: false,
+                  onTap: () {},
+                ),
+                PersonalizationOptionTile(
+                  label: 'Other',
+                  flagCode: flagForRegion('Other'),
+                  svgAsset: SleraIcons.region_other,
+                  isSelected: false,
+                  onTap: () {},
+                  type: SelectionType.radio,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(find.byType(Flag), findsNWidgets(2));
+        expect(find.byType(SleraFlagIcon), findsNWidgets(2));
+        expect(flagForRegion('Indonesia'), FlagsCode.ID);
+        expect(flagForCuisine('Japanese'), FlagsCode.JP);
+        expect(flagForRegion('Other'), isNull);
+        expect(
+          SleraIcons.resolve(SleraIcons.appliance_oven, selected: true),
+          SleraIcons.appliance_ovenFill,
+        );
       },
     );
   });

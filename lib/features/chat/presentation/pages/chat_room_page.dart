@@ -1611,10 +1611,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           value: 'mute',
                           child: Row(
                             children: [
-                              Icon(
-                                isMuted
-                                    ? AppIcons.bell.outline
-                                    : Icons.notifications_off_outlined,
+                              AppIcon(
+                                isMuted ? AppIcons.bell : AppIcons.bellSlash,
                                 size: 18,
                                 color: theme.colorScheme.onSurface,
                               ),
@@ -1641,10 +1639,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           value: 'sharing',
                           child: Row(
                             children: [
-                              Icon(
+                              AppIcon(
                                 isSharingRestricted
-                                    ? AppIcons.share.fill
-                                    : Icons.block_rounded,
+                                    ? AppIcons.share
+                                    : AppIcons.block,
+                                selected: isSharingRestricted,
                                 size: 18,
                                 color: theme.colorScheme.onSurface,
                               ),
@@ -1666,8 +1665,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           value: 'clear',
                           child: Row(
                             children: [
-                              const Icon(
-                                Icons.cleaning_services_outlined,
+                              const AppIcon(
+                                AppIcons.undo,
                                 size: 18,
                                 color: AppColors.warning,
                               ),
@@ -1727,8 +1726,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                               value: isBlockedByMe ? 'unblock' : 'block',
                               child: Row(
                                 children: [
-                                  const Icon(
-                                    Icons.block_rounded,
+                                  const AppIcon(
+                                    AppIcons.block,
                                     size: 18,
                                     color: AppColors.error,
                                   ),
@@ -2343,8 +2342,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(
-                                        Icons.block_rounded,
+                                      const AppIcon(
+                                        AppIcons.block,
                                         size: 20,
                                         color: AppColors.error,
                                       ),
@@ -4703,8 +4702,8 @@ class _MessageBody extends ConsumerWidget {
                     shape: BoxShape.circle,
                   ),
                   child: message.isViewOnce
-                      ? const Icon(
-                          Icons.filter_center_focus_rounded,
+                      ? const AppIcon(
+                          AppIcons.viewfinder,
                           size: 16,
                           color: AppColors.textOnPrimary,
                         )
@@ -4836,8 +4835,8 @@ class _MessageBody extends ConsumerWidget {
                     shape: BoxShape.circle,
                   ),
                   child: message.isViewOnce
-                      ? const Icon(
-                          Icons.filter_center_focus_rounded,
+                      ? const AppIcon(
+                          AppIcons.viewfinder,
                           size: 16,
                           color: AppColors.textOnPrimary,
                         )
@@ -5091,8 +5090,8 @@ class _VideoBubbleContent extends ConsumerWidget {
                   shape: BoxShape.circle,
                 ),
                 child: message.isViewOnce
-                    ? const Icon(
-                        Icons.filter_center_focus_rounded,
+                    ? const AppIcon(
+                        AppIcons.viewfinder,
                         size: 16,
                         color: AppColors.textOnPrimary,
                       )
@@ -5170,8 +5169,9 @@ class _VideoBubbleContent extends ConsumerWidget {
                       placeholder: (context, url) =>
                           const Center(child: AppleLoadingIndicator(size: 18)),
                       errorWidget: (context, url, error) => const Center(
-                        child: Icon(
-                          Icons.movie_rounded,
+                        child: AppIcon(
+                          AppIcons.video,
+                          selected: true,
                           color: AppColors.textSecondaryDark,
                           size: 36,
                         ),
@@ -5183,8 +5183,9 @@ class _VideoBubbleContent extends ConsumerWidget {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
                           const Center(
-                            child: Icon(
-                              Icons.movie_rounded,
+                            child: AppIcon(
+                              AppIcons.video,
+                              selected: true,
                               color: AppColors.textSecondaryDark,
                               size: 36,
                             ),
@@ -5192,8 +5193,9 @@ class _VideoBubbleContent extends ConsumerWidget {
                     )
                   else
                     const Center(
-                      child: Icon(
-                        Icons.movie_rounded,
+                      child: AppIcon(
+                        AppIcons.video,
+                        selected: true,
                         color: AppColors.textSecondaryDark,
                         size: 36,
                       ),
@@ -6555,7 +6557,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                               children: [
                                 // Reply
                                 _ActionItem(
-                                  icon: AppIcons.reply.outline,
+                                  icon: AppIcons.reply,
                                   title: t.chatReply,
                                   onTap: () {
                                     Navigator.of(
@@ -6570,7 +6572,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                     message.type == 'text' &&
                                     onEdit != null)
                                   _ActionItem(
-                                    icon: AppIcons.edit.outline,
+                                    icon: AppIcons.edit,
                                     title: t.chatEdit,
                                     onTap: () {
                                       Navigator.of(
@@ -6583,7 +6585,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Edit image (if image)
                                 if (onEditImage != null)
                                   _ActionItem(
-                                    icon: Icons.crop_rotate_rounded,
+                                    icon: AppIcons.crop,
                                     title: t.editPhoto,
                                     onTap: () {
                                       Navigator.of(
@@ -6596,8 +6598,8 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Pin / Unpin (with Pinned badge)
                                 _ActionItem(
                                   icon: message.isPinned
-                                      ? AppIcons.pinSlash.outline
-                                      : AppIcons.pin.outline,
+                                      ? AppIcons.pinSlash
+                                      : AppIcons.pin,
                                   title: message.isPinned
                                       ? t.chatUnpin
                                       : t.chatPin,
@@ -6620,7 +6622,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Save to Photos (image/video/collage)
                                 if (onSave != null)
                                   _ActionItem(
-                                    icon: AppIcons.cloudDownload.outline,
+                                    icon: AppIcons.cloudDownload,
                                     title: 'Save to Photos',
                                     onTap: () {
                                       Navigator.of(
@@ -6635,7 +6637,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                     (!isMedia &&
                                         message.previewSnippet.isNotEmpty))
                                   _ActionItem(
-                                    icon: AppIcons.copy.outline,
+                                    icon: AppIcons.copy,
                                     title: t.chatCopyMessage,
                                     onTap: () {
                                       Navigator.of(
@@ -6648,7 +6650,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Copy Image (single photo only)
                                 if (onCopyImage != null)
                                   _ActionItem(
-                                    icon: AppIcons.gallery.outline,
+                                    icon: AppIcons.gallery,
                                     title: 'Copy Image',
                                     onTap: () {
                                       Navigator.of(
@@ -6661,7 +6663,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Forward (if not restricted)
                                 if (!isSharingRestricted && onForward != null)
                                   _ActionItem(
-                                    icon: Icons.forward_rounded,
+                                    icon: AppIcons.socialForward,
                                     title: t.forwardAction,
                                     onTap: () {
                                       Navigator.of(
@@ -6674,7 +6676,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Share (if not restricted and media)
                                 if (!isSharingRestricted && onShare != null)
                                   _ActionItem(
-                                    icon: AppIcons.share.outline,
+                                    icon: AppIcons.share,
                                     title: t.shareAction,
                                     onTap: () {
                                       Navigator.of(
@@ -6686,7 +6688,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                   ),
                                 // Delete for me
                                 _ActionItem(
-                                  icon: AppIcons.eyeSlash.outline,
+                                  icon: AppIcons.eyeSlash,
                                   title: t.chatDeleteForMe,
                                   onTap: () {
                                     Navigator.of(
@@ -6699,7 +6701,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 // Delete for everyone (sender only)
                                 if (isMe && onDeleteForEveryone != null)
                                   _ActionItem(
-                                    icon: AppIcons.delete.outline,
+                                    icon: AppIcons.delete,
                                     title: t.chatDeleteForEveryone,
                                     isDestructive: true,
                                     onTap: () {
@@ -6712,7 +6714,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                   ),
                                 // Select
                                 _ActionItem(
-                                  icon: AppIcons.checkCircle.outline,
+                                  icon: AppIcons.checkCircle,
                                   title: t.chatSelect,
                                   onTap: () {
                                     Navigator.of(
@@ -6748,7 +6750,7 @@ class _ActionItem extends StatelessWidget {
     this.isDestructive = false,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String title;
   final VoidCallback onTap;
   final Widget? trailing;
@@ -6766,7 +6768,7 @@ class _ActionItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 20),
+            AppIcon(icon, color: color, size: 20),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -6891,8 +6893,8 @@ class _ForwardingPreview extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.forward_rounded,
+          AppIcon(
+            AppIcons.socialForward,
             size: 18,
             color: theme.colorScheme.primary,
           ),

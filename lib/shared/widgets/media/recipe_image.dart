@@ -120,6 +120,7 @@ class RecipeImage extends StatelessWidget {
 
     if (enableFullscreen) {
       return GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _openFullscreen(context),
         child: wrapped,
       );

@@ -7186,4 +7186,49 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get guestActionRequiresSignIn => 'Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI.';
+
+  @override
+  String get recipeTabIngredients => 'Bahan';
+
+  @override
+  String get recipeTabSteps => 'Langkah';
+
+  @override
+  String get videoPlayTooltip => 'Putar';
+
+  @override
+  String get videoPauseTooltip => 'Jeda';
+
+  @override
+  String get videoReplayTooltip => 'Ulangi';
+
+  @override
+  String get videoLoopOnTooltip => 'Putar Ulang: Aktif';
+
+  @override
+  String get videoLoopOffTooltip => 'Putar Ulang: Mati';
+
+  @override
+  String get videoMuteTooltip => 'Bisukan';
+
+  @override
+  String get videoUnmuteTooltip => 'Bunyikan';
+
+  @override
+  String get videoSeekBackTooltip => 'Mundur 5 detik';
+
+  @override
+  String get videoSeekForwardTooltip => 'Maju 5 detik';
+
+  @override
+  String get pipExpandTooltip => 'Perbesar video';
+
+  @override
+  String get pipCollapseTooltip => 'Perkecil video';
+
+  @override
+  String get cookingVideoExpandTooltip => 'Perbesar video';
+
+  @override
+  String get cookingVideoCollapseTooltip => 'Perkecil video';
 }

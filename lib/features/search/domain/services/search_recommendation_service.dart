@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 
 import '../entities/search_history_entry.dart';
 import 'search_history_service.dart';
@@ -241,7 +241,7 @@ class SearchRecommendationService {
             SearchSuggestion(
               query: item,
               isHistory: true,
-              icon: CupertinoIcons.clock,
+              icon: AppIcons.history,
             ),
           );
         }
@@ -258,8 +258,8 @@ class SearchRecommendationService {
               isHistory: false,
               category: _getCategoryLabel(scope, item),
               icon: item.startsWith('#')
-                  ? CupertinoIcons.number
-                  : CupertinoIcons.sparkles,
+                  ? AppIcons.hashtag
+                  : AppIcons.aiSparkles,
             ),
           );
         }
@@ -289,7 +289,7 @@ class SearchRecommendationService {
           SearchSuggestion(
             query: item,
             isHistory: true,
-            icon: CupertinoIcons.clock,
+            icon: AppIcons.history,
           ),
         );
       }
@@ -325,8 +325,8 @@ class SearchRecommendationService {
             isHistory: false,
             category: _getCategoryLabel(scope, item),
             icon: item.startsWith('#')
-                ? CupertinoIcons.number
-                : CupertinoIcons.search,
+                ? AppIcons.hashtag
+                : AppIcons.search,
           ),
         );
       }

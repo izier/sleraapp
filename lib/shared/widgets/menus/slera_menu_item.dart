@@ -13,6 +13,8 @@ class SleraPopupMenuItem<T> extends PopupMenuItem<T> {
     super.enabled = true,
     super.onTap,
     required String text,
+    AppIconPair? appIcon,
+    bool selected = false,
     String? svgAsset,
     IconData? icon,
     Color? color,
@@ -20,6 +22,8 @@ class SleraPopupMenuItem<T> extends PopupMenuItem<T> {
   }) : super(
          child: SleraMenuRow(
            text: text,
+           appIcon: appIcon,
+           selected: selected,
            svgAsset: svgAsset,
            icon: icon,
            color: isDestructive ? AppColors.error : color,
@@ -32,12 +36,16 @@ class SleraMenuRow extends StatelessWidget {
   const SleraMenuRow({
     super.key,
     required this.text,
+    this.appIcon,
+    this.selected = false,
     this.svgAsset,
     this.icon,
     this.color,
   });
 
   final String text;
+  final AppIconPair? appIcon;
+  final bool selected;
   final String? svgAsset;
   final IconData? icon;
   final Color? color;
@@ -50,8 +58,20 @@ class SleraMenuRow extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (svgAsset != null)
-          AppIcon.svg(svgAsset!, size: 18, color: effectiveColor)
+        if (appIcon != null)
+          AppIcon(
+            appIcon!,
+            selected: selected,
+            size: 18,
+            color: effectiveColor,
+          )
+        else if (svgAsset != null)
+          AppIcon.svg(
+            svgAsset!,
+            selected: selected,
+            size: 18,
+            color: effectiveColor,
+          )
         else if (icon != null)
           Icon(icon, size: 18, color: effectiveColor),
         const SizedBox(width: AppSpacing.sm),

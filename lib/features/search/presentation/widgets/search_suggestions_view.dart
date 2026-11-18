@@ -314,18 +314,11 @@ class _RecommendationChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (suggestion.icon != null)
-                Icon(
-                  suggestion.icon!,
-                  size: 12,
-                  color: theme.colorScheme.primary,
-                )
-              else
-                AppIcon(
-                  AppIcons.aiSparkles,
-                  size: 12,
-                  color: theme.colorScheme.primary,
-                ),
+              AppIcon(
+                suggestion.icon ?? AppIcons.aiSparkles,
+                size: 12,
+                color: theme.colorScheme.primary,
+              ),
               const SizedBox(width: AppSpacing.xxs * 2),
               Text(
                 suggestion.query,
@@ -367,21 +360,14 @@ class _AutocompleteTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            item.icon != null
-                ? Icon(
-                    item.icon,
-                    size: AppIconSize.inline,
-                    color: item.isHistory
-                        ? AppThemeExtension.of(context).textTertiary
-                        : AppThemeExtension.of(context).primaryText,
-                  )
-                : AppIcon(
-                    item.isHistory ? AppIcons.history : AppIcons.search,
-                    size: AppIconSize.inline,
-                    color: item.isHistory
-                        ? AppThemeExtension.of(context).textTertiary
-                        : AppThemeExtension.of(context).primaryText,
-                  ),
+            AppIcon(
+              item.icon ??
+                  (item.isHistory ? AppIcons.history : AppIcons.search),
+              size: AppIconSize.inline,
+              color: item.isHistory
+                  ? AppThemeExtension.of(context).textTertiary
+                  : AppThemeExtension.of(context).primaryText,
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: _buildHighlightedText(context, item.query, query, isDark),

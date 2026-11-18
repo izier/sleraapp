@@ -27,8 +27,6 @@ class PantryChefService {
 
   static const _candidateModels = <String>[
     'gemini-3.8-flash',
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
   ];
 
   static const Duration modelAttemptTimeout = Duration(seconds: 24);

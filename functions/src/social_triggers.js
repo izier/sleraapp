@@ -489,7 +489,7 @@ async function moderateBiteWithGemini({
 
   try {
     const client = genAI || new GoogleGenerativeAI(key);
-    const modelName = safeString(process.env.GEMINI_MODERATION_MODEL, 80) || "gemini-2.0-flash";
+    const modelName = safeString(process.env.GEMINI_MODERATION_MODEL, 80) || "gemini-3.8-flash";
     const model = client.getGenerativeModel({
       model: modelName,
       generationConfig: {responseMimeType: "application/json"},

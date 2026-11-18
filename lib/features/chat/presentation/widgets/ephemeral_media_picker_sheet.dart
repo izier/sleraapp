@@ -54,8 +54,8 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
 
         SleraListTile(
-          leading: Icon(
-            Icons.radio_button_unchecked_rounded,
+          leading: AppIcon(
+            AppIcons.circle,
             color: theme.colorScheme.onSurfaceVariant,
           ),
           title: t.disappearingOff,

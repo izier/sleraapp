@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -7,7 +6,6 @@ import 'package:video_player/video_player.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
-import '../../../../shared/widgets/media/image_gallery_viewer.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import 'step_youtube_embed.dart';
 
@@ -24,13 +22,11 @@ class StepVideoSync extends StatefulWidget {
     this.enforceClipEnd = true,
     this.autoActivateEmbed = false,
     this.compactPortrait = false,
-    this.allowFullscreen = true,
     this.fullscreenMode = false,
     this.compactMode = false,
     this.fillFrame = false,
+    this.showTimestampBadge = true,
     this.onActivated,
-    this.onFullscreenRequested,
-    this.onExitFullscreen,
     this.onDismissCompact,
     this.height,
   });
@@ -45,13 +41,11 @@ class StepVideoSync extends StatefulWidget {
   final bool enforceClipEnd;
   final bool autoActivateEmbed;
   final bool compactPortrait;
-  final bool allowFullscreen;
   final bool fullscreenMode;
   final bool compactMode;
   final bool fillFrame;
+  final bool showTimestampBadge;
   final VoidCallback? onActivated;
-  final VoidCallback? onFullscreenRequested;
-  final VoidCallback? onExitFullscreen;
   final VoidCallback? onDismissCompact;
   final double? height;
 
@@ -66,76 +60,19 @@ class StepVideoSync extends StatefulWidget {
   }) {
     final screenSize = MediaQuery.sizeOf(context);
     final isPortrait =
-        (videoUrl != null && isPortraitYouTubeUrl(videoUrl)) ||
-        (fallbackSourceUrl != null && isPortraitYouTubeUrl(fallbackSourceUrl));
+        (videoUrl != null && isPortraitSocialVideoUrl(videoUrl)) ||
+        (fallbackSourceUrl != null &&
+            isPortraitSocialVideoUrl(fallbackSourceUrl));
     if (isPortrait) {
       if (compactPortrait) {
-        return (explicitHeight ?? 230.0).clamp(210.0, 260.0).toDouble();
+        return (explicitHeight ?? (screenSize.height * 0.36))
+            .clamp(270.0, 340.0)
+            .toDouble();
       }
-      return (screenSize.height * 0.46).clamp(320.0, 420.0).toDouble();
+      return (screenSize.height * 0.48).clamp(340.0, 460.0).toDouble();
     }
-    return explicitHeight ?? (screenSize.width < 380 ? 250.0 : 284.0);
-  }
-
-  /// Opens [StepVideoSync] inside a dedicated fullscreen theater dialog.
-  static Future<void> showFullscreen(
-    BuildContext context, {
-    required List<String> imageUrls,
-    required List<String> videoUrls,
-    int? videoTimestamp,
-    int? videoEndTimestamp,
-    String? fallbackVideoUrl,
-    String? fallbackSourceUrl,
-    bool requireStepClipForFallback = false,
-    bool enforceClipEnd = true,
-  }) {
-    return Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (context) => Scaffold(
-          backgroundColor: AppColors.bgDark,
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xxl,
-                      ),
-                      child: StepVideoSync(
-                        imageUrls: imageUrls,
-                        videoUrls: videoUrls,
-                        videoTimestamp: videoTimestamp,
-                        videoEndTimestamp: videoEndTimestamp,
-                        fallbackVideoUrl: fallbackVideoUrl,
-                        fallbackSourceUrl: fallbackSourceUrl,
-                        requireStepClipForFallback: requireStepClipForFallback,
-                        enforceClipEnd: enforceClipEnd,
-                        autoActivateEmbed: true,
-                        allowFullscreen: false,
-                        fullscreenMode: true,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: AppSpacing.md,
-                  left: AppSpacing.md,
-                  child: SleraIconButton.tonal(
-                    appIcon: AppIcons.close,
-                    color: AppColors.overlayMid,
-                    iconColor: AppColors.textOnDark,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    return explicitHeight ??
+        (screenSize.width * (9 / 16)).clamp(210.0, 320.0).toDouble();
   }
 
   @override
@@ -154,17 +91,17 @@ class StepVideoSyncState extends State<StepVideoSync> {
       _embedSlideKeys.putIfAbsent(index, () => GlobalKey());
 
   bool _isPortraitVideoUrl(String videoUrl) {
-    if (isPortraitYouTubeUrl(videoUrl)) return true;
+    if (isPortraitSocialVideoUrl(videoUrl)) return true;
     final fallbackVideo = widget.fallbackVideoUrl?.trim();
     if (fallbackVideo != null &&
         fallbackVideo.isNotEmpty &&
-        isPortraitYouTubeUrl(fallbackVideo)) {
+        isPortraitSocialVideoUrl(fallbackVideo)) {
       return true;
     }
     final fallbackSource = widget.fallbackSourceUrl?.trim();
     if (fallbackSource != null &&
         fallbackSource.isNotEmpty &&
-        isPortraitYouTubeUrl(fallbackSource)) {
+        isPortraitSocialVideoUrl(fallbackSource)) {
       return true;
     }
     return _resolvedVideoAspectRatio != null &&
@@ -274,7 +211,6 @@ class StepVideoSyncState extends State<StepVideoSync> {
     }
 
     final theme = Theme.of(context);
-    final t = AppLocalizations.of(context);
     final screenSize = MediaQuery.sizeOf(context);
     final hasPortraitVideo = effectiveVideos.any(_isPortraitVideoUrl);
     final activeVideoIndex = _currentPage - totalImages;
@@ -298,11 +234,15 @@ class StepVideoSyncState extends State<StepVideoSync> {
     } else if (widget.height != null) {
       mediaHeight = widget.height!;
     } else {
-      final landscapeHeight = screenSize.width < 380 ? 250.0 : 284.0;
-      final portraitTheaterHeight = (screenSize.height * 0.46)
-          .clamp(320.0, 420.0)
+      final landscapeHeight = (screenSize.width * (9 / 16))
+          .clamp(210.0, 320.0)
           .toDouble();
-      const portraitCompactHeight = 230.0;
+      final portraitTheaterHeight = (screenSize.height * 0.48)
+          .clamp(340.0, 460.0)
+          .toDouble();
+      final portraitCompactHeight = (screenSize.height * 0.36)
+          .clamp(270.0, 340.0)
+          .toDouble();
       mediaHeight = isPortraitActive
           ? (widget.compactPortrait
                 ? portraitCompactHeight
@@ -326,43 +266,23 @@ class StepVideoSyncState extends State<StepVideoSync> {
         if (index < totalImages) {
           return Padding(
             padding: slideHorizontalPadding,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                RecipeImage(
-                  url: widget.imageUrls[index],
-                  width: double.infinity,
-                  height: mediaHeight,
-                  fit: widget.fullscreenMode ? BoxFit.contain : BoxFit.cover,
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  enableFullscreen: widget.allowFullscreen,
-                  galleryUrls: widget.imageUrls,
-                ),
-                if (widget.allowFullscreen)
-                  Positioned(
-                    top: AppSpacing.sm,
-                    right: AppSpacing.sm,
-                    child: SleraIconButton.tonal(
-                      size: SleraIconButtonSize.small,
-                      icon: Icons.fullscreen_rounded,
-                      color: AppColors.overlayMid,
-                      iconColor: AppColors.textOnDark,
-                      onPressed: () => ImageGalleryViewer.show(
-                        context,
-                        widget.imageUrls,
-                        initialIndex: index,
-                      ),
-                    ),
-                  ),
-              ],
+            child: RecipeImage(
+              url: widget.imageUrls[index],
+              width: double.infinity,
+              height: mediaHeight,
+              fit: widget.fullscreenMode ? BoxFit.contain : BoxFit.cover,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              enableFullscreen: true,
+              galleryUrls: widget.imageUrls,
             ),
           );
         } else {
           // Render video or YouTube step clip
           final videoUrl = effectiveVideos[index - totalImages];
           final youtubeVideoId = extractYouTubeVideoId(videoUrl);
+          final isYouTube = youtubeVideoId != null;
           final isPortrait = _isPortraitVideoUrl(videoUrl);
-          final player = youtubeVideoId != null
+          final player = isYouTube
               ? StepYouTubeEmbed(
                   videoId: youtubeVideoId,
                   startSeconds: widget.videoTimestamp,
@@ -372,6 +292,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   autoActivate: widget.autoActivateEmbed,
                   fullscreenMode: widget.fullscreenMode,
                   allowHorizontalDragGestures: totalItems <= 1,
+                  showTimestampBadge: widget.showTimestampBadge,
                   onActivated: widget.onActivated,
                 )
               : _StepVideoPlayer(
@@ -380,6 +301,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   videoTimestamp: widget.videoTimestamp,
                   videoEndTimestamp: widget.videoEndTimestamp,
                   enforceClipEnd: widget.enforceClipEnd,
+                  compactMode: widget.compactMode,
                   onActivated: widget.onActivated,
                   onAspectRatioResolved: (ratio) {
                     if (!mounted || ratio <= 0) return;
@@ -387,97 +309,6 @@ class StepVideoSyncState extends State<StepVideoSync> {
                     setState(() => _resolvedVideoAspectRatio = ratio);
                   },
                 );
-
-          final controlSize = widget.fullscreenMode
-              ? SleraIconButtonSize.medium
-              : SleraIconButtonSize.small;
-          final controlGap = widget.fullscreenMode
-              ? AppSpacing.md
-              : (widget.compactMode ? AppSpacing.xs : AppSpacing.sm);
-
-          Widget buildControlButton({
-            IconData? icon,
-            AppIconPair? appIcon,
-            String? tooltip,
-            VoidCallback? onPressed,
-          }) {
-            final useDarkScrim = widget.fullscreenMode || widget.fillFrame;
-            return SleraIconButton.tonal(
-              size: controlSize,
-              icon: icon,
-              appIcon: appIcon,
-              color: useDarkScrim
-                  ? AppColors.overlayMid
-                  : theme.colorScheme.surfaceContainerHighest,
-              iconColor: useDarkScrim
-                  ? AppColors.textOnDark
-                  : theme.colorScheme.onSurface,
-              tooltip: tooltip,
-              onPressed: onPressed,
-            );
-          }
-
-          final rawControlButtons = <Widget>[
-            buildControlButton(
-              icon: Icons.replay_rounded,
-              tooltip: (widget.videoTimestamp ?? 0) > 0
-                  ? '${t?.reset ?? 'Restart'} ${formatClipTimestampRange(widget.videoTimestamp, null)}'
-                  : (t?.reset ?? 'Restart'),
-              onPressed: restartFromTimestamp,
-            ),
-            if (widget.fullscreenMode && widget.onExitFullscreen != null)
-              buildControlButton(
-                icon: Icons.fullscreen_exit_rounded,
-                onPressed: widget.onExitFullscreen,
-              )
-            else if (widget.allowFullscreen)
-              buildControlButton(
-                icon: Icons.fullscreen_rounded,
-                onPressed:
-                    widget.onFullscreenRequested ??
-                    () => StepVideoSync.showFullscreen(
-                      context,
-                      imageUrls: const [],
-                      videoUrls: [videoUrl],
-                      videoTimestamp: widget.videoTimestamp,
-                      videoEndTimestamp: widget.videoEndTimestamp,
-                      fallbackVideoUrl: widget.fallbackVideoUrl,
-                      fallbackSourceUrl: widget.fallbackSourceUrl,
-                      requireStepClipForFallback:
-                          widget.requireStepClipForFallback,
-                      enforceClipEnd: widget.enforceClipEnd,
-                    ),
-              ),
-            if (widget.compactMode && widget.onDismissCompact != null)
-              buildControlButton(
-                appIcon: AppIcons.close,
-                onPressed: widget.onDismissCompact,
-              ),
-          ];
-
-          Widget buildControlsLayout({
-            required Axis axis,
-            MainAxisAlignment mainAxisAlignment = MainAxisAlignment.end,
-            MainAxisSize mainAxisSize = MainAxisSize.max,
-          }) {
-            final spaced = <Widget>[
-              for (int i = 0; i < rawControlButtons.length; i++) ...[
-                if (i > 0)
-                  axis == Axis.horizontal
-                      ? SizedBox(width: controlGap)
-                      : SizedBox(height: controlGap),
-                rawControlButtons[i],
-              ],
-            ];
-            if (axis == Axis.vertical) {
-              return Column(mainAxisSize: MainAxisSize.min, children: spaced);
-            }
-            return Row(
-              mainAxisSize: mainAxisSize,
-              mainAxisAlignment: mainAxisAlignment,
-              children: spaced,
-            );
-          }
 
           final portraitRatio = (_resolvedVideoAspectRatio ?? (9 / 16))
               .clamp(9 / 16, 4 / 5)
@@ -487,133 +318,49 @@ class StepVideoSyncState extends State<StepVideoSync> {
             padding: slideHorizontalPadding,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final buttonCount = rawControlButtons.length;
-                final neededHorizontalSideWidth =
-                    (buttonCount * 32.0) +
-                    ((buttonCount - 1).clamp(0, 3) * AppSpacing.sm) +
-                    AppSpacing.md +
-                    AppSpacing.xs;
-                const neededVerticalSideWidth =
-                    32.0 + AppSpacing.md + AppSpacing.xs;
-                final maxPortraitVideoWidth =
-                    constraints.maxHeight * portraitRatio;
-                final sidePillarWidth =
-                    (constraints.maxWidth - maxPortraitVideoWidth) / 2;
-                final canPlaceSideHorizontal =
-                    isPortrait &&
-                    !widget.compactMode &&
-                    !widget.fullscreenMode &&
-                    sidePillarWidth >= neededHorizontalSideWidth;
-                final canPlaceSideVertical =
-                    isPortrait &&
-                    !widget.compactMode &&
-                    !widget.fullscreenMode &&
-                    !canPlaceSideHorizontal &&
-                    sidePillarWidth >= neededVerticalSideWidth;
-                final canPlaceInSidePillar =
-                    canPlaceSideHorizontal || canPlaceSideVertical;
-                final showTopControls =
-                    rawControlButtons.isNotEmpty && widget.compactMode;
-                final showBottomControls =
-                    rawControlButtons.isNotEmpty &&
+                final useDarkCanvas = widget.fullscreenMode;
+                final innerCardRadius =
                     (widget.fullscreenMode ||
-                        (!widget.compactMode && !canPlaceInSidePillar));
-
-                final useDarkCanvas = widget.fullscreenMode || widget.fillFrame;
-                final innerCardRadius = (widget.fullscreenMode || widget.fillFrame)
+                        (widget.fillFrame && !isPortrait))
                     ? 0.0
                     : AppRadius.xl;
+
+                // Keep natural aspect ratio (9:16 portrait, 16:9 landscape) so
+                // vertical videos never gain black sidebars while staying
+                // crisp and theme-adaptive.
+                final playerBox = AspectRatio(
+                  aspectRatio: isPortrait ? portraitRatio : (16 / 9),
+                  child: player,
+                );
 
                 return Container(
                   decoration: useDarkCanvas
                       ? const BoxDecoration(color: AppColors.bgDark)
                       : null,
                   clipBehavior: useDarkCanvas ? Clip.antiAlias : Clip.none,
-                  child: Column(
-                    children: [
-                      if (showTopControls)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: buildControlsLayout(
-                            axis: Axis.horizontal,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          ),
-                        ),
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Center(
-                              child: Container(
-                                decoration: widget.compactMode
-                                    ? BoxDecoration(
-                                        color: AppColors.bgDark,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.xl,
-                                        ),
-                                        boxShadow: AppShadows.modal,
-                                      )
-                                    : (useDarkCanvas
-                                          ? null
-                                          : BoxDecoration(
-                                              color: AppColors.bgDark,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    innerCardRadius,
-                                                  ),
-                                            )),
-                                clipBehavior:
-                                    innerCardRadius > 0 ? Clip.antiAlias : Clip.none,
-                                child: AspectRatio(
-                                  aspectRatio: isPortrait
-                                      ? portraitRatio
-                                      : (16 / 9),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.zero,
-                                    child: KeyedSubtree(
-                                      key: _embedKeyForSlide(index),
-                                      child: player,
+                  child: Center(
+                    child: Container(
+                      decoration: widget.compactMode
+                          ? BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.xl,
+                              ),
+                              boxShadow: AppShadows.modal,
+                            )
+                          : (innerCardRadius > 0
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      innerCardRadius,
                                     ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (canPlaceInSidePillar)
-                              Positioned(
-                                bottom: AppSpacing.md,
-                                right: AppSpacing.md,
-                                child: buildControlsLayout(
-                                  axis: canPlaceSideHorizontal
-                                      ? Axis.horizontal
-                                      : Axis.vertical,
-                                  mainAxisSize: MainAxisSize.min,
-                                ),
-                              ),
-                          ],
-                        ),
+                                  )
+                                : null),
+                      clipBehavior:
+                          innerCardRadius > 0 ? Clip.antiAlias : Clip.none,
+                      child: KeyedSubtree(
+                        key: _embedKeyForSlide(index),
+                        child: playerBox,
                       ),
-                      if (showBottomControls)
-                        SafeArea(
-                          top: false,
-                          bottom: widget.fullscreenMode,
-                          left: false,
-                          right: false,
-                          child: Padding(
-                            padding: widget.fullscreenMode
-                                ? const EdgeInsets.all(AppSpacing.md)
-                                : const EdgeInsets.fromLTRB(
-                                    AppSpacing.md,
-                                    AppSpacing.xs,
-                                    AppSpacing.md,
-                                    0.0,
-                                  ),
-                            child: buildControlsLayout(
-                              axis: Axis.horizontal,
-                              mainAxisAlignment: MainAxisAlignment.end,
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 );
               },
@@ -699,6 +446,7 @@ class _StepVideoPlayer extends StatefulWidget {
     this.videoTimestamp,
     this.videoEndTimestamp,
     this.enforceClipEnd = true,
+    this.compactMode = false,
     this.onActivated,
     this.onAspectRatioResolved,
   });
@@ -707,6 +455,7 @@ class _StepVideoPlayer extends StatefulWidget {
   final int? videoTimestamp;
   final int? videoEndTimestamp;
   final bool enforceClipEnd;
+  final bool compactMode;
   final VoidCallback? onActivated;
   final ValueChanged<double>? onAspectRatioResolved;
 
@@ -719,6 +468,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
   bool _hasError = false;
   bool _showControls = true;
   bool _clipEnded = false;
+  bool _isLooping = false;
 
   void playVideo() {
     if (_controller == null || !_controller!.value.isInitialized) return;
@@ -776,6 +526,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         throw UnsupportedError('Unsupported video source on web');
       }
       await _controller!.initialize();
+      await _controller!.setLooping(_isLooping);
       _controller!.addListener(_onVideoProgress);
       final ratio = _controller!.value.aspectRatio;
       if (ratio > 0) {
@@ -799,22 +550,34 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
   }
 
   void _onVideoProgress() {
-    if (!widget.enforceClipEnd) return;
     final controller = _controller;
-    final endSec = widget.videoEndTimestamp;
-    if (controller == null ||
-        endSec == null ||
-        endSec <= (widget.videoTimestamp ?? 0)) {
+    if (controller == null || !controller.value.isInitialized) return;
+    if (!widget.enforceClipEnd) {
+      if (!_isLooping &&
+          !controller.value.isPlaying &&
+          controller.value.duration > Duration.zero &&
+          controller.value.position >= controller.value.duration &&
+          !_showControls) {
+        if (mounted) setState(() => _showControls = true);
+      }
       return;
     }
-    if (!controller.value.isInitialized || !controller.value.isPlaying) return;
+    final endSec = widget.videoEndTimestamp;
+    if (endSec == null || endSec <= (widget.videoTimestamp ?? 0)) {
+      return;
+    }
+    if (!controller.value.isPlaying) return;
     if (controller.value.position >= Duration(seconds: endSec)) {
-      controller.pause();
-      if (mounted) {
-        setState(() {
-          _clipEnded = true;
-          _showControls = true;
-        });
+      if (_isLooping) {
+        controller.seekTo(Duration(seconds: widget.videoTimestamp ?? 0));
+      } else {
+        controller.pause();
+        if (mounted) {
+          setState(() {
+            _clipEnded = true;
+            _showControls = true;
+          });
+        }
       }
     }
   }
@@ -848,13 +611,16 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
       if (shouldRewindToClipStart) {
         await controller.seekTo(Duration(seconds: startSec));
       }
+    } else if (controller.value.duration > Duration.zero &&
+        controller.value.position >= controller.value.duration) {
+      await controller.seekTo(Duration.zero);
     }
 
     _clipEnded = false;
     await controller.play();
     widget.onActivated?.call();
     if (mounted) setState(() {});
-    Future.delayed(const Duration(milliseconds: 800), () {
+    Future.delayed(const Duration(seconds: 2), () {
       if (mounted && _controller?.value.isPlaying == true) {
         setState(() => _showControls = false);
       }
@@ -869,7 +635,41 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     await controller.seekTo(Duration(seconds: startSec));
     await controller.play();
     widget.onActivated?.call();
-    if (mounted) setState(() => _showControls = false);
+    if (mounted) setState(() => _showControls = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted && _controller?.value.isPlaying == true) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  Future<void> _seekBy(Duration delta) async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final duration = controller.value.duration;
+    final nextPos = controller.value.position + delta;
+    final clampedMs = nextPos.inMilliseconds.clamp(
+      0,
+      duration.inMilliseconds > 0 ? duration.inMilliseconds : 0,
+    );
+    await controller.seekTo(Duration(milliseconds: clampedMs));
+  }
+
+  Future<void> _toggleLooping() async {
+    final next = !_isLooping;
+    setState(() => _isLooping = next);
+    await _controller?.setLooping(next);
+  }
+
+  String _formatDuration(Duration d) {
+    final safe = d.isNegative ? Duration.zero : d;
+    final minutes = safe.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = safe.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = safe.inHours;
+    if (hours > 0) {
+      return '$hours:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
   }
 
   @override
@@ -919,144 +719,261 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.bgDark,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Center(
-            child: AspectRatio(
-              aspectRatio: controller.value.aspectRatio,
-              child: VideoPlayer(controller),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showSeekSkip = !widget.compactMode && constraints.maxWidth >= 250;
+        final showTimeText = !widget.compactMode && constraints.maxWidth >= 210;
+
+        return Container(
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
           ),
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () {
-                setState(() => _showControls = !_showControls);
-              },
-            ),
-          ),
-          AnimatedOpacity(
-            opacity: _showControls ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 200),
-            child: IgnorePointer(
-              ignoring: !_showControls,
-              child: Container(
-                color: AppColors.overlayLight,
-                alignment: Alignment.center,
-                child: SleraIconButton.filled(
-                  size: SleraIconButtonSize.large,
-                  appIcon: controller.value.isPlaying
-                      ? AppIcons.pause
-                      : AppIcons.play,
-                  selected: true,
-                  color: AppColors.overlayMid,
-                  iconColor: AppColors.textOnDark,
-                  onPressed: _togglePlay,
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: VideoProgressIndicator(
-              controller,
-              allowScrubbing: true,
-              colors: VideoProgressColors(
-                playedColor: theme.colorScheme.primary,
-                bufferedColor: AppColors.dividerDark,
-                backgroundColor: AppColors.dividerDark.withValues(alpha: 0.5),
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () {
+                    setState(() => _showControls = !_showControls);
+                  },
+                ),
               ),
-            ),
-          ),
-          // Step Video Timestamp Clip Badge
-          if ((widget.videoTimestamp != null && widget.videoTimestamp! > 0) ||
-              (widget.enforceClipEnd &&
-                  widget.videoEndTimestamp != null &&
-                  widget.videoEndTimestamp! > (widget.videoTimestamp ?? 0)))
-            Positioned(
-              top: AppSpacing.sm,
-              left: AppSpacing.sm,
-              child: AnimatedOpacity(
+              AnimatedOpacity(
                 opacity: _showControls ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 200),
                 child: IgnorePointer(
                   ignoring: !_showControls,
-                  child: GestureDetector(
-                    onTap: _replayClip,
+                  child: Center(
+                    child: SleraIconButton.filled(
+                      size: widget.compactMode
+                          ? SleraIconButtonSize.medium
+                          : SleraIconButtonSize.large,
+                      appIcon: controller.value.isPlaying
+                          ? AppIcons.pause
+                          : AppIcons.play,
+                      selected: true,
+                      color: AppColors.overlayMid,
+                      iconColor: AppColors.textOnDark,
+                      tooltip: controller.value.isPlaying
+                          ? t?.videoPauseTooltip
+                          : t?.videoPlayTooltip,
+                      onPressed: _togglePlay,
+                    ),
+                  ),
+                ),
+              ),
+              // Step Video Timestamp Clip Badge
+              if ((widget.videoTimestamp != null && widget.videoTimestamp! > 0) ||
+                  (widget.enforceClipEnd &&
+                      widget.videoEndTimestamp != null &&
+                      widget.videoEndTimestamp! > (widget.videoTimestamp ?? 0)))
+                Positioned(
+                  top: AppSpacing.sm,
+                  left: AppSpacing.sm,
+                  child: AnimatedOpacity(
+                    opacity: _showControls ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: IgnorePointer(
+                      ignoring: !_showControls,
+                      child: GestureDetector(
+                        onTap: _replayClip,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.overlayMid,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                              color: AppColors.dividerDark,
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const AppIcon(
+                                AppIcons.timer,
+                                color: AppColors.warning,
+                                size: 12,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                formatClipTimestampRange(
+                                  widget.videoTimestamp,
+                                  widget.enforceClipEnd
+                                      ? widget.videoEndTimestamp
+                                      : null,
+                                ),
+                                style: AppTypography.caption2.copyWith(
+                                  color: AppColors.textOnDark,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AnimatedOpacity(
+                  opacity: _showControls ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.xs,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.overlayMid,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.dividerDark, width: 0.5),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            AppColors.transparent,
+                            AppColors.overlayDark,
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AppIcon(
-                            AppIcons.timer,
-                            color: AppColors.warning,
-                            size: 12,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            formatClipTimestampRange(
-                              widget.videoTimestamp,
-                              widget.enforceClipEnd
-                                  ? widget.videoEndTimestamp
-                                  : null,
-                            ),
-                            style: AppTypography.caption2.copyWith(
-                              color: AppColors.textOnDark,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+                      child: ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: controller,
+                        builder: (context, value, _) {
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              VideoProgressIndicator(
+                                controller,
+                                allowScrubbing: true,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xs,
+                                ),
+                                colors: VideoProgressColors(
+                                  playedColor: theme.colorScheme.primary,
+                                  bufferedColor: AppColors.dividerDark,
+                                  backgroundColor: AppColors.dividerDark
+                                      .withValues(alpha: 0.5),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: value.isPlaying
+                                        ? AppIcons.pause
+                                        : AppIcons.play,
+                                    selected: true,
+                                    iconColor: AppColors.textOnDark,
+                                    tooltip: value.isPlaying
+                                        ? t?.videoPauseTooltip
+                                        : t?.videoPlayTooltip,
+                                    onPressed: _togglePlay,
+                                  ),
+                                  if (showSeekSkip)
+                                    SleraIconButton.ghost(
+                                      size: SleraIconButtonSize.small,
+                                      appIcon: const AppIconPair.svg(
+                                        svgOutline: SleraIcons.backward_step,
+                                        svgFill: SleraIcons.backward_stepFill,
+                                      ),
+                                      iconColor: AppColors.textOnDark,
+                                      tooltip: t?.videoSeekBackTooltip,
+                                      onPressed: () =>
+                                          _seekBy(const Duration(seconds: -5)),
+                                    ),
+                                  if (showSeekSkip)
+                                    SleraIconButton.ghost(
+                                      size: SleraIconButtonSize.small,
+                                      appIcon: const AppIconPair.svg(
+                                        svgOutline: SleraIcons.forward_step,
+                                        svgFill: SleraIcons.forward_stepFill,
+                                      ),
+                                      iconColor: AppColors.textOnDark,
+                                      tooltip: t?.videoSeekForwardTooltip,
+                                      onPressed: () =>
+                                          _seekBy(const Duration(seconds: 5)),
+                                    ),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.undo,
+                                    iconColor: AppColors.textOnDark,
+                                    tooltip: t?.videoReplayTooltip,
+                                    onPressed: _replayClip,
+                                  ),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.refresh,
+                                    selected: _isLooping,
+                                    iconColor: _isLooping
+                                        ? theme.colorScheme.primary
+                                        : AppColors.textOnDark,
+                                    tooltip: _isLooping
+                                        ? t?.videoLoopOnTooltip
+                                        : t?.videoLoopOffTooltip,
+                                    onPressed: _toggleLooping,
+                                  ),
+                                  if (showTimeText) ...[
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Expanded(
+                                      child: Text(
+                                        '${_formatDuration(value.position)} / ${_formatDuration(value.duration)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.caption2.copyWith(
+                                          color: AppColors.textOnDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ] else
+                                    const Spacer(),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: value.volume > 0
+                                        ? AppIcons.volumeOn
+                                        : AppIcons.volumeOff,
+                                    iconColor: AppColors.textOnDark,
+                                    tooltip: value.volume > 0
+                                        ? t?.videoMuteTooltip
+                                        : t?.videoUnmuteTooltip,
+                                    onPressed: () {
+                                      setState(() {
+                                        controller.setVolume(
+                                          value.volume > 0 ? 0.0 : 1.0,
+                                        );
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          Positioned(
-            bottom: AppSpacing.md,
-            right: AppSpacing.sm,
-            child: AnimatedOpacity(
-              opacity: _showControls ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 200),
-              child: IgnorePointer(
-                ignoring: !_showControls,
-                child: SleraIconButton.tonal(
-                  size: SleraIconButtonSize.small,
-                  appIcon: controller.value.volume > 0
-                      ? AppIcons.volumeOn
-                      : AppIcons.volumeOff,
-                  color: AppColors.overlayMid,
-                  iconColor: AppColors.textOnDark,
-                  onPressed: () {
-                    setState(() {
-                      controller.setVolume(
-                        controller.value.volume > 0 ? 0.0 : 1.0,
-                      );
-                    });
-                  },
-                ),
-              ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

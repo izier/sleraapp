@@ -340,7 +340,11 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
-                    child: const Icon(Icons.folder_rounded, color: AppColors.primary),
+                    child: const AppIcon(
+                      AppIcons.folder,
+                      selected: true,
+                      color: AppColors.primary,
+                    ),
                   ),
                   title: Text(album.name, style: AppTypography.labelMedium),
                   subtitle: Text('$count items'),
@@ -476,8 +480,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                 selected: true,
                                 color: AppColors.success,
                               )
-                            : Icon(
-                                Icons.radio_button_unchecked_rounded,
+                            : AppIcon(
+                                AppIcons.circle,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                         title: Text(
@@ -530,11 +534,11 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
     }
   }
 
-  IconData _getFileIcon(AssetEntity asset) {
-    if (asset.type == AssetType.video) return Icons.movie_rounded;
-    if (asset.type == AssetType.audio) return Icons.music_note_rounded;
-    if (asset.type == AssetType.image) return AppIcons.gallery.outline;
-    return AppIcons.docText.fill;
+  AppIconPair _getFileIcon(AssetEntity asset) {
+    if (asset.type == AssetType.video) return AppIcons.video;
+    if (asset.type == AssetType.audio) return AppIcons.musicNote;
+    if (asset.type == AssetType.image) return AppIcons.gallery;
+    return AppIcons.docText;
   }
 
   @override
@@ -630,7 +634,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         value: 'system',
                         child: Row(
                           children: [
-                            const Icon(Icons.folder_outlined, size: 18),
+                            const AppIcon(AppIcons.folder, size: 18),
                             const SizedBox(width: AppSpacing.sm),
                             Text(t.chooseAppToOpen),
                           ],
@@ -701,8 +705,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                 const SizedBox(height: AppSpacing.lg),
                                 SleraButton.filled(
                                   onPressed: _pickWithSystemAppChooser,
-                                  icon: const Icon(
-                                    Icons.create_new_folder_rounded,
+                                  icon: const AppIcon(
+                                    AppIcons.folderAdd,
+                                    selected: true,
                                     size: 18,
                                     color: AppColors.textOnPrimary,
                                   ),
@@ -754,8 +759,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                           color: AppColors.primary.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(AppRadius.sm),
                                         ),
-                                        child: const Icon(
-                                          Icons.create_new_folder_rounded,
+                                        child: const AppIcon(
+                                          AppIcons.folderAdd,
+                                          selected: true,
                                           color: AppColors.primary,
                                           size: 24,
                                         ),
@@ -788,8 +794,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                         color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
                                         borderRadius: AppRadius.buttonRadius,
                                       ),
-                                      child: Icon(
+                                      child: AppIcon(
                                         icon,
+                                        selected: asset.type != AssetType.image,
                                         color: theme.colorScheme.primary,
                                         size: 22,
                                       ),

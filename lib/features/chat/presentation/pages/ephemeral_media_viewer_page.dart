@@ -177,8 +177,8 @@ class _EphemeralMediaViewerPageState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (widget.message.isViewOnce)
-                                  const Icon(
-                                    Icons.filter_center_focus_rounded,
+                                  const AppIcon(
+                                    AppIcons.viewfinder,
                                     size: 16,
                                     color: AppColors.primary,
                                   )

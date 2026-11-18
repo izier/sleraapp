@@ -121,7 +121,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
           autofocus: true,
           labelText: t.chatPollQuestionHint,
           hintText: t.chatPollQuestionHint,
-          prefixIcon: AppIcons.help.outline,
+          prefixAppIcon: AppIcons.help,
         ),
         const SizedBox(height: AppSpacing.lg),
 
@@ -141,7 +141,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
                   child: AppTextField(
                     controller: _optionControllers[index],
                     hintText: t.chatPollOption(index + 1),
-                    prefixIcon: Icons.radio_button_unchecked_rounded,
+                    prefixAppIcon: AppIcons.circle,
                   ),
                 ),
                 if (_optionControllers.length > 2)

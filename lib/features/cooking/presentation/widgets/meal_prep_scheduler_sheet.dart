@@ -471,14 +471,14 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               Row(
                 children: [
                   _StorageChip(
-                    icon: Icons.kitchen_outlined,
+                    icon: AppIcons.pantry,
                     label: '${isIndonesian ? "Kulkas: " : "Fridge: "}${guide.fridgeShelfLifeDays} ${isIndonesian ? "hari" : "days"}',
                     color: AppColors.info,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   if (guide.freezerShelfLifeMonths > 0)
                     _StorageChip(
-                      icon: Icons.ac_unit_rounded,
+                      icon: AppIcons.chilledRest,
                       label: '${isIndonesian ? "Freezer: " : "Freezer: "}${guide.freezerShelfLifeMonths} ${isIndonesian ? "bulan" : "mo"}',
                       color: AppColors.secondary,
                     ),
@@ -509,7 +509,7 @@ class _StorageChip extends StatelessWidget {
     required this.color,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String label;
   final Color color;
 
@@ -524,7 +524,7 @@ class _StorageChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: color),
+          AppIcon(icon, size: 12, color: color),
           const SizedBox(width: 4),
           Text(
             label,

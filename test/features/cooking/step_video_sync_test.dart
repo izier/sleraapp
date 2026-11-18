@@ -2,9 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_youtube_embed.dart';
-import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+
+Finder _findAppIcon(AppIconPair pair, {bool selected = false}) =>
+    find.byWidgetPredicate(
+      (w) => w is AppIcon && w.iconPair == pair && w.selected == selected,
+    );
 
 void main() {
   group('YouTube clip URL helpers', () {
@@ -48,7 +54,7 @@ void main() {
           startSeconds: 15,
           endSeconds: 38,
         ),
-        'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0&enablejsapi=1&start=15&end=38',
+        'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0&fs=1&enablejsapi=1&start=15&end=38',
       );
       expect(
         buildYouTubeClipEmbedUrl(
@@ -57,7 +63,7 @@ void main() {
           endSeconds: 38,
           enforceClipEnd: false,
         ),
-        'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0&enablejsapi=1&start=15',
+        'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0&fs=1&enablejsapi=1&start=15',
       );
       expect(
         buildYouTubeClipWatchUrl(videoId: 'dQw4w9WgXcQ', startSeconds: 15),
@@ -200,7 +206,7 @@ void main() {
     );
 
     testWidgets(
-      'frames portrait YouTube Shorts inside centered 9:16 container with restart and fullscreen buttons',
+      'keeps portrait YouTube Shorts in 9:16 ratio without dark background or fullscreen overlay button',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -214,42 +220,50 @@ void main() {
             theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
             home: const Scaffold(
               body: StepVideoSync(
-                imageUrls: [],
+                imageUrls: ['https://example.com/step1.jpg'],
                 videoUrls: ['https://www.youtube.com/shorts/Pap9qlLcweI'],
                 videoTimestamp: 19,
                 compactPortrait: true,
-                height: 220,
+                height: 288,
               ),
             ),
           ),
         );
 
-        final aspectFinder = find.byType(AspectRatio);
-        expect(aspectFinder, findsOneWidget);
-        final aspect = tester.widget<AspectRatio>(aspectFinder);
-        expect(aspect.aspectRatio, closeTo(9 / 16, 0.01));
+        // No fullscreen icon button on image slide
+        expect(_findAppIcon(AppIcons.fullscreen), findsNothing);
+        expect(_findAppIcon(AppIcons.fullscreen, selected: true), findsNothing);
 
-        expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
-
-        await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+        // Swipe to YouTube Shorts slide
+        final pageView = tester.widget<PageView>(find.byType(PageView));
+        pageView.controller?.jumpToPage(1);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 50));
 
-        // Fullscreen modal renders inner StepVideoSync without nested fullscreen button
-        expect(find.byType(StepVideoSync), findsNWidgets(2));
+        // Portrait YouTube embed strictly matches 9:16 with no dark canvas box
+        final embedSize = tester.getSize(find.byType(StepYouTubeEmbed));
+        expect(embedSize.height, closeTo(288.0, 1.0));
+        expect(embedSize.width, closeTo(288.0 * (9 / 16), 1.0));
+        expect(_findAppIcon(AppIcons.fullscreen), findsNothing);
+        expect(_findAppIcon(AppIcons.fullscreen, selected: true), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).color == AppColors.bgDark,
+          ),
+          findsNothing,
+        );
       },
     );
 
     testWidgets(
-      'supports in-place fullscreen and compact PiP callbacks without remounting',
+      'supports in-place compact PiP and fillFrame updates without remounting',
       (tester) async {
         var activatedCount = 0;
-        var fullscreenRequestedCount = 0;
-        var exitFullscreenCount = 0;
-        var dismissCompactCount = 0;
-        var isFullscreen = false;
         var isCompact = false;
+        var fillFrame = false;
 
         late StateSetter outerSetState;
         final playerKey = GlobalKey<StepVideoSyncState>();
@@ -261,30 +275,21 @@ void main() {
               builder: (context, setState) {
                 outerSetState = setState;
                 return Scaffold(
-                  body: StepVideoSync(
-                    key: playerKey,
-                    imageUrls: const [],
-                    videoUrls: const ['https://www.youtube.com/shorts/Pap9qlLcweI'],
-                    videoTimestamp: 19,
-                    enforceClipEnd: false,
-                    fullscreenMode: isFullscreen,
-                    compactMode: isCompact,
-                    height: isFullscreen
-                        ? MediaQuery.sizeOf(context).height
-                        : 220,
-                    onActivated: () => activatedCount++,
-                    onFullscreenRequested: () {
-                      fullscreenRequestedCount++;
-                      outerSetState(() => isFullscreen = true);
-                    },
-                    onExitFullscreen: () {
-                      exitFullscreenCount++;
-                      outerSetState(() => isFullscreen = false);
-                    },
-                    onDismissCompact: () {
-                      dismissCompactCount++;
-                      outerSetState(() => isCompact = false);
-                    },
+                  body: SizedBox(
+                    width: isCompact ? 180 : 390,
+                    child: StepVideoSync(
+                      key: playerKey,
+                      imageUrls: const [],
+                      videoUrls: const [
+                        'https://www.youtube.com/shorts/Pap9qlLcweI',
+                      ],
+                      videoTimestamp: 19,
+                      enforceClipEnd: false,
+                      compactMode: isCompact,
+                      fillFrame: fillFrame,
+                      height: isCompact ? 320 : 340,
+                      onActivated: () => activatedCount++,
+                    ),
                   ),
                 );
               },
@@ -296,67 +301,25 @@ void main() {
         expect(initialState, isNotNull);
         final initialEmbedElement =
             tester.element(find.byType(StepYouTubeEmbed));
+        expect(_findAppIcon(AppIcons.fullscreen), findsNothing);
 
-        await tester.tap(find.byIcon(Icons.replay_rounded));
+        initialState!.restartFromTimestamp();
         await tester.pump();
         expect(activatedCount, 1);
 
-        await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+        outerSetState(() {
+          isCompact = true;
+          fillFrame = true;
+        });
         await tester.pump();
-        expect(fullscreenRequestedCount, 1);
-        expect(find.byType(StepVideoSync), findsOneWidget);
         expect(playerKey.currentState, same(initialState));
         expect(
           tester.element(find.byType(StepYouTubeEmbed)),
           same(initialEmbedElement),
         );
-        final exitButtonFinder = find.byIcon(Icons.fullscreen_exit_rounded);
-        expect(exitButtonFinder, findsOneWidget);
-        final fullscreenButtons = find.byType(SleraIconButton);
-        expect(tester.getSize(fullscreenButtons.first), const Size(44, 44));
-        final fullscreenEmbedBottom =
-            tester.getBottomRight(find.byType(StepYouTubeEmbed)).dy;
-        final fullscreenExitTop = tester.getTopLeft(exitButtonFinder).dy;
-        expect(fullscreenExitTop, greaterThanOrEqualTo(fullscreenEmbedBottom));
-
-        await tester.tap(exitButtonFinder);
-        await tester.pump();
-        expect(exitFullscreenCount, 1);
-        expect(playerKey.currentState, same(initialState));
         expect(
-          tester.element(find.byType(StepYouTubeEmbed)),
-          same(initialEmbedElement),
-        );
-
-        outerSetState(() => isCompact = true);
-        await tester.pump();
-        expect(
-          tester.element(find.byType(StepYouTubeEmbed)),
-          same(initialEmbedElement),
-        );
-        expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
-
-        final compactButtons = find.byType(SleraIconButton);
-        expect(compactButtons, findsNWidgets(3));
-        expect(
-          tester.widget<SleraIconButton>(compactButtons.first).variant,
-          SleraIconButtonVariant.tonal,
-        );
-        final compactEmbedTop = tester.getTopLeft(find.byType(StepYouTubeEmbed)).dy;
-        final compactReplayBottom =
-            tester.getBottomRight(find.byIcon(Icons.replay_rounded)).dy;
-        final compactFullscreenBottom =
-            tester.getBottomRight(find.byIcon(Icons.fullscreen_rounded)).dy;
-        expect(compactReplayBottom, lessThanOrEqualTo(compactEmbedTop));
-        expect(compactFullscreenBottom, lessThanOrEqualTo(compactEmbedTop));
-
-        await tester.tap(compactButtons.last);
-        await tester.pump();
-        expect(dismissCompactCount, 1);
-        expect(
-          tester.element(find.byType(StepYouTubeEmbed)),
-          same(initialEmbedElement),
+          tester.getSize(find.byType(StepYouTubeEmbed)).width,
+          closeTo(180.0, 1.0),
         );
       },
     );
@@ -396,7 +359,7 @@ void main() {
     );
 
     testWidgets(
-      'places controls below landscape embed so replay and fullscreen never overlap player HUD',
+      'keeps landscape embed clean without external replay or fullscreen overlay buttons',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -409,83 +372,36 @@ void main() {
                   videoUrls: ['https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
                   videoTimestamp: 19,
                   enforceClipEnd: false,
-                  height: 280,
+                  height: 220,
                 ),
               ),
             ),
           ),
         );
 
-        final embedBottom =
-            tester.getBottomRight(find.byType(StepYouTubeEmbed)).dy;
-        final replayTop =
-            tester.getTopLeft(find.byIcon(Icons.replay_rounded)).dy;
-        final fullscreenTop =
-            tester.getTopLeft(find.byIcon(Icons.fullscreen_rounded)).dy;
-        expect(replayTop, greaterThanOrEqualTo(embedBottom));
-        expect(fullscreenTop, greaterThanOrEqualTo(embedBottom));
+        expect(find.byType(StepYouTubeEmbed), findsOneWidget);
+        expect(_findAppIcon(AppIcons.undo), findsNothing);
+        expect(_findAppIcon(AppIcons.fullscreen), findsNothing);
       },
     );
 
     testWidgets(
-      'stacks portrait side-pillar controls vertically at bottom-right without shrinking video height',
-      (tester) async {
-        tester.view.physicalSize = const Size(390, 844);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
-            home: const Scaffold(
-              body: SizedBox(
-                width: 358,
-                child: StepVideoSync(
-                  imageUrls: [],
-                  videoUrls: ['https://www.youtube.com/shorts/Pap9qlLcweI'],
-                  videoTimestamp: 19,
-                  enforceClipEnd: false,
-                  height: 354,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final embedRight =
-            tester.getTopRight(find.byType(StepYouTubeEmbed)).dx;
-        final embedBottom =
-            tester.getBottomRight(find.byType(StepYouTubeEmbed)).dy;
-        final replayPos =
-            tester.getTopLeft(find.byIcon(Icons.replay_rounded));
-        final fullscreenPos =
-            tester.getTopLeft(find.byIcon(Icons.fullscreen_rounded));
-        expect(replayPos.dx, greaterThanOrEqualTo(embedRight));
-        expect(fullscreenPos.dx, greaterThanOrEqualTo(embedRight));
-        expect(fullscreenPos.dy, greaterThan(replayPos.dy));
-        expect(embedBottom, closeTo(354.0, 1.0));
-      },
-    );
-
-    testWidgets(
-      'fills compact PiP video width edge-to-edge without side margins',
+      'fills 9:16 portrait PiP container edge-to-edge without side margins or dark canvas',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
             theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
             home: const Scaffold(
               body: SizedBox(
-                width: 126,
-                height: 264,
+                width: 166.5,
+                height: 296,
                 child: StepVideoSync(
                   imageUrls: [],
                   videoUrls: ['https://www.youtube.com/shorts/Pap9qlLcweI'],
                   videoTimestamp: 19,
                   compactMode: true,
-                  height: 264,
+                  fillFrame: true,
+                  height: 296,
                 ),
               ),
             ),
@@ -493,7 +409,17 @@ void main() {
         );
 
         final embedSize = tester.getSize(find.byType(StepYouTubeEmbed));
-        expect(embedSize.width, closeTo(126.0, 1.0));
+        expect(embedSize.width, closeTo(166.5, 1.0));
+        expect(embedSize.height, closeTo(296.0, 1.0));
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).color == AppColors.bgDark,
+          ),
+          findsNothing,
+        );
       },
     );
 

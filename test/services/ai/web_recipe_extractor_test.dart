@@ -338,5 +338,260 @@ void main() {
       );
     });
   });
+
+  group('Multi-platform video URL detection & social extractors', () {
+    test('recognizes video platforms and shortlinks across Instagram, TikTok, Facebook, X, Reddit, Pinterest, Vimeo', () {
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://www.instagram.com/reel/C9xYz123/'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://vt.tiktok.com/ZS12345/'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://www.facebook.com/share/r/12345/'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://fb.watch/abc123/'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://x.com/chef/status/1899999999'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://www.reddit.com/r/GifRecipes/comments/1abcde/crispy_tofu/'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://redd.it/1abcde'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://pin.it/3xyz987'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://vimeo.com/123456789'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://www.xiaohongshu.com/explore/66abc123'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://cookpad.com/id/resep/12345'),
+        isFalse,
+      );
+    });
+
+    test('parses TikTok TikWM and hydration data with direct video URL', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseTikTokData(
+        sourceUrl: 'https://www.tiktok.com/@chef_id/video/7400001',
+        tikwmData: {
+          'id': '7400001',
+          'title': 'Ayam Goreng Mentega: 500 gr ayam, 3 sdm mentega, 2 siung bawang putih. Goreng ayam lalu tumis saus.',
+          'play': '/video/media/play/7400001.mp4',
+          'origin_cover': 'https://p16-sign.tiktokcdn.com/cover.jpg',
+          'author': {'nickname': 'Chef Indonesia', 'unique_id': 'chef_id'},
+        },
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.videoPlatform, 'tiktok');
+      expect(extraction.videoId, '7400001');
+      expect(extraction.author, 'Chef Indonesia');
+      expect(extraction.videoUrl, 'https://www.tikwm.com/video/media/play/7400001.mp4');
+      expect(extraction.hasRecipeEvidence, isTrue);
+      expect(extraction.toPromptEvidence(), contains('DIRECT VIDEO URL: https://www.tikwm.com/video/media/play/7400001.mp4'));
+    });
+
+    test('parses Instagram captioned embed HTML with full caption and video_url', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseInstagramEmbedHtml(
+        'https://www.instagram.com/reel/C888XYZ/',
+        '''
+        <html>
+          <body>
+            <a class="CaptionUsername" href="/chef_slera/">chef_slera</a>
+            <div class="Caption">
+              <a class="CaptionUsername">chef_slera</a>
+              Garlic Butter Shrimp!<br/>500g shrimp<br/>3 tbsp butter<br/>4 cloves garlic<br/>Saute garlic in butter and fry shrimp for 3 mins.
+              <div class="CaptionComments">View all 42 comments</div>
+            </div>
+            <script>
+              window.__additionalData = {"video_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/t66.30100-16\\/shrimp.mp4","display_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/shrimp.jpg"};
+            </script>
+          </body>
+        </html>
+        ''',
+        shortcode: 'C888XYZ',
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.videoPlatform, 'instagram');
+      expect(extraction.author, 'chef_slera');
+      expect(extraction.pageText, contains('500g shrimp'));
+      expect(extraction.pageText, isNot(contains('View all 42 comments')));
+      expect(extraction.videoUrl, 'https://scontent.cdninstagram.com/v/t66.30100-16/shrimp.mp4');
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('parses Instagram double-escaped contextJSON and ignores login wall boilerplate', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseInstagramEmbedHtml(
+        'https://www.instagram.com/reels/DYhNyeKBxAi/',
+        r'''
+        <html>
+          <head>
+            <meta property="og:description" content="Create an account or log in to Instagram - Share what you're into with the people who get you." />
+          </head>
+          <body>
+            <script>
+              s.handle({"contextJSON":"{\"gql_data\":{\"shortcode_media\":{\"owner\":{\"username\":\"reel_chef\"},\"video_url\":\"https:\\\/\\\/scontent.cdninstagram.com\\\/v\\\/reel_video.mp4\",\"display_url\":\"https:\\\/\\\/scontent.cdninstagram.com\\\/v\\\/reel_thumb.jpg\",\"edge_media_to_caption\":{\"edges\":[{\"node\":{\"text\":\"Resep Ayam Geprek: 500g ayam, 10 cabai rawit, 3 siung bawang putih. Goreng ayam hingga krispi.\"}}]}}}}"});
+            </script>
+          </body>
+        </html>
+        ''',
+        shortcode: 'DYhNyeKBxAi',
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.author, 'reel_chef');
+      expect(extraction.videoUrl, 'https://scontent.cdninstagram.com/v/reel_video.mp4');
+      expect(extraction.pageText, contains('Resep Ayam Geprek'));
+      expect(extraction.pageText, isNot(contains('Create an account')));
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('parses X / Twitter API payload with video variants and full text', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseTwitterApiPayload(
+        'https://x.com/homecook/status/1900123',
+        {
+          'tweet': {
+            'id': '1900123',
+            'text': 'Crispy Chili Egg:\n2 eggs\n1 tbsp chili oil\n1 tsp soy sauce\nFry eggs in chili oil for 2 minutes.',
+            'author': {'name': 'Home Cook', 'screen_name': 'homecook'},
+            'media': {
+              'videos': [
+                {
+                  'url': 'https://video.twimg.com/ext_tw_video/1900123/pu/vid/720x1280/egg.mp4',
+                  'thumbnail_url': 'https://pbs.twimg.com/ext_tw_video_thumb/1900123/pu/img/egg.jpg',
+                },
+              ],
+            },
+          },
+        },
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.videoPlatform, 'x');
+      expect(extraction.author, 'Home Cook');
+      expect(extraction.videoUrl, 'https://video.twimg.com/ext_tw_video/1900123/pu/vid/720x1280/egg.mp4');
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('parses Reddit JSON listing with reddit_video and OP recipe reply under AutoModerator', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final redditListing = [
+        {
+          'data': {
+            'children': [
+              {
+                'data': {
+                  'id': '1xyz99',
+                  'title': '15-Minute Garlic Noodles',
+                  'author': 'noodle_master',
+                  'selftext': '',
+                  'secure_media': {
+                    'reddit_video': {
+                      'fallback_url': 'https://v.redd.it/vid99/DASH_720.mp4?source=fallback',
+                    },
+                  },
+                  'preview': {
+                    'images': [
+                      {
+                        'source': {'url': 'https://preview.redd.it/noodles.jpg'},
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        },
+        {
+          'data': {
+            'children': [
+              {
+                'data': {
+                  'author': 'AutoModerator',
+                  'body': 'Please reply to this comment with your recipe!',
+                  'replies': {
+                    'data': {
+                      'children': [
+                        {
+                          'data': {
+                            'author': 'noodle_master',
+                            'body': 'Ingredients:\n200g noodles\n4 cloves garlic\n2 tbsp oyster sauce\n\nInstructions:\nBoil noodles for 4 minutes, then stir fry with garlic and sauce.',
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ];
+
+      final extraction = extractor.parseRedditJsonPayload(
+        'https://www.reddit.com/r/GifRecipes/comments/1xyz99/15minute_garlic_noodles/',
+        redditListing,
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.videoPlatform, 'reddit');
+      expect(extraction.title, '15-Minute Garlic Noodles');
+      expect(extraction.author, 'noodle_master');
+      expect(extraction.videoUrl, 'https://v.redd.it/vid99/DASH_720.mp4?source=fallback');
+      expect(extraction.pageText, contains('200g noodles'));
+      expect(extraction.pageText, isNot(contains('Please reply to this comment')));
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('parses Facebook Relay HTML with playable_url and message text', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseFacebookHtml(
+        'https://www.facebook.com/reel/987654321/',
+        '''
+        <html>
+          <head>
+            <meta property="og:title" content="Facebook" />
+            <meta property="og:image" content="https://scontent.fbcdn.net/thumb.jpg" />
+          </head>
+          <body>
+            <script>
+              {"owner":{"name":"Dapur Nusantara"},"message":{"text":"Resep Sambal Bawang:\\n10 buah cabai rawit\\n5 siung bawang putih\\n50 ml minyak panas\\nHaluskan cabai dan bawang lalu siram minyak panas."},"playable_url_quality_hd":"https:\\/\\/video.fbcdn.net\\/v\\/sambal_hd.mp4"}
+            </script>
+          </body>
+        </html>
+        ''',
+        videoId: '987654321',
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.videoPlatform, 'facebook');
+      expect(extraction.author, 'Dapur Nusantara');
+      expect(extraction.videoUrl, 'https://video.fbcdn.net/v/sambal_hd.mp4');
+      expect(extraction.pageText, contains('10 buah cabai rawit'));
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+  });
 }
 

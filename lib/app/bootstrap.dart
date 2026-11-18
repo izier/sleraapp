@@ -21,6 +21,7 @@ import 'config/app_config.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 import 'theme/tokens/app_colors.dart';
+import 'theme/tokens/app_icons.dart';
 import 'theme/tokens/app_spacing.dart';
 import 'theme/tokens/app_typography.dart';
 
@@ -96,7 +97,11 @@ void _registerGlobalErrorHandlers() {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(CupertinoIcons.exclamationmark_circle, size: 28, color: AppColors.aiProcessing),
+              const AppIcon(
+                AppIcons.error,
+                size: 28,
+                color: AppColors.aiProcessing,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 lookupAppLocalizations(PlatformDispatcher.instance.locale).errorDisplayingSection,
@@ -198,8 +203,8 @@ class _BootstrapErrorApp extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        CupertinoIcons.exclamationmark_circle,
+                      AppIcon(
+                        AppIcons.error,
                         color: theme.colorScheme.error,
                         size: AppSpacing.xxxl,
                       ),

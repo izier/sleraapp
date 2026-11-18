@@ -256,7 +256,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 SleraIconButton.ghost(
-                  icon: Icons.notifications_off_outlined,
+                  appIcon: AppIcons.bellSlash,
                   tooltip: t.muteAction,
                   onPressed: () => _batchMute(allRooms),
                 ),
@@ -312,8 +312,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'mute',
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.notifications_off_outlined,
+                          AppIcon(
+                            AppIcons.bellSlash,
                             color: theme.colorScheme.onSurface,
                             size: 20,
                           ),
@@ -351,8 +351,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'clear',
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.cleaning_services_outlined,
+                          const AppIcon(
+                            AppIcons.undo,
                             color: AppColors.warning,
                             size: 20,
                           ),
@@ -429,7 +429,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               sliver: rooms.isEmpty
                   ? AppEmptyState.initial(
                       useSliver: true,
-                      icon: AppIcons.chat.outline,
+                      iconPair: AppIcons.chat,
                       title: t.chatNoMessagesYet,
                       message: t.chatNoMessagesYetMessage,
                     )
@@ -606,8 +606,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                 ),
                                                 if (isMuted) ...[
                                                   const SizedBox(width: AppSpacing.xs),
-                                                  Icon(
-                                                    Icons.notifications_off_rounded,
+                                                  AppIcon(
+                                                    AppIcons.bellSlash,
+                                                    selected: true,
                                                     size: 14,
                                                     color: theme
                                                         .colorScheme
@@ -842,8 +843,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               },
             ),
             ListTile(
-              leading: Icon(
-                isMuted ? AppIcons.bell.outline : Icons.notifications_off_outlined,
+              leading: AppIcon(
+                isMuted ? AppIcons.bell : AppIcons.bellSlash,
                 color: theme.colorScheme.onSurface,
               ),
               title: Text(
@@ -855,7 +856,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               trailing: isMuted
                   ? SleraBadge(
                       label: t.mutedLabel,
-                      iconData: Icons.notifications_off_rounded,
+                      icon: AppIcons.bellSlash,
                       compact: true,
                     )
                   : null,
@@ -945,8 +946,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               },
             ),
             ListTile(
-              leading: const Icon(
-                Icons.cleaning_services_outlined,
+              leading: const AppIcon(
+                AppIcons.undo,
                 color: AppColors.warning,
               ),
               title: Text(

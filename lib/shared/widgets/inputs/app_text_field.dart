@@ -18,9 +18,11 @@ InputDecoration _buildFieldDecoration({
   String? helperText,
   String? errorText,
   IconData? prefixIcon,
+  AppIconPair? prefixAppIcon,
   Widget? prefixWidget,
   String? prefixText,
   IconData? suffixIcon,
+  AppIconPair? suffixAppIcon,
   Widget? suffixWidget,
   String? suffixText,
   EdgeInsetsGeometry? contentPadding,
@@ -32,17 +34,23 @@ InputDecoration _buildFieldDecoration({
 
   final Widget? leadingIconWidget = prefixWidget != null
       ? Center(widthFactor: 1, heightFactor: 1, child: prefixWidget)
-      : (prefixIcon != null
-            ? Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Icon(
-                  prefixIcon,
-                  size: AppIconSize.control,
-                  color: mutedIconColor,
-                ),
+      : (prefixAppIcon != null
+            ? AppIcon(
+                prefixAppIcon,
+                size: AppIconSize.control,
+                color: mutedIconColor,
               )
-            : null);
+            : (prefixIcon != null
+                  ? Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Icon(
+                        prefixIcon,
+                        size: AppIconSize.control,
+                        color: mutedIconColor,
+                      ),
+                    )
+                  : null));
 
   final Widget? trailingIconWidget;
   if (isPassword) {
@@ -59,6 +67,12 @@ InputDecoration _buildFieldDecoration({
       widthFactor: 1,
       heightFactor: 1,
       child: suffixWidget,
+    );
+  } else if (suffixAppIcon != null) {
+    trailingIconWidget = AppIcon(
+      suffixAppIcon,
+      size: AppIconSize.control,
+      color: mutedIconColor,
     );
   } else if (suffixIcon != null) {
     trailingIconWidget = Center(
@@ -101,9 +115,11 @@ class AppTextField extends StatefulWidget {
     this.helperText,
     this.errorText,
     this.prefixIcon,
+    this.prefixAppIcon,
     this.prefixWidget,
     this.prefixText,
     this.suffixIcon,
+    this.suffixAppIcon,
     this.suffixWidget,
     this.suffixText,
     this.isPassword = false,
@@ -135,9 +151,11 @@ class AppTextField extends StatefulWidget {
   final String? helperText;
   final String? errorText;
   final IconData? prefixIcon;
+  final AppIconPair? prefixAppIcon;
   final Widget? prefixWidget;
   final String? prefixText;
   final IconData? suffixIcon;
+  final AppIconPair? suffixAppIcon;
   final Widget? suffixWidget;
   final String? suffixText;
   final bool isPassword;
@@ -215,9 +233,11 @@ class _AppTextFieldState extends State<AppTextField> {
         helperText: widget.helperText,
         errorText: widget.errorText,
         prefixIcon: widget.prefixIcon,
+        prefixAppIcon: widget.prefixAppIcon,
         prefixWidget: widget.prefixWidget,
         prefixText: widget.prefixText,
         suffixIcon: widget.suffixIcon,
+        suffixAppIcon: widget.suffixAppIcon,
         suffixWidget: widget.suffixWidget,
         suffixText: widget.suffixText,
         contentPadding: widget.contentPadding,
@@ -238,9 +258,11 @@ class AppTextFormField extends StatefulWidget {
     this.hintText,
     this.helperText,
     this.prefixIcon,
+    this.prefixAppIcon,
     this.prefixWidget,
     this.prefixText,
     this.suffixIcon,
+    this.suffixAppIcon,
     this.suffixWidget,
     this.suffixText,
     this.isPassword = false,
@@ -273,9 +295,11 @@ class AppTextFormField extends StatefulWidget {
   final String? hintText;
   final String? helperText;
   final IconData? prefixIcon;
+  final AppIconPair? prefixAppIcon;
   final Widget? prefixWidget;
   final String? prefixText;
   final IconData? suffixIcon;
+  final AppIconPair? suffixAppIcon;
   final Widget? suffixWidget;
   final String? suffixText;
   final bool isPassword;
@@ -357,9 +381,11 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
         hintText: widget.hintText,
         helperText: widget.helperText,
         prefixIcon: widget.prefixIcon,
+        prefixAppIcon: widget.prefixAppIcon,
         prefixWidget: widget.prefixWidget,
         prefixText: widget.prefixText,
         suffixIcon: widget.suffixIcon,
+        suffixAppIcon: widget.suffixAppIcon,
         suffixWidget: widget.suffixWidget,
         suffixText: widget.suffixText,
         contentPadding: widget.contentPadding,

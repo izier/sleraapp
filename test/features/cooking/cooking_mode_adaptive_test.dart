@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/cooking/presentation/pages/cooking_mode_page.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
@@ -176,6 +177,60 @@ void main() {
       await pumpSheetAtSize(tester, size: const Size(393, 360));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Oreo'), findsOneWidget);
+    });
+
+    testWidgets('triggers onToggle when header chevron icon is tapped', (
+      tester,
+    ) async {
+      final recipe = _buildSampleRecipe();
+      final session = RecipeCookingState(
+        recipe: recipe,
+        currentStepIndex: 0,
+        updatedAt: DateTime(2026, 1, 1),
+      );
+      final scrollController = ScrollController();
+      final sheetController = DraggableScrollableController();
+      addTearDown(scrollController.dispose);
+      addTearDown(sheetController.dispose);
+      var toggledCount = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: appLightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 393,
+                  height: 72,
+                  child: CookingIngredientsSheet(
+                    recipeId: recipe.id,
+                    session: session,
+                    personalization: _buildPersonalization(),
+                    languageCode: 'en',
+                    scrollController: scrollController,
+                    sheetController: sheetController,
+                    onClose: () {},
+                    onToggle: () => toggledCount++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final upChevron = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.iconPair == AppIcons.chevronUp,
+      );
+      expect(upChevron, findsOneWidget);
+      await tester.tap(upChevron);
+      await tester.pump();
+      expect(toggledCount, 1);
     });
   });
 }

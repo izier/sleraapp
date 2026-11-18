@@ -301,10 +301,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                         isExpanded,
                                       );
                                     },
-                                    icon: Icon(
-                                      isExpanded
-                                          ? Icons.close_fullscreen_rounded
-                                          : Icons.open_in_full_rounded,
+                                    icon: AppIcon(
+                                      AppIcons.fullscreen,
+                                      selected: isExpanded,
                                       size: 15,
                                       color: secondaryTextColor,
                                       semanticLabel: isExpanded

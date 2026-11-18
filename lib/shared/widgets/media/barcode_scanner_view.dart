@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:camera/camera.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
@@ -443,10 +442,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                   width: 1,
                 ),
               ),
-              child: Icon(
-                _isFlashOn
-                    ? CupertinoIcons.bolt_fill
-                    : CupertinoIcons.bolt_slash_fill,
+              child: AppIcon(
+                _isFlashOn ? AppIcons.flashOn : AppIcons.flashOff,
+                selected: true,
                 color: _isFlashOn ? AppColors.secondary : AppColors.textOnDark,
                 size: 20,
               ),
@@ -491,8 +489,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    CupertinoIcons.device_laptop,
+                  child: const AppIcon(
+                    AppIcons.laptop,
                     size: 64,
                     color: AppColors.primary,
                   ),

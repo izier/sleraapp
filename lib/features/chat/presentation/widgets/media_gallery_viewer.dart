@@ -499,7 +499,7 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
 
                     // Action 2: Edit
                     SleraIconButton.ghost(
-                      icon: Icons.crop_rotate_rounded,
+                      appIcon: AppIcons.crop,
                       iconColor: AppColors.textOnDark,
                       tooltip: t.edit,
                       onPressed: () {
@@ -664,7 +664,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                               value: 'forward',
                               child: Row(
                                 children: [
-                                  const Icon(Icons.forward_rounded, size: 18, color: AppColors.textOnDark),
+                                  const AppIcon(
+                                    AppIcons.socialForward,
+                                    size: 18,
+                                    color: AppColors.textOnDark,
+                                  ),
                                   const SizedBox(width: AppSpacing.md),
                                   Text(
                                     t.forwardAction,

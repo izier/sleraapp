@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/network/dio_client.dart';
@@ -229,7 +230,7 @@ class RecipeImportService {
         options: Options(
           headers: await _headers(idToken),
           receiveTimeout: const Duration(seconds: 180),
-          sendTimeout: const Duration(seconds: 60),
+          sendTimeout: kIsWeb ? null : const Duration(seconds: 60),
         ),
       );
 

@@ -6,6 +6,11 @@ const {
   extractTimersFromText,
   parseSchemaOrgRecipe,
   isVideoSocialUrl,
+  isPlayableVideoStreamUrl,
+  parseInstagramEmbedHtml,
+  parseTwitterApiPayload,
+  parseFacebookHtml,
+  parseRedditListingJson,
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
   normalizeStepClips,
@@ -142,7 +147,166 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(isVideoSocialUrl("https://www.instagram.com/reel/C12345/"), true);
     assert.equal(isVideoSocialUrl("https://www.facebook.com/share/r/12345/"), true);
     assert.equal(isVideoSocialUrl("https://x.com/chef/status/12345"), true);
+    assert.equal(isVideoSocialUrl("https://www.reddit.com/r/GifRecipes/comments/abc/dish/"), true);
+    assert.equal(isVideoSocialUrl("https://redd.it/abc123"), true);
+    assert.equal(isVideoSocialUrl("https://pin.it/xyz123"), true);
+    assert.equal(isVideoSocialUrl("https://vimeo.com/123456"), true);
     assert.equal(isVideoSocialUrl("https://cookpad.com/id/resep/123"), false);
+  });
+
+  it("isPlayableVideoStreamUrl accepts YouTube and direct video streams, rejects HTML social pages", () => {
+    assert.equal(
+        isPlayableVideoStreamUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        true,
+    );
+    assert.equal(
+        isPlayableVideoStreamUrl("https://video.twimg.com/ext_tw_video/123/pu/vid/clip.mp4"),
+        true,
+    );
+    assert.equal(
+        isPlayableVideoStreamUrl("https://v.redd.it/abc123/DASH_720.mp4?source=fallback"),
+        true,
+    );
+    assert.equal(
+        isPlayableVideoStreamUrl("https://www.instagram.com/reel/C12345/"),
+        false,
+    );
+    assert.equal(
+        isPlayableVideoStreamUrl("https://www.tiktok.com/@chef/video/12345"),
+        false,
+    );
+  });
+
+  it("parseInstagramEmbedHtml extracts full caption, author, and video_url", () => {
+    const html = `
+      <html>
+        <body>
+          <a class="CaptionUsername">chef_ig</a>
+          <div class="Caption">
+            <a class="CaptionUsername">chef_ig</a>
+            Honey Garlic Salmon<br/>200g salmon<br/>2 tbsp honey<br/>Pan sear 4 mins.
+            <div class="CaptionComments">View all 10 comments</div>
+          </div>
+          <script>
+            {"video_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/salmon.mp4","display_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/salmon.jpg"}
+          </script>
+        </body>
+      </html>
+    `;
+    const parsed = parseInstagramEmbedHtml(html);
+    assert.equal(parsed.author, "chef_ig");
+    assert.ok(parsed.caption.includes("200g salmon"));
+    assert.ok(!parsed.caption.includes("View all 10 comments"));
+    assert.equal(parsed.videoUrl, "https://scontent.cdninstagram.com/v/salmon.mp4");
+  });
+
+  it("parseInstagramEmbedHtml unescapes contextJSON and filters login boilerplate", () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:description" content="Create an account or log in to Instagram - Share what you're into." />
+        </head>
+        <body>
+          <script>
+            s.handle({"contextJSON":"{\\"gql_data\\":{\\"shortcode_media\\":{\\"owner\\":{\\"username\\":\\"reel_chef\\"},\\"video_url\\":\\"https:\\\\\\/\\\\\\/scontent.cdninstagram.com\\\\\\/v\\\\\\/reel.mp4\\",\\"display_url\\":\\"https:\\\\\\/\\\\\\/scontent.cdninstagram.com\\\\\\/v\\\\\\/thumb.jpg\\",\\"edge_media_to_caption\\":{\\"edges\\":[{\\"node\\":{\\"text\\":\\"Garlic Pasta: 200g spaghetti, 4 cloves garlic. Boil and toss.\\"}}]}}}}"});
+          </script>
+        </body>
+      </html>
+    `;
+    const parsed = parseInstagramEmbedHtml(html);
+    assert.equal(parsed.author, "reel_chef");
+    assert.equal(parsed.videoUrl, "https://scontent.cdninstagram.com/v/reel.mp4");
+    assert.ok(parsed.caption.includes("200g spaghetti"));
+    assert.ok(!parsed.caption.includes("Create an account"));
+  });
+
+  it("parseTwitterApiPayload extracts tweet text, author, and MP4 stream", () => {
+    const parsed = parseTwitterApiPayload({
+      tweet: {
+        text: "Spicy Ramen:\n1 pack noodles\n1 egg\nBoil 3 minutes.",
+        author: {name: "Ramen Chef"},
+        media: {
+          videos: [
+            {
+              url: "https://video.twimg.com/ramen.mp4",
+              thumbnail_url: "https://pbs.twimg.com/ramen.jpg",
+            },
+          ],
+        },
+      },
+    });
+    assert.equal(parsed.author, "Ramen Chef");
+    assert.ok(parsed.caption.includes("1 pack noodles"));
+    assert.equal(parsed.videoUrl, "https://video.twimg.com/ramen.mp4");
+  });
+
+  it("parseFacebookHtml extracts Relay message text and HD playable_url", () => {
+    const html = `
+      <html>
+        <body>
+          <script>
+            {"owner":{"name":"Dapur Ibu"},"message":{"text":"Ayam Kecap:\\n500g ayam\\n3 sdm kecap manis"},"playable_url_quality_hd":"https:\\/\\/video.fbcdn.net\\/ayam_hd.mp4"}
+          </script>
+        </body>
+      </html>
+    `;
+    const parsed = parseFacebookHtml(html);
+    assert.equal(parsed.author, "Dapur Ibu");
+    assert.ok(parsed.caption.includes("500g ayam"));
+    assert.equal(parsed.videoUrl, "https://video.fbcdn.net/ayam_hd.mp4");
+  });
+
+  it("parseRedditListingJson extracts reddit_video fallback_url and OP recipe reply", () => {
+    const listing = [
+      {
+        data: {
+          children: [
+            {
+              data: {
+                title: "Crispy Fried Tofu",
+                author: "tofu_chef",
+                selftext: "",
+                secure_media: {
+                  reddit_video: {
+                    fallback_url: "https://v.redd.it/xyz/DASH_720.mp4?source=fallback",
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+      {
+        data: {
+          children: [
+            {
+              data: {
+                author: "AutoModerator",
+                body: "Reply with your recipe",
+                replies: {
+                  data: {
+                    children: [
+                      {
+                        data: {
+                          author: "tofu_chef",
+                          body: "300g firm tofu, 2 tbsp cornstarch. Fry for 6 minutes.",
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    ];
+    const parsed = parseRedditListingJson(listing);
+    assert.ok(parsed);
+    assert.equal(parsed.title, "Crispy Fried Tofu");
+    assert.equal(parsed.author, "tofu_chef");
+    assert.equal(parsed.videoUrl, "https://v.redd.it/xyz/DASH_720.mp4?source=fallback");
+    assert.ok(parsed.evidence.includes("300g firm tofu"));
   });
 
   it("extractYoutubeTranscriptPackageText preserves timestamps in ms and seconds", () => {

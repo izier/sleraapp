@@ -124,7 +124,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         hintText: t.groupNameLabel,
-        prefixIcon: AppIcons.people.outline,
+        prefixAppIcon: AppIcons.people,
       ),
       actions: [
         AdaptiveDialogAction(
@@ -162,7 +162,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
         hintText: t.addGroupDescriptionHint,
-        prefixIcon: Icons.notes_rounded,
+        prefixAppIcon: AppIcons.notes,
       ),
       actions: [
         AdaptiveDialogAction(
@@ -364,8 +364,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
               // View Profile
               ListTile(
-                leading: Icon(
-                  Icons.account_circle_outlined,
+                leading: AppIcon(
+                  AppIcons.personCircle,
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
@@ -651,10 +651,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 value: 'mute',
                 child: Row(
                   children: [
-                    Icon(
-                      isMuted
-                          ? AppIcons.bell.outline
-                          : Icons.notifications_off_outlined,
+                    AppIcon(
+                      isMuted ? AppIcons.bell : AppIcons.bellSlash,
                       size: 18,
                       color: theme.colorScheme.onSurface,
                     ),
@@ -674,10 +672,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 value: 'sharing',
                 child: Row(
                   children: [
-                    Icon(
-                      isSharingRestricted
-                          ? AppIcons.share.fill
-                          : Icons.block_rounded,
+                    AppIcon(
+                      isSharingRestricted ? AppIcons.share : AppIcons.block,
+                      selected: isSharingRestricted,
                       size: 18,
                       color: theme.colorScheme.onSurface,
                     ),
@@ -698,8 +695,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 value: 'clear',
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.cleaning_services_outlined,
+                    const AppIcon(
+                      AppIcons.undo,
                       size: 18,
                       color: AppColors.warning,
                     ),
@@ -934,25 +931,23 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             children: [
               if (FeatureFlags.enableChatCalls) ...[
                 _buildQuickActionButton(
-                  icon: AppIcons.phone.fill,
+                  icon: AppIcons.phone,
                   label: t.chatAudioCall,
                   onTap: () => _startGroupCall(CallType.audio, room),
                 ),
                 _buildQuickActionButton(
-                  icon: AppIcons.videocam.fill,
+                  icon: AppIcons.videocam,
                   label: t.chatVideoCall,
                   onTap: () => _startGroupCall(CallType.video, room),
                 ),
               ],
               _buildQuickActionButton(
-                icon: AppIcons.personAdd.fill,
+                icon: AppIcons.personAdd,
                 label: t.add,
                 onTap: () => AddGroupMembersSheet.show(context, room),
               ),
               _buildQuickActionButton(
-                icon: isMuted
-                    ? Icons.notifications_off_rounded
-                    : AppIcons.bell.fill,
+                icon: isMuted ? AppIcons.bellSlash : AppIcons.bell,
                 label: isMuted ? 'Muted' : 'Mute',
                 isActive: isMuted,
                 onTap: () => _showMuteDialog(room),
@@ -1243,30 +1238,30 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             const SizedBox(height: AppSpacing.xs),
                         itemBuilder: (context, idx) {
                           final m = miscMessages[idx];
-                          IconData icon = AppIcons.grid.fill;
+                          AppIconPair icon = AppIcons.grid;
                           String title = 'Interactive item';
                           String subtitle = '';
 
                           if (m.pollQuestion != null) {
-                            icon = AppIcons.chartBar.fill;
+                            icon = AppIcons.chartBar;
                             title = m.pollQuestion!;
                             subtitle = '${m.pollOptions.length} options';
                           } else if (m.shoppingListItems.isNotEmpty ||
                               m.shoppingListTitle != null) {
-                            icon = AppIcons.shopping.fill;
+                            icon = AppIcons.shopping;
                             title = m.shoppingListTitle ?? 'Shopping List';
                             subtitle = '${m.shoppingListItems.length} items';
                           } else if (m.checklistItems.isNotEmpty ||
                               m.checklistTitle != null) {
-                            icon = AppIcons.checkSquare.fill;
+                            icon = AppIcons.checkSquare;
                             title = m.checklistTitle ?? 'Checklist';
                             subtitle = '${m.checklistItems.length} tasks';
                           } else if (m.pantryItemName != null) {
-                            icon = AppIcons.pantry.fill;
+                            icon = AppIcons.pantry;
                             title = m.pantryItemName!;
                             subtitle = 'Pantry item';
                           } else if (m.cookingSessionId != null) {
-                            icon = AppIcons.cook.fill;
+                            icon = AppIcons.cook;
                             title = m.cookingRecipeTitle ?? 'Cooking Session';
                             subtitle = 'Live session';
                           }
@@ -1281,8 +1276,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 color: isDark
                                     ? AppColors.surfaceAltDark
                                     : AppColors.surfaceAlt,
-                                child: Icon(
+                                child: AppIcon(
                                   icon,
+                                  selected: true,
                                   color: AppColors.primary,
                                   size: 20,
                                 ),
@@ -1340,7 +1336,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               ),
               child: AppTextField(
                 hintText: t.filterParticipantsHint,
-                prefixIcon: AppIcons.search.outline,
+                prefixAppIcon: AppIcons.search,
                 onChanged: (val) => setState(
                   () => _memberSearchQuery = val.trim().toLowerCase(),
                 ),
@@ -1560,7 +1556,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   }
 
   Widget _buildQuickActionButton({
-    required IconData icon,
+    required AppIconPair icon,
     required String label,
     required VoidCallback onTap,
     bool isActive = false,
@@ -1581,8 +1577,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   ? theme.colorScheme.primary
                   : theme.colorScheme.surfaceContainerHighest,
             ),
-            child: Icon(
+            child: AppIcon(
               icon,
+              selected: true,
               size: 22,
               color: isActive
                   ? AppColors.textOnPrimary

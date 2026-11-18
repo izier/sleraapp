@@ -112,15 +112,20 @@ class _AppAnimatedCardState extends State<AppAnimatedCard>
 class AppNavItem extends StatelessWidget {
   const AppNavItem({
     super.key,
-    required this.icon,
-    required this.selectedIcon,
+    this.icon,
+    this.selectedIcon,
+    this.appIcon,
     required this.isSelected,
     required this.onTap,
     this.label,
-  });
+  }) : assert(
+         appIcon != null || (icon != null && selectedIcon != null),
+         'Provide appIcon or both icon and selectedIcon',
+       );
 
-  final IconData icon;
-  final IconData selectedIcon;
+  final IconData? icon;
+  final IconData? selectedIcon;
+  final AppIconPair? appIcon;
   final bool isSelected;
   final VoidCallback onTap;
   final String? label;
@@ -146,11 +151,18 @@ class AppNavItem extends StatelessWidget {
             children: [
               Transform.scale(
                 scale: scale,
-                child: Icon(
-                  isSelected ? selectedIcon : icon,
-                  color: color,
-                  size: AppIconSize.nav,
-                ),
+                child: appIcon != null
+                    ? AppIcon(
+                        appIcon!,
+                        selected: isSelected,
+                        color: color,
+                        size: AppIconSize.nav,
+                      )
+                    : Icon(
+                        isSelected ? selectedIcon : icon,
+                        color: color,
+                        size: AppIconSize.nav,
+                      ),
               ),
               if (label != null) ...[
                 const SizedBox(height: AppSpacing.xs),
@@ -180,12 +192,14 @@ class AppAnimatedButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.appIcon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final AppIconPair? appIcon;
 
   @override
   State<AppAnimatedButton> createState() => _AppAnimatedButtonState();
@@ -260,7 +274,14 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
                       key: const ValueKey('label'),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (widget.icon != null) ...[
+                        if (widget.appIcon != null) ...[
+                          AppIcon(
+                            widget.appIcon!,
+                            color: AppColors.textOnPrimary,
+                            size: AppIconSize.control,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                        ] else if (widget.icon != null) ...[
                           Icon(
                             widget.icon,
                             color: AppColors.textOnPrimary,

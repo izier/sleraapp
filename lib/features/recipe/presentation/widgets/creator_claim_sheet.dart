@@ -126,7 +126,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           controller: _handleController,
           labelText: t.verifiedSocialHandle,
           hintText: '@chef_name',
-          prefixIcon: AppIcons.at.outline,
+          prefixAppIcon: AppIcons.at,
         ),
         if (_errorMessage != null) ...[
           const SizedBox(height: AppSpacing.sm),

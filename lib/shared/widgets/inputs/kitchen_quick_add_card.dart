@@ -31,7 +31,7 @@ class KitchenQuickAddCard extends StatelessWidget {
   final TextEditingController? secondaryController;
   final String? secondaryHint;
   final String buttonLabel;
-  final IconData buttonIcon;
+  final AppIconPair buttonIcon;
   final VoidCallback onAdd;
   final VoidCallback? onVoiceInput;
   final String? voiceTooltip;
@@ -71,7 +71,7 @@ class KitchenQuickAddCard extends StatelessWidget {
                 child: AppTextField(
                   controller: primaryController,
                   hintText: primaryHint,
-                  prefixIcon: buttonIcon,
+                  prefixAppIcon: buttonIcon,
                   textInputAction: secondaryController == null
                       ? TextInputAction.done
                       : TextInputAction.next,
@@ -97,7 +97,7 @@ class KitchenQuickAddCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.base),
           SleraButton.filled(
             label: buttonLabel,
-            icon: Icon(buttonIcon),
+            icon: AppIcon(buttonIcon),
             isLoading: isAdding,
             width: double.infinity,
             onPressed: isAdding ? null : onAdd,

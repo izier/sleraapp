@@ -16,6 +16,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/utils/language_utils.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -26,48 +27,6 @@ import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
-}
-
-FlagsCode _flagForLocale(Locale loc) {
-  final lang = loc.languageCode.toLowerCase();
-  final country = loc.countryCode?.toUpperCase();
-  switch (lang) {
-    case 'id':
-      return FlagsCode.ID;
-    case 'en':
-      return country == 'GB' ? FlagsCode.GB : FlagsCode.US;
-    case 'ja':
-      return FlagsCode.JP;
-    case 'de':
-      return FlagsCode.DE;
-    case 'fr':
-      return FlagsCode.FR;
-    case 'es':
-      return FlagsCode.ES;
-    case 'it':
-      return FlagsCode.IT;
-    case 'zh':
-      return FlagsCode.CN;
-    case 'ko':
-      return FlagsCode.KR;
-    case 'hi':
-      return FlagsCode.IN;
-    default:
-      if (country != null && FlagsCode.values.any((e) => e.name == country)) {
-        return FlagsCode.values.firstWhere((e) => e.name == country);
-      }
-      return FlagsCode.US;
-  }
-}
-
-String _nameForLocale(Locale loc, AppLocalizations t) {
-  switch (loc.languageCode.toLowerCase()) {
-    case 'id':
-      return t.indonesian;
-    case 'en':
-    default:
-      return t.english;
-  }
 }
 
 class _LandingMockPricing {
@@ -294,7 +253,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
                     child: Flag.fromCode(
-                      _flagForLocale(loc),
+                      flagForLocale(loc),
                       height: 14,
                       width: 20,
                       fit: BoxFit.cover,
@@ -302,7 +261,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    _nameForLocale(loc, t),
+                    nameForLocale(loc, t),
                     style: AppTypography.labelMedium.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.onSurface,
@@ -321,7 +280,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
                     child: Flag.fromCode(
-                      _flagForLocale(loc),
+                      flagForLocale(loc),
                       height: 14,
                       width: 20,
                       fit: BoxFit.cover,
@@ -329,7 +288,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _nameForLocale(loc, t),
+                    nameForLocale(loc, t),
                     style: AppTypography.labelMedium.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.onSurface,

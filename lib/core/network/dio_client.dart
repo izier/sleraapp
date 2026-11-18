@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/api_constants.dart';
 
@@ -14,9 +15,9 @@ class DioClient {
       BaseOptions(
         connectTimeout: effectiveTimeout,
         receiveTimeout: effectiveTimeout,
-        sendTimeout: effectiveTimeout,
-        headers: const {
-          'Connection': 'keep-alive',
+        sendTimeout: kIsWeb ? null : effectiveTimeout,
+        headers: {
+          if (!kIsWeb) 'Connection': 'keep-alive',
           'Accept': 'application/json',
         },
       ),

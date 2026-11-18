@@ -21,6 +21,17 @@ bool isPortraitYouTubeUrl(String url) {
   ).hasMatch(url.trim());
 }
 
+/// Returns true when [url] targets a vertical short-form video platform or
+/// format (YouTube Shorts, TikTok, Instagram Reels, Facebook Reels, Xiaohongshu, Lemon8).
+bool isPortraitSocialVideoUrl(String url) {
+  final trimmed = url.trim();
+  if (isPortraitYouTubeUrl(trimmed)) return true;
+  return RegExp(
+    r'(?:tiktok\.com|tikwm\.com|instagram\.com\/(?:reel|reels|share\/reel)|facebook\.com\/(?:reel|share\/r)|xiaohongshu\.com|xhslink\.com|lemon8-app\.com|snackvideo\.com|likee\.video)',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+}
+
 /// Returns the canonical YouTube thumbnail URL when [url] references a YouTube
 /// watch, share, embed, or Shorts video; otherwise returns null.
 String? youtubeVideoThumbnailUrl(String? url) {
@@ -45,6 +56,7 @@ String buildYouTubeClipEmbedUrl({
   final query = <String, String>{
     'playsinline': '1',
     'rel': '0',
+    'fs': '1',
     'enablejsapi': '1',
     if (autoplay) 'autoplay': '1',
     if (startSeconds != null && startSeconds > 0)
@@ -99,6 +111,7 @@ class StepYouTubeEmbed extends StatelessWidget {
     this.autoActivate = false,
     this.fullscreenMode = false,
     this.allowHorizontalDragGestures = true,
+    this.showTimestampBadge = true,
     this.onActivated,
   });
 
@@ -111,6 +124,7 @@ class StepYouTubeEmbed extends StatelessWidget {
   final bool autoActivate;
   final bool fullscreenMode;
   final bool allowHorizontalDragGestures;
+  final bool showTimestampBadge;
   final VoidCallback? onActivated;
 
   @override
@@ -125,6 +139,7 @@ class StepYouTubeEmbed extends StatelessWidget {
       autoActivate: autoActivate,
       fullscreenMode: fullscreenMode,
       allowHorizontalDragGestures: allowHorizontalDragGestures,
+      showTimestampBadge: showTimestampBadge,
       onActivated: onActivated,
     );
   }

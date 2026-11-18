@@ -20,6 +20,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.autoActivate = false,
     this.fullscreenMode = false,
     this.allowHorizontalDragGestures = true,
+    this.showTimestampBadge = true,
     this.onActivated,
   });
 
@@ -32,6 +33,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final bool autoActivate;
   final bool fullscreenMode;
   final bool allowHorizontalDragGestures;
+  final bool showTimestampBadge;
   final VoidCallback? onActivated;
 
   @override
@@ -249,7 +251,7 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
           fit: StackFit.expand,
           children: [
             webViewWidget,
-            if (hasClipRange)
+            if (widget.showTimestampBadge && hasClipRange)
               Positioned(
                 top: AppSpacing.sm,
                 left: AppSpacing.sm,
@@ -298,7 +300,7 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
                 ),
               ),
             ),
-            if (hasClipRange)
+            if (widget.showTimestampBadge && hasClipRange)
               Positioned(
                 top: AppSpacing.sm,
                 left: AppSpacing.sm,

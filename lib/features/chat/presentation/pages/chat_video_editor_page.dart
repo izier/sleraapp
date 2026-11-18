@@ -321,8 +321,8 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.content_cut_rounded,
+                            const AppIcon(
+                              AppIcons.videoClip,
                               color: AppColors.primary,
                               size: 16,
                             ),

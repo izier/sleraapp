@@ -522,15 +522,645 @@ function findDirectVideoUrl(value) {
 }
 
 /**
- * Zero-key fallback extractor for TikTok, Instagram, Facebook, and X/Twitter.
- * Uses public oEmbed endpoints, TikWM public API, and social crawler OpenGraph
- * tags (facebookexternalhit / TelegramBot) that return full captions & streams.
+ * Decodes JSON-escaped strings (e.g. `\u0026`, `\/`, `\n`) and HTML entities.
+ *
+ * @param {string} raw Raw string.
+ * @return {string}
+ */
+function decodeJsonEscapedString(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const parsed = JSON.parse(`"${raw}"`);
+    if (typeof parsed === "string") return decodeHtmlEntities(parsed);
+  } catch (_) {
+    // Fallback below.
+  }
+  return decodeHtmlEntities(
+      raw
+          .replace(/\\"/g, "\"")
+          .replace(/\\\//g, "/")
+          .replace(/\\\\/g, "\\")
+          .replace(/\\n/g, "\n")
+          .replace(/\\r/g, "\r")
+          .replace(/\\t/g, "\t")
+          .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
+            String.fromCharCode(parseInt(hex, 16)),
+          ),
+  );
+}
+
+/**
+ * Resolves shortlinks and share redirects (TikTok, Instagram, Facebook, Reddit, X, Pinterest).
+ *
+ * @param {string} url Input URL.
+ * @return {Promise<string>}
+ */
+async function resolveSocialRedirectUrl(url) {
+  try {
+    const res = await axios.get(url, {
+      timeout: 8000,
+      maxRedirects: 6,
+      validateStatus: (s) => s >= 200 && s < 500,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
+          "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      },
+    });
+    const finalUrl =
+      res.request &&
+      res.request.res &&
+      res.request.res.responseUrl;
+    if (finalUrl && typeof finalUrl === "string" && finalUrl.startsWith("http")) {
+      return finalUrl;
+    }
+    if (typeof res.data === "string" && res.data.trim()) {
+      const $ = cheerio.load(res.data);
+      const canonical =
+        $("meta[property=\"og:url\"]").attr("content") ||
+        $("link[rel=\"canonical\"]").attr("href");
+      if (canonical && canonical.startsWith("http")) {
+        return decodeHtmlEntities(canonical.trim());
+      }
+    }
+  } catch (_) {
+    // Keep original URL on failure.
+  }
+  return url;
+}
+
+/**
+ * Returns true when `text` is generic social login-wall boilerplate.
+ *
+ * @param {string} text Candidate text.
+ * @return {boolean}
+ */
+function isSocialLoginBoilerplate(text) {
+  if (!text || typeof text !== "string") return true;
+  const lower = text.trim().toLowerCase();
+  if (!lower) return true;
+  return (
+    lower.includes("create an account or log in to instagram") ||
+    lower.includes("login • instagram") ||
+    lower.includes("sign up to see photos and videos") ||
+    lower.includes("log in to instagram") ||
+    lower.includes("log in or sign up to view") ||
+    lower.includes("javascript is not available") ||
+    lower === "instagram" ||
+    lower === "facebook"
+  );
+}
+
+/**
+ * Parses Instagram `/p/{shortcode}/embed/captioned/` or OpenGraph HTML.
+ *
+ * @param {string} html Raw HTML.
+ * @return {Object}
+ */
+function parseInstagramEmbedHtml(html) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+  };
+  if (!html || typeof html !== "string") return out;
+
+  let searchableSource = html;
+  const contextJsonMatch = html.match(/"contextJSON"\s*:\s*"((?:[^"\\]|\\.)*)"/i);
+  if (contextJsonMatch && contextJsonMatch[1]) {
+    const unescapedContext = decodeJsonEscapedString(contextJsonMatch[1]);
+    searchableSource = `${unescapedContext}\n${html}`;
+  }
+
+  const $ = cheerio.load(html);
+  const captionUsername =
+    $("a.CaptionUsername").first().text().trim() ||
+    $("span.UsernameText").first().text().trim();
+  if (captionUsername) {
+    out.author = decodeHtmlEntities(captionUsername);
+  }
+  if (!out.author) {
+    const ownerUserMatch = searchableSource.match(
+        /"owner"\s*:\s*\{[^{}]*"username"\s*:\s*"([^"\\]+)"/i,
+    );
+    if (ownerUserMatch && ownerUserMatch[1]) {
+      out.author = decodeHtmlEntities(ownerUserMatch[1].trim());
+    }
+  }
+
+  const captionClone = $("div.Caption").first().clone();
+  if (captionClone.length > 0) {
+    captionClone.find("a.CaptionUsername").remove();
+    captionClone.find("div.CaptionComments").remove();
+    captionClone.find("br").replaceWith("\n");
+    const captionText = decodeHtmlEntities(captionClone.text()).trim();
+    if (captionText && !isSocialLoginBoilerplate(captionText)) {
+      out.caption = captionText;
+      out.description = captionText;
+    }
+  }
+
+  const videoUrlMatch = searchableSource.match(
+      /"video_url"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
+  );
+  if (videoUrlMatch && videoUrlMatch[1]) {
+    const decodedVid = decodeJsonEscapedString(videoUrlMatch[1]);
+    if (decodedVid.startsWith("http")) {
+      out.videoUrl = decodedVid;
+    }
+  }
+
+  if (!out.caption) {
+    const capRegexes = [
+      /"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
+      /"caption"\s*:\s*\{\s*(?:[^{}]*,)?\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
+    ];
+    for (const rx of capRegexes) {
+      const m = searchableSource.match(rx);
+      if (m && m[1]) {
+        const decodedCap = decodeJsonEscapedString(m[1]).trim();
+        if (decodedCap && !isSocialLoginBoilerplate(decodedCap)) {
+          out.caption = decodedCap;
+          out.description = decodedCap;
+          break;
+        }
+      }
+    }
+  }
+
+  const displayUrlMatch = searchableSource.match(
+      /"display_url"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
+  );
+  if (displayUrlMatch && displayUrlMatch[1]) {
+    const img = decodeJsonEscapedString(displayUrlMatch[1]);
+    if (img.startsWith("http")) out.thumbnailUrl = img;
+  }
+  if (!out.thumbnailUrl) {
+    const embImg = $("img.EmbeddedMediaImage").first().attr("src");
+    if (embImg && embImg.startsWith("http")) {
+      out.thumbnailUrl = decodeHtmlEntities(embImg);
+    }
+  }
+
+  const ogDesc =
+    $("meta[property=\"og:description\"]").attr("content") ||
+    $("meta[name=\"description\"]").attr("content") ||
+    "";
+  if (ogDesc) {
+    const decodedOg = decodeHtmlEntities(ogDesc.trim());
+    if (!isSocialLoginBoilerplate(decodedOg)) {
+      const igMetaMatch = decodedOg.match(
+          /^(?:[\d.,KkMmBb]+\s+likes?,\s*[\d.,KkMmBb]+\s+comments?\s*-\s*)?([A-Za-z0-9._]+)\s+on\s+[^:]+:\s*["“]?([\s\S]*?)["”]?\s*\.?$/i,
+      );
+      if (igMetaMatch) {
+        if (!out.author && igMetaMatch[1]) out.author = igMetaMatch[1].trim();
+        if (!out.caption && igMetaMatch[2] && !isSocialLoginBoilerplate(igMetaMatch[2])) {
+          out.caption = igMetaMatch[2].trim();
+          out.description = out.caption;
+        }
+      } else if (!out.caption) {
+        out.caption = decodedOg;
+        out.description = decodedOg;
+      }
+    }
+  }
+
+  if (!out.videoUrl) {
+    const ogVideo =
+      $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+      $("meta[property=\"og:video\"]").attr("content") ||
+      $("meta[property=\"og:video:url\"]").attr("content") ||
+      "";
+    if (ogVideo && ogVideo.startsWith("http")) {
+      out.videoUrl = decodeHtmlEntities(ogVideo.trim());
+    }
+  }
+
+  if (!out.thumbnailUrl) {
+    const ogImg =
+      $("meta[property=\"og:image\"]").attr("content") ||
+      $("meta[name=\"twitter:image\"]").attr("content") ||
+      "";
+    if (ogImg && ogImg.startsWith("http")) {
+      out.thumbnailUrl = decodeHtmlEntities(ogImg.trim());
+    }
+  }
+
+  if (out.caption) {
+    const firstLine = out.caption.split("\n")[0].trim();
+    out.title = firstLine.length > 100 ? `${firstLine.substring(0, 100)}...` : firstLine;
+  }
+
+  return out;
+}
+
+/**
+ * Parses FxTwitter, VxTwitter, or Twitter Syndication JSON payload.
+ *
+ * @param {Object} data Parsed JSON object.
+ * @return {Object}
+ */
+function parseTwitterApiPayload(data) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+  };
+  if (!data || typeof data !== "object") return out;
+
+  const tweet = data.tweet && typeof data.tweet === "object" ? data.tweet : data;
+
+  let articleText = "";
+  if (tweet.article && typeof tweet.article === "object") {
+    const artTitle = tweet.article.title || "";
+    const blocks =
+      tweet.article.content && Array.isArray(tweet.article.content.blocks) ?
+        tweet.article.content.blocks
+            .map((b) => (b && b.text ? String(b.text).trim() : ""))
+            .filter(Boolean)
+            .join("\n") :
+        tweet.article.preview_text || "";
+    articleText = [artTitle, blocks].filter(Boolean).join("\n\n");
+  }
+
+  const noteTweetText =
+    tweet.note_tweet &&
+    tweet.note_tweet.note_tweet_results &&
+    tweet.note_tweet.note_tweet_results.result &&
+    tweet.note_tweet.note_tweet_results.result.text ?
+      String(tweet.note_tweet.note_tweet_results.result.text) :
+      "";
+
+  const rawText =
+    articleText ||
+    noteTweetText ||
+    (tweet.raw_text && tweet.raw_text.text) ||
+    tweet.text ||
+    tweet.full_text ||
+    "";
+  if (rawText) {
+    out.caption = String(rawText).trim();
+    out.description = out.caption;
+    const firstLine = out.caption.split("\n")[0].trim();
+    out.title = firstLine.length > 100 ? `${firstLine.substring(0, 100)}...` : firstLine;
+  }
+
+  const authorObj = tweet.author || tweet.user;
+  if (authorObj && typeof authorObj === "object") {
+    out.author = authorObj.name || authorObj.screen_name || "";
+  }
+  if (!out.author) {
+    out.author = tweet.user_name || tweet.user_screen_name || "";
+  }
+
+  if (tweet.media && typeof tweet.media === "object") {
+    if (Array.isArray(tweet.media.videos) && tweet.media.videos.length > 0) {
+      const v = tweet.media.videos[0];
+      if (v && v.url) out.videoUrl = String(v.url).trim();
+      if (v && v.thumbnail_url) out.thumbnailUrl = String(v.thumbnail_url).trim();
+    }
+    if (!out.thumbnailUrl && Array.isArray(tweet.media.photos) && tweet.media.photos.length > 0) {
+      const p = tweet.media.photos[0];
+      if (p && p.url) out.thumbnailUrl = String(p.url).trim();
+    }
+  }
+
+  if (Array.isArray(tweet.media_extended)) {
+    for (const m of tweet.media_extended) {
+      if (!m || typeof m !== "object") continue;
+      if ((m.type === "video" || m.type === "gif") && m.url && !out.videoUrl) {
+        out.videoUrl = String(m.url).trim();
+      }
+      if (m.thumbnail_url && !out.thumbnailUrl) {
+        out.thumbnailUrl = String(m.thumbnail_url).trim();
+      } else if (m.url && !out.thumbnailUrl && m.type === "image") {
+        out.thumbnailUrl = String(m.url).trim();
+      }
+    }
+  }
+
+  const pickBestVariant = (variants) => {
+    if (!Array.isArray(variants)) return "";
+    let bestUrl = "";
+    let bestBitrate = -1;
+    for (const v of variants) {
+      if (!v || typeof v !== "object") continue;
+      const cType = String(v.content_type || v.type || "").toLowerCase();
+      const vUrl = String(v.url || v.src || "").trim();
+      if (!vUrl) continue;
+      if (cType.includes("mp4") || vUrl.includes(".mp4")) {
+        const br = Number(v.bitrate) || 0;
+        if (br >= bestBitrate) {
+          bestBitrate = br;
+          bestUrl = vUrl;
+        }
+      }
+    }
+    return bestUrl;
+  };
+
+  if (!out.videoUrl && tweet.video && Array.isArray(tweet.video.variants)) {
+    out.videoUrl = pickBestVariant(tweet.video.variants);
+    if (!out.thumbnailUrl && tweet.video.poster) {
+      out.thumbnailUrl = String(tweet.video.poster).trim();
+    }
+  }
+
+  if (!out.videoUrl && Array.isArray(tweet.mediaDetails)) {
+    for (const md of tweet.mediaDetails) {
+      if (!md || typeof md !== "object") continue;
+      if (!out.thumbnailUrl && md.media_url_https) {
+        out.thumbnailUrl = String(md.media_url_https).trim();
+      }
+      if (!out.videoUrl && md.video_info && Array.isArray(md.video_info.variants)) {
+        out.videoUrl = pickBestVariant(md.video_info.variants);
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Parses Facebook HTML (OpenGraph + embedded Relay JSON for Reels/Watch/Videos).
+ *
+ * @param {string} html Raw HTML.
+ * @return {Object}
+ */
+function parseFacebookHtml(html) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+  };
+  if (!html || typeof html !== "string") return out;
+
+  const $ = cheerio.load(html);
+  const ogVideo =
+    $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+    $("meta[property=\"og:video\"]").attr("content") ||
+    $("meta[property=\"og:video:url\"]").attr("content") ||
+    $("meta[name=\"twitter:player:stream\"]").attr("content") ||
+    "";
+  if (ogVideo && ogVideo.startsWith("http")) {
+    out.videoUrl = decodeHtmlEntities(ogVideo.trim());
+  }
+
+  if (!out.videoUrl) {
+    const streamKeys = [
+      "browser_native_hd_url",
+      "playable_url_quality_hd",
+      "browser_native_sd_url",
+      "playable_url",
+      "hd_src_no_ratelimit",
+      "hd_src",
+      "sd_src_no_ratelimit",
+      "sd_src",
+    ];
+    for (const key of streamKeys) {
+      const match = html.match(new RegExp(`"${key}"\\s*:\\s*"(https?:[^"]+)"`, "i"));
+      if (match && match[1]) {
+        const candidate = decodeJsonEscapedString(match[1]);
+        if (candidate.startsWith("http")) {
+          out.videoUrl = candidate;
+          break;
+        }
+      }
+    }
+  }
+
+  let relayText = "";
+  for (const regex of [
+    /"message"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/i,
+    /"description"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/i,
+  ]) {
+    const m = html.match(regex);
+    if (m && m[1]) {
+      const decoded = decodeJsonEscapedString(m[1]).trim();
+      if (decoded.length > relayText.length) {
+        relayText = decoded;
+      }
+    }
+  }
+
+  const ownerMatch = html.match(
+      /"owner"\s*:\s*\{[^{}]*"name"\s*:\s*"((?:[^"\\]|\\.)+)"/i,
+  );
+  if (ownerMatch && ownerMatch[1]) {
+    out.author = decodeJsonEscapedString(ownerMatch[1]).trim();
+  }
+
+  const ogDesc =
+    $("meta[property=\"og:description\"]").attr("content") ||
+    $("meta[name=\"description\"]").attr("content") ||
+    $("meta[name=\"twitter:description\"]").attr("content") ||
+    "";
+  const decodedOgDesc = ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "";
+  out.caption =
+    relayText.length >= decodedOgDesc.length ?
+      relayText || decodedOgDesc :
+      decodedOgDesc;
+  out.description = out.caption;
+
+  const ogTitle =
+    $("meta[property=\"og:title\"]").attr("content") ||
+    $("meta[name=\"twitter:title\"]").attr("content") ||
+    $("title").text() ||
+    "";
+  const decodedTitle = ogTitle ? decodeHtmlEntities(ogTitle.trim()) : "";
+  const isGenericFbTitle = /^(facebook|log in or sign up to view|watch|reel)$/i.test(
+      decodedTitle,
+  );
+  if (!isGenericFbTitle && decodedTitle) {
+    out.title = decodedTitle;
+  } else if (out.caption) {
+    const firstLine = out.caption.split("\n")[0].trim();
+    out.title = firstLine.length > 100 ? `${firstLine.substring(0, 100)}...` : firstLine;
+  }
+
+  const ogImage =
+    $("meta[property=\"og:image\"]").attr("content") ||
+    $("meta[name=\"twitter:image\"]").attr("content") ||
+    "";
+  if (ogImage && ogImage.startsWith("http")) {
+    out.thumbnailUrl = decodeHtmlEntities(ogImage.trim());
+  }
+
+  return out;
+}
+
+/**
+ * Parses Reddit `.json` listing array (post + comments + crosspost + reddit_video).
+ *
+ * @param {Array} listing Reddit JSON listing array.
+ * @return {Object|null}
+ */
+function parseRedditListingJson(listing) {
+  if (!Array.isArray(listing) || listing.length === 0) return null;
+  const postChildren =
+    listing[0] && listing[0].data && listing[0].data.children;
+  if (!Array.isArray(postChildren) || postChildren.length === 0) return null;
+  const postData = postChildren[0] && postChildren[0].data;
+  if (!postData || typeof postData !== "object") return null;
+
+  const crosspostParent =
+    Array.isArray(postData.crosspost_parent_list) &&
+    postData.crosspost_parent_list.length > 0 ?
+      postData.crosspost_parent_list[0] :
+      null;
+
+  const title = decodeHtmlEntities(
+      postData.title || (crosspostParent && crosspostParent.title) || "",
+  );
+  const author = postData.author || "";
+  const selftext = decodeHtmlEntities(
+      postData.selftext || (crosspostParent && crosspostParent.selftext) || "",
+  );
+
+  const extractRedditVideo = (node) => {
+    if (!node || typeof node !== "object") return "";
+    const candidates = [
+      node.secure_media && node.secure_media.reddit_video,
+      node.media && node.media.reddit_video,
+      node.preview && node.preview.reddit_video_preview,
+    ];
+    for (const rv of candidates) {
+      if (rv && typeof rv === "object") {
+        if (rv.fallback_url) return decodeHtmlEntities(String(rv.fallback_url).trim());
+        if (rv.scrubber_media_url) {
+          return decodeHtmlEntities(String(rv.scrubber_media_url).trim());
+        }
+      }
+    }
+    if (
+      node.url_overridden_by_dest &&
+      String(node.url_overridden_by_dest).endsWith(".mp4")
+    ) {
+      return decodeHtmlEntities(String(node.url_overridden_by_dest).trim());
+    }
+    return "";
+  };
+
+  const videoUrl =
+    extractRedditVideo(postData) || extractRedditVideo(crosspostParent);
+
+  const images = [];
+  const collectImages = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.preview && Array.isArray(node.preview.images)) {
+      for (const img of node.preview.images) {
+        if (img && img.source && img.source.url) {
+          images.push(decodeHtmlEntities(String(img.source.url)));
+        }
+      }
+    }
+    if (node.media_metadata && typeof node.media_metadata === "object") {
+      for (const val of Object.values(node.media_metadata)) {
+        if (val && val.s && (val.s.u || val.s.gif)) {
+          images.push(decodeHtmlEntities(String(val.s.u || val.s.gif)));
+        }
+      }
+    }
+    if (node.thumbnail && String(node.thumbnail).startsWith("http")) {
+      images.push(decodeHtmlEntities(String(node.thumbnail)));
+    }
+  };
+  collectImages(postData);
+  collectImages(crosspostParent);
+
+  const comments = [];
+  const visitComments = (children, depth = 0) => {
+    if (depth > 3 || !Array.isArray(children)) return;
+    for (const child of children) {
+      const cData = child && child.data;
+      if (!cData || typeof cData !== "object") continue;
+      const cAuthor = String(cData.author || "");
+      const body = String(cData.body || "").trim();
+      const isAutoMod = cAuthor.toLowerCase() === "automoderator";
+      if (!isAutoMod && body && body !== "[deleted]" && body !== "[removed]") {
+        if (cAuthor === author) {
+          comments.unshift(body);
+        } else {
+          comments.push(body);
+        }
+      }
+      if (
+        cData.replies &&
+        cData.replies.data &&
+        Array.isArray(cData.replies.data.children)
+      ) {
+        visitComments(cData.replies.data.children, depth + 1);
+      }
+    }
+  };
+
+  if (listing.length > 1 && listing[1] && listing[1].data) {
+    visitComments(listing[1].data.children);
+  }
+
+  let evidence = `REDDIT TITLE: ${title}\n`;
+  if (author) evidence += `REDDIT AUTHOR: ${author}\n`;
+  if (selftext) evidence += `POST BODY:\n${selftext}\n`;
+  if (comments.length > 0) {
+    evidence += "TOP COMMENTS:\n";
+    for (const c of comments.slice(0, 8)) {
+      evidence += `- ${c}\n`;
+    }
+  }
+
+  return {
+    title,
+    author,
+    description: [selftext, ...comments.slice(0, 8)].filter(Boolean).join("\n\n"),
+    caption: [title, selftext, ...comments.slice(0, 8)].filter(Boolean).join("\n\n"),
+    videoUrl,
+    thumbnailUrl: images[0] || "",
+    images,
+    evidence,
+  };
+}
+
+/**
+ * Zero-key fallback extractor for TikTok, Instagram, Facebook, X/Twitter, Reddit, and other video sources.
+ * Uses public oEmbed endpoints, TikWM public API, Instagram captioned embed,
+ * FxTwitter/VxTwitter/Syndication, Reddit JSON, and social crawler OpenGraph tags.
  *
  * @param {string} url Target social/video URL.
  * @return {Promise<Object|null>}
  */
 async function fetchZeroKeySocialMetadata(url) {
-  const lower = String(url || "").toLowerCase();
+  let targetUrl = String(url || "").trim();
+  const lowerInitial = targetUrl.toLowerCase();
+
+  if (
+    lowerInitial.includes("vm.tiktok.com") ||
+    lowerInitial.includes("vt.tiktok.com") ||
+    lowerInitial.includes("tiktok.com/t/") ||
+    lowerInitial.includes("/share/") ||
+    lowerInitial.includes("fb.watch") ||
+    lowerInitial.includes("fb.me") ||
+    lowerInitial.includes("instagr.am") ||
+    lowerInitial.includes("redd.it") ||
+    lowerInitial.includes("/s/") ||
+    lowerInitial.includes("t.co/") ||
+    lowerInitial.includes("pin.it") ||
+    lowerInitial.includes("xhslink.com") ||
+    lowerInitial.includes("b23.tv") ||
+    lowerInitial.includes("dai.ly")
+  ) {
+    targetUrl = await resolveSocialRedirectUrl(targetUrl);
+  }
+
+  const lower = targetUrl.toLowerCase();
   const result = {
     title: "",
     description: "",
@@ -543,7 +1173,7 @@ async function fetchZeroKeySocialMetadata(url) {
   if (lower.includes("tiktok.com")) {
     try {
       const oembedRes = await axios.get("https://www.tiktok.com/oembed", {
-        params: {url},
+        params: {url: targetUrl},
         timeout: 10000,
       });
       if (oembedRes.data) {
@@ -559,7 +1189,7 @@ async function fetchZeroKeySocialMetadata(url) {
 
     try {
       const tikwmRes = await axios.get("https://www.tikwm.com/api/", {
-        params: {url, hd: 0},
+        params: {url: targetUrl, hd: 0},
         timeout: 15000,
       });
       const data = tikwmRes.data && tikwmRes.data.data;
@@ -572,10 +1202,264 @@ async function fetchZeroKeySocialMetadata(url) {
         }
         result.thumbnailUrl =
           data.origin_cover || data.cover || result.thumbnailUrl;
-        result.videoUrl = data.play || data.wmplay || result.videoUrl;
+        const playUrl = data.play || data.wmplay || "";
+        if (playUrl) {
+          result.videoUrl = playUrl.startsWith("http") ?
+            playUrl :
+            `https://www.tikwm.com${playUrl}`;
+        }
       }
     } catch (err) {
       logger.warn("TikWM metadata fallback failed", {message: err.message});
+    }
+
+    if (!result.caption) {
+      try {
+        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
+          timeout: 10000,
+        });
+        if (
+          typeof jinaRes.data === "string" &&
+          jinaRes.data.trim() &&
+          !isSocialLoginBoilerplate(jinaRes.data)
+        ) {
+          result.caption = jinaRes.data.trim();
+          result.description = result.caption;
+        }
+      } catch (_) {
+        // Ignore Jina fallback failure.
+      }
+    }
+  } else if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
+    const igMatch = targetUrl.match(
+        /(?:instagram\.com|instagr\.am)\/(?:[\w.-]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i,
+    );
+    const shortcode = igMatch ? igMatch[1] : "";
+    if (shortcode) {
+      const igCandidates = [
+        `https://www.instagram.com/p/${shortcode}/embed/captioned/`,
+        `https://www.instagram.com/reel/${shortcode}/embed/captioned/`,
+        `https://www.ddinstagram.com/reels/${shortcode}`,
+        `https://www.kkinstagram.com/reel/${shortcode}`,
+      ];
+      for (const igEndpoint of igCandidates) {
+        if (result.caption && result.videoUrl) break;
+        try {
+          const embedRes = await axios.get(igEndpoint, {
+            timeout: 10000,
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+            },
+          });
+          if (typeof embedRes.data === "string") {
+            const parsedIg = parseInstagramEmbedHtml(embedRes.data);
+            result.title = result.title || parsedIg.title;
+            if (parsedIg.caption && parsedIg.caption.length > result.caption.length) {
+              result.caption = parsedIg.caption;
+              result.description = parsedIg.description;
+            }
+            result.author = result.author || parsedIg.author;
+            result.thumbnailUrl = result.thumbnailUrl || parsedIg.thumbnailUrl;
+            result.videoUrl = result.videoUrl || parsedIg.videoUrl;
+          }
+        } catch (err) {
+          logger.warn("Instagram candidate fetch failed", {
+            endpoint: igEndpoint,
+            message: err.message,
+          });
+        }
+      }
+      if (!result.videoUrl || !result.caption) {
+        try {
+          const gqlUrl =
+            "https://www.instagram.com/graphql/query/?doc_id=8845758582119845&variables=" +
+            encodeURIComponent(JSON.stringify({shortcode}));
+          const gqlRes = await axios.get(gqlUrl, {
+            timeout: 10000,
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "X-IG-App-ID": "936619743392459",
+              "Accept": "application/json",
+            },
+          });
+          const media =
+            gqlRes.data &&
+            gqlRes.data.data &&
+            (gqlRes.data.data.xdt_shortcode_media ||
+              gqlRes.data.data.shortcode_media);
+          if (media && typeof media === "object") {
+            if (!result.videoUrl && media.video_url) {
+              result.videoUrl = String(media.video_url).trim();
+            }
+            if (!result.thumbnailUrl && media.display_url) {
+              result.thumbnailUrl = String(media.display_url).trim();
+            }
+            if (!result.author && media.owner && media.owner.username) {
+              result.author = String(media.owner.username).trim();
+            }
+            const edges =
+              media.edge_media_to_caption && media.edge_media_to_caption.edges;
+            if (
+              !result.caption &&
+              Array.isArray(edges) &&
+              edges[0] &&
+              edges[0].node &&
+              edges[0].node.text
+            ) {
+              const gqlCap = String(edges[0].node.text).trim();
+              if (!isSocialLoginBoilerplate(gqlCap)) {
+                result.caption = gqlCap;
+                result.description = gqlCap;
+              }
+            }
+          }
+        } catch (_) {
+          // Ignore GraphQL fallback error.
+        }
+      }
+      if (!result.caption) {
+        for (const jinaTarget of [
+          `https://r.jina.ai/https://www.instagram.com/p/${shortcode}/embed/captioned/`,
+          `https://r.jina.ai/https://www.instagram.com/reel/${shortcode}/`,
+        ]) {
+          try {
+            const jinaRes = await axios.get(jinaTarget, {timeout: 10000});
+            if (
+              typeof jinaRes.data === "string" &&
+              jinaRes.data.trim() &&
+              !isSocialLoginBoilerplate(jinaRes.data)
+            ) {
+              result.caption = jinaRes.data.trim();
+              result.description = result.caption;
+              break;
+            }
+          } catch (_) {
+            // Ignore Jina fallback failure.
+          }
+        }
+      }
+    }
+  } else if (
+    lower.includes("x.com") ||
+    lower.includes("twitter.com") ||
+    lower.includes("fxtwitter.com") ||
+    lower.includes("vxtwitter.com") ||
+    lower.includes("fixupx.com")
+  ) {
+    const tweetMatch = targetUrl.match(
+        /(?:status|statuses)\/(\d+)/i,
+    );
+    const tweetId = tweetMatch ? tweetMatch[1] : "";
+    if (tweetId) {
+      const endpoints = [
+        `https://api.fxtwitter.com/status/${tweetId}`,
+        `https://api.vxtwitter.com/Twitter/status/${tweetId}`,
+        `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&token=a`,
+      ];
+      for (const ep of endpoints) {
+        if (result.caption && result.videoUrl) break;
+        try {
+          const xRes = await axios.get(ep, {timeout: 10000});
+          if (xRes.data && typeof xRes.data === "object") {
+            const parsedX = parseTwitterApiPayload(xRes.data);
+            result.title = parsedX.title || result.title;
+            result.caption = parsedX.caption || result.caption;
+            result.description = parsedX.description || result.description;
+            result.author = parsedX.author || result.author;
+            result.thumbnailUrl = parsedX.thumbnailUrl || result.thumbnailUrl;
+            result.videoUrl = parsedX.videoUrl || result.videoUrl;
+          }
+        } catch (err) {
+          logger.warn("X/Twitter zero-key API fallback failed", {
+            endpoint: ep,
+            message: err.message,
+          });
+        }
+      }
+    }
+  } else if (lower.includes("reddit.com") || lower.includes("redd.it")) {
+    try {
+      const cleanUrl = targetUrl.split("?")[0].replace(/\/$/, "");
+      const jsonUrl = cleanUrl.endsWith(".json") ?
+        `${cleanUrl}?raw_json=1` :
+        `${cleanUrl}.json?raw_json=1`;
+      const redditRes = await axios.get(jsonUrl, {
+        timeout: 12000,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; SleraRecipeBot/1.0)",
+          "Accept": "application/json",
+        },
+      });
+      const parsedReddit = parseRedditListingJson(redditRes.data);
+      if (parsedReddit) {
+        result.title = parsedReddit.title || result.title;
+        result.caption = parsedReddit.caption || result.caption;
+        result.description = parsedReddit.description || result.description;
+        result.author = parsedReddit.author || result.author;
+        result.thumbnailUrl = parsedReddit.thumbnailUrl || result.thumbnailUrl;
+        result.videoUrl = parsedReddit.videoUrl || result.videoUrl;
+      }
+    } catch (err) {
+      logger.warn("Reddit JSON metadata fetch failed", {message: err.message});
+    }
+  } else if (
+    lower.includes("facebook.com") ||
+    lower.includes("fb.watch") ||
+    lower.includes("fb.me")
+  ) {
+    const fbAgents = [
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    ];
+    for (const ua of fbAgents) {
+      if (result.caption && result.videoUrl) break;
+      try {
+        const fbRes = await axios.get(targetUrl, {
+          timeout: 12000,
+          maxRedirects: 5,
+          headers: {
+            "User-Agent": ua,
+            "Accept":
+              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+          },
+        });
+        if (typeof fbRes.data === "string" && fbRes.data.trim()) {
+          const parsedFb = parseFacebookHtml(fbRes.data);
+          result.title = parsedFb.title || result.title;
+          if (parsedFb.caption && parsedFb.caption.length > result.caption.length) {
+            result.caption = parsedFb.caption;
+            result.description = parsedFb.description;
+          }
+          result.author = parsedFb.author || result.author;
+          result.thumbnailUrl = parsedFb.thumbnailUrl || result.thumbnailUrl;
+          result.videoUrl = parsedFb.videoUrl || result.videoUrl;
+        }
+      } catch (err) {
+        logger.warn("Facebook HTML fetch failed", {message: err.message});
+      }
+    }
+    if (!result.caption) {
+      try {
+        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
+          timeout: 10000,
+        });
+        if (
+          typeof jinaRes.data === "string" &&
+          jinaRes.data.trim() &&
+          !isSocialLoginBoilerplate(jinaRes.data)
+        ) {
+          result.caption = jinaRes.data.trim();
+          result.description = result.caption;
+        }
+      } catch (_) {
+        // Ignore Jina fallback failure.
+      }
     }
   }
 
@@ -587,7 +1471,7 @@ async function fetchZeroKeySocialMetadata(url) {
   for (const ua of botAgents) {
     if (result.caption && result.videoUrl) break;
     try {
-      const botRes = await axios.get(url, {
+      const botRes = await axios.get(targetUrl, {
         timeout: 12000,
         maxRedirects: 5,
         headers: {
@@ -597,6 +1481,19 @@ async function fetchZeroKeySocialMetadata(url) {
         },
       });
       if (typeof botRes.data === "string" && botRes.data.trim()) {
+        if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
+          const parsedIg = parseInstagramEmbedHtml(botRes.data);
+          result.title = result.title || parsedIg.title;
+          if (parsedIg.caption && parsedIg.caption.length > result.caption.length) {
+            result.caption = parsedIg.caption;
+            result.description = parsedIg.description;
+          }
+          result.author = result.author || parsedIg.author;
+          result.thumbnailUrl = result.thumbnailUrl || parsedIg.thumbnailUrl;
+          result.videoUrl = result.videoUrl || parsedIg.videoUrl;
+          continue;
+        }
+
         const $ = cheerio.load(botRes.data);
         const ogTitle =
           $("meta[property=\"og:title\"]").attr("content") ||
@@ -616,6 +1513,7 @@ async function fetchZeroKeySocialMetadata(url) {
           $("meta[property=\"og:video:secure_url\"]").attr("content") ||
           $("meta[property=\"og:video\"]").attr("content") ||
           $("meta[property=\"og:video:url\"]").attr("content") ||
+          $("meta[name=\"twitter:player:stream\"]").attr("content") ||
           "";
 
         if (ogTitle && !result.title) {
@@ -623,6 +1521,7 @@ async function fetchZeroKeySocialMetadata(url) {
         }
         if (ogDesc && ogDesc.length > result.description.length) {
           result.description = decodeHtmlEntities(ogDesc.trim());
+          if (!result.caption) result.caption = result.description;
         }
         if (ogImage && !result.thumbnailUrl) {
           result.thumbnailUrl = ogImage.trim();
@@ -791,11 +1690,66 @@ function isVideoSocialUrl(url) {
     isYouTubeUrl(lower) ||
     lower.includes("tiktok.com") ||
     lower.includes("instagram.com") ||
+    lower.includes("instagr.am") ||
     lower.includes("facebook.com") ||
     lower.includes("fb.watch") ||
+    lower.includes("fb.me") ||
     lower.includes("x.com") ||
-    lower.includes("twitter.com")
+    lower.includes("twitter.com") ||
+    lower.includes("t.co/") ||
+    lower.includes("fxtwitter.com") ||
+    lower.includes("vxtwitter.com") ||
+    lower.includes("fixupx.com") ||
+    lower.includes("reddit.com") ||
+    lower.includes("redd.it") ||
+    lower.includes("pinterest.") ||
+    lower.includes("pin.it") ||
+    lower.includes("threads.net") ||
+    lower.includes("threads.com") ||
+    lower.includes("vimeo.com") ||
+    lower.includes("dailymotion.com") ||
+    lower.includes("dai.ly") ||
+    lower.includes("bilibili.com") ||
+    lower.includes("b23.tv") ||
+    lower.includes("xiaohongshu.com") ||
+    lower.includes("xhslink.com") ||
+    lower.includes("lemon8-app.com") ||
+    lower.includes("snackvideo.com") ||
+    lower.includes("likee.video")
   );
+}
+
+/**
+ * Returns true only when `url` is a YouTube link or a direct playable media
+ * stream (e.g. `.mp4`, `.m3u8`, `.webm`, or known media stream CDNs), rather
+ * than a social post HTML webpage URL.
+ *
+ * @param {string} url Candidate video URL.
+ * @return {boolean}
+ */
+function isPlayableVideoStreamUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return false;
+  if (isYouTubeUrl(trimmed.toLowerCase())) return true;
+  const lower = trimmed.toLowerCase();
+  if (
+    /\.(mp4|m3u8|webm|mov|m4v|mpd)(\?|#|$)/i.test(lower) ||
+    lower.includes("video.twimg.com") ||
+    lower.includes("googlevideo.com") ||
+    lower.includes("tiktokcdn") ||
+    lower.includes("tikwm.com") ||
+    lower.includes("cdninstagram.com") ||
+    lower.includes("fbcdn.net") ||
+    lower.includes("xhscdn.com") ||
+    lower.includes("pinimg.com/videos/") ||
+    (lower.includes("v.redd.it") &&
+      (lower.includes("dash_") ||
+        lower.includes("cmaf_") ||
+        lower.includes("hls")))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -1140,114 +2094,181 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
  * @return {Promise<Object>}
  */
 async function scrapeStandardPageEvidence(url) {
-  let directUrl = url;
-
-  if (url.includes("reddit.com")) {
-    directUrl = url.split("?")[0].replace(/\/$/, "") + ".json";
+  let targetUrl = url;
+  if (
+    url.includes("redd.it") ||
+    url.includes("/s/") ||
+    (url.includes("reddit.com") && !url.includes("/comments/"))
+  ) {
+    targetUrl = await resolveSocialRedirectUrl(url);
   }
 
-  const response = await axios.get(directUrl, {
-    timeout: 15000,
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-        "AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/120.0.0.0 Safari/537.36",
-      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
-    },
-  });
+  let directUrl = targetUrl;
+
+  if (directUrl.includes("reddit.com")) {
+    directUrl = directUrl.split("?")[0].replace(/\/$/, "") + ".json?raw_json=1";
+  }
+
+  let responseData = null;
+  try {
+    const response = await axios.get(directUrl, {
+      timeout: 15000,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+          "AppleWebKit/537.36 (KHTML, like Gecko) " +
+          "Chrome/120.0.0.0 Safari/537.36",
+        "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+      },
+    });
+    responseData = response.data;
+  } catch (err) {
+    logger.warn("Direct standard page fetch failed, trying reader fallback", {
+      url: directUrl,
+      message: err.message,
+    });
+  }
 
   let evidence = "";
 
-  if (url.includes("reddit.com") && Array.isArray(response.data)) {
-    const post = response.data[0] && response.data[0].data;
-    const postChild = post && post.children && post.children[0];
-    const postData = postChild ? postChild.data : null;
+  if (directUrl.includes("reddit.com") && Array.isArray(responseData)) {
+    const parsedReddit = parseRedditListingJson(responseData);
+    if (parsedReddit) {
+      return {
+        evidence: parsedReddit.evidence,
+        jsonLdData: [],
+        pageTitle: parsedReddit.title,
+        images: parsedReddit.images || [],
+        directVideoUrl: parsedReddit.videoUrl || "",
+        author: parsedReddit.author || "",
+        recipeLd: null,
+        schemaRecipe: null,
+      };
+    }
+  }
 
-    const comments = response.data[1] && response.data[1].data;
-    const commentsData = comments ? comments.children : null;
+  if (typeof responseData === "string" && responseData.trim()) {
+    const $ = cheerio.load(responseData);
+    const pageTitle = $("title").text();
+    const body = $("body").text().replace(/\s+/g, " ").trim();
+    const bodyText = body.substring(0, 7000);
+    const jsonLdData = [];
 
-    if (postData) {
-      evidence += `REDDIT TITLE: ${postData.title || ""}\n`;
-      evidence += `POST BODY:\n${postData.selftext || ""}\n`;
+    $("script[type=\"application/ld+json\"]").each((_, el) => {
+      try {
+        const text = $(el).html();
+        if (text) jsonLdData.push(JSON.parse(text.trim()));
+      } catch (_) {
+        // Ignore invalid JSON-LD.
+      }
+    });
+
+    if (pageTitle) {
+      evidence += `PAGE TITLE: ${pageTitle}\n`;
     }
 
-    if (commentsData && commentsData.length > 0) {
-      evidence += "TOP COMMENTS:\n";
+    if (bodyText) {
+      evidence += `CONTENT EXCERPT:\n${bodyText}\n`;
+    }
 
-      for (let i = 0; i < Math.min(commentsData.length, 5); i++) {
-        const body = commentsData[i].data && commentsData[i].data.body;
-        evidence += `- ${body || ""}\n`;
+    if (jsonLdData.length > 0) {
+      evidence += `JSON-LD METADATA:\n${JSON.stringify(jsonLdData, null, 2)}\n`;
+    }
+
+    let recipeLd = findRecipeJsonLd(jsonLdData);
+    if (!recipeLd) {
+      const microIngredients = [];
+      $("[itemprop=\"recipeIngredient\"], [itemprop=\"ingredients\"]").each((_, el) => {
+        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        if (txt) microIngredients.push(txt);
+      });
+      const microSteps = [];
+      $("[itemprop=\"recipeInstructions\"]").each((_, el) => {
+        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        if (txt) microSteps.push(txt);
+      });
+      if (microIngredients.length > 0 && microSteps.length > 0) {
+        recipeLd = {
+          "@type": "Recipe",
+          "name": $("[itemprop=\"name\"]").first().text().trim() || pageTitle,
+          "author": $("[itemprop=\"author\"]").first().text().trim() || "",
+          "recipeIngredient": microIngredients,
+          "recipeInstructions": microSteps,
+        };
+      }
+    }
+
+    const images = [];
+    const imageSelector =
+      "meta[property=\"og:image\"], meta[name=\"twitter:image\"]";
+
+    $(imageSelector).each((_, el) => {
+      const content = $(el).attr("content");
+      if (content && content.startsWith("http")) {
+        images.push(content);
+      }
+    });
+
+    if (images.length > 0) {
+      evidence += `META/OG IMAGES:\n${JSON.stringify(images)}\n`;
+    }
+
+    const schemaRecipe = parseSchemaOrgRecipe(
+        recipeLd,
+        url,
+        pageTitle,
+        images,
+    );
+
+    if (!schemaRecipe && bodyText.length < 300) {
+      try {
+        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
+          timeout: 12000,
+        });
+        if (typeof jinaRes.data === "string" && jinaRes.data.trim().length > bodyText.length) {
+          evidence += `\nREADER EXCERPT:\n${jinaRes.data.trim().substring(0, 12000)}\n`;
+        }
+      } catch (_) {
+        // Ignore Jina fallback failure.
       }
     }
 
     return {
       evidence,
-      jsonLdData: [],
-      pageTitle: postData ? postData.title || "" : "",
-      images: [],
-      recipeLd: null,
-      schemaRecipe: null,
+      jsonLdData,
+      pageTitle,
+      images,
+      recipeLd,
+      schemaRecipe,
     };
   }
 
-  const $ = cheerio.load(response.data);
-  const pageTitle = $("title").text();
-  const body = $("body").text().replace(/\s+/g, " ").trim();
-  const bodyText = body.substring(0, 7000);
-  const jsonLdData = [];
-
-  $("script[type=\"application/ld+json\"]").each((_, el) => {
-    try {
-      const text = $(el).html();
-      if (text) jsonLdData.push(JSON.parse(text.trim()));
-    } catch (_) {
-      // Ignore invalid JSON-LD.
+  try {
+    const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
+      timeout: 15000,
+    });
+    if (typeof jinaRes.data === "string" && jinaRes.data.trim()) {
+      const jinaText = jinaRes.data.trim().substring(0, 12000);
+      return {
+        evidence: `READER EXCERPT:\n${jinaText}\n`,
+        jsonLdData: [],
+        pageTitle: "",
+        images: [],
+        recipeLd: null,
+        schemaRecipe: null,
+      };
     }
-  });
-
-  if (pageTitle) {
-    evidence += `PAGE TITLE: ${pageTitle}\n`;
+  } catch (_) {
+    // Ignore Jina fallback failure.
   }
-
-  if (bodyText) {
-    evidence += `CONTENT EXCERPT:\n${bodyText}\n`;
-  }
-
-  if (jsonLdData.length > 0) {
-    evidence += `JSON-LD METADATA:\n${JSON.stringify(jsonLdData, null, 2)}\n`;
-  }
-
-  const images = [];
-  const imageSelector =
-    "meta[property=\"og:image\"], meta[name=\"twitter:image\"]";
-
-  $(imageSelector).each((_, el) => {
-    const content = $(el).attr("content");
-    if (content && content.startsWith("http")) {
-      images.push(content);
-    }
-  });
-
-  if (images.length > 0) {
-    evidence += `META/OG IMAGES:\n${JSON.stringify(images)}\n`;
-  }
-
-  const recipeLd = findRecipeJsonLd(jsonLdData);
-  const schemaRecipe = parseSchemaOrgRecipe(
-      recipeLd,
-      url,
-      pageTitle,
-      images,
-  );
 
   return {
-    evidence,
-    jsonLdData,
-    pageTitle,
-    images,
-    recipeLd,
-    schemaRecipe,
+    evidence: "",
+    jsonLdData: [],
+    pageTitle: "",
+    images: [],
+    recipeLd: null,
+    schemaRecipe: null,
   };
 }
 
@@ -1381,6 +2402,9 @@ const scrapevideometadata = onRequest(
               promptEvidence += scrapedStandard.evidence;
               hasReadableEvidence = true;
             }
+            if (scrapedStandard && scrapedStandard.directVideoUrl) {
+              resolvedDirectVideoUrl = scrapedStandard.directVideoUrl;
+            }
 
             if (
               scrapedStandard &&
@@ -1429,7 +2453,8 @@ const scrapevideometadata = onRequest(
                 hasReadableEvidence = true;
               }
 
-              const directVideoUrl = findDirectVideoUrl(proxyData);
+              const directVideoUrl =
+                findDirectVideoUrl(proxyData) || resolvedDirectVideoUrl;
 
               if (directVideoUrl) {
                 resolvedDirectVideoUrl = directVideoUrl;
@@ -1455,6 +2480,19 @@ const scrapevideometadata = onRequest(
                 }
               } else {
                 logger.warn("Proxy returned no direct video URL.");
+              }
+            } else if (resolvedDirectVideoUrl) {
+              try {
+                uploadedFile = await uploadVideoForGemini(
+                    resolvedDirectVideoUrl,
+                    tempVideoPath,
+                    fileManager,
+                );
+                hasVideoEvidence = true;
+              } catch (videoError) {
+                logger.warn("Direct video upload failed", {
+                  message: videoError.message,
+                });
               }
             }
           }
@@ -1514,8 +2552,6 @@ const scrapevideometadata = onRequest(
         let result;
         const candidateModels = [
           MODEL_NAME,
-          "gemini-2.5-flash",
-          "gemini-2.0-flash",
         ];
         let lastModelError = null;
 
@@ -1589,12 +2625,33 @@ const scrapevideometadata = onRequest(
         }
 
         if (recipeJson && recipeJson.needsMoreContent !== true) {
-          if (!recipeJson.videoUrl) {
-            if (isYouTube && normalizedUrl) {
-              recipeJson.videoUrl = normalizedUrl;
-            } else if (resolvedDirectVideoUrl) {
-              recipeJson.videoUrl = resolvedDirectVideoUrl;
-            }
+          if (isYouTube && normalizedUrl) {
+            recipeJson.videoUrl = normalizedUrl;
+          } else if (resolvedDirectVideoUrl) {
+            recipeJson.videoUrl = resolvedDirectVideoUrl;
+          } else if (
+            recipeJson.videoUrl &&
+            !isPlayableVideoStreamUrl(recipeJson.videoUrl)
+          ) {
+            recipeJson.videoUrl = null;
+          }
+          if (!recipeJson.sourceAuthor) {
+            recipeJson.sourceAuthor =
+              (proxyData && (proxyData.author || proxyData.author_name)) ||
+              (scrapedStandard && scrapedStandard.author) ||
+              null;
+          }
+          const fallbackThumb =
+            (proxyData && (proxyData.thumbnailUrl || proxyData.thumbnail_url)) ||
+            (scrapedStandard &&
+              Array.isArray(scrapedStandard.images) &&
+              scrapedStandard.images[0]) ||
+            null;
+          if (!recipeJson.mainImageUrl && fallbackThumb) {
+            recipeJson.mainImageUrl = fallbackThumb;
+          }
+          if (!recipeJson.thumbnailUrl && fallbackThumb) {
+            recipeJson.thumbnailUrl = fallbackThumb;
           }
           recipeJson.steps = normalizeStepClips(recipeJson.steps);
         }
@@ -1710,6 +2767,11 @@ module.exports = {
   parseSchemaOrgRecipe,
   scrapeStandardPageEvidence,
   isVideoSocialUrl,
+  isPlayableVideoStreamUrl,
+  parseInstagramEmbedHtml,
+  parseTwitterApiPayload,
+  parseFacebookHtml,
+  parseRedditListingJson,
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
   normalizeStepClips,

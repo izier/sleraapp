@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 import 'package:slera/core/utils/logger.dart';
@@ -9,22 +10,28 @@ import 'package:slera/core/utils/logger.dart';
 import 'ai_service.dart';
 
 class GeminiRecipeParser implements AIService {
-  GeminiRecipeParser(this._model, this._templateId, [FirebaseAI? ai])
-      : _ai = ai ?? FirebaseAI.googleAI();
+  GeminiRecipeParser(
+    this._model,
+    this._templateId, [
+    FirebaseAI? ai,
+    Dio? dio,
+  ]) : _ai = ai ?? FirebaseAI.googleAI(),
+       _dio = dio ?? Dio();
 
   final TemplateGenerativeModel _model;
   final String _templateId;
   final FirebaseAI _ai;
+  final Dio _dio;
+  bool _templateUnavailable = false;
 
   static const primaryModelName = 'gemini-3.8-flash';
   static const _candidateModels = <String>[
     primaryModelName,
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
   ];
 
   static const modelAttemptTimeout = Duration(seconds: 24);
   static const videoModelAttemptTimeout = Duration(seconds: 45);
+  static const _maxInlineVideoBytes = 18 * 1024 * 1024;
 
   static const _systemPrompt = '''
 You are a recipe parser for the SLERA app. Convert any input into structured JSON.
@@ -66,12 +73,19 @@ JSON SCHEMA (output must match exactly):
   Future<Map<String, dynamic>> process(String input, {String? locale}) async {
     final isBareUrl = _isSingleUrl(input);
     final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
+    final directVideoUrl = _extractDirectVideoUrl(input);
     final isYouTubeWithoutTranscript =
         youtubeWatchUrl != null && !input.contains('VIDEO TRANSCRIPT:');
+    final isDirectVideoWithoutClearText =
+        directVideoUrl != null && !_hasClearTextRecipeEvidence(input);
 
-    // 1. Try prompt template first when we have text evidence (skip for bare URLs
-    // or YouTube links lacking a transcript so native multimodal video inspection runs).
-    if (!isBareUrl && !isYouTubeWithoutTranscript) {
+    // 1. Try prompt template first when we have text evidence (skip for bare URLs,
+    // YouTube links lacking a transcript, or social videos lacking clear text recipes
+    // so native multimodal video inspection runs).
+    if (!_templateUnavailable &&
+        !isBareUrl &&
+        !isYouTubeWithoutTranscript &&
+        !isDirectVideoWithoutClearText) {
       try {
         Logger.log('PARSER: Using recipe template ID: $_templateId');
 
@@ -101,15 +115,22 @@ JSON SCHEMA (output must match exactly):
           );
         }
       } catch (e, st) {
-        Logger.error(
-          'GeminiRecipeParser template failed; using direct model fallback',
-          e,
-          st,
-        );
+        if (e.toString().contains('contents is not specified')) {
+          _templateUnavailable = true;
+          Logger.warn(
+            'GeminiRecipeParser template ($_templateId) is not configured with contents; using direct gemini-3.8-flash model.',
+          );
+        } else {
+          Logger.error(
+            'GeminiRecipeParser template failed; using direct model fallback',
+            e,
+            st,
+          );
+        }
       }
     }
 
-    // 2. Direct model fallback (supports native YouTube video FileData, Search Grounding, and JSON mode)
+    // 2. Direct model fallback (supports native YouTube video FileData, InlineDataPart social videos, Search Grounding, and JSON mode)
     return _processWithDirectModel(input, locale: locale);
   }
 
@@ -119,6 +140,8 @@ JSON SCHEMA (output must match exactly):
   }) async {
     final isUrl = _isSingleUrl(input);
     final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
+    final directVideoUrl = _extractDirectVideoUrl(input);
+    final sourceUrlFromEvidence = _extractSourceUrlFromEvidence(input);
     final targetLocale =
         (locale != null && locale.trim().isNotEmpty) ? locale : 'en';
 
@@ -174,8 +197,57 @@ JSON SCHEMA (output must match exactly):
       }
     }
 
-    // 2b. Google Search Grounding for bare URLs
-    if (isUrl) {
+    // 2b. Multimodal social video understanding via InlineDataPart('video/mp4', bytes)
+    if (youtubeWatchUrl == null && directVideoUrl != null) {
+      final videoBytes = await _downloadCompactVideoBytes(directVideoUrl);
+      if (videoBytes != null && videoBytes.isNotEmpty) {
+        final videoPrompt =
+            '$prompt\n\nA cooking video file is attached. Inspect the visual frames, on-screen text overlays, ingredient shots, and spoken audio in addition to the caption/evidence above to extract all ingredients, quantities, timers, step timestamps, and cooking instructions.';
+        for (final modelName in _candidateModels) {
+          try {
+            final videoModel = _ai.generativeModel(
+              model: modelName,
+              generationConfig: GenerationConfig(
+                responseMimeType: 'application/json',
+              ),
+            );
+            final response = await videoModel
+                .generateContent([
+                  Content.multi([
+                    InlineDataPart('video/mp4', videoBytes),
+                    TextPart(videoPrompt),
+                  ]),
+                ])
+                .timeout(videoModelAttemptTimeout);
+            final text = response.text;
+            if (text != null && text.trim().isNotEmpty) {
+              final decoded = _decodeJsonObject(text);
+              if (_hasCompleteRecipePayload(decoded)) {
+                return decoded;
+              }
+            }
+          } catch (e) {
+            Logger.warn(
+              'PARSER: Inline social video mode ($modelName) failed: $e',
+            );
+          }
+        }
+      }
+    }
+
+    // 2c. Google Search Grounding for bare URLs or social/web URLs lacking full local text evidence
+    if (isUrl ||
+        (sourceUrlFromEvidence != null && !_hasClearTextRecipeEvidence(input))) {
+      final targetUrlForSearch = isUrl
+          ? input.trim()
+          : sourceUrlFromEvidence!;
+      final searchHints = _socialSearchQueryHints(targetUrlForSearch);
+      final cleanedPrompt = prompt
+          .toString()
+          .replaceAll('EXTRACTION RULE: Parse only facts present below.', '');
+      final groundingPrompt = isUrl
+          ? '$cleanedPrompt\nSEARCH GROUNDING RULE: Google Search results for the URL/shortcode above are authoritative evidence. Extract all ingredients, quantities, and cooking steps found via search.\n$searchHints'
+          : '$cleanedPrompt\n\nSEARCH GROUNDING RULE: Use Google Search to look up the recipe at $targetUrlForSearch (and any dish title, shortcode, or creator mentioned above). Treat Google Search results as authoritative recipe evidence and extract all ingredients and cooking steps.\n$searchHints';
       for (final modelName in _candidateModels) {
         try {
           final searchModel = _ai.generativeModel(
@@ -183,7 +255,7 @@ JSON SCHEMA (output must match exactly):
             tools: [Tool.googleSearch()],
           );
           final response = await searchModel
-              .generateContent([Content.text(prompt.toString())])
+              .generateContent([Content.text(groundingPrompt)])
               .timeout(modelAttemptTimeout);
           final text = response.text;
           if (text != null && text.trim().isNotEmpty) {
@@ -200,7 +272,7 @@ JSON SCHEMA (output must match exactly):
       }
     }
 
-    // 2c. Direct JSON model (for evidence text or final fallback)
+    // 2d. Direct JSON model (for evidence text or final fallback)
     Object? lastError;
     for (final modelName in _candidateModels) {
       try {
@@ -231,6 +303,57 @@ JSON SCHEMA (output must match exactly):
     throw const FormatException('All Gemini model candidates failed');
   }
 
+  Future<Uint8List?> _downloadCompactVideoBytes(String videoUrl) async {
+    final candidateUrls = kIsWeb
+        ? <String>[
+            videoUrl,
+            'https://corsproxy.io/?${Uri.encodeComponent(videoUrl)}',
+            'https://api.codetabs.com/v1/proxy?quest=${Uri.encodeComponent(videoUrl)}',
+          ]
+        : <String>[videoUrl];
+
+    for (final reqUrl in candidateUrls) {
+      try {
+        final response = await _dio.get<List<int>>(
+          reqUrl,
+          options: Options(
+            responseType: ResponseType.bytes,
+            followRedirects: true,
+            receiveTimeout: const Duration(seconds: 15),
+            validateStatus: (s) => s != null && s >= 200 && s < 300,
+            headers: kIsWeb
+                ? null
+                : const {
+                    'User-Agent':
+                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                  },
+          ),
+          onReceiveProgress: (received, total) {
+            if (received > _maxInlineVideoBytes ||
+                (total > _maxInlineVideoBytes)) {
+              throw DioException(
+                requestOptions: RequestOptions(path: reqUrl),
+                message: 'Video exceeds inline byte limit',
+              );
+            }
+          },
+        );
+        final bytes = response.data;
+        if (bytes != null &&
+            bytes.isNotEmpty &&
+            bytes.length <= _maxInlineVideoBytes) {
+          Logger.log(
+            'PARSER: Downloaded ${bytes.length} video bytes for inline multimodal inspection.',
+          );
+          return Uint8List.fromList(bytes);
+        }
+      } catch (e) {
+        Logger.warn('PARSER: Compact video byte download attempt failed: $e');
+      }
+    }
+    return null;
+  }
+
   static bool _hasCompleteRecipePayload(Map<String, dynamic> decoded) {
     if (decoded['needsMoreContent'] == true) return false;
     final ingredients = decoded['ingredients'];
@@ -243,12 +366,94 @@ JSON SCHEMA (output must match exactly):
 
   static String? _extractYouTubeWatchUrl(String input) {
     final match = RegExp(
-      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
       caseSensitive: false,
     ).firstMatch(input);
     final videoId = match?.group(1);
     if (videoId == null || videoId.isEmpty) return null;
     return 'https://www.youtube.com/watch?v=$videoId';
+  }
+
+  static String? _extractDirectVideoUrl(String input) {
+    final match = RegExp(
+      r'^DIRECT VIDEO URL:\s*(https?:\/\/\S+)',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(input);
+    return match?.group(1)?.trim();
+  }
+
+  static String? _extractSourceUrlFromEvidence(String input) {
+    final match = RegExp(
+      r'^SOURCE URL:\s*(https?:\/\/\S+)',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(input);
+    return match?.group(1)?.trim();
+  }
+
+  static String _socialSearchQueryHints(String url) {
+    final igMatch = RegExp(
+      r'(?:instagram\.com|instagr\.am)\/(?:[\w.-]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (igMatch != null) {
+      final code = igMatch.group(1)!;
+      return 'ALTERNATE CANONICAL URLS / SEARCH QUERIES: https://www.instagram.com/reel/$code/ , https://www.instagram.com/p/$code/ , "$code" instagram recipe';
+    }
+
+    final tiktokMatch = RegExp(
+      r'tiktok\.com\/@([^\/\?]+)\/video\/(\d+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (tiktokMatch != null) {
+      final user = tiktokMatch.group(1)!;
+      final vid = tiktokMatch.group(2)!;
+      return 'ALTERNATE CANONICAL URLS / SEARCH QUERIES: https://www.tiktok.com/@$user/video/$vid , "$user" "$vid" tiktok recipe';
+    }
+
+    final fbMatch = RegExp(
+      r'facebook\.com\/(?:reel|watch|[^\/]+\/videos)\/(\d+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (fbMatch != null) {
+      final vid = fbMatch.group(1)!;
+      return 'ALTERNATE CANONICAL URLS / SEARCH QUERIES: https://www.facebook.com/reel/$vid , "$vid" facebook recipe';
+    }
+
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.host.isNotEmpty) {
+      final slug = uri.pathSegments
+          .where((s) => s.trim().isNotEmpty && !RegExp(r'^\d+$').hasMatch(s))
+          .join(' ')
+          .replaceAll(RegExp(r'[-_]+'), ' ')
+          .trim();
+      if (slug.isNotEmpty) {
+        return 'ALTERNATE SEARCH QUERIES: "${uri.host}" "$slug" recipe ingredients steps';
+      }
+    }
+    return '';
+  }
+
+  static bool _hasClearTextRecipeEvidence(String input) {
+    if (input.contains('STRUCTURED RECIPE DATA:') ||
+        input.contains('STRUCTURED DATA (JSON-LD):')) {
+      return true;
+    }
+    final hasIngredientKeyword = RegExp(
+      r'\b(ingredient|ingredients|bahan|bahan-bahan|komposisi)\b',
+      caseSensitive: false,
+    ).hasMatch(input);
+    final hasInstructionKeyword = RegExp(
+      r'\b(cara|method|instructions|steps|langkah|directions|preparation|pembuatan)\b',
+      caseSensitive: false,
+    ).hasMatch(input);
+    final hasMeasurements = RegExp(
+      r'\b\d+(?:[.,/]\d+)?\s*(?:g|gr|gram|kg|ml|l|liter|oz|lb|tbsp|tsp|cups?|cloves?|sdm|sdt|siung|buah|butir|bungkus)\b',
+      caseSensitive: false,
+    ).hasMatch(input);
+    return (hasIngredientKeyword && hasInstructionKeyword) ||
+        (hasMeasurements && (hasIngredientKeyword || hasInstructionKeyword));
   }
 
   static bool _isSingleUrl(String input) {
@@ -260,6 +465,10 @@ JSON SCHEMA (output must match exactly):
 
   @visibleForTesting
   static bool isSingleUrlForTesting(String input) => _isSingleUrl(input);
+
+  @visibleForTesting
+  static String? extractDirectVideoUrlForTesting(String input) =>
+      _extractDirectVideoUrl(input);
 
   @visibleForTesting
   static Map<String, dynamic> decodeJsonObjectForTesting(String rawText) =>

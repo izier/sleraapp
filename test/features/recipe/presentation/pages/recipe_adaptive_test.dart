@@ -1,6 +1,11 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
+import 'package:slera/app/theme/tokens/slera_icons.dart';
 import 'package:slera/features/recipe/presentation/pages/recipe_detail_page.dart';
 import 'package:slera/features/recipe/presentation/pages/recipe_editor_page.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/shared/widgets/tabs/slera_tabs.dart';
 
 void main() {
   group('recipeDetailUsesTwoPaneForWidth', () {
@@ -22,5 +27,62 @@ void main() {
       expect(recipeEditorUsesBoundedContentForWidth(600), isTrue);
       expect(recipeEditorUsesBoundedContentForWidth(1200), isTrue);
     });
+  });
+
+  group('Recipe detail tab bar', () {
+    testWidgets(
+      'renders Ingredients, Steps, and Variations without cropping at 320px width',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: Scaffold(
+              body: SizedBox(
+                width: 320,
+                child: SleraTabBar<String>(
+                  collapseInactive: false,
+                  selectedValue: 'ingredients',
+                  onChanged: (_) {},
+                  items: const [
+                    SleraTabItem(
+                      value: 'ingredients',
+                      label: 'Ingredients',
+                      svgAsset: SleraIcons.list_bullet,
+                    ),
+                    SleraTabItem(
+                      value: 'steps',
+                      label: 'Steps',
+                      svgAsset: SleraIcons.flame,
+                    ),
+                    SleraTabItem(
+                      value: 'variations',
+                      label: 'Variations',
+                      svgAsset: SleraIcons.sparkles,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Ingredients'), findsOneWidget);
+        expect(find.text('Steps'), findsOneWidget);
+        expect(find.text('Variations'), findsOneWidget);
+        for (final label in const ['Ingredients', 'Steps', 'Variations']) {
+          final textWidget = tester.widget<Text>(find.text(label));
+          expect(textWidget.softWrap, isFalse);
+          expect(textWidget.overflow, isNull);
+        }
+      },
+    );
   });
 }

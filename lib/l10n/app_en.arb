@@ -3569,5 +3569,20 @@
   "browseAsGuest": "Browse as Guest",
   "guestSignInAction": "Sign In / Create Account",
   "guestProfileDescription": "Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.",
-  "guestActionRequiresSignIn": "Sign in free to save recipes, scan receipts, or use AI credits."
+  "guestActionRequiresSignIn": "Sign in free to save recipes, scan receipts, or use AI credits.",
+  "recipeTabIngredients": "Ingredients",
+  "recipeTabSteps": "Steps",
+  "videoPlayTooltip": "Play",
+  "videoPauseTooltip": "Pause",
+  "videoReplayTooltip": "Replay",
+  "videoLoopOnTooltip": "Repeat: On",
+  "videoLoopOffTooltip": "Repeat: Off",
+  "videoMuteTooltip": "Mute",
+  "videoUnmuteTooltip": "Unmute",
+  "videoSeekBackTooltip": "Rewind 5 seconds",
+  "videoSeekForwardTooltip": "Forward 5 seconds",
+  "pipExpandTooltip": "Enlarge video",
+  "pipCollapseTooltip": "Shrink video",
+  "cookingVideoExpandTooltip": "Larger video",
+  "cookingVideoCollapseTooltip": "Compact video"
 }

@@ -709,8 +709,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 data: (profile) =>
                     UserAvatar(url: profile?.avatarUrl, radius: 36),
                 loading: () => const AppleLoadingIndicator(size: 24),
-                error: (_, _) => const Icon(
-                  Icons.person_rounded,
+                error: (_, _) => const AppIcon(
+                  AppIcons.profile,
+                  selected: true,
                   size: 40,
                   color: AppColors.textTertiaryDark,
                 ),
@@ -887,8 +888,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     color: AppColors.error,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.call_end_rounded,
+                  child: const AppIcon(
+                    AppIcons.callEnd,
+                    selected: true,
                     color: AppColors.textOnDark,
                     size: 28,
                   ),
@@ -976,7 +978,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           // Flip Camera Button (when video is enabled)
           if (_isVideoEnabled)
             _buildCallButton(
-              icon: Icons.flip_camera_ios_rounded,
+              appIcon: AppIcons.switchCamera,
               isActive: false,
               label: t.callFlipCamera,
               onTap: _flipCamera,
@@ -1003,8 +1005,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 color: AppColors.error,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.call_end_rounded,
+              child: const AppIcon(
+                AppIcons.callEnd,
+                selected: true,
                 color: AppColors.textOnDark,
                 size: 26,
               ),
@@ -1016,8 +1019,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   }
 
   Widget _buildCallButton({
-    AppIconPair? appIcon,
-    IconData? icon,
+    required AppIconPair appIcon,
     bool iconSelected = false,
     required bool isActive,
     required String label,
@@ -1039,18 +1041,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               shape: BoxShape.circle,
             ),
             child: Center(
-              child: appIcon != null
-                  ? AppIcon(
-                      appIcon,
-                      selected: iconSelected,
-                      color: fgColor,
-                      size: 24,
-                    )
-                  : Icon(
-                      icon,
-                      color: fgColor,
-                      size: 24,
-                    ),
+              child: AppIcon(
+                appIcon,
+                selected: iconSelected,
+                color: fgColor,
+                size: 24,
+              ),
             ),
           ),
           const SizedBox(height: 6),

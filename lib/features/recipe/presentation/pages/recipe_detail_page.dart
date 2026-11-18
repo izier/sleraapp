@@ -6,7 +6,6 @@ import 'package:flutter/gestures.dart' show Drag;
 import 'package:slera/features/chat/presentation/providers/chat_provider.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_youtube_embed.dart';
-import 'package:slera/shared/widgets/media/image_gallery_viewer.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
@@ -29,6 +28,7 @@ import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../core/feature_flags/app_features.dart';
@@ -100,11 +100,12 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
   ConsumerState<RecipeDetailPage> createState() => _RecipeDetailPageState();
 }
 
-enum _SharedVideoPlacement { hidden, hero, step, pip, fullscreen }
+enum _SharedVideoPlacement { hidden, hero, pip }
 
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     with TickerProviderStateMixin {
   static const double _toolbarHeight = AppSpacing.xxl + AppSpacing.lg;
+  static const double _pipHeaderHeight = 36.0;
 
   var _showTranslated = false;
   var _showAdapted = false;
@@ -113,20 +114,21 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   int? _activeStepVideoEndTimestamp;
   var _autoActivateSharedVideo = false;
   var _videoEngaged = false;
-  var _isVideoFullscreen = false;
+  var _isVideoPipExpanded = false;
   var _pipDismissedWhileObstructed = false;
   var _geometrySyncScheduled = false;
+  Offset? _pipCustomOffset;
+  final Map<String, double> _heroAspectRatios = {};
+  final Set<String> _probedHeroUrls = {};
   final _videoHostStackKey = GlobalKey();
   final _heroViewportKey = GlobalKey();
   final _tabBarHeaderKey = GlobalKey();
   final _tabViewportKey = GlobalKey();
-  final _inlineVideoSlotKey = GlobalKey();
   final _sharedStepsVideoPlayerKey = GlobalKey<StepVideoSyncState>();
   final ValueNotifier<
     ({
       Rect? heroRect,
       double heroFullHeight,
-      Rect? slot,
       Rect? viewport,
       double? tabBarBottom,
       int tabIndex,
@@ -137,7 +139,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ({
           Rect? heroRect,
           double heroFullHeight,
-          Rect? slot,
           Rect? viewport,
           double? tabBarBottom,
           int tabIndex,
@@ -145,7 +146,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       >((
         heroRect: null,
         heroFullHeight: 0,
-        slot: null,
         viewport: null,
         tabBarBottom: null,
         tabIndex: 0,
@@ -160,6 +160,79 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   double _lastPaintedRadius = 0.0;
   Drag? _activeVideoScrollDrag;
   double _activeHeroFullHeight = 0.0;
+
+  void _probeHeroImageAspectRatio(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty || _probedHeroUrls.contains(trimmed)) return;
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return;
+    }
+    _probedHeroUrls.add(trimmed);
+    final provider = NetworkImage(trimmed);
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final w = info.image.width.toDouble();
+        final h = info.image.height.toDouble();
+        stream.removeListener(listener);
+        if (w > 0 && h > 0 && mounted) {
+          final ratio = w / h;
+          if ((_heroAspectRatios[trimmed] ?? -1) != ratio) {
+            setState(() => _heroAspectRatios[trimmed] = ratio);
+          }
+        }
+      },
+      onError: (_, _) {
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+  }
+
+  double _resolveHeroContentHeight({
+    required double containerWidth,
+    required double screenHeight,
+    required List<String> allImages,
+    required String? sharedVideoUrl,
+    required bool isPortraitHeroVideo,
+    required bool isTwoPane,
+  }) {
+    if (_videoEngaged && sharedVideoUrl != null) {
+      if (isPortraitHeroVideo) {
+        return isTwoPane
+            ? (screenHeight * 0.54).clamp(380.0, 480.0)
+            : (screenHeight * 0.56).clamp(420.0, 540.0) + _toolbarHeight;
+      }
+      final videoHeight = (containerWidth * (9 / 16)).clamp(230.0, 340.0);
+      return isTwoPane ? videoHeight : (videoHeight + _toolbarHeight);
+    }
+
+    if (sharedVideoUrl != null) {
+      if (isPortraitHeroVideo) {
+        return isTwoPane
+            ? 380.0
+            : (containerWidth / 0.78)
+                  .clamp(340.0, math.min(screenHeight * 0.54, 460.0));
+      }
+      return (containerWidth * (9 / 16)).clamp(220.0, 340.0);
+    }
+
+    if (allImages.isEmpty) {
+      return isTwoPane ? 0.0 : _toolbarHeight;
+    }
+
+    final activeIdx = _headerController.hasClients
+        ? (_headerController.page?.round() ?? 0).clamp(0, allImages.length - 1)
+        : 0;
+    final activeUrl = allImages[activeIdx];
+    final probed = _heroAspectRatios[activeUrl];
+    final clampedRatio = (probed ?? (4 / 3)).clamp(0.75, 1.75).toDouble();
+    final maxH = isTwoPane
+        ? 440.0
+        : math.min(screenHeight * 0.58, 480.0).toDouble();
+    return (containerWidth / clampedRatio).clamp(220.0, maxH).toDouble();
+  }
 
   String? _resolveSharedVideoUrl(Recipe displayRecipe) {
     final direct = displayRecipe.videoUrl?.trim();
@@ -176,16 +249,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     return null;
   }
 
-  bool _hasSharedStepVideoClips(Recipe displayRecipe, String? sharedVideoUrl) {
-    if (sharedVideoUrl == null) return false;
-    return displayRecipe.steps.any(
-      (step) =>
-          step.videoTimestamp != null ||
-          step.videoEndTimestamp != null ||
-          step.videoUrls.any((v) => v.trim() == sharedVideoUrl),
-    );
-  }
-
   void _onTabChangedForVideo() {
     _scheduleVideoGeometrySync();
   }
@@ -193,7 +256,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   bool _handleScrollNotification(
     ScrollNotification notification, {
     bool adjustHero = true,
-    bool adjustSlot = true,
   }) {
     if (notification is ScrollUpdateNotification &&
         notification.metrics.axis == Axis.vertical &&
@@ -202,7 +264,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       final delta = notification.scrollDelta!;
       final prev = _videoGeometryNotifier.value;
       Rect? nextHero = prev.heroRect;
-      Rect? nextSlot = prev.slot;
 
       if (adjustHero && notification.depth == 0 && prev.heroRect != null) {
         final h = prev.heroRect!;
@@ -213,15 +274,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           math.max(h.top, h.bottom - delta),
         );
       }
-      if (adjustSlot && prev.slot != null) {
-        nextSlot = prev.slot!.translate(0, -delta);
-      }
 
-      if (nextHero != prev.heroRect || nextSlot != prev.slot) {
+      if (nextHero != prev.heroRect) {
         _videoGeometryNotifier.value = (
           heroRect: nextHero,
           heroFullHeight: prev.heroFullHeight,
-          slot: nextSlot,
           viewport: prev.viewport,
           tabBarBottom: prev.tabBarBottom,
           tabIndex: prev.tabIndex,
@@ -267,7 +324,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       if (stackBox == null || !stackBox.hasSize) return;
 
       final nextHeroRect = _measureBoxInStack(_heroViewportKey, stackBox);
-      final nextSlotRect = _measureBoxInStack(_inlineVideoSlotKey, stackBox);
       final nextViewportRect = _measureBoxInStack(_tabViewportKey, stackBox);
       final tabBarRect = _measureBoxInStack(_tabBarHeaderKey, stackBox);
       final nextTabBarBottom = tabBarRect?.bottom;
@@ -278,7 +334,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       final unchanged =
           _rectNearlyEqual(prev.heroRect, nextHeroRect) &&
           (prev.heroFullHeight - nextHeroFullHeight).abs() < 0.5 &&
-          _rectNearlyEqual(prev.slot, nextSlotRect) &&
           _rectNearlyEqual(prev.viewport, nextViewportRect) &&
           ((prev.tabBarBottom == null && nextTabBarBottom == null) ||
               (prev.tabBarBottom != null &&
@@ -287,38 +342,26 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           prev.tabIndex == tabIdx;
       if (unchanged) return;
 
-      final effectiveStepTop = nextViewportRect == null
-          ? null
-          : (nextTabBarBottom != null
-                ? math.max(nextViewportRect.top, nextTabBarBottom) +
-                      AppSpacing.xs
-                : nextViewportRect.top);
-      final isStepVisibleUnobstructed =
-          nextSlotRect != null &&
-          nextViewportRect != null &&
-          effectiveStepTop != null &&
-          tabIdx == 0 &&
-          nextSlotRect.top >= effectiveStepTop - 2.0 &&
-          nextSlotRect.bottom <= nextViewportRect.bottom + 2.0;
       final isHeroVisibleUnobstructed =
           nextHeroRect != null &&
           nextHeroFullHeight > 0 &&
           nextHeroRect.height >= nextHeroFullHeight * 0.78 &&
           nextHeroRect.top >= -2.0;
-      if ((isStepVisibleUnobstructed || isHeroVisibleUnobstructed) &&
-          _pipDismissedWhileObstructed) {
+      if (isHeroVisibleUnobstructed && _pipDismissedWhileObstructed) {
         _pipDismissedWhileObstructed = false;
       }
 
       _videoGeometryNotifier.value = (
         heroRect: nextHeroRect,
         heroFullHeight: nextHeroFullHeight,
-        slot: nextSlotRect,
         viewport: nextViewportRect,
         tabBarBottom: nextTabBarBottom,
         tabIndex: tabIdx,
       );
-      _syncPlacementAnimation(useTwoPane: recipeDetailUsesTwoPaneForWidth(stackBox.size.width), stackSize: stackBox.size);
+      _syncPlacementAnimation(
+        useTwoPane: recipeDetailUsesTwoPaneForWidth(stackBox.size.width),
+        stackSize: stackBox.size,
+      );
     });
   }
 
@@ -326,40 +369,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required ({
       Rect? heroRect,
       double heroFullHeight,
-      Rect? slot,
       Rect? viewport,
       double? tabBarBottom,
       int tabIndex,
     }) geo,
     required bool useTwoPane,
-    bool? fullscreenOverride,
   }) {
-    final effectiveFullscreen = fullscreenOverride ?? _isVideoFullscreen;
-    if (effectiveFullscreen) return _SharedVideoPlacement.fullscreen;
-
-    final onCookTab = useTwoPane || geo.tabIndex == 0;
-    final viewport = geo.viewport;
-    final slot = geo.slot;
-    final effectiveTop = viewport == null
-        ? null
-        : (!useTwoPane && geo.tabBarBottom != null
-              ? math.max(viewport.top, geo.tabBarBottom!) + AppSpacing.xs
-              : viewport.top);
-
-    final isStepUnobstructed =
-        onCookTab &&
-        slot != null &&
-        viewport != null &&
-        effectiveTop != null &&
-        slot.top >= effectiveTop - 2.0 &&
-        slot.bottom <= viewport.bottom + 2.0;
-    final isStepIntersecting =
-        onCookTab &&
-        slot != null &&
-        viewport != null &&
-        effectiveTop != null &&
-        slot.bottom > effectiveTop &&
-        slot.top < viewport.bottom;
+    if (!_videoEngaged) return _SharedVideoPlacement.hidden;
 
     final isHeroUnobstructed =
         geo.heroRect != null &&
@@ -367,23 +383,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         geo.heroRect!.height >= geo.heroFullHeight * 0.78 &&
         geo.heroRect!.top >= -2.0;
 
-    if (!_videoEngaged) {
-      if (isStepIntersecting) return _SharedVideoPlacement.step;
-      return _SharedVideoPlacement.hidden;
-    }
-
-    if (useTwoPane) {
-      if (isStepUnobstructed) return _SharedVideoPlacement.step;
-      if (isHeroUnobstructed) return _SharedVideoPlacement.hero;
-      if (!_pipDismissedWhileObstructed) return _SharedVideoPlacement.pip;
-      if (isStepIntersecting) return _SharedVideoPlacement.step;
-      return _SharedVideoPlacement.hidden;
-    }
-
-    if (isStepUnobstructed) return _SharedVideoPlacement.step;
     if (isHeroUnobstructed) return _SharedVideoPlacement.hero;
     if (!_pipDismissedWhileObstructed) return _SharedVideoPlacement.pip;
-    if (isStepIntersecting) return _SharedVideoPlacement.step;
     return _SharedVideoPlacement.hidden;
   }
 
@@ -413,40 +414,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     }
   }
 
-  void _setVideoFullscreen(bool next) {
-    if (!mounted || _isVideoFullscreen == next) return;
-    final stackBox =
-        _videoHostStackKey.currentContext?.findRenderObject() as RenderBox?;
-    final useTwoPane = stackBox != null && stackBox.hasSize
-        ? recipeDetailUsesTwoPaneForWidth(stackBox.size.width)
-        : recipeDetailUsesTwoPaneForWidth(MediaQuery.sizeOf(context).width);
-    final desired = _computeDesiredPlacement(
-      geo: _videoGeometryNotifier.value,
-      useTwoPane: useTwoPane,
-      fullscreenOverride: next,
-    );
-    setState(() {
-      if (next) {
-        _videoEngaged = true;
-        _pipDismissedWhileObstructed = false;
-      }
-      _isVideoFullscreen = next;
-      if (_lastPaintedRect != null && desired != _SharedVideoPlacement.hidden) {
-        _flightFromRect = _lastPaintedRect;
-        _flightFromRadius = _lastPaintedRadius;
-        _currentPlacement = desired;
-        _videoFlightController.forward(from: 0.0);
-      } else {
-        _flightFromRect = null;
-        _currentPlacement = desired;
-        _videoFlightController.value = 1.0;
-      }
-    });
-    if (!next) {
-      _scheduleVideoGeometrySync();
-    }
-  }
-
   void _triggerPlacementUpdateAfterState() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -461,15 +428,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     });
   }
 
-  void _handleInlineVideoDragStart(
-    DragStartDetails details,
-    _SharedVideoPlacement placement,
-  ) {
+  void _handleInlineVideoDragStart(DragStartDetails details) {
     _activeVideoScrollDrag?.cancel();
     _activeVideoScrollDrag = null;
-    final targetContext = placement == _SharedVideoPlacement.hero
-        ? _heroViewportKey.currentContext
-        : _inlineVideoSlotKey.currentContext;
+    final targetContext = _heroViewportKey.currentContext;
     final scrollable = targetContext != null
         ? Scrollable.maybeOf(targetContext)
         : null;
@@ -498,7 +460,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       _videoEngaged = true;
       _pipDismissedWhileObstructed = false;
       _autoActivateSharedVideo = true;
-      _isVideoFullscreen = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -558,7 +519,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       _activeStepVideoEndTimestamp = null;
       _autoActivateSharedVideo = false;
       _videoEngaged = false;
-      _isVideoFullscreen = false;
+      _isVideoPipExpanded = false;
+      _pipCustomOffset = null;
       _pipDismissedWhileObstructed = false;
       _currentPlacement = _SharedVideoPlacement.hidden;
       _flightFromRect = null;
@@ -729,26 +691,40 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           householdSize: personalization.householdSize,
         );
         final isPortraitHeroVideo =
-            (sharedVideoUrl != null && isPortraitYouTubeUrl(sharedVideoUrl)) ||
-            (rawSourceUrl != null && isPortraitYouTubeUrl(rawSourceUrl));
-        final hasInlineSharedSlot = _hasSharedStepVideoClips(
-          displayRecipe,
-          sharedVideoUrl,
-        );
+            (sharedVideoUrl != null &&
+                isPortraitSocialVideoUrl(sharedVideoUrl)) ||
+            (rawSourceUrl != null && isPortraitSocialVideoUrl(rawSourceUrl));
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        if (sharedVideoUrl == null && allImages.isNotEmpty) {
+          _probeHeroImageAspectRatio(allImages.first);
+        }
         final safeTop = MediaQuery.paddingOf(context).top;
-        final mobileHeroExpandedHeight = allImages.isNotEmpty
-            ? (isPortraitHeroVideo ? 400.0 : 320.0)
-            : _toolbarHeight;
+        final mobileHeroExpandedHeight = _resolveHeroContentHeight(
+          containerWidth: width,
+          screenHeight: screenHeight,
+          allImages: allImages,
+          sharedVideoUrl: sharedVideoUrl,
+          isPortraitHeroVideo: isPortraitHeroVideo,
+          isTwoPane: false,
+        );
+        final twoPaneHeroHeight = _resolveHeroContentHeight(
+          containerWidth: (width * 0.42).clamp(280.0, 560.0),
+          screenHeight: screenHeight,
+          allImages: allImages,
+          sharedVideoUrl: sharedVideoUrl,
+          isPortraitHeroVideo: isPortraitHeroVideo,
+          isTwoPane: true,
+        );
         _activeHeroFullHeight = useTwoPane
-            ? (allImages.isNotEmpty ? (isPortraitHeroVideo ? 360.0 : 280.0) : 0.0)
-            : (allImages.isNotEmpty
+            ? (allImages.isNotEmpty || (_videoEngaged && sharedVideoUrl != null)
+                  ? twoPaneHeroHeight
+                  : 0.0)
+            : ((allImages.isNotEmpty || (_videoEngaged && sharedVideoUrl != null))
                   ? (mobileHeroExpandedHeight + safeTop)
                   : 0.0);
 
         final cookingPipRect = ref.watch(cookingPipRectProvider);
-        final mountSharedVideo =
-            sharedVideoUrl != null &&
-            (hasInlineSharedSlot || _videoEngaged || _isVideoFullscreen);
+        final mountSharedVideo = sharedVideoUrl != null && _videoEngaged;
 
         if (mountSharedVideo) {
           _scheduleVideoGeometrySync();
@@ -774,6 +750,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 costState: costState,
                 finalScale: finalScale,
                 allImages: allImages,
+                twoPaneHeroHeight: twoPaneHeroHeight,
                 variations: variations,
                 variationSuggestions: variationSuggestions,
                 theme: theme,
@@ -840,13 +817,27 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                               fit: StackFit.expand,
                               children: [
                                 FlexibleSpaceBar(
-                                  background: allImages.isNotEmpty
-                                      ? Stack(
+                                  background:
+                                      (sharedVideoUrl != null && _videoEngaged)
+                                      ? ColoredBox(
+                                          color: theme.scaffoldBackgroundColor,
+                                        )
+                                      : (allImages.isNotEmpty
+                                            ? Stack(
                                           fit: StackFit.expand,
                                           children: [
                                             PageView.builder(
                                               controller: _headerController,
                                               itemCount: allImages.length,
+                                              onPageChanged: (index) {
+                                                if (sharedVideoUrl == null &&
+                                                    index >= 0 &&
+                                                    index < allImages.length) {
+                                                  _probeHeroImageAspectRatio(
+                                                    allImages[index],
+                                                  );
+                                                }
+                                              },
                                               itemBuilder: (context, index) {
                                                 final url = allImages[index];
                                                 return RecipeImage(
@@ -899,32 +890,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                                   onPressed: _openHeroVideo,
                                                 ),
                                               ),
-                            Positioned(
-                              right: AppSpacing.base,
-                              bottom: AppSpacing.base,
-                              child: SleraIconButton.tonal(
-                                size: SleraIconButtonSize.small,
-                                icon: Icons.fullscreen_rounded,
-                                color: AppColors.overlayMid,
-                                iconColor: AppColors.textOnDark,
-                                onPressed: () {
-                                  final idx = _headerController.hasClients
-                                      ? (_headerController.page?.round() ?? 0)
-                                      : 0;
-                                  ImageGalleryViewer.show(
-                                    context,
-                                    allImages,
-                                    initialIndex: idx.clamp(
-                                      0,
-                                      allImages.length - 1,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
                             if (allImages.length > 1)
                               Positioned(
-                                bottom: 64,
+                                bottom: AppSpacing.base,
                                 left: 0,
                                 right: 0,
                                 child: Center(
@@ -1014,9 +982,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                               ),
                           ],
                         )
-                      : null,
+                      : null),
                                 ),
-                                if (allImages.isNotEmpty)
+                                if (allImages.isNotEmpty ||
+                                    (sharedVideoUrl != null && _videoEngaged))
                                   Positioned.fill(
                                     child: IgnorePointer(
                                       child: SizedBox.expand(
@@ -1295,16 +1264,17 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                   containerKey: _tabBarHeaderKey,
                   tabController: _tabController,
                   isScrollable: false,
+                  collapseInactive: false,
                   items: [
                     SleraTabItem(
                       value: 0,
-                      label: t.recipeTabCook,
-                      svgAsset: SleraIcons.flame,
+                      label: t.recipeTabIngredients,
+                      svgAsset: SleraIcons.list_bullet,
                     ),
                     SleraTabItem(
                       value: 1,
-                      label: t.recipeTabCost,
-                      svgAsset: SleraIcons.money_dollar_circle,
+                      label: t.recipeTabSteps,
+                      svgAsset: SleraIcons.flame,
                     ),
                     SleraTabItem(
                       value: 2,
@@ -1320,7 +1290,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _buildCookTab(
+                  _buildIngredientsTab(
                     context: context,
                     recipe: recipe,
                     displayRecipe: displayRecipe,
@@ -1331,11 +1301,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                     theme: theme,
                     t: t,
                   ),
-                  _buildCostTab(
+                  _buildStepsTab(
                     context: context,
                     recipe: recipe,
-                    activeRecipe: activeRecipe,
-                    finalScale: finalScale,
+                    displayRecipe: displayRecipe,
                     theme: theme,
                     t: t,
                   ),
@@ -1359,34 +1328,26 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ),
       );
 
-        return PopScope(
-          canPop: !_isVideoFullscreen,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _isVideoFullscreen) {
-              _setVideoFullscreen(false);
-            }
-          },
-          child: Stack(
-            key: _videoHostStackKey,
-            children: [
-              pageScaffold,
-              if (mountSharedVideo)
-                _buildPersistentSharedVideoOverlay(
-                  context: context,
-                  recipe: recipe,
-                  displayRecipe: displayRecipe,
-                  isOwner: isOwner,
-                  canTranslate: canTranslate,
-                  locale: locale,
-                  sharedVideoUrl: sharedVideoUrl,
-                  fallbackSourceUrl: displayRecipe.sourceUrl,
-                  useTwoPane: useTwoPane,
-                  cookingPipRect: cookingPipRect,
-                  theme: theme,
-                  t: t,
-                ),
-            ],
-          ),
+        return Stack(
+          key: _videoHostStackKey,
+          children: [
+            pageScaffold,
+            if (mountSharedVideo)
+              _buildPersistentSharedVideoOverlay(
+                context: context,
+                recipe: recipe,
+                displayRecipe: displayRecipe,
+                isOwner: isOwner,
+                canTranslate: canTranslate,
+                locale: locale,
+                sharedVideoUrl: sharedVideoUrl,
+                fallbackSourceUrl: displayRecipe.sourceUrl,
+                useTwoPane: useTwoPane,
+                cookingPipRect: cookingPipRect,
+                theme: theme,
+                t: t,
+              ),
+          ],
         );
       },
     );
@@ -1414,14 +1375,16 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       videoUrl: sharedVideoUrl,
       fallbackSourceUrl: fallbackSourceUrl,
     );
-    final isPortrait = isPortraitYouTubeUrl(sharedVideoUrl);
+    final isPortrait =
+        isPortraitSocialVideoUrl(sharedVideoUrl) ||
+        (fallbackSourceUrl != null &&
+            isPortraitSocialVideoUrl(fallbackSourceUrl));
 
     return Positioned.fill(
       child: ValueListenableBuilder<
           ({
             Rect? heroRect,
             double heroFullHeight,
-            Rect? slot,
             Rect? viewport,
             double? tabBarBottom,
             int tabIndex,
@@ -1435,13 +1398,41 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 geo: geo,
                 useTwoPane: useTwoPane,
               );
-              final isCompactPip = targetPlacement == _SharedVideoPlacement.pip;
-              final isInlinePlacement =
-                  targetPlacement == _SharedVideoPlacement.hero ||
-                  targetPlacement == _SharedVideoPlacement.step;
+              final isPip = targetPlacement == _SharedVideoPlacement.pip;
+              final isHero = targetPlacement == _SharedVideoPlacement.hero;
 
-              final double pipWidth = isPortrait ? 126.0 : 208.0;
-              final double pipHeight = isPortrait ? 264.0 : 157.0;
+              final double pipWidth;
+              final double pipVideoHeight;
+              if (isPortrait) {
+                const portraitAspect = 9 / 16;
+                final maxPipVideoH = math.max(
+                  220.0,
+                  screenSize.height -
+                      safePadding.vertical -
+                      _toolbarHeight -
+                      bottomReserve -
+                      _pipHeaderHeight -
+                      AppSpacing.lg,
+                );
+                final maxPipW = math.max(
+                  148.0,
+                  screenSize.width - AppSpacing.xl,
+                );
+                final targetVideoH = _isVideoPipExpanded
+                    ? math.min(maxPipVideoH, 420.0)
+                    : math.min(maxPipVideoH, 296.0);
+                pipWidth = math.min(maxPipW, targetVideoH * portraitAspect);
+                pipVideoHeight = pipWidth / portraitAspect;
+              } else {
+                const landscapeAspect = 16 / 9;
+                final maxPipW = screenSize.width - AppSpacing.xl;
+                pipWidth = math.min(
+                  maxPipW,
+                  _isVideoPipExpanded ? 360.0 : 272.0,
+                );
+                pipVideoHeight = pipWidth / landscapeAspect;
+              }
+              final pipTotalHeight = pipVideoHeight + _pipHeaderHeight;
 
               final Rect targetRect;
               final double targetRadius;
@@ -1450,41 +1441,36 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               final bool targetVisible;
 
               switch (targetPlacement) {
-                case _SharedVideoPlacement.fullscreen:
-                  targetRect = Rect.fromLTWH(
-                    0,
-                    0,
-                    screenSize.width,
-                    screenSize.height,
-                  );
-                  targetRadius = 0.0;
-                  targetClipTop = 0.0;
-                  targetClipBottom = 0.0;
-                  targetVisible = true;
                 case _SharedVideoPlacement.pip:
-                  final pipLeft = math.max(
-                    AppSpacing.base,
-                    screenSize.width - pipWidth - AppSpacing.base,
+                  const minPipLeft = AppSpacing.md;
+                  final maxPipLeft = math.max(
+                    minPipLeft,
+                    screenSize.width - pipWidth - AppSpacing.md,
                   );
-                  final defaultPipTop = math.max(
-                    safePadding.top + _toolbarHeight + AppSpacing.sm,
-                    screenSize.height - bottomReserve - pipHeight,
+                  final minPipTop =
+                      safePadding.top + _toolbarHeight + AppSpacing.sm;
+                  final maxPipTop = math.max(
+                    minPipTop,
+                    screenSize.height - bottomReserve - pipTotalHeight,
                   );
+                  final defaultLeft = maxPipLeft;
                   final overlapsCookingPipHorizontally =
                       cookingPipRect != null &&
-                      cookingPipRect.right > pipLeft &&
-                      cookingPipRect.left < (pipLeft + pipWidth);
-                  final pipTop = overlapsCookingPipHorizontally
+                      cookingPipRect.right > defaultLeft &&
+                      cookingPipRect.left < (defaultLeft + pipWidth);
+                  final defaultTop = overlapsCookingPipHorizontally
                       ? math.max(
-                          safePadding.top + _toolbarHeight + AppSpacing.sm,
-                          cookingPipRect.top - AppSpacing.sm - pipHeight,
+                          minPipTop,
+                          cookingPipRect.top - AppSpacing.sm - pipTotalHeight,
                         )
-                      : defaultPipTop;
+                      : maxPipTop;
+                  final desiredOffset =
+                      _pipCustomOffset ?? Offset(defaultLeft, defaultTop);
                   targetRect = Rect.fromLTWH(
-                    pipLeft,
-                    pipTop,
+                    desiredOffset.dx.clamp(minPipLeft, maxPipLeft),
+                    desiredOffset.dy.clamp(minPipTop, maxPipTop),
                     pipWidth,
-                    pipHeight,
+                    pipTotalHeight,
                   );
                   targetRadius = AppRadius.xl;
                   targetClipTop = 0.0;
@@ -1501,11 +1487,16 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                     final heroFullH = geo.heroFullHeight > 0
                         ? geo.heroFullHeight
                         : heroRect.height;
+                    final topHeaderOffset = safePadding.top + _toolbarHeight;
+                    final videoBoxHeight = math.max(
+                      180.0,
+                      heroFullH - topHeaderOffset,
+                    );
                     targetRect = Rect.fromLTWH(
                       heroRect.left,
-                      heroRect.bottom - heroFullH,
+                      heroRect.bottom - videoBoxHeight,
                       heroRect.width > 0 ? heroRect.width : screenSize.width,
-                      heroFullH,
+                      videoBoxHeight,
                     );
                     targetRadius = 0.0;
                     targetClipTop = math.max(0.0, heroRect.top);
@@ -1514,24 +1505,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                       screenSize.height - heroRect.bottom,
                     );
                   }
-                  targetVisible = true;
-                case _SharedVideoPlacement.step:
-                  final slot = geo.slot!;
-                  final viewport = geo.viewport!;
-                  final slotW = slot.width > 0
-                      ? slot.width
-                      : (screenSize.width - AppSpacing.screenPadding * 2);
-                  final slotH = slot.height > 0 ? slot.height : inlineHeight;
-                  targetRect = Rect.fromLTWH(slot.left, slot.top, slotW, slotH);
-                  targetRadius = 0.0;
-                  final minTop = (!useTwoPane && geo.tabBarBottom != null)
-                      ? math.max(viewport.top, geo.tabBarBottom!)
-                      : viewport.top;
-                  targetClipTop = math.max(0.0, minTop);
-                  targetClipBottom = math.max(
-                    0.0,
-                    screenSize.height - viewport.bottom,
-                  );
                   targetVisible = true;
                 case _SharedVideoPlacement.hidden:
                   targetRect = Rect.fromLTWH(
@@ -1561,37 +1534,64 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               final effectiveClipTop = isFlying ? 0.0 : targetClipTop;
               final effectiveClipBottom = isFlying ? 0.0 : targetClipBottom;
 
-              final wasFullscreenFlight =
-                  isFlying &&
-                  !_isVideoFullscreen &&
-                  _flightFromRect != null &&
-                  (_flightFromRect!.width - screenSize.width).abs() < 2.0 &&
-                  (_flightFromRect!.height - screenSize.height).abs() < 2.0;
-              final backdropOpacity = _isVideoFullscreen
-                  ? (isFlying ? flightT : 1.0)
-                  : (wasFullscreenFlight ? (1.0 - flightT) : 0.0);
-
               if (targetVisible) {
                 _lastPaintedRect = paintRect;
                 _lastPaintedRadius = paintRadius;
               }
 
-              final showFloatingHeroToolbar =
-                  !useTwoPane &&
-                  !_isVideoFullscreen &&
-                  targetPlacement == _SharedVideoPlacement.hero;
+              final showFloatingHeroToolbar = !useTwoPane && isHero;
+              final heroTopBarBottom = (geo.heroRect != null && isHero)
+                  ? math.min(
+                      geo.heroRect!.bottom,
+                      geo.heroRect!.top + safePadding.top + _toolbarHeight,
+                    )
+                  : 0.0;
+              final playerHeight = (isPip
+                      ? paintRect.height - _pipHeaderHeight
+                      : paintRect.height)
+                  .clamp(80.0, screenSize.height)
+                  .toDouble();
+              final isDark = theme.brightness == Brightness.dark;
+              final pipSurface = isDark
+                  ? theme.colorScheme.surfaceContainerHigh
+                  : theme.colorScheme.surface;
+
+              final playerWidget = StepVideoSync(
+                key: _sharedStepsVideoPlayerKey,
+                imageUrls: const [],
+                videoUrls: [sharedVideoUrl],
+                videoTimestamp: _activeStepVideoTimestamp,
+                videoEndTimestamp: _activeStepVideoEndTimestamp,
+                fallbackVideoUrl: sharedVideoUrl,
+                fallbackSourceUrl: fallbackSourceUrl,
+                enforceClipEnd: false,
+                autoActivateEmbed: _autoActivateSharedVideo,
+                compactMode: isPip && !_isVideoPipExpanded,
+                fillFrame: isHero || isPip,
+                showTimestampBadge: false,
+                height: playerHeight,
+                onActivated: () {
+                  if (!_videoEngaged && mounted) {
+                    setState(() => _videoEngaged = true);
+                    _triggerPlacementUpdateAfterState();
+                  }
+                },
+              );
 
               return Stack(
                 children: [
-                  if (backdropOpacity > 0.0)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !_isVideoFullscreen,
-                        child: Opacity(
-                          opacity: backdropOpacity.clamp(0.0, 1.0),
-                          child: const ColoredBox(color: AppColors.bgDark),
-                        ),
+                  if (showFloatingHeroToolbar &&
+                      geo.heroRect != null &&
+                      heroTopBarBottom > geo.heroRect!.top)
+                    Positioned(
+                      left: geo.heroRect!.left,
+                      top: math.max(0.0, geo.heroRect!.top),
+                      width: geo.heroRect!.width,
+                      height: math.max(
+                        0.0,
+                        heroTopBarBottom - math.max(0.0, geo.heroRect!.top),
                       ),
+                      child: ColoredBox(color: theme.scaffoldBackgroundColor),
                     ),
                   Positioned(
                     top: effectiveClipTop,
@@ -1608,76 +1608,195 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             width: paintRect.width,
                             height: paintRect.height,
                             child: ClipRRect(
-                              borderRadius: (!isCompactPip && paintRadius > 0)
+                              borderRadius: paintRadius > 0
                                   ? BorderRadius.circular(paintRadius)
                                   : BorderRadius.zero,
                               child: Offstage(
                                 offstage: !targetVisible,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onVerticalDragStart:
-                                      (!kIsWeb && isInlinePlacement)
-                                      ? (details) =>
-                                            _handleInlineVideoDragStart(
-                                              details,
-                                              targetPlacement,
-                                            )
-                                      : null,
-                                  onVerticalDragUpdate:
-                                      (!kIsWeb && isInlinePlacement)
-                                      ? _handleInlineVideoDragUpdate
-                                      : null,
-                                  onVerticalDragEnd:
-                                      (!kIsWeb && isInlinePlacement)
-                                      ? _handleInlineVideoDragEnd
-                                      : null,
-                                  onVerticalDragCancel:
-                                      (!kIsWeb && isInlinePlacement)
-                                      ? _handleInlineVideoDragCancel
-                                      : null,
-                                  child: StepVideoSync(
-                                    key: _sharedStepsVideoPlayerKey,
-                                    imageUrls: const [],
-                                    videoUrls: [sharedVideoUrl],
-                                    videoTimestamp: _activeStepVideoTimestamp,
-                                    videoEndTimestamp:
-                                        _activeStepVideoEndTimestamp,
-                                    fallbackVideoUrl: sharedVideoUrl,
-                                    fallbackSourceUrl: fallbackSourceUrl,
-                                    enforceClipEnd: false,
-                                    autoActivateEmbed: _autoActivateSharedVideo,
-                                    fullscreenMode: _isVideoFullscreen,
-                                    compactMode: isCompactPip,
-                                    fillFrame:
-                                        targetPlacement ==
-                                        _SharedVideoPlacement.hero,
-                                    height: paintRect.height,
-                                    onActivated: () {
-                                      if (!_videoEngaged && mounted) {
-                                        setState(() => _videoEngaged = true);
-                                        _triggerPlacementUpdateAfterState();
-                                      }
-                                    },
-                                    onFullscreenRequested: () =>
-                                        _setVideoFullscreen(true),
-                                    onExitFullscreen: () =>
-                                        _setVideoFullscreen(false),
-                                    onDismissCompact: () {
-                                      _sharedStepsVideoPlayerKey.currentState
-                                          ?.pauseVideo();
-                                      if (mounted) {
-                                        setState(() {
-                                          _pipDismissedWhileObstructed = true;
-                                          if (geo.slot == null &&
-                                              geo.heroRect == null) {
-                                            _videoEngaged = false;
-                                          }
-                                        });
-                                        _triggerPlacementUpdateAfterState();
-                                      }
-                                    },
-                                  ),
-                                ),
+                                child: isPip
+                                    ? DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: pipSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.xl,
+                                          ),
+                                          border: Border.all(
+                                            color: theme
+                                                .colorScheme
+                                                .outlineVariant
+                                                .withValues(alpha: 0.75),
+                                            width: 1,
+                                          ),
+                                          boxShadow: AppShadows.floatingNav,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onPanUpdate: (details) {
+                                                setState(() {
+                                                  final current =
+                                                      _pipCustomOffset ??
+                                                      paintRect.topLeft;
+                                                  _pipCustomOffset =
+                                                      current + details.delta;
+                                                });
+                                              },
+                                              child: Container(
+                                                height: _pipHeaderHeight,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: AppSpacing.xs,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: pipSurface,
+                                                  border: Border(
+                                                    bottom: BorderSide(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .outlineVariant
+                                                          .withValues(
+                                                            alpha: 0.45,
+                                                          ),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    const SizedBox(
+                                                      width: AppSpacing.xs,
+                                                    ),
+                                                    AppIcon(
+                                                      AppIcons.video,
+                                                      size: 14,
+                                                      color: theme
+                                                          .colorScheme
+                                                          .primary,
+                                                    ),
+                                                    Expanded(
+                                                      child: Center(
+                                                        child: Container(
+                                                          width: 28,
+                                                          height: 4,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                                color: theme
+                                                                    .colorScheme
+                                                                    .onSurfaceVariant
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          0.35,
+                                                                    ),
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                          AppRadius
+                                                                              .full,
+                                                                        ),
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    SleraIconButton.ghost(
+                                                      size: SleraIconButtonSize
+                                                          .small,
+                                                      appIcon: AppIconPair.svg(
+                                                        svgOutline:
+                                                            _isVideoPipExpanded
+                                                            ? SleraIcons
+                                                                  .arrow_down_right
+                                                            : SleraIcons
+                                                                  .arrow_up_left,
+                                                        svgFill:
+                                                            _isVideoPipExpanded
+                                                            ? SleraIcons
+                                                                  .arrow_down_rightFill
+                                                            : SleraIcons
+                                                                  .arrow_up_leftFill,
+                                                      ),
+                                                      iconColor: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                      tooltip:
+                                                          _isVideoPipExpanded
+                                                          ? t.pipCollapseTooltip
+                                                          : t.pipExpandTooltip,
+                                                      onPressed: () {
+                                                        setState(() {
+                                                          _isVideoPipExpanded =
+                                                              !_isVideoPipExpanded;
+                                                        });
+                                                      },
+                                                    ),
+                                                    SleraIconButton.ghost(
+                                                      size: SleraIconButtonSize
+                                                          .small,
+                                                      appIcon: AppIcons.close,
+                                                      iconColor: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                      tooltip:
+                                                          MaterialLocalizations.of(
+                                                        context,
+                                                      ).closeButtonTooltip,
+                                                      onPressed: () {
+                                                        _sharedStepsVideoPlayerKey
+                                                            .currentState
+                                                            ?.pauseVideo();
+                                                        if (mounted) {
+                                                          setState(() {
+                                                            _pipDismissedWhileObstructed =
+                                                                true;
+                                                            _isVideoPipExpanded =
+                                                                false;
+                                                            if (geo.heroRect ==
+                                                                null) {
+                                                              _videoEngaged =
+                                                                  false;
+                                                            }
+                                                          });
+                                                          _triggerPlacementUpdateAfterState();
+                                                        }
+                                                      },
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    const BorderRadius.vertical(
+                                                      bottom: Radius.circular(
+                                                        AppRadius.xl,
+                                                      ),
+                                                    ),
+                                                child: playerWidget,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : GestureDetector(
+                                        behavior: HitTestBehavior.translucent,
+                                        onVerticalDragStart:
+                                            (!kIsWeb && isHero)
+                                            ? _handleInlineVideoDragStart
+                                            : null,
+                                        onVerticalDragUpdate:
+                                            (!kIsWeb && isHero)
+                                            ? _handleInlineVideoDragUpdate
+                                            : null,
+                                        onVerticalDragEnd: (!kIsWeb && isHero)
+                                            ? _handleInlineVideoDragEnd
+                                            : null,
+                                        onVerticalDragCancel:
+                                            (!kIsWeb && isHero)
+                                            ? _handleInlineVideoDragCancel
+                                            : null,
+                                        child: playerWidget,
+                                      ),
                               ),
                             ),
                           ),
@@ -1694,7 +1813,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         child: SleraIconButton.tonal(
                           appIcon: AppIcons.back,
                           color: theme.scaffoldBackgroundColor.withValues(
-                            alpha: 0.75,
+                            alpha: 0.85,
                           ),
                           onPressed: () => context.pop(),
                         ),
@@ -1725,7 +1844,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     );
   }
 
-  Widget _buildCookTab({
+  Widget _buildIngredientsTab({
     required BuildContext context,
     required Recipe recipe,
     required Recipe displayRecipe,
@@ -1737,7 +1856,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required AppLocalizations t,
   }) {
     return SingleChildScrollView(
-      key: const PageStorageKey<String>('cookTab'),
+      key: const PageStorageKey<String>('ingredientsTab'),
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
@@ -1806,6 +1925,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               ],
             ),
           ),
+          _RecipeCostSummary(recipe: activeRecipe, scale: finalScale),
+          const SizedBox(height: AppSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1837,67 +1958,34 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               userHardware: personalization.appliances,
             ),
           ],
-          const SizedBox(height: AppSpacing.lg),
-          Text(t.steps, style: AppTypography.title3Emphasized),
-          const SizedBox(height: AppSpacing.sm),
-          Builder(
-            builder: (context) {
-              final sharedVideoUrl = _resolveSharedVideoUrl(displayRecipe);
-              final showSharedPlayer = _hasSharedStepVideoClips(
-                displayRecipe,
-                sharedVideoUrl,
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showSharedPlayer && sharedVideoUrl != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: SizedBox(
-                        key: _inlineVideoSlotKey,
-                        width: double.infinity,
-                        height: StepVideoSync.preferredInlineHeight(
-                          context,
-                          videoUrl: sharedVideoUrl,
-                          fallbackSourceUrl: displayRecipe.sourceUrl,
-                        ),
-                      ),
-                    ),
-                  ],
-                  for (
-                    var index = 0;
-                    index < displayRecipe.steps.length;
-                    index++
-                  )
-                    _StepItem(
-                      index: index,
-                      step: displayRecipe.steps[index],
-                      sharedVideoUrl: sharedVideoUrl,
-                      activeVideoTimestamp: _activeStepVideoTimestamp,
-                      onSelectSharedTimestamp: _jumpToStepTimestamp,
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _CookRatingsSection(recipeId: recipe.id),
+          const SizedBox(height: AppSpacing.md),
+          RecipeTrustLabels(recipe: recipe),
+          if (activeRecipe.nutrition != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            NutritionFactsCard(
+              nutrition: activeRecipe.nutrition!,
+              servings: (activeRecipe.servings * finalScale).round().clamp(
+                1,
+                99,
+              ),
+            ),
+          ],
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
     );
   }
 
-  Widget _buildCostTab({
+  Widget _buildStepsTab({
     required BuildContext context,
     required Recipe recipe,
-    required Recipe activeRecipe,
-    required double finalScale,
+    required Recipe displayRecipe,
     required ThemeData theme,
     required AppLocalizations t,
   }) {
+    final sharedVideoUrl = _resolveSharedVideoUrl(displayRecipe);
     return SingleChildScrollView(
-      key: const PageStorageKey<String>('costTab'),
+      key: const PageStorageKey<String>('stepsTab'),
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
@@ -1911,19 +1999,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _RecipeCostSummary(recipe: activeRecipe, scale: finalScale),
-          const SizedBox(height: AppSpacing.md),
-          RecipeTrustLabels(recipe: recipe),
-          if (activeRecipe.nutrition != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            NutritionFactsCard(
-              nutrition: activeRecipe.nutrition!,
-              servings: (activeRecipe.servings * finalScale).round().clamp(
-                1,
-                99,
-              ),
+          Text(t.steps, style: AppTypography.title3Emphasized),
+          const SizedBox(height: AppSpacing.sm),
+          for (var index = 0; index < displayRecipe.steps.length; index++)
+            _StepItem(
+              index: index,
+              step: displayRecipe.steps[index],
+              sharedVideoUrl: sharedVideoUrl,
+              activeVideoTimestamp: _activeStepVideoTimestamp,
+              onSelectSharedTimestamp: _jumpToStepTimestamp,
             ),
-          ],
+          const SizedBox(height: AppSpacing.lg),
+          _CookRatingsSection(recipeId: recipe.id),
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
@@ -2115,6 +2202,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required RecipeCostState costState,
     required double finalScale,
     required List<String> allImages,
+    required double twoPaneHeroHeight,
     required List<Recipe> variations,
     required List<VariationGoalSuggestion> variationSuggestions,
     required ThemeData theme,
@@ -2180,69 +2268,47 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                   final heroVideoUrl = _resolveSharedVideoUrl(
                                     displayRecipe,
                                   );
-                                  final rawSourceUrl =
-                                      displayRecipe.sourceUrl?.trim();
-                                  final isPortraitHero =
-                                      (heroVideoUrl != null &&
-                                          isPortraitYouTubeUrl(heroVideoUrl)) ||
-                                      (rawSourceUrl != null &&
-                                          isPortraitYouTubeUrl(rawSourceUrl));
                                   return SizedBox(
                                     key: _heroViewportKey,
-                                    height: isPortraitHero ? 360 : 280,
+                                    height: twoPaneHeroHeight,
                                     width: double.infinity,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.lg,
-                                        ),
-                                        child: RecipeImage(
-                                          url: allImages.first,
-                                          height: isPortraitHero ? 360 : 280,
-                                          fit: BoxFit.cover,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        ClipRRect(
                                           borderRadius: BorderRadius.circular(
                                             AppRadius.lg,
                                           ),
-                                          enableFullscreen: true,
-                                          galleryUrls: allImages,
-                                        ),
-                                      ),
-                                      if (heroVideoUrl != null)
-                                        Center(
-                                          child: SleraIconButton.filled(
-                                            size: SleraIconButtonSize.large,
-                                            appIcon: AppIcons.play,
-                                            selected: true,
-                                            color: AppColors.overlayMid,
-                                            iconColor: AppColors.textOnDark,
-                                            tooltip: t.chatVideo,
-                                            onPressed: _openHeroVideo,
+                                          child: RecipeImage(
+                                            url: allImages.first,
+                                            height: twoPaneHeroHeight,
+                                            fit: BoxFit.cover,
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.lg,
+                                            ),
+                                            enableFullscreen: true,
+                                            galleryUrls: allImages,
                                           ),
                                         ),
-                                      Positioned(
-                                        right: AppSpacing.base,
-                                        bottom: AppSpacing.base,
-                                        child: SleraIconButton.tonal(
-                                          size: SleraIconButtonSize.small,
-                                          icon: Icons.fullscreen_rounded,
-                                          color: AppColors.overlayMid,
-                                          iconColor: AppColors.textOnDark,
-                                          onPressed: () =>
-                                              ImageGalleryViewer.show(
-                                                context,
-                                                allImages,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
+                                        if (heroVideoUrl != null)
+                                          Center(
+                                            child: SleraIconButton.filled(
+                                              size: SleraIconButtonSize.large,
+                                              appIcon: AppIcons.play,
+                                              selected: true,
+                                              color: AppColors.overlayMid,
+                                              iconColor: AppColors.textOnDark,
+                                              tooltip: t.chatVideo,
+                                              onPressed: _openHeroVideo,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
                           if (matchedAllergens.isNotEmpty) ...[
                             _PersonalizationWarning(
                               iconPair: AppIcons.error,
@@ -2822,32 +2888,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             final sharedVideoUrl = _resolveSharedVideoUrl(
                               displayRecipe,
                             );
-                            final showSharedPlayer = _hasSharedStepVideoClips(
-                              displayRecipe,
-                              sharedVideoUrl,
-                            );
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (showSharedPlayer &&
-                                    sharedVideoUrl != null) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.md,
-                                    ),
-                                    child: SizedBox(
-                                      key: _inlineVideoSlotKey,
-                                      width: double.infinity,
-                                      height:
-                                          StepVideoSync.preferredInlineHeight(
-                                            context,
-                                            videoUrl: sharedVideoUrl,
-                                            fallbackSourceUrl:
-                                                displayRecipe.sourceUrl,
-                                          ),
-                                    ),
-                                  ),
-                                ],
                                 for (
                                   var index = 0;
                                   index < displayRecipe.steps.length;
@@ -3946,35 +3989,15 @@ class _StepItem extends StatelessWidget {
                           child: SizedBox(
                             width: 280,
                             height: 200,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                RecipeImage(
-                                  url: step.imageUrls[i],
-                                  width: 280,
-                                  height: 200,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.lg,
-                                  ),
-                                  enableFullscreen: true,
-                                  galleryUrls: step.imageUrls,
-                                ),
-                                Positioned(
-                                  top: AppSpacing.sm,
-                                  right: AppSpacing.sm,
-                                  child: SleraIconButton.tonal(
-                                    size: SleraIconButtonSize.small,
-                                    icon: Icons.fullscreen_rounded,
-                                    color: AppColors.overlayMid,
-                                    iconColor: AppColors.textOnDark,
-                                    onPressed: () => ImageGalleryViewer.show(
-                                      context,
-                                      step.imageUrls,
-                                      initialIndex: i,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: RecipeImage(
+                              url: step.imageUrls[i],
+                              width: 280,
+                              height: 200,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.lg,
+                              ),
+                              enableFullscreen: true,
+                              galleryUrls: step.imageUrls,
                             ),
                           ),
                         );

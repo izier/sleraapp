@@ -422,10 +422,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   value: 'mute',
                   child: Row(
                     children: [
-                      Icon(
-                        isMuted
-                            ? AppIcons.bell.outline
-                            : Icons.notifications_off_outlined,
+                      AppIcon(
+                        isMuted ? AppIcons.bell : AppIcons.bellSlash,
                         size: 18,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -445,10 +443,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   value: 'sharing',
                   child: Row(
                     children: [
-                      Icon(
+                      AppIcon(
                         currentRoom.isSharingRestricted
-                            ? AppIcons.share.fill
-                            : Icons.block_rounded,
+                            ? AppIcons.share
+                            : AppIcons.block,
+                        selected: currentRoom.isSharingRestricted,
                         size: 18,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -469,8 +468,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   value: 'clear',
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.cleaning_services_outlined,
+                      const AppIcon(
+                        AppIcons.undo,
                         size: 18,
                         color: AppColors.warning,
                       ),
@@ -489,8 +488,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     value: isBlockedByMe ? 'unblock' : 'block',
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.block_rounded,
+                        const AppIcon(
+                          AppIcons.block,
                           size: 18,
                           color: AppColors.error,
                         ),
@@ -602,22 +601,20 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       if (!isGroup) ...[
                         _buildQuickAction(
                           context,
-                          icon: AppIcons.phone.fill,
+                          icon: AppIcons.phone,
                           label: t.chatCall,
                           onTap: () => _startCall(isVideo: false),
                         ),
                         _buildQuickAction(
                           context,
-                          icon: AppIcons.videocam.fill,
+                          icon: AppIcons.videocam,
                           label: t.chatVideo,
                           onTap: () => _startCall(isVideo: true),
                         ),
                       ],
                       _buildQuickAction(
                         context,
-                        icon: isMuted
-                            ? Icons.notifications_off_rounded
-                            : AppIcons.bell.fill,
+                        icon: isMuted ? AppIcons.bellSlash : AppIcons.bell,
                         label: isMuted ? t.chatMuted : t.chatMute,
                         isActive: isMuted,
                         onTap: () => _showMuteDialog(context, currentRoom),
@@ -625,7 +622,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       if (!isGroup && widget.otherParticipantId != null)
                         _buildQuickAction(
                           context,
-                          icon: Icons.account_circle_rounded,
+                          icon: AppIcons.personCircle,
                           label: t.profile,
                           onTap: () {
                             context.push(
@@ -754,10 +751,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                 color: isDark
                                     ? AppColors.surfaceAltDark
                                     : AppColors.surfaceAlt,
-                                child: Icon(
+                                child: AppIcon(
                                   item.isVideo
-                                      ? Icons.movie_rounded
-                                      : AppIcons.gallery.outline,
+                                      ? AppIcons.video
+                                      : AppIcons.gallery,
+                                  selected: item.isVideo,
                                   color: isDark
                                       ? AppColors.textTertiaryDark
                                       : AppColors.textTertiary,
@@ -1047,30 +1045,30 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         const SizedBox(height: AppSpacing.xs),
                     itemBuilder: (context, idx) {
                       final m = miscMessages[idx];
-                      IconData icon = AppIcons.grid.fill;
+                      AppIconPair icon = AppIcons.grid;
                       String title = 'Interactive item';
                       String subtitle = '';
 
                       if (m.pollQuestion != null) {
-                        icon = AppIcons.chartBar.fill;
+                        icon = AppIcons.chartBar;
                         title = m.pollQuestion!;
                         subtitle = '${m.pollOptions.length} options';
                       } else if (m.shoppingListItems.isNotEmpty ||
                           m.shoppingListTitle != null) {
-                        icon = AppIcons.shopping.fill;
+                        icon = AppIcons.shopping;
                         title = m.shoppingListTitle ?? 'Shopping List';
                         subtitle = '${m.shoppingListItems.length} items';
                       } else if (m.checklistItems.isNotEmpty ||
                           m.checklistTitle != null) {
-                        icon = AppIcons.checkSquare.fill;
+                        icon = AppIcons.checkSquare;
                         title = m.checklistTitle ?? 'Checklist';
                         subtitle = '${m.checklistItems.length} tasks';
                       } else if (m.pantryItemName != null) {
-                        icon = AppIcons.pantry.fill;
+                        icon = AppIcons.pantry;
                         title = m.pantryItemName!;
                         subtitle = 'Pantry item';
                       } else if (m.cookingSessionId != null) {
-                        icon = AppIcons.cook.fill;
+                        icon = AppIcons.cook;
                         title = m.cookingRecipeTitle ?? 'Cooking Session';
                         subtitle = 'Live session';
                       }
@@ -1085,8 +1083,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             color: isDark
                                 ? AppColors.surfaceAltDark
                                 : AppColors.surfaceAlt,
-                            child: Icon(
+                            child: AppIcon(
                               icon,
+                              selected: true,
                               color: AppColors.primary,
                               size: 20,
                             ),
@@ -1139,7 +1138,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   Widget _buildQuickAction(
     BuildContext context, {
-    required IconData icon,
+    required AppIconPair icon,
     required String label,
     bool isActive = false,
     required VoidCallback onTap,
@@ -1159,8 +1158,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   : theme.colorScheme.surfaceContainerHighest,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: AppIcon(
               icon,
+              selected: true,
               color: isActive
                   ? AppColors.textOnPrimary
                   : theme.colorScheme.onSurfaceVariant,

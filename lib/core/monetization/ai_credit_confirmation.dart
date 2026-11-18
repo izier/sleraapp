@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -75,7 +74,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _IconBubble(icon: CupertinoIcons.sparkles),
+                    const _IconBubble(icon: AppIcons.aiSparkles),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
@@ -105,16 +104,16 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
                   runSpacing: AppSpacing.sm,
                   children: [
                     _CreditPill(
-                      icon: CupertinoIcons.creditcard,
+                      icon: AppIcons.creditCard,
                       label: t.aiCreditConfirmCostLabel(cost),
                       emphasized: true,
                     ),
                     _CreditPill(
-                      icon: CupertinoIcons.tray_full,
+                      icon: AppIcons.trayInbox,
                       label: t.aiCreditConfirmCacheNote,
                     ),
                     _CreditPill(
-                      icon: CupertinoIcons.arrow_counterclockwise,
+                      icon: AppIcons.undo,
                       label: t.aiCreditConfirmRefundNote,
                     ),
                   ],
@@ -185,7 +184,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
 class _IconBubble extends StatelessWidget {
   const _IconBubble({required this.icon});
 
-  final IconData icon;
+  final AppIconPair icon;
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +197,11 @@ class _IconBubble extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Icon(icon, color: theme.colorScheme.onPrimaryContainer),
+        child: AppIcon(
+          icon,
+          selected: true,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
       ),
     );
   }
@@ -211,7 +214,7 @@ class _CreditPill extends StatelessWidget {
     this.emphasized = false,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String label;
   final bool emphasized;
 
@@ -237,7 +240,7 @@ class _CreditPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: foreground),
+            AppIcon(icon, size: 14, color: foreground),
             const SizedBox(width: AppSpacing.xs),
             Flexible(
               child: Text(

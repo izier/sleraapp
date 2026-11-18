@@ -13271,6 +13271,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in free to save recipes, scan receipts, or use AI credits.'**
   String get guestActionRequiresSignIn;
+
+  /// No description provided for @recipeTabIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredients'**
+  String get recipeTabIngredients;
+
+  /// No description provided for @recipeTabSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get recipeTabSteps;
+
+  /// No description provided for @videoPlayTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get videoPlayTooltip;
+
+  /// No description provided for @videoPauseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get videoPauseTooltip;
+
+  /// No description provided for @videoReplayTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get videoReplayTooltip;
+
+  /// No description provided for @videoLoopOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: On'**
+  String get videoLoopOnTooltip;
+
+  /// No description provided for @videoLoopOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: Off'**
+  String get videoLoopOffTooltip;
+
+  /// No description provided for @videoMuteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get videoMuteTooltip;
+
+  /// No description provided for @videoUnmuteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get videoUnmuteTooltip;
+
+  /// No description provided for @videoSeekBackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind 5 seconds'**
+  String get videoSeekBackTooltip;
+
+  /// No description provided for @videoSeekForwardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward 5 seconds'**
+  String get videoSeekForwardTooltip;
+
+  /// No description provided for @pipExpandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enlarge video'**
+  String get pipExpandTooltip;
+
+  /// No description provided for @pipCollapseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Shrink video'**
+  String get pipCollapseTooltip;
+
+  /// No description provided for @cookingVideoExpandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger video'**
+  String get cookingVideoExpandTooltip;
+
+  /// No description provided for @cookingVideoCollapseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact video'**
+  String get cookingVideoCollapseTooltip;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -174,7 +174,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           AppTextField(
             controller: _searchController,
             hintText: t.searchFriendsToAdd,
-            prefixIcon: AppIcons.search.outline,
+            prefixAppIcon: AppIcons.search,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
 

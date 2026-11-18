@@ -19,6 +19,7 @@ import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/ai/web_recipe_extractor.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -442,7 +443,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
 
       if (_isVideoOnlyRecipeSource(sourceUrl)) {
-        // 1. Try client-side metadata, transcript, or native YouTube video inspection first.
+        // 1. Try client-side metadata, transcript, direct video stream, or native YouTube video inspection first.
         final extraction = await ref
             .read(webRecipeExtractorProvider)
             .extract(sourceUrl);
@@ -450,7 +451,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         final canTryClientVideoParse =
             (extraction != null &&
                 (extraction.hasRecipeEvidence ||
-                    extraction.videoPlatform == 'youtube')) ||
+                    extraction.videoPlatform == 'youtube' ||
+                    (extraction.videoUrl != null &&
+                        extraction.videoUrl!.trim().isNotEmpty) ||
+                    (extraction.pageText != null &&
+                        extraction.pageText!.trim().length >= 24))) ||
             (sharedText != null && sharedText.isNotEmpty);
 
         if (canTryClientVideoParse) {
@@ -489,6 +494,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               clientResult,
               input: trimmed,
               detectedSourceUrl: sourceUrl,
+              fallbackVideoUrl: extraction?.videoUrl,
               fallbackLanguage: locale ?? 'en',
             );
 
@@ -552,16 +558,25 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           }
         }
 
-        // 2. Fall back to Cloud Function pipeline (handles YouTube, Shorts, TikTok, Instagram, Facebook, X, Reddit).
+        // 2. Fall back to Cloud Function pipeline (handles YouTube, Shorts, TikTok, Instagram, Facebook, X, Reddit, etc.).
         await service.updateJobStatus(
           userId,
           jobId,
           RecipeImportStatus.processing,
         );
-        var result = await service.scrapeVideoMetadata(
-          sourceUrl,
-          sharedText: sharedText,
-        );
+        Map<String, dynamic> result;
+        try {
+          result = await service.scrapeVideoMetadata(
+            sourceUrl,
+            sharedText: sharedText,
+          );
+        } catch (e, st) {
+          Logger.warn('PARSER: Video backend scraper fallback error: $e\n$st');
+          result = {
+            'needsMoreContent': true,
+            'reason': _localizationsFor(locale).errorLinkUnavailable,
+          };
+        }
 
         if (result['needsMoreContent'] == true &&
             result['rawEvidence'] is String &&
@@ -570,6 +585,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           try {
             final parser = ref.read(aiServiceProvider);
             result = await parser.process(rawEvidence, locale: locale);
+          } catch (_) {}
+        }
+
+        if (result['needsMoreContent'] == true) {
+          try {
+            final parser = ref.read(aiServiceProvider);
+            final groundingResult = await parser.process(
+              sourceUrl,
+              locale: locale,
+            );
+            if (groundingResult['needsMoreContent'] != true) {
+              result = groundingResult;
+            }
           } catch (_) {}
         }
 
@@ -591,6 +619,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           result,
           input: trimmed,
           detectedSourceUrl: sourceUrl,
+          fallbackVideoUrl: extraction?.videoUrl,
           fallbackLanguage: locale ?? 'en',
         );
 
@@ -851,6 +880,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         result,
         input: trimmed,
         detectedSourceUrl: sourceUrl,
+        fallbackVideoUrl: extraction?.videoUrl,
         fallbackLanguage: locale ?? 'en',
       );
 
@@ -1091,6 +1121,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     Map<String, dynamic> result, {
     required String input,
     required String? detectedSourceUrl,
+    String? fallbackVideoUrl,
     required String fallbackLanguage,
   }) {
     final ingredients = <Ingredient>[];
@@ -1181,13 +1212,18 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               (stepData['videoUrls'] as List)
                   .map((e) => e.toString().trim())
                   .where(
-                    (e) => e.isNotEmpty && e.length < 1500 && _isHttpUrl(e),
+                    (e) =>
+                        e.isNotEmpty &&
+                        e.length < 1500 &&
+                        isPlayableRecipeVideoUrl(e),
                   )
                   .take(12),
             );
           } else if (stepData['videoUrl'] != null) {
             final u = stepData['videoUrl'].toString().trim();
-            if (u.isNotEmpty && u.length < 1500 && _isHttpUrl(u)) {
+            if (u.isNotEmpty &&
+                u.length < 1500 &&
+                isPlayableRecipeVideoUrl(u)) {
               stepVideos.add(u);
             }
           }
@@ -1288,9 +1324,15 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final fallbackYouTubeVideoUrl = sourceUrl != null
         ? _normalizedYouTubeWatchUrl(sourceUrl)
         : null;
-    final effectiveVideoUrl = videoUrlRaw.isNotEmpty
-        ? videoUrlRaw
-        : (fallbackYouTubeVideoUrl ?? '');
+    final playableRaw = isPlayableRecipeVideoUrl(videoUrlRaw)
+        ? (_normalizedYouTubeWatchUrl(videoUrlRaw) ?? videoUrlRaw)
+        : null;
+    final playableFallback = isPlayableRecipeVideoUrl(fallbackVideoUrl)
+        ? (_normalizedYouTubeWatchUrl(fallbackVideoUrl!) ??
+              fallbackVideoUrl.trim())
+        : null;
+    final effectiveVideoUrl =
+        playableRaw ?? playableFallback ?? (fallbackYouTubeVideoUrl ?? '');
     final thumbnailUrlRaw = result['thumbnailUrl']?.toString().trim() ?? '';
 
     final rawSourceAuthor = _cleanNullableText(result['sourceAuthor']);
@@ -1584,17 +1626,60 @@ List<Step> normalizeParsedStepClips(List<Step> steps) {
 }
 
 bool _isVideoOnlyRecipeSource(String sourceUrl) {
-  final host =
-      Uri.tryParse(sourceUrl)?.host.toLowerCase() ?? sourceUrl.toLowerCase();
-  return host.contains('youtube.com') ||
-      host.contains('youtu.be') ||
-      host.contains('tiktok.com') ||
-      host.contains('instagram.com') ||
-      host.contains('facebook.com') ||
-      host.contains('fb.watch') ||
-      host == 'x.com' ||
-      host.endsWith('.x.com') ||
-      host.contains('twitter.com');
+  return WebRecipeExtractor.isVideoPlatformUrl(sourceUrl);
+}
+
+/// Returns true only when [url] is a playable media source: either a YouTube
+/// URL (handled by [StepYouTubeEmbed]) or a direct video stream URL (handled by
+/// [VideoPlayerController]), rejecting HTML social post permalinks.
+bool isPlayableRecipeVideoUrl(String? url) {
+  if (url == null) return false;
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return false;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+    return false;
+  }
+
+  if (_normalizedYouTubeWatchUrl(trimmed) != null) {
+    return true;
+  }
+
+  final lowerUrl = trimmed.toLowerCase();
+  final lowerPath = uri.path.toLowerCase();
+  final lowerHost = uri.host.toLowerCase();
+
+  if (lowerPath.endsWith('.mp4') ||
+      lowerPath.endsWith('.m3u8') ||
+      lowerPath.endsWith('.webm') ||
+      lowerPath.endsWith('.mov') ||
+      lowerPath.endsWith('.m4v') ||
+      lowerPath.endsWith('.mpd')) {
+    return true;
+  }
+
+  if (lowerHost.contains('video.twimg.com') ||
+      lowerHost.contains('googlevideo.com') ||
+      lowerHost.contains('tiktokcdn') ||
+      lowerHost.contains('tikwm.com') ||
+      lowerHost.contains('cdninstagram.com') ||
+      lowerHost.contains('fbcdn.net') ||
+      lowerHost.contains('xhscdn.com') ||
+      lowerUrl.contains('pinimg.com/videos/') ||
+      (lowerHost.contains('v.redd.it') &&
+          (lowerPath.contains('dash_') ||
+              lowerPath.contains('cmaf_') ||
+              lowerPath.contains('hls')))) {
+    return true;
+  }
+
+  if (uri.queryParameters.values.any(
+    (v) => v.toLowerCase().contains('video/mp4'),
+  )) {
+    return true;
+  }
+
+  return false;
 }
 
 String _getAiCreditDeniedMessage(String? locale, AiCreditDenialReason? reason) {

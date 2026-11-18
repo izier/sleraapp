@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 
 /// Identifier for scoped search history and suggestions across the app.
 enum SearchScope {
@@ -41,7 +41,7 @@ class SearchSuggestion {
   final String? category;
 
   /// Optional custom leading icon.
-  final IconData? icon;
+  final AppIconPair? icon;
 
   @override
   bool operator ==(Object other) =>

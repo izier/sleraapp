@@ -214,8 +214,9 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Icons.notifications_off_rounded,
+                child: AppIcon(
+                  AppIcons.bellSlash,
+                  selected: true,
                   color: theme.colorScheme.primary,
                   size: AppIconSize.nav,
                 ),
@@ -256,8 +257,8 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   currentStep.duration == null
-                      ? Icon(
-                          Icons.all_inclusive_rounded,
+                      ? AppIcon(
+                          AppIcons.infinite,
                           color: theme.colorScheme.primary,
                           size: AppIconSize.control,
                         )

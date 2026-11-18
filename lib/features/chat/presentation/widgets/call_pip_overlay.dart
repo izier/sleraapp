@@ -276,7 +276,8 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
                     // Decline
                     SleraIconButton.filled(
                       size: SleraIconButtonSize.small,
-                      icon: Icons.call_end_rounded,
+                      appIcon: AppIcons.callEnd,
+                      selected: true,
                       color: AppColors.error,
                       iconColor: AppColors.textOnDark,
                       onPressed: () => notifier.declineCall(),
@@ -328,7 +329,8 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
                     // End Call Button
                     SleraIconButton.filled(
                       size: SleraIconButtonSize.small,
-                      icon: Icons.call_end_rounded,
+                      appIcon: AppIcons.callEnd,
+                      selected: true,
                       color: AppColors.error,
                       iconColor: AppColors.textOnDark,
                       onPressed: () => notifier.endCall(),

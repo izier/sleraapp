@@ -313,71 +313,102 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (item.iconPair != null) ...[
-              AppIcon(
-                item.iconPair!,
-                size: AppIconSize.inline,
-                color: effectiveColor,
-              ),
-            ] else if (item.svgAsset != null) ...[
-              AppIcon.svg(
-                item.svgAsset!,
-                size: AppIconSize.inline,
-                color: effectiveColor,
-              ),
-            ] else if (item.icon != null) ...[
-              Icon(item.icon, size: AppIconSize.inline, color: effectiveColor),
-            ],
             if (!canCollapse) ...[
-              if (item.icon != null ||
-                  item.svgAsset != null ||
-                  item.iconPair != null)
-                const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: effectiveStyle,
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (item.iconPair != null) ...[
+                        AppIcon(
+                          item.iconPair!,
+                          size: AppIconSize.inline,
+                          color: effectiveColor,
+                        ),
+                      ] else if (item.svgAsset != null) ...[
+                        AppIcon.svg(
+                          item.svgAsset!,
+                          size: AppIconSize.inline,
+                          color: effectiveColor,
+                        ),
+                      ] else if (item.icon != null) ...[
+                        Icon(
+                          item.icon,
+                          size: AppIconSize.inline,
+                          color: effectiveColor,
+                        ),
+                      ],
+                      if (item.icon != null ||
+                          item.svgAsset != null ||
+                          item.iconPair != null)
+                        const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: effectiveStyle,
+                      ),
+                      if (item.badge != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        _buildBadge(item.badge!, curvedT, ext),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              if (item.badge != null) ...[
-                const SizedBox(width: AppSpacing.xs),
-                _buildBadge(item.badge!, curvedT, ext),
+            ] else ...[
+              if (item.iconPair != null) ...[
+                AppIcon(
+                  item.iconPair!,
+                  size: AppIconSize.inline,
+                  color: effectiveColor,
+                ),
+              ] else if (item.svgAsset != null) ...[
+                AppIcon.svg(
+                  item.svgAsset!,
+                  size: AppIconSize.inline,
+                  color: effectiveColor,
+                ),
+              ] else if (item.icon != null) ...[
+                Icon(item.icon, size: AppIconSize.inline, color: effectiveColor),
               ],
-            ] else if (animT > 0.01) ...[
-              Flexible(
-                child: Opacity(
-                  opacity: animT.clamp(0.0, 1.0),
-                  child: ClipRect(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: animT.clamp(0.0, 1.0),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (item.icon != null ||
-                              item.svgAsset != null ||
-                              item.iconPair != null)
-                            const SizedBox(width: AppSpacing.xs),
-                          Flexible(
-                            child: Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: effectiveStyle,
+              if (animT > 0.01) ...[
+                Flexible(
+                  child: Opacity(
+                    opacity: animT.clamp(0.0, 1.0),
+                    child: ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: animT.clamp(0.0, 1.0),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (item.icon != null ||
+                                item.svgAsset != null ||
+                                item.iconPair != null)
+                              const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: effectiveStyle,
+                              ),
                             ),
-                          ),
-                          if (item.badge != null) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            _buildBadge(item.badge!, curvedT, ext),
+                            if (item.badge != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              _buildBadge(item.badge!, curvedT, ext),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ],
         ),

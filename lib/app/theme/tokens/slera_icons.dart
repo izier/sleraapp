@@ -1331,4 +1331,39 @@ abstract final class SleraIcons {
   /// [Social] Repost / Retweet / Share to profile feed
   static const String repost = '$basePath/outline/arrow_2_squarepath.svg';
   static const String repostFill = '$basePath/fill/arrow_2_squarepath_fill.svg';
+
+  /// [Search & Tags] Hashtag / number symbol
+  static const String number = '$basePath/outline/number.svg';
+  static const String numberFill = '$basePath/fill/number_fill.svg';
+
+  /// [Kitchen & Storage] Freezer / snow crystal
+  static const String snow = '$basePath/outline/snow.svg';
+  static const String snowFill = '$basePath/fill/snow_fill.svg';
+
+  /// [System & Feedback] Flash bolt
+  static const String bolt = '$basePath/outline/bolt.svg';
+  static const String boltFill = '$basePath/fill/bolt_fill.svg';
+
+  /// [System & Feedback] Flash bolt disabled
+  static const String bolt_slash = '$basePath/outline/bolt_slash.svg';
+  static const String bolt_slashFill = '$basePath/fill/bolt_slash_fill.svg';
+
+  /// [Household Chat] Hang up / decline call
+  static const String phone_down = '$basePath/outline/phone_down.svg';
+  static const String phone_downFill = '$basePath/fill/phone_down_fill.svg';
+
+  /// [Media Studio] Text format / typography tool
+  static const String textformat = '$basePath/outline/textformat.svg';
+  static const String textformatFill = '$basePath/fill/textformat_fill.svg';
+
+  /// Resolves an outline or fill SVG path based on [selected] state.
+  static String resolve(String svgPath, {bool selected = false}) {
+    if (!selected) return svgPath;
+    if (svgPath.contains('/outline/') && svgPath.endsWith('.svg')) {
+      return svgPath
+          .replaceFirst('/outline/', '/fill/')
+          .replaceFirst(RegExp(r'\.svg$'), '_fill.svg');
+    }
+    return svgPath;
+  }
 }

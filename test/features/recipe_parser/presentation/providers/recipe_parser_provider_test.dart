@@ -501,6 +501,82 @@ void main() {
       expect(importService.lastStatus, RecipeImportStatus.error);
     });
   });
+
+  group('isVideoRecipeSourceUrl and isPlayableRecipeVideoUrl', () {
+    test('recognizes social and video hosts including Reddit, Pinterest, Vimeo, and shortlinks', () {
+      expect(
+        isVideoRecipeSourceUrl('https://www.instagram.com/reel/C12345/'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://vt.tiktok.com/ZS12345/'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://www.facebook.com/share/r/12345/'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://x.com/chef/status/12345'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://www.reddit.com/r/GifRecipes/comments/abc/dish/'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://redd.it/abc123'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://pin.it/xyz123'),
+        isTrue,
+      );
+      expect(
+        isVideoRecipeSourceUrl('https://cookpad.com/id/resep/12345'),
+        isFalse,
+      );
+    });
+
+    test('isPlayableRecipeVideoUrl accepts YouTube and direct media streams while rejecting HTML social permalinks', () {
+      expect(
+        isPlayableRecipeVideoUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://video.twimg.com/ext_tw_video/123/pu/vid/720x1280/clip.mp4'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://v.redd.it/abc123/DASH_720.mp4?source=fallback'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.tikwm.com/video/media/play/12345.mp4'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.instagram.com/reel/C12345/'),
+        isFalse,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.tiktok.com/@chef/video/12345'),
+        isFalse,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://x.com/chef/status/12345'),
+        isFalse,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.facebook.com/reel/12345/'),
+        isFalse,
+      );
+    });
+  });
 }
 
 RecipeModel _recipeModel({

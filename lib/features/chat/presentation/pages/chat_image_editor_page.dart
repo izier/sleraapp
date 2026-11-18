@@ -525,7 +525,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                   ),
                   SleraIconButton.ghost(
                     size: SleraIconButtonSize.small,
-                    icon: Icons.redo_rounded,
+                    appIcon: AppIcons.redo,
                     iconColor: AppColors.textOnDark,
                     tooltip: t.redo,
                     onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
@@ -698,25 +698,25 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _ToolButton(
-                    icon: Icons.crop_rounded,
+                    icon: AppIcons.crop,
                     label: t.crop,
                     isActive: _activeTool == EditorTool.crop,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.crop ? EditorTool.none : EditorTool.crop),
                   ),
                   _ToolButton(
-                    icon: Icons.rotate_right_rounded,
+                    icon: AppIcons.rotateRight,
                     label: t.rotate,
                     isActive: _activeTool == EditorTool.rotate,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.rotate ? EditorTool.none : EditorTool.rotate),
                   ),
                   _ToolButton(
-                    icon: Icons.edit_rounded,
+                    icon: AppIcons.edit,
                     label: t.draw,
                     isActive: _activeTool == EditorTool.draw,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.draw ? EditorTool.none : EditorTool.draw),
                   ),
                   _ToolButton(
-                    icon: Icons.text_fields_rounded,
+                    icon: AppIcons.textbox,
                     label: t.addText,
                     isActive: _activeTool == EditorTool.text,
                     onTap: () {
@@ -725,7 +725,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     },
                   ),
                   _ToolButton(
-                    icon: Icons.tune_rounded,
+                    icon: AppIcons.filter,
                     label: t.adjustments,
                     isActive: _activeTool == EditorTool.adjust,
                     onTap: () => setState(() => _activeTool = _activeTool == EditorTool.adjust ? EditorTool.none : EditorTool.adjust),
@@ -858,25 +858,25 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 SleraIconButton.ghost(
-                  icon: Icons.rotate_left_rounded,
+                  appIcon: AppIcons.rotateLeft,
                   iconColor: AppColors.textOnDark,
                   tooltip: '90° Left',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns - 1) % 4),
                 ),
                 SleraIconButton.ghost(
-                  icon: Icons.rotate_right_rounded,
+                  appIcon: AppIcons.rotateRight,
                   iconColor: AppColors.textOnDark,
                   tooltip: '90° Right',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4),
                 ),
                 SleraIconButton.ghost(
-                  icon: Icons.flip_rounded,
+                  appIcon: AppIcons.flipHorizontal,
                   iconColor: AppColors.textOnDark,
                   tooltip: t.flipHorizontal,
                   onPressed: () => setState(() => _flipHorizontal = !_flipHorizontal),
                 ),
                 SleraIconButton.ghost(
-                  icon: Icons.swap_vert_rounded,
+                  appIcon: AppIcons.flipVertical,
                   iconColor: AppColors.textOnDark,
                   tooltip: t.flipVertical,
                   onPressed: () => setState(() => _flipVertical = !_flipVertical),
@@ -956,7 +956,12 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                const Icon(Icons.circle, size: 10, color: AppColors.textSecondaryDark),
+                const AppIcon(
+                  AppIcons.circle,
+                  selected: true,
+                  size: 10,
+                  color: AppColors.textSecondaryDark,
+                ),
                 Expanded(
                   child: Slider(
                     value: _strokeWidth,
@@ -966,7 +971,12 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     onChanged: (v) => setState(() => _strokeWidth = v),
                   ),
                 ),
-                const Icon(Icons.circle, size: 18, color: AppColors.textSecondaryDark),
+                const AppIcon(
+                  AppIcons.circle,
+                  selected: true,
+                  size: 18,
+                  color: AppColors.textSecondaryDark,
+                ),
               ],
             ),
           ],
@@ -1002,7 +1012,7 @@ class _ToolButton extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconPair icon;
   final String label;
   final bool isActive;
   final VoidCallback onTap;
@@ -1014,8 +1024,9 @@ class _ToolButton extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          AppIcon(
             icon,
+            selected: isActive,
             color: isActive ? AppColors.primary : AppColors.textSecondaryDark,
             size: 22,
           ),

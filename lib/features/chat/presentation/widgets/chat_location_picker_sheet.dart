@@ -566,9 +566,10 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                   borderRadius: BorderRadius.circular(AppRadius.xxl),
                                   elevation: 3,
                                   child: SleraIconButton.ghost(
-                                    icon: _isLocatingGps
-                                        ? Icons.gps_fixed_rounded
-                                        : AppIcons.location.fill,
+                                    appIcon: _isLocatingGps
+                                        ? AppIcons.viewfinder
+                                        : AppIcons.location,
+                                    selected: true,
                                     iconColor: AppColors.primary,
                                     tooltip: t.chatCurrentLocation,
                                     onPressed: _isLocatingGps

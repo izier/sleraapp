@@ -44,6 +44,7 @@ class _WebRecipeImageState extends State<WebRecipeImage> {
         ..src = widget.url
         ..loading = 'lazy'
         ..decoding = 'async'
+        ..style.pointerEvents = 'none'
         ..style.width = '100%'
         ..style.height = '100%'
         ..style.objectFit = widget.fit == BoxFit.cover ? 'cover' : 'contain';
@@ -53,10 +54,12 @@ class _WebRecipeImageState extends State<WebRecipeImage> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: HtmlElementView(viewType: _viewId),
+    return IgnorePointer(
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: HtmlElementView(viewType: _viewId),
+      ),
     );
   }
 }

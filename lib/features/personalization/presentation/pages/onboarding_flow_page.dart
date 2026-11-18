@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/language_utils.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -430,16 +431,16 @@ class _RegionStep extends StatefulWidget {
   final ValueChanged<String>? onAddressChanged;
 
   static const _regions = [
-    ('Indonesia', '🇮🇩'),
-    ('USA', '🇺🇸'),
-    ('UK', '🇬🇧'),
-    ('Europe', '🇪🇺'),
-    ('Australia', '🇦🇺'),
-    ('Japan', '🇯🇵'),
-    ('Korea', '🇰🇷'),
-    ('Mexico', '🇲🇽'),
-    ('India', '🇮🇳'),
-    ('Other', '🌎'),
+    'Indonesia',
+    'USA',
+    'UK',
+    'Europe',
+    'Australia',
+    'Japan',
+    'Korea',
+    'Mexico',
+    'India',
+    'Other',
   ];
 
   static const _indonesiaCities = [
@@ -529,10 +530,11 @@ class _RegionStepState extends State<_RegionStep> {
         children: [
           ..._RegionStep._regions.map((r) {
             return PersonalizationOptionTile(
-              label: _regionLabel(t, r.$1),
-              emoji: r.$2,
-              isSelected: widget.region == r.$1,
-              onTap: () => widget.onRegionChanged(r.$1),
+              label: _regionLabel(t, r),
+              flagCode: flagForRegion(r),
+              svgAsset: SleraIcons.region_other,
+              isSelected: widget.region == r,
+              onTap: () => widget.onRegionChanged(r),
               type: SelectionType.radio,
             );
           }),
@@ -850,6 +852,13 @@ class _HouseholdStep extends StatelessWidget {
   final int size;
   final ValueChanged<int> onSizeChanged;
 
+  String _householdSvg(int count) {
+    if (count <= 1) return SleraIcons.household_single;
+    if (count == 2) return SleraIcons.household_couple;
+    if (count <= 4) return SleraIcons.household_family;
+    return SleraIcons.household_large;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -866,12 +875,24 @@ class _HouseholdStep extends StatelessWidget {
               color: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Text(
-              '$size',
-              style: AppTypography.largeTitleEmphasized.copyWith(
-                fontSize: 64,
-                color: theme.colorScheme.primary,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon.svg(
+                  _householdSvg(size),
+                  selected: true,
+                  size: AppIconSize.feature,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '$size',
+                  style: AppTypography.largeTitleEmphasized.copyWith(
+                    fontSize: 64,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -948,6 +969,7 @@ class _HardwareStep extends StatelessWidget {
           ...selected.where((s) => !_options.contains(s)).map((s) {
             return PersonalizationOptionTile(
               label: s,
+              svgAsset: _hardwareSvg(s),
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(selected)..remove(s);
@@ -1064,6 +1086,7 @@ class _DietaryStep extends StatelessWidget {
           ...selected.where((s) => !_options.contains(s)).map((s) {
             return PersonalizationOptionTile(
               label: s,
+              svgAsset: _dietarySvg(s),
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(selected)..remove(s);
@@ -1133,6 +1156,7 @@ class _FoodProhibitionsStep extends StatelessWidget {
           ...prohibitions.where((p) => !_options.contains(p)).map((p) {
             return PersonalizationOptionTile(
               label: p,
+              svgAsset: _prohibitionSvg(p),
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(prohibitions)..remove(p);
@@ -1200,6 +1224,7 @@ class _AllergiesStep extends StatelessWidget {
           ...allergies.where((a) => !_options.contains(a)).map((a) {
             return PersonalizationOptionTile(
               label: a,
+              svgAsset: _allergySvg(a),
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(allergies)..remove(a);
@@ -1261,6 +1286,7 @@ class _CuisineStep extends StatelessWidget {
             final isSelected = cuisines.contains(c);
             return PersonalizationOptionTile(
               label: _cuisineLabel(t, c),
+              flagCode: flagForCuisine(c),
               svgAsset: _cuisineSvg(c),
               isSelected: isSelected,
               onTap: () {
@@ -1273,6 +1299,8 @@ class _CuisineStep extends StatelessWidget {
           ...cuisines.where((c) => !_options.contains(c)).map((c) {
             return PersonalizationOptionTile(
               label: c,
+              flagCode: flagForCuisine(c),
+              svgAsset: _cuisineSvg(c),
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(cuisines)..remove(c);
