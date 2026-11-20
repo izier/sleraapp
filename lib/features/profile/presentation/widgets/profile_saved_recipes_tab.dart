@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -48,6 +50,12 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final showBites = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    );
+    final activeSubTab = (!showBites && _selectedSubTab == 1)
+        ? 0
+        : _selectedSubTab;
 
     return Column(
       children: [
@@ -74,7 +82,7 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
           child: Column(
             children: [
               SleraTabBar<int>(
-                selectedValue: _selectedSubTab,
+                selectedValue: activeSubTab,
                 onChanged: (val) {
                   setState(() {
                     _selectedSubTab = val;
@@ -88,11 +96,12 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
-                  SleraTabItem(
-                    value: 1,
-                    label: t.bites,
-                    iconPair: AppIcons.video,
-                  ),
+                  if (showBites)
+                    SleraTabItem(
+                      value: 1,
+                      label: t.bites,
+                      iconPair: AppIcons.video,
+                    ),
                   SleraTabItem(
                     value: 2,
                     label: t.collections,
@@ -105,9 +114,9 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
               const SizedBox(height: AppSpacing.sm),
               AppSearchBar(
                 controller: _searchController,
-                hintText: _selectedSubTab == 0
+                hintText: activeSubTab == 0
                     ? t.searchForRecipe
-                    : (_selectedSubTab == 1
+                    : (activeSubTab == 1
                           ? t.searchSavedBites
                           : t.searchCollections),
                 onChanged: (v) => setState(() => _query = v),
@@ -119,7 +128,7 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
         // Sub-tab view body
         Expanded(
           child: IndexedStack(
-            index: _selectedSubTab,
+            index: activeSubTab,
             children: [
               _SavedRecipesList(query: _query),
               _SavedBitesList(query: _query),

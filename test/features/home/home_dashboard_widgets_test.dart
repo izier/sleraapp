@@ -6,7 +6,9 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/home/presentation/widgets/home_dashboard_widgets.dart';
 import 'package:slera/features/pantry/presentation/providers/pantry_providers.dart';
 import 'package:slera/features/shopping/presentation/providers/shopping_list_provider.dart';
@@ -61,6 +63,9 @@ void main() {
       ProviderScope(
         overrides: [
           videoPostsProvider.overrideWith((ref) => Stream.value([mockPost])),
+          isFeatureGloballyEnabledProvider(
+            AppFeature.bitesVideoFeed,
+          ).overrideWithValue(true),
         ],
         child: const MaterialApp(
           localizationsDelegates: [
@@ -81,6 +86,37 @@ void main() {
     expect(find.text('Slera Bites'), findsOneWidget);
     expect(find.text('See More'), findsOneWidget);
     expect(find.text('@Chef Michael'), findsOneWidget);
+  });
+
+  testWidgets('FoodReelsCarouselWidget hides completely when globally disabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          videoPostsProvider.overrideWith((ref) => Stream.value(const [])),
+          isFeatureGloballyEnabledProvider(
+            AppFeature.bitesVideoFeed,
+          ).overrideWithValue(false),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: [Locale('en')],
+          home: Scaffold(
+            body: SingleChildScrollView(child: FoodReelsCarouselWidget()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Slera Bites'), findsNothing);
+    expect(find.byType(SizedBox), findsWidgets);
   });
 }
 

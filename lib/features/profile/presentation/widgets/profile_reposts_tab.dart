@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +17,7 @@ import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../social/domain/entities/slera_repost.dart';
 import '../../../social/presentation/providers/repost_provider.dart';
@@ -258,24 +258,12 @@ class _RepostCard extends ConsumerWidget {
                     child:
                         repost.targetImageUrl != null &&
                             repost.targetImageUrl!.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: repost.targetImageUrl!,
+                        ? RecipeImage(
+                            url: repost.targetImageUrl,
+                            width: 72,
+                            height: 72,
+                            borderRadius: AppRadius.buttonRadius,
                             fit: BoxFit.cover,
-                            placeholder: (_, _) => Container(
-                              color: AppThemeExtension.of(
-                                context,
-                              ).surfaceAltColor,
-                            ),
-                            errorWidget: (_, _, _) => Center(
-                              child: AppIcon(
-                                repost.isRecipe
-                                    ? AppIcons.recipes
-                                    : AppIcons.video,
-                                color: AppThemeExtension.of(
-                                  context,
-                                ).textSecondary,
-                              ),
-                            ),
                           )
                         : Center(
                             child: AppIcon(
@@ -328,10 +316,11 @@ class _RepostCard extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (repost.originalAuthorName != null) ...[
+                      if (repost.originalAuthorName != null &&
+                          repost.originalAuthorName!.trim().isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          t.byAuthor('@${repost.originalAuthorName}'),
+                          t.byAuthor(repost.originalAuthorName!.trim()),
                           style: AppTypography.caption1.copyWith(
                             color: Theme.of(
                               context,

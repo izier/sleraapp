@@ -21,6 +21,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.fullscreenMode = false,
     this.allowHorizontalDragGestures = true,
     this.showTimestampBadge = true,
+    this.borderRadius,
     this.onActivated,
   });
 
@@ -34,6 +35,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final bool fullscreenMode;
   final bool allowHorizontalDragGestures;
   final bool showTimestampBadge;
+  final BorderRadius? borderRadius;
   final VoidCallback? onActivated;
 
   @override
@@ -243,10 +245,14 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
               gestureRecognizers: gestureRecognizers,
             );
 
+      final effectiveRadius =
+          widget.borderRadius ??
+          (widget.fullscreenMode
+              ? BorderRadius.zero
+              : BorderRadius.circular(AppRadius.xl));
+
       return ClipRRect(
-        borderRadius: widget.fullscreenMode
-            ? BorderRadius.zero
-            : BorderRadius.circular(AppRadius.xl),
+        borderRadius: effectiveRadius,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -269,9 +275,15 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
       );
     }
 
+    final effectiveRadius =
+        widget.borderRadius ??
+        (widget.fullscreenMode
+            ? BorderRadius.zero
+            : BorderRadius.circular(AppRadius.xl));
+
     return Material(
       color: AppColors.bgDark,
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+      borderRadius: effectiveRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _activateInlinePlayer(autoplay: true),

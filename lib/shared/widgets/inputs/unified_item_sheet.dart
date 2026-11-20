@@ -193,6 +193,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     _storageType = widget.initialStorageType ?? 'Pantry';
     _shelfLifeController.text = (widget.initialShelfLifeDays ?? 30).toString();
     _locationController.text = widget.initialLocationLabel ?? '';
+    _qtyController.text = widget.initialQuantity != null
+        ? _formatQuantity(widget.initialQuantity!)
+        : '1';
 
     if (widget.isEditing) {
       _showSmart = false;
@@ -235,7 +238,12 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   ) {
     _nameController.text = parsed.name.trim();
     _qtyController.text = _formatQuantity(parsed.quantity);
-    _unit = parsed.unit.trim();
+    final parsedUnit = parsed.unit.trim();
+    if (parsedUnit.isNotEmpty) {
+      _unit = parsedUnit;
+    } else if (_unit.isEmpty && widget.unitOptions.isNotEmpty) {
+      _unit = widget.unitOptions.first;
+    }
     if (parsed.price != null && parsed.price! > 0) {
       _priceController.text = parsed.price == parsed.price!.toInt()
           ? parsed.price!.toInt().toString()

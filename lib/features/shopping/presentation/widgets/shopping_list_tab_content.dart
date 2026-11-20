@@ -83,6 +83,11 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
               : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
           category: data.category,
           storageType: data.storageType,
+          price: data.price,
+          currency: data.currency,
+          city: data.city,
+          district: data.district,
+          subdistrict: data.subdistrict,
         );
   }
 

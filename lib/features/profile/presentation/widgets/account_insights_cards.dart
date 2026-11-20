@@ -120,7 +120,9 @@ class _AiCreditMeter extends StatelessWidget {
           child: LinearProgressIndicator(
             minHeight: AppSpacing.sm,
             value: monthlyValue,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            backgroundColor: theme.colorScheme.outlineVariant.withValues(
+              alpha: 0.45,
+            ),
             valueColor: AlwaysStoppedAnimation<Color>(
               theme.colorScheme.primary,
             ),
@@ -300,10 +302,17 @@ class _TinyPlanFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Text(
-      label,
-      style: AppTypography.caption2.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: AppRadius.pillRadius,
+      ),
+      child: Text(
+        label,
+        style: AppTypography.caption2.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -370,8 +379,8 @@ class _RewardSummary extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Text(
           t.rewardMonthlyCap(
-            summary.monthlyAcceptedPoints,
             summary.monthlyRewardCap,
+            summary.monthlyAcceptedPoints,
           ),
           style: AppTypography.caption1.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
@@ -93,6 +95,12 @@ void main() {
   Widget createTestWidget({required AsyncValue<AppUser?> authState}) {
     return ProviderScope(
       overrides: [
+        isFeatureGloballyEnabledProvider(
+          AppFeature.bitesVideoFeed,
+        ).overrideWithValue(true),
+        isFeatureGloballyEnabledProvider(
+          AppFeature.bitesUpload,
+        ).overrideWithValue(true),
         appSettingsProvider.overrideWith(() => MockAppSettingsNotifier()),
         authStateProvider.overrideWith((ref) => MockAuthNotifier(authState)),
         userRecipesProvider(

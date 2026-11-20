@@ -40,7 +40,7 @@ class MediaCacheService {
 
   /// Retrieves a cached file or downloads and caches it if not present.
   Future<File?> getOrFetchFile(String url) async {
-    if (url.trim().isEmpty) return null;
+    if (kIsWeb || url.trim().isEmpty) return null;
     try {
       final fileInfo = await _cacheManager.getFileFromCache(url);
       if (fileInfo != null && await fileInfo.file.exists()) {
@@ -57,6 +57,15 @@ class MediaCacheService {
 
   /// Calculates total and categorized disk usage of caches in bytes.
   Future<CacheSizeBreakdown> calculateCacheSizes() async {
+    if (kIsWeb) {
+      return const CacheSizeBreakdown(
+        imageBytes: 0,
+        audioVideoBytes: 0,
+        chatMediaBytes: 0,
+        tempBytes: 0,
+        totalBytes: 0,
+      );
+    }
     int imageBytes = 0;
     int audioVideoBytes = 0;
     int chatMediaBytes = 0;
@@ -101,6 +110,7 @@ class MediaCacheService {
 
   /// Clears the default image cache.
   Future<void> clearImageCache() async {
+    if (kIsWeb) return;
     try {
       await _cacheManager.emptyCache();
     } catch (_) {}
@@ -108,6 +118,7 @@ class MediaCacheService {
 
   /// Clears temporary audio and video files.
   Future<void> clearAudioVideoCache() async {
+    if (kIsWeb) return;
     try {
       final tempDir = await getTemporaryDirectory();
       if (await tempDir.exists()) {
@@ -127,6 +138,7 @@ class MediaCacheService {
 
   /// Clears temporary chat files (e.g. cropped/edited local previews).
   Future<void> clearChatMediaCache() async {
+    if (kIsWeb) return;
     try {
       final tempDir = await getTemporaryDirectory();
       if (await tempDir.exists()) {
@@ -148,6 +160,7 @@ class MediaCacheService {
   Future<int> evictStaleTempMedia({
     Duration maxAge = const Duration(days: 14),
   }) async {
+    if (kIsWeb) return 0;
     int evictedBytes = 0;
     try {
       final now = DateTime.now();
@@ -172,6 +185,7 @@ class MediaCacheService {
 
   /// Clears all temporary cache files and image caches.
   Future<void> clearAllCache() async {
+    if (kIsWeb) return;
     await clearImageCache();
     try {
       final tempDir = await getTemporaryDirectory();

@@ -12,9 +12,11 @@ const {
   getDocs,
   increment,
   deleteDoc,
+  query,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } = require('firebase/firestore');
 
@@ -442,6 +444,40 @@ describe('H5 Firestore data contract mismatch rules', function () {
         report({reason: 'make_this_go_viral'}),
       ),
     );
+  });
+
+  it('allows reporters and admins to read own reports while denying non-reporters and mutations', async () => {
+    await seed('reports/report_alice', report({reporterId: 'alice'}));
+    await seed('reports/report_bob', report({reporterId: 'bob'}));
+
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+    const adminDb = testEnv
+      .authenticatedContext('moderator', {admin: true})
+      .firestore();
+    const unauthDb = testEnv.unauthenticatedContext().firestore();
+
+    await assertSucceeds(getDoc(doc(aliceDb, 'reports/report_alice')));
+    await assertSucceeds(
+      getDocs(
+        query(collection(aliceDb, 'reports'), where('reporterId', '==', 'alice')),
+      ),
+    );
+    await assertSucceeds(getDoc(doc(adminDb, 'reports/report_alice')));
+
+    await assertFails(getDoc(doc(bobDb, 'reports/report_alice')));
+    await assertFails(
+      getDocs(
+        query(collection(bobDb, 'reports'), where('reporterId', '==', 'alice')),
+      ),
+    );
+    await assertFails(getDocs(collection(bobDb, 'reports')));
+    await assertFails(getDoc(doc(unauthDb, 'reports/report_alice')));
+
+    await assertFails(
+      updateDoc(doc(aliceDb, 'reports/report_alice'), {status: 'resolved'}),
+    );
+    await assertFails(deleteDoc(doc(aliceDb, 'reports/report_alice')));
   });
 
   it('allows users to read their own AI credit period before account bootstrap', async () => {

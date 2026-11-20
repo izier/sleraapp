@@ -41,15 +41,29 @@ final isFeatureEnabledProvider =
   return status.isAvailable;
 });
 
+/// Whether an [AppFeature] is enabled remotely (not killed via Remote Config).
+///
+/// Use this to hide UI entry points when a feature is globally disabled while
+/// keeping `tierLocked` entry points visible so users can still see upgrade prompts.
+final isFeatureGloballyEnabledProvider =
+    Provider.family<bool, AppFeature>((ref, feature) {
+  final status = ref.watch(featureAccessStatusProvider(feature));
+  return !status.isGloballyDisabled;
+});
+
 /// Returns detailed access status for an [AppFeature] (available, tierLocked, globallyDisabled).
 final featureAccessStatusProvider =
     Provider.family<FeatureAccessStatus, AppFeature>((ref, feature) {
   final service = ref.watch(featureFlagServiceProvider);
-  final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  final sub = remoteConfig.onRevisionChanged.listen((_) {
-    ref.invalidateSelf();
-  });
-  ref.onDispose(sub.cancel);
+  try {
+    final remoteConfig = ref.watch(remoteConfigServiceProvider);
+    final sub = remoteConfig.onRevisionChanged.listen((_) {
+      ref.invalidateSelf();
+    });
+    ref.onDispose(sub.cancel);
+  } catch (_) {
+    // Allow isolated widget tests without initialized Firebase to fall back safely.
+  }
 
   SubscriptionTier tier = SubscriptionTier.free;
   try {
@@ -72,8 +86,12 @@ class FeatureFlagService {
 
   /// Checks whether [feature] is globally enabled via Remote Config.
   bool isGloballyEnabled(AppFeature feature) {
-    final remoteConfig = _ref.read(remoteConfigServiceProvider);
-    return remoteConfig.isFeatureGloballyEnabled(feature);
+    try {
+      final remoteConfig = _ref.read(remoteConfigServiceProvider);
+      return remoteConfig.isFeatureGloballyEnabled(feature);
+    } catch (_) {
+      return !RemoteConfigService.deferredHorizonFeatures.contains(feature);
+    }
   }
 
   /// Checks whether [userTier] is entitled to [feature].

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -65,9 +67,15 @@ class ProfilePage extends ConsumerWidget {
     }
 
     final recipesAsync = ref.watch(userRecipesProvider(user.id));
+    final showBites = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    );
+    final canUploadBite = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesUpload),
+    );
 
     return DefaultTabController(
-      length: 3,
+      length: showBites ? 3 : 2,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -110,19 +118,20 @@ class ProfilePage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    PopupMenuItem(
-                      value: 'bite',
-                      child: Row(
-                        children: [
-                          const AppIcon(
-                            AppIcons.video,
-                            size: AppIconSize.control,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(t.uploadBite),
-                        ],
+                    if (canUploadBite)
+                      PopupMenuItem(
+                        value: 'bite',
+                        child: Row(
+                          children: [
+                            const AppIcon(
+                              AppIcons.video,
+                              size: AppIconSize.control,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(t.uploadBite),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -174,13 +183,14 @@ class ProfilePage extends ConsumerWidget {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
+                  if (showBites)
+                    SleraTabItem(
+                      value: 1,
+                      label: t.bites,
+                      iconPair: AppIcons.video,
+                    ),
                   SleraTabItem(
-                    value: 1,
-                    label: t.bites,
-                    iconPair: AppIcons.video,
-                  ),
-                  SleraTabItem(
-                    value: 2,
+                    value: showBites ? 2 : 1,
                     label: t.reposts,
                     iconPair: AppIcons.repost,
                   ),
@@ -191,7 +201,7 @@ class ProfilePage extends ConsumerWidget {
           body: TabBarView(
             children: [
               UserRecipeListTab(userId: user.id),
-              UserBitesListTab(userId: user.id),
+              if (showBites) UserBitesListTab(userId: user.id),
               ProfileRepostsTab(
                 userId: user.id,
                 userDisplayName: user.displayName,

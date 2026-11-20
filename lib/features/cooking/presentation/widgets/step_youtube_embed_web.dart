@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/media/web_embed_pointer_guard.dart';
 import 'step_youtube_embed.dart';
 
 class StepYouTubeEmbedImpl extends StatefulWidget {
@@ -21,6 +22,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.fullscreenMode = false,
     this.allowHorizontalDragGestures = true,
     this.showTimestampBadge = true,
+    this.borderRadius,
     this.onActivated,
   });
 
@@ -34,6 +36,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final bool fullscreenMode;
   final bool allowHorizontalDragGestures;
   final bool showTimestampBadge;
+  final BorderRadius? borderRadius;
   final VoidCallback? onActivated;
 
   @override
@@ -47,7 +50,20 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
   @override
   void initState() {
     super.initState();
+    WebEmbedPointerGuard.modalOpen.addListener(_syncIframePointerEvents);
     _registerView();
+  }
+
+  @override
+  void dispose() {
+    WebEmbedPointerGuard.modalOpen.removeListener(_syncIframePointerEvents);
+    super.dispose();
+  }
+
+  void _syncIframePointerEvents() {
+    _iframe?.style.pointerEvents = WebEmbedPointerGuard.modalOpen.value
+        ? 'none'
+        : 'auto';
   }
 
   @override
@@ -100,6 +116,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
         ..style.border = 'none'
         ..style.width = '100%'
         ..style.height = '100%'
+        ..style.pointerEvents = WebEmbedPointerGuard.modalOpen.value
+            ? 'none'
+            : 'auto'
         ..allow =
             'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen'
         ..allowFullscreen = true;
@@ -115,15 +134,24 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
         (widget.enforceClipEnd &&
             widget.endSeconds != null &&
             widget.endSeconds! > (widget.startSeconds ?? 0));
+    final effectiveRadius =
+        widget.borderRadius ??
+        (widget.fullscreenMode
+            ? BorderRadius.zero
+            : BorderRadius.circular(AppRadius.xl));
 
     return ClipRRect(
-      borderRadius: widget.fullscreenMode
-          ? BorderRadius.zero
-          : BorderRadius.circular(AppRadius.xl),
+      borderRadius: effectiveRadius,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          HtmlElementView(viewType: _viewId),
+          ValueListenableBuilder<bool>(
+            valueListenable: WebEmbedPointerGuard.modalOpen,
+            builder: (context, isModalOpen, child) {
+              return IgnorePointer(ignoring: isModalOpen, child: child!);
+            },
+            child: HtmlElementView(viewType: _viewId),
+          ),
           if (widget.showTimestampBadge && hasClipRange)
             Positioned(
               top: AppSpacing.sm,

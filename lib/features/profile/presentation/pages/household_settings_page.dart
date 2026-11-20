@@ -221,13 +221,6 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                     householdName,
                                   ),
                                 ),
-                              SleraIconButton.ghost(
-                                appIcon: AppIcons.refresh,
-                                size: SleraIconButtonSize.small,
-                                tooltip: t.switchKitchen,
-                                onPressed: () =>
-                                    KitchenSwitcherSheet.show(context),
-                              ),
                             ],
                           ),
                         ],
@@ -298,6 +291,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                 Expanded(
                                   child: SleraButton.outlined(
                                     label: t.shareInviteLink,
+                                    width: double.infinity,
                                     icon: const AppIcon(
                                       AppIcons.share,
                                       size: AppIconSize.inline,
@@ -778,11 +772,10 @@ class _MemberTile extends StatelessWidget {
             data['displayName']?.toString() ??
             data['username']?.toString() ??
             t.unknownUser;
-        final isMe = memberId == currentUserId;
 
         return SleraListTile(
           leading: UserAvatar(url: data['avatarUrl']?.toString(), radius: 18),
-          title: isMe ? '$displayName (${t.profile})' : displayName,
+          title: displayName,
           subtitle: isOwner ? t.owner : null,
           trailing: canRemove
               ? SleraIconButton.ghost(

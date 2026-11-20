@@ -179,7 +179,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           if (isFromSettings)
                             SleraIconButton.ghost(
                               appIcon: AppIcons.close,
-                              selected: true,
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).closeButtonTooltip,
                               onPressed: () => context.pop(),
                               iconColor: theme.colorScheme.onSurfaceVariant,
                             )
@@ -308,38 +310,51 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 ),
 
                 // Footer Actions
-                AdaptiveContentWidth(
-                  maxWidth: isBounded ? 600 : double.infinity,
-                  padding: EdgeInsets.all(
-                    SleraBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
-                      compactPadding: AppSpacing.screenPadding,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.scaffoldBackgroundColor,
+                    border: Border(
+                      top: BorderSide(
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.45,
+                        ),
+                        width: 0.6,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      if (_currentStep > 0) ...[
+                  child: AdaptiveContentWidth(
+                    maxWidth: isBounded ? 600 : double.infinity,
+                    padding: EdgeInsets.all(
+                      SleraBreakpoints.contentSidePaddingForWidth(
+                        MediaQuery.sizeOf(context).width,
+                        compactPadding: AppSpacing.screenPadding,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        if (_currentStep > 0) ...[
+                          Expanded(
+                            child: SleraButton.outlined(
+                              label: t.back,
+                              size: SleraButtonSize.large,
+                              onPressed: _isSaving ? null : _back,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                        ],
                         Expanded(
-                          child: SleraButton.outlined(
-                            label: t.back,
+                          flex: 2,
+                          child: SleraButton.filled(
+                            label: _currentStep == _totalSteps - 1
+                                ? t.complete
+                                : t.continueAction,
                             size: SleraButtonSize.large,
-                            onPressed: _isSaving ? null : _back,
+                            isLoading: _isSaving,
+                            onPressed: _isSaving ? null : _next,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.md),
                       ],
-                      Expanded(
-                        flex: 2,
-                        child: SleraButton.filled(
-                          label: _currentStep == _totalSteps - 1
-                              ? t.complete
-                              : t.continueAction,
-                          size: SleraButtonSize.large,
-                          isLoading: _isSaving,
-                          onPressed: _isSaving ? null : _next,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -396,8 +411,16 @@ class _StepContainer extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           Expanded(
             child: useCenter
-                ? Center(child: SingleChildScrollView(child: child))
-                : SingleChildScrollView(child: child),
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                      child: child,
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    child: child,
+                  ),
           ),
         ],
       ),
@@ -870,25 +893,27 @@ class _HouseholdStep extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            width: 140,
+            height: 140,
             decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 AppIcon.svg(
                   _householdSvg(size),
                   selected: true,
-                  size: AppIconSize.feature,
+                  size: 28,
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   '$size',
                   style: AppTypography.largeTitleEmphasized.copyWith(
-                    fontSize: 64,
+                    fontSize: 48,
+                    height: 1.0,
                     color: theme.colorScheme.primary,
                   ),
                 ),
@@ -910,6 +935,26 @@ class _HouseholdStep extends StatelessWidget {
             divisions: 9,
             activeColor: theme.colorScheme.primary,
             onChanged: (v) => onSizeChanged(v.toInt()),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '1',
+                  style: AppTypography.caption1.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '10+',
+                  style: AppTypography.caption1.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

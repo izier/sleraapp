@@ -126,13 +126,29 @@ class PersonalizationOptionTile extends StatelessWidget {
                 ),
               ),
               if (type == SelectionType.checkbox)
-                AppIcon(
-                  isSelected ? AppIcons.checkCircle : AppIcons.circle,
-                  selected: isSelected,
-                  size: AppIconSize.control,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? theme.colorScheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.outline,
+                      width: 1.6,
+                    ),
+                  ),
+                  child: isSelected
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: theme.colorScheme.onPrimary,
+                        )
+                      : null,
                 )
               else
                 AppIcon(

@@ -424,7 +424,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get privacyPolicy => 'Kebijakan Privasi';
 
   @override
-  String get privacyPolicySubtitle => 'Tautan kebijakan publik belum tersambung; batas data saat ini tercantum di bawah.';
+  String get privacyPolicySubtitle => 'Lihat cara Slera mengelola profil publik dan data dapur pribadimu.';
 
   @override
   String get privacyRulesSummary => 'Profil publik, data dapur pribadi, dan data rumah tanggamu memakai aturan akses terpisah.';
@@ -765,8 +765,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingRecipeAlreadyCovered => 'Mantap, stok dapur dan daftar belanjamu sudah cukup untuk resep ini.';
 
   @override
-  String shoppingRecipeIngredientsAdded(Object count) {
+  String shoppingRecipeIngredientsAdded(int count) {
     return '$count bahan yang kurang ditambahkan ke daftar belanjamu.';
+  }
+
+  @override
+  String shoppingAddMissingIngredientsPrompt(int count) {
+    return 'Tambahkan $count bahan yang kurang ke daftar belanjamu.';
   }
 
   @override
@@ -1008,7 +1013,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get voiceGuideEnabled => 'Panduan suara';
 
   @override
-  String get voiceGuideEnabledSubtitle => 'Izinkan SLERA berbicara saat memasak bebas tangan.';
+  String get voiceGuideEnabledSubtitle => 'Izinkan Slera berbicara saat memasak bebas tangan.';
 
   @override
   String get voiceAutoReadNextStep => 'Bacakan langkah berikutnya otomatis';
@@ -1540,19 +1545,24 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String servingsScaledFrom(Object count) {
+    return 'dari resep $count porsi';
+  }
+
+  @override
   String get personalizationLoadError => 'Profil dapur kamu tidak bisa dimuat.';
 
   @override
   String get personalizationTitleSettings => 'Personalisasi';
 
   @override
-  String get personalizationTitleOnboarding => 'Sesuaikan SLERA untukmu';
+  String get personalizationTitleOnboarding => 'Sesuaikan Slera untukmu';
 
   @override
   String get personalizationSkip => 'Lewati';
 
   @override
-  String get personalizationIntro => 'Ceritakan preferensimu agar SLERA bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
+  String get personalizationIntro => 'Ceritakan preferensimu agar Slera bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
 
   @override
   String get personalizationEatingStyle => 'Gaya makan';
@@ -1651,7 +1661,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get personalizationAddressHint => 'contoh: Jl. Senopati No. 12';
 
   @override
-  String get quantityDisplayTitle => 'Bagaimana SLERA menampilkan takaran?';
+  String get quantityDisplayTitle => 'Bagaimana Slera menampilkan takaran?';
 
   @override
   String get quantityDisplaySubtitle => 'Pilih gaya yang paling mudah saat memasak.';
@@ -1815,12 +1825,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String planOptionAccounts(Object count) {
+  String planOptionAccounts(num count) {
     return '$count akun';
   }
 
   @override
-  String planOptionKitchens(Object count) {
+  String planOptionKitchens(num count) {
     return '$count dapur';
   }
 
@@ -1870,13 +1880,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get openRecipe => 'Buka resep';
 
   @override
-  String get recipeImportHint => 'SLERA akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
+  String get recipeImportHint => 'Slera akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
 
   @override
-  String get checkingExistingRecipe => 'Mengecek apakah resep ini sudah ada di SLERA...';
+  String get checkingExistingRecipe => 'Mengecek apakah resep ini sudah ada di Slera...';
 
   @override
-  String get parsingInBackground => 'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai SLERA.';
+  String get parsingInBackground => 'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai Slera.';
 
   @override
   String get existingRecipeFound => 'Sumber ini sudah pernah diimpor';
@@ -3427,7 +3437,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String recipeCostTrustLine(Object confidencePercent, Object missingCount, Object pricedCount, Object scope) {
-    return 'Alasannya: $pricedCount dihitung, $missingCount belum ada · $scope · keyakinan minimum $confidencePercent%';
+    return '$pricedCount punya harga · $missingCount belum ada · $scope · keyakinan $confidencePercent%';
   }
 
   @override
@@ -7231,4 +7241,22 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cookingVideoCollapseTooltip => 'Perkecil video';
+
+  @override
+  String get emptyListTitle => 'Belum Ada Isi di Daftar Ini';
+
+  @override
+  String get emptyListSubtitle => 'Tambahkan resep atau video bite ke daftar ini untuk melihatnya di sini.';
+
+  @override
+  String get profileUserNoRecipesTitle => 'Belum ada resep yang dibagikan';
+
+  @override
+  String get profileUserNoRecipesBody => 'Koki ini belum mempublikasikan resep.';
+
+  @override
+  String get chatMediaTab => 'Media';
+
+  @override
+  String get chatFilesTab => 'File';
 }

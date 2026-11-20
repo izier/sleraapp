@@ -153,7 +153,7 @@ class SleraIconButton extends StatelessWidget {
           children: [
             Positioned.fill(
               child: Material(
-                color: isEnabled
+                color: isEnabled || effectiveBg == AppColors.transparent
                     ? effectiveBg
                     : effectiveBg.withValues(alpha: 0.5),
                 shape: CircleBorder(side: borderSide),

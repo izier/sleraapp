@@ -1267,9 +1267,11 @@ class _SummaryStat extends StatelessWidget {
             label,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11,
+              height: 1.15,
             ),
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -1286,7 +1288,7 @@ class _SummaryVerticalDivider extends StatelessWidget {
     return Container(
       height: 32,
       width: 1,
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       color: Theme.of(context).colorScheme.outlineVariant,
     );
   }

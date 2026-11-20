@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/cooking/presentation/widgets/cooking_pip_overlay.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
@@ -98,6 +99,211 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('#834 Oreo Goreng'), findsOneWidget);
       expect(find.text('30:00'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'expanded CookingPipOverlay avoids duplicate fullscreen icons and does not crop Indonesian button labels',
+    (tester) async {
+      final recipe = Recipe(
+        id: 'recipe-pip-2',
+        title: 'Lebanese-Style Baba Ghanoush Recipe',
+        description: 'Roasted eggplant dip',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(
+            index: 0,
+            instruction: 'Roast the whole eggplant.',
+            timers: [510],
+          ),
+          recipe_step.Step(index: 1, instruction: 'Peel and mash.'),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 2,
+        sourceType: 'manual',
+        originalLanguage: 'id',
+        visibility: 'public',
+      );
+
+      final initialState = CookingState(
+        activeRecipeId: recipe.id,
+        sessions: {
+          recipe.id: RecipeCookingState(
+            recipe: recipe,
+            currentStepIndex: 0,
+            timers: const [
+              StepTimer(id: 'timer-1', duration: 510, remaining: 510),
+            ],
+            updatedAt: DateTime(2026, 1, 1),
+          ),
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cookingProvider.overrideWith(
+              (ref) => _FakeCookingNotifier(initialState),
+            ),
+            cookingPipVisibleProvider.overrideWith((ref) => true),
+            cookingPipExpandedProvider.overrideWith((ref) => true),
+            isCookingPageActiveProvider.overrideWith((ref) => false),
+          ],
+          child: MaterialApp(
+            theme: appLightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('id'),
+            builder: (context, child) {
+              return Stack(
+                children: [
+                  child ?? const SizedBox(),
+                  const CookingPipOverlay(),
+                ],
+              );
+            },
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      );
+
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final fullscreenIcons = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.iconPair == AppIcons.fullscreen,
+      );
+      expect(fullscreenIcons, findsOneWidget);
+
+      final t = AppLocalizations.of(
+        tester.element(find.byType(CookingPipOverlay)),
+      )!;
+      expect(find.text(t.prevStepAction), findsOneWidget);
+      expect(find.text(t.nextStep), findsOneWidget);
+      for (final label in [t.prevStepAction, t.nextStep]) {
+        final textWidget = tester.widget<Text>(find.text(label));
+        expect(textWidget.softWrap, isFalse);
+      }
+    },
+  );
+
+  testWidgets(
+    'CookingPipOverlay docks to left/right edge after drag and anchors bottom edge toward top-left on expand/shrink',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final recipe = Recipe(
+        id: 'recipe-pip-dock',
+        title: 'Quick Eggs',
+        description: 'Fast meal',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(index: 0, instruction: 'Cook eggs.', timers: [120]),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 1,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+        visibility: 'public',
+      );
+
+      final initialState = CookingState(
+        activeRecipeId: recipe.id,
+        sessions: {
+          recipe.id: RecipeCookingState(
+            recipe: recipe,
+            currentStepIndex: 0,
+            timers: const [
+              StepTimer(id: 'timer-1', duration: 120, remaining: 120),
+            ],
+            updatedAt: DateTime(2026, 1, 1),
+          ),
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          cookingProvider.overrideWith(
+            (ref) => _FakeCookingNotifier(initialState),
+          ),
+          cookingPipVisibleProvider.overrideWith((ref) => true),
+          isCookingPageActiveProvider.overrideWith((ref) => false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: appLightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) {
+              return Stack(
+                children: [
+                  child ?? const SizedBox(),
+                  const CookingPipOverlay(),
+                ],
+              );
+            },
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      final initialPositioned = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned),
+      );
+      final initialLeft = initialPositioned.left!;
+      final initialTop = initialPositioned.top!;
+
+      // Expand from bottom-right dock: expands upward and leftward toward top-left
+      final expandIcon = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.semanticLabel == 'Expand',
+      );
+      await tester.tap(expandIcon);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      final expandedPositioned = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned),
+      );
+      expect(expandedPositioned.left!, lessThan(initialLeft));
+      expect(expandedPositioned.top!, lessThan(initialTop));
+
+      // Collapse back: shrinks from top-left back toward bottom-right dock
+      final collapseIcon = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.semanticLabel == 'Collapse',
+      );
+      await tester.tap(collapseIcon);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      final collapsedPositioned = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned),
+      );
+      expect(collapsedPositioned.left!, equals(initialLeft));
+      expect(collapsedPositioned.top!, closeTo(initialTop, 30));
+
+      // Drag toward left half and verify snap to left edge (AppSpacing.md = 16)
+      await tester.drag(find.text('Quick Eggs'), const Offset(-180, -40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      final leftDocked = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned),
+      );
+      expect(leftDocked.left!, equals(16.0));
     },
   );
 }

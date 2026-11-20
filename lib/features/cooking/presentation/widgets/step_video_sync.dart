@@ -25,6 +25,8 @@ class StepVideoSync extends StatefulWidget {
     this.fullscreenMode = false,
     this.compactMode = false,
     this.fillFrame = false,
+    this.fillAvailableWidth = false,
+    this.borderRadius,
     this.showTimestampBadge = true,
     this.onActivated,
     this.onDismissCompact,
@@ -44,6 +46,8 @@ class StepVideoSync extends StatefulWidget {
   final bool fullscreenMode;
   final bool compactMode;
   final bool fillFrame;
+  final bool fillAvailableWidth;
+  final BorderRadius? borderRadius;
   final bool showTimestampBadge;
   final VoidCallback? onActivated;
   final VoidCallback? onDismissCompact;
@@ -65,11 +69,11 @@ class StepVideoSync extends StatefulWidget {
             isPortraitSocialVideoUrl(fallbackSourceUrl));
     if (isPortrait) {
       if (compactPortrait) {
-        return (explicitHeight ?? (screenSize.height * 0.36))
-            .clamp(270.0, 340.0)
+        return (explicitHeight ?? (screenSize.height * 0.44))
+            .clamp(320.0, 400.0)
             .toDouble();
       }
-      return (screenSize.height * 0.48).clamp(340.0, 460.0).toDouble();
+      return (screenSize.height * 0.56).clamp(380.0, 520.0).toDouble();
     }
     return explicitHeight ??
         (screenSize.width * (9 / 16)).clamp(210.0, 320.0).toDouble();
@@ -237,11 +241,11 @@ class StepVideoSyncState extends State<StepVideoSync> {
       final landscapeHeight = (screenSize.width * (9 / 16))
           .clamp(210.0, 320.0)
           .toDouble();
-      final portraitTheaterHeight = (screenSize.height * 0.48)
-          .clamp(340.0, 460.0)
+      final portraitTheaterHeight = (screenSize.height * 0.56)
+          .clamp(380.0, 520.0)
           .toDouble();
-      final portraitCompactHeight = (screenSize.height * 0.36)
-          .clamp(270.0, 340.0)
+      final portraitCompactHeight = (screenSize.height * 0.44)
+          .clamp(320.0, 400.0)
           .toDouble();
       mediaHeight = isPortraitActive
           ? (widget.compactPortrait
@@ -282,6 +286,11 @@ class StepVideoSyncState extends State<StepVideoSync> {
           final youtubeVideoId = extractYouTubeVideoId(videoUrl);
           final isYouTube = youtubeVideoId != null;
           final isPortrait = _isPortraitVideoUrl(videoUrl);
+          final effectiveBorderRadius =
+              widget.borderRadius ??
+              (widget.fullscreenMode
+                  ? BorderRadius.zero
+                  : BorderRadius.circular(AppRadius.xl));
           final player = isYouTube
               ? StepYouTubeEmbed(
                   videoId: youtubeVideoId,
@@ -293,6 +302,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   fullscreenMode: widget.fullscreenMode,
                   allowHorizontalDragGestures: totalItems <= 1,
                   showTimestampBadge: widget.showTimestampBadge,
+                  borderRadius: effectiveBorderRadius,
                   onActivated: widget.onActivated,
                 )
               : _StepVideoPlayer(
@@ -302,6 +312,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   videoEndTimestamp: widget.videoEndTimestamp,
                   enforceClipEnd: widget.enforceClipEnd,
                   compactMode: widget.compactMode,
+                  borderRadius: effectiveBorderRadius,
                   onActivated: widget.onActivated,
                   onAspectRatioResolved: (ratio) {
                     if (!mounted || ratio <= 0) return;
@@ -319,19 +330,21 @@ class StepVideoSyncState extends State<StepVideoSync> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final useDarkCanvas = widget.fullscreenMode;
-                final innerCardRadius =
-                    (widget.fullscreenMode ||
-                        (widget.fillFrame && !isPortrait))
-                    ? 0.0
-                    : AppRadius.xl;
 
-                // Keep natural aspect ratio (9:16 portrait, 16:9 landscape) so
-                // vertical videos never gain black sidebars while staying
-                // crisp and theme-adaptive.
-                final playerBox = AspectRatio(
-                  aspectRatio: isPortrait ? portraitRatio : (16 / 9),
-                  child: player,
-                );
+                // When fillAvailableWidth is requested (e.g. singular Hero or
+                // enlarged Cooking player), stretch across the full slot width
+                // cleanly with exact corner geometry; otherwise keep natural
+                // aspect ratio (9:16 portrait, 16:9 landscape).
+                final playerBox = widget.fillAvailableWidth
+                    ? SizedBox(
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        child: player,
+                      )
+                    : AspectRatio(
+                        aspectRatio: isPortrait ? portraitRatio : (16 / 9),
+                        child: player,
+                      );
 
                 return Container(
                   decoration: useDarkCanvas
@@ -342,20 +355,17 @@ class StepVideoSyncState extends State<StepVideoSync> {
                     child: Container(
                       decoration: widget.compactMode
                           ? BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.xl,
-                              ),
+                              borderRadius: effectiveBorderRadius,
                               boxShadow: AppShadows.modal,
                             )
-                          : (innerCardRadius > 0
+                          : (effectiveBorderRadius != BorderRadius.zero
                                 ? BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      innerCardRadius,
-                                    ),
+                                    borderRadius: effectiveBorderRadius,
                                   )
                                 : null),
-                      clipBehavior:
-                          innerCardRadius > 0 ? Clip.antiAlias : Clip.none,
+                      clipBehavior: effectiveBorderRadius != BorderRadius.zero
+                          ? Clip.antiAlias
+                          : Clip.none,
                       child: KeyedSubtree(
                         key: _embedKeyForSlide(index),
                         child: playerBox,
@@ -447,6 +457,7 @@ class _StepVideoPlayer extends StatefulWidget {
     this.videoEndTimestamp,
     this.enforceClipEnd = true,
     this.compactMode = false,
+    this.borderRadius,
     this.onActivated,
     this.onAspectRatioResolved,
   });
@@ -456,6 +467,7 @@ class _StepVideoPlayer extends StatefulWidget {
   final int? videoEndTimestamp;
   final bool enforceClipEnd;
   final bool compactMode;
+  final BorderRadius? borderRadius;
   final VoidCallback? onActivated;
   final ValueChanged<double>? onAspectRatioResolved;
 
@@ -727,7 +739,8 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         return Container(
           decoration: BoxDecoration(
             color: theme.scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
+            borderRadius:
+                widget.borderRadius ?? BorderRadius.circular(AppRadius.xl),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(

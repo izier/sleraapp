@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -95,9 +96,11 @@ class LocationBubble extends StatelessWidget {
                         child: Image.network(
                           'https://tile.openstreetmap.org/15/${tile.x}/${tile.y}.png',
                           fit: BoxFit.cover,
-                          headers: const {
-                            'User-Agent': 'SleraApp/1.0 (flutter)',
-                          },
+                          headers: kIsWeb
+                              ? null
+                              : const {
+                                  'User-Agent': 'SleraApp/1.0 (flutter)',
+                                },
                           errorBuilder: (_, _, _) => Container(
                             color: isDark
                                 ? AppColors.surfaceDark

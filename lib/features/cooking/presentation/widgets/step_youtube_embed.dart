@@ -112,6 +112,7 @@ class StepYouTubeEmbed extends StatelessWidget {
     this.fullscreenMode = false,
     this.allowHorizontalDragGestures = true,
     this.showTimestampBadge = true,
+    this.borderRadius,
     this.onActivated,
   });
 
@@ -125,6 +126,7 @@ class StepYouTubeEmbed extends StatelessWidget {
   final bool fullscreenMode;
   final bool allowHorizontalDragGestures;
   final bool showTimestampBadge;
+  final BorderRadius? borderRadius;
   final VoidCallback? onActivated;
 
   @override
@@ -140,6 +142,7 @@ class StepYouTubeEmbed extends StatelessWidget {
       fullscreenMode: fullscreenMode,
       allowHorizontalDragGestures: allowHorizontalDragGestures,
       showTimestampBadge: showTimestampBadge,
+      borderRadius: borderRadius,
       onActivated: onActivated,
     );
   }

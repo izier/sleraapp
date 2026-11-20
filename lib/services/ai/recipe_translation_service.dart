@@ -1,188 +1,183 @@
-// ignore_for_file: experimental_member_use
-
-import 'dart:convert';
-
-import 'package:firebase_ai/firebase_ai.dart';
+import 'package:translator/translator.dart';
 
 import '../../features/recipe/domain/entities/ingredient.dart';
 import '../../features/recipe/domain/entities/recipe.dart';
 import '../../features/recipe/domain/entities/step.dart';
 
-class RecipeTranslationService {
-  RecipeTranslationService(this._model, this._templateId);
+typedef TranslateTextFn = Future<String> Function(
+  String text, {
+  required String to,
+});
 
-  final TemplateGenerativeModel _model;
-  final String _templateId;
+/// Translates [Recipe] fields using the `translator` pub package rather than
+/// LLM/AI inference, preserving numeric quantities, units, timers, and media URLs.
+class RecipeTranslationService {
+  RecipeTranslationService({
+    TranslateTextFn? translateText,
+    GoogleTranslator? translator,
+  }) : _translateText =
+           translateText ?? _createDefaultTranslator(translator ?? GoogleTranslator());
+
+  final TranslateTextFn _translateText;
+
+  static TranslateTextFn _createDefaultTranslator(GoogleTranslator translator) {
+    return (String text, {required String to}) async {
+      final result = await translator.translate(text, to: to);
+      return result.text;
+    };
+  }
+
+  static String normalizeLanguageCode(String targetLanguage) {
+    final trimmed = targetLanguage.trim().toLowerCase();
+    if (trimmed.isEmpty) return 'en';
+    final primary = trimmed.split(RegExp(r'[-_]')).first;
+    if (primary == 'in') return 'id';
+    return primary;
+  }
 
   Future<Recipe> translateRecipe(Recipe recipe, String targetLanguage) async {
-    final payload = {
-      'title': recipe.title,
-      'description': recipe.description,
-      'ingredients': recipe.ingredients
-          .map(
-            (i) => {
-              'id': i.id,
-              'name': i.name,
-              'displayName': i.displayName,
-              'quantity': i.quantity,
-              'unit': i.unit,
-              'note': i.note,
-              'ingredientId': i.ingredientId,
-            },
-          )
-          .toList(),
-      'steps': recipe.steps
-          .map(
-            (s) => {
-              'index': s.index,
-              'instruction': s.instruction,
-              'timers': s.timers,
-              'imageUrls': s.imageUrls,
-              'videoUrls': s.videoUrls,
-              'videoTimestamp': s.videoTimestamp,
-              'videoEndTimestamp': s.videoEndTimestamp,
-            },
-          )
-          .toList(),
-      'tags': recipe.tags,
-      'imageUrls': recipe.imageUrls,
-      'videoUrl': recipe.videoUrl,
-      'mainImageUrl': recipe.mainImageUrl,
-      'thumbnailUrl': recipe.thumbnailUrl,
-      'sourceType': recipe.sourceType,
-      'sourceUrl': recipe.sourceUrl,
-      'sourceAuthor': recipe.sourceAuthor,
-      'visibility': recipe.visibility,
-    };
+    final targetCode = normalizeLanguageCode(targetLanguage);
+    final textsToTranslate = <String>[
+      recipe.title,
+      recipe.description,
+      if (recipe.notes != null) recipe.notes!,
+      for (final ing in recipe.ingredients) ...[
+        ing.displayName,
+        ing.name,
+        if (ing.note != null) ing.note!,
+      ],
+      for (final step in recipe.steps) step.instruction,
+      for (final tag in recipe.tags) tag,
+    ];
 
-    final response = await _model.generateContent(
-      _templateId,
-      inputs: {
-        'targetLanguage': targetLanguage,
-        'payload': json.encode(payload),
-      },
+    final translatedMap = await _translateUniqueTexts(
+      textsToTranslate,
+      targetCode,
     );
 
-    var text = response.text;
-    if (text == null || text.trim().isEmpty) {
-      throw Exception('Empty translation response from Gemini');
+    String lookup(String original) {
+      final trimmed = original.trim();
+      if (trimmed.isEmpty) return original;
+      return translatedMap[trimmed] ?? original;
     }
 
-    // Defensive JSON cleaning
-    text = text.trim();
-    if (text.contains('```')) {
-      final match = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(text);
-      if (match != null) {
-        text = match.group(1)!;
-      }
-    }
+    final translatedIngredients = [
+      for (final ing in recipe.ingredients)
+        Ingredient(
+          id: ing.id,
+          name: lookup(ing.name),
+          displayName: lookup(ing.displayName),
+          quantity: ing.quantity,
+          unit: ing.unit,
+          note: ing.note == null ? null : lookup(ing.note!),
+          ingredientId: ing.ingredientId,
+        ),
+    ];
 
-    Map<String, dynamic> result;
-    try {
-      result = json.decode(text) as Map<String, dynamic>;
-    } catch (e) {
-      if (e is FormatException && text.length > 100) {
-        // Attempt recovery for truncation
-        Map<String, dynamic>? recovered;
-        try {
-          recovered = json.decode('$text"}');
-        } catch (_) {}
-        if (recovered == null) {
-          try {
-            recovered = json.decode('$text"]}');
-          } catch (_) {}
-        }
-        if (recovered != null) {
-          result = recovered;
-        } else {
-          rethrow;
-        }
-      } else {
-        rethrow;
-      }
-    }
+    final translatedSteps = [
+      for (final step in recipe.steps)
+        Step(
+          index: step.index,
+          instruction: lookup(step.instruction),
+          timers: step.timers,
+          imageUrls: step.imageUrls,
+          videoUrls: step.videoUrls,
+          videoTimestamp: step.videoTimestamp,
+          videoEndTimestamp: step.videoEndTimestamp,
+        ),
+    ];
 
     return recipe.copyWith(
-      title: result['title']?.toString() ?? recipe.title,
-      description: result['description']?.toString() ?? recipe.description,
-      ingredients: _translatedIngredients(result, recipe),
-      steps: _translatedSteps(result, recipe),
-      tags: _stringListFrom(result['tags']) ?? recipe.tags,
+      title: lookup(recipe.title),
+      description: lookup(recipe.description),
+      notes: recipe.notes == null ? null : lookup(recipe.notes!),
+      ingredients: translatedIngredients,
+      steps: translatedSteps,
+      tags: [for (final tag in recipe.tags) lookup(tag)],
     );
   }
 
-  List<Ingredient> _translatedIngredients(
-    Map<String, dynamic> result,
-    Recipe fallback,
-  ) {
-    final raw = result['ingredients'];
-    if (raw is! List) return fallback.ingredients;
+  Future<Map<String, String>> _translateUniqueTexts(
+    List<String> rawTexts,
+    String targetCode,
+  ) async {
+    final unique = <String>[];
+    final seen = <String>{};
+    for (final text in rawTexts) {
+      final trimmed = text.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        unique.add(trimmed);
+      }
+    }
+    if (unique.isEmpty) return const {};
 
-    return [
-      for (var i = 0; i < fallback.ingredients.length; i++)
-        _ingredientFromMap(
-          i < raw.length && raw[i] is Map ? raw[i] as Map : const {},
-          fallback.ingredients[i],
-        ),
-    ];
-  }
+    final result = <String, String>{};
+    const maxBatchItems = 12;
+    const maxBatchChars = 2800;
 
-  Ingredient _ingredientFromMap(Map raw, Ingredient fallback) {
-    return Ingredient(
-      id: raw['id']?.toString() ?? fallback.id,
-      name: raw['name']?.toString() ?? fallback.name,
-      displayName: raw['displayName']?.toString() ?? fallback.displayName,
-      quantity: raw['quantity'] is num
-          ? (raw['quantity'] as num).toDouble()
-          : fallback.quantity,
-      unit: raw['unit']?.toString() ?? fallback.unit,
-      note: raw['note']?.toString() ?? fallback.note,
-      ingredientId: raw['ingredientId']?.toString() ?? fallback.ingredientId,
-    );
-  }
+    var cursor = 0;
+    while (cursor < unique.length) {
+      final batch = <String>[];
+      var charCount = 0;
+      while (cursor < unique.length && batch.length < maxBatchItems) {
+        final candidate = unique[cursor];
+        if (batch.isNotEmpty && charCount + candidate.length > maxBatchChars) {
+          break;
+        }
+        batch.add(candidate);
+        charCount += candidate.length + 16;
+        cursor++;
+      }
 
-  List<Step> _translatedSteps(Map<String, dynamic> result, Recipe fallback) {
-    final raw = result['steps'];
-    if (raw is! List) return fallback.steps;
+      if (batch.length == 1) {
+        final single = batch.first;
+        result[single] = (await _translateText(single, to: targetCode)).trim();
+        continue;
+      }
 
-    return [
-      for (var i = 0; i < fallback.steps.length; i++)
-        _stepFromMap(
-          i < raw.length && raw[i] is Map ? raw[i] as Map : const {},
-          fallback.steps[i],
-          i,
-        ),
-    ];
-  }
+      final buffer = StringBuffer();
+      for (var i = 0; i < batch.length; i++) {
+        if (i > 0) buffer.writeln();
+        buffer.writeln('[###$i###]');
+        buffer.write(batch[i]);
+      }
 
-  Step _stepFromMap(Map raw, Step? fallback, int index) {
-    List<int> parsedTimers = [];
-    final timersRaw = raw['timers'];
-    if (timersRaw is List) {
-      parsedTimers = timersRaw
-          .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? 0)
-          .where((e) => e > 0)
-          .toList();
-    } else {
-      parsedTimers = fallback?.timers ?? [];
+      final batchOutput = await _translateText(
+        buffer.toString(),
+        to: targetCode,
+      );
+      final parsed = _parseIndexedBatch(batchOutput, batch.length);
+      for (var i = 0; i < batch.length; i++) {
+        final piece = parsed[i];
+        if (piece != null && piece.isNotEmpty) {
+          result[batch[i]] = piece;
+        } else {
+          result[batch[i]] =
+              (await _translateText(batch[i], to: targetCode)).trim();
+        }
+      }
     }
 
-    return Step(
-      index: raw['index'] is num
-          ? (raw['index'] as num).toInt()
-          : (fallback?.index ?? index),
-      instruction:
-          raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
-      timers: parsedTimers,
-      imageUrls: fallback?.imageUrls ?? [],
-      videoUrls: fallback?.videoUrls ?? const [],
-      videoTimestamp: fallback?.videoTimestamp,
-      videoEndTimestamp: fallback?.videoEndTimestamp,
-    );
+    return result;
   }
 
-  List<String>? _stringListFrom(dynamic raw) {
-    if (raw is! List) return null;
-    return raw.map((value) => value.toString()).toList();
+  Map<int, String> _parseIndexedBatch(String raw, int count) {
+    final markerPattern = RegExp(r'\[\s*#{2,3}\s*(\d+)\s*#{2,3}\s*\]');
+    final matches = markerPattern.allMatches(raw).toList();
+    if (matches.isEmpty) return const {};
+
+    final parsed = <int, String>{};
+    for (var i = 0; i < matches.length; i++) {
+      final match = matches[i];
+      final idx = int.tryParse(match.group(1) ?? '');
+      if (idx == null || idx < 0 || idx >= count) continue;
+      final start = match.end;
+      final end = (i + 1 < matches.length) ? matches[i + 1].start : raw.length;
+      final segment = raw.substring(start, end).trim();
+      if (segment.isNotEmpty) {
+        parsed[idx] = segment;
+      }
+    }
+    return parsed;
   }
 }

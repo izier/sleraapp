@@ -306,7 +306,9 @@ List<Widget> _settingsMenuChildren(
               context: context,
               title: LegalDocuments.getPrivacyPolicyTitle(locale),
               child: MarkdownContentView(
-                data: LegalDocuments.getPrivacyPolicy(locale),
+                data: _stripLeadingMarkdownHeading(
+                  LegalDocuments.getPrivacyPolicy(locale),
+                ),
               ),
             );
           },
@@ -321,7 +323,9 @@ List<Widget> _settingsMenuChildren(
               context: context,
               title: LegalDocuments.getTermsOfServiceTitle(locale),
               child: MarkdownContentView(
-                data: LegalDocuments.getTermsOfService(locale),
+                data: _stripLeadingMarkdownHeading(
+                  LegalDocuments.getTermsOfService(locale),
+                ),
               ),
             );
           },
@@ -517,4 +521,8 @@ String _displayName(AppLocalizations t, AppUser? user) {
   if (user.displayName.trim().isNotEmpty) return user.displayName.trim();
   if (user.username.trim().isNotEmpty) return user.username.trim();
   return user.email;
+}
+
+String _stripLeadingMarkdownHeading(String markdown) {
+  return markdown.replaceFirst(RegExp(r'^#\s+[^\r\n]+\r?\n+'), '');
 }

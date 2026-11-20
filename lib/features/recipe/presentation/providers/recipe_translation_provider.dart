@@ -1,9 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import '../../../../core/feature_flags/app_features.dart';
 import '../../../../services/ai/ai_providers.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
@@ -100,12 +98,8 @@ class RecipeTranslationController
         }
       }
 
-      // 3. Request AI translation
-      if (user == null) {
-        state = state.copyWith(isTranslating: false, error: 'unauthenticated');
-        return;
-      }
-      if (!isAuthor) {
+      // 3. Translate via pub package (does not consume AI credits)
+      if (user != null && !isAuthor) {
         final cached = await _readUserTranslation(
           userId: user.id,
           recipe: recipe,
@@ -121,22 +115,6 @@ class RecipeTranslationController
         }
       }
 
-      final accessStatus = ref
-          .read(featureFlagServiceProvider)
-          .checkAccess(
-            AppFeature.aiRecipeTranslation,
-            userTier: user.subscriptionTier,
-          );
-      if (!accessStatus.isAvailable) {
-        state = state.copyWith(
-          isTranslating: false,
-          error: accessStatus.isGloballyDisabled
-              ? 'feature_unavailable'
-              : 'tier_locked',
-        );
-        return;
-      }
-
       final service = ref.read(recipeTranslationServiceProvider);
       final translated = await service.translateRecipe(recipe, targetLanguage);
 
@@ -149,7 +127,7 @@ class RecipeTranslationController
       // 4. Cache translation asynchronously; never fail a completed translation
       // if cache persistence hits a transient network/permission error.
       final cacheData = _mapToCache(translated);
-      if (isAuthor) {
+      if (user != null && isAuthor) {
         final updatedTranslations = Map<String, dynamic>.from(
           recipe.translations,
         );
@@ -167,7 +145,7 @@ class RecipeTranslationController
                 'visibility': recipe.visibility,
               });
         } catch (_) {}
-      } else {
+      } else if (user != null) {
         try {
           await _userTranslationRef(
             userId: user.id,

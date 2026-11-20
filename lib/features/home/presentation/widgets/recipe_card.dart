@@ -302,7 +302,7 @@ class RecipeCard extends ConsumerWidget {
                             color: AppColors.success,
                           ),
                         ...sortedTags
-                            .take(6)
+                            .take(2)
                             .map(
                               (tag) => _TagBadge(
                                 label: tag,
@@ -491,7 +491,7 @@ class RecipeCard extends ConsumerWidget {
                             color: AppColors.success,
                           ),
                         ...sortedTags
-                            .take(3)
+                            .take(2)
                             .map(
                               (tag) => _TagBadge(
                                 label: tag,

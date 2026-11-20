@@ -8,7 +8,9 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -27,6 +29,7 @@ import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
@@ -185,30 +188,45 @@ class _HomePageState extends ConsumerState<HomePage> {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     const matcher = RecipePantryMatcher();
-    final pantryIndex = PantryMatchIndex.fromPantry(pantry);
+    final pantryIndex = PantryMatchIndex.fromPantry(
+      pantry,
+      assumeImplicitStaples: true,
+    );
+    final pantryMatches = ref.watch(pantryMatchedRecipesProvider);
+    final candidateById = <String, Recipe>{
+      for (final r in _recipes) r.id: r,
+      for (final match in pantryMatches) match.recipe.id: match.recipe,
+    };
+    final candidateRecipes = candidateById.values.toList(growable: false);
 
-    final readyCount = _recipes
+    bool hasMissingAppliances(Recipe r) => r.steps.any((s) {
+          final lower = s.instruction.toLowerCase();
+          if (!personalization.appliances.contains('Oven') &&
+              lower.contains('oven')) {
+            return true;
+          }
+          if (!personalization.appliances.contains('Air Fryer') &&
+              lower.contains('air fryer')) {
+            return true;
+          }
+          return false;
+        });
+
+    final eligibleCandidates =
+        candidateRecipes.where((r) => !hasMissingAppliances(r)).toList();
+
+    final readyCount = eligibleCandidates
         .where((r) => matcher.isReadyToCookWithIndex(r, pantryIndex))
         .length;
-    final matchCount = _recipes
+    final matchCount = eligibleCandidates
         .where((r) => matcher.countMissingWithIndex(r, pantryIndex) <= 2)
         .length;
 
-    final filteredRecipes = _recipes.where((r) {
-      // Hardware Filter: Hide recipes requiring missing major appliances
-      final missingAppliances = r.steps.any((s) {
-        final lower = s.instruction.toLowerCase();
-        if (!personalization.appliances.contains('Oven') &&
-            lower.contains('oven')) {
-          return true;
-        }
-        if (!personalization.appliances.contains('Air Fryer') &&
-            lower.contains('air fryer')) {
-          return true;
-        }
-        return false;
-      });
-      if (missingAppliances) return false;
+    final filteredRecipes = (filter == HomeFilter.all
+            ? _recipes
+            : eligibleCandidates)
+        .where((r) {
+      if (hasMissingAppliances(r)) return false;
 
       if (filter == HomeFilter.pantryOnly) {
         return matcher.countMissingWithIndex(r, pantryIndex) <= 2;
@@ -348,17 +366,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: AppSpacing.sm,
-                    bottom: AppSpacing.md,
+            if (ref.watch(
+              isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+            ))
+              SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppSpacing.sm,
+                      bottom: AppSpacing.md,
+                    ),
+                    child: FoodReelsCarouselWidget(sidePadding: sidePadding),
                   ),
-                  child: FoodReelsCarouselWidget(sidePadding: sidePadding),
                 ),
               ),
-            ),
             if (filteredRecipes.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(

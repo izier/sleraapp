@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -15,6 +17,7 @@ import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -255,10 +258,19 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             );
           }
 
+          final showBites = ref.watch(
+            isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+          );
+          final activeFilterIndex =
+              (!showBites && _selectedFilterIndex == 2) ? 0 : _selectedFilterIndex;
+
           final filteredItems = list.items.where((item) {
-            if (_selectedFilterIndex == 1) {
+            if (!showBites && item.type == SleraListItemType.bite) {
+              return false;
+            }
+            if (activeFilterIndex == 1) {
               return item.type == SleraListItemType.recipe;
-            } else if (_selectedFilterIndex == 2) {
+            } else if (activeFilterIndex == 2) {
               return item.type == SleraListItemType.bite;
             }
             return true;
@@ -491,7 +503,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
 
                       // Segmented Filter using canonical SleraTabBar
                       SleraTabBar<int>(
-                        selectedValue: _selectedFilterIndex,
+                        selectedValue: activeFilterIndex,
                         onChanged: (val) {
                           setState(() => _selectedFilterIndex = val);
                         },
@@ -499,18 +511,19 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           SleraTabItem(
                             value: 0,
                             label: t.all,
-                            badge: '${list.items.length}',
+                            badge: '${showBites ? list.items.length : list.recipeCount}',
                           ),
                           SleraTabItem(
                             value: 1,
                             label: t.recipes,
                             badge: '${list.recipeCount}',
                           ),
-                          SleraTabItem(
-                            value: 2,
-                            label: t.bites,
-                            badge: '${list.biteCount}',
-                          ),
+                          if (showBites)
+                            SleraTabItem(
+                              value: 2,
+                              label: t.bites,
+                              badge: '${list.biteCount}',
+                            ),
                         ],
                       ),
 
@@ -528,10 +541,10 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                       ? AppIcons.list
                       : AppIcons.filter,
                   title: list.items.isEmpty
-                      ? t.collectionNotFoundTitle
+                      ? t.emptyListTitle
                       : t.noItemsInFilter,
                   message: list.items.isEmpty
-                      ? 'Add recipes or video bites to this list to see them here.'
+                      ? t.emptyListSubtitle
                       : t.noSearchResultsHint,
                 )
               else
@@ -632,16 +645,11 @@ class _ListItemCard extends ConsumerWidget {
                     ),
                     child: item.thumbnailUrl != null &&
                             item.thumbnailUrl!.isNotEmpty
-                        ? Image.network(
-                            item.thumbnailUrl!,
+                        ? RecipeImage(
+                            url: item.thumbnailUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color:
-                                  theme.colorScheme.surfaceContainerHighest,
-                              child: AppIcon(
-                                isBite ? AppIcons.video : AppIcons.recipes,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(AppRadius.card),
                             ),
                           )
                         : Container(

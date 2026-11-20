@@ -191,10 +191,14 @@ class AppEmptyState extends StatelessWidget {
     );
 
     if (isFullPage || useSliver) {
+      final bottomReserve = MediaQuery.paddingOf(context).bottom;
       return Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenPadding,
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.screenPadding,
+            AppSpacing.sm,
+            AppSpacing.screenPadding,
+            AppSpacing.sm + bottomReserve,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),

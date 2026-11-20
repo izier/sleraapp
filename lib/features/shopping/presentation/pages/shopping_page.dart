@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -36,12 +38,16 @@ class ShoppingPage extends ConsumerWidget {
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
             actions: [
-              SleraIconButton.ghost(
-                appIcon: AppIcons.chartBar,
-                tooltip: t.marketRadarBannerTitle,
-                onPressed: () => SleraMarketRadarSheet.show(context),
-              ),
-              const SizedBox(width: AppSpacing.xs),
+              if (ref.watch(
+                isFeatureGloballyEnabledProvider(AppFeature.marketRadarTrends),
+              )) ...[
+                SleraIconButton.ghost(
+                  appIcon: AppIcons.chartBar,
+                  tooltip: t.marketRadarBannerTitle,
+                  onPressed: () => SleraMarketRadarSheet.show(context),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
               SleraIconButton.ghost(
                 appIcon: AppIcons.add,
                 tooltip: t.shoppingAddItem,

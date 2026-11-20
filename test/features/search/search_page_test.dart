@@ -10,7 +10,9 @@ import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/features/search/presentation/pages/search_page.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/pantry/presentation/providers/pantry_providers.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
@@ -62,6 +64,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          isFeatureGloballyEnabledProvider(
+            AppFeature.bitesVideoFeed,
+          ).overrideWithValue(true),
           authStateProvider.overrideWith((ref) => MockAuthNotifier(mockUser)),
           pantryLinesProvider.overrideWith((ref) => Stream.value([])),
           videoPostsProvider.overrideWith((ref) => Stream.value([])),

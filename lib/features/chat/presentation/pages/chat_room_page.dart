@@ -26,6 +26,7 @@ import '../../domain/entities/chat_gif.dart';
 import '../widgets/chat_media_emoji_panel.dart';
 import '../providers/chat_media_assets_provider.dart';
 import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../services/media/voice_recording_service.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
@@ -1326,72 +1327,92 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                   if (FeatureFlags.enableChatCalls &&
                       !currentRoom.isGroup &&
                       widget.otherParticipantId != null) ...[
-                    _buildCallActionButton(
-                      isVideo: false,
-                      isOngoing: isRelatedCall,
-                      isMatchingType: isRelatedCall && !callOverlay.isVideo,
-                      callState: callOverlay,
-                      defaultTooltip: t.chatAudioCall,
-                      onPressed: () {
-                        if (isRelatedCall) {
-                          ref
-                              .read(callOverlayProvider.notifier)
-                              .expand(context);
-                        } else {
-                          _startCall(isVideo: false);
-                        }
-                      },
-                    ),
-                    _buildCallActionButton(
-                      isVideo: true,
-                      isOngoing: isRelatedCall,
-                      isMatchingType: isRelatedCall && callOverlay.isVideo,
-                      callState: callOverlay,
-                      defaultTooltip: t.chatVideoCall,
-                      onPressed: () {
-                        if (isRelatedCall) {
-                          ref
-                              .read(callOverlayProvider.notifier)
-                              .expand(context);
-                        } else {
-                          _startCall(isVideo: true);
-                        }
-                      },
-                    ),
+                    if (ref.watch(
+                      isFeatureGloballyEnabledProvider(
+                        AppFeature.liveAudioCalling,
+                      ),
+                    ))
+                      _buildCallActionButton(
+                        isVideo: false,
+                        isOngoing: isRelatedCall,
+                        isMatchingType: isRelatedCall && !callOverlay.isVideo,
+                        callState: callOverlay,
+                        defaultTooltip: t.chatAudioCall,
+                        onPressed: () {
+                          if (isRelatedCall) {
+                            ref
+                                .read(callOverlayProvider.notifier)
+                                .expand(context);
+                          } else {
+                            _startCall(isVideo: false);
+                          }
+                        },
+                      ),
+                    if (ref.watch(
+                      isFeatureGloballyEnabledProvider(
+                        AppFeature.liveVideoCalling,
+                      ),
+                    ))
+                      _buildCallActionButton(
+                        isVideo: true,
+                        isOngoing: isRelatedCall,
+                        isMatchingType: isRelatedCall && callOverlay.isVideo,
+                        callState: callOverlay,
+                        defaultTooltip: t.chatVideoCall,
+                        onPressed: () {
+                          if (isRelatedCall) {
+                            ref
+                                .read(callOverlayProvider.notifier)
+                                .expand(context);
+                          } else {
+                            _startCall(isVideo: true);
+                          }
+                        },
+                      ),
                   ] else if (FeatureFlags.enableChatCalls &&
                       currentRoom.isGroup) ...[
-                    _buildCallActionButton(
-                      isVideo: false,
-                      isOngoing: isRelatedCall,
-                      isMatchingType: isRelatedCall && !callOverlay.isVideo,
-                      callState: callOverlay,
-                      defaultTooltip: t.chatAudioCall,
-                      onPressed: () {
-                        if (isRelatedCall) {
-                          ref
-                              .read(callOverlayProvider.notifier)
-                              .expand(context);
-                        } else {
-                          _startGroupCall(isVideo: false);
-                        }
-                      },
-                    ),
-                    _buildCallActionButton(
-                      isVideo: true,
-                      isOngoing: isRelatedCall,
-                      isMatchingType: isRelatedCall && callOverlay.isVideo,
-                      callState: callOverlay,
-                      defaultTooltip: t.chatVideoCall,
-                      onPressed: () {
-                        if (isRelatedCall) {
-                          ref
-                              .read(callOverlayProvider.notifier)
-                              .expand(context);
-                        } else {
-                          _startGroupCall(isVideo: true);
-                        }
-                      },
-                    ),
+                    if (ref.watch(
+                      isFeatureGloballyEnabledProvider(
+                        AppFeature.liveAudioCalling,
+                      ),
+                    ))
+                      _buildCallActionButton(
+                        isVideo: false,
+                        isOngoing: isRelatedCall,
+                        isMatchingType: isRelatedCall && !callOverlay.isVideo,
+                        callState: callOverlay,
+                        defaultTooltip: t.chatAudioCall,
+                        onPressed: () {
+                          if (isRelatedCall) {
+                            ref
+                                .read(callOverlayProvider.notifier)
+                                .expand(context);
+                          } else {
+                            _startGroupCall(isVideo: false);
+                          }
+                        },
+                      ),
+                    if (ref.watch(
+                      isFeatureGloballyEnabledProvider(
+                        AppFeature.liveVideoCalling,
+                      ),
+                    ))
+                      _buildCallActionButton(
+                        isVideo: true,
+                        isOngoing: isRelatedCall,
+                        isMatchingType: isRelatedCall && callOverlay.isVideo,
+                        callState: callOverlay,
+                        defaultTooltip: t.chatVideoCall,
+                        onPressed: () {
+                          if (isRelatedCall) {
+                            ref
+                                .read(callOverlayProvider.notifier)
+                                .expand(context);
+                          } else {
+                            _startGroupCall(isVideo: true);
+                          }
+                        },
+                      ),
                   ],
                   PopupMenuButton<String>(
                     icon: const AppIcon(AppIcons.ellipsisVertical),

@@ -83,21 +83,32 @@ class _CookingPageState extends ConsumerState<CookingPage>
   final Map<int, ScrollController> _stepScrollControllers = {};
   final _stepMediaKey = GlobalKey<StepVideoSyncState>();
   final _cookingHostStackKey = GlobalKey();
+  final _cookingScrollViewportKey = GlobalKey();
   final _cookingVideoSlotKey = GlobalKey();
-  final ValueNotifier<Rect?> _cookingVideoRectNotifier = ValueNotifier<Rect?>(
-    null,
+  final _cookingStageScrollController = ScrollController();
+  final ValueNotifier<({Rect slotRect, double viewportTop})?>
+  _cookingVideoGeometryNotifier =
+      ValueNotifier<({Rect slotRect, double viewportTop})?>(null);
+  final ValueNotifier<double> _sheetExtentNotifier = ValueNotifier<double>(
+    _kCookingSheetDefaultMinFraction,
   );
-  final ValueNotifier<bool> _sheetExpandedNotifier = ValueNotifier<bool>(false);
+  var _isCookingVideoExpanded = false;
   var _cookingSyncScheduled = false;
   final _voiceGuide = const CookingVoiceGuideService();
   String? _lastVoiceResponse;
 
   void _handleSheetExtentChanged() {
     if (!mounted || !_sheetController.isAttached) return;
-    final expanded = _sheetController.size > (_collapsedSheetFraction + 0.08);
-    if (_sheetExpandedNotifier.value != expanded) {
-      _sheetExpandedNotifier.value = expanded;
+    final next = _sheetController.size;
+    if ((_sheetExtentNotifier.value - next).abs() > 0.002) {
+      _sheetExtentNotifier.value = next;
     }
+  }
+
+  void _toggleCookingVideoSize() {
+    if (!mounted) return;
+    setState(() => _isCookingVideoExpanded = !_isCookingVideoExpanded);
+    _scheduleCookingVideoRectSync();
   }
 
   void _scheduleCookingVideoRectSync() {
@@ -118,17 +129,28 @@ class _CookingPageState extends ConsumerState<CookingPage>
           !slotBox.hasSize) {
         return;
       }
+      final viewportBox =
+          _cookingScrollViewportKey.currentContext?.findRenderObject()
+              as RenderBox?;
+      final viewportTop =
+          (viewportBox != null && viewportBox.hasSize)
+          ? viewportBox.localToGlobal(Offset.zero, ancestor: stackBox).dy
+          : 0.0;
       final topLeft = slotBox.localToGlobal(Offset.zero, ancestor: stackBox);
       final nextRect = topLeft & slotBox.size;
-      final prev = _cookingVideoRectNotifier.value;
+      final prev = _cookingVideoGeometryNotifier.value;
       if (prev != null &&
-          (prev.left - nextRect.left).abs() < 0.5 &&
-          (prev.top - nextRect.top).abs() < 0.5 &&
-          (prev.width - nextRect.width).abs() < 0.5 &&
-          (prev.height - nextRect.height).abs() < 0.5) {
+          (prev.viewportTop - viewportTop).abs() < 0.5 &&
+          (prev.slotRect.left - nextRect.left).abs() < 0.5 &&
+          (prev.slotRect.top - nextRect.top).abs() < 0.5 &&
+          (prev.slotRect.width - nextRect.width).abs() < 0.5 &&
+          (prev.slotRect.height - nextRect.height).abs() < 0.5) {
         return;
       }
-      _cookingVideoRectNotifier.value = nextRect;
+      _cookingVideoGeometryNotifier.value = (
+        slotRect: nextRect,
+        viewportTop: viewportTop,
+      );
     });
   }
 
@@ -181,9 +203,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
     _pageController.dispose();
     _sheetController.removeListener(_handleSheetExtentChanged);
     _sheetController.dispose();
+    _cookingStageScrollController.dispose();
     _alarmController.dispose();
-    _cookingVideoRectNotifier.dispose();
-    _sheetExpandedNotifier.dispose();
+    _cookingVideoGeometryNotifier.dispose();
+    _sheetExtentNotifier.dispose();
     _wideIngredientsScrollController.dispose();
     for (final controller in _stepScrollControllers.values) {
       controller.dispose();
@@ -256,7 +279,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
   void _scrollStepDown() {
     final session = ref.read(cookingProvider).sessions[widget.recipe.id];
     if (session == null) return;
-    final controller = _getScrollController(session.currentStepIndex);
+    final perStep = _getScrollController(session.currentStepIndex);
+    final controller = perStep.hasClients
+        ? perStep
+        : _cookingStageScrollController;
     if (controller.hasClients) {
       final nextOffset = (controller.offset + 150.0).clamp(
         0.0,
@@ -273,7 +299,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
   void _scrollStepUp() {
     final session = ref.read(cookingProvider).sessions[widget.recipe.id];
     if (session == null) return;
-    final controller = _getScrollController(session.currentStepIndex);
+    final perStep = _getScrollController(session.currentStepIndex);
+    final controller = perStep.hasClients
+        ? perStep
+        : _cookingStageScrollController;
     if (controller.hasClients) {
       final nextOffset = (controller.offset - 150.0).clamp(
         0.0,
@@ -418,11 +447,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
       return;
     }
     ref.read(cookingProvider.notifier).goToStep(widget.recipe.id, index);
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
     _speakCurrentStep(delayed: true);
   }
 
@@ -745,12 +776,118 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
   }
 
+  Widget _buildStepInstructionContent({
+    required ThemeData theme,
+    required AppLocalizations t,
+    required RecipeCookingState session,
+    required int stepIndex,
+    required dynamic step,
+    required bool useWideStation,
+  }) {
+    final stepBadgeText = t.stepNumberBadge(stepIndex + 1);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          stepBadgeText.toUpperCase(),
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2.0,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: useWideStation ? 760 : double.infinity,
+          ),
+          child: Text(
+            step.instruction,
+            textAlign: TextAlign.center,
+            style:
+                (session.largeTypeMode
+                        ? theme.textTheme.displaySmall
+                        : theme.textTheme.headlineSmall)
+                    ?.copyWith(
+                      height: session.largeTypeMode ? 1.35 : 1.5,
+                      fontWeight: session.largeTypeMode
+                          ? FontWeight.w700
+                          : null,
+                    ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStepNavigationRow({
+    required ThemeData theme,
+    required AppLocalizations t,
+    required RecipeCookingState session,
+    required List<dynamic> steps,
+    required bool isAlarmActive,
+    required EdgeInsetsGeometry padding,
+  }) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          if (session.currentStepIndex > 0)
+            Expanded(
+              flex: 2,
+              child: SleraButton.outlined(
+                size: SleraButtonSize.large,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                foregroundColor: isAlarmActive ? theme.colorScheme.error : null,
+                onPressed: () => _goPreviousStep(widget.recipe.id),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    t.back,
+                    softWrap: false,
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ),
+          if (session.currentStepIndex > 0) const SizedBox(width: AppSpacing.md),
+          Expanded(
+            flex: 3,
+            child: SleraButton.filled(
+              size: SleraButtonSize.large,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
+              foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
+              onPressed: session.currentStepIndex < steps.length - 1
+                  ? () => _goNextStep(widget.recipe.id)
+                  : () => _finishCooking(session, steps),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  session.currentStepIndex < steps.length - 1
+                      ? t.nextStep
+                      : t.finish,
+                  softWrap: false,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _goPreviousStep(String recipeId) {
     ref.read(cookingProvider.notifier).previousStep(recipeId);
-    _pageController.previousPage(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    if (_pageController.hasClients) {
+      _pageController.previousPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   void _goNextStep(String recipeId) {
@@ -758,10 +895,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
     final nextIdx = (session?.currentStepIndex ?? 0) + 1;
     ref.read(soundServiceProvider).playStep(nextIdx + 1);
     ref.read(cookingProvider.notifier).nextStep(recipeId);
-    _pageController.nextPage(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    if (_pageController.hasClients) {
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   Future<void> _finishCooking(
@@ -988,6 +1127,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
           ),
           actions: [
             SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
               appIcon: AppIcons.textFormatSize,
               selected: session.largeTypeMode,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
@@ -996,8 +1136,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   .read(cookingProvider.notifier)
                   .toggleLargeTypeMode(widget.recipe.id),
             ),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 2),
             SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
               appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
               selected: session.handsFreeMode,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
@@ -1006,8 +1147,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   .read(cookingProvider.notifier)
                   .toggleHandsFreeMode(widget.recipe.id),
             ),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 2),
             SleraIconButton.ghost(
+              size: SleraIconButtonSize.small,
               appIcon: AppIcons.tasteRescue,
               selected: true,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
@@ -1018,9 +1160,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 currentStepIndex: session.currentStepIndex,
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 2),
             if (isAlarmActive) ...[
               SleraIconButton.ghost(
+                size: SleraIconButtonSize.small,
                 appIcon: AppIcons.bellSlash,
                 selected: true,
                 onPressed: () => ref
@@ -1029,7 +1172,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 iconColor: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 2),
             ],
             Consumer(
               builder: (context, ref, _) {
@@ -1158,291 +1301,469 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         },
                       ),
 
-                      if (sharedVideoUrl != null &&
-                          activeStep?.videoTimestamp != null &&
-                          activeStep!.videoTimestamp! > 0)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            AppSpacing.sm,
-                            AppSpacing.md,
-                            AppSpacing.xs,
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                                vertical: AppSpacing.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.full,
-                                ),
+                      if (sharedVideoUrl != null) ...[
+                        // Pinned persistent video header + slot stays anchored across
+                        // steps and scrolls so playback never wiggles or scrolls away.
+                        Column(
+                          key: _cookingScrollViewportKey,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.sm,
+                                AppSpacing.md,
+                                AppSpacing.xs,
                               ),
                               child: Row(
-                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const AppIcon(
-                                    AppIcons.timer,
-                                    size: 12,
-                                    color: AppColors.warning,
+                                  if (activeStep?.videoTimestamp != null &&
+                                      activeStep!.videoTimestamp! > 0)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
+                                        vertical: AppSpacing.xs,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme
+                                            .colorScheme
+                                            .surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.full,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const AppIcon(
+                                            AppIcons.timer,
+                                            size: 12,
+                                            color: AppColors.warning,
+                                          ),
+                                          const SizedBox(
+                                            width: AppSpacing.xs,
+                                          ),
+                                          Text(
+                                            formatClipTimestampRange(
+                                              activeStep.videoTimestamp,
+                                              activeStep.videoEndTimestamp,
+                                            ),
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  const Spacer(),
+                                  Material(
+                                    color: AppColors.transparent,
+                                    child: InkWell(
+                                      onTap: () => _stepMediaKey
+                                          .currentState
+                                          ?.restartFromTimestamp(),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.full,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.sm,
+                                          vertical: AppSpacing.xs,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: theme
+                                              .colorScheme
+                                              .surfaceContainerHighest
+                                              .withValues(alpha: 0.9),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.full,
+                                          ),
+                                          border: Border.all(
+                                            color: theme
+                                                .colorScheme
+                                                .outlineVariant
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              AppIcons.undo,
+                                              size: 13,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                            const SizedBox(
+                                              width: AppSpacing.xs,
+                                            ),
+                                            Text(
+                                              t.videoReplayTooltip,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
-                                  Text(
-                                    formatClipTimestampRange(
-                                      activeStep.videoTimestamp,
-                                      activeStep.videoEndTimestamp,
-                                    ),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                                  Material(
+                                    color: AppColors.transparent,
+                                    child: InkWell(
+                                      onTap: _toggleCookingVideoSize,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.full,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.sm,
+                                          vertical: AppSpacing.xs,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: theme
+                                              .colorScheme
+                                              .surfaceContainerHighest
+                                              .withValues(alpha: 0.9),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.full,
+                                          ),
+                                          border: Border.all(
+                                            color: theme
+                                                .colorScheme
+                                                .outlineVariant
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon.svg(
+                                              _isCookingVideoExpanded
+                                                  ? SleraIcons.arrow_down_right
+                                                  : SleraIcons.arrow_up_left,
+                                              size: 13,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                            const SizedBox(
+                                              width: AppSpacing.xs,
+                                            ),
+                                            Text(
+                                              _isCookingVideoExpanded
+                                                  ? t.cookingVideoCollapseTooltip
+                                                  : t.cookingVideoExpandTooltip,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ),
-                      Builder(
-                        builder: (context) {
-                          if (sharedVideoUrl == null) {
-                            return const SizedBox.shrink();
-                          }
-                          final isPortrait =
-                              isPortraitSocialVideoUrl(sharedVideoUrl) ||
-                              (session.recipe.sourceUrl != null &&
-                                  isPortraitSocialVideoUrl(
-                                    session.recipe.sourceUrl!,
-                                  ));
-                          final double inlineHeight;
-                          if (isPortrait) {
-                            inlineHeight = useWideStation
-                                ? 320.0
-                                : (constraints.maxHeight * 0.40)
-                                      .clamp(280.0, 360.0)
+                            Builder(
+                              builder: (context) {
+                                final isPortrait =
+                                    isPortraitSocialVideoUrl(sharedVideoUrl) ||
+                                    (session.recipe.sourceUrl != null &&
+                                        isPortraitSocialVideoUrl(
+                                          session.recipe.sourceUrl!,
+                                        ));
+                                final maxAllowedHeight = math.max(
+                                  180.0,
+                                  constraints.maxHeight * 0.62,
+                                );
+                                final double inlineHeight;
+                                if (isPortrait) {
+                                  inlineHeight = _isCookingVideoExpanded
+                                      ? (useWideStation
+                                            ? 440.0
+                                            : (constraints.maxHeight * 0.54)
+                                                  .clamp(320.0, maxAllowedHeight)
+                                                  .toDouble())
+                                      : (useWideStation
+                                            ? 300.0
+                                            : (constraints.maxHeight * 0.34)
+                                                  .clamp(210.0, 270.0)
+                                                  .toDouble());
+                                } else {
+                                  final baseWidth = useWideStation
+                                      ? 560.0
+                                      : math.max(
+                                          280.0,
+                                          constraints.maxWidth -
+                                              AppSpacing.md * 2,
+                                        );
+                                  inlineHeight = (baseWidth * (9 / 16))
+                                      .clamp(
+                                        180.0,
+                                        _isCookingVideoExpanded ? 320.0 : 230.0,
+                                      )
                                       .toDouble();
-                          } else {
-                            final baseWidth = useWideStation
-                                ? 560.0
-                                : math.max(
-                                    280.0,
-                                    constraints.maxWidth - AppSpacing.md * 2,
-                                  );
-                            inlineHeight = (baseWidth * (9 / 16))
-                                .clamp(200.0, 320.0)
-                                .toDouble();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.md,
-                              AppSpacing.xs,
-                              AppSpacing.md,
-                              AppSpacing.xs,
-                            ),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: useWideStation ? 560 : double.infinity,
-                              ),
-                              child: SizedBox(
-                                key: _cookingVideoSlotKey,
-                                height: inlineHeight,
-                                width: double.infinity,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-
-                      Expanded(
-                        child: PageView.builder(
-                          controller: _pageController,
-                          onPageChanged: (index) {
-                            // Handle swipe sync
-                          },
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: steps.length,
-                          itemBuilder: (context, index) {
-                            final step = steps[index];
-                            final sharedVideoUrl = _sharedCookingVideoUrl(
-                              session.recipe,
-                            );
-                            final stepSpecificVideos = step.videoUrls
-                                .where((u) => u.trim() != sharedVideoUrl)
-                                .toList(growable: false);
-                            final hasStepMedia =
-                                step.imageUrls.isNotEmpty ||
-                                stepSpecificVideos.isNotEmpty;
-                            final isCurrentStep =
-                                index == session.currentStepIndex;
-                            final stepBadgeText = t.stepNumberBadge(index + 1);
-
-                            return SingleChildScrollView(
-                              controller: _getScrollController(index),
-                              padding: stepPadding,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (hasStepMedia) ...[
-                                    StepVideoSync(
-                                      key: sharedVideoUrl == null && isCurrentStep
-                                          ? _stepMediaKey
-                                          : null,
-                                      imageUrls: step.imageUrls,
-                                      videoUrls: stepSpecificVideos,
-                                      fallbackSourceUrl:
-                                          session.recipe.sourceUrl,
-                                      videoTimestamp: step.videoTimestamp,
-                                      videoEndTimestamp: step.videoEndTimestamp,
-                                      enforceClipEnd: false,
-                                      compactPortrait: !useWideStation,
-                                    ),
-                                    const SizedBox(height: AppSpacing.md),
-                                  ],
-                                  Text(
-                                    stepBadgeText.toUpperCase(),
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      color: theme.colorScheme.primary,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 2.0,
-                                    ),
+                                }
+                                return Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    _isCookingVideoExpanded && isPortrait
+                                        ? AppSpacing.sm
+                                        : AppSpacing.md,
+                                    AppSpacing.xs,
+                                    _isCookingVideoExpanded && isPortrait
+                                        ? AppSpacing.sm
+                                        : AppSpacing.md,
+                                    AppSpacing.xs,
                                   ),
-                                  const SizedBox(height: AppSpacing.md),
-                                  ConstrainedBox(
+                                  child: ConstrainedBox(
                                     constraints: BoxConstraints(
                                       maxWidth: useWideStation
-                                          ? 760
+                                          ? 560
                                           : double.infinity,
                                     ),
-                                    child: Text(
-                                      step.instruction,
-                                      textAlign: TextAlign.center,
-                                      style:
-                                          (session.largeTypeMode
-                                                  ? theme.textTheme.displaySmall
-                                                  : theme
-                                                        .textTheme
-                                                        .headlineSmall)
-                                              ?.copyWith(
-                                                height: session.largeTypeMode
-                                                    ? 1.35
-                                                    : 1.5,
-                                                fontWeight:
-                                                    session.largeTypeMode
-                                                    ? FontWeight.w700
-                                                    : null,
-                                              ),
+                                    child: SizedBox(
+                                      key: _cookingVideoSlotKey,
+                                      height: inlineHeight,
+                                      width: double.infinity,
                                     ),
                                   ),
-                                  SizedBox(height: stepBottomSpacer),
-                                ],
-                              ),
-                            );
-                          },
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      ),
-                      if (session.timers.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        CookingTimer(recipeId: widget.recipe.id),
-                      ],
-                      if (session.handsFreeMode) ...[
-                        SizedBox(height: handsFreeSpacer),
-                      ] else ...[
-                        const SizedBox(height: AppSpacing.xl),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            AppSpacing.xl,
-                            0,
-                            AppSpacing.xl,
-                            bottomInset,
-                          ),
-                          child: Row(
-                            children: [
-                              if (session.currentStepIndex > 0)
-                                Expanded(
-                                  child: SleraButton.outlined(
-                                    size: SleraButtonSize.large,
-                                    width: double.infinity,
-                                    foregroundColor: isAlarmActive
-                                        ? theme.colorScheme.error
-                                        : null,
-                                    label: t.back,
-                                    onPressed: () {
-                                      _goPreviousStep(widget.recipe.id);
-                                    },
+                        Expanded(
+                          child: SingleChildScrollView(
+                            controller: _cookingStageScrollController,
+                            physics: const BouncingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics(),
+                            ),
+                            padding: EdgeInsets.only(bottom: bottomInset),
+                            child: Column(
+                              children: [
+                                if (activeStep != null)
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: useWideStation
+                                          ? AppSpacing.xxl
+                                          : AppSpacing.xl,
+                                      vertical: AppSpacing.md,
+                                    ),
+                                    child: AnimatedSwitcher(
+                                      duration: AppAnimations.fast,
+                                      child: KeyedSubtree(
+                                        key: ValueKey<int>(
+                                          session.currentStepIndex,
+                                        ),
+                                        child: _buildStepInstructionContent(
+                                          theme: theme,
+                                          t: t,
+                                          session: session,
+                                          stepIndex: session.currentStepIndex,
+                                          step: activeStep,
+                                          useWideStation: useWideStation,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              if (session.currentStepIndex > 0)
-                                const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                flex: 2,
-                                child: SleraButton.filled(
-                                  size: SleraButtonSize.large,
-                                  width: double.infinity,
-                                  backgroundColor: isAlarmActive
-                                      ? theme.colorScheme.error
-                                      : null,
-                                  foregroundColor: isAlarmActive
-                                      ? AppColors.textOnPrimary
-                                      : null,
-                                  label:
-                                      session.currentStepIndex <
-                                          steps.length - 1
-                                      ? t.nextStep
-                                      : t.finish,
-                                  onPressed:
-                                      session.currentStepIndex <
-                                          steps.length - 1
-                                      ? () => _goNextStep(widget.recipe.id)
-                                      : () => _finishCooking(session, steps),
-                                ),
-                              ),
-                            ],
+                                if (session.timers.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  CookingTimer(recipeId: widget.recipe.id),
+                                ],
+                                if (session.handsFreeMode) ...[
+                                  SizedBox(height: handsFreeSpacer),
+                                ] else ...[
+                                  const SizedBox(height: AppSpacing.lg),
+                                  _buildStepNavigationRow(
+                                    theme: theme,
+                                    t: t,
+                                    session: session,
+                                    steps: steps,
+                                    isAlarmActive: isAlarmActive,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xl,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
+                      ] else ...[
+                        Expanded(
+                          child: PageView.builder(
+                            controller: _pageController,
+                            onPageChanged: (index) {
+                              // Handle swipe sync
+                            },
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: steps.length,
+                            itemBuilder: (context, index) {
+                              final step = steps[index];
+                              final stepSpecificVideos = step.videoUrls
+                                  .toList(growable: false);
+                              final hasStepMedia =
+                                  step.imageUrls.isNotEmpty ||
+                                  stepSpecificVideos.isNotEmpty;
+                              final isCurrentStep =
+                                  index == session.currentStepIndex;
+
+                              return SingleChildScrollView(
+                                controller: _getScrollController(index),
+                                padding: stepPadding,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (hasStepMedia) ...[
+                                      StepVideoSync(
+                                        key: isCurrentStep
+                                            ? _stepMediaKey
+                                            : null,
+                                        imageUrls: step.imageUrls,
+                                        videoUrls: stepSpecificVideos,
+                                        fallbackSourceUrl:
+                                            session.recipe.sourceUrl,
+                                        videoTimestamp: step.videoTimestamp,
+                                        videoEndTimestamp:
+                                            step.videoEndTimestamp,
+                                        enforceClipEnd: false,
+                                        compactPortrait: !useWideStation,
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                    ],
+                                    _buildStepInstructionContent(
+                                      theme: theme,
+                                      t: t,
+                                      session: session,
+                                      stepIndex: index,
+                                      step: step,
+                                      useWideStation: useWideStation,
+                                    ),
+                                    SizedBox(height: stepBottomSpacer),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        if (session.timers.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          CookingTimer(recipeId: widget.recipe.id),
+                        ],
+                        if (session.handsFreeMode) ...[
+                          SizedBox(height: handsFreeSpacer),
+                        ] else ...[
+                          const SizedBox(height: AppSpacing.xl),
+                          _buildStepNavigationRow(
+                            theme: theme,
+                            t: t,
+                            session: session,
+                            steps: steps,
+                            isAlarmActive: isAlarmActive,
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.xl,
+                              0,
+                              AppSpacing.xl,
+                              bottomInset,
+                            ),
+                          ),
+                        ],
                       ],
                     ],
                   ),
                 ),
                 if (sharedVideoUrl != null)
-                  ValueListenableBuilder<Rect?>(
-                    valueListenable: _cookingVideoRectNotifier,
-                    builder: (context, slotRect, _) {
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: _sheetExpandedNotifier,
-                        builder: (context, isSheetExpanded, _) {
+                  ValueListenableBuilder<({Rect slotRect, double viewportTop})?>(
+                    valueListenable: _cookingVideoGeometryNotifier,
+                    builder: (context, videoGeo, _) {
+                      return ValueListenableBuilder<double>(
+                        valueListenable: _sheetExtentNotifier,
+                        builder: (context, sheetExtent, _) {
                           final screenSize = MediaQuery.sizeOf(context);
-                          final targetVisible = slotRect != null;
-                          final hideForWebSheet =
-                              kIsWeb && !useWideStation && isSheetExpanded;
+                          final targetVisible = videoGeo != null;
                           final targetRect =
-                              slotRect ??
+                              videoGeo?.slotRect ??
                               Rect.fromLTWH(0, -300, screenSize.width, 240);
+                          final viewportTop = videoGeo?.viewportTop ?? 0.0;
+                          final clampedExtent = sheetExtent.clamp(
+                            collapsedSheetFraction,
+                            _kCookingSheetMaxFraction,
+                          );
+                          final sheetTopY =
+                              constraints.maxHeight * (1.0 - clampedExtent);
+                          final maxBottom = (!useWideStation && kIsWeb)
+                              ? math.min(targetRect.bottom, sheetTopY)
+                              : targetRect.bottom;
+                          final clippedTop = math.max(
+                            viewportTop,
+                            targetRect.top,
+                          );
+                          final clippedBottom = math.min(
+                            targetRect.bottom,
+                            maxBottom,
+                          );
+                          final visibleHeight = math.max(
+                            0.0,
+                            clippedBottom - clippedTop,
+                          );
+                          final topCropOffset = clippedTop - targetRect.top;
+                          final isClippedTop = topCropOffset > 1.0;
+                          final isClippedBottom =
+                              clippedBottom < targetRect.bottom - 1.0;
 
                           return Positioned(
                             left: targetRect.left,
-                            top: targetRect.top,
+                            top: clippedTop,
                             width: targetRect.width,
-                            height: targetRect.height,
+                            height: visibleHeight,
                             child: Offstage(
-                              offstage: !targetVisible || hideForWebSheet,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.xl,
-                                ),
-                                child: StepVideoSync(
-                                  key: _stepMediaKey,
-                                  imageUrls: const [],
-                                  videoUrls: const [],
-                                  fallbackVideoUrl: sharedVideoUrl,
-                                  fallbackSourceUrl: session.recipe.sourceUrl,
-                                  videoTimestamp: activeStep?.videoTimestamp,
-                                  enforceClipEnd: false,
-                                  autoActivateEmbed: true,
-                                  compactPortrait: !useWideStation,
-                                  fillFrame: true,
-                                  showTimestampBadge: false,
-                                  height: targetRect.height,
+                              offstage: !targetVisible || visibleHeight < 24.0,
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  alignment: Alignment.topCenter,
+                                  minWidth: targetRect.width,
+                                  maxWidth: targetRect.width,
+                                  minHeight: targetRect.height,
+                                  maxHeight: targetRect.height,
+                                  child: Transform.translate(
+                                    offset: Offset(0, -topCropOffset),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.vertical(
+                                        top: isClippedTop
+                                            ? Radius.zero
+                                            : const Radius.circular(
+                                                AppRadius.xl,
+                                              ),
+                                        bottom: isClippedBottom
+                                            ? Radius.zero
+                                            : const Radius.circular(
+                                                AppRadius.xl,
+                                              ),
+                                      ),
+                                      child: StepVideoSync(
+                                        key: _stepMediaKey,
+                                        imageUrls: const [],
+                                        videoUrls: const [],
+                                        fallbackVideoUrl: sharedVideoUrl,
+                                        fallbackSourceUrl:
+                                            session.recipe.sourceUrl,
+                                        videoTimestamp:
+                                            activeStep?.videoTimestamp,
+                                        enforceClipEnd: false,
+                                        autoActivateEmbed: true,
+                                        compactPortrait: !useWideStation,
+                                        fillFrame: true,
+                                        fillAvailableWidth:
+                                            _isCookingVideoExpanded &&
+                                            !useWideStation,
+                                        showTimestampBadge: false,
+                                        height: targetRect.height,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1510,15 +1831,17 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   ),
                 if (isAlarmActive)
                   Positioned.fill(
-                    child: AnimatedBuilder(
-                      animation: _alarmController,
-                      builder: (context, child) => Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: theme.colorScheme.error.withValues(
-                              alpha: _alarmController.value,
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _alarmController,
+                        builder: (context, child) => Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.colorScheme.error.withValues(
+                                alpha: _alarmController.value,
+                              ),
+                              width: 8,
                             ),
-                            width: 8,
                           ),
                         ),
                       ),

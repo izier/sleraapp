@@ -11,7 +11,9 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -132,9 +134,12 @@ class _ProfileDetailContent extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = userProfileDetailUsesBoundedContentForWidth(width);
     final recipesAsync = ref.watch(userRecipesProvider(profile.id));
+    final showBites = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    );
     final theme = Theme.of(context);
     return DefaultTabController(
-      length: 3,
+      length: showBites ? 3 : 2,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -193,13 +198,14 @@ class _ProfileDetailContent extends ConsumerWidget {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
+                  if (showBites)
+                    SleraTabItem(
+                      value: 1,
+                      label: t.bites,
+                      iconPair: AppIcons.video,
+                    ),
                   SleraTabItem(
-                    value: 1,
-                    label: t.bites,
-                    iconPair: AppIcons.video,
-                  ),
-                  SleraTabItem(
-                    value: 2,
+                    value: showBites ? 2 : 1,
                     label: t.reposts,
                     iconPair: AppIcons.repost,
                   ),
@@ -209,8 +215,8 @@ class _ProfileDetailContent extends ConsumerWidget {
           ],
           body: TabBarView(
             children: [
-              UserRecipeListTab(userId: profile.id),
-              UserBitesListTab(userId: profile.id),
+              UserRecipeListTab(userId: profile.id, isSelf: isMe),
+              if (showBites) UserBitesListTab(userId: profile.id),
               ProfileRepostsTab(
                 userId: profile.id,
                 userDisplayName: profile.displayName,
@@ -301,7 +307,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                     ),
                   ],
                 ),
-                loading: () => const AppleLinearProgressIndicator(),
+                loading: () => const SizedBox(height: 36),
                 error: (_, _) => const SizedBox.shrink(),
               ),
             ),

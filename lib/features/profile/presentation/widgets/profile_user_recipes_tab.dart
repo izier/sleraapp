@@ -24,8 +24,13 @@ bool profileUsesBoundedContentForWidth(double width) {
 }
 
 class UserRecipeListTab extends ConsumerStatefulWidget {
-  const UserRecipeListTab({super.key, required this.userId});
+  const UserRecipeListTab({
+    super.key,
+    required this.userId,
+    this.isSelf = true,
+  });
   final String userId;
+  final bool isSelf;
 
   @override
   ConsumerState<UserRecipeListTab> createState() => _UserRecipeListTabState();
@@ -104,13 +109,22 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
                 AppEmptyState.empty(
                   useSliver: true,
                   iconPair: AppIcons.docText,
-                  title: t.profileNoRecipesYetTitle,
-                  message: t.profileNoRecipesYetBody,
-                  action: SleraButton.outlined(
-                    onPressed: () => context.push(RouteNames.recipeEditor),
-                    icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
-                    label: t.createRecipe,
-                  ),
+                  title: widget.isSelf
+                      ? t.profileNoRecipesYetTitle
+                      : t.profileUserNoRecipesTitle,
+                  message: widget.isSelf
+                      ? t.profileNoRecipesYetBody
+                      : t.profileUserNoRecipesBody,
+                  action: widget.isSelf
+                      ? SleraButton.outlined(
+                          onPressed: () => context.push(RouteNames.recipeEditor),
+                          icon: const AppIcon(
+                            AppIcons.add,
+                            size: AppIconSize.inline,
+                          ),
+                          label: t.createRecipe,
+                        )
+                      : null,
                 )
               else
                 SliverPadding(

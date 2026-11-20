@@ -6,6 +6,7 @@ import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_youtube_embed.dart';
+import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
 
 Finder _findAppIcon(AppIconPair pair, {bool selected = false}) =>
     find.byWidgetPredicate(
@@ -511,5 +512,74 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'stretches singular hero video across full screen width with zero border radius when fillAvailableWidth is true',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: const Scaffold(
+              body: SizedBox(
+                width: 390,
+                height: 560,
+                child: StepVideoSync(
+                  imageUrls: [],
+                  videoUrls: ['https://www.youtube.com/shorts/Pap9qlLcweI'],
+                  fillFrame: true,
+                  fillAvailableWidth: true,
+                  borderRadius: BorderRadius.zero,
+                  height: 560,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final embedSize = tester.getSize(find.byType(StepYouTubeEmbed));
+        expect(embedSize.width, closeTo(390.0, 1.0));
+        expect(embedSize.height, closeTo(560.0, 1.0));
+        final embed = tester.widget<StepYouTubeEmbed>(
+          find.byType(StepYouTubeEmbed),
+        );
+        expect(embed.borderRadius, BorderRadius.zero);
+      },
+    );
+  });
+
+  group('WebModalRouteObserver', () {
+    testWidgets('tracks PopupRoute dialogs so Web embeds yield pointers', (
+      tester,
+    ) async {
+      WebEmbedPointerGuard.resetForTest();
+      expect(WebEmbedPointerGuard.modalOpen.value, isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [WebModalRouteObserver()],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (ctx) => const Dialog(child: Text('Timer Modal')),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(WebEmbedPointerGuard.modalOpen.value, isTrue);
+
+      Navigator.of(tester.element(find.text('Timer Modal'))).pop();
+      await tester.pumpAndSettle();
+      expect(WebEmbedPointerGuard.modalOpen.value, isFalse);
+    });
   });
 }

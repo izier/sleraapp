@@ -290,7 +290,7 @@ class HomeDailyFocusCard extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
-                        '${recipe.ingredients.length} ${t.ingredients} · ${recipe.servings} ${t.servings}',
+                        '${recipe.ingredients.length == 1 ? t.ingredientCountOne : t.ingredientCountOther(recipe.ingredients.length)} · ${recipe.servings == 1 ? t.servingCountOne : t.servingCountOther(recipe.servings)}',
                         style: AppTypography.caption1.copyWith(
                           color: ext.textSecondary,
                         ),
@@ -305,6 +305,7 @@ class HomeDailyFocusCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
+                flex: 2,
                 child: SleraButton.outlined(
                   label: t.seeMore,
                   onPressed: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
@@ -312,7 +313,7 @@ class HomeDailyFocusCard extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: SleraButton.filled(
                   label: t.cookNow,
                   icon: const AppIcon(

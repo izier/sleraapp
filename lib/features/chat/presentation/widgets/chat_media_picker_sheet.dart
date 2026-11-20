@@ -581,11 +581,11 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                             _selectedCategoryIndex == 0
                                 ? (_selectedAlbum != null
                                     ? (_selectedAlbum!.name == 'Recent'
-                                        ? 'Medias'
+                                        ? t.chatMediaTab
                                         : _selectedAlbum!.name)
-                                    : 'Medias')
+                                    : t.chatMediaTab)
                                 : (_selectedCategoryIndex == 1
-                                    ? 'Files'
+                                    ? t.chatFilesTab
                                     : (_selectedCategoryIndex == 2
                                         ? t.chatLocation
                                         : (_selectedCategoryIndex == 3
@@ -1067,53 +1067,54 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                   return SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
-                    clipBehavior: Clip.none,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         _BottomActionTab(
                           icon: AppIcons.gallery,
-                          label: 'Medias',
+                          label: t.chatMediaTab,
                           isActive: _selectedCategoryIndex == 0,
                           onTap: () => _onCategoryTapped(0),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.docText,
-                          label: 'Files',
+                          label: t.chatFilesTab,
                           isActive: _selectedCategoryIndex == 1,
                           onTap: () => _onCategoryTapped(1),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.location,
                           label: t.chatLocation,
                           isActive: _selectedCategoryIndex == 2,
                           onTap: () => _onCategoryTapped(2),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.recipes,
                           label: t.recipes,
                           isActive: _selectedCategoryIndex == 3,
                           onTap: () => _onCategoryTapped(3),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.shopping,
                           label: t.shopping,
                           isActive: _selectedCategoryIndex == 4,
                           onTap: () => _onCategoryTapped(4),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.checkSquare,
                           label: t.chatChecklist,
                           isActive: _selectedCategoryIndex == 5,
                           onTap: () => _onCategoryTapped(5),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.xs),
                         _BottomActionTab(
                           icon: AppIcons.chartBar,
                           label: t.chatPoll,

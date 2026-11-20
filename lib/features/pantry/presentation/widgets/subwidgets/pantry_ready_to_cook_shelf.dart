@@ -183,7 +183,9 @@ class _PantryMatchCard extends ConsumerWidget {
                         borderRadius: AppRadius.pillRadius,
                       ),
                       child: Text(
-                        '${recipe.servings} porsi',
+                        recipe.servings == 1
+                            ? t.servingCountOne
+                            : t.servingCountOther(recipe.servings),
                         style: AppTypography.caption2Emphasized.copyWith(
                           color: AppColors.textOnDark,
                         ),

@@ -56,7 +56,7 @@ class FloatingNavBar extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: ext.surfaceElevatedColor.withValues(
-                  alpha: isDark ? 0.84 : 0.88,
+                  alpha: isDark ? 0.94 : 0.96,
                 ),
                 borderRadius: AppRadius.pillRadius,
                 border: Border.all(color: ext.borderHairline, width: 0.6),

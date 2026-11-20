@@ -57,7 +57,7 @@ class ProfileCollectionHighlights extends ConsumerWidget {
         : ref.watch(userPublicCollectionsProvider(userId));
 
     return collectionsAsync.when(
-      loading: () => const SizedBox(height: 94),
+      loading: () => const SizedBox(height: 96),
       error: (_, _) => const SizedBox.shrink(),
       data: (collections) {
         if (!isSelf && collections.isEmpty) {

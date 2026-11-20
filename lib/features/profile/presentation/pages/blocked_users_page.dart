@@ -37,7 +37,7 @@ class BlockedUsersPage extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyState.empty(
-                  iconPair: AppIcons.eye,
+                  iconPair: AppIcons.eyeSlash,
                   title: t.noBlockedUsers,
                   compact: true,
                 ),

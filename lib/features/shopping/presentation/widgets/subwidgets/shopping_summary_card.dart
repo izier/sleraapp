@@ -12,6 +12,7 @@ import 'package:slera/features/shopping/presentation/providers/shopping_price_es
 import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export_sheet.dart';
 import 'package:slera/features/shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/gates/feature_gate.dart';
@@ -71,43 +72,55 @@ class ShoppingSummaryCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: SleraButton.outlined(
-                  size: SleraButtonSize.small,
-                  width: double.infinity,
-                  icon: AppIcon(
-                    AppIcons.chartBar,
-                    color: theme.colorScheme.primary,
-                    size: AppIconSize.inline - 2,
+          Builder(
+            builder: (context) {
+              final showMarketRadar = ref.watch(
+                isFeatureGloballyEnabledProvider(AppFeature.marketRadarTrends),
+              );
+              return Row(
+                children: [
+                  if (showMarketRadar) ...[
+                    Expanded(
+                      child: SleraButton.outlined(
+                        size: SleraButtonSize.small,
+                        width: double.infinity,
+                        icon: AppIcon(
+                          AppIcons.chartBar,
+                          color: theme.colorScheme.primary,
+                          size: AppIconSize.inline - 2,
+                        ),
+                        label: t.marketRadarTitle,
+                        onPressed: () => SleraMarketRadarSheet.show(context),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                  ],
+                  Expanded(
+                    child: SleraButton.filled(
+                      size: SleraButtonSize.small,
+                      width: double.infinity,
+                      icon: const AppIcon(
+                        AppIcons.addToCart,
+                        color: AppColors.textOnPrimary,
+                        size: AppIconSize.inline - 2,
+                      ),
+                      label: t.shoppingExportCart,
+                      onPressed: () {
+                        final uncompletedItems = items
+                            .where((i) => !i.isChecked)
+                            .toList();
+                        if (uncompletedItems.isNotEmpty) {
+                          GroceryCartExportSheet.show(
+                            context,
+                            uncompletedItems,
+                          );
+                        }
+                      },
+                    ),
                   ),
-                  label: t.marketRadarTitle,
-                  onPressed: () => SleraMarketRadarSheet.show(context),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: SleraButton.filled(
-                  size: SleraButtonSize.small,
-                  width: double.infinity,
-                  icon: const AppIcon(
-                    AppIcons.addToCart,
-                    color: AppColors.textOnPrimary,
-                    size: AppIconSize.inline - 2,
-                  ),
-                  label: t.shoppingExportCart,
-                  onPressed: () {
-                    final uncompletedItems = items
-                        .where((i) => !i.isChecked)
-                        .toList();
-                    if (uncompletedItems.isNotEmpty) {
-                      GroceryCartExportSheet.show(context, uncompletedItems);
-                    }
-                  },
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
 
           if (totalPrice > 0 ||
@@ -383,7 +396,7 @@ String shoppingPriceTrustScope(ShoppingTripPriceEstimate estimate) {
   return parts.isEmpty ? 'local kitchen' : parts.join(' · ');
 }
 
-class _StorePriceSpreadComparison extends StatelessWidget {
+class _StorePriceSpreadComparison extends ConsumerWidget {
   const _StorePriceSpreadComparison({
     required this.estimate,
     required this.personalization,
@@ -393,10 +406,13 @@ class _StorePriceSpreadComparison extends StatelessWidget {
   final UserPersonalization? personalization;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
     final userPers = personalization ?? UserPersonalization.empty();
+    final showMarketRadar = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.marketRadarTrends),
+    );
 
     final pasarCost = estimate.totalMin > 0
         ? estimate.totalMin
@@ -410,7 +426,9 @@ class _StorePriceSpreadComparison extends StatelessWidget {
     );
 
     return SleraCard.outlined(
-      onTap: () => SleraMarketRadarSheet.show(context),
+      onTap: showMarketRadar
+          ? () => SleraMarketRadarSheet.show(context)
+          : null,
       borderRadius: AppRadius.sm,
       padding: const EdgeInsets.all(AppSpacing.sm),
       borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),

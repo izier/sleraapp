@@ -130,7 +130,7 @@
   "saveIngredient": "Save ingredient",
   "saveStep": "Save step",
   "menu": "Menu",
-  "logout": "Logout",
+  "logout": "Log Out",
   "settings": "Settings",
   "accountSettingsTitle": "Account",
   "preferencesSettingsTitle": "Preferences",
@@ -147,7 +147,7 @@
   "reports": "Reports",
   "reportsSubtitle": "Reports you send are saved for moderation review.",
   "privacyPolicy": "Privacy Policy",
-  "privacyPolicySubtitle": "A public policy link is not connected yet; current data boundaries are listed below.",
+  "privacyPolicySubtitle": "View how Slera handles your public profile and private kitchen data.",
   "privacyRulesSummary": "Your public profile, private kitchen data, and household data use separate access rules.",
   "notificationSettingsSubtitle": "Open your notification inbox and notification actions.",
   "notificationSettingsFutureControls": "Device push preference switches are not connected yet; inbox actions above are live.",
@@ -254,7 +254,22 @@
   "searchPartialFailureMessage": "The results already shown are safe to browse. Retry to continue loading.",
   "addMissingToShoppingTooltip": "Add missing ingredients to shopping",
   "shoppingRecipeAlreadyCovered": "Nice, your pantry and shopping list already cover this recipe.",
-  "shoppingRecipeIngredientsAdded": "Added {count} missing ingredients to your shopping list.",
+  "shoppingRecipeIngredientsAdded": "{count, plural, =1{Added 1 missing ingredient to your shopping list.} other{Added {count} missing ingredients to your shopping list.}}",
+  "@shoppingRecipeIngredientsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingAddMissingIngredientsPrompt": "{count, plural, =1{Add 1 missing ingredient to your shopping list.} other{Add {count} missing ingredients to your shopping list.}}",
+  "@shoppingAddMissingIngredientsPrompt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shoppingRecipeCoverage": "Covers {quantity}",
   "shoppingBoughtAddedToPantry": "{name} is stocked in your pantry now.",
   "shoppingQuickAddTitle": "Quick add",
@@ -329,7 +344,7 @@
   "voiceGuideSettingsTitle": "Voice guide",
   "voiceGuideSettingsSubtitle": "Spoken cooking steps, confirmations, timers, and language",
   "voiceGuideEnabled": "Voice guide",
-  "voiceGuideEnabledSubtitle": "Let SLERA speak during hands-free cooking.",
+  "voiceGuideEnabledSubtitle": "Let Slera speak during hands-free cooking.",
   "voiceAutoReadNextStep": "Auto-read next step",
   "voiceAutoReadNextStepSubtitle": "Read the new step after next or previous commands.",
   "voiceConfirmActions": "Confirm actions aloud",
@@ -500,11 +515,12 @@
   "makeHalal": "Make it halal",
   "alternativeIngredient": "Alternative ingredient",
   "servingsScaled": "Scaled for {count} servings",
+  "servingsScaledFrom": "scaled from {count}",
   "personalizationLoadError": "Could not load your kitchen profile.",
   "personalizationTitleSettings": "Personalization",
-  "personalizationTitleOnboarding": "Make SLERA yours",
+  "personalizationTitleOnboarding": "Make Slera yours",
   "personalizationSkip": "Skip",
-  "personalizationIntro": "Tell SLERA what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.",
+  "personalizationIntro": "Tell Slera what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.",
   "personalizationEatingStyle": "Eating style",
   "personalizationFoodProhibitions": "Food prohibitions",
   "personalizationAllergies": "Allergies",
@@ -535,7 +551,7 @@
   "personalizationSubdistrictHint": "e.g. Gandaria Utara, Baratajaya",
   "personalizationAddressLabel": "Street / Venue Address",
   "personalizationAddressHint": "e.g. Jl. Senopati No. 12, Apt 4B",
-  "quantityDisplayTitle": "How should SLERA show quantities?",
+  "quantityDisplayTitle": "How should Slera show quantities?",
   "quantityDisplaySubtitle": "Choose the style that feels easiest while cooking.",
   "quantityDisplayFraction": "Fractions (1 1/2 cups)",
   "quantityDisplayDecimal": "Decimals (1.50 cups)",
@@ -587,8 +603,8 @@
   "planOptionsTitle": "Available plans",
   "planOptionCredits": "{monthly} monthly credits",
   "planOptionDaily": "{daily} daily guardrail",
-  "planOptionAccounts": "{count} account(s)",
-  "planOptionKitchens": "{count} kitchen(s)",
+  "planOptionAccounts": "{count, plural, =1{{count} account} other{{count} accounts}}",
+  "planOptionKitchens": "{count, plural, =1{{count} kitchen} other{{count} kitchens}}",
   "planOptionPooled": "Shared kitchen credits",
   "planOptionSolo": "Single account credits",
   "recipeParser": "Recipe Parser",
@@ -616,9 +632,9 @@
   "failedToParse": "Failed to parse recipe",
   "minimize": "Minimize",
   "openRecipe": "Open recipe",
-  "recipeImportHint": "SLERA checks existing source links first, then parses supported recipe pages in the background.",
-  "checkingExistingRecipe": "Checking whether this recipe is already in SLERA...",
-  "parsingInBackground": "Parsing in the background. You can minimize this and keep using SLERA.",
+  "recipeImportHint": "Slera checks existing source links first, then parses supported recipe pages in the background.",
+  "checkingExistingRecipe": "Checking whether this recipe is already in Slera...",
+  "parsingInBackground": "Parsing in the background. You can minimize this and keep using Slera.",
   "existingRecipeFound": "This source was already imported",
   "recipeImportPriceCoverageTitle": "Ingredient price preview",
   "recipeImportPriceCoverageSummary": "{count} of {total} ingredients estimated. Priced subtotal: {amount}",
@@ -1216,7 +1232,7 @@
   "recipeCostSourceRegionalIndex": "Regional price",
   "recipeCostSourceGeneratedNational": "AI national estimate",
   "recipeCostSourceMixed": "Mixed price sources",
-  "recipeCostTrustLine": "Why this: {pricedCount} priced, {missingCount} missing · {scope} · confidence floor {confidencePercent}%",
+  "recipeCostTrustLine": "{pricedCount} priced · {missingCount} unpriced · {scope} · {confidencePercent}% confidence",
   "recipeCostMissingPrices": "{count} ingredient prices missing",
   "recipeCostGenerateCreditHint": "Uses {cost} AI credit for national estimates",
   "recipeCostGenerateMissing": "Estimate missing prices",
@@ -1748,7 +1764,7 @@
   "addMissingToShopping": "+ Add to List",
   "cookNowAction": "Cook Now",
   "emptyReadyToCook": "Add more pantry items to unlock instant recipe matches",
-  "readyToCookShelfBadge": "{count} Recipes",
+  "readyToCookShelfBadge": "{count, plural, =1{1 Recipe} other{{count} Recipes}}",
   "@readyToCookShelfBadge": {
     "placeholders": {
       "count": {
@@ -3584,5 +3600,11 @@
   "pipExpandTooltip": "Enlarge video",
   "pipCollapseTooltip": "Shrink video",
   "cookingVideoExpandTooltip": "Larger video",
-  "cookingVideoCollapseTooltip": "Compact video"
+  "cookingVideoCollapseTooltip": "Compact video",
+  "emptyListTitle": "No Items in This List",
+  "emptyListSubtitle": "Add recipes or video bites to this list to see them here.",
+  "profileUserNoRecipesTitle": "No recipes shared yet",
+  "profileUserNoRecipesBody": "This chef hasn't published any recipes yet.",
+  "chatMediaTab": "Media",
+  "chatFilesTab": "Files"
 }

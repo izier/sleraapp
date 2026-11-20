@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -456,68 +457,75 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
           // Map Area + Floating Search Suggestions Overlay
           Expanded(
             child: Stack(
+              fit: StackFit.expand,
               children: [
                 // Interactive Drag & Pan Map
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                Positioned.fill(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
                     ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: GestureDetector(
-                      onPanUpdate: _handleMapPan,
-                      onPanEnd: (_) => _scheduleReverseGeocoding(),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // 3x3 Tile Grid from OpenStreetMap
-                          Positioned.fill(
-                            child: GridView.builder(
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 3,
-                                childAspectRatio: 1.0,
-                              ),
-                              itemCount: 9,
-                              itemBuilder: (context, index) {
-                                final row = (index ~/ 3) - 1;
-                                final col = (index % 3) - 1;
-                                final tileX = centerTile.x + col;
-                                final tileY = centerTile.y + row;
-                                final url =
-                                    'https://tile.openstreetmap.org/$_zoom/$tileX/$tileY.png';
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      child: GestureDetector(
+                        onPanUpdate: _handleMapPan,
+                        onPanEnd: (_) => _scheduleReverseGeocoding(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          alignment: Alignment.center,
+                          children: [
+                            // 3x3 Tile Grid from OpenStreetMap
+                            Positioned.fill(
+                              child: GridView.builder(
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  childAspectRatio: 1.0,
+                                ),
+                                itemCount: 9,
+                                itemBuilder: (context, index) {
+                                  final row = (index ~/ 3) - 1;
+                                  final col = (index % 3) - 1;
+                                  final tileX = centerTile.x + col;
+                                  final tileY = centerTile.y + row;
+                                  final url =
+                                      'https://tile.openstreetmap.org/$_zoom/$tileX/$tileY.png';
 
-                                return Image.network(
-                                  url,
-                                  fit: BoxFit.cover,
-                                  headers: const {
-                                    'User-Agent': 'SleraApp/1.0 (flutter; contact@slera.app)',
-                                  },
-                                  errorBuilder: (_, _, _) => Container(
-                                    color: isDark
-                                        ? AppColors.surfaceAltDark
-                                        : AppColors.surfaceAlt,
-                                    child: Center(
-                                      child: AppIcon(
-                                        AppIcons.location,
-                                        size: 18,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                  return Image.network(
+                                    url,
+                                    fit: BoxFit.cover,
+                                    headers: kIsWeb
+                                        ? null
+                                        : const {
+                                            'User-Agent':
+                                                'SleraApp/1.0 (flutter; contact@slera.app)',
+                                          },
+                                    errorBuilder: (_, _, _) => Container(
+                                      color: isDark
+                                          ? AppColors.surfaceAltDark
+                                          : AppColors.surfaceAlt,
+                                      child: Center(
+                                        child: AppIcon(
+                                          AppIcons.location,
+                                          size: 18,
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
-                          ),
 
-                          // Center Map Pin Marker
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
+                            // Center Map Pin Marker
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                               Container(
                                 padding: const EdgeInsets.all(AppSpacing.sm),
                                 decoration: BoxDecoration(
@@ -543,15 +551,16 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                 height: 8,
                                 color: AppColors.primary,
                               ),
-                              Container(
-                                width: 8,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppColors.overlayDark : AppColors.overlayMid,
-                                  borderRadius: BorderRadius.circular(4),
+                                Container(
+                                  width: 8,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? AppColors.overlayDark : AppColors.overlayMid,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
 
                           // Zoom and Location Controls (Bottom-Right)
@@ -632,6 +641,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                       ),
                     ),
                   ),
+                ),
                 ),
 
                 // Search Results Dropdown List

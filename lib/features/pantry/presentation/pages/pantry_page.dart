@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
@@ -58,12 +59,16 @@ class PantryPage extends ConsumerWidget {
             onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
           const SizedBox(width: AppSpacing.xs),
-          SleraIconButton.ghost(
-            appIcon: AppIcons.barcode,
-            tooltip: t.scanBarcode,
-            onPressed: () => _scanBarcode(context, ref),
-          ),
-          const SizedBox(width: AppSpacing.xs),
+          if (ref.watch(
+            isFeatureGloballyEnabledProvider(AppFeature.barcodeScanner),
+          )) ...[
+            SleraIconButton.ghost(
+              appIcon: AppIcons.barcode,
+              tooltip: t.scanBarcode,
+              onPressed: () => _scanBarcode(context, ref),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
         ],
       ),
       body: CustomScrollView(

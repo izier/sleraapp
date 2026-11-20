@@ -2166,10 +2166,13 @@ service cloud.firestore {
     // Reports & Moderation
     // --------------------
     match /reports/{reportId} {
+      allow read: if signedIn()
+        && (resource.data.reporterId == request.auth.uid || isAdmin());
+
       allow create: if signedIn()
         && validReportCreate();
 
-      allow read, update, delete: if false;
+      allow update, delete: if false;
     }
 
 

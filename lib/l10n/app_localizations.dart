@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:material_ui/material_ui.dart';
 
 import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
@@ -83,7 +82,7 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static final List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -801,7 +800,7 @@ abstract class AppLocalizations {
   /// No description provided for @logout.
   ///
   /// In en, this message translates to:
-  /// **'Logout'**
+  /// **'Log Out'**
   String get logout;
 
   /// No description provided for @settings.
@@ -903,7 +902,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPolicySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'A public policy link is not connected yet; current data boundaries are listed below.'**
+  /// **'View how Slera handles your public profile and private kitchen data.'**
   String get privacyPolicySubtitle;
 
   /// No description provided for @privacyRulesSummary.
@@ -1545,8 +1544,14 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingRecipeIngredientsAdded.
   ///
   /// In en, this message translates to:
-  /// **'Added {count} missing ingredients to your shopping list.'**
-  String shoppingRecipeIngredientsAdded(Object count);
+  /// **'{count, plural, =1{Added 1 missing ingredient to your shopping list.} other{Added {count} missing ingredients to your shopping list.}}'**
+  String shoppingRecipeIngredientsAdded(int count);
+
+  /// No description provided for @shoppingAddMissingIngredientsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 missing ingredient to your shopping list.} other{Add {count} missing ingredients to your shopping list.}}'**
+  String shoppingAddMissingIngredientsPrompt(int count);
 
   /// No description provided for @shoppingRecipeCoverage.
   ///
@@ -1995,7 +2000,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceGuideEnabledSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Let SLERA speak during hands-free cooking.'**
+  /// **'Let Slera speak during hands-free cooking.'**
   String get voiceGuideEnabledSubtitle;
 
   /// No description provided for @voiceAutoReadNextStep.
@@ -2976,6 +2981,12 @@ abstract class AppLocalizations {
   /// **'Scaled for {count} servings'**
   String servingsScaled(Object count);
 
+  /// No description provided for @servingsScaledFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'scaled from {count}'**
+  String servingsScaledFrom(Object count);
+
   /// No description provided for @personalizationLoadError.
   ///
   /// In en, this message translates to:
@@ -2991,7 +3002,7 @@ abstract class AppLocalizations {
   /// No description provided for @personalizationTitleOnboarding.
   ///
   /// In en, this message translates to:
-  /// **'Make SLERA yours'**
+  /// **'Make Slera yours'**
   String get personalizationTitleOnboarding;
 
   /// No description provided for @personalizationSkip.
@@ -3003,7 +3014,7 @@ abstract class AppLocalizations {
   /// No description provided for @personalizationIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tell SLERA what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.'**
+  /// **'Tell Slera what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.'**
   String get personalizationIntro;
 
   /// No description provided for @personalizationEatingStyle.
@@ -3189,7 +3200,7 @@ abstract class AppLocalizations {
   /// No description provided for @quantityDisplayTitle.
   ///
   /// In en, this message translates to:
-  /// **'How should SLERA show quantities?'**
+  /// **'How should Slera show quantities?'**
   String get quantityDisplayTitle;
 
   /// No description provided for @quantityDisplaySubtitle.
@@ -3501,14 +3512,14 @@ abstract class AppLocalizations {
   /// No description provided for @planOptionAccounts.
   ///
   /// In en, this message translates to:
-  /// **'{count} account(s)'**
-  String planOptionAccounts(Object count);
+  /// **'{count, plural, =1{{count} account} other{{count} accounts}}'**
+  String planOptionAccounts(num count);
 
   /// No description provided for @planOptionKitchens.
   ///
   /// In en, this message translates to:
-  /// **'{count} kitchen(s)'**
-  String planOptionKitchens(Object count);
+  /// **'{count, plural, =1{{count} kitchen} other{{count} kitchens}}'**
+  String planOptionKitchens(num count);
 
   /// No description provided for @planOptionPooled.
   ///
@@ -3603,19 +3614,19 @@ abstract class AppLocalizations {
   /// No description provided for @recipeImportHint.
   ///
   /// In en, this message translates to:
-  /// **'SLERA checks existing source links first, then parses supported recipe pages in the background.'**
+  /// **'Slera checks existing source links first, then parses supported recipe pages in the background.'**
   String get recipeImportHint;
 
   /// No description provided for @checkingExistingRecipe.
   ///
   /// In en, this message translates to:
-  /// **'Checking whether this recipe is already in SLERA...'**
+  /// **'Checking whether this recipe is already in Slera...'**
   String get checkingExistingRecipe;
 
   /// No description provided for @parsingInBackground.
   ///
   /// In en, this message translates to:
-  /// **'Parsing in the background. You can minimize this and keep using SLERA.'**
+  /// **'Parsing in the background. You can minimize this and keep using Slera.'**
   String get parsingInBackground;
 
   /// No description provided for @existingRecipeFound.
@@ -6471,7 +6482,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeCostTrustLine.
   ///
   /// In en, this message translates to:
-  /// **'Why this: {pricedCount} priced, {missingCount} missing · {scope} · confidence floor {confidencePercent}%'**
+  /// **'{pricedCount} priced · {missingCount} unpriced · {scope} · {confidencePercent}% confidence'**
   String recipeCostTrustLine(Object confidencePercent, Object missingCount, Object pricedCount, Object scope);
 
   /// No description provided for @recipeCostMissingPrices.
@@ -8661,7 +8672,7 @@ abstract class AppLocalizations {
   /// No description provided for @readyToCookShelfBadge.
   ///
   /// In en, this message translates to:
-  /// **'{count} Recipes'**
+  /// **'{count, plural, =1{1 Recipe} other{{count} Recipes}}'**
   String readyToCookShelfBadge(int count);
 
   /// No description provided for @pantryEconomyTitle.
@@ -13361,6 +13372,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Compact video'**
   String get cookingVideoCollapseTooltip;
+
+  /// No description provided for @emptyListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Items in This List'**
+  String get emptyListTitle;
+
+  /// No description provided for @emptyListSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recipes or video bites to this list to see them here.'**
+  String get emptyListSubtitle;
+
+  /// No description provided for @profileUserNoRecipesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No recipes shared yet'**
+  String get profileUserNoRecipesTitle;
+
+  /// No description provided for @profileUserNoRecipesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This chef hasn\'t published any recipes yet.'**
+  String get profileUserNoRecipesBody;
+
+  /// No description provided for @chatMediaTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Media'**
+  String get chatMediaTab;
+
+  /// No description provided for @chatFilesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get chatFilesTab;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

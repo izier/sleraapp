@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -106,7 +108,13 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
                   iconPair: AppIcons.video,
                   title: t.noBitesYet,
                   message: isMe ? t.noBitesYetMe : t.noBitesYetCreator,
-                  action: isMe
+                  action:
+                      isMe &&
+                          ref.watch(
+                            isFeatureGloballyEnabledProvider(
+                              AppFeature.bitesUpload,
+                            ),
+                          )
                       ? SleraButton.outlined(
                           onPressed: () => context.push(RouteNames.bitesUpload),
                           icon: const AppIcon(

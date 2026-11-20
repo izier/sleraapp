@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/cooking/presentation/pages/cooking_mode_page.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
+import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
@@ -233,4 +237,160 @@ void main() {
       expect(toggledCount, 1);
     });
   });
+
+  group('CookingModePage pinned singular video, alarm interaction, and navigation', () {
+    testWidgets(
+      'keeps singular video pinned outside SingleChildScrollView, leaves Stop Alarm & scroll interactive during alarm, and does not crop Back button',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final recipe = Recipe(
+          id: 'recipe-video-alarm',
+          title: 'Eggs & Rice',
+          description: 'Quick bowl',
+          ingredients: _buildSampleRecipe().ingredients,
+          steps: const [
+            recipe_step.Step(
+              index: 0,
+              instruction: 'Heat pan with oil.',
+              timers: [60],
+            ),
+            recipe_step.Step(
+              index: 1,
+              instruction:
+                  'Fry the eggs gently while stirring the sauce over medium low heat until glossy and thickened completely.',
+              timers: [180],
+            ),
+          ],
+          authorId: 'user-1',
+          createdAt: DateTime(2026, 1, 1),
+          servings: 1,
+          sourceType: 'manual',
+          videoUrl: 'https://www.instagram.com/reel/demoReelId/',
+          originalLanguage: 'id',
+          visibility: 'public',
+        );
+
+        final notifier = _FakeTestCookingNotifier(
+          CookingState(
+            activeRecipeId: recipe.id,
+            sessions: {
+              recipe.id: RecipeCookingState(
+                recipe: recipe,
+                currentStepIndex: 1,
+                timers: const [
+                  StepTimer(
+                    id: 'timer-1',
+                    duration: 180,
+                    remaining: 0,
+                    isRunning: false,
+                  ),
+                ],
+                alarmActive: true,
+                updatedAt: DateTime(2026, 1, 1),
+              ),
+            },
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+              cookingProvider.overrideWith((ref) => notifier),
+              personalizationProvider.overrideWith(
+                () => _FakePersonalizationNotifier(_buildPersonalization()),
+              ),
+            ],
+            child: MaterialApp(
+              theme: appLightTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('id'),
+              home: CookingPage(recipe: recipe),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(tester.takeException(), isNull);
+
+        // 1. Pinned singular video lives outside the step SingleChildScrollView.
+        expect(find.byType(StepVideoSync), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(StepVideoSync),
+          ),
+          findsNothing,
+        );
+
+        // 2. Back button ("Kembali" in Indonesian) renders without wrapping/cropping.
+        final t = AppLocalizations.of(
+          tester.element(find.byType(CookingPage)),
+        )!;
+        final backTextFinder = find.text(t.back);
+        expect(backTextFinder, findsOneWidget);
+        expect(tester.widget<Text>(backTextFinder).softWrap, isFalse);
+
+        // 3. Alarm border does not swallow scroll gestures or Dismiss Alarm taps.
+        final stepScrollFinder = find.byWidgetPredicate(
+          (w) =>
+              w is SingleChildScrollView &&
+              w.scrollDirection == Axis.vertical &&
+              find
+                  .descendant(
+                    of: find.byWidget(w),
+                    matching: find.textContaining('Fry the eggs'),
+                  )
+                  .evaluate()
+                  .isNotEmpty,
+        );
+        expect(stepScrollFinder, findsOneWidget);
+        await tester.drag(stepScrollFinder, const Offset(0, -80));
+        await tester.pump();
+
+        final stopAlarmFinder = find.text(t.dismissAlarm);
+        expect(stopAlarmFinder, findsOneWidget);
+        await tester.tap(stopAlarmFinder);
+        await tester.pump();
+        expect(notifier.dismissAlarmCount, 1);
+      },
+    );
+  });
+}
+
+class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    with Fake
+    implements AuthNotifier {
+  _FakeAuthNotifier() : super(const AsyncData(null));
+}
+
+class _FakePersonalizationNotifier extends PersonalizationNotifier {
+  _FakePersonalizationNotifier(this._value);
+
+  final UserPersonalization _value;
+
+  @override
+  Future<UserPersonalization> build() async => _value;
+}
+
+class _FakeTestCookingNotifier extends StateNotifier<CookingState>
+    with Fake
+    implements CookingNotifier {
+  _FakeTestCookingNotifier(super.initialState);
+
+  int dismissAlarmCount = 0;
+
+  @override
+  void startCooking(Recipe recipe, {bool resetIfCompleted = false}) {}
+
+  @override
+  void dismissAlarm(String recipeId) {
+    dismissAlarmCount++;
+  }
 }

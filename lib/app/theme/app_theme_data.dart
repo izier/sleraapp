@@ -488,6 +488,26 @@ ThemeData _buildTheme({
       showCheckmark: false,
     ),
 
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? chipSelectedBg
+              : ext.surfaceAltColor,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? chipSelectedFg
+              : ext.textPrimary,
+        ),
+        side: WidgetStateProperty.all(
+          BorderSide(color: ext.borderHairline, width: 0.8),
+        ),
+        textStyle: WidgetStateProperty.all(AppTypography.footnoteEmphasized),
+        shape: WidgetStateProperty.all(SleraShapes.pill()),
+      ),
+    ),
+
     dividerTheme: DividerThemeData(
       color: ext.dividerColor,
       thickness: 0.5,

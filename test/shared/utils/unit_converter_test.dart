@@ -415,5 +415,32 @@ void main() {
       expect(batch[1].name, 'beras');
       expect(batch[1].price, 15000);
     });
+
+    test('parseSmart handles plural culinary and packaging units canonically', () {
+      final cloves = UnitConverter.parseSmart('3 cloves Garlic');
+      expect(cloves.quantity, 3);
+      expect(cloves.unit, 'clove');
+      expect(cloves.name, 'garlic');
+
+      final bottles = UnitConverter.parseSmart('2 bottles soy sauce');
+      expect(bottles.quantity, 2);
+      expect(bottles.unit, 'bottle');
+      expect(bottles.name, 'soy sauce');
+
+      final liters = UnitConverter.parseSmart('1.5 liters water');
+      expect(liters.quantity, 1.5);
+      expect(liters.unit, 'liters');
+      expect(liters.name, 'water');
+
+      final tbsp = UnitConverter.parseSmart('4 tablespoons olive oil');
+      expect(tbsp.quantity, 4);
+      expect(tbsp.unit, 'tablespoons');
+      expect(tbsp.name, 'olive oil');
+
+      final cans = UnitConverter.parseSmart('2 cans crushed tomatoes');
+      expect(cans.quantity, 2);
+      expect(cans.unit, 'can');
+      expect(cans.name, 'crushed tomatoes');
+    });
   });
 }

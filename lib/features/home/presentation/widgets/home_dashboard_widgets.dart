@@ -828,6 +828,11 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    )) {
+      return const SizedBox.shrink();
+    }
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final appTheme =

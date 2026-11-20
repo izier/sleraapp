@@ -13,7 +13,9 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -136,8 +138,9 @@ class SearchPage extends ConsumerStatefulWidget {
 }
 
 class _SearchPageState extends ConsumerState<SearchPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    with TickerProviderStateMixin {
+  late TabController _tabController;
+  bool _showBitesTab = true;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _recipeScrollController = ScrollController();
@@ -170,7 +173,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _showBitesTab = ref.read(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    );
+    _tabController = TabController(
+      length: _showBitesTab ? 4 : 3,
+      vsync: this,
+    );
     _recipeScrollController.addListener(_onRecipeScroll);
     _nestedScrollController.addListener(_onNestedScroll);
     _searchFocusNode.addListener(_onSearchFocusChange);
@@ -772,10 +781,27 @@ class _SearchPageState extends ConsumerState<SearchPage>
         .toList();
   }
 
+  void _syncBitesTabController(bool showBites) {
+    if (_showBitesTab == showBites) return;
+    _showBitesTab = showBites;
+    final nextLength = showBites ? 4 : 3;
+    final nextIndex = _tabController.index.clamp(0, nextLength - 1);
+    _tabController.dispose();
+    _tabController = TabController(
+      length: nextLength,
+      initialIndex: nextIndex,
+      vsync: this,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final showBites = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
+    );
+    _syncBitesTabController(showBites);
     final profilesAsync = ref.watch(userProfilesProvider);
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
@@ -1017,18 +1043,19 @@ class _SearchPageState extends ConsumerState<SearchPage>
                   label: t.tabRecipes,
                   iconPair: AppIcons.recipes,
                 ),
+                if (showBites)
+                  SleraTabItem(
+                    value: 1,
+                    label: t.bites,
+                    iconPair: AppIcons.video,
+                  ),
                 SleraTabItem(
-                  value: 1,
-                  label: t.bites,
-                  iconPair: AppIcons.video,
-                ),
-                SleraTabItem(
-                  value: 2,
+                  value: showBites ? 2 : 1,
                   label: t.collections,
                   iconPair: AppIcons.bookmark,
                 ),
                 SleraTabItem(
-                  value: 3,
+                  value: showBites ? 3 : 2,
                   label: t.tabAccounts,
                   iconPair: AppIcons.people,
                 ),
@@ -1062,7 +1089,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
               t: t,
               tier: tier,
             ),
-            _BitesTabBody(query: _query, t: t),
+            if (showBites) _BitesTabBody(query: _query, t: t),
             _CollectionsTabBody(query: _query, t: t),
             _AccountsTabBody(
               query: _query,

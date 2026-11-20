@@ -15,7 +15,6 @@ import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
@@ -83,7 +82,14 @@ class ProfileHeader extends ConsumerWidget {
                     ),
                   ],
                 ),
-                loading: () => const AppleLinearProgressIndicator(),
+                loading: () => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _StatItem(label: t.statRecipes, value: recipeCount),
+                    _StatItem(label: t.statFollowers, value: 0),
+                    _StatItem(label: t.statFollowing, value: 0),
+                  ],
+                ),
                 error: (_, _) => const SizedBox.shrink(),
               ),
             ),

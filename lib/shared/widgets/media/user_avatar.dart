@@ -70,7 +70,17 @@ class UserAvatar extends StatelessWidget {
           },
         );
       } else if (kIsWeb && url!.startsWith('http')) {
-        image = web_avatar.WebAvatarView(url: url!, radius: radius);
+        // Render on Flutter canvas first to avoid HtmlElementView clipping inside modal sheets;
+        // fall back to native <img> if XHR/CORS blocks canvas decoding.
+        image = Image.network(
+          url!,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return web_avatar.WebAvatarView(url: url!, radius: radius);
+          },
+        );
       } else {
         final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120)
             .clamp(60, 400);

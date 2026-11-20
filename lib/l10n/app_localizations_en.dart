@@ -371,7 +371,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menu => 'Menu';
 
   @override
-  String get logout => 'Logout';
+  String get logout => 'Log Out';
 
   @override
   String get settings => 'Settings';
@@ -424,7 +424,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicy => 'Privacy Policy';
 
   @override
-  String get privacyPolicySubtitle => 'A public policy link is not connected yet; current data boundaries are listed below.';
+  String get privacyPolicySubtitle => 'View how Slera handles your public profile and private kitchen data.';
 
   @override
   String get privacyRulesSummary => 'Your public profile, private kitchen data, and household data use separate access rules.';
@@ -765,8 +765,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingRecipeAlreadyCovered => 'Nice, your pantry and shopping list already cover this recipe.';
 
   @override
-  String shoppingRecipeIngredientsAdded(Object count) {
-    return 'Added $count missing ingredients to your shopping list.';
+  String shoppingRecipeIngredientsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count missing ingredients to your shopping list.',
+      one: 'Added 1 missing ingredient to your shopping list.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shoppingAddMissingIngredientsPrompt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add $count missing ingredients to your shopping list.',
+      one: 'Add 1 missing ingredient to your shopping list.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1008,7 +1025,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceGuideEnabled => 'Voice guide';
 
   @override
-  String get voiceGuideEnabledSubtitle => 'Let SLERA speak during hands-free cooking.';
+  String get voiceGuideEnabledSubtitle => 'Let Slera speak during hands-free cooking.';
 
   @override
   String get voiceAutoReadNextStep => 'Auto-read next step';
@@ -1540,19 +1557,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String servingsScaledFrom(Object count) {
+    return 'scaled from $count';
+  }
+
+  @override
   String get personalizationLoadError => 'Could not load your kitchen profile.';
 
   @override
   String get personalizationTitleSettings => 'Personalization';
 
   @override
-  String get personalizationTitleOnboarding => 'Make SLERA yours';
+  String get personalizationTitleOnboarding => 'Make Slera yours';
 
   @override
   String get personalizationSkip => 'Skip';
 
   @override
-  String get personalizationIntro => 'Tell SLERA what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
+  String get personalizationIntro => 'Tell Slera what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
 
   @override
   String get personalizationEatingStyle => 'Eating style';
@@ -1651,7 +1673,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationAddressHint => 'e.g. Jl. Senopati No. 12, Apt 4B';
 
   @override
-  String get quantityDisplayTitle => 'How should SLERA show quantities?';
+  String get quantityDisplayTitle => 'How should Slera show quantities?';
 
   @override
   String get quantityDisplaySubtitle => 'Choose the style that feels easiest while cooking.';
@@ -1815,13 +1837,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String planOptionAccounts(Object count) {
-    return '$count account(s)';
+  String planOptionAccounts(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '$count account',
+    );
+    return '$_temp0';
   }
 
   @override
-  String planOptionKitchens(Object count) {
-    return '$count kitchen(s)';
+  String planOptionKitchens(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kitchens',
+      one: '$count kitchen',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1870,13 +1904,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openRecipe => 'Open recipe';
 
   @override
-  String get recipeImportHint => 'SLERA checks existing source links first, then parses supported recipe pages in the background.';
+  String get recipeImportHint => 'Slera checks existing source links first, then parses supported recipe pages in the background.';
 
   @override
-  String get checkingExistingRecipe => 'Checking whether this recipe is already in SLERA...';
+  String get checkingExistingRecipe => 'Checking whether this recipe is already in Slera...';
 
   @override
-  String get parsingInBackground => 'Parsing in the background. You can minimize this and keep using SLERA.';
+  String get parsingInBackground => 'Parsing in the background. You can minimize this and keep using Slera.';
 
   @override
   String get existingRecipeFound => 'This source was already imported';
@@ -3451,7 +3485,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String recipeCostTrustLine(Object confidencePercent, Object missingCount, Object pricedCount, Object scope) {
-    return 'Why this: $pricedCount priced, $missingCount missing · $scope · confidence floor $confidencePercent%';
+    return '$pricedCount priced · $missingCount unpriced · $scope · $confidencePercent% confidence';
   }
 
   @override
@@ -4626,7 +4660,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String readyToCookShelfBadge(int count) {
-    return '$count Recipes';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Recipes',
+      one: '1 Recipe',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7267,4 +7307,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookingVideoCollapseTooltip => 'Compact video';
+
+  @override
+  String get emptyListTitle => 'No Items in This List';
+
+  @override
+  String get emptyListSubtitle => 'Add recipes or video bites to this list to see them here.';
+
+  @override
+  String get profileUserNoRecipesTitle => 'No recipes shared yet';
+
+  @override
+  String get profileUserNoRecipesBody => 'This chef hasn\'t published any recipes yet.';
+
+  @override
+  String get chatMediaTab => 'Media';
+
+  @override
+  String get chatFilesTab => 'Files';
 }

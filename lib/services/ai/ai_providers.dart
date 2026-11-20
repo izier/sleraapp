@@ -68,21 +68,10 @@ final aiServiceProvider = Provider<AIService>((ref) {
   return GeminiRecipeParser(model, remoteConfig.recipeParserTemplateId);
 });
 
-/// Dedicated model for translation using Firebase Prompt Templates.
-final recipeTranslationModelProvider = Provider<TemplateGenerativeModel>((ref) {
-  final ai = ref.watch(firebaseAIProvider);
-  return ai.templateGenerativeModel();
-});
-
 final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((
   ref,
 ) {
-  final model = ref.watch(recipeTranslationModelProvider);
-  final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return RecipeTranslationService(
-    model,
-    remoteConfig.recipeTranslatorTemplateId,
-  );
+  return RecipeTranslationService();
 });
 
 /// Dedicated model for adaptation using Firebase Prompt Templates.

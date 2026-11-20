@@ -316,14 +316,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: Flag.fromCode(
-                                flagForLocale(locale),
-                                height: 14,
-                                width: 20,
-                                fit: BoxFit.cover,
-                              ),
+                            AppIcon(
+                              AppIcons.globe,
+                              size: AppIconSize.control,
+                              color: settings.voiceGuideEnabled
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.onSurface.withValues(
+                                      alpha: 0.4,
+                                    ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
@@ -373,14 +373,10 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: Flag.fromCode(
-                                flagForLocale(locale),
-                                height: 14,
-                                width: 20,
-                                fit: BoxFit.cover,
-                              ),
+                            AppIcon(
+                              AppIcons.globe,
+                              size: AppIconSize.control,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
@@ -1156,10 +1152,17 @@ class _SettingsTinyFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Text(
-      label,
-      style: AppTypography.caption2.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: AppRadius.pillRadius,
+      ),
+      child: Text(
+        label,
+        style: AppTypography.caption2.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

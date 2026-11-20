@@ -148,7 +148,7 @@
   "reports": "Laporan",
   "reportsSubtitle": "Laporan yang kamu kirim disimpan untuk tinjauan moderasi.",
   "privacyPolicy": "Kebijakan Privasi",
-  "privacyPolicySubtitle": "Tautan kebijakan publik belum tersambung; batas data saat ini tercantum di bawah.",
+  "privacyPolicySubtitle": "Lihat cara Slera mengelola profil publik dan data dapur pribadimu.",
   "privacyRulesSummary": "Profil publik, data dapur pribadi, dan data rumah tanggamu memakai aturan akses terpisah.",
   "notificationSettingsSubtitle": "Buka kotak masuk notifikasi dan tindakan notifikasi.",
   "notificationSettingsFutureControls": "Sakelar preferensi push perangkat belum tersambung; tindakan kotak masuk di atas sudah aktif.",
@@ -254,6 +254,21 @@
   "addMissingToShoppingTooltip": "Tambah bahan yang kurang ke daftar belanja",
   "shoppingRecipeAlreadyCovered": "Mantap, stok dapur dan daftar belanjamu sudah cukup untuk resep ini.",
   "shoppingRecipeIngredientsAdded": "{count} bahan yang kurang ditambahkan ke daftar belanjamu.",
+  "@shoppingRecipeIngredientsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingAddMissingIngredientsPrompt": "Tambahkan {count} bahan yang kurang ke daftar belanjamu.",
+  "@shoppingAddMissingIngredientsPrompt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shoppingRecipeCoverage": "Mencukupi {quantity}",
   "shoppingBoughtAddedToPantry": "{name} sudah masuk ke stok dapurmu.",
   "shoppingQuickAddTitle": "Tambah cepat",
@@ -329,7 +344,7 @@
   "voiceGuideSettingsTitle": "Panduan suara",
   "voiceGuideSettingsSubtitle": "Bacaan langkah masak, konfirmasi, timer, dan bahasa",
   "voiceGuideEnabled": "Panduan suara",
-  "voiceGuideEnabledSubtitle": "Izinkan SLERA berbicara saat memasak bebas tangan.",
+  "voiceGuideEnabledSubtitle": "Izinkan Slera berbicara saat memasak bebas tangan.",
   "voiceAutoReadNextStep": "Bacakan langkah berikutnya otomatis",
   "voiceAutoReadNextStepSubtitle": "Bacakan langkah baru setelah perintah lanjut atau kembali.",
   "voiceConfirmActions": "Konfirmasi tindakan dengan suara",
@@ -497,11 +512,12 @@
   "makeHalal": "Jadikan halal",
   "alternativeIngredient": "Bahan alternatif",
   "servingsScaled": "Disesuaikan untuk {count} porsi",
+  "servingsScaledFrom": "dari resep {count} porsi",
   "personalizationLoadError": "Profil dapur kamu tidak bisa dimuat.",
   "personalizationTitleSettings": "Personalisasi",
-  "personalizationTitleOnboarding": "Sesuaikan SLERA untukmu",
+  "personalizationTitleOnboarding": "Sesuaikan Slera untukmu",
   "personalizationSkip": "Lewati",
-  "personalizationIntro": "Ceritakan preferensimu agar SLERA bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.",
+  "personalizationIntro": "Ceritakan preferensimu agar Slera bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.",
   "personalizationEatingStyle": "Gaya makan",
   "personalizationFoodProhibitions": "Pantangan makanan",
   "personalizationAllergies": "Alergi",
@@ -532,7 +548,7 @@
   "personalizationSubdistrictHint": "contoh: Gandaria Utara, Baratajaya",
   "personalizationAddressLabel": "Alamat Jalan / Tempat",
   "personalizationAddressHint": "contoh: Jl. Senopati No. 12",
-  "quantityDisplayTitle": "Bagaimana SLERA menampilkan takaran?",
+  "quantityDisplayTitle": "Bagaimana Slera menampilkan takaran?",
   "quantityDisplaySubtitle": "Pilih gaya yang paling mudah saat memasak.",
   "quantityDisplayFraction": "Pecahan (1 1/2 cup)",
   "quantityDisplayDecimal": "Desimal (1.50 cup)",
@@ -613,9 +629,9 @@
   "failedToParse": "Resep gagal dianalisis",
   "minimize": "Perkecil",
   "openRecipe": "Buka resep",
-  "recipeImportHint": "SLERA akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.",
-  "checkingExistingRecipe": "Mengecek apakah resep ini sudah ada di SLERA...",
-  "parsingInBackground": "Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai SLERA.",
+  "recipeImportHint": "Slera akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.",
+  "checkingExistingRecipe": "Mengecek apakah resep ini sudah ada di Slera...",
+  "parsingInBackground": "Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai Slera.",
   "existingRecipeFound": "Sumber ini sudah pernah diimpor",
   "recipeImportPriceCoverageTitle": "Pratinjau harga bahan",
   "recipeImportPriceCoverageSummary": "{count} dari {total} bahan punya estimasi. Subtotal harga: {amount}",
@@ -1202,7 +1218,7 @@
   "recipeCostSourceRegionalIndex": "Harga regional",
   "recipeCostSourceGeneratedNational": "Estimasi nasional AI",
   "recipeCostSourceMixed": "Sumber harga campuran",
-  "recipeCostTrustLine": "Alasannya: {pricedCount} dihitung, {missingCount} belum ada · {scope} · keyakinan minimum {confidencePercent}%",
+  "recipeCostTrustLine": "{pricedCount} punya harga · {missingCount} belum ada · {scope} · keyakinan {confidencePercent}%",
   "recipeCostMissingPrices": "{count} harga bahan belum ada",
   "recipeCostGenerateCreditHint": "Memakai {cost} kredit AI untuk estimasi nasional",
   "recipeCostGenerateMissing": "Estimasi harga yang belum ada",
@@ -3570,5 +3586,11 @@
   "pipExpandTooltip": "Perbesar video",
   "pipCollapseTooltip": "Perkecil video",
   "cookingVideoExpandTooltip": "Perbesar video",
-  "cookingVideoCollapseTooltip": "Perkecil video"
+  "cookingVideoCollapseTooltip": "Perkecil video",
+  "emptyListTitle": "Belum Ada Isi di Daftar Ini",
+  "emptyListSubtitle": "Tambahkan resep atau video bite ke daftar ini untuk melihatnya di sini.",
+  "profileUserNoRecipesTitle": "Belum ada resep yang dibagikan",
+  "profileUserNoRecipesBody": "Koki ini belum mempublikasikan resep.",
+  "chatMediaTab": "Media",
+  "chatFilesTab": "File"
 }

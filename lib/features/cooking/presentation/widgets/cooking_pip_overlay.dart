@@ -20,11 +20,14 @@ class CookingPipOverlay extends ConsumerStatefulWidget {
 
 class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _cardWidthCollapsed = 184;
-  static const double _cardWidthExpanded = 300;
+  static const double _cardWidthCollapsed = 196;
+  static const double _cardWidthExpanded = 328;
   static const double _touchPadding = AppSpacing.sm;
 
   Offset? _offset;
+  bool _dockedLeft = false;
+  bool _isDragging = false;
+  double? _anchoredBottomY;
   late final AnimationController _alarmController;
   final _cardKey = GlobalKey();
   Rect? _lastReportedRect;
@@ -47,6 +50,30 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       final box = _cardKey.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) return;
       final nextRect = box.localToGlobal(Offset.zero) & box.size;
+      if (_anchoredBottomY != null && !_isDragging) {
+        final mediaPadding = MediaQuery.paddingOf(context);
+        final screenSize = MediaQuery.sizeOf(context);
+        final actualTotalHeight = nextRect.height + (_touchPadding * 2);
+        final topBound = mediaPadding.top + AppSpacing.md;
+        final bottomBound =
+            (screenSize.height -
+                    mediaPadding.bottom -
+                    actualTotalHeight -
+                    AppSpacing.md)
+                .clamp(topBound, screenSize.height);
+        final alignedTop = (_anchoredBottomY! - actualTotalHeight).clamp(
+          topBound,
+          bottomBound,
+        );
+        final currentDy = _offset?.dy;
+        if (currentDy != null && (currentDy - alignedTop).abs() > 1.0) {
+          final alignedOffset = Offset(_offset!.dx, alignedTop);
+          setState(() {
+            _offset = alignedOffset;
+          });
+          ref.read(cookingPipOffsetProvider.notifier).state = alignedOffset;
+        }
+      }
       final prev = _lastReportedRect;
       final changed =
           prev == null ||
@@ -100,18 +127,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     }
 
     final cardWidth = isExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
-    final estimatedHeight = isExpanded ? 270.0 : 140.0;
+    final estimatedHeight = isExpanded ? 270.0 : 96.0;
 
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
-
-    final defaultOffset = Offset(
-      screenSize.width - cardWidth - AppSpacing.lg,
-      screenSize.height - estimatedHeight - 100,
-    );
-
-    final currentOffset = _offset ?? globalOffset ?? defaultOffset;
 
     final topBound = padding.top + AppSpacing.md;
     final bottomBound =
@@ -123,9 +143,25 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       screenSize.width,
     );
 
+    final defaultOffset = Offset(
+      rightBound,
+      (screenSize.height - padding.bottom - estimatedHeight - 102).clamp(
+        topBound,
+        bottomBound,
+      ),
+    );
+
+    final rawOffset = _offset ?? globalOffset ?? defaultOffset;
+    final effectiveDockedLeft = (_offset == null && globalOffset != null)
+        ? (globalOffset.dx + cardWidth / 2) < (screenSize.width / 2)
+        : _dockedLeft;
+    final snappedDx = _isDragging
+        ? rawOffset.dx.clamp(leftBound, rightBound)
+        : (effectiveDockedLeft ? leftBound : rightBound);
+
     final clampedOffset = Offset(
-      currentOffset.dx.clamp(leftBound, rightBound),
-      currentOffset.dy.clamp(topBound, bottomBound),
+      snappedDx,
+      rawOffset.dy.clamp(topBound, bottomBound),
     );
 
     final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
@@ -142,48 +178,48 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         ? recipe.steps[stepIndex].instruction
         : '';
 
-    return Positioned(
+    return AnimatedPositioned(
+      duration: _isDragging
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       left: clampedOffset.dx,
       top: clampedOffset.dy,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
+        onPanStart: (_) {
+          setState(() {
+            _isDragging = true;
+            _anchoredBottomY = null;
+            _offset = clampedOffset;
+          });
+        },
         onPanUpdate: (details) {
-          final next = clampedOffset + details.delta;
+          final base = _offset ?? clampedOffset;
+          final next = base + details.delta;
 
           setState(() {
+            _isDragging = true;
             _offset = Offset(
               next.dx.clamp(leftBound, rightBound),
               next.dy.clamp(topBound, bottomBound),
             );
           });
         },
-        onPanEnd: (_) {
-          if (_offset != null) {
-            ref.read(cookingPipOffsetProvider.notifier).state = _offset;
-          }
-        },
-        onPanCancel: () {
-          if (_offset != null) {
-            ref.read(cookingPipOffsetProvider.notifier).state = _offset;
-          }
-        },
-        onHorizontalDragEnd: (details) {
-          if (state.sessions.length <= 1) return;
-
-          final ids = state.sessions.keys.toList();
-          final currentIndex = ids.indexOf(recipe.id);
-
-          String nextId;
-          if (details.primaryVelocity! > 0) {
-            nextId = ids[(currentIndex - 1 + ids.length) % ids.length];
-          } else if (details.primaryVelocity! < 0) {
-            nextId = ids[(currentIndex + 1) % ids.length];
-          } else {
-            return;
-          }
-
-          ref.read(cookingProvider.notifier).setActiveSession(nextId);
-        },
+        onPanEnd: (_) => _snapToNearestEdge(
+          clampedOffset: _offset ?? clampedOffset,
+          cardWidth: cardWidth,
+          screenWidth: screenSize.width,
+          leftBound: leftBound,
+          rightBound: rightBound,
+        ),
+        onPanCancel: () => _snapToNearestEdge(
+          clampedOffset: _offset ?? clampedOffset,
+          cardWidth: cardWidth,
+          screenWidth: screenSize.width,
+          leftBound: leftBound,
+          rightBound: rightBound,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(_touchPadding),
           child: AnimatedBuilder(
@@ -241,8 +277,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                         width: isAlarmActive ? 2 : 1.2,
                       ),
                     ),
-                    child: Stack(
-                      children: [
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: SizedBox(
+                        width: cardWidth - (AppSpacing.md * 2),
+                        child: Stack(
+                          children: [
                         if (isAlarmActive)
                           Positioned.fill(
                             child: DecoratedBox(
@@ -302,7 +343,14 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                       );
                                     },
                                     icon: AppIcon(
-                                      AppIcons.fullscreen,
+                                      AppIconPair.svg(
+                                        svgOutline: isExpanded
+                                            ? SleraIcons.arrow_down_right
+                                            : SleraIcons.arrow_up_left,
+                                        svgFill: isExpanded
+                                            ? SleraIcons.arrow_down_rightFill
+                                            : SleraIcons.arrow_up_leftFill,
+                                      ),
                                       selected: isExpanded,
                                       size: 15,
                                       color: secondaryTextColor,
@@ -502,6 +550,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                           ),
                         ),
                       ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -717,16 +767,15 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
           const SizedBox(height: AppSpacing.sm),
         ],
 
-        // Navigation Controls Bar
+        // Navigation Controls Bar (previous + primary next/finish without truncation)
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // Previous Step Button
-            Flexible(
+            Expanded(
+              flex: 2,
               child: SleraButton.outlined(
                 size: SleraButtonSize.small,
-                icon: const AppIcon(AppIcons.back, size: 12),
-                label: t.prevStepAction,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 onPressed: stepIndex > 0
                     ? () {
                         ref
@@ -735,41 +784,81 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                         HapticFeedback.lightImpact();
                       }
                     : null,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const AppIcon(AppIcons.back, size: 12),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(t.prevStepAction, maxLines: 1, softWrap: false),
+                    ],
+                  ),
+                ),
               ),
             ),
-
-            // Open Full Mode
-            Flexible(
-              child: SleraButton.ghost(
-                size: SleraButtonSize.small,
-                label: t.fullViewAction,
-                onPressed: () => _openCookingPage(recipe),
-              ),
-            ),
-
-            // Next Step Button
-            Flexible(
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 3,
               child: SleraButton.filled(
                 size: SleraButtonSize.small,
-                icon: AppIcon(
-                  stepIndex < totalSteps - 1
-                      ? AppIcons.forward
-                      : AppIcons.check,
-                  size: 12,
-                ),
-                label: stepIndex < totalSteps - 1 ? t.nextStep : t.finish,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 onPressed: stepIndex < totalSteps - 1
                     ? () {
                         ref.read(cookingProvider.notifier).nextStep(recipe.id);
                         HapticFeedback.lightImpact();
                       }
                     : () => _openCookingPage(recipe),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        stepIndex < totalSteps - 1 ? t.nextStep : t.finish,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      AppIcon(
+                        stepIndex < totalSteps - 1
+                            ? AppIcons.forward
+                            : AppIcons.check,
+                        size: 12,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
         ),
       ],
     );
+  }
+
+  void _snapToNearestEdge({
+    required Offset clampedOffset,
+    required double cardWidth,
+    required double screenWidth,
+    required double leftBound,
+    required double rightBound,
+  }) {
+    final centerX = clampedOffset.dx + (cardWidth / 2);
+    final dockLeft = centerX < (screenWidth / 2);
+    final snappedOffset = Offset(
+      dockLeft ? leftBound : rightBound,
+      clampedOffset.dy,
+    );
+    setState(() {
+      _dockedLeft = dockLeft;
+      _isDragging = false;
+      _anchoredBottomY = null;
+      _offset = snappedOffset;
+    });
+    ref.read(cookingPipOffsetProvider.notifier).state = snappedOffset;
   }
 
   void _toggleExpand(
@@ -781,30 +870,52 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     ref.read(cookingPipExpandedProvider.notifier).state = nextExpanded;
 
     final nextWidth = nextExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
-    final estimatedHeight = nextExpanded ? 270.0 : 140.0;
+    final prevEstimatedHeight = currentlyExpanded ? 235.0 : 120.0;
+    final nextEstimatedHeight = nextExpanded ? 235.0 : 120.0;
+    final renderedBox = _cardKey.currentContext?.findRenderObject() as RenderBox?;
+    final currentHeight = (renderedBox != null && renderedBox.hasSize)
+        ? renderedBox.size.height + (_touchPadding * 2)
+        : prevEstimatedHeight;
+
+    final topBound = padding.top + AppSpacing.md;
+    final prevBottomBound =
+        (screenSize.height - padding.bottom - currentHeight - AppSpacing.md)
+            .clamp(topBound, screenSize.height);
+    final nextBottomBound =
+        (screenSize.height - padding.bottom - nextEstimatedHeight - AppSpacing.md)
+            .clamp(topBound, screenSize.height);
+    const leftBound = AppSpacing.md;
+    final nextRightBound = (screenSize.width - nextWidth - AppSpacing.md).clamp(
+      leftBound,
+      screenSize.width,
+    );
 
     final globalOffset = ref.read(cookingPipOffsetProvider);
     final current =
         _offset ??
         globalOffset ??
-        Offset(screenSize.width - 200, screenSize.height - 200);
+        Offset(
+          nextRightBound,
+          (screenSize.height - currentHeight - 100).clamp(
+            topBound,
+            prevBottomBound,
+          ),
+        );
 
-    final topBound = padding.top + AppSpacing.md;
-    final bottomBound =
-        (screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md)
-            .clamp(topBound, screenSize.height);
-    const leftBound = AppSpacing.md;
-    final rightBound = (screenSize.width - nextWidth - AppSpacing.md).clamp(
-      leftBound,
-      screenSize.width,
+    // Keep the bottom-most edge anchored so expanding grows upward and leftward
+    // toward top-left, while collapsing shrinks from top-left toward its dock.
+    final bottomAnchor = _anchoredBottomY ?? (current.dy + currentHeight);
+    _anchoredBottomY = bottomAnchor;
+    final anchoredTop = (bottomAnchor - nextEstimatedHeight).clamp(
+      topBound,
+      nextBottomBound,
     );
+    final anchoredLeft = _dockedLeft ? leftBound : nextRightBound;
 
-    final nextOffset = Offset(
-      current.dx.clamp(leftBound, rightBound),
-      current.dy.clamp(topBound, bottomBound),
-    );
+    final nextOffset = Offset(anchoredLeft, anchoredTop);
 
     setState(() {
+      _isDragging = false;
       _offset = nextOffset;
     });
     ref.read(cookingPipOffsetProvider.notifier).state = nextOffset;
