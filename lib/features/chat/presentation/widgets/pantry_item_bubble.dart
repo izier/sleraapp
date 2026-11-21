@@ -2,15 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
@@ -29,8 +30,7 @@ class PantryItemBubble extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final name = message.pantryItemName ?? t.chatSharedPantryItem;
@@ -38,24 +38,10 @@ class PantryItemBubble extends ConsumerWidget {
     final unit = message.pantryItemUnit ?? 'pcs';
     final location = message.pantryItemLocation;
     final expiryDays = message.pantryItemExpiryDays;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Padding(
+      child: SleraCard.elevated(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,47 +54,32 @@ class PantryItemBubble extends ConsumerWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    color: ext.tonalBg,
+                    borderRadius: AppRadius.xsRadius,
                   ),
                   alignment: Alignment.center,
-                  child: const AppIcon.svg(
+                  child: AppIcon.svg(
                     SleraIcons.pantry_containerFill,
                     size: AppIconSize.inline,
-                    color: AppColors.primary,
+                    color: ext.primaryText,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     t.chatSharedPantryItem,
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: ext.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (location != null && location.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: AppSpacing.xs / 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.surfaceDark
-                          : AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                    child: Text(
-                      location,
-                      style: AppTypography.caption2.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: textSecondary,
-                      ),
-                    ),
+                  SleraBadge(
+                    label: location,
+                    tone: SleraBadgeTone.neutral,
+                    compact: true,
                   ),
               ],
             ),
@@ -117,15 +88,14 @@ class PantryItemBubble extends ConsumerWidget {
             // Item Name & Quantity
             Text(
               name,
-              style: AppTypography.headline.copyWith(color: textPrimary),
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               amount != null ? '$amount $unit' : unit,
-              style: AppTypography.subheadline.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
+              style: AppTypography.subheadlineEmphasized
+                  .copyWith(color: ext.primaryText)
+                  .tabularFigures(),
             ),
 
             if (expiryDays != null) ...[
@@ -137,9 +107,7 @@ class PantryItemBubble extends ConsumerWidget {
                         ? SleraIcons.exclamationmark_triangleFill
                         : SleraIcons.clock_expiry,
                     size: AppIconSize.inline,
-                    color: expiryDays <= 2
-                        ? AppColors.error
-                        : AppColors.secondary,
+                    color: expiryDays <= 2 ? ext.errorText : ext.warningText,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
@@ -148,11 +116,8 @@ class PantryItemBubble extends ConsumerWidget {
                         : (expiryDays == 1
                               ? t.chatExpiresInDay
                               : t.chatExpiresInDays(expiryDays)),
-                    style: AppTypography.caption1.copyWith(
-                      color: expiryDays <= 2
-                          ? AppColors.error
-                          : AppColors.secondary,
-                      fontWeight: FontWeight.w600,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: expiryDays <= 2 ? ext.errorText : ext.warningText,
                     ),
                   ),
                 ],
@@ -168,7 +133,7 @@ class PantryItemBubble extends ConsumerWidget {
                   child: SleraButton.outlined(
                     size: SleraButtonSize.small,
                     width: double.infinity,
-                    foregroundColor: textPrimary,
+                    foregroundColor: ext.textPrimary,
                     label: t.chatAddToPantry,
                     onPressed: () async {
                       final user = ref.read(authStateProvider).value;

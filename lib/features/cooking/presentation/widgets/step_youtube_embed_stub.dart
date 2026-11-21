@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-import '../../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import 'step_youtube_embed.dart';
 
@@ -339,27 +339,29 @@ class _YouTubeTimestampBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: AppColors.overlayMid,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.dividerDark, width: 0.5),
+        borderRadius: AppRadius.mdRadius,
+        border: Border.all(color: AppColors.overlaySubtleWhite, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const AppIcon(
             AppIcons.timer,
-            color: AppColors.warning,
-            size: 12,
+            color: AppColors.warningTextDark,
+            size: AppIconSize.micro,
           ),
           const SizedBox(width: AppSpacing.xs),
           Text(
             formatClipTimestampRange(startSeconds, endSeconds),
-            style: AppTypography.caption2.copyWith(
-              color: AppColors.textOnDark,
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTypography.caption2Emphasized
+                .tabularFigures()
+                .copyWith(color: AppColors.textOnDark),
           ),
         ],
       ),

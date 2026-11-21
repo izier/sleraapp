@@ -17,35 +17,44 @@ class SmartParserField extends StatefulWidget {
     required this.onParsed,
     this.isProcessing = false,
     this.keyboardType,
+    this.minLines,
     this.maxLines,
     this.textInputAction,
+    this.controller,
+    this.focusNode,
   });
 
   final String hintText;
   final Function(String) onParsed;
   final bool isProcessing;
   final TextInputType? keyboardType;
+  final int? minLines;
   final int? maxLines;
   final TextInputAction? textInputAction;
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
 
   @override
   State<SmartParserField> createState() => _SmartParserFieldState();
 }
 
 class _SmartParserFieldState extends State<SmartParserField> {
-  final TextEditingController _controller = TextEditingController();
+  TextEditingController? _ownedController;
+
+  TextEditingController get _effectiveController =>
+      widget.controller ?? (_ownedController ??= TextEditingController());
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ownedController?.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final text = _controller.text.trim();
+    final text = _effectiveController.text.trim();
     if (text.isEmpty) return;
     widget.onParsed(text);
-    _controller.clear();
+    _effectiveController.clear();
   }
 
   @override
@@ -68,10 +77,13 @@ class _SmartParserFieldState extends State<SmartParserField> {
         ),
       ),
       child: TextField(
-        controller: _controller,
+        controller: _effectiveController,
+        focusNode: widget.focusNode,
         keyboardType: widget.keyboardType,
+        minLines: widget.minLines,
         maxLines: widget.maxLines,
         textInputAction: widget.textInputAction,
+        textAlignVertical: TextAlignVertical.center,
         onSubmitted: (_) => _submit(),
         style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
         decoration: InputDecoration(
@@ -83,17 +95,25 @@ class _SmartParserFieldState extends State<SmartParserField> {
           focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.base,
+            vertical: AppSpacing.md,
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: AppSpacing.hitTarget,
+            minHeight: AppSpacing.hitTarget,
           ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: AppSpacing.hitTarget,
             minHeight: AppSpacing.hitTarget,
           ),
-          prefixIcon: AppIcon(
-            AppIcons.aiSparkles,
-            selected: widget.isProcessing,
-            size: AppIconSize.control,
-            color: widget.isProcessing ? AppColors.aiMagic : ext.textTertiary,
+          prefixIcon: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: AppIcon(
+              AppIcons.aiSparkles,
+              selected: widget.isProcessing,
+              size: AppIconSize.control,
+              color: widget.isProcessing ? AppColors.aiMagic : ext.textTertiary,
+            ),
           ),
           suffixIcon: widget.isProcessing
               ? const Padding(

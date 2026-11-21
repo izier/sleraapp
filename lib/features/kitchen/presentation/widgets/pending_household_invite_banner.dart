@@ -79,13 +79,11 @@ class _PendingHouseholdInviteBannerState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.outlined(
-      borderColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+      borderColor: appTheme.tonalBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -96,14 +94,14 @@ class _PendingHouseholdInviteBannerState
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  color: appTheme.tonalBg,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: AppIcon(
                     AppIcons.people,
                     selected: true,
-                    color: theme.colorScheme.primary,
+                    color: appTheme.primaryText,
                     size: AppIconSize.control,
                   ),
                 ),

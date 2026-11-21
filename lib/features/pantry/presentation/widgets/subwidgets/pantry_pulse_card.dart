@@ -52,20 +52,20 @@ class PantryPulseCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      color: ext.cardColor,
+                      borderRadius: AppRadius.smRadius,
                     ),
-                    child: const AppIcon(
+                    child: AppIcon(
                       AppIcons.waveform,
                       size: AppIconSize.inline,
-                      color: AppColors.primary,
+                      color: ext.primaryText,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     t.pantryPulseTitle,
                     style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: AppColors.primary,
+                      color: ext.primaryText,
                     ),
                   ),
                   if (totalCount != null && totalCount! > 1) ...[
@@ -90,9 +90,7 @@ class PantryPulseCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             t.pantryPulsePrompt(promptItem),
-            style: AppTypography.headline.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppTypography.headline.copyWith(color: ext.textPrimary),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(

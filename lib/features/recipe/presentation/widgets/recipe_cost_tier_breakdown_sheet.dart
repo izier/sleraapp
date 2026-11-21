@@ -6,9 +6,15 @@ import 'package:intl/intl.dart';
 import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -260,7 +266,7 @@ class _RecipeCostTierBreakdownSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
@@ -324,91 +330,14 @@ class _RecipeCostTierBreakdownSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Segmented Tab Selector
-            Container(
-              margin: const EdgeInsets.only(bottom: AppSpacing.md),
-              padding: const EdgeInsets.all(2.0),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                borderRadius: AppRadius.pillRadius,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedTab = 0),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedTab == 0
-                              ? theme.colorScheme.surface
-                              : AppColors.transparent,
-                          borderRadius: AppRadius.pillRadius,
-                          boxShadow: _selectedTab == 0
-                              ? [
-                                  BoxShadow(
-                                    color: theme.shadowColor.withValues(
-                                      alpha: 0.06,
-                                    ),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          t.cogsIngredientsTab,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.caption1Emphasized.copyWith(
-                            color: _selectedTab == 0
-                                ? theme.colorScheme.onSurface
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedTab = 1),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedTab == 1
-                              ? theme.colorScheme.surface
-                              : AppColors.transparent,
-                          borderRadius: AppRadius.pillRadius,
-                          boxShadow: _selectedTab == 1
-                              ? [
-                                  BoxShadow(
-                                    color: theme.shadowColor.withValues(
-                                      alpha: 0.06,
-                                    ),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          t.cogsSimulatorTab,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.caption1Emphasized.copyWith(
-                            color: _selectedTab == 1
-                                ? theme.colorScheme.onSurface
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: SleraTabBar<int>(
+                selectedValue: _selectedTab,
+                onChanged: (val) => setState(() => _selectedTab = val),
+                items: [
+                  SleraTabItem(value: 0, label: t.cogsIngredientsTab),
+                  SleraTabItem(value: 1, label: t.cogsSimulatorTab),
                 ],
               ),
             ),
@@ -423,7 +352,7 @@ class _RecipeCostTierBreakdownSheetState
                       amount: localTotal,
                       currency: currency,
                       personalization: personalization,
-                      color: AppColors.success,
+                      color: ext.successText,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -433,7 +362,7 @@ class _RecipeCostTierBreakdownSheetState
                       amount: domesticTotal,
                       currency: currency,
                       personalization: personalization,
-                      color: theme.colorScheme.primary,
+                      color: ext.primaryText,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -443,13 +372,13 @@ class _RecipeCostTierBreakdownSheetState
                       amount: aiTotal,
                       currency: currency,
                       personalization: personalization,
-                      color: theme.colorScheme.outline,
+                      color: ext.aiText,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Divider(color: theme.colorScheme.outlineVariant),
+              Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
               const SizedBox(height: AppSpacing.md),
               ListView.separated(
                 shrinkWrap: true,
@@ -457,9 +386,8 @@ class _RecipeCostTierBreakdownSheetState
                 itemCount: breakdowns.length,
                 separatorBuilder: (context, index) => Divider(
                   height: AppSpacing.lg,
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.4,
-                  ),
+                  thickness: 0.5,
+                  color: ext.dividerColor,
                 ),
                 itemBuilder: (context, index) {
                   final b = breakdowns[index];
@@ -472,15 +400,15 @@ class _RecipeCostTierBreakdownSheetState
                           Expanded(
                             child: Text(
                               b.ingredientName,
-                              style: AppTypography.subheadline.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: AppTypography.subheadlineEmphasized
+                                  .copyWith(color: ext.textPrimary),
                             ),
                           ),
+                          const SizedBox(width: AppSpacing.sm),
                           Text(
                             b.quantityLabel,
                             style: AppTypography.caption1.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                           ),
                         ],
@@ -497,7 +425,8 @@ class _RecipeCostTierBreakdownSheetState
                             b.activeSource ==
                                 IngredientCostSource.manualShopping ||
                             b.activeSource == IngredientCostSource.localIndex,
-                        activeColor: AppColors.success,
+                        activeColor: ext.successText,
+                        activeTone: SleraBadgeTone.success,
                         personalization: personalization,
                       ),
                       _TierRow(
@@ -510,7 +439,8 @@ class _RecipeCostTierBreakdownSheetState
                                 IngredientCostSource.proxyCommodityIndex ||
                             b.activeSource ==
                                 IngredientCostSource.regionalIndex,
-                        activeColor: theme.colorScheme.primary,
+                        activeColor: ext.primaryText,
+                        activeTone: SleraBadgeTone.primary,
                         personalization: personalization,
                       ),
                       _TierRow(
@@ -521,7 +451,8 @@ class _RecipeCostTierBreakdownSheetState
                         isActive:
                             b.activeSource ==
                             IngredientCostSource.generatedNational,
-                        activeColor: theme.colorScheme.outline,
+                        activeColor: ext.aiText,
+                        activeTone: SleraBadgeTone.ai,
                         personalization: personalization,
                       ),
                       if (b.placeRecommendations.isNotEmpty) ...[
@@ -535,24 +466,10 @@ class _RecipeCostTierBreakdownSheetState
                                 : (rec.examples.isNotEmpty
                                       ? rec.examples.first
                                       : rec.storeType);
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.xs,
-                                ),
-                              ),
-                              child: Text(
-                                label,
-                                style: AppTypography.caption2.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
+                            return SleraBadge(
+                              label: label,
+                              tone: SleraBadgeTone.neutral,
+                              compact: true,
                             );
                           }).toList(),
                         ),
@@ -563,38 +480,31 @@ class _RecipeCostTierBreakdownSheetState
               ),
               const SizedBox(height: AppSpacing.xl),
               // Grand Total Card
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(
-                    alpha: 0.15,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
+              SleraCard.tonal(
+                borderRadius: AppRadius.md,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
                         t.totalEstimatedCost,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
-                      Text(
-                        _formatCurrency(grandTotal, currency, personalization),
-                        style: AppTypography.title3Emphasized.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      _formatCurrency(grandTotal, currency, personalization),
+                      style: AppTypography.title3Emphasized
+                          .tabularFigures()
+                          .copyWith(color: ext.primaryText),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.huge),
+              const SizedBox(height: AppSpacing.md),
             ] else ...[
               // Tab 1: COGS & Margin Simulator
               _CogsMarginSimulatorView(
@@ -623,12 +533,10 @@ class _RecipeCostTierBreakdownSheetState
         child: Center(child: AppleSmallLoadingIndicator()),
       ),
       error: (err, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.huge),
-        child: Center(
-          child: Text(
-            err.toString(),
-            style: AppTypography.body.copyWith(color: theme.colorScheme.error),
-          ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: AppEmptyState.error(
+          title: t.errorSomethingWentWrong,
+          message: err.toString(),
         ),
       ),
     );
@@ -681,8 +589,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final foodCostPct = sellingPrice > 0
@@ -698,13 +605,13 @@ class _CogsMarginSimulatorView extends StatelessWidget {
     final Color healthColor;
     final String healthLabel;
     if (foodCostPct <= 30.0) {
-      healthColor = AppColors.success;
+      healthColor = ext.successText;
       healthLabel = t.healthyFoodCost;
     } else if (foodCostPct <= 35.0) {
-      healthColor = AppColors.warning;
+      healthColor = ext.warningText;
       healthLabel = t.standardFoodCost;
     } else {
-      healthColor = AppColors.error;
+      healthColor = ext.errorText;
       healthLabel = t.thinFoodCost;
     }
 
@@ -725,133 +632,86 @@ class _CogsMarginSimulatorView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Selling Price Input Card
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: appTheme.cardColor,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
+        SleraCard.outlined(
+          borderRadius: AppRadius.md,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
                       t.sellingPricePerServing,
-                      style: AppTypography.subheadline.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
-                    Text(
-                      '$scaledServings porsi',
-                      style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    '$scaledServings porsi',
+                    style: AppTypography.caption1.copyWith(
+                      color: ext.textSecondary,
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        currency == 'IDR' ? 'Rp' : currency,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: TextField(
-                        controller: controller,
-                        keyboardType: TextInputType.number,
-                        style: AppTypography.title3Emphasized,
-                        decoration: InputDecoration(
-                          hintText: '0',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.sm,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            borderSide: BorderSide(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            borderSide: BorderSide(
-                              color: theme.colorScheme.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                        onChanged: (text) {
-                          final val =
-                              double.tryParse(
-                                text.replaceAll(RegExp(r'[^0-9.]'), ''),
-                              ) ??
-                              0.0;
-                          onSellingPriceChanged(val);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                // Target preset chips
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    _PresetChip(
-                      label: 'Target 25% (Premium)',
-                      onTap: () {
-                        if (cogsPerServing <= 0) return;
-                        final price = _roundPrice(cogsPerServing / 0.25);
-                        controller.text = price.toStringAsFixed(0);
-                        onSellingPriceChanged(price);
-                      },
-                    ),
-                    _PresetChip(
-                      label: 'Target 30% (Ideal)',
-                      onTap: () {
-                        if (cogsPerServing <= 0) return;
-                        final price = _roundPrice(cogsPerServing / 0.30);
-                        controller.text = price.toStringAsFixed(0);
-                        onSellingPriceChanged(price);
-                      },
-                    ),
-                    _PresetChip(
-                      label: 'Target 35% (Volume)',
-                      onTap: () {
-                        if (cogsPerServing <= 0) return;
-                        final price = _roundPrice(cogsPerServing / 0.35);
-                        controller.text = price.toStringAsFixed(0);
-                        onSellingPriceChanged(price);
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppTextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                hintText: '0',
+                prefixText: currency == 'IDR' ? 'Rp ' : '$currency ',
+                onChanged: (text) {
+                  final val =
+                      double.tryParse(
+                        text.replaceAll(RegExp(r'[^0-9.]'), ''),
+                      ) ??
+                      0.0;
+                  onSellingPriceChanged(val);
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              // Target preset chips
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  SleraFilterChip(
+                    label: 'Target 25% (Premium)',
+                    selected: false,
+                    onSelected: () {
+                      if (cogsPerServing <= 0) return;
+                      final price = _roundPrice(cogsPerServing / 0.25);
+                      controller.text = price.toStringAsFixed(0);
+                      onSellingPriceChanged(price);
+                    },
+                  ),
+                  SleraFilterChip(
+                    label: 'Target 30% (Ideal)',
+                    selected: false,
+                    onSelected: () {
+                      if (cogsPerServing <= 0) return;
+                      final price = _roundPrice(cogsPerServing / 0.30);
+                      controller.text = price.toStringAsFixed(0);
+                      onSellingPriceChanged(price);
+                    },
+                  ),
+                  SleraFilterChip(
+                    label: 'Target 35% (Volume)',
+                    selected: false,
+                    onSelected: () {
+                      if (cogsPerServing <= 0) return;
+                      final price = _roundPrice(cogsPerServing / 0.35);
+                      controller.text = price.toStringAsFixed(0);
+                      onSellingPriceChanged(price);
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -870,7 +730,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                 subtitle: t.totalCostEstimate(
                   _formatCurrency(grandTotal, currency, personalization),
                 ),
-                indicatorColor: theme.colorScheme.outline,
+                indicatorColor: ext.textSecondary,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -900,8 +760,8 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                   grossMarginPct.toStringAsFixed(1),
                 ),
                 indicatorColor: grossProfitPerServing > 0
-                    ? AppColors.success
-                    : AppColors.error,
+                    ? ext.successText
+                    : ext.errorText,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -915,8 +775,8 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                 ),
                 subtitle: t.yieldServingsCount(scaledServings),
                 indicatorColor: batchGrossProfit > 0
-                    ? AppColors.success
-                    : AppColors.error,
+                    ? ext.successText
+                    : ext.errorText,
               ),
             ),
           ],
@@ -927,26 +787,25 @@ class _CogsMarginSimulatorView extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              t.costDriversTitle,
-              style: AppTypography.subheadline.copyWith(
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                t.costDriversTitle,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
             ),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               t.costDriversCount(costDrivers.length),
-              style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           t.costDriversSubtitle,
-          style: AppTypography.caption2.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
 
@@ -961,17 +820,9 @@ class _CogsMarginSimulatorView extends StatelessWidget {
             final itemCost = (b.activePrice ?? 0.0) * scale;
             final sharePct = grandTotal > 0 ? (itemCost / grandTotal) : 0.0;
 
-            return Container(
+            return SleraCard.outlined(
               padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: appTheme.cardColor,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.5,
-                  ),
-                ),
-              ),
+              borderRadius: AppRadius.md,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -984,17 +835,16 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                             CircleAvatar(
                               radius: 10,
                               backgroundColor: index < 2
-                                  ? theme.colorScheme.primary.withValues(
-                                      alpha: 0.15,
-                                    )
-                                  : theme.colorScheme.surfaceContainerHighest,
+                                  ? ext.tonalBg
+                                  : ext.surfaceAltColor,
                               child: Text(
                                 '${index + 1}',
                                 style: AppTypography.caption2Emphasized
+                                    .tabularFigures()
                                     .copyWith(
                                       color: index < 2
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.onSurfaceVariant,
+                                          ? ext.primaryText
+                                          : ext.textSecondary,
                                     ),
                               ),
                             ),
@@ -1002,13 +852,15 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 b.ingredientName,
-                                style: AppTypography.caption1Emphasized,
+                                style: AppTypography.caption1Emphasized
+                                    .copyWith(color: ext.textPrimary),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.sm),
                       Row(
                         children: [
                           Text(
@@ -1017,30 +869,17 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                               currency,
                               personalization,
                             ),
-                            style: AppTypography.caption1Emphasized,
+                            style: AppTypography.caption1Emphasized
+                                .tabularFigures()
+                                .copyWith(color: ext.textPrimary),
                           ),
                           const SizedBox(width: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: index == 0
-                                  ? theme.colorScheme.primary.withValues(
-                                      alpha: 0.15,
-                                    )
-                                  : theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: AppRadius.pillRadius,
-                            ),
-                            child: Text(
-                              '${(sharePct * 100).toStringAsFixed(1)}%',
-                              style: AppTypography.caption2Emphasized.copyWith(
-                                color: index == 0
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                          SleraBadge(
+                            label: '${(sharePct * 100).toStringAsFixed(1)}%',
+                            tone: index == 0
+                                ? SleraBadgeTone.primary
+                                : SleraBadgeTone.neutral,
+                            compact: true,
                           ),
                         ],
                       ),
@@ -1048,16 +887,15 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: AppRadius.xsRadius,
                     child: LinearProgressIndicator(
                       value: sharePct.clamp(0.0, 1.0),
                       minHeight: 4,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
+                      backgroundColor: ext.surfaceAltColor,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         index == 0
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.primary.withValues(alpha: 0.6),
+                            ? AppColors.primary
+                            : AppColors.primary.withValues(alpha: 0.6),
                       ),
                     ),
                   ),
@@ -1072,22 +910,22 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                       borderRadius: AppRadius.pillRadius,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 2,
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xxs,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AppIcon(
                               AppIcons.repost,
-                              size: AppIconSize.inline - 5,
-                              color: theme.colorScheme.primary,
+                              size: AppIconSize.micro,
+                              color: ext.primaryText,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
                               t.costOptimizationTitle,
                               style: AppTypography.caption2Emphasized.copyWith(
-                                color: theme.colorScheme.primary,
+                                color: ext.primaryText,
                               ),
                             ),
                           ],
@@ -1124,7 +962,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
             width: double.infinity,
           ),
         ],
-        const SizedBox(height: AppSpacing.huge),
+        const SizedBox(height: AppSpacing.md),
       ],
     );
   }
@@ -1154,44 +992,6 @@ class _CogsMarginSimulatorView extends StatelessWidget {
   }
 }
 
-class _PresetChip extends StatelessWidget {
-  const _PresetChip({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.pillRadius,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.6,
-          ),
-          borderRadius: AppRadius.pillRadius,
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.caption2.copyWith(
-            fontWeight: FontWeight.w600,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.title,
@@ -1209,72 +1009,60 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: isHighlight
-              ? indicatorColor.withValues(alpha: 0.5)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-          width: isHighlight ? 1.5 : 1.0,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: indicatorColor,
-                    shape: BoxShape.circle,
-                  ),
+    return SleraCard.outlined(
+      borderRadius: AppRadius.md,
+      borderColor: isHighlight
+          ? indicatorColor.withValues(alpha: 0.5)
+          : ext.borderHairline,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: indicatorColor,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTypography.caption2.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.caption2.copyWith(
+                    color: ext.textSecondary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              value,
-              style: AppTypography.subheadline.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurface,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            value,
+            style: AppTypography.subheadlineEmphasized
+                .tabularFigures()
+                .copyWith(color: ext.textPrimary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            subtitle,
+            style: AppTypography.caption2.copyWith(
+              color: isHighlight ? indicatorColor : ext.textSecondary,
+              fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w400,
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: AppTypography.caption2.copyWith(
-                color: isHighlight
-                    ? indicatorColor
-                    : theme.colorScheme.onSurfaceVariant,
-                fontWeight: isHighlight ? FontWeight.bold : FontWeight.normal,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -1297,56 +1085,47 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
+    return SleraCard.outlined(
+      borderRadius: AppRadius.md,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTypography.caption2.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              _formatCurrency(amount, currency, personalization),
-              style: AppTypography.caption1Emphasized.copyWith(
-                color: theme.colorScheme.onSurface,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.caption2.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _formatCurrency(amount, currency, personalization),
+            style: AppTypography.caption1Emphasized
+                .tabularFigures()
+                .copyWith(color: ext.textPrimary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -1376,6 +1155,7 @@ class _TierRow extends StatelessWidget {
     required this.currency,
     required this.isActive,
     required this.activeColor,
+    required this.activeTone,
     required this.personalization,
   });
 
@@ -1385,78 +1165,68 @@ class _TierRow extends StatelessWidget {
   final String currency;
   final bool isActive;
   final Color activeColor;
+  final SleraBadgeTone activeTone;
   final UserPersonalization personalization;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final displayPrice = price != null ? price! * scale : 0.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.0),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isActive ? activeColor : AppColors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isActive
-                        ? AppColors.transparent
-                        : theme.colorScheme.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                tierName,
-                style: AppTypography.caption1.copyWith(
-                  color: isActive
-                      ? theme.colorScheme.onSurface
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-              if (isActive) ...[
-                const SizedBox(width: AppSpacing.xs),
-                DecoratedBox(
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
-                    color: activeColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4.0),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4.0,
-                      vertical: 1.0,
-                    ),
-                    child: Text(
-                      t.tierActiveBadge,
-                      style: AppTypography.caption2Emphasized.copyWith(
-                        fontSize: 8,
-                        color: activeColor,
-                      ),
+                    color: isActive ? activeColor : AppColors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isActive
+                          ? AppColors.transparent
+                          : ext.borderHairline,
+                      width: 1.0,
                     ),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    tierName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption1.copyWith(
+                      color: isActive ? ext.textPrimary : ext.textSecondary,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                if (isActive) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  SleraBadge(
+                    label: t.tierActiveBadge,
+                    tone: activeTone,
+                    compact: true,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             price != null && price! > 0
                 ? _formatCurrency(displayPrice, currency, personalization)
                 : '-',
-            style: AppTypography.caption1.copyWith(
-              color: isActive
-                  ? theme.colorScheme.onSurface
-                  : theme.colorScheme.onSurfaceVariant,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+            style: AppTypography.caption1.tabularFigures().copyWith(
+              color: isActive ? ext.textPrimary : ext.textSecondary,
+              fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
             ),
           ),
         ],

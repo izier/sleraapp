@@ -3,12 +3,29 @@ import 'package:material_ui/material_ui.dart';
 import 'step_youtube_embed_stub.dart'
     if (dart.library.js_interop) 'step_youtube_embed_web.dart' as impl;
 
-/// Extracts a YouTube video ID from watch, share, shorts, or embed URLs.
+/// Extracts a YouTube video ID from watch, share, shorts, live, or embed URLs.
 String? extractYouTubeVideoId(String url) {
+  final trimmed = url.trim();
+  final uri = Uri.tryParse(trimmed);
+  if (uri != null) {
+    final host = uri.host.toLowerCase();
+    if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
+      final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+      if (seg != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(seg)) {
+        return seg;
+      }
+    }
+    if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
+      final vParam = uri.queryParameters['v'];
+      if (vParam != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(vParam)) {
+        return vParam;
+      }
+    }
+  }
   final match = RegExp(
-    r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+    r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
     caseSensitive: false,
-  ).firstMatch(url.trim());
+  ).firstMatch(trimmed);
   final id = match?.group(1);
   return (id == null || id.isEmpty) ? null : id;
 }

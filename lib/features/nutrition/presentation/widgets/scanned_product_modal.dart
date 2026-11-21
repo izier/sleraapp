@@ -108,7 +108,7 @@ class ScannedProductModal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final personalization = ref.watch(personalizationProvider).asData?.value;
     final userProhibitions = personalization?.allergies ?? [];
 
@@ -125,16 +125,14 @@ class ScannedProductModal extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: SleraCard.outlined(
               padding: const EdgeInsets.all(AppSpacing.sm),
-              color: theme.extension<AppThemeExtension>()?.errorBg ??
-                  AppColors.error.withValues(alpha: 0.12),
-              borderColor: AppColors.error.withValues(alpha: 0.4),
+              color: ext.errorBg,
+              borderColor: ext.errorText.withValues(alpha: 0.35),
               child: Row(
                 children: [
                   AppIcon(
                     AppIcons.warning,
                     selected: true,
-                    color: theme.extension<AppThemeExtension>()?.errorText ??
-                        AppColors.error,
+                    color: ext.errorText,
                     size: AppIconSize.control,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -142,9 +140,7 @@ class ScannedProductModal extends ConsumerWidget {
                     child: Text(
                       t.containsAllergens(matchedAllergens.join(', ')),
                       style: AppTypography.caption1Emphasized.copyWith(
-                        color:
-                            theme.extension<AppThemeExtension>()?.errorText ??
-                                AppColors.error,
+                        color: ext.errorText,
                       ),
                     ),
                   ),
@@ -159,7 +155,7 @@ class ScannedProductModal extends ConsumerWidget {
           children: [
             if (product.imageUrl != null)
               ClipRRect(
-                borderRadius: AppRadius.cardRadius,
+                borderRadius: AppRadius.mdRadius,
                 child: CachedNetworkImage(
                   imageUrl: product.imageUrl!,
                   width: 64,
@@ -172,12 +168,15 @@ class ScannedProductModal extends ConsumerWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: AppRadius.cardRadius,
+                  color: ext.surfaceAltColor,
+                  borderRadius: AppRadius.mdRadius,
                 ),
-                child: const AppIcon(
-                  AppIcons.barcode,
-                  size: AppIconSize.feature,
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.barcode,
+                    size: AppIconSize.feature,
+                    color: ext.textSecondary,
+                  ),
                 ),
               ),
             const SizedBox(width: AppSpacing.md),
@@ -189,16 +188,18 @@ class ScannedProductModal extends ConsumerWidget {
                     Text(
                       product.brand!,
                       style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: ext.primaryText,
                       ),
                     ),
                   Text(
                     product.name,
-                    style: AppTypography.subheadlineEmphasized,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       if (product.nutriScore != null)
@@ -207,10 +208,12 @@ class ScannedProductModal extends ConsumerWidget {
                           size: NutriScoreSize.small,
                         ),
                       if (product.nutrition?.calories != null) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xs6),
                         Text(
                           '${product.nutrition!.calories.round()} kcal',
-                          style: AppTypography.caption2Emphasized,
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: ext.textSecondary,
+                          ),
                         ),
                       ],
                     ],

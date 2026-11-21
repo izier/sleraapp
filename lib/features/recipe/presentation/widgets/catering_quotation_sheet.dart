@@ -5,8 +5,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'recipe_cost_tier_breakdown_sheet.dart';
@@ -137,8 +139,7 @@ class CateringQuotationSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final totalQuotation = sellingPricePerServing * servings;
@@ -158,181 +159,190 @@ class CateringQuotationSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Commercial Header Box
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: theme.colorScheme.primary.withValues(alpha: 0.3),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        recipeTitle,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+        SleraCard.tonal(
+          borderRadius: AppRadius.md,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      recipeTitle,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: AppRadius.pillRadius,
-                      ),
-                      child: Text(
-                        t.foodIntelligenceCommercialServings(servings),
-                        style: AppTypography.caption2Emphasized.copyWith(
-                          color: theme.colorScheme.onPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  SleraBadge(
+                    label: t.foodIntelligenceCommercialServings(servings),
+                    tone: SleraBadgeTone.primary,
+                    solid: true,
+                    compact: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           t.cateringSellingPriceLabel,
                           style: AppTypography.caption2.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           _formatCurrency(sellingPricePerServing),
-                          style: AppTypography.subheadlineEmphasized,
+                          style: AppTypography.subheadlineEmphasized
+                              .tabularFigures()
+                              .copyWith(color: ext.textPrimary),
                         ),
                       ],
                     ),
-                    Column(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
                           t.cateringTotalQuotationLabel,
                           style: AppTypography.caption2.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           _formatCurrency(totalQuotation),
-                          style: AppTypography.title3Emphasized.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
+                          style: AppTypography.title3Emphasized
+                              .tabularFigures()
+                              .copyWith(color: ext.primaryText),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
 
         // Profitability Summary Box
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: appTheme.cardColor,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const AppIcon(
-                      AppIcons.chartPie,
-                      selected: true,
-                      size: AppIconSize.inline - 2,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
+        SleraCard.outlined(
+          borderRadius: AppRadius.md,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AppIcon(
+                    AppIcons.chartPie,
+                    selected: true,
+                    size: AppIconSize.xs,
+                    color: ext.successText,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
                       t.cateringInternalFinancialSummary,
                       style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
+                        color: ext.textPrimary,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       t.cateringFoodCostPctLabel,
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
-                    Text(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
                       '${foodCostPct.toStringAsFixed(1)}% (${t.recipeCostPerServing(_formatCurrency(cogsPerServing))})',
-                      style: AppTypography.caption1Emphasized,
+                      textAlign: TextAlign.end,
+                      style: AppTypography.caption1Emphasized
+                          .tabularFigures()
+                          .copyWith(color: ext.textPrimary),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       t.cateringTotalCogsLabel,
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
-                    Text(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
                       _formatCurrency(grandTotalCogs),
-                      style: AppTypography.caption1Emphasized,
+                      textAlign: TextAlign.end,
+                      style: AppTypography.caption1Emphasized
+                          .tabularFigures()
+                          .copyWith(color: ext.textPrimary),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       t.cateringGrossProfitLabel,
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
-                    Text(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
                       '${_formatCurrency(batchGrossProfit)} (${grossMarginPct.toStringAsFixed(1)}%)',
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: batchGrossProfit > 0
-                            ? AppColors.success
-                            : AppColors.error,
-                      ),
+                      textAlign: TextAlign.end,
+                      style: AppTypography.caption1Emphasized
+                          .tabularFigures()
+                          .copyWith(
+                            color: batchGrossProfit > 0
+                                ? ext.successText
+                                : ext.errorText,
+                          ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.lg),

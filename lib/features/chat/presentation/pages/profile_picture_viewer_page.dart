@@ -9,9 +9,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 
@@ -137,10 +139,12 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
         backgroundColor: AppColors.overlayDark,
+        surfaceTintColor: AppColors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
-        leading: SleraIconButton.ghost(
-          appIcon: AppIcons.back,
-          iconColor: AppColors.textOnDark,
+        leadingWidth: SleraBackButton.appBarLeadingWidth,
+        leading: SleraBackButton(
+          color: AppColors.textOnDark,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -148,24 +152,31 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
           style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
         actions: [
-          if (!kIsWeb)
+          if (!kIsWeb) ...[
             if (_isSaving)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: AppleLoadingIndicator(
-                  size: 18,
-                  color: AppColors.textOnDark,
+              const SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: AppleLoadingIndicator(
+                    size: 18,
+                    color: AppColors.textOnDark,
+                  ),
                 ),
               )
             else
-              SleraIconButton.ghost(
+              SleraIconButton.tonal(
                 appIcon: AppIcons.cloudDownload,
+                color: AppColors.overlayMid,
                 iconColor: AppColors.textOnDark,
                 tooltip: t.savedToPhotos,
                 onPressed: _saveToPhotos,
               ),
-          SleraIconButton.ghost(
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          SleraIconButton.tonal(
             appIcon: AppIcons.share,
+            color: AppColors.overlayMid,
             iconColor: AppColors.textOnDark,
             tooltip: t.shareAction,
             onPressed: _shareImage,
@@ -183,8 +194,12 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                 ? CachedNetworkImage(
                     imageUrl: widget.imageUrl,
                     fit: BoxFit.contain,
-                    placeholder: (context, url) =>
-                        const Center(child: AppleLoadingIndicator(size: 32)),
+                    placeholder: (context, url) => const Center(
+                      child: AppleLoadingIndicator(
+                        size: 32,
+                        color: AppColors.textOnDark,
+                      ),
+                    ),
                     errorWidget: (context, url, error) => const Center(
                       child: AppIcon(
                         AppIcons.gallery,

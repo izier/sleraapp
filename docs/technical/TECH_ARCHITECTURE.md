@@ -1,6 +1,6 @@
 # Slera Technical Architecture & System Specifications
 
-> **Last verified against code: 2026-08-06**  
+> **Last verified against code: 2026-11-20**  
 > **Target Audience: Developers, System Architects, AI Agents**
 
 ---
@@ -78,20 +78,26 @@ The repository configures the backend recipe ingestion pipeline as a Cloud Funct
 | **Memory Limit** | `2 GiB` | Allocated RAM for video/transcript evidence building (`video.js:776`). | `[Status: Implemented]` |
 | **Secret Manager** | `geminiApiKey` | Encrypted API key resolution via `defineSecret("GEMINI_API_KEY")`. | `[Status: Implemented]` |
 
-### Recipe Extraction Evidence Pipeline
+### Universal Multi-Source Recipe Extraction Pipeline
 
 `[Status: Implemented]`
 
 ```javascript
-// Step 1: Collect Evidence
-let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
-// Tier 1: YouTube Captions, Title, Description, oEmbed
-// Tier 2: OpenGraph / JSON-LD HTML Scraped Evidence
-// Tier 3: Attached Video Binary (GoogleAIFileManager)
-
-// Step 2: System Prompt Enforcement
-// Model enforces evidence-only parsing with strict fallback:
-// { "needsMoreContent": true, "reason": "Insufficient readable evidence" }
+// Path 1: Direct Media URLs (video/*, audio/*, image/*, application/pdf)
+//   -> Streamed with Referer + size/MIME guards to GoogleAIFileManager or Gemini Vision
+// Path 2: YouTube (watch, shorts, live, youtu.be, arbitrary query params)
+//   -> Captions + HTML playerResponse + oEmbed + native Gemini YouTube fileUri
+// Path 3: Social & Video Platforms (TikTok video & photo carousels + subtitles,
+//   Instagram Reels/Posts/Carousels + login redirect unwrapping, Facebook Reels/Watch,
+//   X/Twitter video/photos/quotes, Reddit v.redd.it video + DASH audio + outbound links,
+//   Pinterest __PWS_DATA__ video/rich pins/outbound links, Vimeo config + VTT, Dailymotion,
+//   Streamable, Threads, Xiaohongshu, Bilibili)
+//   -> Dedicated extractors first -> Gemini File API video/audio OR carousel Vision
+//   -> Automatic multimodal escalation if text-only pass returns needsMoreContent
+// Path 4: Web Pages & Blogs (cleaned DOM, Schema.org JSON-LD, Microdata, Jina Reader,
+//   embedded YouTube iframes / HTML5 <video> / VideoObject escalation)
+// Path 5: Local Device Media (RecipeImportSheet Video/Photo/Camera & OS Share Intent)
+//   -> <=18 MB inline Gemini multimodal; 18-95 MB private temp upload -> Cloud Function -> cleanup
 ```
 
 ---

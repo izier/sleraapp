@@ -127,16 +127,21 @@ class ChatMuteModal extends StatefulWidget {
       context: context,
       useRootNavigator: true,
       barrierDismissible: true,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ChatMuteModal(
-          onMute: onMute,
-          initialStepIndex: initialStepIndex,
-        ),
-      ),
+      builder: (ctx) {
+        final ext = AppThemeExtension.of(ctx);
+        return Dialog(
+          backgroundColor: ext.surfaceElevatedColor,
+          shape: SleraShapes.card(
+            radius: AppRadius.dialog,
+            side: BorderSide(color: ext.borderHairline, width: 0.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ChatMuteModal(
+            onMute: onMute,
+            initialStepIndex: initialStepIndex,
+          ),
+        );
+      },
     );
   }
 
@@ -193,7 +198,7 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final currentStep = kMuteSteps[_currentIndex];
 
@@ -211,13 +216,13 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  color: ext.tonalBg,
                   shape: BoxShape.circle,
                 ),
                 child: AppIcon(
                   AppIcons.bellSlash,
                   selected: true,
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                   size: AppIconSize.nav,
                 ),
               ),
@@ -226,14 +231,16 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
             Text(
               t.chatMuteNotifications,
               textAlign: TextAlign.center,
-              style: AppTypography.title2.copyWith(fontWeight: FontWeight.bold),
+              style: AppTypography.title3Emphasized.copyWith(
+                color: ext.textPrimary,
+              ),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               _formatExpirationText(currentStep.duration),
               textAlign: TextAlign.center,
               style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: ext.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -245,12 +252,10 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                color: ext.tonalBg,
+                borderRadius: AppRadius.mdRadius,
                 border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                  color: ext.tonalBorder,
                 ),
               ),
               child: Row(
@@ -259,20 +264,19 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                   currentStep.duration == null
                       ? AppIcon(
                           AppIcons.infinite,
-                          color: theme.colorScheme.primary,
+                          color: ext.primaryText,
                           size: AppIconSize.control,
                         )
                       : AppIcon(
                           AppIcons.timer,
-                          color: theme.colorScheme.primary,
+                          color: ext.primaryText,
                           size: AppIconSize.control,
                         ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     currentStep.label,
                     style: AppTypography.headline.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                      color: ext.primaryText,
                     ),
                   ),
                 ],
@@ -293,9 +297,8 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                   return Center(
                     child: Text(
                       step.label,
-                      style: AppTypography.body.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
+                      style: AppTypography.bodyEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
                   );

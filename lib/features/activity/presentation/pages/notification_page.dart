@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -9,8 +10,10 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/list_items/slera_swipe_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -28,7 +31,7 @@ class NotificationPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final notificationsAsync = ref.watch(notificationsProvider);
     final width = MediaQuery.sizeOf(context).width;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
@@ -39,26 +42,27 @@ class NotificationPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.medium(
+          SliverAppBar.large(
             leading: const SleraBackButton(),
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
             title: Text(t.notifications),
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
             actions: [
-              SleraIconButton.ghost(
+              SleraIconButton.tonal(
                 onPressed: () =>
                     ref.read(notificationControllerProvider).markAllAsRead(),
                 appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              SleraIconButton.ghost(
+              const SizedBox(width: AppSpacing.sm),
+              SleraIconButton.tonal(
                 onPressed: () => _showClearAllDialog(context, ref),
                 appIcon: AppIcons.delete,
+                iconColor: ext.errorText,
                 tooltip: t.clearAll,
               ),
-              const SizedBox(width: AppSpacing.xs),
             ],
           ),
           notificationsAsync.when(
@@ -80,58 +84,61 @@ class NotificationPage extends ConsumerWidget {
                 t.longTimeAgo,
               ];
 
+              final items = <Widget>[];
+              for (final section in sections) {
+                final groupItems = grouped[section];
+                if (groupItems != null && groupItems.isNotEmpty) {
+                  items.add(
+                    AdaptiveContentWidth(
+                      child: SleraSectionHeader(
+                        title: section,
+                        dense: true,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm,
+                          horizontal: AppSpacing.xs,
+                        ),
+                      ),
+                    ),
+                  );
+                  for (final notification in groupItems) {
+                    items.add(
+                      AdaptiveContentWidth(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: _NotificationTile(notification: notification),
+                      ),
+                    );
+                  }
+                  items.add(const SizedBox(height: AppSpacing.sm));
+                }
+              }
+
               return SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   sidePadding,
                   AppSpacing.md,
                   sidePadding,
-                  AppSpacing.md,
+                  AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
                 ),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      // Flatten the sections into a list of widgets
-                      final List<Widget> items = [];
-                      for (final section in sections) {
-                        if (grouped.containsKey(section)) {
-                          items.add(
-                            _NotificationContentWidth(
-                              child: SleraSectionHeader(
-                                title: section,
-                                dense: true,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.sm,
-                                  horizontal: AppSpacing.xs,
-                                ),
-                              ),
-                            ),
-                          );
-                          for (final notification in grouped[section]!) {
-                            items.add(
-                              _NotificationContentWidth(
-                                child: _NotificationTile(
-                                  notification: notification,
-                                ),
-                              ),
-                            );
-                          }
-                          items.add(const SizedBox(height: AppSpacing.md));
-                        }
-                      }
-
-                      if (index >= items.length) return null;
-                      return items[index];
-                    },
-                    childCount: 100, // Large enough to cover all notifications
-                  ),
+                sliver: SliverList.builder(
+                  itemCount: items.length,
+                  itemBuilder: (_, index) => items[index],
                 ),
               );
             },
             loading: () => const SliverFillRemaining(
               child: Center(child: AppleLoadingIndicator()),
             ),
-            error: (e, _) =>
-                SliverFillRemaining(child: Center(child: Text(e.toString()))),
+            error: (e, _) => SliverFillRemaining(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  child: AppEmptyState.error(
+                    title: t.errorSomethingWentWrong,
+                    message: e.toString(),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -186,7 +193,7 @@ class _NotificationTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final userId = notification.metadata['userId'] as String?;
     final profileAsync = userId != null
         ? ref.watch(userProfileProvider(userId))
@@ -195,28 +202,20 @@ class _NotificationTile extends ConsumerWidget {
     return SleraSwipeCard(
       dismissKey: Key(notification.id),
       borderRadius: AppRadius.lg,
-      endToStartAction: SleraSwipeAction(
-        backgroundColor: theme.colorScheme.error,
+      endToStartAction: const SleraSwipeAction(
+        backgroundColor: AppColors.error,
         icon: AppIcons.delete,
-        foregroundColor: theme.colorScheme.onError,
+        foregroundColor: AppColors.textOnPrimary,
       ),
       onDismissed: (_) => ref
           .read(notificationControllerProvider)
           .deleteNotification(notification.id),
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: notification.isRead
-            ? theme.cardColor
-            : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: BorderSide(
-            color: notification.isRead
-                ? theme.colorScheme.outlineVariant
-                : theme.colorScheme.primary.withValues(alpha: 0.2),
-          ),
-        ),
+      child: SleraCard(
+        variant: notification.isRead
+            ? SleraCardVariant.elevated
+            : SleraCardVariant.tonal,
+        borderRadius: AppRadius.lg,
+        padding: EdgeInsets.zero,
         child: ListTile(
           onTap: () {
             ref
@@ -226,18 +225,17 @@ class _NotificationTile extends ConsumerWidget {
           },
           leading: _buildIcon(
             notification.type,
-            theme,
+            ext,
             notification.metadata,
             profileAsync.value?.avatarUrl,
           ),
           title: Text(
             notification.title,
-            style: AppTypography.subheadline.copyWith(
-              fontWeight: notification.isRead
-                  ? FontWeight.w500
-                  : FontWeight.w700,
-              color: theme.colorScheme.onSurface,
-            ),
+            style:
+                (notification.isRead
+                        ? AppTypography.subheadline
+                        : AppTypography.subheadlineEmphasized)
+                    .copyWith(color: ext.textPrimary),
           ),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,14 +243,14 @@ class _NotificationTile extends ConsumerWidget {
               Text(
                 notification.body,
                 style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ext.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 _formatTime(notification.timestamp),
                 style: AppTypography.caption2.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ext.textTertiary,
                 ),
               ),
             ],
@@ -262,10 +260,10 @@ class _NotificationTile extends ConsumerWidget {
             children: [
               if (!notification.isRead) ...[
                 Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
+                  width: AppSpacing.sm,
+                  height: AppSpacing.sm,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -273,7 +271,7 @@ class _NotificationTile extends ConsumerWidget {
               ],
               SleraIconButton.ghost(
                 appIcon: AppIcons.delete,
-                iconColor: theme.colorScheme.error,
+                iconColor: ext.errorText,
                 size: SleraIconButtonSize.small,
                 onPressed: () {
                   ref
@@ -307,51 +305,34 @@ class _NotificationTile extends ConsumerWidget {
 
   Widget _buildIcon(
     NotificationType type,
-    ThemeData theme,
+    AppThemeExtension ext,
     Map<String, dynamic>? metadata,
     String? currentAvatarUrl,
   ) {
     final avatarUrl = currentAvatarUrl ?? metadata?['avatarUrl'] as String?;
-    if (avatarUrl != null) {
+    if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
       return UserAvatar(url: avatarUrl, radius: 20);
     }
 
-    final (AppIconPair iconPair, Color color) = switch (type) {
-      NotificationType.pantry => (AppIcons.pantry, theme.colorScheme.primary),
-      NotificationType.cooking => (AppIcons.cook, AppColors.secondary),
-      NotificationType.chat => (AppIcons.chat, theme.colorScheme.secondary),
-      NotificationType.alert => (AppIcons.warning, theme.colorScheme.error),
-      _ => (AppIcons.info, theme.colorScheme.outline),
+    final (AppIconPair iconPair, Color fg, Color bg) = switch (type) {
+      NotificationType.pantry => (AppIcons.pantry, ext.primaryText, ext.tonalBg),
+      NotificationType.cooking => (
+        AppIcons.cook,
+        ext.warningText,
+        ext.warningBg,
+      ),
+      NotificationType.chat => (AppIcons.chat, ext.aiText, ext.aiBg),
+      NotificationType.alert => (AppIcons.warning, ext.errorText, ext.errorBg),
+      _ => (AppIcons.info, ext.infoText, ext.infoBg),
     };
 
     return CircleAvatar(
-      backgroundColor: color.withValues(alpha: 0.1),
-      child: AppIcon(iconPair, color: color, size: AppIconSize.control),
+      backgroundColor: bg,
+      child: AppIcon(iconPair, color: fg, size: AppIconSize.control),
     );
   }
 
   String _formatTime(DateTime dt) {
     return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _NotificationContentWidth extends StatelessWidget {
-  const _NotificationContentWidth({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = SleraBreakpoints.contentMaxWidthForWidth(width);
-    if (maxWidth.isInfinite) return child;
-
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: child,
-      ),
-    );
   }
 }

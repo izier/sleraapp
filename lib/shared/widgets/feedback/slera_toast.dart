@@ -409,13 +409,13 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                         side: BorderSide(color: ext.borderHairline, width: 0.6),
                       ),
                       shadows: isDark
-                          ? AppShadows.none
+                          ? AppShadows.floatingNavDark
                           : AppShadows.floatingNav,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _buildLeadingIndicator(),
+                        _buildLeadingIndicator(ext),
                         const SizedBox(width: AppSpacing.base),
                         Flexible(
                           child: Text(
@@ -450,7 +450,7 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                                   const SizedBox(width: AppSpacing.xxs),
                                   AppIcon(
                                     AppIcons.forward,
-                                    size: 12,
+                                    size: AppIconSize.micro,
                                     color: ext.primaryText,
                                   ),
                                 ],
@@ -470,7 +470,7 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
     );
   }
 
-  Widget _buildLeadingIndicator() {
+  Widget _buildLeadingIndicator(AppThemeExtension ext) {
     if (widget.variant == SleraToastVariant.loading) {
       return const SizedBox(
         width: AppIconSize.control,
@@ -481,7 +481,7 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
     return AppIcon(
       _resolveIcon(),
       selected: true,
-      color: _resolveIconColor(),
+      color: _resolveIconColor(ext),
       size: AppIconSize.control,
     );
   }
@@ -500,17 +500,17 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
     }
   }
 
-  Color _resolveIconColor() {
+  Color _resolveIconColor(AppThemeExtension ext) {
     switch (widget.variant) {
       case SleraToastVariant.success:
-        return AppColors.success;
+        return ext.successText;
       case SleraToastVariant.error:
-        return AppColors.error;
+        return ext.errorText;
       case SleraToastVariant.warning:
-        return AppColors.warning;
+        return ext.warningText;
       case SleraToastVariant.info:
       case SleraToastVariant.loading:
-        return AppColors.info;
+        return ext.infoText;
     }
   }
 }

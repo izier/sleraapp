@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -349,14 +350,15 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                       // Top App Bar / Header
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                          horizontal: AppSpacing.screenPadding,
+                          vertical: AppSpacing.sm,
                         ),
                         child: Row(
                           children: [
-                            SleraIconButton.ghost(
+                            SleraIconButton.tonal(
                               appIcon: AppIcons.chevronDown,
-                              iconColor: AppColors.textSecondaryDark,
+                              color: AppColors.overlayMid,
+                              iconColor: AppColors.textOnDark,
                               tooltip: t.callMinimize,
                               onPressed: _minimize,
                             ),
@@ -364,26 +366,23 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                             if (_status == CallStatus.connected)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
+                                  horizontal: AppSpacing.base,
+                                  vertical: AppSpacing.xs,
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColors.overlayMid,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.md,
-                                  ),
+                                  borderRadius: AppRadius.pillRadius,
                                   border: Border.all(
                                     color: AppColors.dividerDark,
                                   ),
                                 ),
                                 child: Text(
                                   _formatDuration(_callSeconds),
-                                  style: const TextStyle(
-                                    color: AppColors.success,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    fontFamily: 'Courier',
-                                  ),
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(
+                                        color: AppColors.successTextDark,
+                                      )
+                                      .tabularFigures(),
                                 ),
                               ),
                           ],
@@ -399,25 +398,22 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                             : (_isVideoEnabled
                                   ? t.chatVideoCall
                                   : t.chatAudioCall),
-                        style: const TextStyle(
+                        style: AppTypography.footnote.copyWith(
                           color: AppColors.textSecondaryDark,
-                          fontSize: 13,
-                          letterSpacing: 1.1,
+                          letterSpacing: 1.0,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.xs6),
 
                       // Party or Group Name
                       Text(
                         widget.receiverName,
-                        style: const TextStyle(
+                        style: AppTypography.title1Emphasized.copyWith(
                           color: AppColors.textOnDark,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
 
                       // Subtitle: Status / Active Count
                       if (_status != CallStatus.connected)
@@ -427,11 +423,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                               : (_isVideoEnabled
                                     ? t.callIncomingVideo
                                     : t.callIncomingAudio),
-                          style: TextStyle(
-                            color: AppColors.textSecondaryDark.withValues(
-                              alpha: 0.7,
-                            ),
-                            fontSize: 14,
+                          style: AppTypography.subheadline.copyWith(
+                            color: AppColors.textSecondaryDark,
                           ),
                         )
                       else if (widget.isGroupCall)
@@ -439,11 +432,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                           t.callParticipantsConnected(
                             activeParticipantIds.length,
                           ),
-                          style: TextStyle(
-                            color: AppColors.textSecondaryDark.withValues(
-                              alpha: 0.7,
-                            ),
-                            fontSize: 13,
+                          style: AppTypography.footnote.copyWith(
+                            color: AppColors.textSecondaryDark,
                           ),
                         ),
 
@@ -477,24 +467,18 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                       isLocalRendererReady)
                     Positioned(
                       top: 56,
-                      right: 16,
+                      right: AppSpacing.md,
                       child: Container(
                         width: 112,
                         height: 158,
                         decoration: BoxDecoration(
                           color: AppColors.surfaceDark,
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          borderRadius: AppRadius.lgRadius,
                           border: Border.all(
                             color: AppColors.dividerDark,
                             width: 1.5,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          boxShadow: AppShadows.floatingNavDark,
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: RTCVideoView(
@@ -538,8 +522,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: theme.colorScheme.primary.withValues(
-                        alpha: 1.0 - _rippleController.value,
+                      color: AppColors.primary.withValues(
+                        alpha: 0.7 * (1.0 - _rippleController.value),
                       ),
                       width: 2,
                     ),
@@ -548,16 +532,13 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               },
             ),
           Container(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                  blurRadius: 30,
-                  spreadRadius: 10,
-                ),
-              ],
+              border: Border.all(
+                color: AppColors.textOnDark.withValues(alpha: 0.16),
+                width: 2,
+              ),
             ),
             child: UserAvatar(radius: 64, url: widget.receiverAvatarUrl),
           ),
@@ -666,7 +647,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceDark,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: AppRadius.lgRadius,
         border: Border.all(color: AppColors.dividerDark),
       ),
       clipBehavior: Clip.antiAlias,
@@ -708,7 +689,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               child: profileAsync.when(
                 data: (profile) =>
                     UserAvatar(url: profile?.avatarUrl, radius: 36),
-                loading: () => const AppleLoadingIndicator(size: 24),
+                loading: () => const AppleLoadingIndicator(
+                  size: 24,
+                  color: AppColors.textOnDark,
+                ),
                 error: (_, _) => const AppIcon(
                   AppIcons.profile,
                   selected: true,
@@ -721,10 +705,13 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
           // Name Tag & Mic Indicator at Bottom
           Positioned(
-            bottom: 8,
-            left: 8,
+            bottom: AppSpacing.sm,
+            left: AppSpacing.sm,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               decoration: const BoxDecoration(
                 color: AppColors.overlayMid,
                 borderRadius: AppRadius.pillRadius,
@@ -735,10 +722,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   AppIcon(
                     isPeerMuted ? AppIcons.micMuted : AppIcons.mic,
                     selected: !isPeerMuted,
-                    color: isPeerMuted ? AppColors.error : AppColors.success,
-                    size: 12,
+                    color: isPeerMuted
+                        ? AppColors.errorTextDark
+                        : AppColors.successTextDark,
+                    size: AppIconSize.micro,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   profileAsync.when(
                     data: (profile) => Text(
                       isLocal
@@ -746,23 +735,20 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                           : (profile?.displayName.isNotEmpty == true
                                 ? profile!.displayName
                                 : (profile?.username ?? 'Member')),
-                      style: const TextStyle(
+                      style: AppTypography.caption1.copyWith(
                         color: AppColors.textOnDark,
-                        fontSize: 12,
                       ),
                     ),
-                    loading: () => const Text(
+                    loading: () => Text(
                       '...',
-                      style: TextStyle(
+                      style: AppTypography.caption1.copyWith(
                         color: AppColors.textOnDark,
-                        fontSize: 12,
                       ),
                     ),
                     error: (_, _) => Text(
                       isLocal ? 'You' : 'Member',
-                      style: const TextStyle(
+                      style: AppTypography.caption1.copyWith(
                         color: AppColors.textOnDark,
-                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -861,7 +847,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           loading: () => const SizedBox(width: 40, height: 12),
           error: (_, _) => Text(
             isLocal ? 'You' : 'Member',
-            style: const TextStyle(color: AppColors.textOnDark),
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: AppColors.textOnDark,
+            ),
           ),
         ),
       ],
@@ -871,7 +859,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   /// Receiver Incoming Action Bar (Answer / Decline)
   Widget _buildIncomingAnswerBar(AppLocalizations t) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl, vertical: AppSpacing.xl),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.xl,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -944,11 +935,17 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   /// Connected or Caller Controls Bar
   Widget _buildConnectedControlsBar(ThemeData theme, AppLocalizations t) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.lg),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.lg,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         color: AppColors.overlayMid,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
+        borderRadius: AppRadius.xxlRadius,
         border: Border.all(color: AppColors.dividerDark),
       ),
       child: Row(

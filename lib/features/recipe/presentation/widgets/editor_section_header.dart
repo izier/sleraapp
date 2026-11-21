@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 
 class EditorSectionHeader extends StatelessWidget {
@@ -22,19 +23,23 @@ class EditorSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final actionCallback = onAdd ?? onNote;
     final actionTooltip = tooltip ?? noteTooltip;
 
     return Row(
       children: [
-        Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+        Expanded(
+          child: Text(
+            title,
+            style: AppTypography.headline.copyWith(color: ext.textPrimary),
+          ),
+        ),
         if (count != null) ...[
-          Text(
-            count.toString(),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          SleraBadge(
+            label: count.toString(),
+            tone: SleraBadgeTone.neutral,
+            compact: true,
           ),
           const SizedBox(width: AppSpacing.sm),
         ],

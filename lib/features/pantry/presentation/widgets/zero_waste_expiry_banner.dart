@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../providers/zero_waste_expiry_provider.dart';
 
 class ZeroWasteExpiryBanner extends ConsumerWidget {
@@ -16,7 +17,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context);
     final expiringItemsAsync = ref.watch(expiringPantryItemsProvider);
 
@@ -28,34 +29,28 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
         final service = ref.read(zeroWasteExpiryServiceProvider);
         final potentialPoints = service.calculateRescuePoints(count);
 
-        return Container(
+        return SleraCard.outlined(
           margin: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
           padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppColors.secondaryDark.withValues(alpha: 0.95),
-                AppColors.secondary.withValues(alpha: 0.9),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            boxShadow: [
-              BoxShadow(
-                color: theme.shadowColor.withValues(alpha: 0.15),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          borderRadius: AppRadius.lg,
+          color: ext.warningBg,
+          borderColor: ext.warningText.withValues(alpha: 0.35),
           child: Row(
             children: [
-              const AppIcon(
-                AppIcons.tasteRescue,
-                color: AppColors.textOnDark,
-                size: AppIconSize.feature,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: ext.cardColor,
+                  borderRadius: AppRadius.smRadius,
+                ),
+                child: AppIcon(
+                  AppIcons.tasteRescue,
+                  color: ext.warningText,
+                  size: AppIconSize.nav,
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -67,7 +62,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                       t?.zeroWasteAlert(count) ??
                           'Zero-Waste Alert: $count Expiring Items',
                       style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: AppColors.textOnDark,
+                        color: ext.textPrimary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -75,7 +70,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                       t?.zeroWastePointsBonus(potentialPoints) ??
                           'Prevent waste & earn +$potentialPoints Slera Points!',
                       style: AppTypography.footnote.copyWith(
-                        color: AppColors.textOnDark.withValues(alpha: 0.9),
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
@@ -84,8 +79,6 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
               const SizedBox(width: AppSpacing.xs),
               SleraButton.filled(
                 size: SleraButtonSize.small,
-                backgroundColor: AppColors.surfaceLight,
-                foregroundColor: AppColors.textPrimary,
                 label: t?.cookNowAction ?? 'Cook Now',
                 onPressed: onGenerateZeroWasteRecipe,
               ),
@@ -95,7 +88,6 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
       },
       loading: () => const SizedBox.shrink(),
       error: (_, _) => const SizedBox.shrink(),
-
     );
   }
 }

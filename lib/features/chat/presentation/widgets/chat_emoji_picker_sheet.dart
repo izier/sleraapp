@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/services/chat_emoji_dataset.dart';
 import '../providers/chat_media_assets_provider.dart';
@@ -94,21 +95,9 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final l10n = AppLocalizations.of(context)!;
     final mediaAssets = ref.watch(chatMediaAssetsProvider);
-
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final fieldBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
-    final dividerColor = isDark
-        ? AppColors.dividerDark
-        : AppColors.dividerLight;
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.66,
@@ -129,7 +118,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                   child: Text(
                     l10n.reactions,
                     style: AppTypography.headline.copyWith(
-                      color: textPrimary,
+                      color: ext.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -137,7 +126,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                 SleraIconButton.ghost(
                   size: SleraIconButtonSize.small,
                   appIcon: AppIcons.close,
-                  iconColor: textSecondary,
+                  iconColor: ext.textSecondary,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -156,7 +145,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
               decoration: BoxDecoration(
-                color: fieldBg,
+                color: ext.surfaceAltColor,
                 borderRadius: AppRadius.pillRadius,
               ),
               child: Row(
@@ -164,7 +153,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                   AppIcon.svg(
                     SleraIcons.search,
                     size: AppIconSize.inline,
-                    color: textSecondary,
+                    color: ext.textSecondary,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -173,12 +162,12 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                       onChanged: (value) =>
                           setState(() => _searchQuery = value),
                       style: AppTypography.footnote.copyWith(
-                        color: textPrimary,
+                        color: ext.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: l10n.searchEmoji,
                         hintStyle: AppTypography.footnote.copyWith(
-                          color: textSecondary,
+                          color: ext.textSecondary,
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -201,7 +190,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                         child: AppIcon.svg(
                           SleraIcons.xmark_circleFill,
                           size: AppIconSize.inline,
-                          color: textSecondary,
+                          color: ext.textSecondary,
                         ),
                       ),
                     )
@@ -220,7 +209,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                             child: AppIcon.svg(
                               mood.icon,
                               size: AppIconSize.inline,
-                              color: textSecondary,
+                              color: ext.textSecondary,
                             ),
                           ),
                         );
@@ -232,10 +221,10 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
           ),
 
           // 3. Sectioned Emoji Grid Body
-          Expanded(child: _buildEmojiBody(l10n, isDark, mediaAssets)),
+          Expanded(child: _buildEmojiBody(l10n, ext, mediaAssets)),
 
           // 4. Bottom Category Dock Strip
-          _buildBottomDock(isDark, dividerColor),
+          _buildBottomDock(ext),
         ],
       ),
     );
@@ -243,20 +232,16 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
 
   Widget _buildEmojiBody(
     AppLocalizations l10n,
-    bool isDark,
+    AppThemeExtension ext,
     ChatMediaAssetsState mediaAssets,
   ) {
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-
     if (_searchQuery.trim().isNotEmpty) {
       final results = ChatEmojiDataset.search(_searchQuery);
       if (results.isEmpty) {
-        return _buildEmptyState(
-          iconSvg: SleraIcons.search,
-          message: l10n.emojiNoResults,
-          isDark: isDark,
+        return AppEmptyState(
+          svgAsset: SleraIcons.search,
+          title: l10n.emojiNoResults,
+          compact: true,
         );
       }
       return GridView.builder(
@@ -271,7 +256,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
           crossAxisSpacing: AppSpacing.xs,
         ),
         itemCount: results.length,
-        itemBuilder: (context, index) => _buildEmojiCell(results[index]),
+        itemBuilder: (context, index) => _buildEmojiCell(results[index], ext),
       );
     }
 
@@ -280,19 +265,19 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
       if (_selectedCategory == 'fav') {
         emojis = mediaAssets.favoriteEmojis.toList();
         if (emojis.isEmpty) {
-          return _buildEmptyState(
-            iconSvg: SleraIcons.star,
-            message: l10n.emojiEmptyFavorites,
-            isDark: isDark,
+          return AppEmptyState(
+            svgAsset: SleraIcons.star,
+            title: l10n.emojiEmptyFavorites,
+            compact: true,
           );
         }
       } else if (_selectedCategory == 'recent') {
         emojis = mediaAssets.recentEmojis;
         if (emojis.isEmpty) {
-          return _buildEmptyState(
-            iconSvg: SleraIcons.clock_expiry,
-            message: l10n.emojiEmptyRecent,
-            isDark: isDark,
+          return AppEmptyState(
+            svgAsset: SleraIcons.clock_expiry,
+            title: l10n.emojiEmptyRecent,
+            compact: true,
           );
         }
       } else {
@@ -316,14 +301,13 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
               ),
               child: Text(
                 _localizedCategoryTitle(l10n, _selectedCategory),
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
           ),
-          _buildSliverGrid(emojis),
+          _buildSliverGrid(emojis, ext),
         ],
       );
     }
@@ -342,14 +326,13 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
               ),
               child: Text(
                 l10n.emojiCatRecent,
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
           ),
-          _buildSliverGrid(mediaAssets.recentEmojis.take(24).toList()),
+          _buildSliverGrid(mediaAssets.recentEmojis.take(24).toList(), ext),
         ],
         if (mediaAssets.favoriteEmojis.isNotEmpty) ...[
           SliverToBoxAdapter(
@@ -362,14 +345,13 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
               ),
               child: Text(
                 l10n.emojiCatFavorites,
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
           ),
-          _buildSliverGrid(mediaAssets.favoriteEmojis.toList()),
+          _buildSliverGrid(mediaAssets.favoriteEmojis.toList(), ext),
         ],
         for (final category in ChatEmojiDataset.categories) ...[
           SliverToBoxAdapter(
@@ -382,21 +364,20 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
               ),
               child: Text(
                 _localizedCategoryTitle(l10n, category.id),
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
           ),
-          _buildSliverGrid(category.emojis),
+          _buildSliverGrid(category.emojis, ext),
         ],
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
       ],
     );
   }
 
-  Widget _buildSliverGrid(List<String> emojis) {
+  Widget _buildSliverGrid(List<String> emojis, AppThemeExtension ext) {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
       sliver: SliverGrid(
@@ -406,34 +387,34 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
           crossAxisSpacing: AppSpacing.xs,
         ),
         delegate: SliverChildBuilderDelegate(
-          (context, index) => _buildEmojiCell(emojis[index]),
+          (context, index) => _buildEmojiCell(emojis[index], ext),
           childCount: emojis.length,
         ),
       ),
     );
   }
 
-  Widget _buildEmojiCell(String emoji) {
+  Widget _buildEmojiCell(String emoji, AppThemeExtension ext) {
     final isSelected = widget.activeEmoji == emoji;
     return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: AppRadius.smRadius,
       onTap: () => _onSelect(emoji),
       onLongPress: () => _onToggleFavorite(emoji),
       child: Container(
         decoration: isSelected
             ? BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: AppColors.primary, width: 1.5),
+                color: ext.tonalBg,
+                borderRadius: AppRadius.smRadius,
+                border: Border.all(color: ext.primaryText, width: 1.5),
               )
             : null,
         alignment: Alignment.center,
-        child: Text(emoji, style: const TextStyle(fontSize: 26, height: 1.1)),
+        child: Text(emoji, style: AppTypography.title1.copyWith(height: 1.1)),
       ),
     );
   }
 
-  Widget _buildBottomDock(bool isDark, Color dividerColor) {
+  Widget _buildBottomDock(AppThemeExtension ext) {
     final dockItems = [
       (id: 'all', icon: SleraIcons.clock_expiry),
       (id: 'fav', icon: SleraIcons.star),
@@ -441,18 +422,11 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
         (id: cat.id, icon: cat.iconSvg),
     ];
 
-    final inactiveIconColor = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final activeBgColor = isDark
-        ? AppColors.surfaceAltDark
-        : AppColors.surfaceAlt;
-
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: dividerColor, width: 0.5)),
+        border: Border(top: BorderSide(color: ext.dividerColor, width: 0.5)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -479,47 +453,22 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: isSelected ? activeBgColor : Colors.transparent,
+                    color: isSelected
+                        ? ext.surfaceAltColor
+                        : AppColors.transparent,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
                     child: AppIcon.svg(
                       item.icon,
                       size: AppIconSize.inline,
-                      color: isSelected ? AppColors.primary : inactiveIconColor,
+                      color: isSelected ? ext.primaryText : ext.textSecondary,
                     ),
                   ),
                 ),
               ),
             );
           }).toList(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState({
-    required String iconSvg,
-    required String message,
-    required bool isDark,
-  }) {
-    final color = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon.svg(iconSvg, size: AppIconSize.feature, color: color),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              message,
-              style: AppTypography.caption1.copyWith(color: color),
-              textAlign: TextAlign.center,
-            ),
-          ],
         ),
       ),
     );

@@ -19,6 +19,7 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../lists/domain/entities/slera_list.dart';
 import '../../../lists/presentation/providers/lists_provider.dart';
@@ -27,6 +28,7 @@ import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../social/presentation/widgets/bite_card.dart';
 import 'profile_user_recipes_tab.dart';
 
 class SavedRecipeListTab extends ConsumerStatefulWidget {
@@ -220,7 +222,15 @@ class _SavedRecipesList extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -253,19 +263,19 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
           value: 'cooking',
           text: t.activeCooking,
           svgAsset: SleraIcons.flame,
-          color: AppColors.error,
+          color: ext.errorText,
         ),
         SleraPopupMenuItem(
           value: 'asap',
           text: t.cookAsap,
           svgAsset: SleraIcons.timer,
-          color: AppColors.warning,
+          color: ext.warningText,
         ),
         SleraPopupMenuItem(
           value: 'planned',
           text: t.planned,
           svgAsset: SleraIcons.calendar_schedule,
-          color: Theme.of(context).colorScheme.primary,
+          color: ext.primaryText,
         ),
         const PopupMenuDivider(),
         SleraPopupMenuItem(
@@ -290,7 +300,6 @@ class _SavedBitesList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final savedBitesAsync = ref.watch(savedBitesProvider);
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
     return savedBitesAsync.when(
@@ -342,104 +351,17 @@ class _SavedBitesList extends ConsumerWidget {
               maxCrossAxisExtent: 200,
               mainAxisSpacing: AppSpacing.md,
               crossAxisSpacing: AppSpacing.md,
-              childAspectRatio: 0.65,
+              childAspectRatio: 0.68,
             ),
             itemCount: filtered.length,
             itemBuilder: (context, index) {
               final bite = filtered[index];
-              return SleraCard.elevated(
-                borderRadius: AppRadius.card,
-                padding: EdgeInsets.zero,
+              return BiteCard(
+                bite: bite,
+                showModerationStatus: false,
                 onTap: () => context.push(
                   RouteNames.videoFeed,
                   extra: {'biteId': bite.id},
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Video Thumbnail
-                    ClipRRect(
-                      borderRadius: AppRadius.cardRadius,
-                      child: bite.thumbnail.isNotEmpty
-                          ? Image.network(
-                              bite.thumbnail,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                                child: const Center(
-                                  child: AppIcon(AppIcons.video, size: 32),
-                                ),
-                              ),
-                            )
-                          : Container(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              child: const Center(
-                                child: AppIcon(AppIcons.video, size: 32),
-                              ),
-                            ),
-                    ),
-
-                    // Gradient overlay
-                    const Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: AppRadius.cardRadius,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              AppColors.transparent,
-                              AppColors.overlayDark,
-                            ],
-                            stops: [0.5, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Play icon badge
-                    const Positioned(
-                      top: AppSpacing.sm,
-                      right: AppSpacing.sm,
-                      child: AppIcon(
-                        AppIcons.play,
-                        selected: true,
-                        color: AppColors.textOnDark,
-                        size: AppIconSize.inline,
-                      ),
-                    ),
-
-                    // Caption & Creator
-                    Positioned(
-                      bottom: AppSpacing.sm,
-                      left: AppSpacing.sm,
-                      right: AppSpacing.sm,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            bite.caption,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption1Emphasized.copyWith(
-                              color: AppColors.textOnDark,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            '@${bite.creatorName}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption2.copyWith(
-                              color: AppColors.textSecondaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               );
             },
@@ -447,7 +369,15 @@ class _SavedBitesList extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text('${t.errorTitle}: $e')),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorTitle,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -518,7 +448,15 @@ class _SavedCollectionsGrid extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text('${t.errorTitle}: $e')),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorTitle,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -529,7 +467,7 @@ class _CreateCollectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.filled(
@@ -542,29 +480,28 @@ class _CreateCollectionCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+              color: ext.tonalBg,
               shape: BoxShape.circle,
             ),
             child: AppIcon(
               AppIcons.add,
               size: AppIconSize.feature,
-              color: theme.colorScheme.primary,
+              color: ext.primaryText,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             t.newCollection,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
+            textAlign: TextAlign.center,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.primaryText,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             t.curateRecipesBites,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            textAlign: TextAlign.center,
+            style: AppTypography.caption2.copyWith(color: ext.textSecondary),
           ),
         ],
       ),
@@ -580,7 +517,7 @@ class _CollectionFolderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.elevated(
@@ -595,24 +532,18 @@ class _CollectionFolderCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(12),
+                if (collection.coverImageUrl != null &&
+                    collection.coverImageUrl!.isNotEmpty)
+                  RecipeImage(
+                    url: collection.coverImageUrl,
+                    width: double.infinity,
+                    height: double.infinity,
+                    borderRadius: BorderRadius.zero,
+                  )
+                else
+                  _FallbackFolderCover(
+                    isCollaborative: collection.isCollaborative,
                   ),
-                  child:
-                      collection.coverImageUrl != null &&
-                          collection.coverImageUrl!.isNotEmpty
-                      ? Image.network(
-                          collection.coverImageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _FallbackFolderCover(
-                            isCollaborative: collection.isCollaborative,
-                          ),
-                        )
-                      : _FallbackFolderCover(
-                          isCollaborative: collection.isCollaborative,
-                        ),
-                ),
 
                 // Shared / Collaborative badge
                 if (collection.isCollaborative)
@@ -626,7 +557,7 @@ class _CollectionFolderCard extends StatelessWidget {
                       ),
                       decoration: const BoxDecoration(
                         color: AppColors.overlayMid,
-                        borderRadius: AppRadius.xsRadius,
+                        borderRadius: AppRadius.pillRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -634,7 +565,7 @@ class _CollectionFolderCard extends StatelessWidget {
                           const AppIcon(
                             AppIcons.people,
                             selected: true,
-                            size: 10,
+                            size: AppIconSize.micro,
                             color: AppColors.textOnDark,
                           ),
                           const SizedBox(width: AppSpacing.xs),
@@ -664,30 +595,33 @@ class _CollectionFolderCard extends StatelessWidget {
                   collection.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       t.chatItemsCount(collection.itemCount),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      style: AppTypography.caption2.copyWith(
+                        color: ext.textSecondary,
                       ),
                     ),
-                    if (collection.isCollaborative)
-                      Text(
-                        t.byAuthor(collection.ownerName),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontSize: 10,
+                    if (collection.isCollaborative) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          t.byAuthor(collection.ownerName),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: AppTypography.caption2.copyWith(
+                            color: ext.primaryText,
+                          ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -705,15 +639,15 @@ class _FallbackFolderCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Container(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: ext.surfaceAltColor,
       child: Center(
         child: AppIcon(
           isCollaborative ? AppIcons.people : AppIcons.list,
           selected: isCollaborative,
-          size: 36,
-          color: theme.colorScheme.primary.withValues(alpha: 0.7),
+          size: AppIconSize.feature,
+          color: ext.primaryText.withValues(alpha: 0.7),
         ),
       ),
     );

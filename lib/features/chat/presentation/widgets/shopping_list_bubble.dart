@@ -2,15 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/chat_message.dart';
 
@@ -26,32 +27,17 @@ class ShoppingListBubble extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final title = message.shoppingListTitle ?? t.chatSharedShoppingList;
     final items = message.shoppingListItems;
     final estimatedCost = message.shoppingListEstimatedCost;
     final currency = message.shoppingListCurrency ?? '\$';
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 290),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Padding(
+      child: SleraCard.elevated(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,23 +50,22 @@ class ShoppingListBubble extends ConsumerWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    color: ext.successBg,
+                    borderRadius: AppRadius.xsRadius,
                   ),
                   alignment: Alignment.center,
-                  child: const AppIcon.svg(
+                  child: AppIcon.svg(
                     SleraIcons.cartFill,
                     size: AppIconSize.inline,
-                    color: AppColors.success,
+                    color: ext.successText,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     t.chatSharedShoppingList,
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: ext.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -90,7 +75,7 @@ class ShoppingListBubble extends ConsumerWidget {
                 Text(
                   t.chatItemsCount(items.length),
                   style: AppTypography.caption1.copyWith(
-                    color: textSecondary,
+                    color: ext.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -101,16 +86,15 @@ class ShoppingListBubble extends ConsumerWidget {
             // Title & Estimated Cost
             Text(
               title,
-              style: AppTypography.headline.copyWith(color: textPrimary),
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
             ),
             if (estimatedCost != null && estimatedCost > 0) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.chatEstTotal('$currency${estimatedCost.toStringAsFixed(2)}'),
-                style: AppTypography.caption1.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.success,
-                ),
+                style: AppTypography.caption1Emphasized
+                    .copyWith(color: ext.successText)
+                    .tabularFigures(),
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
@@ -120,22 +104,20 @@ class ShoppingListBubble extends ConsumerWidget {
                 .take(5)
                 .map(
                   (item) => Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs / 2,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
                       children: [
-                        const AppIcon.svg(
+                        AppIcon.svg(
                           SleraIcons.checkmark_circle,
                           size: AppIconSize.inline,
-                          color: AppColors.success,
+                          color: ext.successText,
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             item,
                             style: AppTypography.subheadline.copyWith(
-                              color: textPrimary,
+                              color: ext.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -150,7 +132,9 @@ class ShoppingListBubble extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.chatMoreItemsCount(items.length - 5),
-                style: AppTypography.caption1.copyWith(color: textSecondary),
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
               ),
             ],
 

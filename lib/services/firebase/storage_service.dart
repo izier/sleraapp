@@ -196,6 +196,27 @@ class StorageService {
     return await ref.getDownloadURL();
   }
 
+  /// Uploads a temporary local video/media file for server-side Gemini File API
+  /// parsing (used when local videos exceed the 18 MB client inline limit).
+  /// Stored privately under `users/$userId/temp_recipe_parse/` and deleted after parsing.
+  Future<String> uploadTempParseMedia({
+    required String userId,
+    required Uint8List bytes,
+    required String mimeType,
+    String extension = 'mp4',
+  }) async {
+    if (bytes.isEmpty) {
+      throw Exception('Cannot upload empty media for parsing');
+    }
+    final safeExt = extension.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+    final ext = safeExt.isEmpty ? 'mp4' : safeExt;
+    final fileName = '${const Uuid().v4()}.$ext';
+    final ref = _storage.ref().child('users/$userId/temp_recipe_parse/$fileName');
+    final metadata = SettableMetadata(contentType: mimeType);
+    await ref.putData(bytes, metadata);
+    return await ref.getDownloadURL();
+  }
+
   Future<void> deleteFile(String url) async {
     if (url.trim().isEmpty || !url.startsWith('https://firebasestorage')) {
       return;

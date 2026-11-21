@@ -18,7 +18,9 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -222,30 +224,31 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                             ?.difference(DateTime.now())
                             .inDays;
 
+                        final ext = AppThemeExtension.of(context);
                         final Color statusOutlineColor;
                         final String? statusLabel;
                         final Color statusLabelColor;
 
                         if (daysLeft != null) {
                           if (daysLeft <= 0) {
-                            statusOutlineColor = AppColors.error;
+                            statusOutlineColor = ext.errorText;
                             statusLabel = t.homeExpiredBadge;
-                            statusLabelColor = AppColors.error;
+                            statusLabelColor = ext.errorText;
                           } else if (daysLeft <= 2) {
-                            statusOutlineColor = AppColors.warning;
+                            statusOutlineColor = ext.warningText;
                             statusLabel = t.homeDaysLeft(daysLeft);
-                            statusLabelColor = AppColors.warning;
+                            statusLabelColor = ext.warningText;
                           } else {
-                            statusOutlineColor = AppColors.success;
+                            statusOutlineColor = ext.successText;
                             statusLabel = t.homeDaysLeft(daysLeft);
-                            statusLabelColor = AppColors.success;
+                            statusLabelColor = ext.successText;
                           }
                         } else {
                           statusOutlineColor = isLowConfidence
-                              ? AppColors.warning
-                              : AppColors.success.withValues(alpha: 0.4);
+                              ? ext.warningText
+                              : ext.successText.withValues(alpha: 0.45);
                           statusLabel = null;
-                          statusLabelColor = AppColors.success;
+                          statusLabelColor = ext.successText;
                         }
 
                         final quantityText = _formatItemQuantity(
@@ -341,33 +344,26 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
 
   Widget _buildAddCard(BuildContext context, {required VoidCallback onTap}) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.cardRadius,
-      child: Container(
-        width: 100,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: appTheme.cardColor.withValues(alpha: 0.5),
-          borderRadius: AppRadius.cardRadius,
-        ),
+    return SizedBox(
+      width: 100,
+      child: SleraCard.outlined(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppSpacing.sm),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AppIcon(
               AppIcons.add,
-              color: theme.colorScheme.primary,
+              color: appTheme.primaryText,
               size: AppIconSize.nav,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               t.add,
               style: AppTypography.caption1Emphasized.copyWith(
-                color: theme.colorScheme.primary,
+                color: appTheme.primaryText,
               ),
             ),
           ],
@@ -438,100 +434,86 @@ class _KitchenGlanceItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
-    final borderColor = statusOutlineColor ??
+    final borderColor =
+        statusOutlineColor ??
         (isChecked
-            ? AppColors.success.withValues(alpha: 0.5)
-            : theme.colorScheme.outlineVariant.withValues(alpha: 0.2));
+            ? appTheme.successText.withValues(alpha: 0.5)
+            : appTheme.borderHairline);
 
-    return Material(
-      color: AppColors.transparent,
-      child: InkWell(
+    return SizedBox(
+      width: 140,
+      child: SleraCard.elevated(
         onTap: onTap,
-        borderRadius: AppRadius.cardRadius,
-        child: Ink(
-          width: 140,
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: appTheme.cardColor,
-            borderRadius: AppRadius.cardRadius,
-            border: Border.all(
-              color: borderColor,
-              width: statusOutlineColor != null ? 1.5 : 1.0,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title.capitalize(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyEmphasized.copyWith(
-                        decoration:
-                            isChecked ? TextDecoration.lineThrough : null,
-                        color: isChecked
-                            ? appTheme.textSecondary.withValues(alpha: 0.6)
-                            : appTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  if (isShopping) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    AppIcon(
-                      isChecked ? AppIcons.checkCircle : AppIcons.check,
-                      selected: isChecked,
-                      size: AppIconSize.inline,
+        borderColor: borderColor,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    title.capitalize(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyEmphasized.copyWith(
+                      decoration: isChecked ? TextDecoration.lineThrough : null,
                       color: isChecked
-                          ? appTheme.successText
-                          : appTheme.textTertiary,
-                    ),
-                  ],
-                ],
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      quantity,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                          ? appTheme.textSecondary.withValues(alpha: 0.6)
+                          : appTheme.textPrimary,
                     ),
                   ),
-                  if (statusLabel != null) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      statusLabel!,
-                      style: AppTypography.caption1.copyWith(
-                        color: statusLabelColor ?? AppColors.success,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ] else if (priceLabel != null && priceLabel!.isNotEmpty) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      priceLabel!,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
+                ),
+                if (isShopping) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIcon(
+                    isChecked ? AppIcons.checkCircle : AppIcons.check,
+                    selected: isChecked,
+                    size: AppIconSize.inline,
+                    color: isChecked
+                        ? appTheme.successText
+                        : appTheme.textTertiary,
+                  ),
                 ],
-              ),
-            ],
-          ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    quantity,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption1.copyWith(
+                      color: appTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                if (statusLabel != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    statusLabel!,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: statusLabelColor ?? appTheme.successText,
+                    ),
+                  ),
+                ] else if (priceLabel != null && priceLabel!.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    priceLabel!,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: appTheme.priceColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -548,9 +530,7 @@ class CookingPlanWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final plansAsync = ref.watch(cookingPlansProvider);
     final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
 
@@ -585,17 +565,13 @@ class CookingPlanWidget extends ConsumerWidget {
                   horizontal: sidePadding,
                   vertical: AppSpacing.sm,
                 ),
-                child: Container(
+                child: SleraCard.elevated(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: appTheme.cardColor,
-                    borderRadius: AppRadius.cardRadius,
-                  ),
                   child: Center(
                     child: Text(
                       t.noMealsPlannedToday,
                       style: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: appTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -608,13 +584,11 @@ class CookingPlanWidget extends ConsumerWidget {
               children: [
                 if (todayPlans.isNotEmpty) ...[
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: sidePadding,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: sidePadding),
                     child: Text(
                       t.todaySchedule,
                       style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: appTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -622,20 +596,23 @@ class CookingPlanWidget extends ConsumerWidget {
                   ...todayPlans.map(
                     (p) => Padding(
                       padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                      child: _buildPlannedRecipeRow(context, ref, p, pantryLines),
+                      child: _buildPlannedRecipeRow(
+                        context,
+                        ref,
+                        p,
+                        pantryLines,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (unscheduledPlans.isNotEmpty) ...[
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: sidePadding,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: sidePadding),
                     child: Text(
                       t.unscheduledShelf,
                       style: AppTypography.caption1Emphasized.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: appTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -645,86 +622,75 @@ class CookingPlanWidget extends ConsumerWidget {
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: sidePadding,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
                       itemCount: unscheduledPlans.length,
                       itemBuilder: (context, index) {
                         final p = unscheduledPlans[index];
                         final missingCount = const RecipePantryMatcher()
                             .countMissing(p.recipe, pantryLines);
 
-                        return Container(
-                          width: 200,
-                          margin: const EdgeInsets.only(right: AppSpacing.sm),
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: appTheme.cardColor,
-                            borderRadius: AppRadius.cardRadius,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
+                        return Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: SizedBox(
+                            width: 200,
+                            child: SleraCard.elevated(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    p.recipe.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.bodyEmphasized,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    missingCount == 0
-                                        ? 'Ready to cook (0 missing)'
-                                        : 'Needs $missingCount ingredients',
-                                    style: AppTypography.caption1.copyWith(
-                                      color: missingCount == 0
-                                          ? AppColors.success
-                                          : theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      p.type.toUpperCase(),
-                                      style: AppTypography.caption1Emphasized
-                                          .copyWith(
-                                            color: theme.colorScheme.primary,
-                                            fontSize: 9,
-                                          ),
-                                    ),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.recipe.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.bodyEmphasized
+                                            .copyWith(
+                                              color: appTheme.textPrimary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xxs),
+                                      Text(
+                                        missingCount == 0
+                                            ? 'Ready to cook (0 missing)'
+                                            : 'Needs $missingCount ingredients',
+                                        style: AppTypography.caption1.copyWith(
+                                          color: missingCount == 0
+                                              ? appTheme.successText
+                                              : appTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  SleraIconButton.tonal(
-                                    size: SleraIconButtonSize.small,
-                                    appIcon: AppIcons.play,
-                                    iconColor: theme.colorScheme.primary,
-                                    onPressed: () {
-                                      context.push(
-                                        RouteNames.cooking,
-                                        extra: p.recipe,
-                                      );
-                                    },
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      SleraBadge(
+                                        label: p.type.toUpperCase(),
+                                        tone: SleraBadgeTone.primary,
+                                        compact: true,
+                                      ),
+                                      SleraIconButton.tonal(
+                                        size: SleraIconButtonSize.small,
+                                        appIcon: AppIcons.play,
+                                        iconColor: appTheme.primaryText,
+                                        onPressed: () {
+                                          context.push(
+                                            RouteNames.cooking,
+                                            extra: p.recipe,
+                                          );
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         );
                       },
@@ -747,73 +713,60 @@ class CookingPlanWidget extends ConsumerWidget {
     PlannedRecipe p,
     List<PantryLine> pantryLines,
   ) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
-    final missingCount =
-        const RecipePantryMatcher().countMissing(p.recipe, pantryLines);
+    final appTheme = AppThemeExtension.of(context);
+    final missingCount = const RecipePantryMatcher().countMissing(
+      p.recipe,
+      pantryLines,
+    );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: AppRadius.cardRadius,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: appTheme.surfaceAltColor,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.sm),
-              ),
-              image: p.recipe.mainImageUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(p.recipe.mainImageUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: SleraCard.elevated(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(
+          children: [
+            RecipeImage(
+              url: p.recipe.mainImageUrl,
+              width: 50,
+              height: 50,
+              borderRadius: AppRadius.smRadius,
             ),
-            child: p.recipe.mainImageUrl == null
-                ? AppIcon(AppIcons.docText, color: appTheme.textSecondary)
-                : null,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p.recipe.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyEmphasized,
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  missingCount == 0
-                      ? 'Ready to cook'
-                      : 'Missing $missingCount items',
-                  style: AppTypography.caption1.copyWith(
-                    color: missingCount == 0
-                        ? appTheme.successText
-                        : appTheme.warningText,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p.recipe.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyEmphasized.copyWith(
+                      color: appTheme.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    missingCount == 0
+                        ? 'Ready to cook'
+                        : 'Missing $missingCount items',
+                    style: AppTypography.caption1.copyWith(
+                      color: missingCount == 0
+                          ? appTheme.successText
+                          : appTheme.warningText,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          SleraIconButton.tonal(
-            appIcon: AppIcons.play,
-            iconColor: theme.colorScheme.primary,
-            onPressed: () {
-              context.push(RouteNames.cooking, extra: p.recipe);
-            },
-          ),
-        ],
+            SleraIconButton.tonal(
+              appIcon: AppIcons.play,
+              iconColor: appTheme.primaryText,
+              onPressed: () {
+                context.push(RouteNames.cooking, extra: p.recipe);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -834,9 +787,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final reelsAsync = ref.watch(videoPostsProvider);
 
     return Column(
@@ -848,10 +799,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
             title: t.foodReels,
             actionLabel: t.seeMore,
             onAction: () {
-              context.push(
-                RouteNames.videoFeed,
-                extra: {'initialIndex': 0},
-              );
+              context.push(RouteNames.videoFeed, extra: {'initialIndex': 0});
             },
           ),
         ),
@@ -865,7 +813,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                   child: Text(
                     t.homeNoReelsFound,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: appTheme.textTertiary,
                     ),
                   ),
                 );
@@ -877,38 +825,28 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                 itemCount: reels.length,
                 itemBuilder: (context, index) {
                   final reel = reels[index];
-                  return GestureDetector(
-                    onTap: () {
-                      context.push(
-                        RouteNames.videoFeed,
-                        extra: {
-                          'biteId': reel.id,
-                          'initialIndex': index,
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: SizedBox(
+                      width: 112,
+                      child: SleraCard.elevated(
+                        padding: EdgeInsets.zero,
+                        onTap: () {
+                          context.push(
+                            RouteNames.videoFeed,
+                            extra: {'biteId': reel.id, 'initialIndex': index},
+                          );
                         },
-                      );
-                    },
-                    child: Container(
-                      width: 110,
-                      margin: const EdgeInsets.only(right: AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: appTheme.cardColor,
-                        borderRadius: AppRadius.cardRadius,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: AppRadius.cardRadius,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
                             if (reel.thumbnail.trim().isNotEmpty)
-                              Image.network(
-                                reel.thumbnail.trim(),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  color: appTheme.cardColor,
-                                ),
+                              RecipeImage(
+                                url: reel.thumbnail.trim(),
+                                borderRadius: BorderRadius.zero,
                               ),
-                            Container(
-                              decoration: const BoxDecoration(
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
                                     AppColors.transparent,
@@ -939,20 +877,16 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                                     '@${reel.creatorName}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption1Emphasized
-                                        .copyWith(
-                                          color: AppColors.textOnDark,
-                                          fontSize: 9,
-                                        ),
+                                    style: AppTypography.caption2Emphasized
+                                        .copyWith(color: AppColors.textOnDark),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: AppSpacing.xxs),
                                   Text(
                                     reel.caption,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption1.copyWith(
+                                    style: AppTypography.caption2.copyWith(
                                       color: AppColors.textSecondaryDark,
-                                      fontSize: 8,
                                     ),
                                   ),
                                 ],
@@ -970,7 +904,9 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
             error: (error, _) => Center(
               child: Text(
                 t.errorSomethingWentWrong,
-                style: AppTypography.caption2.copyWith(color: AppColors.error),
+                style: AppTypography.caption2.copyWith(
+                  color: appTheme.errorText,
+                ),
               ),
             ),
           ),

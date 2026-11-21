@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -14,12 +14,15 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 
 import '../../../recipe/domain/entities/recipe.dart';
@@ -104,6 +107,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
         backgroundColor: AppColors.bgDark,
         appBar: AppBar(
           backgroundColor: AppColors.bgDark,
+          leadingWidth: SleraBackButton.appBarLeadingWidth,
           leading: const SleraBackButton(color: AppColors.textOnDark),
         ),
         body: const FeatureDisabledView(feature: AppFeature.bitesVideoFeed),
@@ -152,8 +156,8 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                       ),
                       VideoFeedFilter.cookableNow: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs + AppSpacing.xxs,
-                          vertical: AppSpacing.xxs * 2,
+                          horizontal: AppSpacing.xs6,
+                          vertical: AppSpacing.xs,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -161,8 +165,8 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                             const AppIcon(
                               AppIcons.cook,
                               selected: true,
-                              color: AppColors.warning,
-                              size: AppIconSize.inline - 3,
+                              color: AppColors.warningTextDark,
+                              size: AppIconSize.xs,
                             ),
                             const SizedBox(width: AppSpacing.xxs),
                             Text(
@@ -184,10 +188,10 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                 ),
               FeatureGate(
                 feature: AppFeature.bitesUpload,
-                child: SleraIconButton.ghost(
+                child: SleraIconButton.tonal(
                   appIcon: AppIcons.addCircle,
+                  color: AppColors.overlayMid,
                   iconColor: AppColors.textOnDark,
-                  size: SleraIconButtonSize.large,
                   onPressed: () => _showUploadSheet(context),
                 ),
               ),
@@ -206,11 +210,16 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
             final foundInList = displayReels.any((r) => r.id == cleanBiteId);
             if (!foundInList) {
               if (directBiteAsync.isLoading) {
-                return const Center(
-                  child: AppleLoadingIndicator(
-                    size: 28,
-                    color: AppColors.textOnDark,
-                  ),
+                return Stack(
+                  children: [
+                    const Center(
+                      child: AppleLoadingIndicator(
+                        size: AppIconSize.nav,
+                        color: AppColors.textOnDark,
+                      ),
+                    ),
+                    buildTopOverlay(),
+                  ],
                 );
               }
               final directBite = directBiteAsync.asData?.value;
@@ -320,14 +329,33 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
             ],
           );
         },
-        loading: () => const Center(
-          child: AppleLoadingIndicator(size: 28, color: AppColors.textOnDark),
+        loading: () => Stack(
+          children: [
+            const Center(
+              child: AppleLoadingIndicator(
+                size: AppIconSize.nav,
+                color: AppColors.textOnDark,
+              ),
+            ),
+            buildTopOverlay(),
+          ],
         ),
-        error: (err, _) => Center(
-          child: Text(
-            t.failedToLoadVideoFeed,
-            style: AppTypography.caption1.copyWith(color: AppColors.error),
-          ),
+        error: (err, _) => Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  t.failedToLoadVideoFeed,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.subheadline.copyWith(
+                    color: AppColors.errorTextDark,
+                  ),
+                ),
+              ),
+            ),
+            buildTopOverlay(),
+          ],
         ),
       ),
     );
@@ -556,75 +584,36 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircleAvatar(
+                UserAvatar(
+                  url: widget.post.creatorAvatar,
                   radius: 24,
-                  backgroundColor: AppColors.overlayLight,
-                  backgroundImage: widget.post.creatorAvatar.trim().isNotEmpty
-                      ? CachedNetworkImageProvider(
-                          widget.post.creatorAvatar.trim(),
-                          maxHeight: 120,
-                          maxWidth: 120,
-                        )
-                      : null,
-                  child: widget.post.creatorAvatar.trim().isEmpty
-                      ? const AppIcon(
-                          AppIcons.profile,
-                          selected: true,
-                          color: AppColors.textOnDark,
-                        )
-                      : null,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                GestureDetector(
+                _SidebarActionButton(
                   onTap: _toggleLike,
-                  child: Column(
-                    children: [
-                      AppIcon(
-                        AppIcons.heart,
-                        selected: isLiked,
-                        color: isLiked ? AppColors.primary : AppColors.textOnDark,
-                        size: AppIconSize.feature,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs * 2),
-                      Text(
-                        '$_likesCount',
-                        style: AppTypography.caption1Emphasized.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                    ],
-                  ),
+                  icon: AppIcons.heart,
+                  selected: isLiked,
+                  iconColor: isLiked ? AppColors.primary : AppColors.textOnDark,
+                  label: '$_likesCount',
                 ),
-                const SizedBox(height: AppSpacing.md),
-                GestureDetector(
+                const SizedBox(height: AppSpacing.sm),
+                _SidebarActionButton(
                   onTap: _toggleSave,
-                  child: Column(
-                    children: [
-                      AppIcon(
-                        AppIcons.bookmark,
-                        selected: isSaved,
-                        color: isSaved ? AppColors.primary : AppColors.textOnDark,
-                        size: AppIconSize.nav + AppSpacing.xxs,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs * 2),
-                      Text(
-                        isSaved ? t.savedAction : t.saveAction,
-                        style: AppTypography.caption1Emphasized.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                    ],
-                  ),
+                  icon: AppIcons.bookmark,
+                  selected: isSaved,
+                  iconColor: isSaved ? AppColors.primary : AppColors.textOnDark,
+                  label: isSaved ? t.savedAction : t.saveAction,
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
-                    final isReposted = ref
+                    final isReposted =
+                        ref
                             .watch(isItemRepostedProvider(widget.post.id))
                             .value ??
                         false;
                     final t = AppLocalizations.of(context)!;
-                    return GestureDetector(
+                    return _SidebarActionButton(
                       onTap: () async {
                         final added = await ref
                             .read(repostControllerProvider)
@@ -651,27 +640,16 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                           }
                         }
                       },
-                      child: Column(
-                        children: [
-                          AppIcon(
-                            AppIcons.repost,
-                            color: isReposted ? AppColors.primary : AppColors.textOnDark,
-                            size: AppIconSize.nav + AppSpacing.xxs,
-                          ),
-                          const SizedBox(height: AppSpacing.xxs * 2),
-                          Text(
-                            isReposted ? t.reposted : t.repost,
-                            style: AppTypography.caption1Emphasized.copyWith(
-                              color: AppColors.textOnDark,
-                            ),
-                          ),
-                        ],
-                      ),
+                      icon: AppIcons.repost,
+                      iconColor: isReposted
+                          ? AppColors.primary
+                          : AppColors.textOnDark,
+                      label: isReposted ? t.reposted : t.repost,
                     );
                   },
                 ),
-                const SizedBox(height: AppSpacing.md),
-                GestureDetector(
+                const SizedBox(height: AppSpacing.sm),
+                _SidebarActionButton(
                   onTap: () {
                     if (widget.post.recipeId != null &&
                         widget.post.recipeId!.isNotEmpty) {
@@ -680,112 +658,96 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                       SleraToast.info(context, t.biteCommentsAttachedRecipe);
                     }
                   },
-                  child: Column(
-                    children: [
-                      const AppIcon(
-                        AppIcons.chat,
-                        selected: true,
-                        color: AppColors.textOnDark,
-                        size: AppIconSize.nav + AppSpacing.xxs,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs * 2),
-                      Text(
-                        '${widget.post.commentsCount}',
-                        style: AppTypography.caption1Emphasized.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                    ],
-                  ),
+                  icon: AppIcons.chat,
+                  selected: true,
+                  iconColor: AppColors.textOnDark,
+                  label: '${widget.post.commentsCount}',
                 ),
-                const SizedBox(height: AppSpacing.md),
-                GestureDetector(
+                const SizedBox(height: AppSpacing.sm),
+                _SidebarActionButton(
                   onTap: () {
                     AppBottomSheet.show<void>(
                       context: context,
                       title: t.shareBiteTooltip,
                       useNavbarPadding: true,
                       child: Builder(
-                        builder: (menuContext) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SleraListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leadingIcon: AppIcons.addToCart,
-                              leadingTone: AppColors.secondary,
-                              title: t.saveToCollectionEllipsis,
-                              onTap: () {
-                                Navigator.pop(menuContext);
-                                SaveToListSheet.show(
-                                  context,
-                                  itemType: SleraListItemType.bite,
-                                  refId: widget.post.id,
-                                  title: widget.post.caption,
-                                  thumbnailUrl: widget.post.thumbnail,
-                                  authorName: widget.post.creatorName,
-                                );
-                              },
-                            ),
-                            SleraListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leadingIcon: AppIcons.send,
-                              leadingTone: AppColors.info,
-                              title: t.sendToSleraChat,
-                              onTap: () {
-                                Navigator.pop(menuContext);
-                                ShareToChatSheet.show(
-                                  context,
-                                  content: ShareableBiteContent(
-                                    videoPostId: widget.post.id,
+                        builder: (menuContext) {
+                          final ext = AppThemeExtension.of(menuContext);
+                          return SleraGroupedSection(
+                            children: [
+                              SleraListTile(
+                                leadingIcon: AppIcons.addToCart,
+                                leadingTone: ext.warningText,
+                                title: t.saveToCollectionEllipsis,
+                                showChevron: true,
+                                onTap: () {
+                                  Navigator.pop(menuContext);
+                                  SaveToListSheet.show(
+                                    context,
+                                    itemType: SleraListItemType.bite,
+                                    refId: widget.post.id,
                                     title: widget.post.caption,
                                     thumbnailUrl: widget.post.thumbnail,
                                     authorName: widget.post.creatorName,
-                                    authorAvatarUrl: widget.post.creatorAvatar,
-                                  ),
-                                );
-                              },
-                            ),
-                            SleraListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leadingIcon: AppIcons.flag,
-                              leadingTone: AppColors.error,
-                              title: t.reportBite,
-                              destructive: true,
-                              onTap: () {
-                                Navigator.pop(menuContext);
-                                ReportSheet.show(
-                                  context: context,
-                                  contentId: widget.post.id,
-                                  contentType: 'bite',
-                                );
-                              },
-                            ),
-                            SleraListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leadingIcon: AppIcons.share,
-                              leadingTone: AppColors.success,
-                              title: t.shareViaOtherApps,
-                              onTap: () {
-                                Navigator.pop(menuContext);
-                                ShareCardService.shareBite(
-                                  context,
-                                  biteId: widget.post.id,
-                                  caption: widget.post.caption,
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                                  );
+                                },
+                              ),
+                              SleraListTile(
+                                leadingIcon: AppIcons.send,
+                                leadingTone: ext.infoText,
+                                title: t.sendToSleraChat,
+                                showChevron: true,
+                                onTap: () {
+                                  Navigator.pop(menuContext);
+                                  ShareToChatSheet.show(
+                                    context,
+                                    content: ShareableBiteContent(
+                                      videoPostId: widget.post.id,
+                                      title: widget.post.caption,
+                                      thumbnailUrl: widget.post.thumbnail,
+                                      authorName: widget.post.creatorName,
+                                      authorAvatarUrl:
+                                          widget.post.creatorAvatar,
+                                    ),
+                                  );
+                                },
+                              ),
+                              SleraListTile(
+                                leadingIcon: AppIcons.share,
+                                leadingTone: ext.successText,
+                                title: t.shareViaOtherApps,
+                                showChevron: true,
+                                onTap: () {
+                                  Navigator.pop(menuContext);
+                                  ShareCardService.shareBite(
+                                    context,
+                                    biteId: widget.post.id,
+                                    caption: widget.post.caption,
+                                  );
+                                },
+                              ),
+                              SleraListTile(
+                                leadingIcon: AppIcons.flag,
+                                title: t.reportBite,
+                                destructive: true,
+                                onTap: () {
+                                  Navigator.pop(menuContext);
+                                  ReportSheet.show(
+                                    context: context,
+                                    contentId: widget.post.id,
+                                    contentType: 'bite',
+                                  );
+                                },
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     );
                   },
-                  child: const AppIcon(
-                    AppIcons.share,
-                    color: AppColors.textOnDark,
-                    size: AppIconSize.nav + AppSpacing.xxs,
-                  ),
+                  icon: AppIcons.share,
+                  iconColor: AppColors.textOnDark,
                 ),
-
               ],
             ),
           ),
@@ -808,22 +770,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                     ),
                     if (widget.post.category == 'ad') ...[
                       const SizedBox(width: AppSpacing.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.star,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          t.homeSponsoredBadge,
-                          style: AppTypography.caption2.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      SleraBadge(
+                        label: t.homeSponsoredBadge,
+                        tone: SleraBadgeTone.warning,
+                        solid: true,
+                        compact: true,
                       ),
                     ],
                   ],
@@ -907,28 +858,11 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Container(
+          RecipeImage(
+            url: recipe.mainImageUrl,
             width: 48,
             height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.dividerDark,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.sm),
-              ),
-              image: recipe.mainImageUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(recipe.mainImageUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: recipe.mainImageUrl == null
-                ? const AppIcon(
-                    AppIcons.docText,
-                    color: AppColors.textSecondaryDark,
-                    size: AppIconSize.control,
-                  )
-                : null,
+            borderRadius: AppRadius.smRadius,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -944,7 +878,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                     color: AppColors.textOnDark,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   missingCount == 0
                       ? t.cookableNow100
@@ -956,8 +890,8 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                         ),
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
-                        ? AppColors.success
-                        : AppColors.warning,
+                        ? AppColors.successTextDark
+                        : AppColors.warningTextDark,
                   ),
                 ),
               ],
@@ -970,12 +904,14 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
               if (missingCount > 0)
                 SleraButton.tonal(
                   size: SleraButtonSize.small,
+                  backgroundColor: AppColors.dividerDark,
+                  foregroundColor: AppColors.textOnDark,
                   label: t.addShoppingAction,
                   onPressed: () {
                     context.push(RouteNames.recipeDetailPath(recipe.id));
                   },
                 ),
-              if (missingCount > 0) const SizedBox(width: AppSpacing.xxs * 2),
+              if (missingCount > 0) const SizedBox(width: AppSpacing.xs),
               SleraButton.filled(
                 size: SleraButtonSize.small,
                 label: t.cookAction,
@@ -986,6 +922,56 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SidebarActionButton extends StatelessWidget {
+  const _SidebarActionButton({
+    required this.onTap,
+    required this.icon,
+    required this.iconColor,
+    this.selected = false,
+    this.label,
+  });
+
+  final VoidCallback onTap;
+  final AppIconPair icon;
+  final Color iconColor;
+  final bool selected;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: AppSpacing.hitTarget,
+          minHeight: AppSpacing.hitTarget,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIcon(
+              icon,
+              selected: selected,
+              color: iconColor,
+              size: AppIconSize.nav,
+            ),
+            if (label != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                label!,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: AppColors.textOnDark,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

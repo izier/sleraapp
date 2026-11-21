@@ -1,9 +1,12 @@
 import 'package:flag/flag.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/utils/language_utils.dart';
 
 enum SelectionType { checkbox, radio }
@@ -32,10 +35,8 @@ class PersonalizationOptionTile extends StatelessWidget {
   final String? emoji;
   final SelectionType type;
 
-  Widget? _buildLeadingContent(ThemeData theme) {
-    final iconColor = isSelected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurfaceVariant;
+  Widget? _buildLeadingContent(AppThemeExtension ext) {
+    final iconColor = isSelected ? ext.primaryText : ext.textSecondary;
 
     if (flagCode != null) {
       return SleraFlagIcon(
@@ -72,29 +73,24 @@ class PersonalizationOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final leadingContent = _buildLeadingContent(theme);
+    final ext = AppThemeExtension.of(context);
+    final leadingContent = _buildLeadingContent(ext);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: AppRadius.mdRadius,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppAnimations.base,
+          curve: AppAnimations.standard,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: isSelected
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-                : theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.2,
-                  ),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            color: isSelected ? ext.tonalBg : ext.cardColor,
+            borderRadius: AppRadius.mdRadius,
             border: Border.all(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-              width: isSelected ? 2 : 1,
+              color: isSelected ? AppColors.primary : ext.borderHairline,
+              width: isSelected ? 1.5 : 0.8,
             ),
           ),
           child: Row(
@@ -105,10 +101,8 @@ class PersonalizationOptionTile extends StatelessWidget {
                   height: 36,
                   decoration: ShapeDecoration(
                     color: isSelected
-                        ? theme.colorScheme.primary.withValues(alpha: 0.12)
-                        : theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.45,
-                          ),
+                        ? AppColors.primary.withValues(alpha: 0.12)
+                        : ext.surfaceAltColor,
                     shape: SleraShapes.badge(radius: AppRadius.sm),
                   ),
                   child: Center(child: leadingContent),
@@ -119,34 +113,33 @@ class PersonalizationOptionTile extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppTypography.headline.copyWith(
-                    color: isSelected
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface,
+                    color: isSelected ? ext.primaryText : ext.textPrimary,
                   ),
                 ),
               ),
               if (type == SelectionType.checkbox)
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
+                  duration: AppAnimations.fast,
+                  curve: AppAnimations.standard,
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? theme.colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
+                        ? AppColors.primary
+                        : AppColors.transparent,
+                    borderRadius: AppRadius.xsRadius,
                     border: Border.all(
-                      color: isSelected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.outline,
+                      color: isSelected ? AppColors.primary : ext.textTertiary,
                       width: 1.6,
                     ),
                   ),
                   child: isSelected
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: theme.colorScheme.onPrimary,
+                      ? const Center(
+                          child: AppIcon(
+                            AppIcons.check,
+                            size: AppIconSize.xs,
+                            color: AppColors.textOnPrimary,
+                          ),
                         )
                       : null,
                 )
@@ -155,9 +148,7 @@ class PersonalizationOptionTile extends StatelessWidget {
                   isSelected ? AppIcons.radioButton : AppIcons.circle,
                   selected: isSelected,
                   size: AppIconSize.control,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
+                  color: isSelected ? AppColors.primary : ext.textTertiary,
                 ),
             ],
           ),

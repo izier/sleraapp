@@ -749,11 +749,11 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           decoration: InputDecoration(
             prefixText: '$currency ',
             prefixStyle: AppTypography.subheadlineEmphasized.copyWith(
-              color: theme.colorScheme.primary,
+              color: AppThemeExtension.of(context).primaryText,
             ),
             hintText: '0',
             hintStyle: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: AppThemeExtension.of(context).textTertiary,
             ),
           ),
         ),
@@ -781,7 +781,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 decoration: InputDecoration(hintText: t.city, isDense: true),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: TextFormField(
                 controller: _districtController,
@@ -794,7 +794,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         TextFormField(
           controller: _subdistrictController,
           style: AppTypography.caption1,

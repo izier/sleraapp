@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/entities/chat_message.dart';
 
 class HistoryItemBubble extends StatelessWidget {
@@ -25,8 +25,7 @@ class HistoryItemBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     final isCooking = message.historyType == 'cooking';
     final title =
@@ -35,25 +34,12 @@ class HistoryItemBubble extends StatelessWidget {
     final subtitle = message.historySubtitle;
     final totalCost = message.historyTotalCost;
     final items = message.historyItems;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final accentColor = isCooking ? AppColors.secondary : AppColors.primary;
+    final accentBg = isCooking ? ext.warningBg : ext.tonalBg;
+    final accentFg = isCooking ? ext.warningText : ext.primaryText;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Padding(
+      child: SleraCard.elevated(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,23 +52,22 @@ class HistoryItemBubble extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    color: accentBg,
+                    borderRadius: AppRadius.xsRadius,
                   ),
                   alignment: Alignment.center,
                   child: AppIcon.svg(
                     isCooking ? SleraIcons.flameFill : SleraIcons.bagFill,
                     size: AppIconSize.inline,
-                    color: accentColor,
+                    color: accentFg,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     isCooking ? t.chatCookingActivity : t.chatGroceryTrip,
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: ext.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -95,23 +80,24 @@ class HistoryItemBubble extends StatelessWidget {
             // Title & Subtitle
             Text(
               title,
-              style: AppTypography.headline.copyWith(color: textPrimary),
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 subtitle,
-                style: AppTypography.caption1.copyWith(color: textSecondary),
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
               ),
             ],
             if (totalCost != null && totalCost > 0) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.totalAmount('\$${totalCost.toStringAsFixed(2)}'),
-                style: AppTypography.caption1.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.success,
-                ),
+                style: AppTypography.caption1Emphasized
+                    .copyWith(color: ext.successText)
+                    .tabularFigures(),
               ),
             ],
 
@@ -121,22 +107,20 @@ class HistoryItemBubble extends StatelessWidget {
                   .take(3)
                   .map(
                     (item) => Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs / 2,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Row(
                         children: [
                           AppIcon.svg(
                             SleraIcons.circleFill,
                             size: 6,
-                            color: textSecondary,
+                            color: ext.textSecondary,
                           ),
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               item,
                               style: AppTypography.caption1.copyWith(
-                                color: textPrimary,
+                                color: ext.textPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -154,11 +138,11 @@ class HistoryItemBubble extends StatelessWidget {
             SleraButton.outlined(
               size: SleraButtonSize.small,
               width: double.infinity,
-              foregroundColor: textPrimary,
+              foregroundColor: ext.textPrimary,
               icon: AppIcon.svg(
                 SleraIcons.arrow_up_right_square,
                 size: AppIconSize.control,
-                color: textPrimary,
+                color: ext.textPrimary,
               ),
               label: t.viewActivityAction,
               onPressed: () {

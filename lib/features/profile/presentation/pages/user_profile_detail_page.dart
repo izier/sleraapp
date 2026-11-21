@@ -30,6 +30,7 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
@@ -54,6 +55,7 @@ class UserProfileDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final isMe = currentUser?.id == userId;
 
@@ -70,9 +72,10 @@ class UserProfileDetailPage extends ConsumerWidget {
             body: CustomScrollView(
               slivers: [
                 SliverAppBar.medium(
-                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  surfaceTintColor: Theme.of(context).colorScheme.surface,
-                  scrolledUnderElevation: 3.0,
+                  backgroundColor: ext.bgColor,
+                  surfaceTintColor: AppColors.transparent,
+                  scrolledUnderElevation: 0,
+                  leadingWidth: SleraBackButton.appBarLeadingWidth,
                   leading: const SleraBackButton(),
                 ),
                 SliverFillRemaining(
@@ -91,9 +94,10 @@ class UserProfileDetailPage extends ConsumerWidget {
         body: CustomScrollView(
           slivers: [
             SliverAppBar.medium(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
               leading: const SleraBackButton(),
             ),
             const SliverFillRemaining(
@@ -105,7 +109,13 @@ class UserProfileDetailPage extends ConsumerWidget {
       error: (err, _) => Scaffold(
         body: CustomScrollView(
           slivers: [
-            const SliverAppBar.medium(),
+            SliverAppBar.medium(
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: const SleraBackButton(),
+            ),
             SliverFillRemaining(
               child: AppEmptyState.error(
                 title: t.errorSomethingWentWrong,
@@ -137,21 +147,22 @@ class _ProfileDetailContent extends ConsumerWidget {
     final showBites = ref.watch(
       isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
     );
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return DefaultTabController(
       length: showBites ? 3 : 2,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar.medium(
-              backgroundColor: theme.scaffoldBackgroundColor,
-              surfaceTintColor: theme.colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+            SliverAppBar.large(
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               title: Text(profile.displayName),
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
               leading: const SleraBackButton(),
               actions: [
                 if (isMe)
-                  SleraIconButton.ghost(
+                  SleraIconButton.tonal(
                     appIcon: AppIcons.bookmark,
                     tooltip: t.saved,
                     onPressed: () => context.push(RouteNames.saved),
@@ -164,7 +175,7 @@ class _ProfileDetailContent extends ConsumerWidget {
                 maxWidth: isBounded ? null : double.infinity,
                 padding: EdgeInsets.symmetric(
                   horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
+                    width,
                     compactPadding: AppSpacing.screenPadding,
                   ),
                 ),
@@ -179,9 +190,12 @@ class _ProfileDetailContent extends ConsumerWidget {
 
             // Collection Highlights
             SliverToBoxAdapter(
-              child: ProfileCollectionHighlights(
-                userId: profile.id,
-                isSelf: isMe,
+              child: AdaptiveContentWidth(
+                maxWidth: isBounded ? null : double.infinity,
+                child: ProfileCollectionHighlights(
+                  userId: profile.id,
+                  isSelf: isMe,
+                ),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xs)),
@@ -559,21 +573,21 @@ class _PublicSocialChip extends StatelessWidget {
           launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
         }
       },
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: AppRadius.pillRadius,
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
+          color: color.withValues(alpha: 0.12),
+          borderRadius: AppRadius.pillRadius,
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(_getIcon(), size: 12, color: color),
+            AppIcon(_getIcon(), size: AppIconSize.micro, color: color),
             const SizedBox(width: AppSpacing.xs),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxHandleWidth),
@@ -627,20 +641,20 @@ class _PublicSocialChip extends StatelessWidget {
   }
 
   Color _getColor(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     switch (type.toLowerCase()) {
       case 'instagram':
-        return AppColors.aiMagic;
+        return ext.aiText;
       case 'tiktok':
       case 'threads':
-        return isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        return ext.textPrimary;
       case 'youtube':
-        return AppColors.error;
+        return ext.errorText;
       case 'x':
       case 'twitter':
-        return AppColors.brandTwitter;
+        return ext.infoText;
       default:
-        return AppColors.info;
+        return ext.infoText;
     }
   }
 }
@@ -653,19 +667,29 @@ class _StatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: AppRadius.smRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('$value', style: AppTypography.headline),
+            Text(
+              '$value',
+              style: AppTypography.title3Emphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: AppTypography.caption2,
+              style: AppTypography.caption2.copyWith(color: ext.textSecondary),
             ),
           ],
         ),
@@ -682,15 +706,12 @@ class _ProfileMenuButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
     final isBlocked = blockedUsers.contains(userId);
-    final theme = Theme.of(context);
     final social = ref.read(socialActionsProvider.notifier);
     final t = AppLocalizations.of(context)!;
 
-    return PopupMenuButton<String>(
-      icon: AppIcon(
-        AppIcons.ellipsisVertical,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
+    return SleraHeaderPopupButton<String>(
+      appIcon: AppIcons.ellipsisVertical,
+      tooltip: t.menu,
       onSelected: (value) async {
         if (value == 'block') {
           if (isBlocked) {
@@ -717,15 +738,19 @@ class _ProfileMenuButton extends ConsumerWidget {
           );
         }
       },
-      itemBuilder: (context) {
-        return [
-          PopupMenuItem(
-            value: 'block',
-            child: Text(isBlocked ? t.unblockUser : t.blockUser),
-          ),
-          PopupMenuItem(value: 'report', child: Text(t.reportContent)),
-        ];
-      },
+      itemBuilder: (context) => [
+        SleraPopupMenuItem<String>(
+          value: 'block',
+          text: isBlocked ? t.unblockUser : t.blockUser,
+          appIcon: AppIcons.eyeSlash,
+          isDestructive: !isBlocked,
+        ),
+        SleraPopupMenuItem<String>(
+          value: 'report',
+          text: t.reportContent,
+          appIcon: AppIcons.flag,
+        ),
+      ],
     );
   }
 }

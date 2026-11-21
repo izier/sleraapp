@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import 'step_youtube_embed.dart';
 
@@ -156,8 +157,8 @@ class StepVideoSyncState extends State<StepVideoSync> {
       if (next < totalItems) {
         _mediaPageController.animateToPage(
           next,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
+          duration: AppAnimations.medium,
+          curve: AppAnimations.standard,
         );
       }
     }
@@ -169,8 +170,8 @@ class StepVideoSyncState extends State<StepVideoSync> {
       if (prev >= 0) {
         _mediaPageController.animateToPage(
           prev,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
+          duration: AppAnimations.medium,
+          curve: AppAnimations.standard,
         );
       }
     }
@@ -335,40 +336,74 @@ class StepVideoSyncState extends State<StepVideoSync> {
                 // enlarged Cooking player), stretch across the full slot width
                 // cleanly with exact corner geometry; otherwise keep natural
                 // aspect ratio (9:16 portrait, 16:9 landscape).
-                final playerBox = widget.fillAvailableWidth
-                    ? SizedBox(
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
-                        child: player,
-                      )
-                    : AspectRatio(
-                        aspectRatio: isPortrait ? portraitRatio : (16 / 9),
-                        child: player,
-                      );
+                double? boxWidth;
+                double? boxHeight;
+                if (widget.fillAvailableWidth) {
+                  boxWidth = constraints.hasBoundedWidth
+                      ? constraints.maxWidth
+                      : null;
+                  boxHeight = constraints.hasBoundedHeight
+                      ? constraints.maxHeight
+                      : null;
+                } else {
+                  final targetRatio = isPortrait ? portraitRatio : (16 / 9);
+                  if (constraints.hasBoundedWidth &&
+                      constraints.hasBoundedHeight) {
+                    var w = constraints.maxWidth;
+                    var h = w / targetRatio;
+                    if (h > constraints.maxHeight) {
+                      h = constraints.maxHeight;
+                      w = h * targetRatio;
+                    }
+                    boxWidth = w;
+                    boxHeight = h;
+                  } else if (constraints.hasBoundedWidth) {
+                    boxWidth = constraints.maxWidth;
+                    boxHeight = boxWidth / targetRatio;
+                  } else if (constraints.hasBoundedHeight) {
+                    boxHeight = constraints.maxHeight;
+                    boxWidth = boxHeight * targetRatio;
+                  }
+                }
 
-                return Container(
+                // Keep a strictly invariant element path (SizedBox + DecoratedBox + ClipRRect)
+                // across fillAvailableWidth, compactMode, borderRadius, and fullscreen changes
+                // so Web HtmlElementView iframes and native platform views never reload or reset.
+                final playerBox = SizedBox(
+                  width: boxWidth,
+                  height: boxHeight,
+                  child: player,
+                );
+
+                return DecoratedBox(
                   decoration: useDarkCanvas
                       ? const BoxDecoration(color: AppColors.bgDark)
-                      : null,
-                  clipBehavior: useDarkCanvas ? Clip.antiAlias : Clip.none,
-                  child: Center(
-                    child: Container(
-                      decoration: widget.compactMode
-                          ? BoxDecoration(
-                              borderRadius: effectiveBorderRadius,
-                              boxShadow: AppShadows.modal,
-                            )
-                          : (effectiveBorderRadius != BorderRadius.zero
-                                ? BoxDecoration(
-                                    borderRadius: effectiveBorderRadius,
-                                  )
-                                : null),
-                      clipBehavior: effectiveBorderRadius != BorderRadius.zero
-                          ? Clip.antiAlias
-                          : Clip.none,
-                      child: KeyedSubtree(
-                        key: _embedKeyForSlide(index),
-                        child: playerBox,
+                      : const BoxDecoration(),
+                  child: ClipRRect(
+                    clipBehavior: useDarkCanvas ? Clip.antiAlias : Clip.none,
+                    borderRadius: BorderRadius.zero,
+                    child: Center(
+                      child: DecoratedBox(
+                        decoration: widget.compactMode
+                            ? BoxDecoration(
+                                borderRadius: effectiveBorderRadius,
+                                boxShadow: AppShadows.modal,
+                              )
+                            : (effectiveBorderRadius != BorderRadius.zero
+                                  ? BoxDecoration(
+                                      borderRadius: effectiveBorderRadius,
+                                    )
+                                  : const BoxDecoration()),
+                        child: ClipRRect(
+                          clipBehavior: effectiveBorderRadius != BorderRadius.zero
+                              ? Clip.antiAlias
+                              : Clip.none,
+                          borderRadius: effectiveBorderRadius,
+                          child: KeyedSubtree(
+                            key: _embedKeyForSlide(index),
+                            child: playerBox,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -686,16 +721,16 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context);
     final controller = _controller;
 
     if (_hasError) {
       return Container(
         decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          border: Border.all(color: theme.colorScheme.error),
+          color: ext.errorBg,
+          borderRadius: AppRadius.xlRadius,
+          border: Border.all(color: ext.errorText.withValues(alpha: 0.4)),
         ),
         alignment: Alignment.center,
         child: Column(
@@ -704,15 +739,13 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
             AppIcon(
               AppIcons.warning,
               selected: true,
-              color: theme.colorScheme.onErrorContainer,
+              color: ext.errorText,
               size: AppIconSize.feature,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               t?.errorPlayingVideo ?? 'Error playing video',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
-              ),
+              style: AppTypography.subheadline.copyWith(color: ext.errorText),
             ),
           ],
         ),
@@ -722,12 +755,12 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     if (controller == null || !controller.value.isInitialized) {
       return Container(
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
+          color: ext.surfaceAltColor,
+          borderRadius: AppRadius.xlRadius,
+          border: Border.all(color: ext.borderHairline),
         ),
         alignment: Alignment.center,
-        child: const CircularProgressIndicator.adaptive(),
+        child: const AppleLoadingIndicator(),
       );
     }
 
@@ -738,9 +771,8 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
 
         return Container(
           decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
-            borderRadius:
-                widget.borderRadius ?? BorderRadius.circular(AppRadius.xl),
+            color: AppColors.bgDark,
+            borderRadius: widget.borderRadius ?? AppRadius.xlRadius,
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -762,7 +794,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               ),
               AnimatedOpacity(
                 opacity: _showControls ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
+                duration: AppAnimations.fast,
                 child: IgnorePointer(
                   ignoring: !_showControls,
                   child: Center(
@@ -794,7 +826,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                   left: AppSpacing.sm,
                   child: AnimatedOpacity(
                     opacity: _showControls ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: AppAnimations.fast,
                     child: IgnorePointer(
                       ignoring: !_showControls,
                       child: GestureDetector(
@@ -806,9 +838,9 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.overlayMid,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            borderRadius: AppRadius.mdRadius,
                             border: Border.all(
-                              color: AppColors.dividerDark,
+                              color: AppColors.overlaySubtleWhite,
                               width: 0.5,
                             ),
                           ),
@@ -817,8 +849,8 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                             children: [
                               const AppIcon(
                                 AppIcons.timer,
-                                color: AppColors.warning,
-                                size: 12,
+                                color: AppColors.warningTextDark,
+                                size: AppIconSize.micro,
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               Text(
@@ -828,10 +860,9 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                                       ? widget.videoEndTimestamp
                                       : null,
                                 ),
-                                style: AppTypography.caption2.copyWith(
-                                  color: AppColors.textOnDark,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: AppTypography.caption2Emphasized
+                                    .tabularFigures()
+                                    .copyWith(color: AppColors.textOnDark),
                               ),
                             ],
                           ),
@@ -846,7 +877,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                 bottom: 0,
                 child: AnimatedOpacity(
                   opacity: _showControls ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppAnimations.fast,
                   child: IgnorePointer(
                     ignoring: !_showControls,
                     child: Container(
@@ -879,7 +910,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                                   vertical: AppSpacing.xs,
                                 ),
                                 colors: VideoProgressColors(
-                                  playedColor: theme.colorScheme.primary,
+                                  playedColor: AppColors.primary,
                                   bufferedColor: AppColors.dividerDark,
                                   backgroundColor: AppColors.dividerDark
                                       .withValues(alpha: 0.5),
@@ -935,7 +966,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                                     appIcon: AppIcons.refresh,
                                     selected: _isLooping,
                                     iconColor: _isLooping
-                                        ? theme.colorScheme.primary
+                                        ? AppColors.primaryTextDark
                                         : AppColors.textOnDark,
                                     tooltip: _isLooping
                                         ? t?.videoLoopOnTooltip
@@ -949,9 +980,11 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                                         '${_formatDuration(value.position)} / ${_formatDuration(value.duration)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTypography.caption2.copyWith(
-                                          color: AppColors.textOnDark,
-                                        ),
+                                        style: AppTypography.caption2
+                                            .tabularFigures()
+                                            .copyWith(
+                                              color: AppColors.textOnDark,
+                                            ),
                                       ),
                                     ),
                                   ] else

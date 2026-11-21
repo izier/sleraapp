@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../services/ai/web_recipe_extractor.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../../recipe/data/services/recipe_cost_sidecar_service.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -92,7 +93,9 @@ class RecipeImportService {
     RecipeImportStatus status, {
     String? error,
     RecipeModel? parsedRecipe,
+    List<RecipeModel>? parsedRecipes,
     String? importedRecipeId,
+    List<String>? importedRecipeIds,
     bool? reusedExistingRecipe,
     List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
     Map<String, dynamic>? priceEstimateSummary,
@@ -111,8 +114,16 @@ class RecipeImportService {
     if (parsedRecipe != null) {
       updates['parsedRecipe'] = parsedRecipe.toMap(includeSearchIndex: false);
     }
+    if (parsedRecipes != null) {
+      updates['parsedRecipes'] = parsedRecipes
+          .map((r) => r.toMap(includeSearchIndex: false))
+          .toList();
+    }
     if (importedRecipeId != null) {
       updates['importedRecipeId'] = importedRecipeId;
+    }
+    if (importedRecipeIds != null) {
+      updates['importedRecipeIds'] = importedRecipeIds;
     }
     if (reusedExistingRecipe != null) {
       updates['reusedExistingRecipe'] = reusedExistingRecipe;
@@ -204,9 +215,11 @@ class RecipeImportService {
     String? sharedText,
   }) async {
     final startTime = DateTime.now();
+    final detectedPlatform =
+        WebRecipeExtractor.videoPlatformForUrl(url) ?? 'web';
     await _metricsTracker?.trackImportStarted(
       url: url,
-      sourceType: url.contains('youtube') || url.contains('youtu.be') ? 'youtube' : 'web',
+      sourceType: detectedPlatform,
     );
 
     final idToken = await _auth.currentUser?.getIdToken();
@@ -229,7 +242,7 @@ class RecipeImportService {
         },
         options: Options(
           headers: await _headers(idToken),
-          receiveTimeout: const Duration(seconds: 180),
+          receiveTimeout: const Duration(seconds: 240),
           sendTimeout: kIsWeb ? null : const Duration(seconds: 60),
         ),
       );
@@ -278,6 +291,26 @@ class RecipeImportService {
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final data = doc.data()!;
+    final singleId = data['importedRecipeId']?.toString();
+    final importedIds = (data['importedRecipeIds'] as List? ?? const [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final parsedRecipes = (data['parsedRecipes'] as List? ?? const [])
+        .whereType<Map>()
+        .toList()
+        .asMap()
+        .entries
+        .map((entry) {
+          final idForEntry = entry.key < importedIds.length
+              ? importedIds[entry.key]
+              : (entry.key == 0 ? (singleId ?? '') : '');
+          return RecipeModel.fromMap(
+            idForEntry,
+            Map<String, dynamic>.from(entry.value),
+          );
+        })
+        .toList();
     return RecipeImportJob(
       id: data['id'] ?? doc.id,
       userId: data['userId'] ?? '',
@@ -289,12 +322,14 @@ class RecipeImportService {
       ),
       parsedRecipe: data['parsedRecipe'] != null
           ? RecipeModel.fromMap(
-              data['importedRecipeId']?.toString() ?? '',
+              singleId ?? '',
               data['parsedRecipe'] as Map<String, dynamic>,
             )
-          : null,
+          : (parsedRecipes.isNotEmpty ? parsedRecipes.first : null),
+      parsedRecipes: parsedRecipes,
       error: data['error'],
-      importedRecipeId: data['importedRecipeId']?.toString(),
+      importedRecipeId: singleId,
+      importedRecipeIds: importedIds,
       reusedExistingRecipe: data['reusedExistingRecipe'] ?? false,
       nationalPriceEstimates: (data['nationalPriceEstimates'] as List? ?? [])
           .whereType<Map>()

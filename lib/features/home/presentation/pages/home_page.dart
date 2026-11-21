@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
@@ -268,9 +270,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           slivers: [
             SliverAppBar.large(
-              backgroundColor: theme.scaffoldBackgroundColor,
-              surfaceTintColor: theme.colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              backgroundColor: AppThemeExtension.of(context).bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               title: Text(greetingTitle),
               actions: [
                 parserState.when(
@@ -292,7 +294,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ),
                           ),
                         )
-                      : SleraIconButton.ghost(
+                      : SleraIconButton.tonal(
                           appIcon: AppIcons.aiSparkles,
                           tooltip: t.magicAiParser,
                           onPressed: () => RecipeImportSheet.show(context),
@@ -307,12 +309,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                     ),
                   ),
-                  error: (_, _) => SleraIconButton.ghost(
+                  error: (_, _) => SleraIconButton.tonal(
                     appIcon: AppIcons.aiSparkles,
                     tooltip: t.magicAiParser,
                     onPressed: () => RecipeImportSheet.show(context),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
                     final unreadCount = ref.watch(
@@ -322,7 +325,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       isLabelVisible: unreadCount > 0,
                       label: Text('$unreadCount'),
                       offset: const Offset(-4, 4),
-                      child: SleraIconButton.ghost(
+                      child: SleraIconButton.tonal(
                         appIcon: AppIcons.bell,
                         tooltip: t.notifications,
                         onPressed: () => context.pushNamed('notifications'),
@@ -330,7 +333,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.search,
                   tooltip: t.searchTitle,
                   onPressed: () => context.push(RouteNames.search),

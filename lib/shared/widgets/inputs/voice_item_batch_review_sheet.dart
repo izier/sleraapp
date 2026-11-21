@@ -116,7 +116,6 @@ class VoiceItemBatchReviewSheet extends StatefulWidget {
 }
 
 class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
-  static const _iconSize = 18.0;
   static const _actionIconSize = 38.0;
 
   late final List<_ReviewItemController> _controllers;
@@ -146,9 +145,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,7 +164,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
                     AppIcons.store,
                     selected: true,
                     size: AppIconSize.control,
-                    color: theme.colorScheme.primary,
+                    color: appTheme.primaryText,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -289,7 +286,6 @@ class _ReviewItemCard extends StatelessWidget {
     required this.onRemove,
   });
 
-  static const _iconSize = _VoiceItemBatchReviewSheetState._iconSize;
   static const _actionIconSize =
       _VoiceItemBatchReviewSheetState._actionIconSize;
 
@@ -300,13 +296,11 @@ class _ReviewItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final actionColor = controller.isRemove
-        ? theme.colorScheme.error
-        : theme.colorScheme.primary;
+        ? appTheme.errorText
+        : appTheme.primaryText;
     final actionSurface = controller.isRemove
         ? appTheme.errorBg
         : appTheme.tonalBg;
@@ -333,7 +327,7 @@ class _ReviewItemCard extends StatelessWidget {
                       : AppIcons.addCircle,
                   selected: true,
                   color: actionColor,
-                  size: _iconSize,
+                  size: AppIconSize.control,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -408,7 +402,7 @@ class _ReviewItemCard extends StatelessWidget {
                       decimal: true,
                     ),
                     style: AppTypography.bodyEmphasized.copyWith(
-                      color: theme.colorScheme.onSurface,
+                      color: appTheme.textPrimary,
                     ),
                     decoration: _fieldDecoration(context, hintText: '1'),
                   ),
@@ -422,7 +416,7 @@ class _ReviewItemCard extends StatelessWidget {
                     key: Key('batch-review-unit-$index'),
                     controller: controller.unitController,
                     style: AppTypography.bodyEmphasized.copyWith(
-                      color: theme.colorScheme.onSurface,
+                      color: appTheme.textPrimary,
                     ),
                     decoration: _fieldDecoration(context, hintText: t.unit),
                   ),
@@ -440,7 +434,7 @@ class _ReviewItemCard extends StatelessWidget {
                 decimal: true,
               ),
               style: AppTypography.bodyEmphasized.copyWith(
-                color: theme.colorScheme.onSurface,
+                color: appTheme.textPrimary,
               ),
               decoration: _fieldDecoration(
                 context,
@@ -469,8 +463,7 @@ class _ReviewItemCard extends StatelessWidget {
     bool borderless = false,
   }) {
     final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
     if (borderless) {
       return InputDecoration(
@@ -478,7 +471,7 @@ class _ReviewItemCard extends StatelessWidget {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         hintStyle: AppTypography.body.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+          color: appTheme.textTertiary,
         ),
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -490,33 +483,29 @@ class _ReviewItemCard extends StatelessWidget {
       hintText: hintText,
       prefixText: prefixText,
       prefixStyle: AppTypography.bodyEmphasized.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
+        color: appTheme.textSecondary,
       ),
       isDense: true,
       filled: true,
-      fillColor: appTheme.surfaceAltColor.withValues(alpha: 0.58),
+      fillColor: appTheme.surfaceAltColor,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.sm,
       ),
       hintStyle: AppTypography.body.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
+        color: appTheme.textTertiary,
       ),
       border: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.72),
-        ),
+        borderSide: BorderSide(color: appTheme.borderHairline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.72),
-        ),
+        borderSide: BorderSide(color: appTheme.borderHairline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide(color: theme.colorScheme.primary),
+        borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
       ),
     );
   }
@@ -530,7 +519,7 @@ class _LabeledReviewField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final appTheme = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,7 +527,7 @@ class _LabeledReviewField extends StatelessWidget {
         Text(
           label,
           style: AppTypography.footnoteEmphasized.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: appTheme.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.xs),

@@ -9,6 +9,7 @@ import '../../../../services/audio/sound_service.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/inputs/app_dropdown.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -82,7 +83,7 @@ class _PriceContributionSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider).asData?.value;
     final currency = personalization?.currency ?? 'IDR';
@@ -108,9 +109,7 @@ class _PriceContributionSheetState
       children: [
         Text(
           t.priceContributionHelp(widget.ingredientName),
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.lg),
         Row(
@@ -132,17 +131,15 @@ class _PriceContributionSheetState
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Container(
+              child: SleraCard.filled(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
+                borderRadius: AppRadius.input,
                 child: Center(
                   child: Text(
                     t.priceContributionUnitLabel(widget.defaultUnit),
                     style: AppTypography.labelMedium.copyWith(
-                      fontWeight: FontWeight.bold,
+                      color: ext.textPrimary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -157,26 +154,31 @@ class _PriceContributionSheetState
           Builder(
             builder: (context) {
               final delta = enteredPrice - baselinePrice;
-              final deltaPercent = double.parse(((delta / baselinePrice) * 100).toStringAsFixed(1));
+              final deltaPercent = double.parse(
+                ((delta / baselinePrice) * 100).toStringAsFixed(1),
+              );
               final isRising = deltaPercent > 1.0;
               final isFalling = deltaPercent < -1.0;
-              final trendColor = isRising
-                  ? AppColors.error
-                  : (isFalling ? AppColors.success : theme.colorScheme.onSurfaceVariant);
+              final trendTextColor = isRising
+                  ? ext.errorText
+                  : (isFalling ? ext.successText : ext.textSecondary);
+              final trendBgColor = isRising
+                  ? ext.errorBg
+                  : (isFalling ? ext.successBg : ext.surfaceAltColor);
               final trendIcon = isRising
                   ? AppIcons.arrowUp
                   : (isFalling ? AppIcons.arrowDown : AppIcons.remove);
               final trendTone = isRising
                   ? SleraBadgeTone.error
                   : (isFalling
-                      ? SleraBadgeTone.success
-                      : SleraBadgeTone.neutral);
+                        ? SleraBadgeTone.success
+                        : SleraBadgeTone.neutral);
               final deltaSign = isRising ? '+' : '';
 
               return SleraCard.outlined(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                color: trendColor.withValues(alpha: 0.08),
-                borderColor: trendColor.withValues(alpha: 0.3),
+                color: trendBgColor,
+                borderColor: trendTextColor.withValues(alpha: 0.3),
                 borderRadius: AppRadius.md,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,20 +186,27 @@ class _PriceContributionSheetState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            AppIcon(
-                              trendIcon,
-                              size: AppIconSize.inline,
-                              color: trendColor,
-                            ),
-                            const SizedBox(width: AppSpacing.xs + 2),
-                            Text(
-                              t.priceChangePercent('$deltaSign$deltaPercent'),
-                              style: AppTypography.caption1Emphasized.copyWith(color: trendColor),
-                            ),
-                          ],
+                        Expanded(
+                          child: Row(
+                            children: [
+                              AppIcon(
+                                trendIcon,
+                                size: AppIconSize.inline,
+                                color: trendTextColor,
+                              ),
+                              const SizedBox(width: AppSpacing.xs6),
+                              Flexible(
+                                child: Text(
+                                  t.priceChangePercent('$deltaSign$deltaPercent'),
+                                  style: AppTypography.caption1Emphasized
+                                      .tabularFigures()
+                                      .copyWith(color: trendTextColor),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         SleraBadge(
                           label: isRising
                               ? t.trendRising
@@ -207,14 +216,16 @@ class _PriceContributionSheetState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       t.priceComparisonLabel(
                         _formatCurrency(baselinePrice, currency),
                         _formatCurrency(enteredPrice, currency),
                         widget.defaultUnit,
                       ),
-                      style: AppTypography.caption2.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      style: AppTypography.caption2.copyWith(
+                        color: ext.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -230,11 +241,9 @@ class _PriceContributionSheetState
           hintText: t.priceContributionStoreHint,
         ),
         const SizedBox(height: AppSpacing.md),
-        DropdownButtonFormField<String>(
-          initialValue: _storeType,
-          decoration: InputDecoration(
-            labelText: t.priceContributionStoreTypeLabel,
-          ),
+        AppDropdown<String>(
+          value: _storeType,
+          labelText: t.priceContributionStoreTypeLabel,
           items: [
             DropdownMenuItem(
               value: 'unknown',

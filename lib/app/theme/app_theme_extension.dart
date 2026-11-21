@@ -34,6 +34,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     required this.errorText,
     required this.infoBg,
     required this.infoText,
+    required this.aiBg,
+    required this.aiText,
   });
 
   final Color bgColor;
@@ -62,6 +64,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
   final Color errorText;
   final Color infoBg;
   final Color infoText;
+  final Color aiBg;
+  final Color aiText;
 
   /// Resolves [AppThemeExtension] safely from [context], falling back to the
   /// matching brightness preset if a standalone test widget didn't attach one.
@@ -98,6 +102,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     errorText: AppColors.errorText,
     infoBg: AppColors.infoSurface,
     infoText: AppColors.infoText,
+    aiBg: AppColors.aiSurface,
+    aiText: AppColors.aiText,
   );
 
   static const dark = AppThemeExtension(
@@ -127,6 +133,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     errorText: AppColors.errorTextDark,
     infoBg: AppColors.infoSurfaceDark,
     infoText: AppColors.infoTextDark,
+    aiBg: AppColors.aiSurfaceDark,
+    aiText: AppColors.aiTextDark,
   );
 
   @override
@@ -157,6 +165,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     Color? errorText,
     Color? infoBg,
     Color? infoText,
+    Color? aiBg,
+    Color? aiText,
   }) {
     return AppThemeExtension(
       bgColor: bgColor ?? this.bgColor,
@@ -185,6 +195,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       errorText: errorText ?? this.errorText,
       infoBg: infoBg ?? this.infoBg,
       infoText: infoText ?? this.infoText,
+      aiBg: aiBg ?? this.aiBg,
+      aiText: aiText ?? this.aiText,
     );
   }
 
@@ -226,6 +238,8 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       errorText: Color.lerp(errorText, other.errorText, t)!,
       infoBg: Color.lerp(infoBg, other.infoBg, t)!,
       infoText: Color.lerp(infoText, other.infoText, t)!,
+      aiBg: Color.lerp(aiBg, other.aiBg, t)!,
+      aiText: Color.lerp(aiText, other.aiText, t)!,
     );
   }
 }

@@ -48,6 +48,7 @@ import 'package:slera/features/social/presentation/pages/bites_upload_page.dart'
 import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
+import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
 import 'package:slera/app/router/route_names.dart';
 import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
 
@@ -646,7 +647,7 @@ class _RouteFallbackPage extends ConsumerWidget {
     });
 
     return const Scaffold(
-      body: Center(child: CircularProgressIndicator.adaptive()),
+      body: Center(child: AppleLoadingIndicator()),
     );
   }
 }

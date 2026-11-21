@@ -12,6 +12,7 @@ import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
@@ -44,7 +45,7 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final useSplitPane = profileSettingsUsesSplitPaneForWidth(width);
 
@@ -62,10 +63,7 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
                   useSplitPane: true,
                 ),
               ),
-              VerticalDivider(
-                width: 1,
-                color: theme.dividerColor.withValues(alpha: 0.45),
-              ),
+              VerticalDivider(width: 1, color: ext.dividerColor),
               Expanded(
                 child: SettingsEmbeddedDetailPane(child: _selectedPanePage()),
               ),
@@ -89,16 +87,11 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
             ),
             slivers: [
               SliverAppBar.large(
-                backgroundColor: theme.scaffoldBackgroundColor,
-                surfaceTintColor: theme.colorScheme.surface,
-                scrolledUnderElevation: 3.0,
-                leading: Center(
-                  child: SleraIconButton.ghost(
-                    appIcon: AppIcons.back,
-                    tooltip: t.back,
-                    onPressed: () => context.pop(),
-                  ),
-                ),
+                backgroundColor: ext.bgColor,
+                surfaceTintColor: AppColors.transparent,
+                scrolledUnderElevation: 0,
+                leadingWidth: SleraBackButton.appBarLeadingWidth,
+                leading: const SleraBackButton(),
                 title: Text(t.settings),
               ),
               SliverPadding(
@@ -152,7 +145,7 @@ class _SettingsMenuScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(
@@ -169,19 +162,15 @@ class _SettingsMenuScroll extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.back,
-                  tooltip: t.back,
-                  onPressed: () => context.pop(),
-                ),
-                const SizedBox(width: AppSpacing.xs),
+                const SleraBackButton(),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     t.settings,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: AppTypography.title1Emphasized.copyWith(
+                      color: ext.textPrimary,
                     ),
                   ),
                 ),
@@ -376,19 +365,17 @@ List<Widget> _settingsDestinationTiles(
   required VoidCallback Function(ProfileSettingsDestination destination)
   actionFor,
 }) {
-  final primary = Theme.of(context).colorScheme.primary;
+  final ext = AppThemeExtension.of(context);
   return [
     for (final destination in destinations)
       Builder(
         builder: (context) {
           final isSelected = useSplitPane && selectedPane == destination.pane;
           return ColoredBox(
-            color: isSelected
-                ? primary.withValues(alpha: 0.08)
-                : AppColors.transparent,
+            color: isSelected ? ext.tonalBg : AppColors.transparent,
             child: SleraListTile(
               leadingIcon: destination.icon,
-              leadingTone: isSelected ? primary : null,
+              leadingTone: isSelected ? ext.primaryText : null,
               title: destination.title(t),
               subtitle: destination.subtitle(t, user),
               enabled: !destination.requiresUser || user != null,
@@ -423,7 +410,7 @@ class _ProfileSummaryCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
+                    Flexible(
                       child: Text(
                         _displayName(t, user),
                         style: AppTypography.headline.copyWith(
@@ -433,8 +420,10 @@ class _ProfileSummaryCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (user != null)
+                    if (user != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
                       UserTierBadge(tier: user.subscriptionTier, size: 18),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -480,12 +469,11 @@ class _CompactSettingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
 
     return SleraCard(
       variant: selected ? SleraCardVariant.tonal : SleraCardVariant.elevated,
-      borderColor: selected ? theme.colorScheme.primary : null,
+      borderColor: selected ? ext.tonalBorder : null,
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -493,7 +481,7 @@ class _CompactSettingCard extends StatelessWidget {
         children: [
           AppIcon(
             icon,
-            color: theme.colorScheme.primary,
+            color: ext.primaryText,
             size: AppIconSize.nav,
           ),
           const SizedBox(height: AppSpacing.sm),

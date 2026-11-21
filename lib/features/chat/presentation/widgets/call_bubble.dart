@@ -4,15 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/call_overlay_provider.dart';
 import '../providers/chat_provider.dart';
@@ -111,8 +110,7 @@ class CallBubble extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final isVideo = message.callType == 'video';
@@ -120,7 +118,8 @@ class CallBubble extends ConsumerWidget {
         message.callStatus == 'missed' || message.callStatus == 'declined';
     final duration = message.callDurationSeconds ?? 0;
 
-    final Color statusColor = isMissed ? AppColors.error : AppColors.success;
+    final Color statusFg = isMissed ? ext.errorText : ext.successText;
+    final Color statusBg = isMissed ? ext.errorBg : ext.successBg;
     final String callIconAsset = isVideo
         ? SleraIcons.videocamFill
         : (isMissed ? SleraIcons.phone_down_fillFill : SleraIcons.phoneFill);
@@ -135,97 +134,79 @@ class CallBubble extends ConsumerWidget {
     }
 
     final timeStr = DateFormat('HH:mm').format(message.timestamp);
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
+      child: SleraCard.elevated(
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIcon.svg(
+                    callIconAsset,
+                    color: statusFg,
+                    size: AppIconSize.nav,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: AppIcon.svg(
-                  callIconAsset,
-                  color: statusColor,
-                  size: AppIconSize.nav,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.subheadline.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: textPrimary,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: AppSpacing.xs / 2),
-                    Text(
-                      !isMissed && duration > 0
-                          ? '${t.callDuration(_formatDuration(duration))} · $timeStr'
-                          : timeStr,
-                      style: AppTypography.caption1.copyWith(
-                        color: textSecondary,
+                      const SizedBox(height: 2),
+                      Text(
+                        !isMissed && duration > 0
+                            ? '${t.callDuration(_formatDuration(duration))} · $timeStr'
+                            : timeStr,
+                        style: AppTypography.caption1
+                            .copyWith(color: ext.textSecondary)
+                            .tabularFigures(),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Divider(
-            height: 1,
-            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          SleraButton.tonal(
-            size: SleraButtonSize.small,
-            width: double.infinity,
-            backgroundColor: isDark
-                ? AppColors.surfaceDark
-                : AppColors.surfaceAlt,
-            foregroundColor: statusColor,
-            icon: AppIcon.svg(
-              isVideo
-                  ? SleraIcons.videocam
-                  : SleraIcons.phone_arrow_up_right,
-              size: AppIconSize.control,
-              color: statusColor,
+              ],
             ),
-            label: t.callBack,
-            onPressed: () => _handleCallBack(context, ref),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.sm),
+            Divider(height: 1, color: ext.dividerColor),
+            const SizedBox(height: AppSpacing.xs),
+            SleraButton.tonal(
+              size: SleraButtonSize.small,
+              width: double.infinity,
+              backgroundColor: ext.surfaceAltColor,
+              foregroundColor: statusFg,
+              icon: AppIcon.svg(
+                isVideo
+                    ? SleraIcons.videocam
+                    : SleraIcons.phone_arrow_up_right,
+                size: AppIconSize.control,
+                color: statusFg,
+              ),
+              label: t.callBack,
+              onPressed: () => _handleCallBack(context, ref),
+            ),
+          ],
+        ),
       ),
     );
   }

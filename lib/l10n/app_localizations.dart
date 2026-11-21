@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:intl/intl.dart' as intl;
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
@@ -13408,6 +13411,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Files'**
   String get chatFilesTab;
+
+  /// No description provided for @pasteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste link'**
+  String get pasteLink;
+
+  /// No description provided for @clipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard is empty'**
+  String get clipboardEmpty;
+
+  /// No description provided for @multiRecipeFoundCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count} recipes'**
+  String multiRecipeFoundCount(int count);
+
+  /// No description provided for @importAllRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Import All ({count})'**
+  String importAllRecipes(int count);
+
+  /// No description provided for @importedRecipesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} recipes'**
+  String importedRecipesCount(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

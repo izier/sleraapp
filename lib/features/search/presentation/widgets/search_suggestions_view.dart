@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -10,6 +9,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/search_history_entry.dart';
@@ -44,8 +44,7 @@ class SearchSuggestionsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     final history = ref.watch(searchHistoryProvider(scope));
     final trimmedQuery = query.trim();
@@ -59,7 +58,6 @@ class SearchSuggestionsView extends ConsumerWidget {
         ref,
         history,
         t,
-        isDark,
         effectiveRegion,
         cuisinePreferences,
       );
@@ -84,22 +82,19 @@ class SearchSuggestionsView extends ConsumerWidget {
 
     return Padding(
       padding: padding,
-      child: Material(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(16),
-        elevation: 2,
-        clipBehavior: Clip.antiAlias,
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        borderRadius: AppRadius.lg,
         child: ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           itemCount: suggestions.length,
           separatorBuilder: (_, _) => Divider(
-            height: 1,
+            height: 0.5,
+            thickness: 0.5,
             indent: 44,
-            color: isDark
-                ? AppColors.borderDark
-                : AppColors.dividerLight,
+            color: ext.dividerColor,
           ),
           itemBuilder: (context, index) {
             final item = suggestions[index];
@@ -124,7 +119,6 @@ class SearchSuggestionsView extends ConsumerWidget {
     WidgetRef ref,
     List<String> history,
     AppLocalizations t,
-    bool isDark,
     String effectiveRegion,
     List<String>? cuisinePreferences,
   ) {
@@ -190,14 +184,9 @@ class SearchSuggestionsView extends ConsumerWidget {
 
             // --- Popular Recommendations Section ---
             if (showRecommendations && recommendations.isNotEmpty) ...[
-              Text(
-                t.popularSearches,
-                style: AppTypography.caption2Emphasized.copyWith(
-                  color: isDark
-                      ? AppColors.textTertiaryDark
-                      : AppColors.textTertiary,
-                  letterSpacing: 0.5,
-                ),
+              SleraSectionHeader(
+                title: t.popularSearches,
+                dense: true,
               ),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
@@ -232,28 +221,28 @@ class _HistoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     return Material(
-      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-      borderRadius: BorderRadius.circular(20),
+      color: ext.surfaceAltColor,
+      borderRadius: AppRadius.pillRadius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.pillRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.only(
             left: AppSpacing.sm,
-            right: 4,
-            top: 4,
-            bottom: 4,
+            right: AppSpacing.xs,
+            top: AppSpacing.xs,
+            bottom: AppSpacing.xs,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               AppIcon(
                 AppIcons.history,
-                size: 13,
-                color: AppThemeExtension.of(context).textTertiary,
+                size: AppIconSize.xs,
+                color: ext.textTertiary,
               ),
               const SizedBox(width: AppSpacing.xs),
               Flexible(
@@ -262,7 +251,7 @@ class _HistoryChip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.footnote.copyWith(
-                    color: AppThemeExtension.of(context).textPrimary,
+                    color: ext.textPrimary,
                   ),
                 ),
               ),
@@ -271,11 +260,11 @@ class _HistoryChip extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: onDelete,
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.xs6),
                   child: AppIcon(
                     AppIcons.close,
-                    size: 12,
-                    color: AppThemeExtension.of(context).textTertiary,
+                    size: AppIconSize.micro,
+                    color: ext.textTertiary,
                   ),
                 ),
               ),
@@ -298,10 +287,10 @@ class _RecommendationChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Material(
-      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+      color: ext.tonalBg,
       borderRadius: AppRadius.pillRadius,
       child: InkWell(
         borderRadius: AppRadius.pillRadius,
@@ -316,14 +305,14 @@ class _RecommendationChip extends StatelessWidget {
             children: [
               AppIcon(
                 suggestion.icon ?? AppIcons.aiSparkles,
-                size: 12,
-                color: theme.colorScheme.primary,
+                size: AppIconSize.micro,
+                color: ext.primaryText,
               ),
-              const SizedBox(width: AppSpacing.xxs * 2),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 suggestion.query,
                 style: AppTypography.footnoteEmphasized.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                 ),
               ),
             ],
@@ -349,7 +338,7 @@ class _AutocompleteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -364,13 +353,11 @@ class _AutocompleteTile extends StatelessWidget {
               item.icon ??
                   (item.isHistory ? AppIcons.history : AppIcons.search),
               size: AppIconSize.inline,
-              color: item.isHistory
-                  ? AppThemeExtension.of(context).textTertiary
-                  : AppThemeExtension.of(context).primaryText,
+              color: item.isHistory ? ext.textTertiary : ext.primaryText,
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: _buildHighlightedText(context, item.query, query, isDark),
+              child: _buildHighlightedText(context, item.query, query, ext),
             ),
             if (item.category != null) ...[
               SleraBadge(
@@ -384,14 +371,14 @@ class _AutocompleteTile extends StatelessWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                iconColor: AppThemeExtension.of(context).textTertiary,
+                iconColor: ext.textTertiary,
                 onPressed: onRemove,
               )
             else
               AppIcon(
                 AppIcons.search,
-                size: 14,
-                color: AppThemeExtension.of(context).textTertiary,
+                size: AppIconSize.xs,
+                color: ext.textTertiary,
               ),
           ],
         ),
@@ -403,7 +390,7 @@ class _AutocompleteTile extends StatelessWidget {
     BuildContext context,
     String text,
     String matchQuery,
-    bool isDark,
+    AppThemeExtension ext,
   ) {
     final lowerText = text.toLowerCase();
     final lowerMatch = matchQuery.toLowerCase();
@@ -412,16 +399,13 @@ class _AutocompleteTile extends StatelessWidget {
     if (matchIndex == -1 || lowerMatch.isEmpty) {
       return Text(
         text,
-        style: AppTypography.body.copyWith(
-          color: AppThemeExtension.of(context).textPrimary,
-        ),
+        style: AppTypography.body.copyWith(color: ext.textPrimary),
       );
     }
 
     final before = text.substring(0, matchIndex);
     final matched = text.substring(matchIndex, matchIndex + matchQuery.length);
     final after = text.substring(matchIndex + matchQuery.length);
-    final ext = AppThemeExtension.of(context);
 
     return Text.rich(
       TextSpan(

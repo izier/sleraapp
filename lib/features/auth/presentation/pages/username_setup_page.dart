@@ -2,19 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
@@ -46,42 +46,40 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = usernameSetupUsesBoundedFormForWidth(width);
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
-    final isDark = theme.brightness == Brightness.dark;
-    final cardColor = isDark ? AppColors.cardDark : AppColors.cardLight;
+    final ext = AppThemeExtension.of(context);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
-      appBar: AppBar(
-        backgroundColor: AppColors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        actions: [
-          SleraIconButton.ghost(
-            tooltip: t.logout,
-            onPressed: _isSaving
-                ? null
-                : () => ref.read(authStateProvider.notifier).logout(),
-            appIcon: AppIcons.logout,
-            iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.64),
-          ),
-        ],
-      ),
+      backgroundColor: ext.bgColor,
       body: SafeArea(
         top: false,
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
+            SliverAppBar.large(
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+              actions: [
+                SleraIconButton.tonal(
+                  tooltip: t.logout,
+                  onPressed: _isSaving
+                      ? null
+                      : () => ref.read(authStateProvider.notifier).logout(),
+                  appIcon: AppIcons.logout,
+                  iconColor: ext.textPrimary,
+                ),
+              ],
+            ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 SleraBreakpoints.contentSidePaddingForWidth(
-                  MediaQuery.sizeOf(context).width,
+                  width,
                   compactPadding: AppSpacing.screenPadding,
                 ),
                 AppSpacing.md,
                 SleraBreakpoints.contentSidePaddingForWidth(
-                  MediaQuery.sizeOf(context).width,
+                  width,
                   compactPadding: AppSpacing.screenPadding,
                 ),
                 AppSpacing.xl,
@@ -110,7 +108,7 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
                           t.claimUsernameTitle,
                           textAlign: TextAlign.center,
                           style: AppTypography.title1Emphasized.copyWith(
-                            fontWeight: FontWeight.w800,
+                            color: ext.textPrimary,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -118,73 +116,44 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
                           t.claimUsernameSubtitle,
                           textAlign: TextAlign.center,
                           style: AppTypography.subheadline.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.68,
-                            ),
+                            color: ext.textSecondary,
                             height: 1.42,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xl),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: AppRadius.cardRadius,
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant
-                                  .withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(
-                              AppSpacing.cardPadding,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if ((user?.email ?? '').isNotEmpty) ...[
-                                  Text(
-                                    user!.email,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption1.copyWith(
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.56),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.md),
-                                ],
-                                _UsernameInput(
-                                  controller: _usernameController,
-                                  errorText: _usernameError,
-                                  onChanged: (_) {
-                                    if (_usernameError != null) {
-                                      setState(() => _usernameError = null);
-                                    }
-                                  },
+                        SleraCard.elevated(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if ((user?.email ?? '').isNotEmpty) ...[
+                                Text(
+                                  user!.email,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption1Emphasized
+                                      .copyWith(color: ext.textSecondary),
                                 ),
-                                const SizedBox(height: AppSpacing.lg),
-                                AdaptiveButton(
-                                  color: AppColors.primary,
-                                  onPressed: _isSaving ? null : _submit,
-                                  child: _isSaving
-                                      ? const AppleLoadingIndicator(
-                                          size: 18,
-                                          strokeWidth: 2,
-                                          color: AppColors.textOnPrimary,
-                                        )
-                                      : Text(
-                                          t.continueAction,
-                                          style: AppTypography.buttonLarge
-                                              .copyWith(
-                                                color: AppColors.textOnPrimary,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                ),
+                                const SizedBox(height: AppSpacing.md),
                               ],
-                            ),
+                              _UsernameInput(
+                                controller: _usernameController,
+                                errorText: _usernameError,
+                                onChanged: (_) {
+                                  if (_usernameError != null) {
+                                    setState(() => _usernameError = null);
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                              SleraButton.filled(
+                                width: double.infinity,
+                                isLoading: _isSaving,
+                                label: t.continueAction,
+                                onPressed: _isSaving ? null : _submit,
+                              ),
+                            ],
                           ),
                         ),
                         const Spacer(flex: 2),
@@ -264,14 +233,7 @@ class _UsernameInput extends StatelessWidget {
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
       labelText: t.username,
       errorText: errorText,
-      prefixWidget: Padding(
-        padding: const EdgeInsets.only(left: AppSpacing.xs),
-        child: AppIcon(
-          AppIcons.at,
-          size: AppIconSize.control,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+      prefixAppIcon: AppIcons.at,
     );
   }
 }

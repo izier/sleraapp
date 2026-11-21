@@ -63,6 +63,9 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: actions,
       leading: effectiveLeading,
+      leadingWidth: effectiveLeading != null
+          ? SleraBackButton.appBarLeadingWidth
+          : null,
       centerTitle: centerTitle,
       elevation: elevation,
       backgroundColor: backgroundColor,

@@ -145,14 +145,21 @@ class AppBottomSheet extends StatelessWidget {
       bottomInset > 0 ? AppSpacing.md : AppSpacing.screenPadding + safeBottom,
     );
 
-    final content = Padding(
-      padding: contentPadding ?? defaultPadding,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hasHeader) ...[
-            Row(
+    final resolvedPadding = contentPadding ?? defaultPadding;
+    final usesZeroHorizontalPadding =
+        contentPadding != null && resolvedPadding.horizontal == 0;
+
+    final headerWidget = hasHeader
+        ? Padding(
+            padding: usesZeroHorizontalPadding
+                ? const EdgeInsets.fromLTRB(
+                    AppSpacing.screenPadding,
+                    0,
+                    AppSpacing.screenPadding,
+                    AppSpacing.lg,
+                  )
+                : const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Row(
               children: [
                 if (titleWidget != null)
                   Expanded(child: titleWidget!)
@@ -170,8 +177,16 @@ class AppBottomSheet extends StatelessWidget {
                 ...?actions,
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
+          )
+        : null;
+
+    final content = Padding(
+      padding: resolvedPadding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?headerWidget,
           sheetChild,
         ],
       ),

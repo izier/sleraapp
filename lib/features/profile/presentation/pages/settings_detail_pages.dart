@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -21,7 +22,6 @@ import '../../../../shared/utils/language_utils.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -30,6 +30,8 @@ import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -61,7 +63,7 @@ class AccountSettingsPage extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             _displayName(t, user),
                             style: AppTypography.headline,
@@ -69,8 +71,10 @@ class AccountSettingsPage extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (user != null)
+                        if (user != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
                           UserTierBadge(tier: user.subscriptionTier, size: 18),
+                        ],
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -126,10 +130,9 @@ class AccountSettingsPage extends ConsumerWidget {
         SleraButton.destructive(
           label: t.deleteAccount,
           width: double.infinity,
-          icon: AppIcon(
+          icon: const AppIcon(
             AppIcons.personRemove,
             size: AppIconSize.control,
-            color: AppThemeExtension.of(context).errorText,
           ),
           onPressed: user == null
               ? null
@@ -176,7 +179,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final themeMode = ref.watch(themeModeProvider);
     final settingsNotifier = ref.read(appSettingsProvider.notifier);
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return SettingsDetailScaffold(
       title: t.preferencesSettingsTitle,
@@ -200,13 +203,15 @@ class PreferencesSettingsPage extends ConsumerWidget {
             children: [
               Text(
                 t.voiceGuideSettingsTitle,
-                style: theme.textTheme.titleSmall,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.voiceGuideSettingsSubtitle,
                 style: AppTypography.footnote.copyWith(
-                  color: AppThemeExtension.of(context).textSecondary,
+                  color: ext.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -222,15 +227,19 @@ class PreferencesSettingsPage extends ConsumerWidget {
                   onChanged: settingsNotifier.setVoiceGuideEnabled,
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 0.5,
                 indent: AppSpacing.xxl + AppSpacing.md,
+                color: ext.dividerColor,
               ),
               SleraListTile(
                 leadingIcon: AppIcons.docText,
                 title: t.voiceAutoReadNextStep,
                 subtitle: t.voiceAutoReadNextStepSubtitle,
                 enabled: settings.voiceGuideEnabled,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
                 trailing: Switch(
                   value: settings.voiceAutoReadNextStep,
                   onChanged: settings.voiceGuideEnabled
@@ -238,15 +247,19 @@ class PreferencesSettingsPage extends ConsumerWidget {
                       : null,
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 0.5,
                 indent: AppSpacing.xxl + AppSpacing.md,
+                color: ext.dividerColor,
               ),
               SleraListTile(
                 leadingIcon: AppIcons.checkCircle,
                 title: t.voiceConfirmActions,
                 subtitle: t.voiceConfirmActionsSubtitle,
                 enabled: settings.voiceGuideEnabled,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
                 trailing: Switch(
                   value: settings.voiceConfirmActions,
                   onChanged: settings.voiceGuideEnabled
@@ -254,15 +267,19 @@ class PreferencesSettingsPage extends ConsumerWidget {
                       : null,
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 0.5,
                 indent: AppSpacing.xxl + AppSpacing.md,
+                color: ext.dividerColor,
               ),
               SleraListTile(
                 leadingIcon: AppIcons.timer,
                 title: t.voiceTimerAnnouncements,
                 subtitle: t.voiceTimerAnnouncementsSubtitle,
                 enabled: settings.voiceGuideEnabled,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
                 trailing: Switch(
                   value: settings.voiceTimerAnnouncements,
                   onChanged: settings.voiceGuideEnabled
@@ -271,20 +288,24 @@ class PreferencesSettingsPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(t.voiceGuideLanguage, style: theme.textTheme.titleSmall),
+              Text(
+                t.voiceGuideLanguage,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.base,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: AppRadius.mdRadius,
+                  color: ext.surfaceAltColor,
+                  borderRadius: AppRadius.inputRadius,
                   border: Border.all(
-                    color: AppThemeExtension.of(context).borderHairline
-                        .withValues(
-                          alpha: settings.voiceGuideEnabled ? 1.0 : 0.5,
-                        ),
+                    color: ext.borderHairline.withValues(
+                      alpha: settings.voiceGuideEnabled ? 1.0 : 0.5,
+                    ),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -299,11 +320,12 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         ? settings.voiceLanguageCode
                         : 'app',
                     isExpanded: true,
-                    borderRadius: AppRadius.mdRadius,
-                    dropdownColor: theme.colorScheme.surface,
-                    icon: const AppIcon(
+                    borderRadius: AppRadius.lgRadius,
+                    dropdownColor: ext.surfaceElevatedColor,
+                    icon: AppIcon(
                       AppIcons.chevronDown,
                       size: AppIconSize.inline,
+                      color: ext.textSecondary,
                     ),
                     onChanged: settings.voiceGuideEnabled
                         ? (value) {
@@ -320,20 +342,16 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               AppIcons.globe,
                               size: AppIconSize.control,
                               color: settings.voiceGuideEnabled
-                                  ? theme.colorScheme.onSurfaceVariant
-                                  : theme.colorScheme.onSurface.withValues(
-                                      alpha: 0.4,
-                                    ),
+                                  ? ext.textSecondary
+                                  : ext.textTertiary,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               t.voiceGuideLanguageApp,
                               style: AppTypography.subheadline.copyWith(
                                 color: settings.voiceGuideEnabled
-                                    ? null
-                                    : theme.colorScheme.onSurface.withValues(
-                                        alpha: 0.4,
-                                      ),
+                                    ? ext.textPrimary
+                                    : ext.textTertiary,
                               ),
                             ),
                           ],
@@ -343,7 +361,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: AppRadius.xsRadius,
                                 child: Flag.fromCode(
                                   flagForLocale(loc),
                                   height: 14,
@@ -356,10 +374,8 @@ class PreferencesSettingsPage extends ConsumerWidget {
                                 nameForLocale(loc, t),
                                 style: AppTypography.subheadline.copyWith(
                                   color: settings.voiceGuideEnabled
-                                      ? null
-                                      : theme.colorScheme.onSurface.withValues(
-                                          alpha: 0.4,
-                                        ),
+                                      ? ext.textPrimary
+                                      : ext.textTertiary,
                                 ),
                               ),
                             ],
@@ -376,12 +392,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                             AppIcon(
                               AppIcons.globe,
                               size: AppIconSize.control,
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               t.voiceGuideLanguageApp,
-                              style: AppTypography.subheadline,
+                              style: AppTypography.subheadline.copyWith(
+                                color: ext.textPrimary,
+                              ),
                             ),
                           ],
                         ),
@@ -393,7 +411,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: AppRadius.xsRadius,
                                 child: Flag.fromCode(
                                   flagForLocale(loc),
                                   height: 14,
@@ -404,7 +422,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               const SizedBox(width: AppSpacing.sm),
                               Text(
                                 nameForLocale(loc, t),
-                                style: AppTypography.subheadline,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: ext.textPrimary,
+                                ),
                               ),
                             ],
                           ),
@@ -420,14 +440,18 @@ class PreferencesSettingsPage extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       t.voiceGuideSpeechRate,
-                      style: theme.textTheme.titleSmall,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
                     ),
                   ),
                   Text(
                     t.voiceGuideSpeechRateValue(
                       settings.voiceSpeechRate.toStringAsFixed(1),
                     ),
-                    style: AppTypography.footnoteEmphasized,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.primaryText,
+                    ),
                   ),
                 ],
               ),
@@ -464,18 +488,21 @@ class PreferencesSettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.language, style: theme.textTheme.titleSmall),
+              Text(
+                t.language,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.base,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: AppRadius.mdRadius,
-                  border: Border.all(
-                    color: AppThemeExtension.of(context).borderHairline,
-                  ),
+                  color: ext.surfaceAltColor,
+                  borderRadius: AppRadius.inputRadius,
+                  border: Border.all(color: ext.borderHairline),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<Locale>(
@@ -483,11 +510,12 @@ class PreferencesSettingsPage extends ConsumerWidget {
                         ? locale
                         : AppLocalizations.supportedLocales.first,
                     isExpanded: true,
-                    borderRadius: AppRadius.mdRadius,
-                    dropdownColor: theme.colorScheme.surface,
-                    icon: const AppIcon(
+                    borderRadius: AppRadius.lgRadius,
+                    dropdownColor: ext.surfaceElevatedColor,
+                    icon: AppIcon(
                       AppIcons.chevronDown,
                       size: AppIconSize.inline,
+                      color: ext.textSecondary,
                     ),
                     onChanged: (value) {
                       if (value == null) return;
@@ -499,7 +527,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: AppRadius.xsRadius,
                               child: Flag.fromCode(
                                 flagForLocale(loc),
                                 height: 14,
@@ -510,7 +538,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               nameForLocale(loc, t),
-                              style: AppTypography.subheadline,
+                              style: AppTypography.subheadline.copyWith(
+                                color: ext.textPrimary,
+                              ),
                             ),
                           ],
                         );
@@ -523,7 +553,7 @@ class PreferencesSettingsPage extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: AppRadius.xsRadius,
                               child: Flag.fromCode(
                                 flagForLocale(loc),
                                 height: 14,
@@ -534,7 +564,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               nameForLocale(loc, t),
-                              style: AppTypography.subheadline,
+                              style: AppTypography.subheadline.copyWith(
+                                color: ext.textPrimary,
+                              ),
                             ),
                           ],
                         ),
@@ -551,31 +583,23 @@ class PreferencesSettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.theme, style: theme.textTheme.titleSmall),
+              Text(
+                t.theme,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
-              SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: ThemeMode.system,
-                    label: Text(t.systemTheme),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.light,
-                    label: Text(t.lightTheme),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.dark,
-                    label: Text(t.darkTheme),
-                  ),
-                ],
-                selected: {themeMode},
-                onSelectionChanged: (selected) {
-                  if (selected.isEmpty) return;
-                  ref
-                      .read(appSettingsProvider.notifier)
-                      .setThemeMode(selected.first);
+              SleraTabBar<ThemeMode>(
+                selectedValue: themeMode,
+                onChanged: (mode) {
+                  ref.read(appSettingsProvider.notifier).setThemeMode(mode);
                 },
+                items: [
+                  SleraTabItem(value: ThemeMode.system, label: t.systemTheme),
+                  SleraTabItem(value: ThemeMode.light, label: t.lightTheme),
+                  SleraTabItem(value: ThemeMode.dark, label: t.darkTheme),
+                ],
               ),
             ],
           ),
@@ -585,12 +609,17 @@ class PreferencesSettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.soundAndHaptics, style: theme.textTheme.titleSmall),
+              Text(
+                t.soundAndHaptics,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.soundHapticsSubtitle,
                 style: AppTypography.footnote.copyWith(
-                  color: AppThemeExtension.of(context).textSecondary,
+                  color: ext.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -616,9 +645,10 @@ class PreferencesSettingsPage extends ConsumerWidget {
                   },
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 0.5,
                 indent: AppSpacing.xxl + AppSpacing.md,
+                color: ext.dividerColor,
               ),
               SleraListTile(
                 leadingIcon: AppIcons.waveform,
@@ -682,7 +712,7 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final user = ref.watch(authStateProvider).value;
     final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
     final profileAsync = user != null
@@ -699,34 +729,22 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
             children: [
               Text(
                 t.settingsWhoCanMessageTitle,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.settingsWhoCanMessageSubtitle,
                 style: AppTypography.footnote.copyWith(
-                  color: AppThemeExtension.of(context).textSecondary,
+                  color: ext.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: 'anyone',
-                    label: Text(t.privacyAudienceEveryone),
-                  ),
-                  ButtonSegment(
-                    value: 'followed',
-                    label: Text(t.privacyAudienceFollowers),
-                  ),
-                ],
-                selected: {allowChatFrom},
-                onSelectionChanged: (selected) async {
-                  if (selected.isEmpty || user == null) return;
-                  final val = selected.first;
+              SleraTabBar<String>(
+                selectedValue: allowChatFrom,
+                onChanged: (val) async {
+                  if (user == null) return;
                   await FirebaseFirestore.instance
                       .collection('users')
                       .doc(user.id)
@@ -738,6 +756,16 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
                     allowChatFrom: val,
                   );
                 },
+                items: [
+                  SleraTabItem(
+                    value: 'anyone',
+                    label: t.privacyAudienceEveryone,
+                  ),
+                  SleraTabItem(
+                    value: 'followed',
+                    label: t.privacyAudienceFollowers,
+                  ),
+                ],
               ),
             ],
           ),
@@ -1055,114 +1083,70 @@ class _SettingsPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final entitlement = AiCreditPolicy.entitlementFor(tier);
 
-    final card = DecoratedBox(
-      decoration: BoxDecoration(
-        color: isCurrent
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.22)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isCurrent
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    settingsTierLabel(t, tier),
-                    style: AppTypography.footnoteEmphasized.copyWith(
-                      color: isCurrent
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                    ),
+    return SleraCard(
+      variant: isCurrent ? SleraCardVariant.tonal : SleraCardVariant.outlined,
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderColor: isCurrent ? ext.tonalBorder : ext.borderHairline,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  settingsTierLabel(t, tier),
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: isCurrent ? ext.primaryText : ext.textPrimary,
                   ),
                 ),
-                if (isCurrent)
-                  Text(
-                    t.billingPlanIncluded,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              _tierPromise(t, tier),
-              style: AppTypography.footnote.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _SettingsTinyFact(
-                  label: t.planOptionCredits(entitlement.monthlyCredits),
+              if (isCurrent)
+                SleraBadge(
+                  label: t.billingPlanIncluded,
+                  tone: SleraBadgeTone.primary,
+                  compact: true,
                 ),
-                _SettingsTinyFact(
-                  label: t.planOptionDaily(entitlement.dailyGuardrail),
-                ),
-                _SettingsTinyFact(
-                  label: t.planOptionAccounts(entitlement.maxAccounts),
-                ),
-                _SettingsTinyFact(
-                  label: t.planOptionKitchens(entitlement.maxKitchens),
-                ),
-                _SettingsTinyFact(
-                  label: entitlement.isPooled
-                      ? t.planOptionPooled
-                      : t.planOptionSolo,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.cardRadius,
-        child: card,
-      );
-    }
-    return card;
-  }
-}
-
-class _SettingsTinyFact extends StatelessWidget {
-  const _SettingsTinyFact({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Text(
-        label,
-        style: AppTypography.caption2.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _tierPromise(t, tier),
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              SleraBadge(
+                label: t.planOptionCredits(entitlement.monthlyCredits),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionDaily(entitlement.dailyGuardrail),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionAccounts(entitlement.maxAccounts),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionKitchens(entitlement.maxKitchens),
+                compact: true,
+              ),
+              SleraBadge(
+                label: entitlement.isPooled
+                    ? t.planOptionPooled
+                    : t.planOptionSolo,
+                compact: true,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1175,7 +1159,7 @@ class _SettingsBullet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -1183,18 +1167,23 @@ class _SettingsBullet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            padding: const EdgeInsets.only(top: AppSpacing.xs6),
             child: Container(
-              width: 6,
-              height: 6,
+              width: AppSpacing.xs6,
+              height: AppSpacing.xs6,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
+                color: ext.primaryText,
                 shape: BoxShape.circle,
               ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(text, style: AppTypography.footnote)),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.footnote.copyWith(color: ext.textPrimary),
+            ),
+          ),
         ],
       ),
     );
@@ -1223,7 +1212,7 @@ class SettingsDetailScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isEmbedded = SettingsDetailPaneScope.isEmbedded(context);
     final width = MediaQuery.sizeOf(context).width;
 
@@ -1253,8 +1242,8 @@ class SettingsDetailScaffold extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: AppTypography.title1Emphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
                   ),
@@ -1265,16 +1254,11 @@ class SettingsDetailScaffold extends StatelessWidget {
           )
         else
           SliverAppBar.large(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            leading: Center(
-              child: SleraIconButton.ghost(
-                appIcon: AppIcons.back,
-                tooltip: AppLocalizations.of(context)!.back,
-                onPressed: () => context.pop(),
-              ),
-            ),
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            leading: const SleraBackButton(),
             title: Text(title),
             actions: actions,
           ),

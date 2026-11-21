@@ -9,6 +9,7 @@ import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -18,8 +19,11 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/slera_list_item.dart';
@@ -47,7 +51,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     String currentUserId,
   ) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final user = ref.read(authStateProvider).value;
 
     AppBottomSheet.show(
@@ -59,9 +63,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
         children: [
           Text(
             t.listCollaboratorsDescription,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -70,7 +72,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: list.collaboratorIds.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, _) =>
+                Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
             itemBuilder: (context, index) {
               final uid = list.collaboratorIds[index];
               final collabData = list.collaborators[uid] ?? {};
@@ -82,28 +85,20 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
 
               return ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
+                leading: UserAvatar(
+                  url: avatarUrl,
                   radius: 20,
-                  backgroundColor:
-                      theme.colorScheme.primaryContainer,
-                  backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                      ? NetworkImage(avatarUrl)
-                      : null,
-                  child: avatarUrl == null || avatarUrl.isEmpty
-                      ? Text(
-                          name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
-                        )
-                      : null,
                 ),
                 title: Row(
                   children: [
                     Flexible(
                       child: Text(
                         isSelf ? '$name (You)' : name,
-                        style: AppTypography.subheadlineEmphasized,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
                       ),
                     ),
                     if (isOwner) ...[
@@ -119,7 +114,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                 trailing: !isOwner && list.isOwner(currentUserId)
                     ? SleraIconButton.ghost(
                         appIcon: AppIcons.removeCircle,
-                        iconColor: AppColors.error,
+                        iconColor: ext.errorText,
                         size: SleraIconButtonSize.small,
                         onPressed: () async {
                           await ref
@@ -140,12 +135,12 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
               user!.currentHouseholdId!.isNotEmpty &&
               list.isOwner(currentUserId)) ...[
             const SizedBox(height: AppSpacing.md),
-            const Divider(),
+            Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
             const SizedBox(height: AppSpacing.sm),
             Text(
               t.addFromHousehold,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -159,21 +154,19 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   return const SizedBox.shrink();
                 }
                 final data = snapshot.data!.data()!;
-                final memberIds =
-                    List<String>.from(data['memberIds'] ?? []);
+                final memberIds = List<String>.from(data['memberIds'] ?? []);
 
                 return Wrap(
                   spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     for (final memberId in memberIds)
                       if (!list.collaboratorIds.contains(memberId))
-                        ActionChip(
-                          avatar: const AppIcon(
-                            AppIcons.personAdd,
-                            size: AppIconSize.inline - 2,
-                          ),
-                          label: Text('+ User $memberId'),
-                          onPressed: () async {
+                        SleraFilterChip(
+                          appIcon: AppIcons.personAdd,
+                          label: '+ User $memberId',
+                          selected: false,
+                          onSelected: () async {
                             await ref
                                 .read(listsControllerProvider)
                                 .addCollaborator(
@@ -194,52 +187,18 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
   }
 
   void _showEditSheet(BuildContext context, SleraList list) {
-    final titleCtrl = TextEditingController(text: list.title);
-    final descCtrl = TextEditingController(text: list.description ?? '');
     final t = AppLocalizations.of(context)!;
-
     AppBottomSheet.show(
       context: context,
       title: t.editDetailsAction,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppTextField(
-            controller: titleCtrl,
-            labelText: t.collectionNameLabel,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            controller: descCtrl,
-            labelText: t.collectionDescriptionLabel,
-            maxLines: 2,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SleraButton.filled(
-            onPressed: () async {
-              if (titleCtrl.text.trim().isEmpty) return;
-              await ref
-                  .read(listsControllerProvider)
-                  .updateListDetails(
-                    listId: list.id,
-                    title: titleCtrl.text,
-                    description: descCtrl.text,
-                  );
-              if (context.mounted) Navigator.of(context).pop();
-            },
-            label: t.collectionSaveLabel,
-            width: double.infinity,
-          ),
-        ],
-      ),
+      child: _EditListDetailsSheet(list: list),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final listAsync = ref.watch(listDetailProvider(widget.listId));
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
@@ -248,13 +207,23 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
       body: listAsync.when(
         data: (list) {
           if (list == null) {
-            return Scaffold(
-              appBar: AppBar(),
-              body: AppEmptyState.empty(
-                iconPair: AppIcons.list,
-                title: t.collectionNotFoundTitle,
-                message: 'This list may have been deleted.',
-              ),
+            return CustomScrollView(
+              slivers: [
+                SliverAppBar.large(
+                  leading: const SleraBackButton(),
+                  leadingWidth: SleraBackButton.appBarLeadingWidth,
+                  backgroundColor: ext.bgColor,
+                  surfaceTintColor: AppColors.transparent,
+                  scrolledUnderElevation: 0,
+                ),
+                SliverFillRemaining(
+                  child: AppEmptyState.empty(
+                    iconPair: AppIcons.list,
+                    title: t.collectionNotFoundTitle,
+                    message: 'This list may have been deleted.',
+                  ),
+                ),
+              ],
             );
           }
 
@@ -283,10 +252,15 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             slivers: [
               // Hero AppBar
               SliverAppBar.large(
+                leading: const SleraBackButton(),
+                leadingWidth: SleraBackButton.appBarLeadingWidth,
+                backgroundColor: ext.bgColor,
+                surfaceTintColor: AppColors.transparent,
+                scrolledUnderElevation: 0,
                 title: Text(list.title),
                 actions: [
-                  if (list.isCollaborative)
-                    SleraIconButton.ghost(
+                  if (list.isCollaborative) ...[
+                    SleraIconButton.tonal(
                       appIcon: AppIcons.people,
                       tooltip: t.collaboratorsTitle,
                       onPressed: () => _showCollaboratorsSheet(
@@ -295,8 +269,10 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                         currentUserId,
                       ),
                     ),
-                  PopupMenuButton<String>(
-                    icon: const AppIcon(AppIcons.ellipsisVertical),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  SleraHeaderPopupButton<String>(
+                    appIcon: AppIcons.ellipsisVertical,
                     onSelected: (val) async {
                       if (val == 'edit') {
                         _showEditSheet(context, list);
@@ -328,46 +304,23 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                     },
                     itemBuilder: (ctx) => [
                       if (isOwner || isCollaborator)
-                        PopupMenuItem(
+                        SleraPopupMenuItem<String>(
                           value: 'edit',
-                          child: Row(
-                            children: [
-                              const AppIcon(AppIcons.edit, size: AppIconSize.inline),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(t.editDetailsAction),
-                            ],
-                          ),
+                          appIcon: AppIcons.edit,
+                          text: t.editDetailsAction,
                         ),
                       if (list.isCollaborative)
-                        PopupMenuItem(
+                        SleraPopupMenuItem<String>(
                           value: 'collaborators',
-                          child: Row(
-                            children: [
-                              const AppIcon(AppIcons.people, size: AppIconSize.inline),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(t.manageCollaboratorsAction),
-                            ],
-                          ),
+                          appIcon: AppIcons.people,
+                          text: t.manageCollaboratorsAction,
                         ),
                       if (isOwner)
-                        PopupMenuItem(
+                        SleraPopupMenuItem<String>(
                           value: 'delete',
-                          child: Row(
-                            children: [
-                              const AppIcon(
-                                AppIcons.delete,
-                                size: AppIconSize.inline,
-                                color: AppColors.error,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                t.delete,
-                                style: AppTypography.body.copyWith(
-                                  color: AppColors.error,
-                                ),
-                              ),
-                            ],
-                          ),
+                          appIcon: AppIcons.delete,
+                          text: t.delete,
+                          isDestructive: true,
                         ),
                     ],
                   ),
@@ -391,8 +344,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           list.description!.isNotEmpty) ...[
                         Text(
                           list.description!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                          style: AppTypography.subheadline.copyWith(
+                            color: ext.textSecondary,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -408,10 +361,10 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                 list,
                                 currentUserId,
                               ),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              borderRadius: AppRadius.smRadius,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
+                                  vertical: AppSpacing.xs,
                                 ),
                                 child: Row(
                                   children: [
@@ -434,20 +387,16 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                               left: i * 18.0,
                                               child: CircleAvatar(
                                                 radius: 13,
-                                                backgroundColor: theme
-                                                    .colorScheme.surface,
+                                                backgroundColor: ext.bgColor,
                                                 child: CircleAvatar(
                                                   radius: 12,
-                                                  backgroundColor: theme
-                                                      .colorScheme
-                                                      .primaryContainer,
+                                                  backgroundColor: ext.tonalBg,
                                                   child: Text(
                                                     '${i + 1}',
                                                     style: AppTypography
                                                         .caption2Emphasized
                                                         .copyWith(
-                                                      color: theme.colorScheme
-                                                          .onPrimaryContainer,
+                                                      color: ext.primaryText,
                                                     ),
                                                   ),
                                                 ),
@@ -460,15 +409,13 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                     const SizedBox(width: AppSpacing.xs),
                                     Text(
                                       '${list.collaboratorIds.length} collaborators',
-                                      style:
-                                          theme.textTheme.labelMedium?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: AppTypography.footnoteEmphasized
+                                          .copyWith(color: ext.primaryText),
                                     ),
-                                    const AppIcon(
+                                    AppIcon(
                                       AppIcons.forward,
-                                      size: AppIconSize.inline - 2,
+                                      size: AppIconSize.xs,
+                                      color: ext.primaryText,
                                     ),
                                   ],
                                 ),
@@ -478,22 +425,22 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                             AppIcon(
                               AppIcons.lock,
                               selected: true,
-                              size: AppIconSize.inline - 2,
-                              color: theme.colorScheme.onSurfaceVariant,
+                              size: AppIconSize.xs,
+                              color: ext.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             Text(
                               t.privateList,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                              style: AppTypography.caption1.copyWith(
+                                color: ext.textSecondary,
                               ),
                             ),
                           ],
                           const Spacer(),
                           Text(
                             t.chatItemsCount(list.itemCount),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                            style: AppTypography.footnote.copyWith(
+                              color: ext.textSecondary,
                             ),
                           ),
                         ],
@@ -595,8 +542,112 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           );
         },
         loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (e, _) => Center(child: Text(t.errorWithDetails(e.toString()))),
+        error: (e, _) => CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              leading: const SleraBackButton(),
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+            ),
+            SliverFillRemaining(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  child: AppEmptyState.error(
+                    title: t.errorSomethingWentWrong,
+                    message: t.errorWithDetails(e.toString()),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _EditListDetailsSheet extends ConsumerStatefulWidget {
+  const _EditListDetailsSheet({required this.list});
+
+  final SleraList list;
+
+  @override
+  ConsumerState<_EditListDetailsSheet> createState() =>
+      _EditListDetailsSheetState();
+}
+
+class _EditListDetailsSheetState extends ConsumerState<_EditListDetailsSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _descCtrl;
+  bool _isSaving = false;
+  String? _titleError;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.list.title);
+    _descCtrl = TextEditingController(text: widget.list.description ?? '');
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      setState(() => _titleError = AppLocalizations.of(context)!.collectionNameHint);
+      return;
+    }
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(listsControllerProvider).updateListDetails(
+        listId: widget.list.id,
+        title: title,
+        description: _descCtrl.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _titleCtrl,
+          labelText: t.collectionNameLabel,
+          errorText: _titleError,
+          onChanged: (_) {
+            if (_titleError != null) setState(() => _titleError = null);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _descCtrl,
+          labelText: t.collectionDescriptionLabel,
+          maxLines: 2,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SleraButton.filled(
+          onPressed: _isSaving ? null : _save,
+          isLoading: _isSaving,
+          label: t.collectionSaveLabel,
+          width: double.infinity,
+        ),
+      ],
     );
   }
 }
@@ -614,7 +665,7 @@ class _ListItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final isBite = item.type == SleraListItemType.bite;
 
@@ -632,142 +683,144 @@ class _ListItemCard extends ConsumerWidget {
         }
       },
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Thumbnail
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(AppRadius.card),
-                    ),
-                    child: item.thumbnailUrl != null &&
-                            item.thumbnailUrl!.isNotEmpty
-                        ? RecipeImage(
-                            url: item.thumbnailUrl,
-                            fit: BoxFit.cover,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.card),
-                            ),
-                          )
-                        : Container(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            child: AppIcon(
-                              isBite ? AppIcons.video : AppIcons.recipes,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                  ),
-
-                  // Type badge (Recipe / Bite)
-                  Positioned(
-                    top: AppSpacing.sm,
-                    left: AppSpacing.sm,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs + 2,
-                        vertical: AppSpacing.xxs + 1,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.overlayMid,
-                        borderRadius: AppRadius.xsRadius,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppIcon(
-                            isBite ? AppIcons.play : AppIcons.recipes,
-                            selected: true,
-                            size: AppIconSize.inline - 4,
-                            color: AppColors.textOnDark,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            isBite ? 'Bite' : 'Recipe',
-                            style: AppTypography.caption2Emphasized.copyWith(
-                              color: AppColors.textOnDark,
-                            ),
-                          ),
-                        ],
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Thumbnail
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (item.thumbnailUrl != null &&
+                    item.thumbnailUrl!.trim().isNotEmpty)
+                  RecipeImage(
+                    url: item.thumbnailUrl,
+                    fit: BoxFit.cover,
+                    borderRadius: BorderRadius.zero,
+                  )
+                else
+                  Container(
+                    color: ext.surfaceAltColor,
+                    child: Center(
+                      child: AppIcon(
+                        isBite ? AppIcons.video : AppIcons.recipes,
+                        size: AppIconSize.hero,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ),
 
-                  // Remove button
-                  if (onRemove != null)
-                    Positioned(
-                      top: AppSpacing.xs,
-                      right: AppSpacing.xs,
-                      child: SleraIconButton.ghost(
-                        appIcon: AppIcons.close,
-                        iconColor: AppColors.textSecondaryDark,
-                        size: SleraIconButtonSize.small,
-                        onPressed: onRemove,
-                      ),
+                // Type badge (Recipe / Bite)
+                Positioned(
+                  top: AppSpacing.sm,
+                  left: AppSpacing.sm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs6,
+                      vertical: AppSpacing.xxs,
                     ),
-                ],
-              ),
-            ),
-
-            // Details
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    decoration: const BoxDecoration(
+                      color: AppColors.overlayMid,
+                      borderRadius: AppRadius.xsRadius,
                     ),
-                  ),
-                  if (item.authorName != null &&
-                      item.authorName!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      t.byAuthor(item.authorName!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                  if (isCollaborative &&
-                      item.addedByName != null &&
-                      item.addedByName!.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         AppIcon(
-                          AppIcons.profile,
-                          size: AppIconSize.inline - 4,
-                          color: theme.colorScheme.primary,
+                          isBite ? AppIcons.play : AppIcons.recipes,
+                          selected: true,
+                          size: AppIconSize.micro,
+                          color: AppColors.textOnDark,
                         ),
-                        const SizedBox(width: AppSpacing.xxs + 1),
-                        Flexible(
-                          child: Text(
-                            t.addedByAuthor(item.addedByName!),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption2Emphasized.copyWith(
-                              color: theme.colorScheme.primary,
-                            ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          isBite ? 'Bite' : 'Recipe',
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: AppColors.textOnDark,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ],
-              ),
+                  ),
+                ),
+
+                // Remove button with dark scrim for legibility on any photo
+                if (onRemove != null)
+                  Positioned(
+                    top: AppSpacing.xs,
+                    right: AppSpacing.xs,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppColors.overlayMid,
+                        shape: BoxShape.circle,
+                      ),
+                      child: SleraIconButton.ghost(
+                        appIcon: AppIcons.close,
+                        iconColor: AppColors.textOnDark,
+                        size: SleraIconButtonSize.small,
+                        onPressed: onRemove,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          // Details
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+                if (item.authorName != null &&
+                    item.authorName!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    t.byAuthor(item.authorName!),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption2.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ],
+                if (isCollaborative &&
+                    item.addedByName != null &&
+                    item.addedByName!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      AppIcon(
+                        AppIcons.profile,
+                        size: AppIconSize.micro,
+                        color: ext.primaryText,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          t.addedByAuthor(item.addedByName!),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: ext.primaryText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

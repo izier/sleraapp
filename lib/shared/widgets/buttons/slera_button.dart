@@ -195,6 +195,7 @@ class _SleraButtonState extends State<SleraButton> {
   bool _isPressed = false;
 
   bool get _isEnabled => widget.onPressed != null && !widget.isLoading;
+  bool get _isDisabled => widget.onPressed == null && !widget.isLoading;
 
   void _handleTapDown(TapDownDetails details) {
     if (!_isEnabled) return;
@@ -326,7 +327,7 @@ class _SleraButtonState extends State<SleraButton> {
       ),
     );
 
-    if (!_isEnabled) {
+    if (_isDisabled) {
       return Opacity(opacity: 0.40, child: buttonSemantics);
     }
 

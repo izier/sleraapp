@@ -34,6 +34,12 @@ class AppIconPair {
 /// Standard optical size tokens for icons across Slera.
 /// Compensates for hairline strokes when placed adjacent to text weights.
 abstract final class AppIconSize {
+  /// 12pt — Compact badges, status dots, micro chevrons
+  static const double micro = 12.0;
+
+  /// 14pt — Dense metadata indicators, chip icons, compact inline controls
+  static const double xs = 14.0;
+
   /// 16pt — Footnote, caption, dense table cells
   static const double inline = 16.0;
 

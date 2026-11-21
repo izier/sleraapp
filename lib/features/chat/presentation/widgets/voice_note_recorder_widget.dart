@@ -382,37 +382,34 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     if (_errorMessage != null) {
       return Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base + 2),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.errorSurfaceDark : AppColors.errorSurface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
+          color: ext.errorBg,
+          borderRadius: AppRadius.pillRadius,
+          border: Border.all(color: ext.errorText.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: [
-            const AppIcon(
+            AppIcon(
               AppIcons.error,
-              color: AppColors.error,
+              color: ext.errorText,
               size: AppIconSize.control,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 _errorMessage!,
-                style: AppTypography.footnote.copyWith(
-                  color: isDark ? AppColors.primaryLight : AppColors.error,
-                ),
+                style: AppTypography.footnote.copyWith(color: ext.errorText),
               ),
             ),
             SleraButton.ghost(
               size: SleraButtonSize.small,
-              foregroundColor: theme.colorScheme.primary,
+              foregroundColor: ext.primaryText,
               label: _isPermanentlyDenied ? t.openSettings : t.grantPermission,
               onPressed: () async {
                 if (_isPermanentlyDenied && !kIsWeb) {
@@ -440,15 +437,18 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
       return Container(
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.transparent,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: AppRadius.pillRadius,
         ),
         child: Row(
           children: [
             const AppleSmallLoadingIndicator(),
             const SizedBox(width: AppSpacing.md),
-            Text(t.startingRecording, style: AppTypography.footnote),
+            Text(
+              t.startingRecording,
+              style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+            ),
           ],
         ),
       );
@@ -478,60 +478,60 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               size: SleraIconButtonSize.small,
               appIcon: _isPlaying ? AppIcons.pause : AppIcons.play,
               selected: true,
-              iconColor: theme.colorScheme.primary,
+              iconColor: ext.primaryText,
               onPressed: _togglePlayPause,
             ),
 
             // Waveform scrubber
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragUpdate: (details) {
-                  final box = context.findRenderObject() as RenderBox?;
-                  if (box != null) {
-                    final localPos = details.localPosition.dx;
-                    _seekToRatio(localPos / 140);
-                  }
-                },
-                onTapDown: (details) {
-                  final localPos = details.localPosition.dx;
-                  _seekToRatio(localPos / 140);
-                },
-                child: SizedBox(
-                  height: 32,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(waveform.length, (index) {
-                      final amp = waveform[index];
-                      final barHeight = 4.0 + 22.0 * amp;
-                      final barRatio = index / waveform.length;
-                      final isFilled = barRatio <= currentRatio;
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth > 0
+                      ? constraints.maxWidth
+                      : 1.0;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragUpdate: (details) {
+                      _seekToRatio(details.localPosition.dx / width);
+                    },
+                    onTapDown: (details) {
+                      _seekToRatio(details.localPosition.dx / width);
+                    },
+                    child: SizedBox(
+                      height: 32,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(waveform.length, (index) {
+                          final amp = waveform[index];
+                          final barHeight = 4.0 + 22.0 * amp;
+                          final barRatio = index / waveform.length;
+                          final isFilled = barRatio <= currentRatio;
 
-                      return Container(
-                        width: 2.8,
-                        height: barHeight,
-                        decoration: BoxDecoration(
-                          color: isFilled
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.25,
-                                ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
+                          return Container(
+                            width: 2.8,
+                            height: barHeight,
+                            decoration: BoxDecoration(
+                              color: isFilled
+                                  ? ext.primaryText
+                                  : ext.textPrimary.withValues(alpha: 0.22),
+                              borderRadius: AppRadius.pillRadius,
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xs6),
 
             // Continue Recording Button
             SleraIconButton.ghost(
               size: SleraIconButtonSize.small,
               appIcon: AppIcons.mic,
               selected: true,
-              iconColor: theme.colorScheme.primary,
+              iconColor: ext.primaryText,
               tooltip: t.continueRecordingTooltip,
               onPressed: _handleContinueRecording,
             ),
@@ -541,20 +541,18 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               onTap: _toggleSpeed,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
+                  horizontal: AppSpacing.xs6,
                   vertical: 3,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.dividerDark
-                      : AppColors.dividerLight,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: ext.surfaceAltColor,
+                  borderRadius: AppRadius.smRadius,
                 ),
                 child: Text(
                   '${_speed}x',
-                  style: AppTypography.caption2.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.caption2Emphasized
+                      .copyWith(color: ext.textPrimary)
+                      .tabularFigures(),
                 ),
               ),
             ),
@@ -580,7 +578,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                 },
               ),
 
-            ..._buildDiscardAndSendButtons(theme, t),
+            ..._buildDiscardAndSendButtons(ext, t),
           ],
         ),
       );
@@ -591,7 +589,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     // ─────────────────────────────────────────────────────────────
     return Container(
       height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
       child: Row(
         children: [
           // Pulsating Recording Red Dot
@@ -610,18 +608,16 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
 
           // Duration Timer
           Text(
             _formatDuration(_seconds),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              fontFamily: 'Courier',
-            ),
+            style: AppTypography.subheadlineEmphasized
+                .copyWith(color: ext.textPrimary)
+                .tabularFigures(),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.base),
 
           // Live Amplitude Soundwave Visualizer Bars
           Expanded(
@@ -634,10 +630,10 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                   height: barHeight,
                   margin: const EdgeInsets.symmetric(horizontal: 1.5),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(
+                    color: ext.primaryText.withValues(
                       alpha: (0.4 + 0.6 * amp).clamp(0.4, 1.0),
                     ),
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: AppRadius.pillRadius,
                   ),
                 );
               }).toList(),
@@ -649,33 +645,33 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
             size: SleraIconButtonSize.small,
             appIcon: AppIcons.pause,
             selected: true,
-            iconColor: AppColors.primary,
+            iconColor: ext.primaryText,
             tooltip: t.pauseAndPreviewTooltip,
             onPressed: _handlePauseAndPreview,
           ),
 
-          ..._buildDiscardAndSendButtons(theme, t),
+          ..._buildDiscardAndSendButtons(ext, t),
         ],
       ),
     );
   }
 
   List<Widget> _buildDiscardAndSendButtons(
-    ThemeData theme,
+    AppThemeExtension ext,
     AppLocalizations t,
   ) {
     return [
       SleraIconButton.ghost(
         size: SleraIconButtonSize.small,
         appIcon: AppIcons.delete,
-        iconColor: AppColors.error,
+        iconColor: ext.errorText,
         tooltip: t.discardRecording,
         onPressed: _handleCancel,
       ),
       SleraIconButton.filled(
         size: SleraIconButtonSize.small,
         appIcon: AppIcons.arrowUp,
-        color: theme.colorScheme.primary,
+        color: AppColors.primary,
         iconColor: AppColors.textOnPrimary,
         tooltip: t.sendVoiceNote,
         onPressed: _handleSend,

@@ -1,4 +1,4 @@
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations.dart';
 
 String unitLabel(AppLocalizations t, String unit) {
   final u = unit.toLowerCase().trim();

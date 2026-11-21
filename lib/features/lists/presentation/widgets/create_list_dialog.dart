@@ -6,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/slera_list_item.dart';
@@ -43,6 +44,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
   bool _isCollaborative = false;
   bool _includeHousehold = true;
   bool _isSubmitting = false;
+  String? _titleError;
 
   @override
   void dispose() {
@@ -53,7 +55,13 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
 
   Future<void> _handleSubmit() async {
     final title = _titleController.text.trim();
-    if (title.isEmpty || _isSubmitting) return;
+    if (_isSubmitting) return;
+    if (title.isEmpty) {
+      setState(() {
+        _titleError = AppLocalizations.of(context)!.collectionNameHint;
+      });
+      return;
+    }
 
     setState(() => _isSubmitting = true);
 
@@ -119,7 +127,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final user = ref.watch(authStateProvider).value;
     final hasHousehold = user?.currentHouseholdId != null &&
         user!.currentHouseholdId!.isNotEmpty;
@@ -133,8 +141,12 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
           autofocus: true,
           labelText: t.collectionNameLabel,
           hintText: t.collectionNameHint,
+          errorText: _titleError,
           prefixAppIcon: AppIcons.list,
           textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) {
+            if (_titleError != null) setState(() => _titleError = null);
+          },
         ),
         const SizedBox(height: AppSpacing.md),
 
@@ -148,38 +160,36 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
         ),
         const SizedBox(height: AppSpacing.md),
 
-        // Collaborative Switch
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          secondary: AppIcon(
-            AppIcons.people,
-            selected: _isCollaborative,
-            color: _isCollaborative
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
-          ),
-          title: Text(t.collaborativeCollectionTitle),
-          subtitle: Text(
-            t.collabListSubtitle,
-          ),
-          value: _isCollaborative,
-          onChanged: (val) => setState(() => _isCollaborative = val),
-        ),
-
-        if (_isCollaborative && hasHousehold) ...[
-          const SizedBox(height: AppSpacing.xs),
-          CheckboxListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            secondary: const AppIcon(AppIcons.home),
-            title: Text(t.shareWithHouseholdTitle),
-            subtitle: Text(
-              t.householdListSubtitle,
+        // Collaboration & Household Sharing Options
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.people,
+              leadingTone: _isCollaborative ? ext.primaryText : null,
+              title: t.collaborativeCollectionTitle,
+              subtitle: t.collabListSubtitle,
+              onTap: () => setState(() => _isCollaborative = !_isCollaborative),
+              trailing: Switch.adaptive(
+                value: _isCollaborative,
+                onChanged: (val) => setState(() => _isCollaborative = val),
+              ),
             ),
-            value: _includeHousehold,
-            onChanged: (val) =>
-                setState(() => _includeHousehold = val ?? true),
-          ),
-        ],
+            if (_isCollaborative && hasHousehold)
+              SleraListTile(
+                leadingIcon: AppIcons.home,
+                leadingTone: _includeHousehold ? ext.primaryText : null,
+                title: t.shareWithHouseholdTitle,
+                subtitle: t.householdListSubtitle,
+                onTap: () =>
+                    setState(() => _includeHousehold = !_includeHousehold),
+                trailing: Checkbox.adaptive(
+                  value: _includeHousehold,
+                  onChanged: (val) =>
+                      setState(() => _includeHousehold = val ?? true),
+                ),
+              ),
+          ],
+        ),
 
         const SizedBox(height: AppSpacing.lg),
 
@@ -191,7 +201,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
           label: _isSubmitting ? t.creatingAction : t.newCollectionAction,
           width: double.infinity,
         ),
-            ],
+      ],
     );
   }
 }

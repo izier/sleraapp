@@ -106,16 +106,16 @@ class ProfileCollectionHighlights extends ConsumerWidget {
               height: 62,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ext.surfaceAltColor,
+                color: ext.tonalBg,
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.5),
+                  color: ext.tonalBorder,
                   width: 1.5,
                 ),
               ),
-              child: const Center(
+              child: Center(
                 child: AppIcon(
                   AppIcons.add,
-                  color: AppColors.primary,
+                  color: ext.primaryText,
                   size: AppIconSize.nav,
                 ),
               ),
@@ -184,15 +184,15 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                     right: 0,
                     bottom: 0,
                     child: Container(
-                      padding: const EdgeInsets.all(2.0),
+                      padding: const EdgeInsets.all(AppSpacing.xxs),
                       decoration: const BoxDecoration(
-                        color: AppColors.cardDark,
+                        color: AppColors.overlayDark,
                         shape: BoxShape.circle,
                       ),
                       child: const AppIcon(
                         AppIcons.lock,
                         selected: true,
-                        size: 10,
+                        size: AppIconSize.micro,
                         color: AppColors.textOnDark,
                       ),
                     ),
@@ -205,9 +205,8 @@ class ProfileCollectionHighlights extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: AppTypography.caption2.copyWith(
+              style: AppTypography.caption2Emphasized.copyWith(
                 color: ext.textPrimary,
-                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -220,10 +219,10 @@ class ProfileCollectionHighlights extends ConsumerWidget {
     return Container(
       color: ext.surfaceAltColor,
       alignment: Alignment.center,
-      child: const AppIcon(
+      child: AppIcon(
         AppIcons.list,
         size: AppIconSize.control,
-        color: AppColors.primary,
+        color: ext.primaryText,
       ),
     );
   }

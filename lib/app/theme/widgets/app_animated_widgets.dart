@@ -140,8 +140,9 @@ class AppNavItem extends StatelessWidget {
         duration: AppAnimations.base,
         curve: AppAnimations.emphasized,
         builder: (context, t, _) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           final color = Color.lerp(
-            AppColors.navInactive,
+            isDark ? AppColors.navInactiveDark : AppColors.navInactive,
             AppColors.navActive,
             t,
           )!;
@@ -268,7 +269,9 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
                   ? const SizedBox(
                       width: AppIconSize.nav,
                       height: AppIconSize.nav,
-                      child: AppleSmallLoadingIndicator(),
+                      child: AppleSmallLoadingIndicator(
+                        color: AppColors.textOnPrimary,
+                      ),
                     )
                   : Row(
                       key: const ValueKey('label'),

@@ -151,14 +151,9 @@ class ReportsPage extends ConsumerWidget {
               child: AppleLoadingIndicator(size: 24),
             ),
           ),
-          error: (err, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Text(
-                t.failedToLoadReports,
-                style: AppTypography.subheadline.copyWith(color: ext.errorText),
-              ),
-            ),
+          error: (err, _) => AppEmptyState.error(
+            title: t.failedToLoadReports,
+            message: err.toString(),
           ),
         ),
       ],

@@ -1,9 +1,10 @@
-import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -11,11 +12,11 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../providers/auth_provider.dart';
@@ -50,7 +51,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final t = AppLocalizations.of(context)!;
     final state = ref.watch(signInStateProvider);
     final isLoading = state.isLoading;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     String? serverError;
     if (state.hasError) {
@@ -63,30 +64,27 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     }
 
     return Scaffold(
-      backgroundColor: isDarkMode ? AppColors.bgDark : AppColors.bgLight,
+      backgroundColor: ext.bgColor,
       body: Stack(
         children: [
           // ── Scrollable Content ─────────────────────────────────────────────
           SafeArea(
             child: CustomScrollView(
               slivers: [
-                SliverAppBar(
+                SliverAppBar.large(
                   pinned: true,
-                  backgroundColor: AppColors.transparent,
+                  backgroundColor: ext.bgColor,
+                  surfaceTintColor: AppColors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
+                  leadingWidth: SleraBackButton.appBarLeadingWidth,
                   leading: const SleraBackButton(),
-                  title: Text(
-                    t.forgotPassword,
-                    style: AppTypography.title3Emphasized.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  title: Text(t.forgotPassword),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(
                     horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
+                      width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                     vertical: AppSpacing.lg,
@@ -102,13 +100,13 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
                             // Transition based on success status
                             AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 300),
+                              duration: AppAnimations.medium,
                               child: _sent
-                                  ? _buildSuccessView(context, t)
+                                  ? _buildSuccessView(context, t, ext)
                                   : _buildFormView(
                                       context,
                                       t,
-                                      isDarkMode,
+                                      ext,
                                       isLoading,
                                       serverError,
                                     ),
@@ -129,19 +127,10 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               dismissible: false,
               color: AppColors.overlayLight,
             ),
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    color: isDarkMode
-                        ? AppColors.surfaceDark
-                        : AppColors.surfaceLight.withValues(alpha: 0.9),
-                    child: const AppleLoadingIndicator(),
-                  ),
-                ),
+            const Center(
+              child: SleraCard.elevated(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: AppleLoadingIndicator(),
               ),
             ),
           ],
@@ -153,11 +142,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   Widget _buildFormView(
     BuildContext context,
     AppLocalizations t,
-    bool isDarkMode,
+    AppThemeExtension ext,
     bool isLoading,
     String? serverError,
   ) {
-    return GlassContainer(
+    return SleraCard.elevated(
       key: const ValueKey('form_view'),
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
@@ -166,9 +155,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           Text(
             t.forgotPasswordInstruction,
             style: AppTypography.footnote.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.7),
+              color: ext.textSecondary,
               height: 1.5,
             ),
           ),
@@ -183,14 +170,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 setState(() => _emailError = null);
               }
             },
-            prefixWidget: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.xs),
-              child: AppIcon(
-                AppIcons.mail,
-                size: AppIconSize.control,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            prefixAppIcon: AppIcons.mail,
             labelText: t.email,
             errorText: _emailError,
           ),
@@ -203,27 +183,26 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                color: ext.errorBg,
+                borderRadius: AppRadius.mdRadius,
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.2),
+                  color: ext.errorText.withValues(alpha: 0.25),
                 ),
               ),
               child: Row(
                 children: [
-                  const AppIcon(
+                  AppIcon(
                     AppIcons.error,
                     selected: true,
-                    color: AppColors.error,
+                    color: ext.errorText,
                     size: AppIconSize.control,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       serverError,
-                      style: AppTypography.labelSmall.copyWith(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.errorText,
                       ),
                     ),
                   ),
@@ -234,60 +213,49 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           ],
 
           // SUBMIT BUTTON
-          AdaptiveButton(
-            color: AppColors.primary,
+          SleraButton.filled(
+            width: double.infinity,
+            isLoading: isLoading,
+            label: t.sendResetLink,
             onPressed: isLoading
                 ? null
                 : () {
                     HapticFeedback.mediumImpact();
                     _submit();
                   },
-            child: Text(
-              t.sendResetLink,
-              style: AppTypography.buttonLarge.copyWith(
-                color: AppColors.textOnPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSuccessView(BuildContext context, AppLocalizations t) {
-    return GlassContainer(
+  Widget _buildSuccessView(
+    BuildContext context,
+    AppLocalizations t,
+    AppThemeExtension ext,
+  ) {
+    return SleraCard.elevated(
       key: const ValueKey('success_view'),
-      padding: const EdgeInsets.all(AppSpacing.cardPadding + AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Glow background
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.success,
-                        blurRadius: 28,
-                        spreadRadius: -4,
-                      ),
-                    ],
-                  ),
-                ),
-                const AppIcon(
+            child: Container(
+              width: AppSpacing.huge,
+              height: AppSpacing.huge,
+              decoration: BoxDecoration(
+                color: ext.successBg,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: AppIcon(
                   AppIcons.checkCircle,
                   selected: true,
-                  color: AppColors.success,
-                  size: 72,
+                  color: ext.successText,
+                  size: AppIconSize.hero,
                 ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -295,8 +263,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             t.resetLinkSent,
             textAlign: TextAlign.center,
             style: AppTypography.title3Emphasized.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.2,
+              color: ext.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -304,26 +271,18 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             t.resetLinkSentDetail,
             textAlign: TextAlign.center,
             style: AppTypography.footnote.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.6),
+              color: ext.textSecondary,
               height: 1.5,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          AdaptiveButton(
-            color: Theme.of(context).colorScheme.onSurface,
-            textColor: Theme.of(context).colorScheme.surface,
+          SleraButton.filled(
+            width: double.infinity,
+            label: t.backToLogin,
             onPressed: () {
               HapticFeedback.lightImpact();
               context.pop();
             },
-            child: Text(
-              t.backToLogin,
-              style: AppTypography.buttonLarge.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ),
         ],
       ),

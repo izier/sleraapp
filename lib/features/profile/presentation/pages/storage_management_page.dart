@@ -12,6 +12,7 @@ import '../../../../services/media/media_cache_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -76,12 +77,11 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final breakdownAsync = ref.watch(storageBreakdownProvider);
     final cacheService = ref.read(mediaCacheServiceProvider);
 
-    final refreshAction = SleraIconButton.ghost(
+    final refreshAction = SleraIconButton.tonal(
       appIcon: AppIcons.refresh,
       tooltip: t.refreshAction,
       onPressed: () => ref.invalidate(storageBreakdownProvider),
@@ -94,7 +94,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
         children: const [
           Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.huge),
-            child: Center(child: AppleLoadingIndicator(size: 32)),
+            child: Center(child: AppleLoadingIndicator(size: AppIconSize.feature)),
           ),
         ],
       ),
@@ -102,30 +102,12 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
         title: t.storageAndDataTitle,
         actions: [refreshAction],
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(
-                    AppIcons.error,
-                    color: ext.errorText,
-                    size: AppIconSize.hero,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    t.failedToCalcStorage(e.toString()),
-                    textAlign: TextAlign.center,
-                    style: AppTypography.subheadline,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SleraButton.filled(
-                    label: t.retryAction,
-                    onPressed: () => ref.invalidate(storageBreakdownProvider),
-                  ),
-                ],
-              ),
+          AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: t.failedToCalcStorage(e.toString()),
+            action: SleraButton.filled(
+              label: t.retryAction,
+              onPressed: () => ref.invalidate(storageBreakdownProvider),
             ),
           ),
         ],
@@ -158,7 +140,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                           Text(
                             totalStr,
                             style: AppTypography.largeTitleEmphasized.copyWith(
-                              color: theme.colorScheme.primary,
+                              color: ext.primaryText,
                             ),
                           ),
                         ],
@@ -166,14 +148,12 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.base),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.12,
-                          ),
+                          color: ext.tonalBg,
                           shape: BoxShape.circle,
                         ),
                         child: AppIcon(
                           AppIcons.chartPie,
-                          color: theme.colorScheme.primary,
+                          color: ext.primaryText,
                           size: AppIconSize.nav,
                         ),
                       ),
@@ -196,19 +176,17 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                                 if (breakdown.audioVideoBytes > 0)
                                   Expanded(
                                     flex: breakdown.audioVideoBytes,
-                                    child: Container(color: AppColors.aiMagic),
+                                    child: Container(color: ext.aiText),
                                   ),
                                 if (breakdown.chatMediaBytes > 0)
                                   Expanded(
                                     flex: breakdown.chatMediaBytes,
-                                    child: Container(color: AppColors.info),
+                                    child: Container(color: ext.infoText),
                                   ),
                                 if (breakdown.tempBytes > 0)
                                   Expanded(
                                     flex: breakdown.tempBytes,
-                                    child: Container(
-                                      color: AppColors.secondary,
-                                    ),
+                                    child: Container(color: ext.warningText),
                                   ),
                               ],
                             ),
@@ -227,17 +205,17 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                       _buildLegendDot(
                         context,
                         t.storageLegendAudioVideo,
-                        AppColors.aiMagic,
+                        ext.aiText,
                       ),
                       _buildLegendDot(
                         context,
                         t.storageLegendChatMedia,
-                        AppColors.info,
+                        ext.infoText,
                       ),
                       _buildLegendDot(
                         context,
                         t.storageLegendTempFiles,
-                        AppColors.secondary,
+                        ext.warningText,
                       ),
                     ],
                   ),
@@ -251,7 +229,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                 _buildStorageRow(
                   context,
                   icon: AppIcons.gallery,
-                  iconColor: AppColors.primary,
+                  iconColor: ext.primaryText,
                   title: t.cachedImagesAndRecipes,
                   subtitle: t.cachedImagesDesc,
                   sizeStr: breakdown.formatBytes(breakdown.imageBytes),
@@ -263,7 +241,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                 _buildStorageRow(
                   context,
                   icon: AppIcons.video,
-                  iconColor: AppColors.aiMagic,
+                  iconColor: ext.aiText,
                   title: t.audioAndVideoClips,
                   subtitle: t.audioAndVideoDesc,
                   sizeStr: breakdown.formatBytes(breakdown.audioVideoBytes),
@@ -275,7 +253,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                 _buildStorageRow(
                   context,
                   icon: AppIcons.chat,
-                  iconColor: AppColors.info,
+                  iconColor: ext.infoText,
                   title: t.chatMediaAndPreviews,
                   subtitle: t.chatMediaDesc,
                   sizeStr: breakdown.formatBytes(breakdown.chatMediaBytes),
@@ -287,7 +265,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                 _buildStorageRow(
                   context,
                   icon: AppIcons.pantry,
-                  iconColor: AppColors.secondary,
+                  iconColor: ext.warningText,
                   title: t.tempFilesAndCache,
                   subtitle: t.tempFilesDesc,
                   sizeStr: breakdown.formatBytes(breakdown.tempBytes),
@@ -301,13 +279,11 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
             const SizedBox(height: AppSpacing.lg),
             SleraButton.destructive(
               label: t.storageClearAllButton,
-              icon: _isClearing
-                  ? const AppleLoadingIndicator(size: 16)
-                  : AppIcon(
-                      AppIcons.delete,
-                      size: AppIconSize.control,
-                      color: ext.errorText,
-                    ),
+              width: double.infinity,
+              icon: const AppIcon(
+                AppIcons.delete,
+                size: AppIconSize.control,
+              ),
               isLoading: _isClearing,
               onPressed: _isClearing ? null : () => _confirmClearAll(context),
             ),
@@ -382,7 +358,6 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
     required VoidCallback onClear,
   }) {
     final ext = AppThemeExtension.of(context);
-    final theme = Theme.of(context);
 
     return SleraListTile(
       leadingIcon: icon,
@@ -395,7 +370,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
           Text(
             sizeStr,
             style: AppTypography.subheadlineEmphasized.copyWith(
-              color: theme.colorScheme.primary,
+              color: ext.primaryText,
             ),
           ),
           const SizedBox(width: AppSpacing.xs),

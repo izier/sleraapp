@@ -14,6 +14,8 @@ import 'package:slera/features/shopping/presentation/providers/shopping_list_pro
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/utils/string_utils.dart';
 import 'package:slera/shared/widgets/feedback/slera_toast.dart';
+import 'package:slera/shared/widgets/inputs/app_search_bar.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 
@@ -61,7 +63,7 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return FutureBuilder<List<IngredientLookupResult>>(
@@ -82,8 +84,8 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
           children: [
             Text(
               t.resolveMappingMessage(widget.item.name.capitalizeAll()),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: AppTypography.subheadline.copyWith(
+                color: ext.textSecondary,
               ),
             ),
             if (_skuMatchFuture != null)
@@ -108,26 +110,21 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                 },
               ),
             const SizedBox(height: AppSpacing.md),
-            SearchBar(
+            AppSearchBar(
               controller: _searchController,
-              leading: AppIcon(
-                AppIcons.search,
-                size: AppIconSize.control - 2,
-                color: AppThemeExtension.of(context).textSecondary,
-              ),
               hintText: t.searchTitle,
               onChanged: _onSearchChanged,
+              onClear: () => _onSearchChanged(''),
             ),
             const SizedBox(height: AppSpacing.sm),
             const Divider(),
             if (ingredients.isEmpty)
-              SizedBox(
-                height: 160,
-                child: Center(
-                  child: Text(
-                    t.noIngredientsSeededYet,
-                    style: theme.textTheme.bodyMedium,
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: AppEmptyState.searchEmpty(
+                  iconPair: AppIcons.search,
+                  title: t.noIngredientsSeededYet,
+                  compact: true,
                 ),
               )
             else
@@ -145,7 +142,7 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                       leadingIcon: category == 'Protein'
                           ? AppIcons.aiSparkles
                           : AppIcons.tag,
-                      leadingTone: theme.colorScheme.primary,
+                      leadingTone: ext.primaryText,
                       title: ingredient.displayName,
                       subtitle: category,
                       enabled: !_isSubmitting,

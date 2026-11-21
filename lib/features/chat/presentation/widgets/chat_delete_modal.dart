@@ -45,7 +45,7 @@ class ChatDeleteModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final resolvedTitle = title ?? t.chatDeleteChat;
@@ -55,93 +55,90 @@ class ChatDeleteModal extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-
-          // Header icon
-          Center(
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: AppIcon(
-                  AppIcons.delete,
-                  color: AppColors.error,
-                  size: 26,
-                ),
-              ),
+        // Header icon
+        Center(
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: ext.errorBg,
+              shape: BoxShape.circle,
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Title
-          Text(
-            resolvedTitle,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-
-          // Description
-          Text(
-            resolvedMessage,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 14,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-
-          // Action 1: Delete for Everyone
-          if (showDeleteForEveryone) ...[
-            SleraButton(
-              label: t.chatDeleteForEveryone,
-              variant: SleraButtonVariant.destructive,
-              icon: const AppIcon(
+            child: Center(
+              child: AppIcon(
                 AppIcons.delete,
-                size: 18,
-                color: AppColors.textOnPrimary,
+                color: ext.errorText,
+                size: 26,
               ),
-              width: double.infinity,
-              onPressed: () {
-                Navigator.of(context).pop();
-                onDeleteForEveryone();
-              },
             ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
 
-          // Action 2: Delete for Me
-          SleraButton.outlined(
-            label: t.chatDeleteForMe,
-            icon: AppIcon(
-              AppIcons.eyeSlash,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
+        // Title
+        Text(
+          resolvedTitle,
+          textAlign: TextAlign.center,
+          style: AppTypography.title3Emphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+
+        // Description
+        Text(
+          resolvedMessage,
+          textAlign: TextAlign.center,
+          style: AppTypography.subheadline.copyWith(
+            color: ext.textSecondary,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+
+        // Action 1: Delete for Everyone
+        if (showDeleteForEveryone) ...[
+          SleraButton(
+            label: t.chatDeleteForEveryone,
+            variant: SleraButtonVariant.destructive,
+            icon: const AppIcon(
+              AppIcons.delete,
+              size: AppIconSize.inline,
+              color: AppColors.textOnPrimary,
             ),
             width: double.infinity,
             onPressed: () {
               Navigator.of(context).pop();
-              onDeleteForMe();
+              onDeleteForEveryone();
             },
           ),
-          const SizedBox(height: AppSpacing.xs),
-
-          // Action 3: Cancel
-          SleraButton.ghost(
-            label: t.cancel,
-            width: double.infinity,
-            foregroundColor: theme.colorScheme.onSurfaceVariant,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          const SizedBox(height: AppSpacing.sm),
         ],
-      );
+
+        // Action 2: Delete for Me
+        SleraButton.outlined(
+          label: t.chatDeleteForMe,
+          icon: AppIcon(
+            AppIcons.eyeSlash,
+            size: AppIconSize.inline,
+            color: ext.textSecondary,
+          ),
+          width: double.infinity,
+          onPressed: () {
+            Navigator.of(context).pop();
+            onDeleteForMe();
+          },
+        ),
+        const SizedBox(height: AppSpacing.xs),
+
+        // Action 3: Cancel
+        SleraButton.ghost(
+          label: t.cancel,
+          width: double.infinity,
+          foregroundColor: ext.textSecondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
   }
 }

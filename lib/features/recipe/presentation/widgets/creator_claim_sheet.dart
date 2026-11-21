@@ -97,7 +97,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final originalAuthor =
         widget.recipe.sourceAuthor ??
         widget.recipe.authorName ??
@@ -107,18 +107,16 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppIcon(
+        AppIcon(
           AppIcons.verifiedSeal,
           selected: true,
-          color: AppColors.star,
+          color: ext.starColor,
           size: AppIconSize.hero,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           t.originalImportedCreator(originalAuthor),
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -126,16 +124,12 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           controller: _handleController,
           labelText: t.verifiedSocialHandle,
           hintText: '@chef_name',
+          errorText: _errorMessage,
           prefixAppIcon: AppIcons.at,
+          onChanged: (_) {
+            if (_errorMessage != null) setState(() => _errorMessage = null);
+          },
         ),
-        if (_errorMessage != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            _errorMessage!,
-            style: AppTypography.caption1.copyWith(color: theme.colorScheme.error),
-            textAlign: TextAlign.center,
-          ),
-        ],
         const SizedBox(height: AppSpacing.lg),
         SleraButton.filled(
           onPressed: _isClaiming ? null : _submitClaim,

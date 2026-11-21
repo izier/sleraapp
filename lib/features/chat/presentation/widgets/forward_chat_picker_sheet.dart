@@ -5,8 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -120,9 +121,14 @@ class ForwardChatPickerSheet extends ConsumerStatefulWidget {
     String? currentRoomId,
     void Function(ForwardingPayload payload)? onForwardToCurrentRoom,
   }) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<void>(
       context: context,
-      maxHeightFactor: 0.75,
+      title: t.forwardToTitle,
+      scrollable: false,
+      showDragHandle: true,
+      maxHeightFactor: 0.78,
+      contentPadding: EdgeInsets.zero,
       child: ForwardChatPickerSheet(
         payload: payload,
         currentRoomId: currentRoomId,
@@ -174,7 +180,7 @@ class _ForwardChatPickerSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
 
@@ -185,18 +191,9 @@ class _ForwardChatPickerSheetState
 
     final t = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: theme.colorScheme.surface,
-        elevation: 0,
-        leading: SleraIconButton.ghost(
-          appIcon: AppIcons.close,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(t.forwardToTitle),
-      ),
-      body: Column(
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.65,
+      child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -226,7 +223,22 @@ class _ForwardChatPickerSheetState
                   return name.toLowerCase().contains(_query);
                 }).toList();
 
+                final following = followingAsync.value ?? const <UserProfile>[];
+                final filteredFollowing = following.where((u) {
+                  if (_query.isEmpty) return true;
+                  return u.displayName.toLowerCase().contains(_query) ||
+                      u.username.toLowerCase().contains(_query);
+                }).toList();
+
+                if (filteredRooms.isEmpty && filteredFollowing.isEmpty) {
+                  return AppEmptyState.searchEmpty(
+                    query: _query.isNotEmpty ? _query : null,
+                    compact: true,
+                  );
+                }
+
                 return ListView(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   children: [
                     if (filteredRooms.isNotEmpty) ...[
                       Padding(
@@ -238,9 +250,8 @@ class _ForwardChatPickerSheetState
                         ),
                         child: Text(
                           t.recentChats,
-                          style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
+                          style: AppTypography.footnoteEmphasized.copyWith(
+                            color: ext.textSecondary,
                           ),
                         ),
                       ),
@@ -255,7 +266,7 @@ class _ForwardChatPickerSheetState
                             : (room.participantNames[otherId] ?? 'Chat');
                         final avatarUrl = isGroup ? room.groupAvatarUrl : null;
 
-                        return ListTile(
+                        return SleraListTile(
                           leading: isGroup
                               ? UserAvatar(
                                   url: avatarUrl,
@@ -269,26 +280,14 @@ class _ForwardChatPickerSheetState
                                       ?.avatarUrl,
                                   radius: 22,
                                 ),
-                          title: Text(
-                            targetName,
-                            style: AppTypography.body.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            isGroup
-                                ? '${room.participantIds.length} members'
-                                : (room.lastMessage ?? 'Direct message'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption2.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                          title: targetName,
+                          subtitle: isGroup
+                              ? '${room.participantIds.length} members'
+                              : (room.lastMessage ?? 'Direct message'),
                           trailing: AppIcon(
                             AppIcons.forward,
                             size: AppIconSize.inline,
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textTertiary,
                           ),
                           onTap: () => _onSelectRoom(
                             roomId: room.id,
@@ -299,93 +298,65 @@ class _ForwardChatPickerSheetState
                         );
                       }),
                     ],
-                    followingAsync.when(
-                      data: (following) {
-                        final filteredFollowing = following.where((u) {
-                          if (_query.isEmpty) return true;
-                          return u.displayName.toLowerCase().contains(_query) ||
-                              u.username.toLowerCase().contains(_query);
-                        }).toList();
-
-                        if (filteredFollowing.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.md,
-                                AppSpacing.md,
-                                AppSpacing.md,
-                                AppSpacing.xs,
-                              ),
-                              child: Text(
-                                t.contactsAndFollowing,
-                                style: AppTypography.caption1.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            ...filteredFollowing.map((user) {
-                              return ListTile(
-                                leading: UserAvatar(
-                                  url: user.avatarUrl,
-                                  radius: 22,
-                                ),
-                                title: Text(
+                    if (filteredFollowing.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                        ),
+                        child: Text(
+                          t.contactsAndFollowing,
+                          style: AppTypography.footnoteEmphasized.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
+                      ),
+                      ...filteredFollowing.map((user) {
+                        return SleraListTile(
+                          leading: UserAvatar(
+                            url: user.avatarUrl,
+                            radius: 22,
+                          ),
+                          title: user.displayName,
+                          subtitle: '@${user.username}',
+                          trailing: AppIcon(
+                            AppIcons.forward,
+                            size: AppIconSize.inline,
+                            color: ext.textTertiary,
+                          ),
+                          onTap: () async {
+                            Navigator.of(context).pop();
+                            final roomId = await ref
+                                .read(chatControllerProvider)
+                                .getOrCreateRoom(
+                                  user.id,
                                   user.displayName,
-                                  style: AppTypography.body.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '@${user.username}',
-                                  style: AppTypography.caption2.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: AppIcon(
-                                  AppIcons.forward,
-                                  size: AppIconSize.inline,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                onTap: () async {
-                                  Navigator.of(context).pop();
-                                  final roomId = await ref
-                                      .read(chatControllerProvider)
-                                      .getOrCreateRoom(
-                                        user.id,
-                                        user.displayName,
-                                      );
-                                  if (context.mounted) {
-                                    context.push(
-                                      RouteNames.chatRoom,
-                                      extra: {
-                                        'roomId': roomId,
-                                        'otherParticipantName':
-                                            user.displayName,
-                                        'otherParticipantId': user.id,
-                                        'forwardingPayload': widget.payload,
-                                      },
-                                    );
-                                  }
+                                );
+                            if (context.mounted) {
+                              context.push(
+                                RouteNames.chatRoom,
+                                extra: {
+                                  'roomId': roomId,
+                                  'otherParticipantName': user.displayName,
+                                  'otherParticipantId': user.id,
+                                  'forwardingPayload': widget.payload,
                                 },
                               );
-                            }),
-                          ],
+                            }
+                          },
                         );
-                      },
-                      loading: () => const SizedBox.shrink(),
-                      error: (err, stack) => const SizedBox.shrink(),
-                    ),
+                      }),
+                    ],
                   ],
                 );
               },
               loading: () => const Center(child: AppleLoadingIndicator()),
-              error: (e, _) => Center(child: Text(e.toString())),
+              error: (e, _) => AppEmptyState.error(
+                title: e.toString(),
+                compact: true,
+              ),
             ),
           ),
         ],

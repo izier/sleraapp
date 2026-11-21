@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -38,7 +40,7 @@ class SocialUserListPage extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = socialUserListUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final usersAsync = type == SocialListType.followers
         ? ref.watch(followersProvider(userId))
         : ref.watch(followingProvider(userId));
@@ -50,9 +52,10 @@ class SocialUserListPage extends ConsumerWidget {
         ),
         slivers: [
           SliverAppBar.large(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
             leading: const SleraBackButton(),
             title: Text(title),
           ),
@@ -100,6 +103,8 @@ class SocialUserListPage extends ConsumerWidget {
                                 user.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
@@ -113,11 +118,14 @@ class SocialUserListPage extends ConsumerWidget {
                           '@${user.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
                         ),
                         trailing: AppIcon(
                           AppIcons.forward,
                           size: AppIconSize.inline,
-                          color: AppThemeExtension.of(context).textTertiary,
+                          color: ext.textTertiary,
                         ),
                         onTap: () => context.push(
                           RouteNames.userProfilePath(user.id),

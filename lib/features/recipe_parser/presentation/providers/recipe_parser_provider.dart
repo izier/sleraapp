@@ -11,6 +11,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
@@ -19,7 +20,11 @@ import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/ai/ai_service.dart';
+import '../../../../services/ai/gemini_recipe_parser.dart';
 import '../../../../services/ai/web_recipe_extractor.dart';
+import '../../../../services/firebase/storage_service.dart';
+import '../../../../services/media/image_optimization_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -81,6 +86,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (state is AsyncLoading) return;
 
     final t = _localizationsFor(locale);
+    final localMedia = recipeImportLocalMediaFromInput(trimmed);
+    if (localMedia != null) {
+      await parseLocalFilePath(localMedia.path, locale: locale);
+      return;
+    }
+
     final sourceUrl = recipeImportUrlFromInput(trimmed);
 
     if (sourceUrl == null) {
@@ -244,14 +255,22 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final jobId = await ref
           .read(recipeImportServiceProvider)
           .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-      final cachedRecipe = RecipeModel.fromMap(
-        '',
-        data,
-      ).copyWith(authorId: 'external_source');
-      await _completeParsedRecipeImport(
+      final cachedRawRecipes = data['recipes'];
+      final cachedRecipes = cachedRawRecipes is List && cachedRawRecipes.isNotEmpty
+          ? cachedRawRecipes
+                .whereType<Map>()
+                .map(
+                  (entry) => RecipeModel.fromMap(
+                    '',
+                    Map<String, dynamic>.from(entry),
+                  ).copyWith(authorId: 'external_source'),
+                )
+                .toList()
+          : [RecipeModel.fromMap('', data).copyWith(authorId: 'external_source')];
+      await _completeParsedRecipesImport(
         userId: user.id,
         jobId: jobId,
-        recipe: cachedRecipe,
+        recipes: cachedRecipes,
         locale: locale,
       );
       return;
@@ -315,6 +334,431 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     );
   }
 
+  static const int maxLocalVideoBytes = 95 * 1024 * 1024;
+
+  /// Parses a recipe directly from a local device video or image file path
+  /// (e.g. from OS Share Intent or Gallery/Camera pickers).
+  Future<void> parseLocalFilePath(
+    String filePath, {
+    String? additionalContext,
+    String? locale,
+  }) async {
+    final media = recipeImportLocalMediaFromInput(filePath);
+    if (media == null) return;
+
+    try {
+      final xFile = XFile(media.path);
+      final bytes = await xFile.readAsBytes();
+      final mimeType = recipeImportMimeTypeForPath(
+        media.path,
+        kind: media.kind,
+      );
+      if (media.kind == RecipeLocalMediaKind.video) {
+        await parseLocalVideo(
+          bytes: bytes,
+          fileName: xFile.name,
+          mimeType: mimeType,
+          additionalContext: additionalContext,
+          locale: locale,
+        );
+      } else {
+        await parseLocalImages(
+          images: [RecipeMediaPart(bytes: bytes, mimeType: mimeType)],
+          additionalContext: additionalContext,
+          locale: locale,
+        );
+      }
+    } catch (e, st) {
+      Logger.error('Failed to read local media file for parsing', e, st);
+      final user = ref.read(authStateProvider).value;
+      if (user != null) {
+        await _rejectBeforeSpend(
+          user.id,
+          filePath,
+          null,
+          _localizationsFor(locale).failedToParse,
+          status: RecipeImportStatus.error,
+        );
+      }
+    }
+  }
+
+  /// Parses a recipe from raw local video bytes (screen recordings, downloaded
+  /// Reels/TikToks, WhatsApp videos, or camera videos). Videos <= 18 MB are
+  /// sent inline directly to Gemini; larger videos (up to 95 MB) are uploaded
+  /// temporarily to private user storage for server-side Gemini File API
+  /// processing and deleted immediately afterwards.
+  Future<void> parseLocalVideo({
+    required Uint8List bytes,
+    String? fileName,
+    String? mimeType,
+    String? additionalContext,
+    String? locale,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final currentJob = state.value;
+    if (currentJob != null && currentJob.isBusy) return;
+    if (state is AsyncLoading) return;
+
+    final label = (fileName != null && fileName.trim().isNotEmpty)
+        ? 'Video: ${fileName.trim()}'
+        : 'Video upload';
+
+    if (bytes.isEmpty) {
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        _localizationsFor(locale).errorNoRecipeContent,
+      );
+      return;
+    }
+
+    if (bytes.length > maxLocalVideoBytes) {
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        'Video file is too large to parse (max 95 MB). Try trimming the clip.',
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
+    const requiredFeature = AppFeature.aiRecipeParserVideo;
+    final accessStatus = ref
+        .read(featureFlagServiceProvider)
+        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+    if (!accessStatus.isAvailable) {
+      final message = accessStatus.isGloballyDisabled
+          ? '${requiredFeature.displayName} is temporarily unavailable.'
+          : 'Upgrade your plan to use ${requiredFeature.displayName}.';
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        message,
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
+    final mediaHash = sha256
+        .convert(bytes.length > 65536 ? bytes.sublist(0, 65536) : bytes)
+        .toString();
+    final creditResult = await ref
+        .read(aiCreditServiceProvider)
+        .spend(
+          user: user,
+          action: AiCreditAction.recipeVideoImport,
+          sourceId: 'local_video_$mediaHash',
+        );
+
+    if (!creditResult.allowed) {
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        _getAiCreditDeniedMessage(locale, creditResult.reason),
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
+    state = const AsyncLoading();
+    final jobId = await ref
+        .read(recipeImportServiceProvider)
+        .createJob(userId: user.id, input: label, sourceUrl: null);
+
+    unawaited(
+      _runLocalVideoParsingJob(
+        jobId: jobId,
+        bytes: bytes,
+        label: label,
+        fileName: fileName,
+        mimeType: mimeType ?? 'video/mp4',
+        additionalContext: additionalContext,
+        locale: locale,
+        userId: user.id,
+        creditSpend: creditResult.spend,
+      ),
+    );
+  }
+
+  /// Parses a recipe from one or more local photos, cookbook pages, or screenshots.
+  Future<void> parseLocalImages({
+    required List<RecipeMediaPart> images,
+    String? additionalContext,
+    String? locale,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final currentJob = state.value;
+    if (currentJob != null && currentJob.isBusy) return;
+    if (state is AsyncLoading) return;
+
+    final validImages = images
+        .where((img) => img.bytes.isNotEmpty)
+        .take(6)
+        .toList(growable: false);
+    if (validImages.isEmpty) return;
+
+    final label = validImages.length == 1
+        ? 'Photo recipe scan'
+        : 'Photo recipe scan (${validImages.length} photos)';
+
+    const requiredFeature = AppFeature.aiRecipeParserWeb;
+    final accessStatus = ref
+        .read(featureFlagServiceProvider)
+        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+    if (!accessStatus.isAvailable) {
+      final message = accessStatus.isGloballyDisabled
+          ? '${requiredFeature.displayName} is temporarily unavailable.'
+          : 'Upgrade your plan to use ${requiredFeature.displayName}.';
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        message,
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
+    final firstBytes = validImages.first.bytes;
+    final mediaHash = sha256
+        .convert(
+          firstBytes.length > 65536 ? firstBytes.sublist(0, 65536) : firstBytes,
+        )
+        .toString();
+    final creditResult = await ref
+        .read(aiCreditServiceProvider)
+        .spend(
+          user: user,
+          action: AiCreditAction.recipeTextImport,
+          sourceId: 'local_photo_$mediaHash',
+        );
+
+    if (!creditResult.allowed) {
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        _getAiCreditDeniedMessage(locale, creditResult.reason),
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
+    state = const AsyncLoading();
+    final jobId = await ref
+        .read(recipeImportServiceProvider)
+        .createJob(userId: user.id, input: label, sourceUrl: null);
+
+    unawaited(
+      _runLocalImagesParsingJob(
+        jobId: jobId,
+        images: validImages,
+        label: label,
+        additionalContext: additionalContext,
+        locale: locale,
+        userId: user.id,
+        creditSpend: creditResult.spend,
+      ),
+    );
+  }
+
+  Future<void> _runLocalVideoParsingJob({
+    required String jobId,
+    required Uint8List bytes,
+    required String label,
+    required String? fileName,
+    required String mimeType,
+    required String? additionalContext,
+    required String? locale,
+    required String userId,
+    required AiCreditSpend? creditSpend,
+  }) async {
+    final service = ref.read(recipeImportServiceProvider);
+    String? tempUploadedUrl;
+
+    try {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.processing,
+      );
+
+      Map<String, dynamic> result;
+      if (bytes.length <= GeminiRecipeParser.maxInlineMediaBytes) {
+        final parser = ref.read(aiServiceProvider);
+        result = await parser.processMedia(
+          mediaParts: [RecipeMediaPart(bytes: bytes, mimeType: mimeType)],
+          additionalContext: additionalContext,
+          locale: locale,
+        );
+      } else {
+        final storage = ref.read(storageServiceProvider);
+        final ext = (fileName != null && fileName.contains('.'))
+            ? fileName.split('.').last
+            : 'mp4';
+        tempUploadedUrl = await storage.uploadTempParseMedia(
+          userId: userId,
+          bytes: bytes,
+          mimeType: mimeType,
+          extension: ext,
+        );
+        result = await service.scrapeVideoMetadata(
+          tempUploadedUrl,
+          sharedText: additionalContext,
+        );
+        // Never persist an ephemeral deleted temporary Storage URL on the recipe.
+        result = Map<String, dynamic>.from(result)
+          ..['videoUrl'] = null
+          ..['sourceUrl'] = null;
+      }
+
+      if (result['needsMoreContent'] == true) {
+        final reason = result['reason']?.toString();
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.needsMoreContent,
+          error: reason ?? _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      final recipes = _recipesFromResult(
+        result,
+        input: label,
+        detectedSourceUrl: null,
+        fallbackLanguage: locale ?? 'en',
+      );
+      if (recipes.isEmpty) {
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.error,
+          error: _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      await _completeParsedRecipesImport(
+        userId: userId,
+        jobId: jobId,
+        recipes: recipes,
+        locale: locale,
+      );
+    } catch (e, st) {
+      Logger.error('Local video recipe parser job failed', e, st);
+      await _refundCredit(creditSpend);
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.error,
+        error: _localizationsFor(locale).failedToParse,
+      );
+    } finally {
+      if (tempUploadedUrl != null) {
+        unawaited(
+          ref.read(storageServiceProvider).deleteFile(tempUploadedUrl),
+        );
+      }
+    }
+  }
+
+  Future<void> _runLocalImagesParsingJob({
+    required String jobId,
+    required List<RecipeMediaPart> images,
+    required String label,
+    required String? additionalContext,
+    required String? locale,
+    required String userId,
+    required AiCreditSpend? creditSpend,
+  }) async {
+    final service = ref.read(recipeImportServiceProvider);
+    final optimizer = ref.read(imageOptimizationServiceProvider);
+    final parser = ref.read(aiServiceProvider);
+
+    try {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.processing,
+      );
+
+      final optimizedParts = <RecipeMediaPart>[];
+      for (final img in images) {
+        try {
+          final opt = await optimizer.optimizeRecipeImage(img.bytes);
+          optimizedParts.add(
+            RecipeMediaPart(bytes: opt.bytes, mimeType: opt.mimeType),
+          );
+        } catch (_) {
+          optimizedParts.add(img);
+        }
+      }
+
+      final result = await parser.processMedia(
+        mediaParts: optimizedParts,
+        additionalContext: additionalContext,
+        locale: locale,
+      );
+
+      if (result['needsMoreContent'] == true) {
+        final reason = result['reason']?.toString();
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.needsMoreContent,
+          error: reason ?? _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      final recipes = _recipesFromResult(
+        result,
+        input: label,
+        detectedSourceUrl: null,
+        fallbackLanguage: locale ?? 'en',
+      );
+      if (recipes.isEmpty) {
+        await _refundCredit(creditSpend);
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.error,
+          error: _localizationsFor(locale).errorNoRecipeContent,
+        );
+        return;
+      }
+
+      await _completeParsedRecipesImport(
+        userId: userId,
+        jobId: jobId,
+        recipes: recipes,
+        locale: locale,
+      );
+    } catch (e, st) {
+      Logger.error('Local image recipe parser job failed', e, st);
+      await _refundCredit(creditSpend);
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.error,
+        error: _localizationsFor(locale).failedToParse,
+      );
+    }
+  }
+
   Future<void> _rejectBeforeSpend(
     String userId,
     String input,
@@ -361,13 +805,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      final recipe = _recipeFromResult(
+      final recipes = _recipesFromResult(
         result,
         input: trimmed,
         detectedSourceUrl: null,
         fallbackLanguage: locale ?? 'en',
       );
-      if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+      if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
         await service.updateJobStatus(
           userId,
@@ -378,33 +822,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      final model = RecipeModel(
-        id: '',
-        title: recipe.title,
-        description: recipe.description,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        authorId: recipe.authorId,
-        createdAt: recipe.createdAt,
-        servings: recipe.servings,
-        sourceType: 'imported',
-        sourceUrl: null,
-        sourceAuthor: recipe.sourceAuthor,
-        originalLanguage: recipe.originalLanguage,
-        visibility: 'public',
-        tags: recipe.tags,
-        imageUrls: recipe.imageUrls,
-        videoUrl: recipe.videoUrl,
-        mainImageUrl: recipe.mainImageUrl,
-        thumbnailUrl: recipe.thumbnailUrl,
-        hardware: recipe.hardware,
-        originRegion: recipe.originRegion,
-      );
-
-      await _completeParsedRecipeImport(
+      await _completeParsedRecipesImport(
         userId: userId,
         jobId: jobId,
-        recipe: model,
+        recipes: recipes,
         locale: locale,
       );
     } catch (e, st) {
@@ -443,122 +864,108 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
 
       if (_isVideoOnlyRecipeSource(sourceUrl)) {
-        // 1. Try client-side metadata, transcript, direct video stream, or native YouTube video inspection first.
-        final extraction = await ref
-            .read(webRecipeExtractorProvider)
-            .extract(sourceUrl);
+        final isYouTubeSource =
+            WebRecipeExtractor.videoPlatformForUrl(sourceUrl) == 'youtube';
 
-        final canTryClientVideoParse =
-            (extraction != null &&
-                (extraction.hasRecipeEvidence ||
-                    extraction.videoPlatform == 'youtube' ||
-                    (extraction.videoUrl != null &&
-                        extraction.videoUrl!.trim().isNotEmpty) ||
-                    (extraction.pageText != null &&
-                        extraction.pageText!.trim().length >= 24))) ||
-            (sharedText != null && sharedText.isNotEmpty);
+        // On Web, browser CORS prevents shortlink resolution and direct social
+        // video downloads for non-YouTube platforms, so route non-YouTube
+        // video links directly to the server-side Cloud Function first.
+        final shouldTryClientFirst = isYouTubeSource || !kIsWeb;
 
-        if (canTryClientVideoParse) {
-          if (kDebugMode) {
-            print(
-              'PARSER: Attempting client Gemini video/evidence parse for $sourceUrl...',
-            );
-          }
-          final parser = ref.read(aiServiceProvider);
-          final evidenceBuffer = StringBuffer();
-          if (extraction != null) {
-            evidenceBuffer.writeln(extraction.toPromptEvidence());
-          } else {
-            evidenceBuffer.writeln('SOURCE URL: $sourceUrl');
-          }
-          if (sharedText != null && sharedText.isNotEmpty) {
-            evidenceBuffer
-              ..writeln('USER SHARED CAPTION / TEXT:')
-              ..writeln(sharedText);
-          }
+        WebRecipeExtraction? extraction;
+        if (shouldTryClientFirst) {
+          // 1. Try client-side metadata, transcript, direct video stream, carousel images,
+          // or native YouTube video inspection first.
+          extraction = await ref
+              .read(webRecipeExtractorProvider)
+              .extract(sourceUrl);
 
-          Map<String, dynamic>? clientResult;
-          try {
-            clientResult = await parser.process(
-              evidenceBuffer.toString(),
-              locale: locale,
-            );
-          } catch (e) {
-            Logger.warn(
-              'PARSER: Client video parse attempt failed; falling back to backend: $e',
-            );
-          }
+          final hasSubstantialSharedText =
+              sharedText != null && sharedText.trim().length >= 80;
+          final canTryClientVideoParse =
+              (extraction != null &&
+                  (extraction.hasRecipeEvidence ||
+                      extraction.videoPlatform == 'youtube' ||
+                      extraction.hasMultimodalMedia)) ||
+              hasSubstantialSharedText;
 
-          if (clientResult != null && clientResult['needsMoreContent'] != true) {
-            final recipe = _recipeFromResult(
-              clientResult,
-              input: trimmed,
-              detectedSourceUrl: sourceUrl,
-              fallbackVideoUrl: extraction?.videoUrl,
-              fallbackLanguage: locale ?? 'en',
-            );
-
-            if (recipe.ingredients.isNotEmpty && recipe.steps.isNotEmpty) {
-              final model = RecipeModel(
-                id: '',
-                title: recipe.title,
-                description: recipe.description,
-                ingredients: recipe.ingredients,
-                steps: recipe.steps,
-                authorId: recipe.authorId,
-                createdAt: recipe.createdAt,
-                servings: recipe.servings,
-                sourceType: 'imported',
-                sourceUrl: recipe.sourceUrl,
-                sourceAuthor: recipe.sourceAuthor ?? extraction?.author,
-                originalLanguage: recipe.originalLanguage,
-                visibility: 'public',
-                tags: recipe.tags,
-                imageUrls: recipe.imageUrls,
-                videoUrl: recipe.videoUrl,
-                mainImageUrl:
-                    recipe.mainImageUrl ??
-                    (extraction?.metaImages?.isNotEmpty == true
-                        ? extraction!.metaImages!.first
-                        : youtubeVideoThumbnailUrl(
-                            recipe.videoUrl ?? recipe.sourceUrl,
-                          )),
-                thumbnailUrl:
-                    recipe.thumbnailUrl ??
-                    (extraction?.metaImages?.isNotEmpty == true
-                        ? extraction!.metaImages!.first
-                        : youtubeVideoThumbnailUrl(
-                            recipe.videoUrl ?? recipe.sourceUrl,
-                          )),
-                hardware: recipe.hardware,
-                originRegion: recipe.originRegion,
+          if (canTryClientVideoParse) {
+            if (kDebugMode) {
+              print(
+                'PARSER: Attempting client Gemini video/evidence parse for $sourceUrl...',
               );
+            }
+            final parser = ref.read(aiServiceProvider);
+            final evidenceBuffer = StringBuffer();
+            if (extraction != null) {
+              evidenceBuffer.writeln(extraction.toPromptEvidence());
+            } else {
+              evidenceBuffer.writeln('SOURCE URL: $sourceUrl');
+            }
+            if (sharedText != null && sharedText.isNotEmpty) {
+              evidenceBuffer
+                ..writeln('USER SHARED CAPTION / TEXT:')
+                ..writeln(sharedText);
+            }
 
-              await _completeParsedRecipeImport(
-                userId: userId,
-                jobId: jobId,
-                recipe: model,
+            Map<String, dynamic>? clientResult;
+            try {
+              clientResult = await parser.process(
+                evidenceBuffer.toString(),
                 locale: locale,
+                // Keep Google Search Grounding off before backend video inspection
+                // on non-YouTube sources so the backend watches the real video first.
+                allowSearchGrounding: isYouTubeSource,
+              );
+            } catch (e) {
+              Logger.warn(
+                'PARSER: Client video parse attempt failed; falling back to backend: $e',
+              );
+            }
+
+            if (clientResult != null &&
+                clientResult['needsMoreContent'] != true) {
+              final recipes = _recipesFromResult(
+                clientResult,
+                input: trimmed,
+                detectedSourceUrl: sourceUrl,
+                fallbackVideoUrl:
+                    extraction?.videoUrl ?? extraction?.embeddedYouTubeUrl,
+                fallbackLanguage: locale ?? 'en',
+                fallbackAuthor: extraction?.author,
+                fallbackThumbUrl: extraction?.metaImages?.isNotEmpty == true
+                    ? extraction!.metaImages!.first
+                    : null,
               );
 
-              unawaited(
-                FirebaseFirestore.instance
-                    .collection('parsed_cache')
-                    .doc(inputHash)
-                    .set(parsedRecipeCachePayload(model))
-                    .catchError((e) {
-                      Logger.error('Parser cache write failed', e, null, {
-                        'sourceUrl': sourceUrl,
-                        'cacheHashPrefix': inputHash.substring(0, 8),
-                      });
-                    }),
-              );
-              return;
+              if (recipes.isNotEmpty) {
+                await _completeParsedRecipesImport(
+                  userId: userId,
+                  jobId: jobId,
+                  recipes: recipes,
+                  locale: locale,
+                );
+
+                unawaited(
+                  FirebaseFirestore.instance
+                      .collection('parsed_cache')
+                      .doc(inputHash)
+                      .set(parsedRecipesCachePayload(recipes))
+                      .catchError((e) {
+                        Logger.error('Parser cache write failed', e, null, {
+                          'sourceUrl': sourceUrl,
+                          'cacheHashPrefix': inputHash.substring(0, 8),
+                        });
+                      }),
+                );
+                return;
+              }
             }
           }
         }
 
-        // 2. Fall back to Cloud Function pipeline (handles YouTube, Shorts, TikTok, Instagram, Facebook, X, Reddit, etc.).
+        // 2. Cloud Function universal video pipeline (YouTube, Shorts, TikTok, Instagram,
+        // Facebook, X, Reddit video+audio, Pinterest, Vimeo, Dailymotion, Streamable, direct MP4).
         await service.updateJobStatus(
           userId,
           jobId,
@@ -584,7 +991,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           final rawEvidence = result['rawEvidence'] as String;
           try {
             final parser = ref.read(aiServiceProvider);
-            result = await parser.process(rawEvidence, locale: locale);
+            result = await parser.process(
+              rawEvidence,
+              locale: locale,
+              allowSearchGrounding: false,
+            );
           } catch (_) {}
         }
 
@@ -594,6 +1005,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             final groundingResult = await parser.process(
               sourceUrl,
               locale: locale,
+              allowSearchGrounding: true,
             );
             if (groundingResult['needsMoreContent'] != true) {
               result = groundingResult;
@@ -615,15 +1027,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
 
-        final recipe = _recipeFromResult(
+        final recipes = _recipesFromResult(
           result,
           input: trimmed,
           detectedSourceUrl: sourceUrl,
           fallbackVideoUrl: extraction?.videoUrl,
           fallbackLanguage: locale ?? 'en',
+          fallbackAuthor: extraction?.author,
+          fallbackThumbUrl: extraction?.metaImages?.isNotEmpty == true
+              ? extraction!.metaImages!.first
+              : null,
         );
 
-        if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+        if (recipes.isEmpty) {
           await _refundCredit(creditSpend);
           await service.updateJobStatus(
             userId,
@@ -634,45 +1050,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
 
-        final model = RecipeModel(
-          id: '',
-          title: recipe.title,
-          description: recipe.description,
-          ingredients: recipe.ingredients,
-          steps: recipe.steps,
-          authorId: recipe.authorId,
-          createdAt: recipe.createdAt,
-          servings: recipe.servings,
-          sourceType: 'imported',
-          sourceUrl: recipe.sourceUrl,
-          sourceAuthor: recipe.sourceAuthor ?? extraction?.author,
-          originalLanguage: recipe.originalLanguage,
-          visibility: 'public',
-          tags: recipe.tags,
-          imageUrls: recipe.imageUrls,
-          videoUrl: recipe.videoUrl,
-          mainImageUrl:
-              recipe.mainImageUrl ??
-              (extraction?.metaImages?.isNotEmpty == true
-                  ? extraction!.metaImages!.first
-                  : youtubeVideoThumbnailUrl(
-                      recipe.videoUrl ?? recipe.sourceUrl,
-                    )),
-          thumbnailUrl:
-              recipe.thumbnailUrl ??
-              (extraction?.metaImages?.isNotEmpty == true
-                  ? extraction!.metaImages!.first
-                  : youtubeVideoThumbnailUrl(
-                      recipe.videoUrl ?? recipe.sourceUrl,
-                    )),
-          hardware: recipe.hardware,
-          originRegion: recipe.originRegion,
-        );
-
-        await _completeParsedRecipeImport(
+        await _completeParsedRecipesImport(
           userId: userId,
           jobId: jobId,
-          recipe: model,
+          recipes: recipes,
           locale: locale,
         );
 
@@ -680,7 +1061,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           FirebaseFirestore.instance
               .collection('parsed_cache')
               .doc(inputHash)
-              .set(parsedRecipeCachePayload(model))
+              .set(parsedRecipesCachePayload(recipes))
               .catchError((e) {
                 Logger.error('Parser cache write failed', e, null, {
                   'sourceUrl': sourceUrl,
@@ -691,14 +1072,15 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      // Standard text web page: scrape locally across recipe sites.
+      // Standard web page (or embedded-video blog, PDF, image, plain text):
       final extraction = await ref
           .read(webRecipeExtractorProvider)
           .extract(sourceUrl);
 
-      Map<String, dynamic> result;
+      Map<String, dynamic> result = const {'needsMoreContent': true};
       Map<String, dynamic>? backendResult;
-      if (extraction != null && extraction.hasRecipeEvidence) {
+      if (extraction != null &&
+          (extraction.hasRecipeEvidence || extraction.hasMultimodalMedia)) {
         jsonLd = extraction.recipeJson;
         parserInput = extraction.toPromptEvidence();
 
@@ -727,6 +1109,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           result = await parser.process(
             promptBuffer.toString(),
             locale: locale,
+            allowSearchGrounding: extraction.hasRecipeEvidence,
           );
         } on FormatException catch (e) {
           Logger.log('Parser client process returned non-JSON text: $e');
@@ -752,13 +1135,15 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             };
           }
         }
-      } else {
-        // Fallback: Local scrape failed or lacks evidence (e.g. Web CORS proxy blocked, or anti-bot).
-        // First try the backend scraper Cloud Function which bypasses browser CORS.
+      }
+
+      if (result['needsMoreContent'] == true) {
+        // Fallback: Local scrape failed, lacked evidence, or returned needsMoreContent
+        // (e.g. Web CORS proxy blocked, anti-bot, JS-rendered page, PDF/image URL, or embedded video).
         try {
           if (kDebugMode) {
             print(
-              'PARSER: Local scrape failed or lacks evidence. Attempting backend scraper Cloud Function...',
+              'PARSER: Escalating web source to backend universal scraper Cloud Function...',
             );
           }
           backendResult = await service.scrapeVideoMetadata(
@@ -876,15 +1261,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      final recipe = _recipeFromResult(
+      final recipes = _recipesFromResult(
         result,
         input: trimmed,
         detectedSourceUrl: sourceUrl,
         fallbackVideoUrl: extraction?.videoUrl,
         fallbackLanguage: locale ?? 'en',
+        fallbackAuthor: extraction?.author,
+        fallbackThumbUrl: extraction?.metaImages?.isNotEmpty == true
+            ? extraction!.metaImages!.first
+            : null,
       );
 
-      if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+      if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
         await service.updateJobStatus(
           userId,
@@ -895,33 +1284,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      final model = RecipeModel(
-        id: '',
-        title: recipe.title,
-        description: recipe.description,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        authorId: recipe.authorId,
-        createdAt: recipe.createdAt,
-        servings: recipe.servings,
-        sourceType: 'imported',
-        sourceUrl: recipe.sourceUrl,
-        sourceAuthor: recipe.sourceAuthor,
-        originalLanguage: recipe.originalLanguage,
-        visibility: 'public',
-        tags: recipe.tags,
-        imageUrls: recipe.imageUrls,
-        videoUrl: recipe.videoUrl,
-        mainImageUrl: recipe.mainImageUrl,
-        thumbnailUrl: recipe.thumbnailUrl,
-        hardware: recipe.hardware,
-        originRegion: recipe.originRegion,
-      );
-
-      await _completeParsedRecipeImport(
+      await _completeParsedRecipesImport(
         userId: userId,
         jobId: jobId,
-        recipe: model,
+        recipes: recipes,
         locale: locale,
       );
 
@@ -929,7 +1295,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         FirebaseFirestore.instance
             .collection('parsed_cache')
             .doc(inputHash)
-            .set(parsedRecipeCachePayload(model))
+            .set(parsedRecipesCachePayload(recipes))
             .catchError((e) {
               Logger.error('Parser cache write failed', e, null, {
                 'sourceUrl': sourceUrl,
@@ -994,19 +1360,22 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     await ref.read(aiCreditServiceProvider).refund(creditSpend);
   }
 
-  Future<void> _completeParsedRecipeImport({
+  Future<void> _completeParsedRecipesImport({
     required String userId,
     required String jobId,
-    required RecipeModel recipe,
+    required List<RecipeModel> recipes,
     required String? locale,
   }) async {
+    if (recipes.isEmpty) return;
     final service = ref.read(recipeImportServiceProvider);
+    final primary = recipes.first;
 
     await service.updateJobStatus(
       userId,
       jobId,
       RecipeImportStatus.importing,
-      parsedRecipe: recipe,
+      parsedRecipe: primary,
+      parsedRecipes: recipes,
       reusedExistingRecipe: false,
     );
 
@@ -1020,53 +1389,70 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final currency = personalization.currency.trim().isNotEmpty
           ? personalization.currency
           : null;
-      final recipeId = await service.importParsedRecipe(
-        recipe,
-        sourceJobId: jobId,
-        region: region,
-        currency: currency,
-      );
-      final importedRecipe = recipe.copyWith(id: recipeId);
+
+      final importedIds = <String>[];
+      final importedRecipes = <RecipeModel>[];
+      for (final recipe in recipes) {
+        final recipeId = await service.importParsedRecipe(
+          recipe,
+          sourceJobId: jobId,
+          region: region,
+          currency: currency,
+        );
+        importedIds.add(recipeId);
+        importedRecipes.add(recipe.copyWith(id: recipeId));
+      }
+
+      final primaryImported = importedRecipes.first;
+      final primaryId = importedIds.first;
       await service.updateJobStatus(
         userId,
         jobId,
         RecipeImportStatus.imported,
-        parsedRecipe: importedRecipe,
-        importedRecipeId: recipeId,
+        parsedRecipe: primaryImported,
+        parsedRecipes: importedRecipes,
+        importedRecipeId: primaryId,
+        importedRecipeIds: importedIds,
         reusedExistingRecipe: false,
       );
 
       if (locale != null) {
         try {
           final notificationText = _localizationsFor(locale);
+          final notificationBody = importedRecipes.length > 1
+              ? notificationText.importedRecipesCount(importedRecipes.length)
+              : notificationText.recipeParsingFinishedBody(
+                  primaryImported.title,
+                );
           await NotificationService.createNotification(
             userId: userId,
             title: notificationText.recipeParsingFinished,
-            body: notificationText.recipeParsingFinishedBody(recipe.title),
+            body: notificationBody,
             type: NotificationType.system,
             metadata: {
-              'recipeId': recipeId,
+              'recipeId': primaryId,
+              'recipeIds': importedIds,
               'sourceJobId': jobId,
-              if (recipe.sourceUrl != null) 'sourceUrl': recipe.sourceUrl,
+              if (primaryImported.sourceUrl != null)
+                'sourceUrl': primaryImported.sourceUrl,
             },
           );
 
-          // Trigger local heads-up push alert notification
           final localNotificationService = ref.read(
             notificationServiceProvider,
           );
           final notifMetadata = {
-            'recipeId': recipeId,
+            'recipeId': primaryId,
             'sourceJobId': jobId,
-            if (recipe.sourceUrl != null) 'sourceUrl': recipe.sourceUrl,
+            if (primaryImported.sourceUrl != null)
+              'sourceUrl': primaryImported.sourceUrl,
             'type': NotificationType.system.name,
           };
           await localNotificationService.showLocalNotification(
             title: notificationText.recipeParsingFinished,
-            body: notificationText.recipeParsingFinishedBody(recipe.title),
+            body: notificationBody,
             type: NotificationType.system,
-            saveToHistory:
-                false, // Already saved via Firestore NotificationService.createNotification
+            saveToHistory: false,
             metadata: notifMetadata,
             payload: json.encode(notifMetadata),
           );
@@ -1082,7 +1468,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         jobId,
         RecipeImportStatus.importError,
         error: _importErrorMessage(e),
-        parsedRecipe: recipe,
+        parsedRecipe: primary,
+        parsedRecipes: recipes,
         reusedExistingRecipe: false,
       );
     }
@@ -1115,6 +1502,88 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           .read(recipeImportServiceProvider)
           .deleteJob(user.id, currentJob.id);
     }
+  }
+
+  List<RecipeModel> _recipesFromResult(
+    Map<String, dynamic> result, {
+    required String input,
+    required String? detectedSourceUrl,
+    String? fallbackVideoUrl,
+    required String fallbackLanguage,
+    String? fallbackAuthor,
+    String? fallbackThumbUrl,
+  }) {
+    final recipeMaps = GeminiRecipeParser.extractRecipeMaps(result);
+    if (recipeMaps.isEmpty) {
+      final single = _recipeFromResult(
+        result,
+        input: input,
+        detectedSourceUrl: detectedSourceUrl,
+        fallbackVideoUrl: fallbackVideoUrl,
+        fallbackLanguage: fallbackLanguage,
+      );
+      if (single.ingredients.isEmpty || single.steps.isEmpty) return const [];
+      return [_withFallbackMetadata(single, fallbackAuthor, fallbackThumbUrl)];
+    }
+
+    final models = <RecipeModel>[];
+    for (final map in recipeMaps) {
+      final parsed = _recipeFromResult(
+        map,
+        input: input,
+        detectedSourceUrl: detectedSourceUrl,
+        fallbackVideoUrl:
+            fallbackVideoUrl ?? result['videoUrl']?.toString(),
+        fallbackLanguage:
+            fallbackLanguage.isNotEmpty
+                ? fallbackLanguage
+                : (result['originalLanguage']?.toString() ?? 'en'),
+      );
+      if (parsed.ingredients.isEmpty || parsed.steps.isEmpty) continue;
+      models.add(
+        _withFallbackMetadata(
+          parsed,
+          fallbackAuthor ?? result['sourceAuthor']?.toString(),
+          fallbackThumbUrl ??
+              result['mainImageUrl']?.toString() ??
+              result['thumbnailUrl']?.toString(),
+        ),
+      );
+    }
+    return models;
+  }
+
+  RecipeModel _withFallbackMetadata(
+    RecipeModel recipe,
+    String? fallbackAuthor,
+    String? fallbackThumbUrl,
+  ) {
+    final resolvedThumb =
+        recipe.mainImageUrl ??
+        fallbackThumbUrl ??
+        youtubeVideoThumbnailUrl(recipe.videoUrl ?? recipe.sourceUrl);
+    return RecipeModel(
+      id: '',
+      title: recipe.title,
+      description: recipe.description,
+      ingredients: recipe.ingredients,
+      steps: recipe.steps,
+      authorId: recipe.authorId,
+      createdAt: recipe.createdAt,
+      servings: recipe.servings,
+      sourceType: 'imported',
+      sourceUrl: recipe.sourceUrl,
+      sourceAuthor: recipe.sourceAuthor ?? fallbackAuthor,
+      originalLanguage: recipe.originalLanguage,
+      visibility: 'public',
+      tags: recipe.tags,
+      imageUrls: recipe.imageUrls,
+      videoUrl: recipe.videoUrl,
+      mainImageUrl: resolvedThumb,
+      thumbnailUrl: recipe.thumbnailUrl ?? resolvedThumb,
+      hardware: recipe.hardware,
+      originRegion: recipe.originRegion,
+    );
   }
 
   RecipeModel _recipeFromResult(
@@ -1559,6 +2028,16 @@ Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
   return payload;
 }
 
+Map<String, dynamic> parsedRecipesCachePayload(List<RecipeModel> recipes) {
+  if (recipes.isEmpty) return const {};
+  final primary = parsedRecipeCachePayload(recipes.first);
+  if (recipes.length <= 1) return primary;
+  return {
+    ...primary,
+    'recipes': recipes.map(parsedRecipeCachePayload).toList(),
+  };
+}
+
 AppLocalizations _localizationsFor(String? locale) {
   return locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
 }
@@ -1573,8 +2052,18 @@ bool isVideoRecipeSourceUrl(String sourceUrl) =>
     _isVideoOnlyRecipeSource(sourceUrl);
 
 String? _normalizedYouTubeWatchUrl(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri != null) {
+    final host = uri.host.toLowerCase();
+    if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
+      final vParam = uri.queryParameters['v'];
+      if (vParam != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(vParam)) {
+        return 'https://www.youtube.com/watch?v=$vParam';
+      }
+    }
+  }
   final match = RegExp(
-    r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+    r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
     caseSensitive: false,
   ).firstMatch(url);
   final videoId = match?.group(1);
@@ -1649,11 +2138,16 @@ bool isPlayableRecipeVideoUrl(String? url) {
   final lowerPath = uri.path.toLowerCase();
   final lowerHost = uri.host.toLowerCase();
 
+  if (RegExp(r'\.(jpe?g|png|webp|gif|svg|heic|avif)$').hasMatch(lowerPath)) {
+    return false;
+  }
+
   if (lowerPath.endsWith('.mp4') ||
       lowerPath.endsWith('.m3u8') ||
       lowerPath.endsWith('.webm') ||
       lowerPath.endsWith('.mov') ||
       lowerPath.endsWith('.m4v') ||
+      lowerPath.endsWith('.3gp') ||
       lowerPath.endsWith('.mpd')) {
     return true;
   }
@@ -1661,15 +2155,22 @@ bool isPlayableRecipeVideoUrl(String? url) {
   if (lowerHost.contains('video.twimg.com') ||
       lowerHost.contains('googlevideo.com') ||
       lowerHost.contains('tiktokcdn') ||
-      lowerHost.contains('tikwm.com') ||
-      lowerHost.contains('cdninstagram.com') ||
-      lowerHost.contains('fbcdn.net') ||
+      (lowerHost.contains('tikwm.com') &&
+          (lowerPath.contains('/video/') || lowerPath.contains('/play'))) ||
+      (lowerHost.contains('cdninstagram.com') &&
+          (lowerUrl.contains('.mp4') || lowerPath.contains('/v/t'))) ||
+      (lowerHost.contains('fbcdn.net') &&
+          (lowerUrl.contains('.mp4') || lowerUrl.contains('video'))) ||
       lowerHost.contains('xhscdn.com') ||
+      lowerHost.contains('vimeocdn.com') ||
+      lowerHost.contains('cdn-cf-east.streamable.com') ||
       lowerUrl.contains('pinimg.com/videos/') ||
       (lowerHost.contains('v.redd.it') &&
           (lowerPath.contains('dash_') ||
               lowerPath.contains('cmaf_') ||
-              lowerPath.contains('hls')))) {
+              lowerPath.contains('hls'))) ||
+      (lowerHost.contains('firebasestorage.googleapis.com') &&
+          RegExp(r'\.(mp4|mov|webm|m4v)').hasMatch(Uri.decodeFull(lowerPath)))) {
     return true;
   }
 

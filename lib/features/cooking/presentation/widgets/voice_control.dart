@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-import '../../../../../app/theme/app_theme.dart';
-import '../../../../../core/utils/logger.dart';
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../core/utils/logger.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/services/cooking_voice_command_parser.dart';
 import 'cooking_voice_commands_help_sheet.dart';
 
@@ -293,7 +293,8 @@ class _VoiceControlState extends State<VoiceControl> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     Color bgColor;
@@ -302,23 +303,23 @@ class _VoiceControlState extends State<VoiceControl> {
     String statusText;
 
     if (_permissionDenied) {
-      bgColor = theme.colorScheme.errorContainer;
-      textColor = theme.colorScheme.onErrorContainer;
+      bgColor = ext.errorBg;
+      textColor = ext.errorText;
       iconPair = AppIcons.micMuted;
       statusText = t.voiceControlPermissionDenied;
     } else if (!_speechEnabled) {
-      bgColor = theme.colorScheme.surfaceContainerHighest;
-      textColor = theme.colorScheme.onSurfaceVariant;
+      bgColor = ext.surfaceElevatedColor;
+      textColor = ext.textSecondary;
       iconPair = AppIcons.mic;
       statusText = t.voiceControlInitializing;
     } else if (_speech.isListening) {
-      bgColor = theme.colorScheme.primaryContainer;
-      textColor = theme.colorScheme.onPrimaryContainer;
+      bgColor = ext.tonalBg;
+      textColor = ext.primaryText;
       iconPair = AppIcons.mic;
       statusText = t.voiceControlListening;
     } else {
-      bgColor = theme.colorScheme.surfaceContainerHighest;
-      textColor = theme.colorScheme.onSurfaceVariant;
+      bgColor = ext.surfaceElevatedColor;
+      textColor = ext.textSecondary;
       iconPair = AppIcons.micMuted;
       statusText = t.voiceControlTapToResume;
     }
@@ -344,7 +345,13 @@ class _VoiceControlState extends State<VoiceControl> {
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: AppRadius.pillRadius,
-                    boxShadow: AppShadows.card,
+                    border: Border.all(
+                      color: _speech.isListening
+                          ? ext.tonalBorder
+                          : ext.borderHairline,
+                      width: 0.75,
+                    ),
+                    boxShadow: isDark ? AppShadows.none : AppShadows.card,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -361,9 +368,8 @@ class _VoiceControlState extends State<VoiceControl> {
                           statusText,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption1.copyWith(
+                          style: AppTypography.caption1Emphasized.copyWith(
                             color: textColor,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -372,11 +378,11 @@ class _VoiceControlState extends State<VoiceControl> {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _showHelpSheet(context),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                          padding: const EdgeInsets.all(AppSpacing.xs6),
                           child: AppIcon(
                             AppIcons.help,
                             size: AppIconSize.inline,
-                            color: textColor.withValues(alpha: 0.8),
+                            color: textColor.withValues(alpha: 0.85),
                           ),
                         ),
                       ),

@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../domain/entities/pantry_line.dart';
 
 class PantryLeftoversShelf extends StatelessWidget {
@@ -24,7 +27,7 @@ class PantryLeftoversShelf extends StatelessWidget {
     if (leftovers.isEmpty) return const SizedBox.shrink();
 
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,35 +40,24 @@ class PantryLeftoversShelf extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppIcon(
+                  AppIcon(
                     AppIcons.aiSparkles,
-                    size: AppIconSize.inline + 2,
-                    color: AppColors.secondary,
+                    size: AppIconSize.control,
+                    color: ext.warningText,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     t.pantryLeftoversShelfTitle,
                     style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: theme.colorScheme.onSurface,
+                      color: ext.textPrimary,
                     ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary.withValues(alpha: 0.15),
-                  borderRadius: AppRadius.pillRadius,
-                ),
-                child: Text(
-                  '${leftovers.length}',
-                  style: AppTypography.caption1Emphasized.copyWith(
-                    color: AppColors.secondary,
-                  ),
-                ),
+              SleraBadge(
+                label: '${leftovers.length}',
+                tone: SleraBadgeTone.warning,
+                compact: true,
               ),
             ],
           ),
@@ -111,7 +103,7 @@ class _LeftoverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     // Clean dish name from "leftovers" suffix
     final cleanTitle = item.displayName
@@ -127,31 +119,23 @@ class _LeftoverCard extends StatelessWidget {
     final String countdownText;
 
     if (hoursRemaining > 24) {
-      statusColor = AppColors.success;
+      statusColor = ext.successText;
       countdownText = t.pantryLeftoversExpiresIn(hoursRemaining);
     } else if (hoursRemaining > 0) {
-      statusColor = AppColors.warning;
+      statusColor = ext.warningText;
       countdownText = t.pantryLeftoversExpiresIn(hoursRemaining);
     } else {
-      statusColor = AppColors.error;
+      statusColor = ext.errorText;
       countdownText = t.pantryLeftoversExpiresSoon;
     }
 
     final servingsText =
         '${item.quantityValue == item.quantityValue.toInt() ? item.quantityValue.toInt() : item.quantityValue.toStringAsFixed(1)} ${item.quantityUnit}';
 
-    return Container(
+    return SleraCard.elevated(
       width: 250,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: AppShadows.card,
-      ),
       padding: const EdgeInsets.all(AppSpacing.sm),
+      borderColor: statusColor.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -162,14 +146,14 @@ class _LeftoverCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: AppColors.secondary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: ext.warningBg,
+                  borderRadius: AppRadius.smRadius,
                 ),
-                child: const AppIcon(
+                child: AppIcon(
                   AppIcons.cook,
                   selected: true,
-                  size: AppIconSize.inline + 2,
-                  color: AppColors.secondary,
+                  size: AppIconSize.control,
+                  color: ext.warningText,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -178,24 +162,31 @@ class _LeftoverCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      cleanTitle.isNotEmpty ? cleanTitle : t.pantryLeftoversShelfTitle,
+                      cleanTitle.isNotEmpty
+                          ? cleanTitle
+                          : t.pantryLeftoversShelfTitle,
                       style: AppTypography.headline.copyWith(
-                        fontWeight: FontWeight.bold,
+                        color: ext.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Row(
                       children: [
                         Text(
                           servingsText,
                           style: AppTypography.caption1Emphasized.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        const Text('•', style: AppTypography.caption2),
+                        Text(
+                          '•',
+                          style: AppTypography.caption2.copyWith(
+                            color: ext.textTertiary,
+                          ),
+                        ),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
@@ -217,7 +208,7 @@ class _LeftoverCard extends StatelessWidget {
                 icon: AppIcon(
                   AppIcons.more,
                   size: AppIconSize.inline,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ext.textSecondary,
                 ),
                 onSelected: (action) {
                   if (action == 'finish') {
@@ -227,18 +218,16 @@ class _LeftoverCard extends StatelessWidget {
                   }
                 },
                 itemBuilder: (context) => [
-                  PopupMenuItem(
+                  SleraPopupMenuItem<String>(
                     value: 'finish',
-                    child: Text(t.pantryLeftoversEatAll),
+                    text: t.pantryLeftoversEatAll,
+                    appIcon: AppIcons.checkCircle,
                   ),
-                  PopupMenuItem(
+                  SleraPopupMenuItem<String>(
                     value: 'discard',
-                    child: Text(
-                      t.pantryLeftoversDiscard,
-                      style: AppTypography.body.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
+                    text: t.pantryLeftoversDiscard,
+                    appIcon: AppIcons.delete,
+                    isDestructive: true,
                   ),
                 ],
               ),
@@ -251,7 +240,6 @@ class _LeftoverCard extends StatelessWidget {
             icon: const AppIcon(
               AppIcons.checkCircle,
               size: AppIconSize.inline,
-              color: AppColors.textOnPrimary,
             ),
             label: item.quantityValue > 1
                 ? t.pantryLeftoversEatOne

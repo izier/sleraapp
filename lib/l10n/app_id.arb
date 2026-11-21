@@ -3592,5 +3592,32 @@
   "profileUserNoRecipesTitle": "Belum ada resep yang dibagikan",
   "profileUserNoRecipesBody": "Koki ini belum mempublikasikan resep.",
   "chatMediaTab": "Media",
-  "chatFilesTab": "File"
+  "chatFilesTab": "File",
+  "pasteLink": "Tempel tautan",
+  "clipboardEmpty": "Clipboard kosong",
+  "saveRecipe": "Simpan resep",
+  "multiRecipeFoundCount": "Ditemukan {count} resep",
+  "@multiRecipeFoundCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importAllRecipes": "Impor Semua ({count})",
+  "@importAllRecipes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importedRecipesCount": "Berhasil mengimpor {count} resep",
+  "@importedRecipesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

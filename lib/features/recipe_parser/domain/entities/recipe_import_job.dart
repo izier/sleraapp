@@ -21,8 +21,10 @@ class RecipeImportJob {
     this.sourceUrl,
     required this.status,
     this.parsedRecipe,
+    this.parsedRecipes = const [],
     this.error,
     this.importedRecipeId,
+    this.importedRecipeIds = const [],
     required this.createdAt,
     this.updatedAt,
     this.reusedExistingRecipe = false,
@@ -36,13 +38,29 @@ class RecipeImportJob {
   final String? sourceUrl;
   final RecipeImportStatus status;
   final Recipe? parsedRecipe;
+  final List<Recipe> parsedRecipes;
   final String? error;
   final String? importedRecipeId;
+  final List<String> importedRecipeIds;
   final DateTime createdAt;
   final DateTime? updatedAt;
   final bool reusedExistingRecipe;
   final List<GeneratedIngredientPriceEstimate> nationalPriceEstimates;
   final Map<String, dynamic> priceEstimateSummary;
+
+  List<Recipe> get allParsedRecipes {
+    if (parsedRecipes.isNotEmpty) return parsedRecipes;
+    if (parsedRecipe != null) return [parsedRecipe!];
+    return const [];
+  }
+
+  List<String> get allImportedRecipeIds {
+    if (importedRecipeIds.isNotEmpty) return importedRecipeIds;
+    if (importedRecipeId != null && importedRecipeId!.isNotEmpty) {
+      return [importedRecipeId!];
+    }
+    return const [];
+  }
 
   bool get isBusy =>
       status == RecipeImportStatus.checkingDuplicate ||
@@ -56,8 +74,10 @@ class RecipeImportJob {
     String? sourceUrl,
     RecipeImportStatus? status,
     Recipe? parsedRecipe,
+    List<Recipe>? parsedRecipes,
     String? error,
     String? importedRecipeId,
+    List<String>? importedRecipeIds,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? reusedExistingRecipe,
@@ -71,8 +91,10 @@ class RecipeImportJob {
       sourceUrl: sourceUrl ?? this.sourceUrl,
       status: status ?? this.status,
       parsedRecipe: parsedRecipe ?? this.parsedRecipe,
+      parsedRecipes: parsedRecipes ?? this.parsedRecipes,
       error: error ?? this.error,
       importedRecipeId: importedRecipeId ?? this.importedRecipeId,
+      importedRecipeIds: importedRecipeIds ?? this.importedRecipeIds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       reusedExistingRecipe: reusedExistingRecipe ?? this.reusedExistingRecipe,

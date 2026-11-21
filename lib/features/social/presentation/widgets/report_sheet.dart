@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -52,6 +53,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
 
     final List<({String label, String value})> reasons = [
       (label: t.reportReasonSpam, value: 'Spam'),
@@ -66,7 +68,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t.reportReasonPrompt, style: AppTypography.headline),
+        Text(
+          t.reportReasonPrompt,
+          style: AppTypography.headline.copyWith(color: ext.textPrimary),
+        ),
         const SizedBox(height: AppSpacing.md),
         RadioGroup<String>(
           groupValue: _selectedReason,
@@ -75,7 +80,12 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             children: [
               ...reasons.map(
                 (reason) => RadioListTile<String>(
-                  title: Text(reason.label, style: AppTypography.subheadline),
+                  title: Text(
+                    reason.label,
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
                   value: reason.value,
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -101,22 +111,30 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               ? null
               : () async {
                   setState(() => _isSubmitting = true);
-                  await ref
-                      .read(socialActionsProvider.notifier)
-                      .reportContent(
-                        contentId: widget.contentId,
-                        contentType: widget.contentType,
-                        reason: _selectedReason!,
-                        details: _detailsController.text,
-                      );
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  SleraToast.success(
-                    context,
-                    t.reportThankYou,
-                    actionLabel: t.tapToView,
-                    openRoute: RouteNames.reports,
-                  );
+                  try {
+                    await ref
+                        .read(socialActionsProvider.notifier)
+                        .reportContent(
+                          contentId: widget.contentId,
+                          contentType: widget.contentType,
+                          reason: _selectedReason!,
+                          details: _detailsController.text,
+                        );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    SleraToast.success(
+                      context,
+                      t.reportThankYou,
+                      actionLabel: t.tapToView,
+                      openRoute: RouteNames.reports,
+                    );
+                  } catch (_) {
+                    if (context.mounted) {
+                      SleraToast.error(context, t.errorSomethingWentWrong);
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isSubmitting = false);
+                  }
                 },
         ),
         const SizedBox(height: AppSpacing.md),

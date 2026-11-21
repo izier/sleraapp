@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:slera/core/feature_flags/app_features.dart';
@@ -19,6 +21,8 @@ import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:slera/features/recipe/domain/services/recipe_pantry_matcher.dart';
 import 'package:slera/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import 'package:slera/l10n/app_localizations_en.dart';
+import 'package:slera/services/ai/ai_providers.dart';
+import 'package:slera/services/ai/ai_service.dart';
 import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -575,6 +579,140 @@ void main() {
         isPlayableRecipeVideoUrl('https://www.facebook.com/reel/12345/'),
         isFalse,
       );
+      expect(
+        isPlayableRecipeVideoUrl('https://pbs.twimg.com/ext_tw_video_thumb/123/img.jpg'),
+        isFalse,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://www.youtube.com/live/dQw4w9WgXcQ'),
+        isTrue,
+      );
+      expect(
+        isPlayableRecipeVideoUrl('https://cdn-cf-east.streamable.com/video/mp4/abc.mp4'),
+        isTrue,
+      );
+    });
+  });
+
+  group('Local media detection and multimodal parsing', () {
+    const plusUser = AppUser(
+      id: 'user_plus',
+      email: 'plus@slera.app',
+      subscriptionTier: SubscriptionTier.plus,
+    );
+
+    test('recipeImportLocalMediaFromInput detects local video and image file paths', () {
+      final video = recipeImportLocalMediaFromInput('/storage/emulated/0/Download/reel.mp4');
+      expect(video, isNotNull);
+      expect(video!.kind, RecipeLocalMediaKind.video);
+      expect(
+        recipeImportMimeTypeForPath(video.path, kind: video.kind),
+        'video/mp4',
+      );
+
+      final image = recipeImportLocalMediaFromInput('file:///tmp/cookbook_page.png');
+      expect(image, isNotNull);
+      expect(image!.kind, RecipeLocalMediaKind.image);
+      expect(
+        recipeImportMimeTypeForPath(image.path, kind: image.kind),
+        'image/png',
+      );
+
+      expect(
+        recipeImportLocalMediaFromInput('https://example.com/clip.mp4'),
+        isNull,
+      );
+      expect(
+        recipeImportLocalMediaFromInput('2 eggs, 1 cup flour'),
+        isNull,
+      );
+    });
+
+    test('parseLocalVideo rejects empty video before spending credits and routes valid clip to processMedia', () async {
+      final importService = _FakeRecipeImportService();
+      final creditService = _AllowingFakeAiCreditService();
+      final aiService = _FakeMediaAiService(
+        mediaResponse: {
+          'needsMoreContent': true,
+          'reason': 'Not enough evidence in clip',
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(plusUser)),
+          latestRecipeImportJobProvider('user_plus').overrideWith(
+            (ref) => Stream.value(null),
+          ),
+          recipeImportServiceProvider.overrideWithValue(importService),
+          aiCreditServiceProvider.overrideWithValue(creditService),
+          featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+          aiServiceProvider.overrideWithValue(aiService),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(recipeParserControllerProvider.future);
+      await container
+          .read(recipeParserControllerProvider.notifier)
+          .parseLocalVideo(
+            bytes: Uint8List.fromList(List<int>.filled(4096, 1)),
+            fileName: 'reel.mp4',
+            mimeType: 'video/mp4',
+            locale: 'en',
+          );
+      for (var i = 0; i < 40 && importService.lastStatus != RecipeImportStatus.needsMoreContent; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+
+      expect(creditService.spentActions, [AiCreditAction.recipeVideoImport]);
+      expect(aiService.mediaCalls, 1);
+      expect(creditService.refundCount, 1);
+      expect(importService.lastStatus, RecipeImportStatus.needsMoreContent);
+    });
+
+    test('parseLocalImages spends recipeTextImport credit and invokes processMedia', () async {
+      final importService = _FakeRecipeImportService();
+      final creditService = _AllowingFakeAiCreditService();
+      final aiService = _FakeMediaAiService(
+        mediaResponse: {
+          'needsMoreContent': true,
+          'reason': 'Blurry photo',
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(plusUser)),
+          latestRecipeImportJobProvider('user_plus').overrideWith(
+            (ref) => Stream.value(null),
+          ),
+          recipeImportServiceProvider.overrideWithValue(importService),
+          aiCreditServiceProvider.overrideWithValue(creditService),
+          featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+          aiServiceProvider.overrideWithValue(aiService),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(recipeParserControllerProvider.future);
+      await container
+          .read(recipeParserControllerProvider.notifier)
+          .parseLocalImages(
+            images: [
+              RecipeMediaPart(
+                bytes: Uint8List.fromList(List<int>.filled(1024, 2)),
+                mimeType: 'image/jpeg',
+              ),
+            ],
+            locale: 'en',
+          );
+      for (var i = 0; i < 80 && importService.lastStatus != RecipeImportStatus.needsMoreContent; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+
+      expect(creditService.spentActions, [AiCreditAction.recipeTextImport]);
+      expect(aiService.mediaCalls, 1);
+      expect(creditService.refundCount, 1);
+      expect(importService.lastStatus, RecipeImportStatus.needsMoreContent);
     });
   });
 }
@@ -653,7 +791,9 @@ class _FakeRecipeImportService implements RecipeImportService {
     RecipeImportStatus status, {
     String? error,
     RecipeModel? parsedRecipe,
+    List<RecipeModel>? parsedRecipes,
     String? importedRecipeId,
+    List<String>? importedRecipeIds,
     bool? reusedExistingRecipe,
     List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
     Map<String, dynamic>? priceEstimateSummary,
@@ -685,6 +825,76 @@ class _FakeAiCreditService implements AiCreditService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _AllowingFakeAiCreditService implements AiCreditService {
+  final List<AiCreditAction> spentActions = [];
+  int refundCount = 0;
+
+  @override
+  Future<AiCreditSpendResult> spend({
+    required AppUser user,
+    required AiCreditAction action,
+    String? sourceId,
+    bool allowFallbackOnUnavailable = false,
+  }) async {
+    spentActions.add(action);
+    return AiCreditSpendResult.allowed(
+      action: action,
+      cost: AiCreditPolicy.costFor(action),
+      spend: AiCreditSpend(
+        accountId: 'user_${user.id}',
+        periodId: '2026-11',
+        ledgerId: 'ledger_${spentActions.length}',
+        action: action,
+        cost: AiCreditPolicy.costFor(action),
+      ),
+    );
+  }
+
+  @override
+  Future<bool> refund(AiCreditSpend? spend) async {
+    if (spend != null) refundCount++;
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeMediaAiService extends AIService {
+  _FakeMediaAiService({required this.mediaResponse});
+
+  final Map<String, dynamic> mediaResponse;
+  int mediaCalls = 0;
+
+  @override
+  Future<Map<String, dynamic>> process(
+    String input, {
+    String? locale,
+    bool allowSearchGrounding = true,
+  }) async {
+    return const {'needsMoreContent': true};
+  }
+
+  @override
+  Future<Map<String, dynamic>> processMedia({
+    required List<RecipeMediaPart> mediaParts,
+    String? additionalContext,
+    String? sourceUrl,
+    String? locale,
+  }) async {
+    mediaCalls++;
+    return mediaResponse;
+  }
+
+  @override
+  Future<List<String>> generateTags(
+    String recipeTitle,
+    String recipeDescription,
+  ) async {
+    return const [];
+  }
 }
 
 class _FakeFeatureFlagService implements FeatureFlagService {

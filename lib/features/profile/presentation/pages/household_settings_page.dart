@@ -4,7 +4,6 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_theme.dart';
@@ -13,6 +12,7 @@ import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/sharing/share_card_service.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -28,6 +28,7 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../kitchen/presentation/widgets/kitchen_switcher_sheet.dart';
 import '../../domain/entities/household_invitation.dart';
@@ -74,7 +75,6 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final t = AppLocalizations.of(context)!;
     final isEmbedded = SettingsDetailPaneScope.isEmbedded(context);
@@ -154,16 +154,11 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
             slivers: [
               if (!isEmbedded)
                 SliverAppBar.large(
-                  backgroundColor: theme.scaffoldBackgroundColor,
-                  surfaceTintColor: theme.colorScheme.surface,
-                  scrolledUnderElevation: 3.0,
-                  leading: Center(
-                    child: SleraIconButton.ghost(
-                      appIcon: AppIcons.back,
-                      tooltip: t.back,
-                      onPressed: () => context.pop(),
-                    ),
-                  ),
+                  backgroundColor: AppThemeExtension.of(context).bgColor,
+                  surfaceTintColor: AppColors.transparent,
+                  scrolledUnderElevation: 0,
+                  leadingWidth: SleraBackButton.appBarLeadingWidth,
+                  leading: const SleraBackButton(),
                   title: Text(t.householdSettings),
                 ),
               SliverPadding(
@@ -331,10 +326,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                       SleraButton.destructive(
                         label: t.leaveHousehold,
                         width: double.infinity,
-                        icon: AppIcon(
+                        icon: const AppIcon(
                           AppIcons.logout,
                           size: AppIconSize.control,
-                          color: AppThemeExtension.of(context).errorText,
                         ),
                         onPressed: () => _confirmLeaveHousehold(
                           user.currentHouseholdId!,
@@ -358,10 +352,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                             child: SleraButton.destructive(
                               label: t.deleteKitchen,
                               width: double.infinity,
-                              icon: AppIcon(
+                              icon: const AppIcon(
                                 AppIcons.delete,
                                 size: AppIconSize.control,
-                                color: AppThemeExtension.of(context).errorText,
                               ),
                               onPressed: () => _confirmDeleteKitchen(
                                 user.currentHouseholdId!,
@@ -691,7 +684,7 @@ class _HouseholdSettingsShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
       MediaQuery.sizeOf(context).width,
       compactPadding: AppSpacing.screenPadding,
@@ -712,8 +705,8 @@ class _HouseholdSettingsShell extends StatelessWidget {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+              style: AppTypography.title1Emphasized.copyWith(
+                color: ext.textPrimary,
               ),
             ),
           ),
@@ -725,13 +718,8 @@ class _HouseholdSettingsShell extends StatelessWidget {
     return Scaffold(
       appBar: standaloneAppBar
           ? AppBar(
-              leading: Center(
-                child: SleraIconButton.ghost(
-                  appIcon: AppIcons.back,
-                  tooltip: AppLocalizations.of(context)!.back,
-                  onPressed: () => context.pop(),
-                ),
-              ),
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: const SleraBackButton(),
               title: Text(title),
             )
           : null,
@@ -801,28 +789,25 @@ class _IncomingHouseholdInvitesSection extends ConsumerWidget {
     if (invites.isEmpty) return const SizedBox.shrink();
 
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text(t.pendingInvitations, style: AppTypography.title3Emphasized),
+            Text(
+              t.pendingInvitations,
+              style: AppTypography.title3Emphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
             const SizedBox(width: AppSpacing.xs),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Text(
-                '${invites.length}',
-                style: AppTypography.caption2.copyWith(
-                  color: theme.colorScheme.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            SleraBadge(
+              label: '${invites.length}',
+              tone: SleraBadgeTone.primary,
+              solid: true,
+              compact: true,
             ),
           ],
         ),
@@ -898,7 +883,6 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
@@ -912,7 +896,7 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  color: ext.tonalBg,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -920,7 +904,7 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                     AppIcons.home,
                     selected: true,
                     size: AppIconSize.control,
-                    color: theme.colorScheme.primary,
+                    color: ext.primaryText,
                   ),
                 ),
               ),

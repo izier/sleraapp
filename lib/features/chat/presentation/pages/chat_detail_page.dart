@@ -6,18 +6,25 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -236,8 +243,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final currentUser = ref.watch(authStateProvider).value;
 
@@ -339,16 +345,16 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
     return Scaffold(
       appBar: AppBar(
-        leading: SleraIconButton.ghost(
-          appIcon: AppIcons.back,
-          onPressed: () => context.pop(),
-        ),
+        scrolledUnderElevation: 0,
+        surfaceTintColor: AppColors.transparent,
+        leadingWidth: SleraBackButton.appBarLeadingWidth,
+        leading: const SleraBackButton(),
         title: Text(t.chatDetails),
         actions: [
-          SleraIconButton.ghost(
+          SleraIconButton.tonal(
             appIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
             selected: true,
-            iconColor: isPinned ? theme.colorScheme.primary : null,
+            iconColor: isPinned ? ext.primaryText : null,
             tooltip: isPinned ? t.chatUnpin : t.chatPin,
             onPressed: () {
               ref
@@ -356,7 +362,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   .togglePinChat(roomId: widget.roomId, isPinned: !isPinned);
             },
           ),
-          PopupMenuButton<String>(
+          const SizedBox(width: AppSpacing.sm),
+          SleraHeaderPopupButton<String>(
+            appIcon: AppIcons.ellipsisVertical,
             onSelected: (val) async {
               switch (val) {
                 case 'mute':
@@ -418,113 +426,46 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   blockedUsers.contains(widget.otherParticipantId);
 
               return [
-                PopupMenuItem(
+                SleraPopupMenuItem(
                   value: 'mute',
-                  child: Row(
-                    children: [
-                      AppIcon(
-                        isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                        size: 18,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(
-                        isMuted
-                            ? t.chatUnmuteNotifications
-                            : t.chatMuteNotifications,
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
+                  appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
+                  text: isMuted
+                      ? t.chatUnmuteNotifications
+                      : t.chatMuteNotifications,
                 ),
-                PopupMenuItem(
+                SleraPopupMenuItem(
                   value: 'sharing',
-                  child: Row(
-                    children: [
-                      AppIcon(
-                        currentRoom.isSharingRestricted
-                            ? AppIcons.share
-                            : AppIcons.block,
-                        selected: currentRoom.isSharingRestricted,
-                        size: 18,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(
-                        currentRoom.isSharingRestricted
-                            ? 'Enable sharing'
-                            : 'Disable sharing',
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
+                  appIcon: currentRoom.isSharingRestricted
+                      ? AppIcons.share
+                      : AppIcons.block,
+                  text: currentRoom.isSharingRestricted
+                      ? 'Enable sharing'
+                      : 'Disable sharing',
                 ),
                 const PopupMenuDivider(),
-                PopupMenuItem(
+                SleraPopupMenuItem(
                   value: 'clear',
-                  child: Row(
-                    children: [
-                      const AppIcon(
-                        AppIcons.undo,
-                        size: 18,
-                        color: AppColors.warning,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(
-                        t.chatClearHistory,
-                        style: AppTypography.subheadline.copyWith(
-                          color: AppColors.warning,
-                        ),
-                      ),
-                    ],
-                  ),
+                  appIcon: AppIcons.undo,
+                  text: t.chatClearHistory,
+                  color: ext.warningText,
                 ),
                 if (widget.otherParticipantId != null)
-                  PopupMenuItem(
+                  SleraPopupMenuItem(
                     value: isBlockedByMe ? 'unblock' : 'block',
-                    child: Row(
-                      children: [
-                        const AppIcon(
-                          AppIcons.block,
-                          size: 18,
-                          color: AppColors.error,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          isBlockedByMe ? 'Unblock user' : 'Block user',
-                          style: AppTypography.subheadline.copyWith(
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ],
-                    ),
+                    appIcon: AppIcons.block,
+                    text: isBlockedByMe ? 'Unblock user' : 'Block user',
+                    isDestructive: !isBlockedByMe,
                   ),
-                PopupMenuItem(
+                SleraPopupMenuItem(
                   value: 'delete',
-                  child: Row(
-                    children: [
-                      const AppIcon(
-                        AppIcons.delete,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(
-                        t.chatDeleteChat,
-                        style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                  ),
+                  appIcon: AppIcons.delete,
+                  text: t.chatDeleteChat,
+                  isDestructive: true,
                 ),
               ];
             },
           ),
+          const SizedBox(width: AppSpacing.md),
         ],
       ),
       body: NestedScrollView(
@@ -532,7 +473,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
           SliverToBoxAdapter(
             child: Column(
               children: [
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 // Avatar with Profile Tap
                 GestureDetector(
                   onTap: () {
@@ -567,7 +508,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.base),
 
                 // Name & Subtitle
                 Text(
@@ -576,25 +517,24 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       : (otherProfile?.displayName.isNotEmpty == true
                             ? otherProfile!.displayName
                             : widget.otherParticipantName),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                  style: AppTypography.title2Emphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                 ),
                 if (!isGroup && otherProfile?.username != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     '@${otherProfile!.username}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textSecondary,
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
 
                 // Quick Action Bar (Call, Video, Mute, Search, Profile)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -685,9 +625,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
           children: [
             // Tab 1: Photos & Videos
             mediaItems.isEmpty
-                ? Center(child: Text(t.chatNoSharedMedia))
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.gallery,
+                    title: t.chatNoSharedMedia,
+                    compact: true,
+                  )
                 : GridView.builder(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(AppSpacing.xs),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
@@ -740,25 +684,19 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                               imageUrl: displayUrl,
                               fit: BoxFit.cover,
                               placeholder: (context, url) => Container(
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
+                                color: ext.surfaceAltColor,
                                 child: const Center(
                                   child: AppleLoadingIndicator(size: 16),
                                 ),
                               ),
                               errorWidget: (context, url, error) => Container(
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
+                                color: ext.surfaceAltColor,
                                 child: AppIcon(
                                   item.isVideo
                                       ? AppIcons.video
                                       : AppIcons.gallery,
                                   selected: item.isVideo,
-                                  color: isDark
-                                      ? AppColors.textTertiaryDark
-                                      : AppColors.textTertiary,
+                                  color: ext.textTertiary,
                                 ),
                               ),
                             ),
@@ -774,7 +712,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     AppIcons.play,
                                     selected: true,
                                     color: AppColors.textOnDark,
-                                    size: 16,
+                                    size: AppIconSize.inline,
                                   ),
                                 ),
                               ),
@@ -786,37 +724,35 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
             // Tab 2: Documents
             docMessages.isEmpty
-                ? Center(
-                    child: Text(
-                      t.noSharedDocuments,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.docText,
+                    title: t.noSharedDocuments,
+                    compact: true,
                   )
                 : ListView.separated(
                     itemCount: docMessages.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: ext.dividerColor),
                     itemBuilder: (context, idx) {
                       final m = docMessages[idx];
-                      return ListTile(
-                        leading: const AppIcon(AppIcons.docText, selected: true),
-                        title: Text(
-                          m.text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          DateFormat('MMM d, yyyy · HH:mm').format(m.timestamp),
-                          style: AppTypography.caption1,
-                        ),
+                      return SleraListTile(
+                        leadingIcon: AppIcons.docText,
+                        leadingTone: ext.primaryText,
+                        title: m.text,
+                        subtitle: DateFormat(
+                          'MMM d, yyyy · HH:mm',
+                        ).format(m.timestamp),
                       );
                     },
                   ),
 
             // Tab 3: Links
             linkMessages.isEmpty
-                ? Center(child: Text(t.chatNoSharedLinks))
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.link,
+                    title: t.chatNoSharedLinks,
+                    compact: true,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     itemCount: linkMessages.length,
@@ -827,29 +763,35 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       ).firstMatch(item.text);
                       final url = urlMatch?.group(0);
 
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      return SleraCard.outlined(
+                        margin: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
+                            backgroundColor: ext.surfaceAltColor,
                             child: AppIcon(
                               AppIcons.link,
-                              color: theme.colorScheme.onSurfaceVariant,
-                              size: 18,
+                              color: ext.textSecondary,
+                              size: AppIconSize.inline,
                             ),
                           ),
                           title: Text(
                             item.text,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w500),
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: ext.textPrimary,
+                            ),
                           ),
                           subtitle: Text(
                             DateFormat(
                               'MMM d, yyyy · HH:mm',
                             ).format(item.timestamp),
-                            style: AppTypography.caption1,
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -861,9 +803,10 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                 onPressed: () =>
                                     Navigator.of(context).pop(item.id),
                               ),
-                              const AppIcon(
+                              AppIcon(
                                 AppIcons.externalLink,
-                                size: 16,
+                                size: AppIconSize.inline,
+                                color: ext.textTertiary,
                               ),
                             ],
                           ),
@@ -885,29 +828,22 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
             // Tab 4: Audio
             voiceMessages.isEmpty
-                ? Center(child: Text(t.chatNoSharedAudio))
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.mic,
+                    title: t.chatNoSharedAudio,
+                    compact: true,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.base,
                     ),
                     itemCount: voiceMessages.length,
                     itemBuilder: (context, index) {
                       final item = voiceMessages[index];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? theme.colorScheme.surfaceContainerHigh
-                              : AppColors.bgLight,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isDark
-                                ? AppColors.dividerDark
-                                : AppColors.dividerLight,
-                          ),
-                        ),
+                      return SleraCard.outlined(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.base),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -919,7 +855,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     'MMM d, yyyy · HH:mm',
                                   ).format(item.timestamp),
                                   style: AppTypography.caption2.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    color: ext.textSecondary,
                                   ),
                                 ),
                                 SleraIconButton.ghost(
@@ -945,7 +881,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
             // Tab 5: Recipes & Bites
             recipeMessages.isEmpty
-                ? Center(child: Text(t.chatNoSharedRecipes))
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.recipes,
+                    title: t.chatNoSharedRecipes,
+                    compact: true,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     itemCount: recipeMessages.length,
@@ -953,44 +893,48 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       final item = recipeMessages[index];
                       final isRecipe =
                           item.recipeId != null && item.recipeId!.isNotEmpty;
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      return SleraCard.outlined(
+                        margin: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           leading: item.imageUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                                  child: CachedNetworkImage(
-                                    imageUrl: item.imageUrl!,
-                                    width: 50,
-                                    height: 50,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) =>
-                                        const SizedBox(
-                                          width: 50,
-                                          height: 50,
-                                          child: Center(
-                                            child: AppleLoadingIndicator(
-                                              size: 14,
-                                            ),
-                                          ),
-                                        ),
-                                    errorWidget: (context, url, error) =>
-                                        const AppIcon(AppIcons.recipes),
-                                  ),
+                              ? RecipeImage(
+                                  url: item.imageUrl,
+                                  width: 50,
+                                  height: 50,
+                                  borderRadius: AppRadius.xsRadius,
                                 )
-                              : AppIcon(
-                                  isRecipe
-                                      ? AppIcons.recipes
-                                      : AppIcons.video,
+                              : Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: ext.surfaceAltColor,
+                                    borderRadius: AppRadius.xsRadius,
+                                  ),
+                                  child: AppIcon(
+                                    isRecipe
+                                        ? AppIcons.recipes
+                                        : AppIcons.video,
+                                    color: ext.primaryText,
+                                  ),
                                 ),
                           title: Text(
                             item.recipeTitle ??
                                 item.videoPostTitle ??
                                 item.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: ext.textPrimary,
+                            ),
                           ),
                           subtitle: Text(
                             DateFormat('MMM d, yyyy').format(item.timestamp),
-                            style: AppTypography.caption1,
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1002,9 +946,10 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                 onPressed: () =>
                                     Navigator.of(context).pop(item.id),
                               ),
-                              const AppIcon(
+                              AppIcon(
                                 AppIcons.forward,
-                                size: 16,
+                                size: AppIconSize.inline,
+                                color: ext.textTertiary,
                               ),
                             ],
                           ),
@@ -1027,18 +972,15 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
             // Tab 6: Misc (Interactive items)
             miscMessages.isEmpty
-                ? Center(
-                    child: Text(
-                      t.noInteractiveItems,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                ? AppEmptyState.empty(
+                    iconPair: AppIcons.grid,
+                    title: t.noInteractiveItems,
+                    compact: true,
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
                     ),
                     itemCount: miscMessages.length,
                     separatorBuilder: (_, _) =>
@@ -1073,36 +1015,24 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         subtitle = 'Live session';
                       }
 
-                      return ListTile(
+                      return SleraListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            color: isDark
-                                ? AppColors.surfaceAltDark
-                                : AppColors.surfaceAlt,
-                            child: AppIcon(
-                              icon,
-                              selected: true,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: ext.surfaceAltColor,
+                            borderRadius: AppRadius.xsRadius,
+                          ),
+                          child: AppIcon(
+                            icon,
+                            selected: true,
+                            color: ext.primaryText,
+                            size: AppIconSize.control,
                           ),
                         ),
-                        title: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.subheadlineEmphasized,
-                        ),
-                        subtitle: Text(
-                          subtitle,
-                          style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        title: title,
+                        subtitle: subtitle,
                       );
                     },
                   ),
@@ -1114,18 +1044,17 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   void _showGoToMessageDialog(BuildContext context, String messageId) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     AppBottomSheet.show<void>(
       context: context,
       showDragHandle: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            leading: AppIcon(
-              AppIcons.chat,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            title: Text(t.goToMessage),
+          SleraListTile(
+            leadingIcon: AppIcons.chat,
+            leadingTone: ext.primaryText,
+            title: t.goToMessage,
             onTap: () {
               Navigator.pop(context);
               Navigator.of(context).pop(messageId);
@@ -1143,7 +1072,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
     bool isActive = false,
     required VoidCallback onTap,
   }) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -1153,27 +1082,21 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: isActive
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.surfaceContainerHighest,
+              color: isActive ? AppColors.primary : ext.surfaceAltColor,
               shape: BoxShape.circle,
             ),
             child: AppIcon(
               icon,
               selected: true,
-              color: isActive
-                  ? AppColors.textOnPrimary
-                  : theme.colorScheme.onSurfaceVariant,
+              color: isActive ? AppColors.textOnPrimary : ext.textSecondary,
               size: 22,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: theme.colorScheme.onSurface,
+            style: AppTypography.caption1Emphasized.copyWith(
+              color: ext.textPrimary,
             ),
           ),
         ],

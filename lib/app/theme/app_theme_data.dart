@@ -33,6 +33,10 @@ ThemeData get appLightTheme => _buildTheme(
     onSecondary: AppColors.textOnPrimary,
     secondaryContainer: AppColors.warningSurface,
     onSecondaryContainer: AppColors.warningText,
+    tertiary: AppColors.aiText,
+    onTertiary: AppColors.textOnPrimary,
+    tertiaryContainer: AppColors.aiSurface,
+    onTertiaryContainer: AppColors.aiText,
     surface: AppColors.surfaceLight,
     onSurface: AppColors.textPrimary,
     surfaceContainerHighest: AppColors.surfaceAlt,
@@ -50,6 +54,7 @@ ThemeData get appLightTheme => _buildTheme(
     inversePrimary: AppColors.primaryLight,
   ),
   navBg: AppColors.navBgLight,
+  navInactive: AppColors.navInactive,
   navIndicator: AppColors.primarySurface,
   disabledBg: AppColors.disabledBgLight,
   disabledText: AppColors.disabledTextLight,
@@ -90,12 +95,16 @@ ThemeData get appDarkTheme => _buildTheme(
     onSecondary: AppColors.textOnPrimary,
     secondaryContainer: AppColors.warningSurfaceDark,
     onSecondaryContainer: AppColors.warningTextDark,
+    tertiary: AppColors.aiTextDark,
+    onTertiary: AppColors.bgDark,
+    tertiaryContainer: AppColors.aiSurfaceDark,
+    onTertiaryContainer: AppColors.aiTextDark,
     surface: AppColors.surfaceDark,
     onSurface: AppColors.textPrimaryDark,
     surfaceContainerHighest: AppColors.surfaceAltDark,
     onSurfaceVariant: AppColors.textSecondaryDark,
-    error: AppColors.error,
-    onError: AppColors.textOnPrimary,
+    error: AppColors.errorDark,
+    onError: AppColors.textPrimary,
     errorContainer: AppColors.errorSurfaceDark,
     onErrorContainer: AppColors.errorTextDark,
     outline: AppColors.dividerDark,
@@ -107,7 +116,8 @@ ThemeData get appDarkTheme => _buildTheme(
     inversePrimary: AppColors.primaryDark,
   ),
   navBg: AppColors.navBg,
-  navIndicator: AppColors.surfaceAltDark,
+  navInactive: AppColors.navInactiveDark,
+  navIndicator: AppColors.primarySurfaceDark,
   disabledBg: AppColors.disabledBgDark,
   disabledText: AppColors.disabledTextDark,
   dragHandle: AppColors.dragHandleDark,
@@ -117,8 +127,8 @@ ThemeData get appDarkTheme => _buildTheme(
   switchTrackInactive: AppColors.switchTrackInactiveDark,
   snackBarBg: AppColors.surfaceElevatedDark,
   snackBarFg: AppColors.textPrimaryDark,
-  tabSelectedBg: AppColors.primary,
-  tabSelectedFg: AppColors.textOnPrimary,
+  tabSelectedBg: AppColors.primarySurfaceDark,
+  tabSelectedFg: AppColors.primaryTextDark,
   chipSelectedBg: AppColors.primarySurfaceDark,
   chipSelectedFg: AppColors.primaryTextDark,
   trackInactive: AppColors.primaryDarker,
@@ -133,6 +143,7 @@ ThemeData _buildTheme({
   required SystemUiOverlayStyle overlayStyle,
   required ColorScheme colorScheme,
   required Color navBg,
+  required Color navInactive,
   required Color navIndicator,
   required Color disabledBg,
   required Color disabledText,
@@ -213,6 +224,9 @@ ThemeData _buildTheme({
       surfaceTintColor: AppColors.transparent,
       centerTitle: false,
       titleSpacing: AppSpacing.screenPadding,
+      actionsPadding: const EdgeInsetsDirectional.only(
+        end: AppSpacing.screenPadding,
+      ),
       titleTextStyle: AppTypography.title3Emphasized.copyWith(
         color: ext.textPrimary,
       ),
@@ -227,16 +241,16 @@ ThemeData _buildTheme({
           const AppIcon(AppIcons.close, size: AppIconSize.control),
     ),
 
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: AppColors.transparent,
       selectedItemColor: AppColors.navActive,
-      unselectedItemColor: AppColors.navInactive,
+      unselectedItemColor: navInactive,
       type: BottomNavigationBarType.fixed,
       elevation: 0,
       showSelectedLabels: true,
       showUnselectedLabels: false,
-      selectedIconTheme: IconThemeData(size: AppIconSize.nav),
-      unselectedIconTheme: IconThemeData(size: AppIconSize.nav),
+      selectedIconTheme: const IconThemeData(size: AppIconSize.nav),
+      unselectedIconTheme: const IconThemeData(size: AppIconSize.nav),
       selectedLabelStyle: AppTypography.caption2Emphasized,
     ),
 
@@ -249,7 +263,7 @@ ThemeData _buildTheme({
         (states) => IconThemeData(
           color: states.contains(WidgetState.selected)
               ? AppColors.navActive
-              : AppColors.navInactive,
+              : navInactive,
           size: AppIconSize.nav,
         ),
       ),
@@ -261,8 +275,28 @@ ThemeData _buildTheme({
                 .copyWith(
                   color: states.contains(WidgetState.selected)
                       ? AppColors.navActive
-                      : AppColors.navInactive,
+                      : navInactive,
                 ),
+      ),
+    ),
+
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: ext.surfaceElevatedColor,
+      indicatorColor: navIndicator,
+      indicatorShape: SleraShapes.pill(),
+      selectedIconTheme: const IconThemeData(
+        color: AppColors.navActive,
+        size: AppIconSize.nav,
+      ),
+      unselectedIconTheme: IconThemeData(
+        color: navInactive,
+        size: AppIconSize.nav,
+      ),
+      selectedLabelTextStyle: AppTypography.caption2Emphasized.copyWith(
+        color: ext.primaryText,
+      ),
+      unselectedLabelTextStyle: AppTypography.caption2.copyWith(
+        color: navInactive,
       ),
     ),
 
@@ -381,13 +415,13 @@ ThemeData _buildTheme({
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
-      errorBorder: const OutlineInputBorder(
+      errorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      focusedErrorBorder: const OutlineInputBorder(
+      focusedErrorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
       hintStyle: AppTypography.subheadline.copyWith(color: ext.textTertiary),
       labelStyle: AppTypography.footnoteEmphasized.copyWith(

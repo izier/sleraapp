@@ -7259,4 +7259,25 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatFilesTab => 'File';
+
+  @override
+  String get pasteLink => 'Tempel tautan';
+
+  @override
+  String get clipboardEmpty => 'Clipboard kosong';
+
+  @override
+  String multiRecipeFoundCount(int count) {
+    return 'Ditemukan $count resep';
+  }
+
+  @override
+  String importAllRecipes(int count) {
+    return 'Impor Semua ($count)';
+  }
+
+  @override
+  String importedRecipesCount(int count) {
+    return 'Berhasil mengimpor $count resep';
+  }
 }

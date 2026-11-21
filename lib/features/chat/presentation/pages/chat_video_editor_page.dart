@@ -6,6 +6,7 @@ import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -190,6 +191,7 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final viewPadding = MediaQuery.paddingOf(context);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -227,18 +229,25 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                       ),
                     ),
                   )
-                : const Center(child: AppleLoadingIndicator(size: 32)),
+                : const Center(
+                    child: AppleLoadingIndicator(
+                      size: 32,
+                      color: AppColors.textOnDark,
+                    ),
+                  ),
           ),
 
-          // Top Glassmorphic Navigation & Tool Bar
+          // Top Navigation & Tool Bar
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                viewPadding.top + AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.md,
               ),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -250,18 +259,24 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SleraIconButton.ghost(
+                  SleraIconButton.tonal(
                     appIcon: AppIcons.close,
+                    color: AppColors.overlayMid,
                     iconColor: AppColors.textOnDark,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   Row(
                     children: [
                       // Sound / Mute Toggle Button
-                      SleraIconButton.ghost(
-                        appIcon: _isMuted ? AppIcons.volumeOff : AppIcons.volumeOn,
+                      SleraIconButton.tonal(
+                        appIcon: _isMuted
+                            ? AppIcons.volumeOff
+                            : AppIcons.volumeOn,
                         selected: true,
-                        iconColor: _isMuted ? AppColors.warning : AppColors.textOnDark,
+                        color: AppColors.overlayMid,
+                        iconColor: _isMuted
+                            ? AppColors.warningTextDark
+                            : AppColors.textOnDark,
                         tooltip: _isMuted ? t.chatMuted : t.chatMute,
                         onPressed: _toggleMute,
                       ),
@@ -294,24 +309,18 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
           // Bottom Trimming & Scrubber Bar with Precision Controls
           if (_isInitialized && _totalDurationSeconds > 0.5)
             Positioned(
-              bottom: AppSpacing.lg,
+              bottom: viewPadding.bottom + AppSpacing.md,
               left: AppSpacing.md,
               right: AppSpacing.md,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.md,
-                ),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceDark.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(color: AppColors.textOnDark.withValues(alpha: 0.12)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: AppColors.overlayMid,
-                      blurRadius: 16,
-                    ),
-                  ],
+                  color: AppColors.surfaceDark.withValues(alpha: 0.94),
+                  borderRadius: AppRadius.xlRadius,
+                  border: Border.all(
+                    color: AppColors.textOnDark.withValues(alpha: 0.12),
+                  ),
+                  boxShadow: AppShadows.floatingNavDark,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -319,106 +328,132 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const AppIcon(
-                              AppIcons.videoClip,
-                              color: AppColors.primary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              t.chatTrimVideo,
-                              style: AppTypography.subheadlineEmphasized.copyWith(
-                                color: AppColors.textOnDark,
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const AppIcon(
+                                AppIcons.videoClip,
+                                color: AppColors.primaryTextDark,
+                                size: AppIconSize.inline,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: AppSpacing.xs6),
+                              Flexible(
+                                child: Text(
+                                  t.chatTrimVideo,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: AppColors.textOnDark),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         Text(
                           '${_formatDuration(_startSeconds, showTenths: true)} - ${_formatDuration(_endSeconds, showTenths: true)} (${_formatDuration(_endSeconds - _startSeconds, showTenths: true)})',
-                          style: AppTypography.caption1.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: AppTypography.caption1Emphasized
+                              .copyWith(color: AppColors.primaryTextDark)
+                              .tabularFigures(),
                         ),
                       ],
                     ),
-                      const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.sm),
 
-                      RangeSlider(
-                        values: RangeValues(_startSeconds, _endSeconds),
-                        min: 0.0,
-                        max: _totalDurationSeconds,
-                        activeColor: AppColors.primary,
-                        inactiveColor: AppColors.textOnDark.withValues(alpha: 0.24),
-                        onChanged: (RangeValues values) {
-                          if (values.end - values.start < 0.5) return;
-                          setState(() {
-                            _startSeconds = values.start;
-                            _endSeconds = values.end;
-                          });
-                          _controller.seekTo(
-                            Duration(milliseconds: (_startSeconds * 1000).toInt()),
-                          );
-                        },
+                    RangeSlider(
+                      values: RangeValues(_startSeconds, _endSeconds),
+                      min: 0.0,
+                      max: _totalDurationSeconds,
+                      activeColor: AppColors.primary,
+                      inactiveColor: AppColors.textOnDark.withValues(
+                        alpha: 0.24,
                       ),
+                      onChanged: (RangeValues values) {
+                        if (values.end - values.start < 0.5) return;
+                        setState(() {
+                          _startSeconds = values.start;
+                          _endSeconds = values.end;
+                        });
+                        _controller.seekTo(
+                          Duration(
+                            milliseconds: (_startSeconds * 1000).toInt(),
+                          ),
+                        );
+                      },
+                    ),
 
-                      // Precision step buttons (-0.1s / +0.1s for start and end points)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Start point fine control
-                          Row(
-                            children: [
-                              _StepButton(
-                                label: '-0.1s',
-                                onTap: () => _adjustStart(-0.1),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(
-                                t.startTimeLabel(_formatDuration(_startSeconds, showTenths: true)),
-                                style: AppTypography.caption2.copyWith(
-                                  color: AppColors.textSecondaryDark,
+                    // Precision step buttons (-0.1s / +0.1s for start and end points)
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        // Start point fine control
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StepButton(
+                              label: '-0.1s',
+                              onTap: () => _adjustStart(-0.1),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              t.startTimeLabel(
+                                _formatDuration(
+                                  _startSeconds,
+                                  showTenths: true,
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.xs),
-                              _StepButton(
-                                label: '+0.1s',
-                                onTap: () => _adjustStart(0.1),
-                              ),
-                            ],
-                          ),
+                              style: AppTypography.caption2
+                                  .copyWith(
+                                    color: AppColors.textSecondaryDark,
+                                  )
+                                  .tabularFigures(),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            _StepButton(
+                              label: '+0.1s',
+                              onTap: () => _adjustStart(0.1),
+                            ),
+                          ],
+                        ),
 
-                          // End point fine control
-                          Row(
-                            children: [
-                              _StepButton(
-                                label: '-0.1s',
-                                onTap: () => _adjustEnd(-0.1),
+                        // End point fine control
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StepButton(
+                              label: '-0.1s',
+                              onTap: () => _adjustEnd(-0.1),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              t.endTimeLabel(
+                                _formatDuration(_endSeconds, showTenths: true),
                               ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(
-                                t.endTimeLabel(_formatDuration(_endSeconds, showTenths: true)),
-                                style: AppTypography.caption2.copyWith(
-                                  color: AppColors.textSecondaryDark,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              _StepButton(
-                                label: '+0.1s',
-                                onTap: () => _adjustEnd(0.1),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                              style: AppTypography.caption2
+                                  .copyWith(
+                                    color: AppColors.textSecondaryDark,
+                                  )
+                                  .tabularFigures(),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            _StepButton(
+                              label: '+0.1s',
+                              onTap: () => _adjustEnd(0.1),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -430,21 +465,31 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.textOnDark.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.textOnDark.withValues(alpha: 0.24), width: 0.8),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.textOnDark,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
+    return Material(
+      color: AppColors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.xsRadius,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 30, minWidth: 40),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.textOnDark.withValues(alpha: 0.12),
+            borderRadius: AppRadius.xsRadius,
+            border: Border.all(
+              color: AppColors.textOnDark.withValues(alpha: 0.24),
+              width: 0.8,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppTypography.caption2Emphasized
+                .copyWith(color: AppColors.textOnDark)
+                .tabularFigures(),
           ),
         ),
       ),

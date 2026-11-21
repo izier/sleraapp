@@ -1,5 +1,4 @@
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +8,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -325,21 +327,28 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       recipeControllerProvider.select((s) => s.isLoading),
     );
 
+    final ext = AppThemeExtension.of(context);
+
     if (user == null) {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              leading: const SleraBackButton(),
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               title: Text(t.createRecipe),
             ),
             SliverFillRemaining(
               child: Center(
                 child: authState.isLoading
                     ? const AppleLoadingIndicator()
-                    : Text(t.notAuthenticated),
+                    : AppEmptyState.empty(
+                        iconPair: AppIcons.lock,
+                        title: t.notAuthenticated,
+                      ),
               ),
             ),
           ],
@@ -351,18 +360,19 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar.large(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            surfaceTintColor: Theme.of(context).colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            leading: SleraIconButton.ghost(
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            leading: SleraBackButton(
               appIcon: AppIcons.close,
               onPressed: () => context.pop(),
             ),
             title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
             actions: [
               if (widget.recipe == null &&
-                  ref.watch(recipeDraftProvider) != null)
-                SleraIconButton.ghost(
+                  ref.watch(recipeDraftProvider) != null) ...[
+                SleraIconButton.tonal(
                   tooltip: t.clearDraft,
                   onPressed: () {
                     ref.read(recipeDraftProvider.notifier).clearDraft();
@@ -381,14 +391,13 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   },
                   appIcon: AppIcons.delete,
                 ),
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.md),
-                child: SleraButton.filled(
-                  onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-                  isLoading: isSaving,
-                  label: t.saveRecipe,
-                  size: SleraButtonSize.small,
-                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              SleraButton.filled(
+                onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
+                isLoading: isSaving,
+                label: t.saveRecipe,
+                size: SleraButtonSize.small,
               ),
             ],
           ),
@@ -462,50 +471,17 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     }
   }
 
-  void _showTagPicker() {
+  Future<void> _showTagPicker() async {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final controller = TextEditingController();
-    AdaptiveDialog.show(
+    final val = await showSleraTextInputDialog(
       context,
       title: t.addTag,
-      contentWidget: TextField(
-        controller: controller,
-        autofocus: true,
-        style: AppTypography.subheadline,
-        decoration: InputDecoration(
-          hintText: t.tagHint,
-          hintStyle: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        onSubmitted: (val) {
-          if (val.trim().isNotEmpty) {
-            setState(() => tags = [...tags, val.trim().toLowerCase()]);
-            _updateDraft();
-          }
-          Navigator.pop(context);
-        },
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () {
-            if (controller.text.trim().isNotEmpty) {
-              setState(
-                () => tags = [...tags, controller.text.trim().toLowerCase()],
-              );
-              _updateDraft();
-            }
-            Navigator.pop(context);
-          },
-          child: Text(t.save),
-        ),
-      ],
+      hintText: t.tagHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
     );
+    if (!mounted || val == null || val.isEmpty) return;
+    setState(() => tags = [...tags, val.toLowerCase()]);
+    _updateDraft();
   }
 }

@@ -1,7 +1,8 @@
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 
 class VariationSelector extends StatelessWidget {
   const VariationSelector({
@@ -15,71 +16,65 @@ class VariationSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final isOriginal = activeTitle.toLowerCase().contains('original');
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+    final content = Row(
+      children: [
+        AppIcon(
+          AppIcons.aiSparkles,
+          color: isOriginal ? ext.textSecondary : ext.primaryText,
+          size: AppIconSize.control,
         ),
-        decoration: BoxDecoration(
-          color: isOriginal
-              ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
-              : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isOriginal
-                ? theme.colorScheme.outlineVariant
-                : theme.colorScheme.primary.withValues(alpha: 0.2),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isOriginal ? t.original : t.aiVariationActive,
+                style: AppTypography.caption2Emphasized.copyWith(
+                  color: isOriginal ? ext.textSecondary : ext.primaryText,
+                ),
+              ),
+              Text(
+                activeTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
+            ],
           ),
         ),
-        child: Row(
-          children: [
-            AppIcon(
-              AppIcons.aiSparkles,
-              color: isOriginal
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.primary,
-              size: AppIconSize.control,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isOriginal ? t.original : t.aiVariationActive,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: isOriginal
-                          ? theme.colorScheme.onSurfaceVariant
-                          : theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    activeTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            AppIcon(
-              AppIcons.forward,
-              size: AppIconSize.inline,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
+        AppIcon(
+          AppIcons.forward,
+          size: AppIconSize.inline,
+          color: ext.textTertiary,
         ),
-      ),
+      ],
     );
+
+    return isOriginal
+        ? SleraCard.outlined(
+            onTap: onTap,
+            borderRadius: AppRadius.md,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: content,
+          )
+        : SleraCard.tonal(
+            onTap: onTap,
+            borderRadius: AppRadius.md,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: content,
+          );
   }
 }

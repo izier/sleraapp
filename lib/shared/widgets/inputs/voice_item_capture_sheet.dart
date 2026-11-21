@@ -307,9 +307,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final transcript = _transcript.trim();
     final canReview = transcript.isNotEmpty;
     final statusText = _permissionDenied
@@ -354,7 +352,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
                             selected: true,
                             size: AppIconSize.control,
                             color: _isListening
-                                ? theme.colorScheme.primary
+                                ? appTheme.primaryText
                                 : appTheme.textSecondary,
                           ),
                         ),
@@ -411,7 +409,7 @@ class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
                     '$_currentSessionTranscript...',
                     style: AppTypography.headline.copyWith(
                       fontStyle: FontStyle.italic,
-                      color: theme.colorScheme.primary,
+                      color: appTheme.primaryText,
                     ),
                   ),
               ],

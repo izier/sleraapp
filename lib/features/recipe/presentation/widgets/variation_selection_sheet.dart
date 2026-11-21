@@ -1,5 +1,7 @@
 import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/buttons/slera_filter_chip.dart';
 import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
@@ -8,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
 
@@ -74,7 +76,7 @@ class _VariationSelectionSheetState
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final suggestions = widget.suggestions.isEmpty
         ? _defaultSuggestions()
         : widget.suggestions;
@@ -86,6 +88,7 @@ class _VariationSelectionSheetState
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSearchBar(
           controller: _searchController,
@@ -102,25 +105,23 @@ class _VariationSelectionSheetState
             Navigator.pop(context);
           },
         ),
-        const Divider(height: 32),
+        Divider(height: AppSpacing.xl, thickness: 0.5, color: ext.dividerColor),
 
         // AI Generation Section
         Text(
           t.generateNewWithAi,
-          style: AppTypography.headline.copyWith(
-            color: theme.colorScheme.primary,
-          ),
+          style: AppTypography.headline.copyWith(color: ext.primaryText),
         ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: suggestions.map((suggestion) {
-            return _AiQuickAction(
+            return SleraFilterChip(
               label: _suggestionLabel(t, suggestion),
-              icon: _suggestionIcon(suggestion),
-              color: _suggestionColor(theme, suggestion),
-              onTap: () => widget.onGenerate?.call(
+              appIcon: _suggestionIcon(suggestion),
+              selected: false,
+              onSelected: () => widget.onGenerate?.call(
                 _suggestionPrompt(t, suggestion),
                 goalKey: suggestion.key,
               ),
@@ -147,20 +148,19 @@ class _VariationSelectionSheetState
           },
         ),
         const SizedBox(height: AppSpacing.lg),
-        const Divider(height: 1),
+        Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
         const SizedBox(height: AppSpacing.md),
 
         if (filtered.isEmpty && _query.isNotEmpty)
-          Center(
-            child: Text(t.noRecipesFound, style: AppTypography.subheadline),
+          AppEmptyState.empty(
+            iconPair: AppIcons.search,
+            title: t.noRecipesFound,
+            compact: true,
           )
         else if (filtered.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
           Text(
             t.cachedVariations,
-            style: AppTypography.headline.copyWith(
-              color: theme.colorScheme.secondary,
-            ),
+            style: AppTypography.headline.copyWith(color: ext.aiText),
           ),
           const SizedBox(height: AppSpacing.sm),
           ...filtered.map(
@@ -174,32 +174,8 @@ class _VariationSelectionSheetState
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.huge),
+        const SizedBox(height: AppSpacing.md),
       ],
-    );
-  }
-}
-
-class _AiQuickAction extends StatelessWidget {
-  const _AiQuickAction({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-  final String label;
-  final AppIconPair icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: AppIcon(icon, size: AppIconSize.inline - 2, color: color),
-      label: Text(label, style: AppTypography.caption1Emphasized),
-      onPressed: onTap,
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
     );
   }
 }
@@ -328,19 +304,6 @@ AppIconPair _suggestionIcon(VariationGoalSuggestion suggestion) {
   };
 }
 
-Color _suggestionColor(ThemeData theme, VariationGoalSuggestion suggestion) {
-  return switch (suggestion.category) {
-    VariationGoalCategory.dietary => theme.colorScheme.primary,
-    VariationGoalCategory.restriction => theme.colorScheme.error,
-    VariationGoalCategory.allergy => theme.colorScheme.error,
-    VariationGoalCategory.goal => theme.colorScheme.tertiary,
-    VariationGoalCategory.equipment => theme.colorScheme.secondary,
-    VariationGoalCategory.household => theme.colorScheme.primary,
-    VariationGoalCategory.cuisine => theme.colorScheme.secondary,
-    VariationGoalCategory.regional => theme.colorScheme.tertiary,
-  };
-}
-
 class _VariationTile extends StatelessWidget {
   const _VariationTile({
     required this.title,
@@ -356,35 +319,33 @@ class _VariationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
+    final tile = SleraListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      leadingIcon: isOriginal ? AppIcons.back : AppIcons.aiSparkles,
+      leadingTone: isOriginal ? ext.primaryText : ext.aiText,
+      title: title,
+      subtitle: description,
+      showChevron: true,
+      onTap: onTap,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: SleraCard.outlined(
-        color: isOriginal
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.1)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: AppRadius.md,
-        borderColor: isOriginal
-            ? theme.colorScheme.primary.withValues(alpha: 0.2)
-            : theme.colorScheme.outlineVariant,
-        padding: EdgeInsets.zero,
-        child: SleraListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.xs,
-          ),
-          leading: AppIcon(
-            isOriginal ? AppIcons.back : AppIcons.aiSparkles,
-            color: isOriginal
-                ? theme.colorScheme.primary
-                : theme.colorScheme.secondary,
-          ),
-          title: title,
-          subtitle: description,
-          onTap: onTap,
-        ),
-      ),
+      child: isOriginal
+          ? SleraCard.tonal(
+              borderRadius: AppRadius.md,
+              padding: EdgeInsets.zero,
+              child: tile,
+            )
+          : SleraCard.outlined(
+              borderRadius: AppRadius.md,
+              padding: EdgeInsets.zero,
+              child: tile,
+            ),
     );
   }
 }

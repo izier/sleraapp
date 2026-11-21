@@ -8,6 +8,7 @@ import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
@@ -100,9 +101,7 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final containerBg = ext.surfaceAltColor;
-    final activeThumbColor = isDark
-        ? AppColors.dividerDark
-        : AppColors.surfaceLight;
+    final activeThumbColor = isDark ? ext.surfaceElevatedColor : ext.cardColor;
 
     final double animValue;
     final int activeIndex;
@@ -187,14 +186,9 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           decoration: BoxDecoration(
             color: activeThumbColor,
             borderRadius: AppRadius.pillRadius,
-            boxShadow: [
-              BoxShadow(
-                color: (isDark ? AppColors.overlayDark : AppColors.overlayLight)
-                    .withValues(alpha: isDark ? 0.28 : 0.08),
-                blurRadius: 4,
-                offset: const Offset(0, 1.5),
-              ),
-            ],
+            boxShadow: isDark
+                ? AppShadows.tabThumbDark
+                : AppShadows.tabThumbLight,
           ),
         );
 

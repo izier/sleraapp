@@ -1,10 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -25,7 +23,6 @@ class BlockedUsersPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
     final blockedIdsAsync = ref.watch(blockedUsersProvider);
 
     return SettingsDetailScaffold(
@@ -90,14 +87,9 @@ class BlockedUsersPage extends ConsumerWidget {
               child: AppleLoadingIndicator(size: 24),
             ),
           ),
-          error: (err, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Text(
-                t.failedToLoadBlockedUsers,
-                style: AppTypography.subheadline.copyWith(color: ext.errorText),
-              ),
-            ),
+          error: (err, _) => AppEmptyState.error(
+            title: t.failedToLoadBlockedUsers,
+            message: err.toString(),
           ),
         ),
       ],
@@ -155,13 +147,12 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
       subtitle: widget.profile.username.isNotEmpty
           ? '@${widget.profile.username}'
           : null,
-      trailing: _isUnblocking
-          ? const AppleLoadingIndicator(size: 16)
-          : SleraButton.filled(
-              label: t.unblock,
-              size: SleraButtonSize.small,
-              onPressed: _unblock,
-            ),
+      trailing: SleraButton.filled(
+        label: t.unblock,
+        size: SleraButtonSize.small,
+        isLoading: _isUnblocking,
+        onPressed: _isUnblocking ? null : _unblock,
+      ),
     );
   }
 }

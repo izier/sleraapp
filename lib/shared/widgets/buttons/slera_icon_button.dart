@@ -5,6 +5,8 @@ import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 
 enum SleraIconButtonVariant { tonal, filled, outlined, ghost }
 
@@ -112,6 +114,7 @@ class SleraIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEnabled = onPressed != null;
 
     final Color effectiveBg;
@@ -142,64 +145,78 @@ class SleraIconButton extends StatelessWidget {
     final resolvedIconColor = isEnabled
         ? effectiveFg
         : effectiveFg.withValues(alpha: 0.4);
+    final inkBase = variant == SleraIconButtonVariant.filled
+        ? AppColors.white
+        : (isDark ? AppColors.white : AppColors.black);
+    final splashColor = inkBase.withValues(
+      alpha: variant == SleraIconButtonVariant.filled ? 0.16 : 0.08,
+    );
+    final highlightColor = inkBase.withValues(
+      alpha: variant == SleraIconButtonVariant.filled ? 0.10 : 0.05,
+    );
 
-    Widget button = Center(
-      widthFactor: 1.0,
-      heightFactor: 1.0,
-      child: SizedBox.square(
-        dimension: size.dimension,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: Material(
-                color: isEnabled || effectiveBg == AppColors.transparent
-                    ? effectiveBg
-                    : effectiveBg.withValues(alpha: 0.5),
-                shape: CircleBorder(side: borderSide),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: isEnabled
-                      ? () {
-                          HapticFeedback.lightImpact();
-                          onPressed!();
-                        }
-                      : null,
-                  customBorder: const CircleBorder(),
-                  splashColor: AppColors.primary.withValues(alpha: 0.12),
-                  highlightColor: AppColors.primary.withValues(alpha: 0.08),
-                  child: Center(
-                    child: appIcon != null
-                        ? AppIcon(
-                            appIcon!,
-                            selected: selected,
-                            size: size.iconSize,
-                            color: resolvedIconColor,
-                          )
-                        : Icon(
-                            icon,
-                            size: size.iconSize,
-                            color: resolvedIconColor,
-                          ),
+    Widget button = Semantics(
+      button: true,
+      enabled: isEnabled,
+      label: tooltip,
+      child: Center(
+        widthFactor: 1.0,
+        heightFactor: 1.0,
+        child: SizedBox.square(
+          dimension: size.dimension,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Material(
+                  color: isEnabled || effectiveBg == AppColors.transparent
+                      ? effectiveBg
+                      : effectiveBg.withValues(alpha: 0.5),
+                  shape: CircleBorder(side: borderSide),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: isEnabled
+                        ? () {
+                            HapticFeedback.lightImpact();
+                            onPressed!();
+                          }
+                        : null,
+                    customBorder: const CircleBorder(),
+                    splashColor: splashColor,
+                    highlightColor: highlightColor,
+                    child: Center(
+                      child: appIcon != null
+                          ? AppIcon(
+                              appIcon!,
+                              selected: selected,
+                              size: size.iconSize,
+                              color: resolvedIconColor,
+                            )
+                          : Icon(
+                              icon,
+                              size: size.iconSize,
+                              color: resolvedIconColor,
+                            ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (hasBadge)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: badgeColor ?? AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ext.bgColor, width: 1.5),
+              if (hasBadge)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: AppSpacing.sm,
+                    height: AppSpacing.sm,
+                    decoration: BoxDecoration(
+                      color: badgeColor ?? AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: ext.bgColor, width: 1.5),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -213,5 +230,70 @@ class SleraIconButton extends StatelessWidget {
     }
 
     return button;
+  }
+}
+
+/// Circular tonal popup menu trigger matching [SleraIconButton.tonal] for AppBars.
+class SleraHeaderPopupButton<T> extends StatelessWidget {
+  const SleraHeaderPopupButton({
+    super.key,
+    required this.appIcon,
+    required this.itemBuilder,
+    required this.onSelected,
+    this.tooltip,
+    this.size = SleraIconButtonSize.medium,
+    this.color,
+    this.iconColor,
+  });
+
+  final AppIconPair appIcon;
+  final PopupMenuItemBuilder<T> itemBuilder;
+  final PopupMenuItemSelected<T> onSelected;
+  final String? tooltip;
+  final SleraIconButtonSize size;
+  final Color? color;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final isDarkForeground = iconColor == AppColors.textOnDark;
+    final resolvedBg =
+        color ?? (isDarkForeground ? AppColors.overlayMid : ext.surfaceAltColor);
+    final resolvedBorderColor = isDarkForeground
+        ? AppColors.textOnDark.withValues(alpha: 0.16)
+        : ext.borderHairline;
+    return Center(
+      widthFactor: 1.0,
+      heightFactor: 1.0,
+      child: SizedBox.square(
+        dimension: size.dimension,
+        child: Material(
+          color: resolvedBg,
+          shape: CircleBorder(
+            side: BorderSide(color: resolvedBorderColor, width: 0.6),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: PopupMenuButton<T>(
+            tooltip: tooltip,
+            padding: EdgeInsets.zero,
+            color: isDarkForeground
+                ? AppColors.surfaceAltDark
+                : ext.surfaceElevatedColor,
+            shape: SleraShapes.card(
+              radius: AppRadius.md,
+              side: BorderSide(color: resolvedBorderColor, width: 0.5),
+            ),
+            onSelected: onSelected,
+            itemBuilder: itemBuilder,
+            icon: AppIcon(
+              appIcon,
+              size: size.iconSize,
+              color: iconColor ?? ext.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

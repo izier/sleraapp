@@ -2,14 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/chat_message.dart';
 
 class CookingSessionBubble extends StatelessWidget {
@@ -24,120 +26,110 @@ class CookingSessionBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Banner Image or Header
-          if (message.cookingRecipeImageUrl != null)
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppRadius.card),
-              ),
-              child: Image.network(
-                message.cookingRecipeImageUrl!,
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Banner Image or Header
+            if (message.cookingRecipeImageUrl != null &&
+                message.cookingRecipeImageUrl!.isNotEmpty)
+              RecipeImage(
+                url: message.cookingRecipeImageUrl!,
                 height: 120,
                 width: double.infinity,
                 fit: BoxFit.cover,
+                borderRadius: BorderRadius.zero,
               ),
-            ),
 
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: AppSpacing.xs / 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(AppRadius.xs),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AppIcon.svg(
-                            SleraIcons.flameFill,
-                            size: AppIconSize.inline,
-                            color: AppColors.secondary,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            t.chatCookingSessionLive,
-                            style: AppTypography.caption2.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.secondary,
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ext.warningBg,
+                          borderRadius: AppRadius.xsRadius,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppIcon.svg(
+                              SleraIcons.flameFill,
+                              size: AppIconSize.xs,
+                              color: ext.warningText,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (message.cookingStepCount != null) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        t.chatStepsCount(message.cookingStepCount!),
-                        style: AppTypography.caption1.copyWith(
-                          color: textSecondary,
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              t.chatCookingSessionLive,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: ext.warningText,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                      if (message.cookingStepCount != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            t.chatStepsCount(message.cookingStepCount!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-
-                Text(
-                  message.cookingRecipeTitle ?? t.chatCookingSessionLive,
-                  style: AppTypography.headline.copyWith(color: textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // Join Button
-                SleraButton.filled(
-                  size: SleraButtonSize.small,
-                  width: double.infinity,
-                  icon: const AppIcon.svg(
-                    SleraIcons.play_circleFill,
-                    size: AppIconSize.control,
-                    color: AppColors.textOnPrimary,
                   ),
-                  label: t.chatJoinCooking,
-                  onPressed: () {
-                    if (message.recipeId != null) {
-                      context.push(
-                        RouteNames.recipeDetailPath(message.recipeId!),
-                      );
-                    }
-                  },
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+
+                  Text(
+                    message.cookingRecipeTitle ?? t.chatCookingSessionLive,
+                    style: AppTypography.headline.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
+                  // Join Button
+                  SleraButton.filled(
+                    size: SleraButtonSize.small,
+                    width: double.infinity,
+                    icon: const AppIcon.svg(
+                      SleraIcons.play_circleFill,
+                      size: AppIconSize.control,
+                      color: AppColors.textOnPrimary,
+                    ),
+                    label: t.chatJoinCooking,
+                    onPressed: () {
+                      if (message.recipeId != null) {
+                        context.push(
+                          RouteNames.recipeDetailPath(message.recipeId!),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

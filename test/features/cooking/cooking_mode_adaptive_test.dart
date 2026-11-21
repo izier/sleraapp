@@ -9,6 +9,7 @@ import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/cooking/presentation/pages/cooking_mode_page.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
+import 'package:slera/features/cooking/presentation/widgets/step_youtube_embed.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
@@ -359,6 +360,124 @@ void main() {
         await tester.tap(stopAlarmFinder);
         await tester.pump();
         expect(notifier.dismissAlarmCount, 1);
+      },
+    );
+
+    testWidgets(
+      'preserves singular StepYouTubeEmbed element identity when toggling larger video',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final recipe = Recipe(
+          id: 'recipe-video-state-1',
+          title: 'Baba Ghanoush',
+          description: 'Smoky roasted eggplant dip',
+          ingredients: const [
+            Ingredient(
+              id: 'ing-1',
+              name: 'eggplant',
+              displayName: 'Eggplant',
+              quantity: 2,
+              unit: 'pcs',
+              ingredientId: 'eggplant',
+            ),
+          ],
+          steps: const [
+            recipe_step.Step(
+              index: 0,
+              instruction: 'Roast the eggplants until soft.',
+              timers: [60],
+              videoTimestamp: 19,
+            ),
+          ],
+          authorId: 'user-1',
+          createdAt: DateTime(2026, 1, 1),
+          servings: 2,
+          sourceType: 'youtube',
+          videoUrl: 'https://www.youtube.com/shorts/Pap9qlLcweI',
+          originalLanguage: 'en',
+          visibility: 'public',
+        );
+
+        final notifier = _FakeTestCookingNotifier(
+          CookingState(
+            activeRecipeId: recipe.id,
+            sessions: {
+              recipe.id: RecipeCookingState(
+                recipe: recipe,
+                currentStepIndex: 0,
+                timers: const [],
+                updatedAt: DateTime(2026, 1, 1),
+              ),
+            },
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+              cookingProvider.overrideWith((ref) => notifier),
+              personalizationProvider.overrideWith(
+                () => _FakePersonalizationNotifier(_buildPersonalization()),
+              ),
+            ],
+            child: MaterialApp(
+              theme: appLightTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: CookingPage(recipe: recipe),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(tester.takeException(), isNull);
+        final initialEmbedElement =
+            tester.element(find.byType(StepYouTubeEmbed));
+        final initialSyncState = tester.state<StepVideoSyncState>(
+          find.byType(StepVideoSync),
+        );
+        final initialSize = tester.getSize(find.byType(StepYouTubeEmbed));
+
+        final t = AppLocalizations.of(
+          tester.element(find.byType(CookingPage)),
+        )!;
+        await tester.tap(find.text(t.cookingVideoExpandTooltip));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(
+          tester.element(find.byType(StepYouTubeEmbed)),
+          same(initialEmbedElement),
+        );
+        expect(
+          tester.state<StepVideoSyncState>(find.byType(StepVideoSync)),
+          same(initialSyncState),
+        );
+        expect(
+          tester.getSize(find.byType(StepYouTubeEmbed)).height,
+          greaterThan(initialSize.height),
+        );
+
+        await tester.tap(find.text(t.cookingVideoCollapseTooltip));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(
+          tester.element(find.byType(StepYouTubeEmbed)),
+          same(initialEmbedElement),
+        );
+        expect(
+          tester.state<StepVideoSyncState>(find.byType(StepVideoSync)),
+          same(initialSyncState),
+        );
       },
     );
   });

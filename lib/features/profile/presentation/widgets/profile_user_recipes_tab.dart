@@ -159,7 +159,9 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
                           onTap: () => context.push(
                             RouteNames.recipeDetailPath(recipe.id),
                           ),
-                          trailing: _UserRecipeMenuButton(recipe: recipe),
+                          trailing: widget.isSelf
+                              ? _UserRecipeMenuButton(recipe: recipe)
+                              : null,
                         ),
                       );
                     }, childCount: filtered.length),
@@ -170,7 +172,15 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 }

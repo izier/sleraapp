@@ -82,7 +82,7 @@ class _AiCreditMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final resetDate = DateFormat.yMMMd(
       locale,
@@ -102,7 +102,7 @@ class _AiCreditMeter extends StatelessWidget {
               child: Text(
                 t.subscriptionTierLabel(_tierLabel(t, snapshot.tier)),
                 style: AppTypography.footnoteEmphasized.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                 ),
               ),
             ),
@@ -120,12 +120,8 @@ class _AiCreditMeter extends StatelessWidget {
           child: LinearProgressIndicator(
             minHeight: AppSpacing.sm,
             value: monthlyValue,
-            backgroundColor: theme.colorScheme.outlineVariant.withValues(
-              alpha: 0.45,
-            ),
-            valueColor: AlwaysStoppedAnimation<Color>(
-              theme.colorScheme.primary,
-            ),
+            backgroundColor: ext.surfaceAltColor,
+            valueColor: AlwaysStoppedAnimation<Color>(ext.primaryText),
           ),
         ),
         const SizedBox(height: AppSpacing.base),
@@ -152,38 +148,40 @@ class _AiCreditMeter extends StatelessWidget {
         const SizedBox(height: AppSpacing.base),
         Text(
           t.aiCreditResetDate(resetDate),
-          style: AppTypography.footnote.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           t.aiCreditResetUtcNote,
-          style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           snapshot.isPooled ? t.aiCreditPooled : t.aiCreditSolo,
-          style: AppTypography.footnote.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+        ),
+        Divider(height: AppSpacing.lg, color: ext.dividerColor),
+        Text(
+          t.aiCreditCostsTitle,
+          style: AppTypography.footnoteEmphasized.copyWith(
+            color: ext.textPrimary,
           ),
         ),
-        const Divider(height: AppSpacing.lg),
-        Text(t.aiCreditCostsTitle, style: AppTypography.footnoteEmphasized),
         const SizedBox(height: AppSpacing.xs),
         Text(
           t.aiCreditCostSummary(
             AiCreditPolicy.costFor(AiCreditAction.recipeTextImport),
             AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport),
           ),
-          style: AppTypography.footnote.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.base),
-        Text(t.planOptionsTitle, style: AppTypography.footnoteEmphasized),
+        Text(
+          t.planOptionsTitle,
+          style: AppTypography.footnoteEmphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xs),
         ...SubscriptionTier.values.map(
           (tier) => Padding(
@@ -221,98 +219,65 @@ class _PlanOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final entitlement = AiCreditPolicy.entitlementFor(tier);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: isCurrent
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.22)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isCurrent
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _tierLabel(t, tier),
-                    style: AppTypography.footnoteEmphasized.copyWith(
-                      color: isCurrent
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                    ),
+    return SleraCard(
+      variant: isCurrent ? SleraCardVariant.tonal : SleraCardVariant.outlined,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderColor: isCurrent ? ext.tonalBorder : ext.borderHairline,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _tierLabel(t, tier),
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: isCurrent ? ext.primaryText : ext.textPrimary,
                   ),
                 ),
-                if (isCurrent)
-                  AppIcon(
-                    AppIcons.verifiedSeal,
-                    size: AppIconSize.inline,
-                    color: theme.colorScheme.primary,
-                    selected: true,
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _TinyPlanFact(
-                  label: t.planOptionCredits(entitlement.monthlyCredits),
+              ),
+              if (isCurrent)
+                AppIcon(
+                  AppIcons.verifiedSeal,
+                  size: AppIconSize.inline,
+                  color: ext.primaryText,
+                  selected: true,
                 ),
-                _TinyPlanFact(
-                  label: t.planOptionDaily(entitlement.dailyGuardrail),
-                ),
-                _TinyPlanFact(
-                  label: t.planOptionAccounts(entitlement.maxAccounts),
-                ),
-                _TinyPlanFact(
-                  label: t.planOptionKitchens(entitlement.maxKitchens),
-                ),
-                _TinyPlanFact(
-                  label: entitlement.isPooled
-                      ? t.planOptionPooled
-                      : t.planOptionSolo,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TinyPlanFact extends StatelessWidget {
-  const _TinyPlanFact({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Text(
-        label,
-        style: AppTypography.caption2.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              SleraBadge(
+                label: t.planOptionCredits(entitlement.monthlyCredits),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionDaily(entitlement.dailyGuardrail),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionAccounts(entitlement.maxAccounts),
+                compact: true,
+              ),
+              SleraBadge(
+                label: t.planOptionKitchens(entitlement.maxKitchens),
+                compact: true,
+              ),
+              SleraBadge(
+                label: entitlement.isPooled
+                    ? t.planOptionPooled
+                    : t.planOptionSolo,
+                compact: true,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -326,7 +291,7 @@ class _RewardSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,26 +320,27 @@ class _RewardSummary extends StatelessWidget {
         Text(
           t.rewardTrustLevel(_trustLabel(t, summary.trustLevel)),
           style: AppTypography.footnoteEmphasized.copyWith(
-            color: theme.colorScheme.primary,
+            color: ext.primaryText,
           ),
         ),
         if (!summary.hasEvents) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
             t.rewardNoEventsYet,
-            style: AppTypography.footnote.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
           ),
         ],
-        const Divider(height: AppSpacing.lg),
-        Text(t.rewardRedemptionTitle, style: AppTypography.footnoteEmphasized),
+        Divider(height: AppSpacing.lg, color: ext.dividerColor),
+        Text(
+          t.rewardRedemptionTitle,
+          style: AppTypography.footnoteEmphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           t.rewardRedemptionBody,
-          style: AppTypography.footnote.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
@@ -382,9 +348,7 @@ class _RewardSummary extends StatelessWidget {
             summary.monthlyRewardCap,
             summary.monthlyAcceptedPoints,
           ),
-          style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
         ),
       ],
     );
@@ -406,7 +370,6 @@ class _InsightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
 
     return SleraCard.elevated(
@@ -415,13 +378,16 @@ class _InsightCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppIcon(
-                icon,
-                color: theme.colorScheme.primary,
-                size: AppIconSize.nav,
-              ),
+              AppIcon(icon, color: ext.primaryText, size: AppIconSize.nav),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(title, style: AppTypography.headline)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.headline.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),

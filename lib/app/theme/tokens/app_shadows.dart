@@ -50,13 +50,40 @@ class AppShadows {
     ),
   ];
 
-  // Floating capsule navigation bar
+  // Floating capsule navigation bar & HUD toasts
   static const List<BoxShadow> floatingNav = [
     BoxShadow(
       color: AppColors.cardShadowLight,
       blurRadius: 20,
       offset: Offset(0, 6),
       spreadRadius: -2,
+    ),
+  ];
+
+  // Subtle dark-mode depth for floating pills (nav bar, HUD toasts, PiP)
+  static const List<BoxShadow> floatingNavDark = [
+    BoxShadow(
+      color: AppColors.floatingShadowDark,
+      blurRadius: 18,
+      offset: Offset(0, 6),
+      spreadRadius: -2,
+    ),
+  ];
+
+  // Segmented tab bar active thumb
+  static const List<BoxShadow> tabThumbLight = [
+    BoxShadow(
+      color: AppColors.cardShadowLight,
+      blurRadius: 4,
+      offset: Offset(0, 1.5),
+    ),
+  ];
+
+  static const List<BoxShadow> tabThumbDark = [
+    BoxShadow(
+      color: AppColors.cardShadowDark,
+      blurRadius: 4,
+      offset: Offset(0, 1.5),
     ),
   ];
 

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:slera/app/theme/tokens/app_spacing.dart';
+import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/core/constants/app_constants.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 import 'package:slera/l10n/app_localizations.dart';
@@ -14,13 +14,13 @@ class SplashPage extends ConsumerStatefulWidget {
 }
 
 class _SplashPageState extends ConsumerState<SplashPage> {
-
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final splashBg = theme.scaffoldBackgroundColor;
+    final splashBg = ext.bgColor;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -47,7 +47,9 @@ class _SplashPageState extends ConsumerState<SplashPage> {
               const SizedBox(height: AppSpacing.base),
               Text(
                 t.loadingApp,
-                style: theme.textTheme.bodyMedium,
+                style: AppTypography.subheadline.copyWith(
+                  color: ext.textSecondary,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],

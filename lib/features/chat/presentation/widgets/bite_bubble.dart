@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../domain/entities/chat_message.dart';
@@ -26,8 +27,7 @@ class BiteBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final title = message.videoPostTitle ?? t.chatBiteVideo;
@@ -35,34 +35,21 @@ class BiteBubble extends StatelessWidget {
     final authorName = message.videoPostAuthorName;
     final authorAvatarUrl = message.videoPostAuthorAvatarUrl;
     final durationSeconds = message.videoPostDurationSeconds;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return GestureDetector(
-      onTap: () {
-        context.push(
-          RouteNames.videoFeed,
-          extra: {
-            if (message.videoPostId != null &&
-                message.videoPostId!.isNotEmpty)
-              'biteId': message.videoPostId!,
-          },
-        );
-      },
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 260),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-          borderRadius: AppRadius.cardRadius,
-          border: Border.all(
-            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-          ),
-          boxShadow: AppShadows.card,
-        ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260),
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        onTap: () {
+          context.push(
+            RouteNames.videoFeed,
+            extra: {
+              if (message.videoPostId != null &&
+                  message.videoPostId!.isNotEmpty)
+                'biteId': message.videoPostId!,
+            },
+          );
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -71,53 +58,43 @@ class BiteBubble extends StatelessWidget {
             Stack(
               alignment: Alignment.center,
               children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(AppRadius.card),
-                  ),
-                  child: thumbnailUrl != null && thumbnailUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: thumbnailUrl,
-                          height: 150,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            height: 150,
-                            color: isDark
-                                ? AppColors.surfaceDark
-                                : AppColors.surfaceAlt,
-                            child: const Center(
-                              child: AppleLoadingIndicator(size: 20),
-                            ),
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            height: 150,
-                            color: isDark
-                                ? AppColors.surfaceDark
-                                : AppColors.surfaceAlt,
-                            child: Center(
-                              child: AppIcon.svg(
-                                SleraIcons.play_rectangle,
-                                size: AppIconSize.hero,
-                                color: textSecondary,
-                              ),
-                            ),
-                          ),
-                        )
-                      : Container(
-                          height: 150,
-                          color: isDark
-                              ? AppColors.surfaceDark
-                              : AppColors.surfaceAlt,
-                          child: Center(
-                            child: AppIcon.svg(
-                              SleraIcons.play_rectangle,
-                              size: AppIconSize.hero,
-                              color: textSecondary,
-                            ),
-                          ),
+                if (thumbnailUrl != null && thumbnailUrl.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: thumbnailUrl,
+                    height: 150,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      height: 150,
+                      color: ext.surfaceAltColor,
+                      child: const Center(
+                        child: AppleLoadingIndicator(size: 20),
+                      ),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      height: 150,
+                      color: ext.surfaceAltColor,
+                      child: Center(
+                        child: AppIcon.svg(
+                          SleraIcons.play_rectangle,
+                          size: AppIconSize.hero,
+                          color: ext.textSecondary,
                         ),
-                ),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    height: 150,
+                    color: ext.surfaceAltColor,
+                    child: Center(
+                      child: AppIcon.svg(
+                        SleraIcons.play_rectangle,
+                        size: AppIconSize.hero,
+                        color: ext.textSecondary,
+                      ),
+                    ),
+                  ),
                 // Play Icon Button overlay
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.sm),
@@ -137,19 +114,18 @@ class BiteBubble extends StatelessWidget {
                     right: AppSpacing.xs,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: AppSpacing.xs / 2,
+                        horizontal: AppSpacing.xs6,
+                        vertical: 2,
                       ),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: AppColors.overlayDark,
-                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        borderRadius: AppRadius.xsRadius,
                       ),
                       child: Text(
                         '${durationSeconds ~/ 60}:${(durationSeconds % 60).toString().padLeft(2, '0')}',
-                        style: AppTypography.caption2.copyWith(
-                          color: AppColors.textOnDark,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.caption2Emphasized
+                            .copyWith(color: AppColors.textOnDark)
+                            .tabularFigures(),
                       ),
                     ),
                   ),
@@ -163,9 +139,8 @@ class BiteBubble extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppTypography.subheadline.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textPrimary,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: ext.textPrimary,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -180,7 +155,7 @@ class BiteBubble extends StatelessWidget {
                           child: Text(
                             '@$authorName',
                             style: AppTypography.caption1.copyWith(
-                              color: textSecondary,
+                              color: ext.textSecondary,
                               fontWeight: FontWeight.w500,
                             ),
                             maxLines: 1,

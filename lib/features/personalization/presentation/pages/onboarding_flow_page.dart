@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -13,10 +14,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/language_utils.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
 import '../widgets/custom_option_input.dart';
@@ -539,7 +543,7 @@ class _RegionStepState extends State<_RegionStep> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final popularCities = widget.region == 'Indonesia'
         ? _RegionStep._indonesiaCities
         : (widget.region == 'USA' ? _RegionStep._usaCities : const <String>[]);
@@ -563,15 +567,9 @@ class _RegionStepState extends State<_RegionStep> {
           }),
           if (widget.region.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            Container(
+            SleraCard.outlined(
+              borderColor: ext.tonalBorder,
               padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
-                ),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -579,25 +577,25 @@ class _RegionStepState extends State<_RegionStep> {
                     children: [
                       AppIcon.svg(
                         SleraIcons.location_city,
-                        size: 18,
-                        color: theme.colorScheme.primary,
+                        size: AppIconSize.control,
+                        color: ext.primaryText,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
                           t.personalizationCityTitle,
                           style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: ext.textPrimary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     t.personalizationCitySubtitle,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: ext.textSecondary,
                     ),
                   ),
                   if (popularCities.isNotEmpty) ...[
@@ -613,24 +611,12 @@ class _RegionStepState extends State<_RegionStep> {
                                 cityName.toLowerCase().contains(
                                   widget.city.toLowerCase(),
                                 ));
-                        return FilterChip(
-                          label: Text(cityName),
+                        return SleraFilterChip(
+                          label: cityName,
                           selected: isSelected,
-                          onSelected: (selected) {
-                            widget.onCityChanged(selected ? cityName : '');
+                          onSelected: () {
+                            widget.onCityChanged(isSelected ? '' : cityName);
                           },
-                          selectedColor: theme.colorScheme.primaryContainer,
-                          checkmarkColor: theme.colorScheme.primary,
-                          labelStyle: isSelected
-                              ? AppTypography.footnoteEmphasized.copyWith(
-                                  color: theme.colorScheme.onPrimaryContainer,
-                                )
-                              : AppTypography.footnote.copyWith(
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
                         );
                       }).toList(),
                     ),
@@ -651,13 +637,13 @@ class _RegionStepState extends State<_RegionStep> {
                         Text(
                           '${t.city}: ',
                           style: AppTypography.caption2.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
                         Text(
                           widget.city,
                           style: AppTypography.caption2Emphasized.copyWith(
-                            color: theme.colorScheme.primary,
+                            color: ext.primaryText,
                           ),
                         ),
                         const Spacer(),
@@ -665,8 +651,8 @@ class _RegionStepState extends State<_RegionStep> {
                           onTap: () => widget.onCityChanged(''),
                           child: Text(
                             t.clearAction,
-                            style: AppTypography.caption2.copyWith(
-                              color: theme.colorScheme.error,
+                            style: AppTypography.caption2Emphasized.copyWith(
+                              color: ext.errorText,
                             ),
                           ),
                         ),
@@ -677,17 +663,8 @@ class _RegionStepState extends State<_RegionStep> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            Container(
+            SleraCard.outlined(
               padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.5,
-                  ),
-                ),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -695,25 +672,25 @@ class _RegionStepState extends State<_RegionStep> {
                     children: [
                       AppIcon.svg(
                         SleraIcons.location_placemark,
-                        size: 18,
-                        color: theme.colorScheme.primary,
+                        size: AppIconSize.control,
+                        color: ext.primaryText,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
                           t.personalizationDetailedLocationTitle,
                           style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: ext.textPrimary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     t.personalizationDetailedLocationSubtitle,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: ext.textSecondary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -768,66 +745,34 @@ class _LocationInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: AppTypography.caption2Emphasized.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: ext.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.35,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
-            ),
-          ),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: AppSpacing.sm),
-                child: svgAsset != null
-                    ? AppIcon.svg(
-                        svgAsset!,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      )
-                    : AppIcon(
-                        AppIcons.location,
-                        size: AppIconSize.inline,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  style: AppTypography.subheadline.copyWith(
-                    color: theme.colorScheme.onSurface,
+        AppTextField(
+          controller: controller,
+          hintText: hint,
+          onChanged: onChanged,
+          prefixWidget: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.xs),
+            child: svgAsset != null
+                ? AppIcon.svg(
+                    svgAsset!,
+                    size: AppIconSize.inline,
+                    color: ext.textTertiary,
+                  )
+                : AppIcon(
+                    AppIcons.location,
+                    size: AppIconSize.inline,
+                    color: ext.textTertiary,
                   ),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: AppTypography.subheadline.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.sm,
-                    ),
-                  ),
-                  onChanged: onChanged,
-                ),
-              ),
-            ],
           ),
         ),
       ],

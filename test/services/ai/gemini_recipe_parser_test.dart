@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/services/ai/gemini_recipe_parser.dart';
@@ -141,6 +141,82 @@ Let me know if you need more recipes!
         () => GeminiRecipeParser.decodeJsonObjectForTesting('["item1", "item2"]'),
         throwsFormatException,
       );
+    });
+  });
+
+  group('GeminiRecipeParser multimodal evidence helpers', () {
+    test('extractYouTubeWatchUrl matches explicit video headers and ignores random body links', () {
+      expect(
+        GeminiRecipeParser.extractYouTubeWatchUrlForTesting(
+          'https://www.youtube.com/watch?feature=shared&v=dQw4w9WgXcQ',
+        ),
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(
+        GeminiRecipeParser.extractYouTubeWatchUrlForTesting(
+          'SOURCE URL: https://foodblog.example/pasta\nEMBEDDED VIDEO URL: https://youtu.be/AbCdEf12345\n',
+        ),
+        'https://www.youtube.com/watch?v=AbCdEf12345',
+      );
+      expect(
+        GeminiRecipeParser.extractYouTubeWatchUrlForTesting(
+          'SOURCE URL: https://foodblog.example/pasta\nVISIBLE PAGE TEXT:\nSubscribe at https://youtu.be/NotARecipe1\n',
+        ),
+        isNull,
+      );
+    });
+
+    test('extractCarouselImageUrls parses CAROUSEL IMAGES JSON array', () {
+      const evidence =
+          'SOURCE URL: https://www.tiktok.com/@chef/photo/123\n'
+          'CAROUSEL IMAGES:\n'
+          '["https://cdn.example.com/1.jpg","https://cdn.example.com/2.jpg"]\n';
+      expect(
+        GeminiRecipeParser.extractCarouselImageUrlsForTesting(evidence),
+        ['https://cdn.example.com/1.jpg', 'https://cdn.example.com/2.jpg'],
+      );
+    });
+
+    test('extractRecipeMaps parses multi-recipe video arrays and single recipes', () {
+      final multi = GeminiRecipeParser.extractRecipeMaps({
+        'needsMoreContent': false,
+        'recipes': [
+          {
+            'title': 'Recipe A',
+            'ingredients': [
+              {'name': 'Chicken', 'quantity': 200, 'unit': 'g', 'ingredientId': 'chicken'},
+            ],
+            'steps': [
+              {'instruction': 'Grill chicken', 'timers': [], 'videoTimestamp': 4, 'videoEndTimestamp': 35},
+            ],
+          },
+          {
+            'title': 'Recipe B',
+            'ingredients': [
+              {'name': 'Tofu', 'quantity': 150, 'unit': 'g', 'ingredientId': 'tofu'},
+            ],
+            'steps': [
+              {'instruction': 'Pan-sear tofu', 'timers': [], 'videoTimestamp': 38, 'videoEndTimestamp': 72},
+            ],
+          },
+        ],
+      });
+      expect(multi.length, 2);
+      expect(multi[0]['title'], 'Recipe A');
+      expect(multi[1]['title'], 'Recipe B');
+
+      final single = GeminiRecipeParser.extractRecipeMaps({
+        'needsMoreContent': false,
+        'title': 'Single Dish',
+        'ingredients': [
+          {'name': 'Rice', 'quantity': 1, 'unit': 'cup', 'ingredientId': 'rice'},
+        ],
+        'steps': [
+          {'instruction': 'Cook rice', 'timers': []},
+        ],
+      });
+      expect(single.length, 1);
+      expect(single.first['title'], 'Single Dish');
     });
   });
 }

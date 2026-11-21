@@ -592,6 +592,144 @@ void main() {
       expect(extraction.pageText, contains('10 buah cabai rawit'));
       expect(extraction.hasRecipeEvidence, isTrue);
     });
+
+    test('detects direct video URLs, Streamable, and arbitrary YouTube query param order', () {
+      expect(
+        WebRecipeExtractor.isDirectVideoUrl('https://cdn.example.com/pasta.mp4?token=1'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://cdn.example.com/pasta.mp4'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.isVideoPlatformUrl('https://streamable.com/abc123'),
+        isTrue,
+      );
+      expect(
+        WebRecipeExtractor.extractVideoIdFromUrl(
+          'https://www.youtube.com/watch?feature=shared&v=dQw4w9WgXcQ&t=5',
+        ),
+        'dQw4w9WgXcQ',
+      );
+      expect(
+        WebRecipeExtractor.extractVideoIdFromUrl(
+          'https://www.youtube.com/live/AbCdEf12345?si=xyz',
+        ),
+        'AbCdEf12345',
+      );
+    });
+
+    test('unwrapLoginRedirectUrl recovers canonical social post URLs', () {
+      expect(
+        WebRecipeExtractor.unwrapLoginRedirectUrl(
+          'https://www.instagram.com/accounts/login/?next=%2Freel%2FC888XYZ%2F',
+        ),
+        'https://www.instagram.com/reel/C888XYZ/',
+      );
+      expect(
+        WebRecipeExtractor.unwrapLoginRedirectUrl(
+          'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F999',
+        ),
+        'https://www.facebook.com/reel/999',
+      );
+    });
+
+    test('parseTikTokData extracts photo carousel slides and alternate video URLs', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseTikTokData(
+        sourceUrl: 'https://www.tiktok.com/@chef/photo/7500001',
+        tikwmData: {
+          'id': '7500001',
+          'title': 'Swipe for Nasi Goreng recipe!',
+          'play': '/video/media/play/7500001.mp4',
+          'hdplay': '/video/media/hdplay/7500001.mp4',
+          'images': [
+            'https://p16.tiktokcdn.com/slide1.jpg',
+            'https://p16.tiktokcdn.com/slide2.jpg',
+          ],
+        },
+      );
+      expect(extraction, isNotNull);
+      expect(extraction!.hasMultimodalMedia, isTrue);
+      expect(extraction.carouselImages, [
+        'https://p16.tiktokcdn.com/slide1.jpg',
+        'https://p16.tiktokcdn.com/slide2.jpg',
+      ]);
+      expect(extraction.additionalVideoUrls, [
+        'https://www.tikwm.com/video/media/hdplay/7500001.mp4',
+      ]);
+      final evidence = extraction.toPromptEvidence();
+      expect(evidence, contains('CAROUSEL IMAGES:'));
+      expect(evidence, contains('ALTERNATE VIDEO URL:'));
+    });
+
+    test('parseInstagramEmbedHtml preserves full caption across nested divs', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseInstagramEmbedHtml(
+        'https://www.instagram.com/reel/NESTED1/',
+        '''
+        <html><body>
+          <div class="Caption">
+            <a class="CaptionUsername">chef_nested</a>
+            <div class="CaptionHeader">Spicy Butter Chicken</div>
+            500g chicken, 2 tbsp butter, 3 cloves garlic. Fry chicken 8 minutes.
+            <div class="CaptionComments">View all 12 comments</div>
+          </div>
+        </body></html>
+        ''',
+        shortcode: 'NESTED1',
+      );
+      expect(extraction, isNotNull);
+      expect(extraction!.pageText, contains('500g chicken'));
+      expect(extraction.pageText, contains('Fry chicken 8 minutes'));
+      expect(extraction.pageText, isNot(contains('View all 12 comments')));
+    });
+
+    test('parseFacebookHtml filters login boilerplate in og:description', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.parseFacebookHtml(
+        'https://www.facebook.com/reel/12345/',
+        '''
+        <html>
+          <head>
+            <meta property="og:title" content="Facebook" />
+            <meta property="og:description" content="Log into Facebook to start sharing and connecting with your friends." />
+          </head>
+          <body></body>
+        </html>
+        ''',
+      );
+      expect(extraction, isNull);
+    });
+
+    test('extractFromHtml detects embedded YouTube iframe on regular recipe blogs', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://foodblog.example/ramen-video',
+        '''
+        <html>
+          <head><title>Homemade Ramen</title></head>
+          <body>
+            <article>
+              <p>Watch how I make rich ramen broth below!</p>
+              <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0"></iframe>
+            </article>
+          </body>
+        </html>
+        ''',
+      );
+      expect(extraction, isNotNull);
+      expect(
+        extraction!.embeddedYouTubeUrl,
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(extraction.hasMultimodalMedia, isTrue);
+      expect(
+        extraction.toPromptEvidence(),
+        contains('EMBEDDED VIDEO URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      );
+    });
   });
 }
 

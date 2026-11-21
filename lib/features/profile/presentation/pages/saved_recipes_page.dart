@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../widgets/profile_saved_recipes_tab.dart';
@@ -12,17 +14,22 @@ class SavedRecipesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        surfaceTintColor: theme.colorScheme.surface,
-        scrolledUnderElevation: 3.0,
-        leading: const SleraBackButton(),
-        title: Text(t.saved),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverAppBar.large(
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            leading: const SleraBackButton(),
+            title: Text(t.saved),
+          ),
+        ],
+        body: const SavedRecipeListTab(),
       ),
-      body: const SavedRecipeListTab(),
     );
   }
 }

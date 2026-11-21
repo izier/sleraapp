@@ -85,4 +85,13 @@ void main() {
       },
     );
   });
+
+  group('clampRecipeOverlayPlayerHeight', () {
+    test('does not throw when screenHeight is below the 80px minimum', () {
+      expect(clampRecipeOverlayPlayerHeight(120, 0), 80.0);
+      expect(clampRecipeOverlayPlayerHeight(40, 60), 80.0);
+      expect(clampRecipeOverlayPlayerHeight(240, 844), 240.0);
+      expect(clampRecipeOverlayPlayerHeight(960, 844), 844.0);
+    });
+  });
 }

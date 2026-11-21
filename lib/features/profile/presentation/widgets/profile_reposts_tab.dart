@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -57,10 +58,11 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
     return repostsAsync.when(
       loading: () => const Center(child: AppleLoadingIndicator()),
       error: (err, _) => Center(
-        child: Text(
-          err.toString(),
-          style: AppTypography.subheadline.copyWith(
-            color: AppThemeExtension.of(context).errorText,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: err.toString(),
           ),
         ),
       ),
@@ -179,6 +181,7 @@ class _RepostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
 
     return SleraCard.elevated(
       borderRadius: AppRadius.card,
@@ -189,25 +192,29 @@ class _RepostCard extends ConsumerWidget {
           // Repost header banner
           Row(
             children: [
-              const AppIcon(
+              AppIcon(
                 AppIcons.repost,
-                size: 14,
-                color: AppColors.primary,
+                size: AppIconSize.xs,
+                color: ext.primaryText,
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   t.repostedBy(repost.userDisplayName),
                   style: AppTypography.caption1Emphasized.copyWith(
-                    color: AppColors.primary,
+                    color: ext.primaryText,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (isSelf)
-                GestureDetector(
-                  onTap: () async {
+                SleraIconButton.ghost(
+                  size: SleraIconButtonSize.small,
+                  appIcon: AppIcons.close,
+                  iconColor: ext.textTertiary,
+                  tooltip: t.remove,
+                  onPressed: () async {
                     final removed = await ref
                         .read(repostControllerProvider)
                         .toggleRepost(
@@ -219,15 +226,6 @@ class _RepostCard extends ConsumerWidget {
                       SleraToast.info(context, t.repostRemoved);
                     }
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.all(2.0),
-                    child: AppIcon(
-                      AppIcons.close,
-                      selected: true,
-                      size: AppIconSize.inline,
-                      color: AppThemeExtension.of(context).textTertiary,
-                    ),
-                  ),
                 ),
             ],
           ),
@@ -235,7 +233,7 @@ class _RepostCard extends ConsumerWidget {
 
           // Target Content preview
           InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: AppRadius.smRadius,
             onTap: () {
               if (repost.isRecipe) {
                 context.push(RouteNames.recipeDetailPath(repost.targetId));
@@ -250,11 +248,11 @@ class _RepostCard extends ConsumerWidget {
               children: [
                 // Thumbnail
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: AppRadius.smRadius,
                   child: Container(
                     width: 72,
                     height: 72,
-                    color: AppThemeExtension.of(context).surfaceAltColor,
+                    color: ext.surfaceAltColor,
                     child:
                         repost.targetImageUrl != null &&
                             repost.targetImageUrl!.isNotEmpty
@@ -262,7 +260,7 @@ class _RepostCard extends ConsumerWidget {
                             url: repost.targetImageUrl,
                             width: 72,
                             height: 72,
-                            borderRadius: AppRadius.buttonRadius,
+                            borderRadius: AppRadius.smRadius,
                             fit: BoxFit.cover,
                           )
                         : Center(
@@ -270,9 +268,7 @@ class _RepostCard extends ConsumerWidget {
                               repost.isRecipe
                                   ? AppIcons.recipes
                                   : AppIcons.video,
-                              color: AppThemeExtension.of(
-                                context,
-                              ).textSecondary,
+                              color: ext.textSecondary,
                             ),
                           ),
                   ),
@@ -284,47 +280,29 @@ class _RepostCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              (repost.isRecipe
-                                      ? AppColors.primary
-                                      : AppColors.secondary)
-                                  .withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
-                        ),
-                        child: Text(
-                          repost.isRecipe ? t.recipes : t.bites,
-                          style: AppTypography.caption2.copyWith(
-                            color: repost.isRecipe
-                                ? AppColors.primary
-                                : AppColors.secondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      SleraBadge(
+                        label: repost.isRecipe ? t.recipes : t.bites,
+                        tone: repost.isRecipe
+                            ? SleraBadgeTone.primary
+                            : SleraBadgeTone.warning,
+                        compact: true,
                       ),
-                      const SizedBox(height: 2.0),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         repost.targetTitle,
                         style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface,
+                          color: ext.textPrimary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (repost.originalAuthorName != null &&
                           repost.originalAuthorName!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           t.byAuthor(repost.originalAuthorName!.trim()),
                           style: AppTypography.caption1.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -337,7 +315,7 @@ class _RepostCard extends ConsumerWidget {
                 AppIcon(
                   AppIcons.forward,
                   size: AppIconSize.inline,
-                  color: AppThemeExtension.of(context).textTertiary,
+                  color: ext.textTertiary,
                 ),
               ],
             ),

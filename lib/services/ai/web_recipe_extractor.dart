@@ -14,8 +14,12 @@ class WebRecipeExtraction {
     this.videoPlatform,
     this.videoId,
     this.videoUrl,
+    this.additionalVideoUrls,
+    this.embeddedYouTubeUrl,
+    this.outboundUrl,
     this.transcript,
     this.metaImages,
+    this.carouselImages,
     this.pageImages,
   });
 
@@ -27,9 +31,19 @@ class WebRecipeExtraction {
   final String? videoPlatform;
   final String? videoId;
   final String? videoUrl;
+  final List<String>? additionalVideoUrls;
+  final String? embeddedYouTubeUrl;
+  final String? outboundUrl;
   final String? transcript;
   final List<String>? metaImages;
+  final List<String>? carouselImages;
   final List<Map<String, String>>? pageImages;
+
+  bool get hasMultimodalMedia =>
+      (videoUrl != null && videoUrl!.trim().isNotEmpty) ||
+      (additionalVideoUrls != null && additionalVideoUrls!.isNotEmpty) ||
+      (carouselImages != null && carouselImages!.isNotEmpty) ||
+      (embeddedYouTubeUrl != null && embeddedYouTubeUrl!.trim().isNotEmpty);
 
   bool get hasRecipeEvidence {
     final j = recipeJson;
@@ -97,6 +111,17 @@ class WebRecipeExtraction {
     if (videoUrl != null && videoUrl!.trim().isNotEmpty) {
       buffer.writeln('DIRECT VIDEO URL: ${videoUrl!.trim()}');
     }
+    if (additionalVideoUrls != null && additionalVideoUrls!.isNotEmpty) {
+      for (final alt in additionalVideoUrls!) {
+        final trimmed = alt.trim();
+        if (trimmed.isNotEmpty && trimmed != videoUrl?.trim()) {
+          buffer.writeln('ALTERNATE VIDEO URL: $trimmed');
+        }
+      }
+    }
+    if (embeddedYouTubeUrl != null && embeddedYouTubeUrl!.trim().isNotEmpty) {
+      buffer.writeln('EMBEDDED VIDEO URL: ${embeddedYouTubeUrl!.trim()}');
+    }
 
     if (title != null) buffer.writeln('PAGE TITLE: $title');
     if (author != null) buffer.writeln('SOURCE AUTHOR: $author');
@@ -117,6 +142,12 @@ class WebRecipeExtraction {
       buffer
         ..writeln('VIDEO TRANSCRIPT:')
         ..writeln(transcript);
+    }
+
+    if (carouselImages != null && carouselImages!.isNotEmpty) {
+      buffer
+        ..writeln('CAROUSEL IMAGES:')
+        ..writeln(json.encode(carouselImages));
     }
 
     if (metaImages != null && metaImages!.isNotEmpty) {
@@ -155,8 +186,16 @@ class WebRecipeExtractor {
 
       Logger.log('PARSER: Scraping URL - $url');
 
-      if (_isVideoOnlyHost(sourceUri.host)) {
-        final videoPlatform = _videoPlatformFor(sourceUri.host);
+      if (isDirectVideoUrl(url)) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          videoPlatform: 'direct',
+          videoUrl: url,
+        );
+      }
+
+      if (isVideoPlatformUrl(url)) {
+        final videoPlatform = videoPlatformForUrl(url);
         final videoId = _videoIdFromUrl(url);
 
         if (videoPlatform == 'youtube' && videoId != null) {
@@ -323,6 +362,7 @@ class WebRecipeExtractor {
     final metaImages = _extractMetaImages(html, baseUri);
     final pageImages = _extractPageImages(html, baseUri);
     final videoUrl = _extractVideoUrlFromHtml(html, baseUri);
+    final embeddedYouTubeUrl = _extractEmbeddedYouTubeFromHtml(html, baseUri);
 
     Logger.log(
       'PARSER: Scrape complete - structured=${recipeJson != null}, '
@@ -337,6 +377,7 @@ class WebRecipeExtractor {
       recipeJson: recipeJson,
       pageText: pageText,
       videoUrl: videoUrl,
+      embeddedYouTubeUrl: embeddedYouTubeUrl,
       metaImages: metaImages,
       pageImages: pageImages,
     );
@@ -1236,15 +1277,48 @@ class WebRecipeExtractor {
         lower.contains('xhslink.com') ||
         lower.contains('lemon8-app.com') ||
         lower.contains('snackvideo.com') ||
-        lower.contains('likee.video');
+        lower.contains('likee.video') ||
+        lower.contains('streamable.com') ||
+        lower.contains('loom.com') ||
+        lower.contains('twitch.tv') ||
+        lower.contains('rumble.com') ||
+        lower.contains('douyin.com') ||
+        lower.contains('kwai.com') ||
+        lower.contains('kuaishou.com');
+  }
+
+  static bool isDirectVideoUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return false;
+    }
+    final lowerPath = uri.path.toLowerCase();
+    if (RegExp(r'\.(mp4|mov|webm|m4v|3gp|mkv|ogv)$').hasMatch(lowerPath)) {
+      return true;
+    }
+    final mimeHint = (uri.queryParameters['mime_type'] ??
+            uri.queryParameters['mime'] ??
+            '')
+        .toLowerCase();
+    return mimeHint.startsWith('video/');
   }
 
   static bool isVideoPlatformUrl(String url) {
+    if (isDirectVideoUrl(url)) return true;
     final uri = Uri.tryParse(url.trim());
     if (uri != null && uri.host.isNotEmpty) {
       return isVideoPlatformHost(uri.host);
     }
     return isVideoPlatformHost(url);
+  }
+
+  static String? videoPlatformForUrl(String url) {
+    if (isDirectVideoUrl(url)) return 'direct';
+    final uri = Uri.tryParse(url.trim());
+    if (uri != null && uri.host.isNotEmpty) {
+      return videoPlatformForHost(uri.host);
+    }
+    return videoPlatformForHost(url);
   }
 
   static String? videoPlatformForHost(String host) {
@@ -1301,12 +1375,31 @@ class WebRecipeExtractor {
     if (lower.contains('lemon8-app.com')) return 'lemon8';
     if (lower.contains('snackvideo.com')) return 'snackvideo';
     if (lower.contains('likee.video')) return 'likee';
+    if (lower.contains('streamable.com')) return 'streamable';
+    if (lower.contains('loom.com')) return 'loom';
+    if (lower.contains('twitch.tv')) return 'twitch';
+    if (lower.contains('rumble.com')) return 'rumble';
+    if (lower.contains('douyin.com')) return 'douyin';
+    if (lower.contains('kwai.com') || lower.contains('kuaishou.com')) {
+      return 'kwai';
+    }
     return null;
   }
 
   static String? extractVideoIdFromUrl(String url) {
+    final parsedUri = Uri.tryParse(url.trim());
+    if (parsedUri != null) {
+      final host = parsedUri.host.toLowerCase();
+      if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
+        final vParam = parsedUri.queryParameters['v'];
+        if (vParam != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(vParam)) {
+          return vParam;
+        }
+      }
+    }
+
     final youtube = RegExp(
-      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+      r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
       caseSensitive: false,
     ).firstMatch(url);
     if (youtube != null) return youtube.group(1);
@@ -1375,10 +1468,6 @@ class WebRecipeExtractor {
 
     return null;
   }
-
-  bool _isVideoOnlyHost(String host) => isVideoPlatformHost(host);
-
-  String? _videoPlatformFor(String host) => videoPlatformForHost(host);
 
   String? _videoIdFromUrl(String url) => extractVideoIdFromUrl(url);
 
@@ -1656,8 +1745,34 @@ class WebRecipeExtractor {
     return null;
   }
 
+  static String unwrapLoginRedirectUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null) return trimmed;
+    final lowerPath = parsed.path.toLowerCase();
+    final isLoginGate =
+        lowerPath.contains('/login') ||
+        lowerPath.contains('/accounts/login') ||
+        lowerPath.contains('/signin') ||
+        lowerPath.contains('/checkpoint');
+    if (!isLoginGate) return trimmed;
+
+    for (final key in const ['next', 'redirect_url', 'redirect', 'url', 'u']) {
+      final target = parsed.queryParameters[key]?.trim();
+      if (target == null || target.isEmpty) continue;
+      if (target.startsWith('http://') || target.startsWith('https://')) {
+        return target;
+      }
+      if (target.startsWith('/')) {
+        return '${parsed.scheme}://${parsed.host}$target';
+      }
+    }
+    return trimmed;
+  }
+
   Future<String> _resolveRedirectUrl(String url) async {
-    if (kIsWeb) return url;
+    if (kIsWeb) return unwrapLoginRedirectUrl(url);
     try {
       final response = await _dio.get<String>(
         url,
@@ -1675,7 +1790,7 @@ class WebRecipeExtractor {
           },
         ),
       );
-      final realUri = response.realUri.toString();
+      final realUri = unwrapLoginRedirectUrl(response.realUri.toString());
       if (realUri.isNotEmpty && realUri != url) {
         return realUri;
       }
@@ -1688,11 +1803,11 @@ class WebRecipeExtractor {
               caseSensitive: false,
             ).firstMatch(html)?.group(1);
         if (canonical != null && canonical.startsWith('http')) {
-          return _decodeHtml(canonical.trim());
+          return unwrapLoginRedirectUrl(_decodeHtml(canonical.trim()));
         }
       }
     } catch (_) {}
-    return url;
+    return unwrapLoginRedirectUrl(url);
   }
 
   Future<WebRecipeExtraction?> _extractTikTokData(
@@ -1785,8 +1900,18 @@ class WebRecipeExtractor {
     String? caption;
     String? author;
     String? videoUrl;
+    final videoUrls = <String>[];
     final images = <String>[];
+    final carouselImages = <String>[];
     var resolvedId = videoId;
+
+    String? absTikWm(String? raw) {
+      final trimmed = raw?.trim();
+      if (trimmed == null || trimmed.isEmpty) return null;
+      return trimmed.startsWith('http')
+          ? trimmed
+          : 'https://www.tikwm.com$trimmed';
+    }
 
     if (tikwmData != null) {
       resolvedId ??= tikwmData['id']?.toString();
@@ -1798,22 +1923,25 @@ class WebRecipeExtractor {
           authorMap['unique_id']?.toString(),
         ]);
       }
-      final playCandidate = _firstNonEmpty([
-        tikwmData['play']?.toString(),
-        tikwmData['hdplay']?.toString(),
-        tikwmData['wmplay']?.toString(),
-      ]);
-      if (playCandidate != null) {
-        videoUrl = playCandidate.startsWith('http')
-            ? playCandidate
-            : 'https://www.tikwm.com$playCandidate';
+      for (final key in const ['play', 'hdplay', 'wmplay']) {
+        final candidate = absTikWm(tikwmData[key]?.toString());
+        if (candidate != null) {
+          videoUrls.add(candidate);
+          videoUrl ??= candidate;
+        }
       }
       for (final key in const ['origin_cover', 'cover', 'ai_dynamic_cover']) {
-        final img = tikwmData[key]?.toString().trim();
-        if (img != null && img.isNotEmpty) {
-          images.add(
-            img.startsWith('http') ? img : 'https://www.tikwm.com$img',
-          );
+        final img = absTikWm(tikwmData[key]?.toString());
+        if (img != null) images.add(img);
+      }
+      final rawCarousel = tikwmData['images'];
+      if (rawCarousel is List) {
+        for (final slide in rawCarousel) {
+          final slideUrl = absTikWm(slide?.toString());
+          if (slideUrl != null) {
+            carouselImages.add(slideUrl);
+            images.add(slideUrl);
+          }
         }
       }
     }
@@ -1854,13 +1982,31 @@ class WebRecipeExtractor {
             }
             final itemVideo = itemStruct['video'];
             if (itemVideo is Map) {
-              videoUrl ??= _firstNonEmpty([
-                itemVideo['playAddr']?.toString(),
-                itemVideo['downloadAddr']?.toString(),
-              ]);
+              for (final vk in const ['playAddr', 'downloadAddr']) {
+                final v = itemVideo[vk]?.toString().trim();
+                if (v != null && v.startsWith('http')) {
+                  videoUrls.add(v);
+                  videoUrl ??= v;
+                }
+              }
               for (final k in const ['originCover', 'cover', 'dynamicCover']) {
                 final c = itemVideo[k]?.toString().trim();
                 if (c != null && c.startsWith('http')) images.add(c);
+              }
+            }
+            final imagePost = itemStruct['imagePost'];
+            if (imagePost is Map && imagePost['images'] is List) {
+              for (final entry in imagePost['images'] as List) {
+                if (entry is Map && entry['imageURL'] is Map) {
+                  final urlList = (entry['imageURL'] as Map)['urlList'];
+                  if (urlList is List && urlList.isNotEmpty) {
+                    final u = urlList.first?.toString().trim();
+                    if (u != null && u.startsWith('http')) {
+                      carouselImages.add(u);
+                      images.add(u);
+                    }
+                  }
+                }
               }
             }
           }
@@ -1873,13 +2019,19 @@ class WebRecipeExtractor {
       images.addAll(_extractMetaImages(html, Uri.tryParse(sourceUrl)));
     }
 
-    if (caption == null && videoUrl == null && images.isEmpty) {
+    if (caption == null &&
+        videoUrl == null &&
+        images.isEmpty &&
+        carouselImages.isEmpty) {
       return null;
     }
 
     final cleanTitle = caption != null
         ? (caption.length > 120 ? '${caption.substring(0, 120)}...' : caption)
         : null;
+
+    final dedupedVideos = _dedupe(videoUrls);
+    final dedupedCarousel = _dedupe(carouselImages);
 
     return WebRecipeExtraction(
       sourceUrl: sourceUrl,
@@ -1889,7 +2041,11 @@ class WebRecipeExtractor {
       videoPlatform: 'tiktok',
       videoId: resolvedId,
       videoUrl: videoUrl,
+      additionalVideoUrls: dedupedVideos.length > 1
+          ? dedupedVideos.sublist(1)
+          : null,
       metaImages: _dedupe(images),
+      carouselImages: dedupedCarousel.isEmpty ? null : dedupedCarousel,
     );
   }
 
@@ -2090,10 +2246,34 @@ class WebRecipeExtractor {
         lower.contains('login • instagram') ||
         lower.contains('sign up to see photos and videos') ||
         lower.contains('log in to instagram') ||
+        lower.contains('log in to facebook') ||
+        lower.contains('log into facebook') ||
         lower.contains('log in or sign up to view') ||
+        lower.contains('see posts, photos and more on facebook') ||
+        lower.contains('you must log in to continue') ||
         lower.contains('javascript is not available') ||
         lower == 'instagram' ||
-        lower == 'facebook';
+        lower == 'facebook' ||
+        lower == 'tiktok';
+  }
+
+  /// Extracts inner HTML of a balanced `<div>...</div>` block starting from [openTagEnd],
+  /// safely handling nested `<div>` elements without premature truncation.
+  String? _extractBalancedDivInnerHtml(String html, int openTagEnd) {
+    var depth = 1;
+    final tagPattern = RegExp(r'<(\/?)div\b[^>]*>', caseSensitive: false);
+    for (final match in tagPattern.allMatches(html, openTagEnd)) {
+      final isClosing = match.group(1) == '/';
+      if (isClosing) {
+        depth--;
+        if (depth == 0) {
+          return html.substring(openTagEnd, match.start);
+        }
+      } else if (!(match.group(0)?.endsWith('/>') ?? false)) {
+        depth++;
+      }
+    }
+    return null;
   }
 
   @visibleForTesting
@@ -2153,12 +2333,13 @@ class WebRecipeExtractor {
       }
     }
 
-    final captionBlockMatch = RegExp(
-      r'<div[^>]+class=["\x27][^"\x27]*\bCaption\b[^"\x27]*["\x27][^>]*>([\s\S]*?)<\/div>',
+    final captionOpenMatch = RegExp(
+      r'<div[^>]+class=["\x27][^"\x27]*\bCaption\b[^"\x27]*["\x27][^>]*>',
       caseSensitive: false,
     ).firstMatch(html);
-    if (captionBlockMatch != null) {
-      var rawCaptionHtml = captionBlockMatch.group(1) ?? '';
+    if (captionOpenMatch != null) {
+      var rawCaptionHtml =
+          _extractBalancedDivInnerHtml(html, captionOpenMatch.end) ?? '';
       // Remove the username link and "View all X comments" block inside Caption
       rawCaptionHtml = rawCaptionHtml
           .replaceAll(
@@ -2182,14 +2363,15 @@ class WebRecipeExtractor {
     }
 
     // 2. Extract from embedded JSON (contextJSON / shortcode_media / video_url)
-    final videoUrlMatch = RegExp(
+    final allVideoUrls = <String>[];
+    for (final vm in RegExp(
       r'"video_url"\s*:\s*"((?:[^"\\]|\\.)*)"',
       caseSensitive: false,
-    ).firstMatch(searchableSource);
-    if (videoUrlMatch != null) {
-      final decodedVideo = _decodeJsonEscapedString(videoUrlMatch.group(1)!);
+    ).allMatches(searchableSource)) {
+      final decodedVideo = _decodeJsonEscapedString(vm.group(1)!);
       if (decodedVideo.startsWith('http')) {
-        videoUrl = decodedVideo;
+        allVideoUrls.add(decodedVideo);
+        videoUrl ??= decodedVideo;
       }
     }
 
@@ -2201,6 +2383,10 @@ class WebRecipeExtractor {
         ),
         RegExp(
           r'"caption"\s*:\s*\{\s*(?:[^{}]*,)?\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"',
+          caseSensitive: false,
+        ),
+        RegExp(
+          r'"accessibility_caption"\s*:\s*"((?:[^"\\]|\\.)*)"',
           caseSensitive: false,
         ),
       ]) {
@@ -2215,13 +2401,16 @@ class WebRecipeExtractor {
       }
     }
 
-    final displayUrlMatch = RegExp(
+    final carouselImages = <String>[];
+    for (final dm in RegExp(
       r'"display_url"\s*:\s*"((?:[^"\\]|\\.)*)"',
       caseSensitive: false,
-    ).firstMatch(searchableSource);
-    if (displayUrlMatch != null) {
-      final decodedImg = _decodeJsonEscapedString(displayUrlMatch.group(1)!);
-      if (decodedImg.startsWith('http')) images.add(decodedImg);
+    ).allMatches(searchableSource)) {
+      final decodedImg = _decodeJsonEscapedString(dm.group(1)!);
+      if (decodedImg.startsWith('http')) {
+        images.add(decodedImg);
+        carouselImages.add(decodedImg);
+      }
     }
 
     final embeddedImgMatches = RegExp(
@@ -2294,6 +2483,9 @@ class WebRecipeExtractor {
       return null;
     }
 
+    final dedupedVideos = _dedupe(allVideoUrls);
+    final dedupedCarousel = _dedupe(carouselImages);
+
     return WebRecipeExtraction(
       sourceUrl: sourceUrl,
       title: title,
@@ -2302,7 +2494,11 @@ class WebRecipeExtractor {
       videoPlatform: 'instagram',
       videoId: shortcode ?? _videoIdFromUrl(sourceUrl),
       videoUrl: videoUrl,
+      additionalVideoUrls: dedupedVideos.length > 1
+          ? dedupedVideos.sublist(1)
+          : null,
       metaImages: _dedupe(images),
+      carouselImages: dedupedCarousel.isEmpty ? null : dedupedCarousel,
     );
   }
 
@@ -2897,11 +3093,17 @@ class WebRecipeExtractor {
       }
     }
 
-    final metaDesc = _firstNonEmpty([
+    final rawMetaDesc = _firstNonEmpty([
       _metaContent(html, 'og:description'),
       _metaNameContent(html, 'description'),
       _metaNameContent(html, 'twitter:description'),
     ]);
+    final metaDesc = _isSocialLoginBoilerplate(rawMetaDesc)
+        ? null
+        : rawMetaDesc;
+    if (_isSocialLoginBoilerplate(relayCaption)) {
+      relayCaption = null;
+    }
 
     final rawTitle = _firstNonEmpty([
       _metaContent(html, 'og:title'),
@@ -2910,8 +3112,9 @@ class WebRecipeExtractor {
     ]);
     final isGenericFbTitle =
         rawTitle == null ||
+        _isSocialLoginBoilerplate(rawTitle) ||
         RegExp(
-          r'^(facebook|log in or sign up to view|watch|reel)$',
+          r'^(facebook|log in or sign up to view|watch|reel|video)$',
           caseSensitive: false,
         ).hasMatch(rawTitle.trim());
 
@@ -2965,8 +3168,9 @@ class WebRecipeExtractor {
       }
       final resolvedId = _videoIdFromUrl(targetUrl) ?? videoId;
 
-      // Try oEmbed for Vimeo / Dailymotion first if applicable
+      // Try oEmbed / API for Vimeo / Dailymotion / Streamable first if applicable
       Map<String, dynamic>? oembedData;
+      String? apiVideoUrl;
       if (videoPlatform == 'vimeo' || videoPlatform == 'dailymotion') {
         final oembedEndpoint = videoPlatform == 'vimeo'
             ? 'https://vimeo.com/api/oembed.json?url=${Uri.encodeComponent(targetUrl)}'
@@ -2980,17 +3184,59 @@ class WebRecipeExtractor {
             oembedData = raw.map((k, v) => MapEntry(k.toString(), v));
           }
         } catch (_) {}
+      } else if (videoPlatform == 'streamable') {
+        final stMatch = RegExp(
+          r'streamable\.com\/(?:e\/|o\/)?([A-Za-z0-9]+)',
+          caseSensitive: false,
+        ).firstMatch(targetUrl);
+        final code = stMatch?.group(1);
+        if (code != null && code.isNotEmpty) {
+          try {
+            final raw = await _fetchJsonWithWebProxies(
+              'https://api.streamable.com/videos/$code',
+              timeout: const Duration(seconds: 8),
+            );
+            if (raw is Map) {
+              oembedData = raw.map((k, v) => MapEntry(k.toString(), v));
+              final files = raw['files'];
+              if (files is Map) {
+                for (final k in const ['mp4-mobile', 'mp4', 'original']) {
+                  final entry = files[k];
+                  final rawUrl = entry is Map ? entry['url']?.toString().trim() : null;
+                  if (rawUrl != null && rawUrl.isNotEmpty) {
+                    apiVideoUrl = rawUrl.startsWith('//')
+                        ? 'https:$rawUrl'
+                        : rawUrl;
+                    break;
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+        }
       }
 
       final html = await _fetchTextWithWebProxies(targetUrl);
 
-      return parseGenericVideoPlatformHtml(
+      final parsed = parseGenericVideoPlatformHtml(
         sourceUrl: url,
         videoPlatform: videoPlatform,
         videoId: resolvedId,
         html: html,
         oembedData: oembedData,
       );
+      if (apiVideoUrl != null && parsed != null && parsed.videoUrl == null) {
+        return _mergeExtractions(
+          parsed,
+          WebRecipeExtraction(
+            sourceUrl: url,
+            videoPlatform: videoPlatform,
+            videoId: resolvedId,
+            videoUrl: apiVideoUrl,
+          ),
+        );
+      }
+      return parsed;
     } catch (e) {
       Logger.warn(
         'WebRecipeExtractor: _extractGenericVideoPlatformData failed: $e',
@@ -3238,11 +3484,37 @@ class WebRecipeExtractor {
     return (raw != null && raw.isNotEmpty) ? raw : null;
   }
 
+  String? _extractEmbeddedYouTubeFromHtml(String html, Uri? baseUri) {
+    final iframeMatches = RegExp(
+      r'''<iframe[^>]+(?:src|data-src|data-lazy-src)=["']([^"']+)["']''',
+      caseSensitive: false,
+    ).allMatches(html);
+    for (final m in iframeMatches) {
+      final resolved = _resolveUrl(m.group(1), baseUri);
+      if (resolved == null) continue;
+      if (resolved.toLowerCase().contains('youtube')) {
+        final id = extractVideoIdFromUrl(resolved);
+        if (id != null && id.isNotEmpty) {
+          return 'https://www.youtube.com/watch?v=$id';
+        }
+      }
+    }
+    return null;
+  }
+
   WebRecipeExtraction _mergeExtractions(
     WebRecipeExtraction? a,
     WebRecipeExtraction b,
   ) {
     if (a == null) return b;
+    final mergedAdditionalVideos = _dedupe([
+      ...?a.additionalVideoUrls,
+      ...?b.additionalVideoUrls,
+    ]);
+    final mergedCarousel = _dedupe([
+      ...?a.carouselImages,
+      ...?b.carouselImages,
+    ]);
     return WebRecipeExtraction(
       sourceUrl: b.sourceUrl,
       title: _firstNonEmpty([a.title, b.title]),
@@ -3255,8 +3527,17 @@ class WebRecipeExtractor {
       videoPlatform: b.videoPlatform ?? a.videoPlatform,
       videoId: b.videoId ?? a.videoId,
       videoUrl: _firstNonEmpty([a.videoUrl, b.videoUrl]),
+      additionalVideoUrls: mergedAdditionalVideos.isEmpty
+          ? null
+          : mergedAdditionalVideos,
+      embeddedYouTubeUrl: _firstNonEmpty([
+        a.embeddedYouTubeUrl,
+        b.embeddedYouTubeUrl,
+      ]),
+      outboundUrl: _firstNonEmpty([a.outboundUrl, b.outboundUrl]),
       transcript: _firstNonEmpty([a.transcript, b.transcript]),
       metaImages: _dedupe([...?a.metaImages, ...?b.metaImages]),
+      carouselImages: mergedCarousel.isEmpty ? null : mergedCarousel,
       pageImages: a.pageImages ?? b.pageImages,
     );
   }

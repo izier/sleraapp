@@ -103,9 +103,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final user = ref.watch(authStateProvider).value;
 
     if (user == null) {
@@ -132,7 +130,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
                 child: Text(
                   t.householdNoHousehold,
                   style: AppTypography.subheadline.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: appTheme.textSecondary,
                   ),
                 ),
               ),
@@ -141,7 +139,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
             Text(
               t.yourKitchens,
               style: AppTypography.footnoteEmphasized.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: appTheme.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -171,7 +169,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
           ] else if (!isPro) ...[
             // Pro Upgrade Card
             SleraCard.outlined(
-              borderColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+              borderColor: appTheme.tonalBorder,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -179,7 +177,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
                     children: [
                       AppIcon(
                         AppIcons.aiSparkles,
-                        color: theme.colorScheme.primary,
+                        color: appTheme.primaryText,
                         size: AppIconSize.control,
                       ),
                       const SizedBox(width: AppSpacing.xs),
@@ -226,7 +224,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
             icon: AppIcon(
               AppIcons.settings,
               size: AppIconSize.inline,
-              color: theme.colorScheme.primary,
+              color: appTheme.primaryText,
             ),
             label: t.householdSettings,
             onPressed: () {
@@ -260,108 +258,85 @@ class _KitchenTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final isOwner = household.isOwner(currentUserId);
 
-    return Material(
-      color: isActive
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.25)
-          : appTheme.cardColor,
-      borderRadius: AppRadius.cardRadius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: isActive || isSwitching ? null : onTap,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.cardRadius,
-            border: Border.all(
-              color: isActive
-                  ? theme.colorScheme.primary.withValues(alpha: 0.45)
-                  : theme.dividerColor.withValues(alpha: 0.15),
-              width: isActive ? 1.5 : 1.0,
+    return SleraCard(
+      variant: isActive ? SleraCardVariant.tonal : SleraCardVariant.outlined,
+      borderColor: isActive ? appTheme.tonalBorder : appTheme.borderHairline,
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      onTap: isActive || isSwitching ? null : onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isActive ? appTheme.tonalBg : appTheme.surfaceAltColor,
+              shape: BoxShape.circle,
+            ),
+            child: AppIcon(
+              AppIcons.home,
+              selected: isActive,
+              color: isActive ? appTheme.primaryText : appTheme.textSecondary,
+              size: AppIconSize.control,
             ),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                      : theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                  shape: BoxShape.circle,
-                ),
-                child: AppIcon(
-                  AppIcons.home,
-                  selected: isActive,
-                  color: isActive
-                      ? theme.colorScheme.primary
-                      : appTheme.textSecondary,
-                  size: AppIconSize.control,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            household.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: appTheme.textPrimary,
-                            ),
-                          ),
+                    Flexible(
+                      child: Text(
+                        household.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: appTheme.textPrimary,
                         ),
-                        if (isActive) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          SleraBadge(
-                            label: t.activeKitchen,
-                            tone: SleraBadgeTone.primary,
-                            compact: true,
-                            solid: true,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      '${isOwner ? t.owner : t.members} • ${household.memberCount} member(s)',
-                      style: AppTypography.caption1.copyWith(
-                        color: appTheme.textSecondary,
                       ),
                     ),
+                    if (isActive) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraBadge(
+                        label: t.activeKitchen,
+                        tone: SleraBadgeTone.primary,
+                        compact: true,
+                        solid: true,
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              if (isSwitching)
-                const AppleLoadingIndicator(size: 18)
-              else if (isActive)
-                AppIcon(
-                  AppIcons.checkCircle,
-                  selected: true,
-                  color: theme.colorScheme.primary,
-                  size: AppIconSize.nav - 2,
-                )
-              else
-                AppIcon(
-                  AppIcons.forward,
-                  color: appTheme.textSecondary,
-                  size: AppIconSize.inline,
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${isOwner ? t.owner : t.members} • ${household.memberCount} member(s)',
+                  style: AppTypography.caption1.copyWith(
+                    color: appTheme.textSecondary,
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+          if (isSwitching)
+            const AppleLoadingIndicator(size: AppIconSize.control)
+          else if (isActive)
+            AppIcon(
+              AppIcons.checkCircle,
+              selected: true,
+              color: appTheme.primaryText,
+              size: AppIconSize.control,
+            )
+          else
+            AppIcon(
+              AppIcons.forward,
+              color: appTheme.textTertiary,
+              size: AppIconSize.inline,
+            ),
+        ],
       ),
     );
   }

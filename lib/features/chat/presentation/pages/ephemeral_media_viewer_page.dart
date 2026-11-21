@@ -148,16 +148,15 @@ class _EphemeralMediaViewerPageState
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
+                        horizontal: AppSpacing.screenPadding,
                         vertical: AppSpacing.sm,
                       ),
                       child: Row(
                         children: [
-                          SleraIconButton.ghost(
+                          SleraIconButton.tonal(
                             appIcon: AppIcons.close,
                             iconColor: AppColors.textOnDark,
                             color: AppColors.overlayMid,
-                            size: SleraIconButtonSize.small,
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                           const Spacer(),
@@ -168,9 +167,11 @@ class _EphemeralMediaViewerPageState
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.overlayMid,
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              borderRadius: AppRadius.pillRadius,
                               border: Border.all(
-                                color: AppColors.textOnDark.withValues(alpha: 0.24),
+                                color: AppColors.textOnDark.withValues(
+                                  alpha: 0.24,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -179,28 +180,27 @@ class _EphemeralMediaViewerPageState
                                 if (widget.message.isViewOnce)
                                   const AppIcon(
                                     AppIcons.viewfinder,
-                                    size: 16,
-                                    color: AppColors.primary,
+                                    size: AppIconSize.inline,
+                                    color: AppColors.primaryTextDark,
                                   )
                                 else
                                   const AppIcon(
                                     AppIcons.timer,
-                                    size: 16,
-                                    color: AppColors.primary,
+                                    size: AppIconSize.inline,
+                                    color: AppColors.primaryTextDark,
                                   ),
                                 const SizedBox(width: AppSpacing.xs),
                                 Text(
                                   _isSender
                                       ? (widget.message.isViewOnce
-                                          ? 'Sent: View Once'
-                                          : 'Sent: ${widget.message.ephemeralSeconds}s')
+                                            ? 'Sent: View Once'
+                                            : 'Sent: ${widget.message.ephemeralSeconds}s')
                                       : (widget.message.isViewOnce
-                                          ? t.viewOnce
-                                          : '${(_remainingMs / 1000).ceil()}s'),
-                                  style: AppTypography.caption1.copyWith(
-                                    color: AppColors.textOnDark,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                            ? t.viewOnce
+                                            : '${(_remainingMs / 1000).ceil()}s'),
+                                  style: AppTypography.caption1Emphasized
+                                      .copyWith(color: AppColors.textOnDark)
+                                      .tabularFigures(),
                                 ),
                               ],
                             ),
@@ -221,11 +221,11 @@ class _EphemeralMediaViewerPageState
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
-                      vertical: 6,
+                      vertical: AppSpacing.xs6,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: AppColors.overlayMid,
-                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      borderRadius: AppRadius.pillRadius,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -234,15 +234,19 @@ class _EphemeralMediaViewerPageState
                           AppIcons.lockShield,
                           selected: true,
                           color: AppColors.textSecondaryDark,
-                          size: 14,
+                          size: AppIconSize.xs,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.message.isViewOnce
-                              ? 'View once photo • Disappears on close'
-                              : 'Ephemeral photo • Disappears in ${widget.message.ephemeralSeconds}s',
-                          style: AppTypography.caption2.copyWith(
-                            color: AppColors.textSecondaryDark,
+                        const SizedBox(width: AppSpacing.xs6),
+                        Flexible(
+                          child: Text(
+                            widget.message.isViewOnce
+                                ? 'View once photo • Disappears on close'
+                                : 'Ephemeral photo • Disappears in ${widget.message.ephemeralSeconds}s',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2.copyWith(
+                              color: AppColors.textSecondaryDark,
+                            ),
                           ),
                         ),
                       ],

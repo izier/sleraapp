@@ -8,6 +8,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../providers/pantry_providers.dart';
@@ -91,12 +92,12 @@ class _ReceiptForwarderPairingSheetState
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     if (_isLoading) {
       return const SizedBox(
         height: 200,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: AppleLoadingIndicator()),
       );
     }
 
@@ -106,120 +107,111 @@ class _ReceiptForwarderPairingSheetState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-          Text(
-            t.receiptForwarderSubtitle,
-            style: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.lg),
+        Text(
+          t.receiptForwarderSubtitle,
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppSpacing.lg),
 
-          // Code Container
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-                width: 1.5,
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  code,
-                  style: AppTypography.title1.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 4,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                SleraButton.ghost(
-                  size: SleraButtonSize.small,
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: code));
-                    SleraToast.success(context, t.receiptForwarderCodeCopied);
-                  },
-                  icon: const AppIcon(AppIcons.copy, size: AppIconSize.inline - 2),
-                  label: t.receiptForwarderCopyCode,
-                ),
-              ],
-            ),
+        // Code Container
+        SleraCard.filled(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
           ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Action Buttons: WhatsApp & Telegram
-          Row(
+          borderRadius: AppRadius.lg,
+          borderColor: ext.borderHairline,
+          child: Column(
             children: [
-              Expanded(
-                child: SleraButton.filled(
-                  width: double.infinity,
-                  size: SleraButtonSize.small,
-                  backgroundColor: AppColors.brandWhatsApp,
-                  foregroundColor: AppColors.textOnPrimary,
-                  icon: const AppIcon(
-                    AppIcons.chat,
-                    selected: true,
-                    size: AppIconSize.inline,
-                    color: AppColors.textOnPrimary,
-                  ),
-                  label: t.receiptForwarderOpenWhatsApp,
-                  onPressed: _openWhatsApp,
+              Text(
+                code,
+                style: AppTypography.title1Emphasized.copyWith(
+                  letterSpacing: 4,
+                  color: ext.primaryText,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xs),
+              SleraButton.ghost(
+                size: SleraButtonSize.small,
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: code));
+                  SleraToast.success(context, t.receiptForwarderCodeCopied);
+                },
+                icon: const AppIcon(AppIcons.copy, size: AppIconSize.xs),
+                label: t.receiptForwarderCopyCode,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Action Buttons: WhatsApp & Telegram
+        Row(
+          children: [
+            Expanded(
+              child: SleraButton.filled(
+                width: double.infinity,
+                size: SleraButtonSize.small,
+                backgroundColor: AppColors.brandWhatsApp,
+                foregroundColor: AppColors.textOnPrimary,
+                icon: const AppIcon(
+                  AppIcons.chat,
+                  selected: true,
+                  size: AppIconSize.inline,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: t.receiptForwarderOpenWhatsApp,
+                onPressed: _openWhatsApp,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: SleraButton.filled(
+                width: double.infinity,
+                size: SleraButtonSize.small,
+                backgroundColor: AppColors.brandTelegram,
+                foregroundColor: AppColors.textOnPrimary,
+                icon: const AppIcon(
+                  AppIcons.send,
+                  selected: true,
+                  size: AppIconSize.inline,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: t.receiptForwarderOpenTelegram,
+                onPressed: _openTelegram,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Instructions Text
+        SleraCard.filled(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          borderRadius: AppRadius.md,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppIcon(
+                AppIcons.info,
+                selected: true,
+                size: AppIconSize.inline,
+                color: ext.infoText,
+              ),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: SleraButton.filled(
-                  width: double.infinity,
-                  size: SleraButtonSize.small,
-                  backgroundColor: AppColors.brandTelegram,
-                  foregroundColor: AppColors.textOnPrimary,
-                  icon: const AppIcon(
-                    AppIcons.send,
-                    selected: true,
-                    size: AppIconSize.inline,
-                    color: AppColors.textOnPrimary,
+                child: Text(
+                  t.receiptForwarderInstructions,
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
                   ),
-                  label: t.receiptForwarderOpenTelegram,
-                  onPressed: _openTelegram,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Instructions Text
-          SleraCard.filled(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            borderRadius: AppRadius.md,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppIcon(
-                  AppIcons.info,
-                  selected: true,
-                  size: AppIconSize.inline,
-                  color: AppThemeExtension.of(context).infoText,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    t.receiptForwarderInstructions,
-                    style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 }

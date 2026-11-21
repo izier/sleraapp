@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -92,7 +91,7 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
           });
         },
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: _buildFloatingCard(
             context,
             ref,
@@ -124,220 +123,213 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(34),
+        color: AppColors.surfaceDark.withValues(alpha: 0.96),
+        borderRadius: AppRadius.pillRadius,
         border: Border.all(
           color: isConnected
               ? AppColors.success.withValues(alpha: 0.5)
               : AppColors.dividerDark,
-          width: 1.5,
+          width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: AppShadows.floatingNavDark,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(34),
-            onTap: () => notifier.expand(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  // Keep remote WebRTC audio/video renderers mounted while minimized
-                  if (remoteRenderers.isNotEmpty)
-                    SizedBox(
-                      width: 1,
-                      height: 1,
-                      child: Opacity(
-                        opacity: 0.01,
-                        child: Stack(
-                          children: remoteRenderers.entries
-                              .map(
-                                (entry) => RTCVideoView(
-                                  entry.value,
-                                  key: ValueKey('pip_rtc_${entry.key}'),
-                                ),
-                              )
-                              .toList(),
+        borderRadius: AppRadius.pillRadius,
+        child: InkWell(
+          borderRadius: AppRadius.pillRadius,
+          onTap: () => notifier.expand(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm + 2,
+              vertical: AppSpacing.xs6,
+            ),
+            child: Row(
+              children: [
+                // Keep remote WebRTC audio/video renderers mounted while minimized
+                if (remoteRenderers.isNotEmpty)
+                  SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Opacity(
+                      opacity: 0.01,
+                      child: Stack(
+                        children: remoteRenderers.entries
+                            .map(
+                              (entry) => RTCVideoView(
+                                entry.value,
+                                key: ValueKey('pip_rtc_${entry.key}'),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                // Avatar with status ring
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (!isConnected)
+                      AnimatedBuilder(
+                        animation: _pulseController,
+                        builder: (context, child) {
+                          return Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color:
+                                  (isIncoming
+                                          ? AppColors.success
+                                          : AppColors.primary)
+                                      .withValues(
+                                        alpha:
+                                            0.2 + _pulseController.value * 0.2,
+                                      ),
+                            ),
+                          );
+                        },
+                      ),
+                    UserAvatar(url: callState.receiverAvatarUrl, radius: 20),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isConnected
+                              ? AppColors.success
+                              : (isIncoming
+                                    ? AppColors.warning
+                                    : AppColors.primary),
+                          border: Border.all(
+                            color: AppColors.surfaceDark,
+                            width: 2,
+                          ),
+                        ),
+                        child: AppIcon(
+                          callState.isVideo
+                              ? AppIcons.videocam
+                              : AppIcons.phone,
+                          selected: true,
+                          size: 8,
+                          color: AppColors.textOnDark,
                         ),
                       ),
                     ),
-                  // Avatar with status ring
-                  Stack(
-                    alignment: Alignment.center,
+                  ],
+                ),
+                const SizedBox(width: AppSpacing.sm + 2),
+
+                // Name & Call status/timer
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!isConnected)
-                        AnimatedBuilder(
-                          animation: _pulseController,
-                          builder: (context, child) {
-                            return Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color:
-                                    (isIncoming
-                                            ? AppColors.success
-                                            : AppColors.secondary)
-                                        .withValues(
-                                          alpha:
-                                              0.2 +
-                                              _pulseController.value * 0.2,
-                                        ),
-                              ),
-                            );
-                          },
+                      Text(
+                        callState.receiverName.isNotEmpty
+                            ? callState.receiverName
+                            : 'Call',
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: AppColors.textOnDark,
                         ),
-                      UserAvatar(url: callState.receiverAvatarUrl, radius: 20),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isConnected
-                                ? AppColors.success
-                                : (isIncoming
-                                      ? AppColors.warning
-                                      : AppColors.secondary),
-                            border: Border.all(
-                              color: AppColors.surfaceDark,
-                              width: 2,
-                            ),
-                          ),
-                          child: AppIcon(
-                            callState.isVideo
-                                ? AppIcons.videocam
-                                : AppIcons.phone,
-                            selected: true,
-                            size: 8,
-                            color: AppColors.textOnDark,
-                          ),
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isConnected
+                            ? _formatDuration(callState.callSeconds)
+                            : (isIncoming
+                                  ? (callState.isVideo
+                                        ? t.callIncomingVideo
+                                        : t.callIncomingAudio)
+                                  : t.chatCalling),
+                        style: AppTypography.caption2
+                            .copyWith(
+                              color: isConnected
+                                  ? AppColors.successTextDark
+                                  : AppColors.textSecondaryDark,
+                              fontWeight: isConnected
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            )
+                            .tabularFigures(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
-                  const SizedBox(width: 10),
+                ),
 
-                  // Name & Call status/timer
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          callState.receiverName.isNotEmpty
-                              ? callState.receiverName
-                              : 'Call',
-                          style: AppTypography.caption1.copyWith(
-                            color: AppColors.textOnDark,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isConnected
-                              ? _formatDuration(callState.callSeconds)
-                              : (isIncoming
-                                    ? (callState.isVideo
-                                          ? t.callIncomingVideo
-                                          : t.callIncomingAudio)
-                                    : t.chatCalling),
-                          style: TextStyle(
-                            color: isConnected
-                                ? AppColors.success
-                                : AppColors.textSecondaryDark,
-                            fontSize: 11,
-                            fontWeight: isConnected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                // Action Controls
+                if (isIncoming) ...[
+                  // Decline
+                  SleraIconButton.filled(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.callEnd,
+                    selected: true,
+                    color: AppColors.error,
+                    iconColor: AppColors.textOnDark,
+                    onPressed: () => notifier.declineCall(),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  // Answer
+                  SleraIconButton.filled(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.phone,
+                    selected: true,
+                    color: AppColors.success,
+                    iconColor: AppColors.textOnDark,
+                    onPressed: () => notifier.answerCall(),
+                  ),
+                ] else ...[
+                  // Mute Toggle
+                  SleraIconButton.filled(
+                    size: SleraIconButtonSize.small,
+                    appIcon: callState.isMuted
+                        ? AppIcons.micMuted
+                        : AppIcons.mic,
+                    selected: !callState.isMuted,
+                    color: callState.isMuted
+                        ? AppColors.error.withValues(alpha: 0.25)
+                        : AppColors.overlayMid,
+                    iconColor: callState.isMuted
+                        ? AppColors.errorTextDark
+                        : AppColors.textOnDark,
+                    onPressed: () => notifier.toggleMute(),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
 
-                  // Action Controls
-                  if (isIncoming) ...[
-                    // Decline
-                    SleraIconButton.filled(
-                      size: SleraIconButtonSize.small,
-                      appIcon: AppIcons.callEnd,
-                      selected: true,
-                      color: AppColors.error,
-                      iconColor: AppColors.textOnDark,
-                      onPressed: () => notifier.declineCall(),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    // Answer
-                    SleraIconButton.filled(
-                      size: SleraIconButtonSize.small,
-                      appIcon: AppIcons.phone,
-                      selected: true,
-                      color: AppColors.success,
-                      iconColor: AppColors.textOnDark,
-                      onPressed: () => notifier.answerCall(),
-                    ),
-                  ] else ...[
-                    // Mute Toggle
-                    SleraIconButton.filled(
-                      size: SleraIconButtonSize.small,
-                      appIcon: callState.isMuted
-                          ? AppIcons.micMuted
-                          : AppIcons.mic,
-                      selected: !callState.isMuted,
-                      color: callState.isMuted
-                          ? AppColors.error.withValues(alpha: 0.25)
-                          : AppColors.overlayMid,
-                      iconColor: callState.isMuted
-                          ? AppColors.error
-                          : AppColors.textOnDark,
-                      onPressed: () => notifier.toggleMute(),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
+                  // Speaker Output Toggle
+                  SleraIconButton.filled(
+                    size: SleraIconButtonSize.small,
+                    appIcon: callState.isSpeakerOn
+                        ? AppIcons.volumeOn
+                        : AppIcons.volumeOff,
+                    color: callState.isSpeakerOn
+                        ? AppColors.primary.withValues(alpha: 0.3)
+                        : AppColors.overlayMid,
+                    iconColor: callState.isSpeakerOn
+                        ? AppColors.primaryTextDark
+                        : AppColors.textOnDark,
+                    onPressed: () => notifier.toggleSpeaker(),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
 
-                    // Speaker Output Toggle
-                    SleraIconButton.filled(
-                      size: SleraIconButtonSize.small,
-                      appIcon: callState.isSpeakerOn
-                          ? AppIcons.volumeOn
-                          : AppIcons.volumeOff,
-                      color: callState.isSpeakerOn
-                          ? AppColors.primary.withValues(alpha: 0.3)
-                          : AppColors.overlayMid,
-                      iconColor: callState.isSpeakerOn
-                          ? AppColors.primaryLight
-                          : AppColors.textOnDark,
-                      onPressed: () => notifier.toggleSpeaker(),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-
-                    // End Call Button
-                    SleraIconButton.filled(
-                      size: SleraIconButtonSize.small,
-                      appIcon: AppIcons.callEnd,
-                      selected: true,
-                      color: AppColors.error,
-                      iconColor: AppColors.textOnDark,
-                      onPressed: () => notifier.endCall(),
-                    ),
-                  ],
+                  // End Call Button
+                  SleraIconButton.filled(
+                    size: SleraIconButtonSize.small,
+                    appIcon: AppIcons.callEnd,
+                    selected: true,
+                    color: AppColors.error,
+                    iconColor: AppColors.textOnDark,
+                    onPressed: () => notifier.endCall(),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),

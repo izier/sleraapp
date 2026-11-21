@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -62,7 +61,7 @@ class _IndividualTimer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final remaining = timer.currentRemaining;
     final minutes = (remaining / 60).floor();
     final seconds = remaining % 60;
@@ -79,81 +78,75 @@ class _IndividualTimer extends ConsumerWidget {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.sm,
           ),
-        decoration: BoxDecoration(
-          color: isTriggered
-              ? theme.colorScheme.error
-              : theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: isTriggered
-                ? theme.colorScheme.error
-                : theme.colorScheme.primary.withValues(alpha: 0.2),
-            width: isTriggered ? 2 : 1,
+          decoration: BoxDecoration(
+            color: isTriggered ? AppColors.error : ext.tonalBg,
+            borderRadius: AppRadius.lgRadius,
+            border: Border.all(
+              color: isTriggered ? AppColors.error : ext.tonalBorder,
+              width: isTriggered ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(
+                isTriggered ? AppIcons.bell : AppIcons.timer,
+                selected: isTriggered,
+                color: isTriggered ? AppColors.textOnPrimary : ext.primaryText,
+                size: AppIconSize.control,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              GestureDetector(
+                onTap: () => _showCustomTimerDialog(context, ref),
+                child: Text(
+                  timeStr,
+                  style: AppTypography.title3Emphasized
+                      .tabularFigures()
+                      .copyWith(
+                        color: isTriggered
+                            ? AppColors.textOnPrimary
+                            : ext.primaryText,
+                      ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              if (isTriggered)
+                SleraButton.filled(
+                  size: SleraButtonSize.small,
+                  icon: const AppIcon(
+                    AppIcons.bellSlash,
+                    selected: true,
+                    size: AppIconSize.inline,
+                    color: AppColors.error,
+                  ),
+                  label: t.dismissAlarm,
+                  backgroundColor: AppColors.textOnPrimary,
+                  foregroundColor: AppColors.error,
+                  onPressed: () =>
+                      ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
+                )
+              else ...[
+                SleraIconButton.tonal(
+                  size: SleraIconButtonSize.small,
+                  appIcon: timer.isRunning ? AppIcons.pause : AppIcons.play,
+                  selected: true,
+                  onPressed: () => ref
+                      .read(cookingProvider.notifier)
+                      .toggleTimer(recipeId, timer.id),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SleraIconButton.ghost(
+                  size: SleraIconButtonSize.small,
+                  appIcon: AppIcons.refresh,
+                  onPressed: () => ref
+                      .read(cookingProvider.notifier)
+                      .resetTimer(recipeId, timer.id),
+                ),
+              ],
+            ],
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(
-              isTriggered ? AppIcons.bell : AppIcons.timer,
-              selected: isTriggered,
-              color: isTriggered
-                  ? theme.colorScheme.onError
-                  : theme.colorScheme.primary,
-              size: AppIconSize.control,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            GestureDetector(
-              onTap: () => _showCustomTimerDialog(context, ref),
-              child: Text(
-                timeStr,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.bold,
-                  color: isTriggered
-                      ? theme.colorScheme.onError
-                      : theme.colorScheme.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            if (isTriggered)
-              SleraButton.filled(
-                size: SleraButtonSize.small,
-                icon: AppIcon(
-                  AppIcons.bellSlash,
-                  selected: true,
-                  size: 16,
-                  color: theme.colorScheme.error,
-                ),
-                label: t.dismissAlarm,
-                backgroundColor: theme.colorScheme.onError,
-                foregroundColor: theme.colorScheme.error,
-                onPressed: () =>
-                    ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
-              )
-            else ...[
-              SleraIconButton.tonal(
-                size: SleraIconButtonSize.small,
-                appIcon: timer.isRunning ? AppIcons.pause : AppIcons.play,
-                selected: true,
-                onPressed: () => ref
-                    .read(cookingProvider.notifier)
-                    .toggleTimer(recipeId, timer.id),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              SleraIconButton.ghost(
-                size: SleraIconButtonSize.small,
-                appIcon: AppIcons.refresh,
-                onPressed: () => ref
-                    .read(cookingProvider.notifier)
-                    .resetTimer(recipeId, timer.id),
-              ),
-            ],
-          ],
-        ),
       ),
-    ),
     );
   }
 
@@ -212,7 +205,7 @@ class _IndividualTimer extends ConsumerWidget {
   }
 }
 
-class _TimerColumn extends StatelessWidget {
+class _TimerColumn extends StatefulWidget {
   const _TimerColumn({
     required this.initialItem,
     required this.itemCount,
@@ -225,20 +218,42 @@ class _TimerColumn extends StatelessWidget {
   final ValueChanged<int> onSelectedItemChanged;
 
   @override
+  State<_TimerColumn> createState() => _TimerColumnState();
+}
+
+class _TimerColumnState extends State<_TimerColumn> {
+  late final FixedExtentScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = FixedExtentScrollController(initialItem: widget.initialItem);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Expanded(
       child: CupertinoPicker.builder(
-        scrollController: FixedExtentScrollController(initialItem: initialItem),
+        scrollController: _controller,
         itemExtent: 36,
         magnification: 1.08,
         useMagnifier: true,
-        onSelectedItemChanged: onSelectedItemChanged,
-        childCount: itemCount,
+        onSelectedItemChanged: widget.onSelectedItemChanged,
+        childCount: widget.itemCount,
         itemBuilder: (context, index) {
           return Center(
             child: Text(
-              '$index $label',
-              style: Theme.of(context).textTheme.titleMedium,
+              '$index ${widget.label}',
+              style: AppTypography.headline
+                  .tabularFigures()
+                  .copyWith(color: ext.textPrimary),
             ),
           );
         },

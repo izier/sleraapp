@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -27,6 +29,7 @@ class MealPrepSchedulerSheet extends ConsumerStatefulWidget {
     return AppBottomSheet.show<void>(
       context: context,
       title: title,
+      scrollable: false,
       child: MealPrepSchedulerSheet(initialRecipes: initialRecipes),
     );
   }
@@ -98,7 +101,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isIndonesian =
         Localizations.localeOf(context).languageCode.toLowerCase().startsWith('id');
 
@@ -107,9 +110,9 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     final totalTasks = _session.tasks.length;
     final progress = totalTasks > 0 ? completedCount / totalTasks : 0.0;
 
-    return Container(
+    return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -118,112 +121,126 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      t.mealPrepBatchSummary(_session.recipes.length, _session.totalEstimatedMinutes),
-                      style: AppTypography.subheadlineEmphasized,
-                    ),
-                    Text(
-                      t.mealPrepCompletedTasks(completedCount, totalTasks),
-                      style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.bold,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      t.mealPrepBatchSummary(
+                        _session.recipes.length,
+                        _session.totalEstimatedMinutes,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 6,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                    valueColor: const AlwaysStoppedAnimation(AppColors.primary),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    t.mealPrepCompletedTasks(completedCount, totalTasks),
+                    style: AppTypography.caption1Emphasized
+                        .tabularFigures()
+                        .copyWith(color: ext.textSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs6),
+              ClipRRect(
+                borderRadius: AppRadius.xsRadius,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: ext.surfaceAltColor,
+                  valueColor: const AlwaysStoppedAnimation(AppColors.primary),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+              ),
+              const SizedBox(height: AppSpacing.sm),
 
-                // Per-Recipe Portion Multipliers
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    itemCount: _session.recipes.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final batch = _session.recipes[index];
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: theme.colorScheme.outlineVariant),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
+              // Per-Recipe Portion Multipliers
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  itemCount: _session.recipes.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final batch = _session.recipes[index];
+                    return SleraCard.outlined(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xxs,
+                      ),
+                      borderRadius: AppRadius.md,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: Text(
                               batch.recipe.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption1.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            SleraIconButton.ghost(
-                              size: SleraIconButtonSize.small,
-                              appIcon: AppIcons.removeCircle,
-                              onPressed: () => _adjustPortion(batch.recipe.id, -1),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
-                              ),
-                              child: Text(
-                                '${batch.targetServings}p',
-                                style: AppTypography.caption1.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
-                                ),
+                              style: AppTypography.caption1Emphasized.copyWith(
+                                color: ext.textPrimary,
                               ),
                             ),
-                            SleraIconButton.ghost(
-                              size: SleraIconButtonSize.small,
-                              appIcon: AppIcons.addCircle,
-                              onPressed: () => _adjustPortion(batch.recipe.id, 1),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          SleraIconButton.ghost(
+                            size: SleraIconButtonSize.small,
+                            appIcon: AppIcons.removeCircle,
+                            onPressed: () =>
+                                _adjustPortion(batch.recipe.id, -1),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                            child: Text(
+                              '${batch.targetServings}p',
+                              style: AppTypography.caption1Emphasized
+                                  .tabularFigures()
+                                  .copyWith(color: ext.primaryText),
+                            ),
+                          ),
+                          SleraIconButton.ghost(
+                            size: SleraIconButtonSize.small,
+                            appIcon: AppIcons.addCircle,
+                            onPressed: () => _adjustPortion(batch.recipe.id, 1),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(height: AppSpacing.sm),
+              ),
+              const SizedBox(height: AppSpacing.sm),
 
-                // Segmented tab control
-                SleraTabBar<int>(
-                  selectedValue: _activeTabIndex,
-                  onChanged: (val) => setState(() => _activeTabIndex = val),
-                  items: [
-                    SleraTabItem(value: 0, label: t.mealPrepTimeline),
-                    SleraTabItem(value: 1, label: t.mealPrepCombinedGrocery),
-                    SleraTabItem(value: 2, label: t.mealPrepStorageReheat),
-                  ],
-                ),
-              ],
-            ),
-          const Divider(height: AppSpacing.md),
+              // Segmented tab control
+              SleraTabBar<int>(
+                selectedValue: _activeTabIndex,
+                onChanged: (val) => setState(() => _activeTabIndex = val),
+                items: [
+                  SleraTabItem(value: 0, label: t.mealPrepTimeline),
+                  SleraTabItem(value: 1, label: t.mealPrepCombinedGrocery),
+                  SleraTabItem(value: 2, label: t.mealPrepStorageReheat),
+                ],
+              ),
+            ],
+          ),
+          Divider(height: AppSpacing.md, thickness: 0.5, color: ext.dividerColor),
 
           // Tab Content
           Expanded(
             child: switch (_activeTabIndex) {
-              0 => _buildTimelineTab(context, theme, isIndonesian),
-              1 => _buildCombinedGroceryTab(context, theme, isIndonesian),
-              _ => _buildStorageTab(context, theme, isIndonesian),
+              0 => _buildTimelineTab(context, ext, isIndonesian),
+              1 => _buildCombinedGroceryTab(context, ext, isIndonesian),
+              _ => _buildStorageTab(context, ext, isIndonesian),
             },
           ),
         ],
@@ -231,7 +248,11 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     );
   }
 
-  Widget _buildTimelineTab(BuildContext context, ThemeData theme, bool isIndonesian) {
+  Widget _buildTimelineTab(
+    BuildContext context,
+    AppThemeExtension ext,
+    bool isIndonesian,
+  ) {
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: MealPrepPhaseType.values.length,
@@ -249,13 +270,12 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               Row(
                 children: [
                   Text(phase.emoji, style: AppTypography.headline),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       isIndonesian ? phase.labelId : phase.labelEn,
                       style: AppTypography.headline.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                        color: ext.primaryText,
                       ),
                     ),
                   ),
@@ -266,102 +286,104 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               // Tasks in Phase
               ...phaseTasks.map((task) {
                 final isDone = _completedTaskIds.contains(task.id);
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: isDone
-                        ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
-                        : theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: isDone
-                          ? theme.colorScheme.outlineVariant.withValues(alpha: 0.5)
-                          : theme.colorScheme.outlineVariant,
+                final taskBody = Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox.adaptive(
+                      value: isDone,
+                      onChanged: (_) => _toggleTask(task.id),
                     ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Checkbox.adaptive(
-                        value: isDone,
-                        activeColor: AppColors.primary,
-                        onChanged: (_) => _toggleTask(task.id),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    task.title,
-                                    style: AppTypography.subheadlineEmphasized.copyWith(
-                                      decoration: isDone ? TextDecoration.lineThrough : null,
-                                      color: isDone ? theme.colorScheme.onSurfaceVariant : null,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    '${task.estimatedMinutes} min',
-                                    style: AppTypography.caption2.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              task.instruction,
-                              style: AppTypography.footnote.copyWith(
-                                color: isDone
-                                    ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7)
-                                    : theme.colorScheme.onSurface,
-                              ),
-                            ),
-                            if (task.chefTip != null) ...[
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.star.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const AppIcon(
-                                      AppIcons.aiSparkles,
-                                      selected: true,
-                                      size: 12,
-                                      color: AppColors.star,
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Expanded(
-                                      child: Text(
-                                        task.chefTip!,
-                                        style: AppTypography.caption2.copyWith(
-                                          fontStyle: FontStyle.italic,
-                                        ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  task.title,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(
+                                        decoration: isDone
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: isDone
+                                            ? ext.textSecondary
+                                            : ext.textPrimary,
                                       ),
-                                    ),
-                                  ],
                                 ),
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              SleraBadge(
+                                label: '${task.estimatedMinutes} min',
+                                tone: SleraBadgeTone.neutral,
+                                compact: true,
                               ),
                             ],
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            task.instruction,
+                            style: AppTypography.footnote.copyWith(
+                              color: isDone
+                                  ? ext.textTertiary
+                                  : ext.textSecondary,
+                            ),
+                          ),
+                          if (task.chefTip != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ext.warningBg,
+                                borderRadius: AppRadius.smRadius,
+                              ),
+                              child: Row(
+                                children: [
+                                  AppIcon(
+                                    AppIcons.aiSparkles,
+                                    selected: true,
+                                    size: AppIconSize.micro,
+                                    color: ext.warningText,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      task.chefTip!,
+                                      style: AppTypography.caption2.copyWith(
+                                        fontStyle: FontStyle.italic,
+                                        color: ext.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                );
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: isDone
+                      ? SleraCard.filled(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          borderRadius: AppRadius.md,
+                          child: taskBody,
+                        )
+                      : SleraCard.outlined(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          borderRadius: AppRadius.md,
+                          child: taskBody,
+                        ),
                 );
               }),
             ],
@@ -371,7 +393,11 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     );
   }
 
-  Widget _buildCombinedGroceryTab(BuildContext context, ThemeData theme, bool isIndonesian) {
+  Widget _buildCombinedGroceryTab(
+    BuildContext context,
+    AppThemeExtension ext,
+    bool isIndonesian,
+  ) {
     // Collect all scaled ingredients
     final Map<String, ({String name, double totalQty, String unit, List<String> usedIn})> combined = {};
 
@@ -402,7 +428,8 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: items.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
+      separatorBuilder: (_, _) =>
+          Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
       itemBuilder: (context, index) {
         final item = items[index];
         final qtyString = item.totalQty == item.totalQty.toInt()
@@ -417,29 +444,26 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.name, style: AppTypography.subheadlineEmphasized),
+                    Text(
+                      item.name,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
                     Text(
                       '${isIndonesian ? "Digunakan di: " : "Used in: "}${item.usedIn.join(', ')}',
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Text(
-                  '$qtyString ${item.unit}',
-                  style: AppTypography.caption1.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
-                ),
+              const SizedBox(width: AppSpacing.sm),
+              SleraBadge(
+                label: '$qtyString ${item.unit}'.trim(),
+                tone: SleraBadgeTone.primary,
+                compact: true,
               ),
             ],
           ),
@@ -448,7 +472,11 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     );
   }
 
-  Widget _buildStorageTab(BuildContext context, ThemeData theme, bool isIndonesian) {
+  Widget _buildStorageTab(
+    BuildContext context,
+    AppThemeExtension ext,
+    bool isIndonesian,
+  ) {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: _session.storageGuidelines.length,
@@ -456,85 +484,56 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
       itemBuilder: (context, index) {
         final guide = _session.storageGuidelines[index];
 
-        return Container(
+        return SleraCard.outlined(
           padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
+          borderRadius: AppRadius.md,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(guide.recipeTitle, style: AppTypography.subheadlineEmphasized),
+              Text(
+                guide.recipeTitle,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               const SizedBox(height: AppSpacing.xs),
-              Row(
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  _StorageChip(
+                  SleraBadge(
                     icon: AppIcons.pantry,
-                    label: '${isIndonesian ? "Kulkas: " : "Fridge: "}${guide.fridgeShelfLifeDays} ${isIndonesian ? "hari" : "days"}',
-                    color: AppColors.info,
+                    label:
+                        '${isIndonesian ? "Kulkas: " : "Fridge: "}${guide.fridgeShelfLifeDays} ${isIndonesian ? "hari" : "days"}',
+                    tone: SleraBadgeTone.info,
+                    compact: true,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
                   if (guide.freezerShelfLifeMonths > 0)
-                    _StorageChip(
+                    SleraBadge(
                       icon: AppIcons.chilledRest,
-                      label: '${isIndonesian ? "Freezer: " : "Freezer: "}${guide.freezerShelfLifeMonths} ${isIndonesian ? "bulan" : "mo"}',
-                      color: AppColors.secondary,
+                      label:
+                          '${isIndonesian ? "Freezer: " : "Freezer: "}${guide.freezerShelfLifeMonths} ${isIndonesian ? "bulan" : "mo"}',
+                      tone: SleraBadgeTone.ai,
+                      compact: true,
                     ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 '${isIndonesian ? "Cara Menghangatkan: " : "Reheat Tip: "}${guide.reheatInstructions}',
-                style: AppTypography.footnote,
+                style: AppTypography.footnote.copyWith(color: ext.textPrimary),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 '${isIndonesian ? "Tipe Wadah: " : "Container: "}${guide.containerTip}',
-                style: AppTypography.caption1.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
               ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _StorageChip extends StatelessWidget {
-  const _StorageChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final AppIconPair icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTypography.caption2.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

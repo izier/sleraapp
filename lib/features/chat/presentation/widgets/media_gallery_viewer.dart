@@ -15,6 +15,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../providers/chat_provider.dart';
 import 'chat_emoji_picker_sheet.dart';
 
@@ -315,17 +316,14 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
         child: Material(
           color: AppColors.transparent,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm + 2,
+              vertical: AppSpacing.xs6,
+            ),
+            decoration: const BoxDecoration(
               color: AppColors.surfaceAltDark,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.overlayMid,
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
+              borderRadius: AppRadius.pillRadius,
+              boxShadow: AppShadows.floatingNavDark,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -338,11 +336,11 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                       widget.onReact?.call(_currentIndex, emoji);
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 26),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs6,
+                        vertical: 2,
                       ),
+                      child: Text(emoji, style: AppTypography.title1),
                     ),
                   );
                 }),
@@ -355,8 +353,8 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                     }
                   },
                   child: Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.all(6),
+                    margin: const EdgeInsets.only(left: AppSpacing.xs),
+                    padding: const EdgeInsets.all(AppSpacing.xs6),
                     decoration: BoxDecoration(
                       color: AppColors.textOnDark.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
@@ -364,7 +362,7 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                     child: const AppIcon(
                       AppIcons.add,
                       color: AppColors.textOnDark,
-                      size: 18,
+                      size: AppIconSize.inline,
                     ),
                   ),
                 ),
@@ -445,10 +443,10 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
               right: 0,
               child: Container(
                 padding: EdgeInsets.fromLTRB(
-                  8,
-                  MediaQuery.paddingOf(context).top + 8,
-                  8,
-                  16,
+                  AppSpacing.screenPadding,
+                  MediaQuery.paddingOf(context).top + AppSpacing.sm,
+                  AppSpacing.screenPadding,
+                  AppSpacing.md,
                 ),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -459,12 +457,13 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                 ),
                 child: Row(
                   children: [
-                    SleraIconButton.ghost(
+                    SleraIconButton.tonal(
                       appIcon: AppIcons.close,
+                      color: AppColors.overlayMid,
                       iconColor: AppColors.textOnDark,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -490,16 +489,19 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                     ),
 
                     // Action 1: React
-                    SleraIconButton.ghost(
+                    SleraIconButton.tonal(
                       appIcon: AppIcons.heart,
+                      color: AppColors.overlayMid,
                       iconColor: AppColors.textOnDark,
                       tooltip: t.reactTooltip,
                       onPressed: () => _showReactionModal(context),
                     ),
+                    const SizedBox(width: AppSpacing.sm),
 
                     // Action 2: Edit
-                    SleraIconButton.ghost(
+                    SleraIconButton.tonal(
                       appIcon: AppIcons.crop,
+                      color: AppColors.overlayMid,
                       iconColor: AppColors.textOnDark,
                       tooltip: t.edit,
                       onPressed: () {
@@ -508,19 +510,14 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                         }
                       },
                     ),
+                    const SizedBox(width: AppSpacing.sm),
 
                     // Action 3: Contextual Options Dropdown
-                    PopupMenuButton<String>(
-                      icon: const AppIcon(
-                        AppIcons.ellipsisVertical,
-                        color: AppColors.textOnDark,
-                      ),
+                    SleraHeaderPopupButton<String>(
+                      appIcon: AppIcons.ellipsisVertical,
+                      color: AppColors.overlayMid,
+                      iconColor: AppColors.textOnDark,
                       tooltip: t.moreOptionsTooltip,
-                      elevation: 8,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      color: AppColors.surfaceAltDark,
                       onSelected: (action) {
                         switch (action) {
                           case 'goto':
@@ -571,155 +568,101 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                         final isPinned = currentItem.isPinned;
                         return [
                           if (widget.onGoToMessage != null)
-                            PopupMenuItem(
+                            SleraPopupMenuItem<String>(
                               value: 'goto',
-                              child: Row(
-                                children: [
-                                  const AppIcon(AppIcons.chat, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.goToMessage,
-                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                  ),
-                                ],
-                              ),
+                              text: t.goToMessage,
+                              appIcon: AppIcons.chat,
+                              color: AppColors.textOnDark,
                             ),
                           if (widget.onReply != null)
-                            PopupMenuItem(
+                            SleraPopupMenuItem<String>(
                               value: 'reply',
-                              child: Row(
-                                children: [
-                                  const AppIcon(AppIcons.reply, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.chatReply,
-                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                  ),
-                                ],
-                              ),
+                              text: t.chatReply,
+                              appIcon: AppIcons.reply,
+                              color: AppColors.textOnDark,
                             ),
-                          PopupMenuItem(
+                          PopupMenuItem<String>(
                             value: 'pin',
                             child: Row(
                               children: [
                                 AppIcon(
                                   isPinned ? AppIcons.pinSlash : AppIcons.pin,
-                                  size: 18,
+                                  size: AppIconSize.inline,
                                   color: AppColors.textOnDark,
                                 ),
                                 const SizedBox(width: AppSpacing.md),
                                 Text(
                                   isPinned ? 'Unpin' : 'Pin',
-                                  style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
+                                  style: AppTypography.subheadline.copyWith(
+                                    color: AppColors.textOnDark,
+                                  ),
                                 ),
                                 if (isPinned) ...[
                                   const Spacer(),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xs,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.textOnDark.withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      color: AppColors.textOnDark.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                      borderRadius: AppRadius.smRadius,
                                     ),
                                     child: Text(
                                       t.pinnedLabel,
-                                      style: AppTypography.caption2.copyWith(
-                                        color: AppColors.textSecondaryDark,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: AppTypography.caption2Emphasized
+                                          .copyWith(
+                                            color: AppColors.textSecondaryDark,
+                                          ),
                                     ),
                                   ),
                                 ],
                               ],
                             ),
                           ),
-                          PopupMenuItem(
+                          SleraPopupMenuItem<String>(
                             value: 'save',
-                            child: Row(
-                              children: [
-                                const AppIcon(AppIcons.cloudDownload, size: 18, color: AppColors.textOnDark),
-                                const SizedBox(width: AppSpacing.md),
-                                Text(
-                                  t.savedToPhotos,
-                                  style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                ),
-                              ],
-                            ),
+                            text: t.savedToPhotos,
+                            appIcon: AppIcons.cloudDownload,
+                            color: AppColors.textOnDark,
                           ),
                           if (!currentItem.isVideo)
-                            PopupMenuItem(
+                            SleraPopupMenuItem<String>(
                               value: 'copy',
-                              child: Row(
-                                children: [
-                                  const AppIcon(AppIcons.copy, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.chatCopyMessage,
-                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                  ),
-                                ],
-                              ),
+                              text: t.chatCopyMessage,
+                              appIcon: AppIcons.copy,
+                              color: AppColors.textOnDark,
                             ),
                           if (!widget.isSharingRestricted) ...[
-                            PopupMenuItem(
+                            SleraPopupMenuItem<String>(
                               value: 'forward',
-                              child: Row(
-                                children: [
-                                  const AppIcon(
-                                    AppIcons.socialForward,
-                                    size: 18,
-                                    color: AppColors.textOnDark,
-                                  ),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.forwardAction,
-                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                  ),
-                                ],
-                              ),
+                              text: t.forwardAction,
+                              appIcon: AppIcons.socialForward,
+                              color: AppColors.textOnDark,
                             ),
-                            PopupMenuItem(
+                            SleraPopupMenuItem<String>(
                               value: 'share',
-                              child: Row(
-                                children: [
-                                  const AppIcon(AppIcons.share, size: 18, color: AppColors.textOnDark),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.shareAction,
-                                    style: AppTypography.subheadline.copyWith(color: AppColors.textOnDark),
-                                  ),
-                                ],
-                              ),
+                              text: t.shareAction,
+                              appIcon: AppIcons.share,
+                              color: AppColors.textOnDark,
                             ),
                           ],
                           const PopupMenuDivider(),
-                          PopupMenuItem(
+                          SleraPopupMenuItem<String>(
                             value: 'delete_for_me',
-                            child: Row(
-                              children: [
-                                const AppIcon(AppIcons.eyeSlash, size: 18, color: AppColors.error),
-                                const SizedBox(width: AppSpacing.md),
-                                Text(
-                                  t.chatDeleteForMe,
-                                  style: AppTypography.subheadline.copyWith(color: AppColors.error),
-                                ),
-                              ],
-                            ),
+                            text: t.chatDeleteForMe,
+                            appIcon: AppIcons.eyeSlash,
+                            color: AppColors.errorTextDark,
                           ),
-                          if (currentItem.isMe && widget.onDeleteForEveryone != null)
-                            PopupMenuItem(
+                          if (currentItem.isMe &&
+                              widget.onDeleteForEveryone != null)
+                            SleraPopupMenuItem<String>(
                               value: 'delete_for_everyone',
-                              child: Row(
-                                children: [
-                                  const AppIcon(AppIcons.delete, size: 18, color: AppColors.error),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Text(
-                                    t.chatDeleteForEveryone,
-                                    style: AppTypography.subheadlineEmphasized.copyWith(
-                                      color: AppColors.error,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              text: t.chatDeleteForEveryone,
+                              appIcon: AppIcons.delete,
+                              color: AppColors.errorTextDark,
                             ),
                         ];
                       },
@@ -730,17 +673,19 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
             ),
 
           // Bottom Caption Overlay
-          if (_showControls && currentItem.caption != null && currentItem.caption!.isNotEmpty)
+          if (_showControls &&
+              currentItem.caption != null &&
+              currentItem.caption!.isNotEmpty)
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
               child: Container(
                 padding: EdgeInsets.fromLTRB(
-                  20,
-                  24,
-                  20,
-                  MediaQuery.paddingOf(context).bottom + 16,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  MediaQuery.paddingOf(context).bottom + AppSpacing.md,
                 ),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -751,9 +696,8 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                 ),
                 child: Text(
                   currentItem.caption!,
-                  style: const TextStyle(
+                  style: AppTypography.body.copyWith(
                     color: AppColors.textOnDark,
-                    fontSize: 15,
                     height: 1.3,
                   ),
                   maxLines: 4,
@@ -836,9 +780,18 @@ class _GalleryVideoPlayerState extends State<_GalleryVideoPlayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppIcon(AppIcons.error, color: AppColors.textSecondaryDark, size: 48),
-            const SizedBox(height: 8),
-            Text(t.failedToLoadVideo, style: const TextStyle(color: AppColors.textSecondaryDark)),
+            const AppIcon(
+              AppIcons.error,
+              color: AppColors.textSecondaryDark,
+              size: AppIconSize.hero,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              t.failedToLoadVideo,
+              style: AppTypography.subheadline.copyWith(
+                color: AppColors.textSecondaryDark,
+              ),
+            ),
           ],
         ),
       );
@@ -867,7 +820,7 @@ class _GalleryVideoPlayerState extends State<_GalleryVideoPlayer> {
               },
               child: AnimatedOpacity(
                 opacity: _controller.value.isPlaying ? 0.0 : 0.8,
-                duration: const Duration(milliseconds: 200),
+                duration: AppAnimations.fast,
                 child: Container(
                   width: 64,
                   height: 64,
@@ -919,7 +872,7 @@ class _ZoomablePhotoItemState extends State<_ZoomablePhotoItem>
     _transformationController = TransformationController();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250),
+      duration: AppAnimations.medium,
     )..addListener(() {
         if (_zoomAnimation != null) {
           _transformationController.value = _zoomAnimation!.value;
@@ -955,7 +908,10 @@ class _ZoomablePhotoItemState extends State<_ZoomablePhotoItem>
       begin: _transformationController.value,
       end: endMatrix,
     ).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
+      CurvedAnimation(
+        parent: _animationController,
+        curve: AppAnimations.decelerate,
+      ),
     );
 
     _animationController.forward(from: 0.0);

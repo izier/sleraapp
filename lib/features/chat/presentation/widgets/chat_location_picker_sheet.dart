@@ -9,6 +9,8 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
@@ -379,8 +381,8 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
     final centerTile = _latLngToTile(_latitude, _longitude, _zoom);
 
@@ -403,7 +405,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                 Text(
                   t.chatShareLocation,
                   style: AppTypography.title3Emphasized.copyWith(
-                    color: theme.colorScheme.onSurface,
+                    color: ext.textPrimary,
                   ),
                 ),
                 const Spacer(),
@@ -415,44 +417,36 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
           // Search Bar for Finding Any Global Location
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: TextField(
+            child: AppTextField(
               controller: _searchController,
               focusNode: _searchFocusNode,
               onChanged: _onSearchQueryChanged,
-              decoration: InputDecoration(
-                hintText: t.chatSearchLocationHint,
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.all(AppSpacing.sm),
-                  child: AppIcon(AppIcons.search, size: 18),
-                ),
-                suffixIcon: _isSearching
-                    ? const Padding(
-                        padding: EdgeInsets.all(AppSpacing.md),
-                        child: AppleLoadingIndicator(size: 14),
-                      )
-                    : (_searchController.text.isNotEmpty
-                        ? SleraIconButton.ghost(
-                            size: SleraIconButtonSize.small,
-                            appIcon: AppIcons.close,
-                            selected: true,
-                            onPressed: () {
-                              _searchController.clear();
-                              _onSearchQueryChanged('');
-                            },
-                          )
-                        : null),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
-                ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              hintText: t.chatSearchLocationHint,
+              prefixAppIcon: AppIcons.search,
+              suffixWidget: _isSearching
+                  ? const Padding(
+                      padding: EdgeInsets.all(AppSpacing.sm),
+                      child: AppleLoadingIndicator(size: 14),
+                    )
+                  : (_searchController.text.isNotEmpty
+                      ? SleraIconButton.ghost(
+                          size: SleraIconButtonSize.small,
+                          appIcon: AppIcons.close,
+                          selected: true,
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchQueryChanged('');
+                          },
+                        )
+                      : null),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
 
           // Map Area + Floating Search Suggestions Overlay
           Expanded(
@@ -464,13 +458,13 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: AppRadius.mdRadius,
                       border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        color: ext.borderHairline,
                       ),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: AppRadius.mdRadius,
                       child: GestureDetector(
                         onPanUpdate: _handleMapPan,
                         onPanEnd: (_) => _scheduleReverseGeocoding(),
@@ -505,14 +499,12 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                                 'SleraApp/1.0 (flutter; contact@slera.app)',
                                           },
                                     errorBuilder: (_, _, _) => Container(
-                                      color: isDark
-                                          ? AppColors.surfaceAltDark
-                                          : AppColors.surfaceAlt,
+                                      color: ext.surfaceAltColor,
                                       child: Center(
                                         child: AppIcon(
                                           AppIcons.location,
-                                          size: 18,
-                                          color: theme.colorScheme.onSurfaceVariant,
+                                          size: AppIconSize.inline,
+                                          color: ext.textTertiary,
                                         ),
                                       ),
                                     ),
@@ -526,122 +518,131 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                              Container(
-                                padding: const EdgeInsets.all(AppSpacing.sm),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.primary.withValues(alpha: 0.4),
-                                      blurRadius: 10,
-                                      spreadRadius: 2,
+                                  Container(
+                                    padding: const EdgeInsets.all(AppSpacing.sm),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                      boxShadow: AppShadows.card,
                                     ),
-                                  ],
-                                ),
-                                child: const AppIcon(
-                                  AppIcons.location,
-                                  selected: true,
-                                  color: AppColors.textOnPrimary,
-                                  size: 22,
-                                ),
-                              ),
-                              Container(
-                                width: 3,
-                                height: 8,
-                                color: AppColors.primary,
-                              ),
-                                Container(
-                                  width: 8,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? AppColors.overlayDark : AppColors.overlayMid,
-                                    borderRadius: BorderRadius.circular(4),
+                                    child: const AppIcon(
+                                      AppIcons.location,
+                                      selected: true,
+                                      color: AppColors.textOnPrimary,
+                                      size: 22,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  Container(
+                                    width: 3,
+                                    height: 8,
+                                    color: AppColors.primary,
+                                  ),
+                                  Container(
+                                    width: 8,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? AppColors.overlayDark
+                                          : AppColors.overlayMid,
+                                      borderRadius: AppRadius.pillRadius,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
 
-                          // Zoom and Location Controls (Bottom-Right)
-                          Positioned(
-                            right: AppSpacing.md,
-                            bottom: AppSpacing.md,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Material(
-                                  color: theme.colorScheme.surface.withValues(alpha: 0.92),
-                                  borderRadius: BorderRadius.circular(AppRadius.xxl),
-                                  elevation: 3,
-                                  child: SleraIconButton.ghost(
-                                    appIcon: _isLocatingGps
-                                        ? AppIcons.viewfinder
-                                        : AppIcons.location,
-                                    selected: true,
-                                    iconColor: AppColors.primary,
-                                    tooltip: t.chatCurrentLocation,
-                                    onPressed: _isLocatingGps
-                                        ? null
-                                        : () => _tryAcquireGpsLocation(silent: false),
+                            // Zoom and Location Controls (Bottom-Right)
+                            Positioned(
+                              right: AppSpacing.md,
+                              bottom: AppSpacing.md,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Material(
+                                    color: ext.cardColor.withValues(alpha: 0.94),
+                                    borderRadius: AppRadius.pillRadius,
+                                    elevation: 3,
+                                    child: SleraIconButton.ghost(
+                                      appIcon: _isLocatingGps
+                                          ? AppIcons.viewfinder
+                                          : AppIcons.location,
+                                      selected: true,
+                                      iconColor: ext.primaryText,
+                                      tooltip: t.chatCurrentLocation,
+                                      onPressed: _isLocatingGps
+                                          ? null
+                                          : () => _tryAcquireGpsLocation(silent: false),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Material(
-                                  color: theme.colorScheme.surface.withValues(alpha: 0.92),
-                                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                                  elevation: 3,
-                                  child: Column(
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Material(
+                                    color: ext.cardColor.withValues(alpha: 0.94),
+                                    borderRadius: AppRadius.smRadius,
+                                    elevation: 3,
+                                    child: Column(
+                                      children: [
+                                        SleraIconButton.ghost(
+                                          size: SleraIconButtonSize.small,
+                                          appIcon: AppIcons.add,
+                                          tooltip: t.chatZoomIn,
+                                          onPressed: _zoomIn,
+                                        ),
+                                        Divider(
+                                          height: 1,
+                                          indent: 4,
+                                          endIndent: 4,
+                                          color: ext.dividerColor,
+                                        ),
+                                        SleraIconButton.ghost(
+                                          size: SleraIconButtonSize.small,
+                                          appIcon: AppIcons.remove,
+                                          tooltip: t.chatZoomOut,
+                                          onPressed: _zoomOut,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Reverse geocoding loading badge (Top-Left)
+                            if (_isReverseGeocoding)
+                              Positioned(
+                                top: AppSpacing.sm,
+                                left: AppSpacing.sm,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                    vertical: AppSpacing.xs,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.overlayMid,
+                                    borderRadius: AppRadius.pillRadius,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      SleraIconButton.ghost(
-                                        size: SleraIconButtonSize.small,
-                                        appIcon: AppIcons.add,
-                                        tooltip: t.chatZoomIn,
-                                        onPressed: _zoomIn,
+                                      const AppleLoadingIndicator(
+                                        size: 12,
+                                        color: AppColors.textOnDark,
                                       ),
-                                      const Divider(height: 1, indent: 4, endIndent: 4),
-                                      SleraIconButton.ghost(
-                                        size: SleraIconButtonSize.small,
-                                        appIcon: AppIcons.remove,
-                                        tooltip: t.chatZoomOut,
-                                        onPressed: _zoomOut,
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Text(
+                                        t.locating,
+                                        style: AppTypography.caption2.copyWith(
+                                          color: AppColors.textOnDark,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-
-                          // Reverse geocoding loading badge (Top-Left)
-                          if (_isReverseGeocoding)
-                            Positioned(
-                              top: 10,
-                              left: 10,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.overlayMid,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const AppleLoadingIndicator(size: 12),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      t.locating,
-                                      style: const TextStyle(color: AppColors.textOnDark, fontSize: 11),
-                                    ),
-                                  ],
-                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 ),
 
                 // Search Results Dropdown List
@@ -653,36 +654,25 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                     bottom: 0,
                     child: Material(
                       elevation: 8,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      color: theme.colorScheme.surface,
+                      borderRadius: AppRadius.mdRadius,
+                      color: ext.surfaceElevatedColor,
+                      clipBehavior: Clip.antiAlias,
                       child: ListView.separated(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                         itemCount: _searchResults.length,
-                        separatorBuilder: (_, index) => const Divider(height: 1),
+                        separatorBuilder: (_, index) =>
+                            Divider(height: 1, color: ext.dividerColor),
                         itemBuilder: (context, index) {
                           final item = _searchResults[index];
-                          return ListTile(
-                            dense: true,
-                            leading: const AppIcon(
-                              AppIcons.location,
-                              color: AppColors.primary,
-                              size: AppIconSize.control,
+                          return SleraListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
                             ),
-                            title: Text(
-                              item.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              item.displayName,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            leadingIcon: AppIcons.location,
+                            leadingTone: ext.primaryText,
+                            title: item.name,
+                            subtitle: item.displayName,
                             onTap: () => _selectSearchResult(item),
                           );
                         },
@@ -700,19 +690,25 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.warningSurfaceDark : AppColors.warningSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+                  color: ext.warningBg,
+                  borderRadius: AppRadius.smRadius,
+                  border: Border.all(
+                    color: ext.warningText.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const AppIcon(AppIcons.info, size: 14, color: AppColors.warning),
+                    AppIcon(
+                      AppIcons.info,
+                      size: AppIconSize.xs,
+                      color: ext.warningText,
+                    ),
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         _infoBanner!,
                         style: AppTypography.caption2.copyWith(
-                          color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
+                          color: ext.warningText,
                         ),
                       ),
                     ),
@@ -728,39 +724,23 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
+                AppTextField(
                   controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: t.chatLocationPinName,
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.sm),
-                      child: AppIcon(AppIcons.bookmark, size: 18),
-                    ),
-                    border: const OutlineInputBorder(
-                      borderRadius: AppRadius.inputRadius,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
+                  labelText: t.chatLocationPinName,
+                  prefixAppIcon: AppIcons.bookmark,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                TextField(
+                AppTextField(
                   controller: _addressController,
-                  decoration: InputDecoration(
-                    labelText: t.chatLocationAddress,
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.sm),
-                      child: AppIcon(AppIcons.location, size: 18),
-                    ),
-                    border: const OutlineInputBorder(
-                      borderRadius: AppRadius.inputRadius,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
+                  labelText: t.chatLocationAddress,
+                  prefixAppIcon: AppIcons.location,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -770,7 +750,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                   icon: const AppIcon(
                     AppIcons.location,
                     selected: true,
-                    size: 18,
+                    size: AppIconSize.inline,
                     color: AppColors.textOnPrimary,
                   ),
                   label: t.chatShareLocation,

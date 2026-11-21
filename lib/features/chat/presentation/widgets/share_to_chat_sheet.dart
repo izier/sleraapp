@@ -7,9 +7,13 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../providers/chat_provider.dart';
 
 sealed class ShareableChatContent {
@@ -275,8 +279,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final roomsAsync = ref.watch(chatRoomsProvider);
 
@@ -299,41 +302,34 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Content Preview Card
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-            ),
-          ),
+        SleraCard.outlined(
+          padding: const EdgeInsets.all(AppSpacing.base),
+          color: ext.surfaceAltColor,
           child: Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  color: ext.tonalBg,
+                  borderRadius: AppRadius.smRadius,
                 ),
                 child: AppIcon(
                   widget.content.icon,
                   selected: true,
-                  color: theme.colorScheme.primary,
-                  size: 22,
+                  color: ext.primaryText,
+                  size: AppIconSize.nav,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.base),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       widget.content.previewTitle,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -342,9 +338,8 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                       const SizedBox(height: 2),
                       Text(
                         widget.content.previewSubtitle!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -356,7 +351,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.base),
 
         // Optional Message / Note
         AppTextField(
@@ -379,26 +374,31 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
           constraints: const BoxConstraints(maxHeight: 220),
           child: filteredRooms.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: Text(
-                      rooms.isEmpty
-                          ? 'No active chats found. Start a conversation first!'
-                          : 'No chats match "$_searchQuery"',
-                      style: AppTypography.footnote.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                  child: AppEmptyState(
+                    svgAsset: SleraIcons.chat_bubble_2,
+                    title: rooms.isEmpty
+                        ? 'No active chats found'
+                        : 'No chats match "$_searchQuery"',
+                    message: rooms.isEmpty
+                        ? 'Start a conversation first!'
+                        : null,
+                    compact: true,
                   ),
                 )
               : ListView.separated(
                   shrinkWrap: true,
                   itemCount: filteredRooms.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  separatorBuilder: (context, index) =>
+                      Divider(height: 1, color: ext.dividerColor),
                   itemBuilder: (context, index) {
                     final room = filteredRooms[index];
                     final isSelected = room.id == _selectedRoomId;
+                    final otherUserId = room.isGroup
+                        ? null
+                        : room.participantIds.firstWhere(
+                            (id) => id != currentUser?.id,
+                            orElse: () => '',
+                          );
                     final otherName = room.isGroup
                         ? (room.groupName ?? 'Group')
                         : (room.participantNames.entries
@@ -408,36 +408,47 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                                 )
                                 .value);
 
-                    return ListTile(
+                    return SleraListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs / 2,
+                        vertical: AppSpacing.xs,
                       ),
-                      leading: UserAvatar(
-                        radius: 20,
-                        url: room.isGroup ? room.groupAvatarUrl : null,
-                      ),
-                      title: Text(
-                        otherName,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        ),
-                      ),
-                      subtitle: room.isGroup
-                          ? Text(
-                              '${room.participantIds.length} members',
-                              style: AppTypography.caption2,
+                      leading: room.isGroup
+                          ? UserAvatar(
+                              radius: 20,
+                              url: room.groupAvatarUrl,
+                              isGroup: true,
                             )
+                          : Consumer(
+                              builder: (context, ref, _) {
+                                final profile =
+                                    (otherUserId != null &&
+                                        otherUserId.isNotEmpty)
+                                    ? ref
+                                          .watch(
+                                            userProfileProvider(otherUserId),
+                                          )
+                                          .value
+                                    : null;
+                                return UserAvatar(
+                                  radius: 20,
+                                  url: profile?.avatarUrl,
+                                );
+                              },
+                            ),
+                      title: otherName,
+                      subtitle: room.isGroup
+                          ? '${room.participantIds.length} members'
                           : null,
                       trailing: isSelected
                           ? AppIcon(
                               AppIcons.checkCircle,
                               selected: true,
-                              color: theme.colorScheme.primary,
+                              color: ext.primaryText,
                             )
                           : AppIcon(
                               AppIcons.circle,
-                              color: theme.colorScheme.outlineVariant,
+                              color: ext.borderHairline,
                             ),
                       onTap: () {
                         setState(() {

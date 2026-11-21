@@ -9,6 +9,7 @@ import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../../shopping/presentation/providers/shopping_list_provider.dart';
 
@@ -20,14 +21,14 @@ class PantryReadyToCookShelf extends ConsumerWidget {
     final matches = ref.watch(pantryMatchedRecipesProvider);
     if (matches.isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.outlined(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
       borderRadius: AppRadius.md,
-      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+      borderColor: ext.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -38,13 +39,13 @@ class PantryReadyToCookShelf extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.xs6),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: ext.tonalBg,
+                  borderRadius: AppRadius.smRadius,
                 ),
                 child: AppIcon(
                   AppIcons.cook,
                   selected: true,
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                   size: AppIconSize.inline,
                 ),
               ),
@@ -58,7 +59,9 @@ class PantryReadyToCookShelf extends ConsumerWidget {
                         Flexible(
                           child: Text(
                             t.readyToCookTitle,
-                            style: AppTypography.subheadlineEmphasized,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: ext.textPrimary,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -71,11 +74,11 @@ class PantryReadyToCookShelf extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       t.readyToCookSubtitle,
                       style: AppTypography.caption2.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -113,87 +116,75 @@ class _PantryMatchCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final recipe = match.recipe;
 
-    final hasImage = recipe.mainImageUrl != null && recipe.mainImageUrl!.isNotEmpty;
+    final hasImage =
+        recipe.mainImageUrl != null && recipe.mainImageUrl!.isNotEmpty;
 
-    return Container(
+    return SleraCard.elevated(
       width: 220,
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: match.isPerfectMatch
-              ? AppColors.success.withValues(alpha: 0.5)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-          width: match.isPerfectMatch ? 1.5 : 1.0,
-        ),
-      ),
+      padding: EdgeInsets.zero,
+      borderRadius: AppRadius.md,
+      borderColor: match.isPerfectMatch
+          ? ext.successText.withValues(alpha: 0.45)
+          : ext.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Image / Header Box
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppRadius.md),
-            ),
-            child: SizedBox(
-              height: 105,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (hasImage)
-                    Image.network(
-                      recipe.mainImageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _FallbackRecipeGradient(theme: theme),
-                    )
-                  else
-                    _FallbackRecipeGradient(theme: theme),
+          SizedBox(
+            height: 105,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasImage)
+                  RecipeImage(
+                    url: recipe.mainImageUrl,
+                    width: double.infinity,
+                    height: 105,
+                    borderRadius: BorderRadius.zero,
+                  )
+                else
+                  const _FallbackRecipeGradient(),
 
-                  // Top gradient shadow
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          AppColors.overlayMid,
-                          AppColors.transparent,
-                        ],
-                        stops: [0.0, 0.6],
+                // Top gradient shadow
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [AppColors.overlayMid, AppColors.transparent],
+                      stops: [0.0, 0.6],
+                    ),
+                  ),
+                ),
+
+                // Servings Pill (Top Right)
+                Positioned(
+                  top: AppSpacing.xs,
+                  right: AppSpacing.xs,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs6,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.overlayMid,
+                      borderRadius: AppRadius.pillRadius,
+                    ),
+                    child: Text(
+                      recipe.servings == 1
+                          ? t.servingCountOne
+                          : t.servingCountOther(recipe.servings),
+                      style: AppTypography.caption2Emphasized.copyWith(
+                        color: AppColors.textOnDark,
                       ),
                     ),
                   ),
-
-                  // Servings Pill (Top Right)
-                  Positioned(
-                    top: AppSpacing.xs,
-                    right: AppSpacing.xs,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.overlayMid,
-                        borderRadius: AppRadius.pillRadius,
-                      ),
-                      child: Text(
-                        recipe.servings == 1
-                            ? t.servingCountOne
-                            : t.servingCountOther(recipe.servings),
-                        style: AppTypography.caption2Emphasized.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -208,7 +199,7 @@ class _PantryMatchCard extends ConsumerWidget {
                   Text(
                     recipe.title,
                     style: AppTypography.caption1Emphasized.copyWith(
-                      fontWeight: FontWeight.bold,
+                      color: ext.textPrimary,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -235,7 +226,7 @@ class _PantryMatchCard extends ConsumerWidget {
 
                   // Zero-Waste Rescue Badge (if applicable)
                   if (match.isRescuingPerishables) ...[
-                    const SizedBox(height: AppSpacing.xxs * 2),
+                    const SizedBox(height: AppSpacing.xs),
                     SleraBadge(
                       label: t.zeroWasteRescueBadge(
                         match.rescuedIngredients.first.displayName,
@@ -249,16 +240,18 @@ class _PantryMatchCard extends ConsumerWidget {
                   const Spacer(),
 
                   // Quick Action for Missing Item or Cook Now Button
-                  if (!match.isPerfectMatch && match.missingIngredients.isNotEmpty)
+                  if (!match.isPerfectMatch &&
+                      match.missingIngredients.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs6),
                       child: InkWell(
                         onTap: () async {
                           final missingIng = match.missingIngredients.first;
                           await ref.read(shoppingListControllerProvider).addItem(
                             name: missingIng.name,
                             quantity: missingIng.quantity > 0
-                                ? '${missingIng.quantity % 1 == 0 ? missingIng.quantity.round() : missingIng.quantity} ${missingIng.unit}'.trim()
+                                ? '${missingIng.quantity % 1 == 0 ? missingIng.quantity.round() : missingIng.quantity} ${missingIng.unit}'
+                                      .trim()
                                 : '',
                           );
                           if (context.mounted) {
@@ -273,11 +266,11 @@ class _PantryMatchCard extends ConsumerWidget {
                         borderRadius: AppRadius.pillRadius,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
+                            horizontal: AppSpacing.xs6,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                            color: ext.surfaceAltColor,
                             borderRadius: AppRadius.pillRadius,
                           ),
                           child: Row(
@@ -285,16 +278,15 @@ class _PantryMatchCard extends ConsumerWidget {
                             children: [
                               AppIcon(
                                 AppIcons.addToCart,
-                                size: AppIconSize.inline - 5,
-                                color: theme.colorScheme.primary,
+                                size: AppIconSize.micro,
+                                color: ext.primaryText,
                               ),
-                              const SizedBox(width: AppSpacing.xxs * 2),
+                              const SizedBox(width: AppSpacing.xs),
                               Flexible(
                                 child: Text(
                                   '+ Belanja ${match.missingIngredients.first.name}',
-                                  style: AppTypography.caption2Emphasized.copyWith(
-                                    color: theme.colorScheme.primary,
-                                  ),
+                                  style: AppTypography.caption2Emphasized
+                                      .copyWith(color: ext.primaryText),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -323,28 +315,18 @@ class _PantryMatchCard extends ConsumerWidget {
 }
 
 class _FallbackRecipeGradient extends StatelessWidget {
-  const _FallbackRecipeGradient({required this.theme});
-
-  final ThemeData theme;
+  const _FallbackRecipeGradient();
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            theme.colorScheme.primary.withValues(alpha: 0.3),
-            theme.colorScheme.primaryContainer,
-          ],
-        ),
-      ),
+      color: ext.tonalBg,
       child: Center(
         child: AppIcon(
           AppIcons.aiSparkles,
           size: AppIconSize.feature,
-          color: theme.colorScheme.primary.withValues(alpha: 0.6),
+          color: ext.primaryText.withValues(alpha: 0.6),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -117,9 +118,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
 
     final mealTypes = [
       {'value': 'breakfast', 'label': t.mealBreakfast},
@@ -135,10 +134,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
         // Recipe title display
         Text(
           widget.recipeTitle,
-          style: AppTypography.title3.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.bold,
-          ),
+          style: AppTypography.title3.copyWith(color: ext.primaryText),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -157,82 +153,58 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
 
         if (_isSpecificDate) ...[
           // Date selection field
-          InkWell(
+          SleraCard.outlined(
             onTap: _selectDate,
-            borderRadius: AppRadius.inputRadius,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-                borderRadius: AppRadius.inputRadius,
-              ),
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.calendar, size: AppIconSize.control),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      DateFormat.yMMMMd(
-                        Localizations.localeOf(context).toString(),
-                      ).format(_selectedDate),
-                      style: AppTypography.body,
-                    ),
+            borderRadius: AppRadius.input,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                AppIcon(
+                  AppIcons.calendar,
+                  size: AppIconSize.control,
+                  color: ext.primaryText,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    DateFormat.yMMMMd(
+                      Localizations.localeOf(context).toString(),
+                    ).format(_selectedDate),
+                    style: AppTypography.body.copyWith(color: ext.textPrimary),
                   ),
-                  AppIcon(
-                    AppIcons.forward,
-                    size: AppIconSize.inline,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
+                ),
+                AppIcon(
+                  AppIcons.forward,
+                  size: AppIconSize.inline,
+                  color: ext.textTertiary,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
 
           // Meal type selector
-          Text(t.mealTime, style: AppTypography.labelMedium),
+          Text(
+            t.mealTime,
+            style: AppTypography.labelMedium.copyWith(color: ext.textPrimary),
+          ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: mealTypes.map((type) {
               final isSelected = _mealType == type['value'];
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                  child: ChoiceChip(
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        type['label']!,
-                        style: AppTypography.footnote.copyWith(
-                          color: isSelected
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurface,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                    selected: isSelected,
-                    selectedColor: theme.colorScheme.primary,
-                    backgroundColor: appTheme.surfaceAltColor,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.chipRadius,
-                    ),
-                    showCheckmark: false,
-                    onSelected: (val) {
-                      if (val) {
-                        setState(() {
-                          _mealType = type['value']!;
-                        });
-                      }
-                    },
-                  ),
-                ),
+              return SleraFilterChip(
+                label: type['label']!,
+                selected: isSelected,
+                onSelected: () {
+                  setState(() {
+                    _mealType = type['value']!;
+                  });
+                },
               );
             }).toList(),
           ),
@@ -245,7 +217,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
               children: [
                 AppIcon(
                   AppIcons.aiSparkles,
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                   size: AppIconSize.control,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -253,7 +225,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                   child: Text(
                     t.addedToFlexibleQueue,
                     style: AppTypography.footnote.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: ext.textSecondary,
                     ),
                   ),
                 ),
@@ -267,7 +239,14 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(t.servings, style: AppTypography.labelMedium),
+            Expanded(
+              child: Text(
+                t.servings,
+                style: AppTypography.labelMedium.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
+            ),
             _StepperControl(
               value: _servings,
               minValue: 1,
@@ -286,12 +265,17 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.planLeftovers, style: AppTypography.labelMedium),
-                  const SizedBox(height: 2),
+                  Text(
+                    t.planLeftovers,
+                    style: AppTypography.labelMedium.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     t.leftoversSaveMessage,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: ext.textSecondary,
                     ),
                   ),
                 ],
@@ -299,7 +283,6 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
             ),
             Switch.adaptive(
               value: _leftoversPlanned,
-              activeTrackColor: theme.colorScheme.primary,
               onChanged: (val) {
                 setState(() {
                   _leftoversPlanned = val;
@@ -318,12 +301,14 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(left: AppSpacing.sm),
-                child: Text(
-                  t.leftoverServingsLabel,
-                  style: AppTypography.labelMedium.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  child: Text(
+                    t.leftoverServingsLabel,
+                    style: AppTypography.labelMedium.copyWith(
+                      color: ext.textSecondary,
+                    ),
                   ),
                 ),
               ),
@@ -393,7 +378,7 @@ class _StepperControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final canDecrement = value > minValue;
 
     return Row(
@@ -401,22 +386,22 @@ class _StepperControl extends StatelessWidget {
         SleraIconButton.ghost(
           appIcon: AppIcons.removeCircle,
           size: SleraIconButtonSize.medium,
-          iconColor: canDecrement
-              ? theme.colorScheme.primary
-              : theme.disabledColor,
+          iconColor: canDecrement ? ext.primaryText : ext.textTertiary,
           onPressed: canDecrement ? onDecrement : null,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Text(
             value.toString(),
-            style: AppTypography.title3.copyWith(fontWeight: FontWeight.bold),
+            style: AppTypography.title3
+                .tabularFigures()
+                .copyWith(color: ext.textPrimary),
           ),
         ),
         SleraIconButton.ghost(
           appIcon: AppIcons.addCircle,
           size: SleraIconButtonSize.medium,
-          iconColor: theme.colorScheme.primary,
+          iconColor: ext.primaryText,
           onPressed: onIncrement,
         ),
       ],

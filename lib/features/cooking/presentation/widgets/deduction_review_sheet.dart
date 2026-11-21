@@ -60,6 +60,7 @@ class DeductionReviewSheet extends StatefulWidget {
     return AppBottomSheet.show<DeductionReviewResult>(
       context: context,
       title: AppLocalizations.of(context)!.cookingDeductionTitle,
+      scrollable: false,
       useNavbarPadding: true,
       child: DeductionReviewSheet(
         recipe: recipe,
@@ -95,147 +96,137 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Text(
-              t.cookingDeductionMessage,
-              style: AppTypography.subheadline.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          t.cookingDeductionMessage,
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Flexible(
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const BouncingScrollPhysics(),
+            itemCount: widget.recipe.ingredients.length,
+            separatorBuilder: (_, _) =>
+                Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
+            itemBuilder: (context, index) {
+              final ingredient = widget.recipe.ingredients[index];
+              final isUsed = _usedIds.contains(ingredient.id);
+              final amount = _adjustments[ingredient.id] ?? 0;
+
+              return CheckboxListTile(
+                value: isUsed,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _usedIds.add(ingredient.id);
+                    } else {
+                      _usedIds.remove(ingredient.id);
+                    }
+                  });
+                },
+                title: Text(
+                  ingredient.name,
+                  style: AppTypography.labelLarge.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+                subtitle: isUsed
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '${t.cookingDeductionUsed}: ',
+                                  style: AppTypography.caption1.copyWith(
+                                    color: ext.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: _AmountAdjuster(
+                                    value: amount,
+                                    unit: ingredient.unit,
+                                    onChanged: (val) {
+                                      setState(() {
+                                        _adjustments[ingredient.id] = val;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            _DepletionStatusSelector(
+                              selectedState:
+                                  _depletionStates[ingredient.id] ??
+                                  DepletionState.plenty,
+                              onChanged: (state) {
+                                setState(() {
+                                  _depletionStates[ingredient.id] = state;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      )
+                    : null,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: SleraButton.ghost(
+                label: t.cookingDeductionSkip,
+                width: double.infinity,
+                onPressed: () => Navigator.pop(
+                  context,
+                  const DeductionReviewResult(
+                    adjustments: {},
+                    depletionStates: {},
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              physics: const BouncingScrollPhysics(),
-              itemCount: widget.recipe.ingredients.length,
-              itemBuilder: (context, index) {
-                final ingredient = widget.recipe.ingredients[index];
-                final isUsed = _usedIds.contains(ingredient.id);
-                final amount = _adjustments[ingredient.id] ?? 0;
-
-                return CheckboxListTile(
-                  value: isUsed,
-                  onChanged: (val) {
-                    setState(() {
-                      if (val == true) {
-                        _usedIds.add(ingredient.id);
-                      } else {
-                        _usedIds.remove(ingredient.id);
-                      }
-                    });
-                  },
-                  title: Text(ingredient.name, style: AppTypography.labelLarge),
-                  subtitle: isUsed
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '${t.cookingDeductionUsed}: ',
-                                    style: AppTypography.caption1,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: _AmountAdjuster(
-                                      value: amount,
-                                      unit: ingredient.unit,
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _adjustments[ingredient.id] = val;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              _DepletionStatusSelector(
-                                selectedState:
-                                    _depletionStates[ingredient.id] ??
-                                    DepletionState.plenty,
-                                onChanged: (state) {
-                                  setState(() {
-                                    _depletionStates[ingredient.id] = state;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        )
-                      : null,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  controlAffinity: ListTileControlAffinity.leading,
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.huge,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SleraButton.ghost(
-                    label: t.cookingDeductionSkip,
-                    width: double.infinity,
-                    onPressed: () => Navigator.pop(
-                      context,
-                      const DeductionReviewResult(
-                        adjustments: {},
-                        depletionStates: {},
-                      ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: SleraButton.filled(
+                label: t.confirm,
+                width: double.infinity,
+                onPressed: () {
+                  final resultAdjustments = <String, double>{};
+                  final resultDepletion = <String, DepletionState>{};
+                  for (final id in _usedIds) {
+                    resultAdjustments[id] = _adjustments[id] ?? 0;
+                    resultDepletion[id] =
+                        _depletionStates[id] ?? DepletionState.plenty;
+                  }
+                  Navigator.pop(
+                    context,
+                    DeductionReviewResult(
+                      adjustments: resultAdjustments,
+                      depletionStates: resultDepletion,
                     ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: SleraButton.filled(
-                    label: t.confirm,
-                    width: double.infinity,
-                    onPressed: () {
-                      final resultAdjustments = <String, double>{};
-                      final resultDepletion = <String, DepletionState>{};
-                      for (final id in _usedIds) {
-                        resultAdjustments[id] = _adjustments[id] ?? 0;
-                        resultDepletion[id] =
-                            _depletionStates[id] ?? DepletionState.plenty;
-                      }
-                      Navigator.pop(
-                        context,
-                        DeductionReviewResult(
-                          adjustments: resultAdjustments,
-                          depletionStates: resultDepletion,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -253,7 +244,7 @@ class _AmountAdjuster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -267,17 +258,17 @@ class _AmountAdjuster extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs / 2,
+            vertical: AppSpacing.xxs,
           ),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppRadius.xs),
+            color: ext.surfaceAltColor,
+            borderRadius: AppRadius.xsRadius,
           ),
           child: Text(
             Ingredient.formatQuantity(value, unit),
-            style: AppTypography.labelMedium.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTypography.labelMedium
+                .tabularFigures()
+                .copyWith(color: ext.textPrimary, fontWeight: FontWeight.w700),
           ),
         ),
         SleraIconButton.ghost(
@@ -303,30 +294,26 @@ class _DepletionStatusSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     final options = [
       (
         state: DepletionState.plenty,
         label: t.depletionStatusPlenty,
-        color: AppColors.success,
-        bgLight: AppColors.successSurface,
-        bgDark: AppColors.successSurfaceDark,
+        color: ext.successText,
+        bgColor: ext.successBg,
       ),
       (
         state: DepletionState.low,
         label: t.depletionStatusLow,
-        color: AppColors.warning,
-        bgLight: AppColors.warningSurface,
-        bgDark: AppColors.warningSurfaceDark,
+        color: ext.warningText,
+        bgColor: ext.warningBg,
       ),
       (
         state: DepletionState.empty,
         label: t.depletionStatusEmpty,
-        color: AppColors.error,
-        bgLight: AppColors.errorSurface,
-        bgDark: AppColors.errorSurfaceDark,
+        color: ext.errorText,
+        bgColor: ext.errorBg,
       ),
     ];
 
@@ -337,16 +324,14 @@ class _DepletionStatusSelector extends StatelessWidget {
       children: [
         Text(
           '${t.cookingDepletionStatus}:',
-          style: AppTypography.caption2.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
         ),
         for (final opt in options)
           _DepletionChip(
             label: opt.label,
             color: opt.color,
             isSelected: selectedState == opt.state,
-            bgColor: isDark ? opt.bgDark : opt.bgLight,
+            bgColor: opt.bgColor,
             onTap: () => onChanged(opt.state),
           ),
       ],
@@ -371,26 +356,22 @@ class _DepletionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.full),
+      borderRadius: AppRadius.pillRadius,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: AppAnimations.fast,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs / 2,
+          vertical: AppSpacing.xxs,
         ),
         decoration: BoxDecoration(
-          color: isSelected
-              ? bgColor
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(AppRadius.full),
+          color: isSelected ? bgColor : ext.surfaceAltColor,
+          borderRadius: AppRadius.pillRadius,
           border: Border.all(
-            color: isSelected
-                ? color
-                : theme.dividerColor.withValues(alpha: 0.3),
+            color: isSelected ? color : ext.borderHairline,
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -401,18 +382,16 @@ class _DepletionChip extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? color
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                color: isSelected ? color : ext.textTertiary,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Text(
               label,
               style: AppTypography.caption1.copyWith(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? color : theme.colorScheme.onSurfaceVariant,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? color : ext.textSecondary,
               ),
             ),
           ],

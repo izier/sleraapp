@@ -40,7 +40,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
@@ -55,7 +55,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
     final channelColor = switch (batch.channel.toLowerCase()) {
       'whatsapp' => AppColors.brandWhatsApp,
       'telegram' => AppColors.brandTelegram,
-      _ => AppColors.info,
+      _ => ext.infoText,
     };
 
     return SleraCard.elevated(
@@ -71,8 +71,8 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: channelColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: channelColor.withValues(alpha: 0.14),
+                  borderRadius: AppRadius.smRadius,
                 ),
                 child: AppIcon(
                   AppIcons.downloadDoc,
@@ -97,7 +97,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                           child: Text(
                             batch.storeName,
                             style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
+                              color: ext.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -110,7 +110,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                       '${batch.itemCount} ${t.pantryAssetItemsCount(batch.itemCount)}'
                       '${batch.total > 0 ? ' • ${formatter.format(batch.total)}' : ''}',
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
@@ -119,7 +119,7 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.close,
                 size: SleraIconButtonSize.small,
-                iconColor: theme.colorScheme.onSurfaceVariant,
+                iconColor: ext.textSecondary,
                 tooltip: t.receiptInboxDismiss,
                 onPressed: () {
                   ref
@@ -138,10 +138,8 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
             icon: const AppIcon(
               AppIcons.check,
               size: AppIconSize.inline,
-              color: AppColors.textOnPrimary,
             ),
             width: double.infinity,
-            backgroundColor: channelColor,
             onPressed: () async {
               await ref
                   .read(receiptInboxControllerProvider)

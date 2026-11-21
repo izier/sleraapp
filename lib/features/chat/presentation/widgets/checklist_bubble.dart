@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
 
@@ -56,8 +60,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final title = widget.message.checklistTitle ?? t.chatChecklist;
@@ -66,25 +69,13 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
     final totalCount = items.length;
     final progress = totalCount > 0 ? completedCount / totalCount : 0.0;
     final isAllCompleted = totalCount > 0 && completedCount == totalCount;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final accentColor = isAllCompleted ? AppColors.success : AppColors.primary;
+    final accentFg = isAllCompleted ? ext.successText : ext.primaryText;
+    final accentBg = isAllCompleted ? ext.successBg : ext.tonalBg;
+    final progressColor = isAllCompleted ? AppColors.success : AppColors.primary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 300),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Padding(
+      child: SleraCard.elevated(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,8 +88,8 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    color: accentBg,
+                    borderRadius: AppRadius.xsRadius,
                   ),
                   alignment: Alignment.center,
                   child: AppIcon.svg(
@@ -106,39 +97,26 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                         ? SleraIcons.seal_checkFill
                         : SleraIcons.checkmark_squareFill,
                     size: AppIconSize.inline,
-                    color: accentColor,
+                    color: accentFg,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     t.chatChecklist,
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: ext.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xs / 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.surfaceDark
-                        : AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                  ),
-                  child: Text(
-                    '$completedCount/$totalCount · ${(progress * 100).toInt()}%',
-                    style: AppTypography.caption2.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
-                    ),
-                  ),
+                SleraBadge(
+                  label: '$completedCount/$totalCount · ${(progress * 100).toInt()}%',
+                  tone: isAllCompleted
+                      ? SleraBadgeTone.success
+                      : SleraBadgeTone.neutral,
+                  compact: true,
                 ),
               ],
             ),
@@ -148,26 +126,24 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
             // Checklist Title
             Text(
               title,
-              style: AppTypography.headline.copyWith(color: textPrimary),
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
             ),
 
             const SizedBox(height: AppSpacing.xs),
 
             // Progress Bar
             ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.xs),
+              borderRadius: AppRadius.pillRadius,
               child: TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
+                duration: AppAnimations.medium,
+                curve: AppAnimations.decelerate,
                 tween: Tween<double>(begin: 0.0, end: progress),
                 builder: (context, value, _) {
                   return LinearProgressIndicator(
                     value: value,
                     minHeight: 5,
-                    backgroundColor: isDark
-                        ? AppColors.surfaceDark
-                        : AppColors.surfaceAlt,
-                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                    backgroundColor: ext.surfaceAltColor,
+                    valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                   );
                 },
               ),
@@ -181,7 +157,9 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Text(
                   t.noItemsYet,
-                  style: AppTypography.caption1.copyWith(color: textSecondary),
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
                 ),
               )
             else
@@ -196,30 +174,28 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                           itemId: item.id,
                         );
                   },
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: AppRadius.smRadius,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: AppSpacing.xs + 1,
-                      horizontal: AppSpacing.xs / 2,
+                      horizontal: 2,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: AppAnimations.fast,
                           width: 20,
                           height: 20,
                           decoration: BoxDecoration(
                             color: item.isCompleted
                                 ? AppColors.success
                                 : AppColors.transparent,
-                            borderRadius: BorderRadius.circular(AppRadius.xs),
+                            borderRadius: AppRadius.xsRadius,
                             border: Border.all(
                               color: item.isCompleted
                                   ? AppColors.success
-                                  : (isDark
-                                        ? AppColors.dividerDark
-                                        : AppColors.dividerLight),
+                                  : ext.borderHairline,
                               width: 1.5,
                             ),
                           ),
@@ -227,7 +203,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                           child: item.isCompleted
                               ? const AppIcon.svg(
                                   SleraIcons.checkmark,
-                                  size: AppIconSize.inline - 2,
+                                  size: AppIconSize.xs,
                                   color: AppColors.textOnPrimary,
                                 )
                               : null,
@@ -247,8 +223,8 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                                       ? TextDecoration.lineThrough
                                       : null,
                                   color: item.isCompleted
-                                      ? textSecondary
-                                      : textPrimary,
+                                      ? ext.textSecondary
+                                      : ext.textPrimary,
                                 ),
                               ),
                               if (item.isCompleted &&
@@ -256,7 +232,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                                 Text(
                                   t.completedByName(item.completedByUserName!),
                                   style: AppTypography.caption2.copyWith(
-                                    color: AppColors.success,
+                                    color: ext.successText,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -278,23 +254,22 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                   vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: ext.successBg,
+                  borderRadius: AppRadius.smRadius,
                 ),
                 child: Row(
                   children: [
-                    const AppIcon.svg(
+                    AppIcon.svg(
                       SleraIcons.sparkles,
                       size: AppIconSize.inline,
-                      color: AppColors.success,
+                      color: ext.successText,
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         t.chatChecklistAllCompleted,
-                        style: AppTypography.caption1.copyWith(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: ext.successText,
                         ),
                       ),
                     ),
@@ -310,26 +285,10 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: _addItemController,
                       autofocus: true,
-                      style: AppTypography.subheadline.copyWith(
-                        color: textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: t.chatChecklistAddItem,
-                        hintStyle: AppTypography.caption1.copyWith(
-                          color: textSecondary,
-                        ),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                      ),
+                      hintText: t.chatChecklistAddItem,
                       onSubmitted: (_) => _submitNewItem(),
                     ),
                   ),
@@ -338,14 +297,14 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                     size: SleraIconButtonSize.small,
                     appIcon: AppIcons.check,
                     selected: true,
-                    iconColor: AppColors.primary,
+                    iconColor: ext.primaryText,
                     onPressed: _submitNewItem,
                   ),
                   SleraIconButton.ghost(
                     size: SleraIconButtonSize.small,
                     appIcon: AppIcons.close,
                     selected: true,
-                    iconColor: textSecondary,
+                    iconColor: ext.textSecondary,
                     onPressed: () => setState(() => _isAddingItem = false),
                   ),
                 ],
@@ -353,11 +312,11 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
             else
               SleraButton.ghost(
                 size: SleraButtonSize.small,
-                foregroundColor: AppColors.primary,
-                icon: const AppIcon.svg(
+                foregroundColor: ext.primaryText,
+                icon: AppIcon.svg(
                   SleraIcons.plus,
                   size: AppIconSize.inline,
-                  color: AppColors.primary,
+                  color: ext.primaryText,
                 ),
                 label: t.chatChecklistAddItem,
                 onPressed: () => setState(() => _isAddingItem = true),

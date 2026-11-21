@@ -29,18 +29,20 @@ class GeminiRecipeParser implements AIService {
     primaryModelName,
   ];
 
-  static const modelAttemptTimeout = Duration(seconds: 24);
-  static const videoModelAttemptTimeout = Duration(seconds: 45);
-  static const _maxInlineVideoBytes = 18 * 1024 * 1024;
+  static const modelAttemptTimeout = Duration(seconds: 35);
+  static const videoModelAttemptTimeout = Duration(seconds: 90);
+  static const maxInlineMediaBytes = 18 * 1024 * 1024;
+  static const _maxInlineImageBytes = 4 * 1024 * 1024;
+  static const _maxInlineImages = 6;
 
   static const _systemPrompt = '''
-You are a recipe parser for the SLERA app. Convert any input into structured JSON.
+You are a universal recipe parser for the SLERA app. Convert ANY input — video, audio, recipe photos/screenshots/carousel slides, PDFs, webpages, social captions, or plain text — into structured JSON.
 
 RULES:
 1. Output ONLY valid JSON. No markdown, no explanation.
 2. Preserve the original language. Never translate content.
 3. Never invent ingredients, steps, titles, or authors.
-4. If the input lacks clear ingredients AND steps, return: {"needsMoreContent":true,"reason":"SLERA could not read the recipe from this link yet. Please paste the ingredients and steps from the description or caption."}
+4. If the input lacks clear ingredients AND steps across all attached media and text, return: {"needsMoreContent":true,"reason":"SLERA could not read the recipe from this source yet. Try uploading the video/photo directly or pasting the ingredients and steps."}
 5. PRESERVE SOURCE UNITS: Keep author's exact units verbatim (e.g., ikat, siung, lembar, sdm, sdt, bks, btg, ruas, sm, st, butir, ekor, cup, tbsp). Do not convert or normalize units.
 6. CANONICAL INGREDIENT ID: Map each ingredient to an English canonical "ingredientId" in snake_case singular form matching food database keys (e.g. 'garlic', 'shallot', 'bay_leaf', 'chicken', 'chicken_egg', 'cooking_oil').
 7. Missing quantity or to taste (e.g. 'Secukupnya', 'as needed', 'to taste') -> quantity: 0.0, unit: "secukupnya" (or "as needed"). Never default to 1.0 if not specified.
@@ -63,29 +65,40 @@ RULES:
 17. STEP IMAGES: Identify ALL step-specific images and put them in the "imageUrls" array for that step.
 18. INGREDIENT NOTES: Each ingredient has an optional "note" field for specific details like "chilled", "finely chopped", "room temperature".
 19. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as authoritative complete evidence. Never set needsMoreContent to true if ingredients and steps are present in the evidence.
-20. VIDEO STEP CLIPS & TIMESTAMPS: For video sources or timestamped transcripts (e.g. [42s]), populate each step's "videoTimestamp" (clip start in integer seconds) and "videoEndTimestamp" (clip end in integer seconds) when clearly supported by the video or transcript timeline. Ensure videoEndTimestamp > videoTimestamp. For plain text recipes without video timeline evidence, leave both null.
+20. MULTIMODAL INSPECTION: When video, audio, images/carousel slides, or PDFs are attached, carefully inspect all visual frames, on-screen text overlays, ingredient shots, spoken narration, and written text across every slide/page. Extract every ingredient, quantity, timer, and step clearly visible or audible.
+21. VIDEO STEP CLIPS & TIMESTAMPS: For video sources or timestamped transcripts (e.g. [42s]), populate each step's "videoTimestamp" (clip start in integer seconds) and "videoEndTimestamp" (clip end in integer seconds) when clearly supported by the video or transcript timeline. Ensure videoEndTimestamp > videoTimestamp. For plain text or photo recipes without video timeline evidence, leave both null.
+22. MULTI-RECIPE SOURCES: If the video, webpage, carousel, or text presents MULTIPLE DISTINCT standalone recipes (for example "3 High-Protein Lunches", "5 Quick Breakfasts", "4 Sauce Recipes"), extract EVERY distinct recipe as its own separate object inside the top-level "recipes" array, each with its own title, description, servings, ingredients, steps (with its own videoTimestamp/videoEndTimestamp window), and tags. If the source only teaches ONE recipe (even with sub-components like sauce + main or cake + frosting), return a 1-element "recipes" array. Never duplicate or invent recipes.
 
 JSON SCHEMA (output must match exactly):
-{"needsMoreContent":false,"reason":null,"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"videoUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null,"ingredientId":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoUrls":[],"videoTimestamp":null,"videoEndTimestamp":null}]}
+{"needsMoreContent":false,"reason":null,"recipes":[{"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"videoUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null,"ingredientId":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoUrls":[],"videoTimestamp":null,"videoEndTimestamp":null}]}],"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"videoUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null,"ingredientId":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoUrls":[],"videoTimestamp":null,"videoEndTimestamp":null}]}
 ''';
 
   @override
-  Future<Map<String, dynamic>> process(String input, {String? locale}) async {
+  Future<Map<String, dynamic>> process(
+    String input, {
+    String? locale,
+    bool allowSearchGrounding = true,
+  }) async {
     final isBareUrl = _isSingleUrl(input);
     final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
-    final directVideoUrl = _extractDirectVideoUrl(input);
+    final directVideoUrls = _extractDirectVideoUrls(input);
+    final carouselImageUrls = _extractCarouselImageUrls(input);
+    final hasClearText = _hasClearTextRecipeEvidence(input);
     final isYouTubeWithoutTranscript =
         youtubeWatchUrl != null && !input.contains('VIDEO TRANSCRIPT:');
     final isDirectVideoWithoutClearText =
-        directVideoUrl != null && !_hasClearTextRecipeEvidence(input);
+        directVideoUrls.isNotEmpty && !hasClearText;
+    final hasCarouselWithoutClearText =
+        carouselImageUrls.isNotEmpty && !hasClearText;
 
-    // 1. Try prompt template first when we have text evidence (skip for bare URLs,
-    // YouTube links lacking a transcript, or social videos lacking clear text recipes
-    // so native multimodal video inspection runs).
+    // 1. Try prompt template first when we have clear text evidence (skip for bare URLs,
+    // YouTube links lacking a transcript, or social videos/carousels lacking clear text
+    // recipes so native multimodal video/image inspection runs).
     if (!_templateUnavailable &&
         !isBareUrl &&
         !isYouTubeWithoutTranscript &&
-        !isDirectVideoWithoutClearText) {
+        !isDirectVideoWithoutClearText &&
+        !hasCarouselWithoutClearText) {
       try {
         Logger.log('PARSER: Using recipe template ID: $_templateId');
 
@@ -130,17 +143,108 @@ JSON SCHEMA (output must match exactly):
       }
     }
 
-    // 2. Direct model fallback (supports native YouTube video FileData, InlineDataPart social videos, Search Grounding, and JSON mode)
-    return _processWithDirectModel(input, locale: locale);
+    // 2. Direct model fallback (native YouTube video FileData, InlineDataPart social
+    // videos/carousel images, optional Search Grounding, and strict JSON mode)
+    return _processWithDirectModel(
+      input,
+      locale: locale,
+      allowSearchGrounding: allowSearchGrounding,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> processMedia({
+    required List<RecipeMediaPart> mediaParts,
+    String? additionalContext,
+    String? sourceUrl,
+    String? locale,
+  }) async {
+    final validParts = mediaParts
+        .where((p) => p.bytes.isNotEmpty && p.bytes.length <= maxInlineMediaBytes)
+        .toList(growable: false);
+    if (validParts.isEmpty) {
+      return const {
+        'needsMoreContent': true,
+        'reason':
+            'No readable media was attached or the file exceeded the inline size limit.',
+      };
+    }
+
+    final targetLocale =
+        (locale != null && locale.trim().isNotEmpty) ? locale : 'en';
+    final hasVideoOrAudio = validParts.any(
+      (p) =>
+          p.mimeType.startsWith('video/') || p.mimeType.startsWith('audio/'),
+    );
+
+    final prompt = StringBuffer()
+      ..writeln(_systemPrompt)
+      ..writeln('\nTARGET LOCALE: $targetLocale\n');
+    if (sourceUrl != null && sourceUrl.trim().isNotEmpty) {
+      prompt.writeln('SOURCE URL: ${sourceUrl.trim()}');
+    }
+    if (additionalContext != null && additionalContext.trim().isNotEmpty) {
+      prompt
+        ..writeln('ADDITIONAL CONTEXT / USER CAPTION:')
+        ..writeln(additionalContext.trim());
+    }
+    if (hasVideoOrAudio) {
+      prompt.writeln(
+        '\nA local cooking video or audio file is attached. Carefully inspect every frame, on-screen text overlay, ingredient shot, spoken narration, timer, step timestamp, and cooking instruction.',
+      );
+    } else {
+      prompt.writeln(
+        '\nOne or more recipe images, screenshots, or documents are attached. Read ALL visible text, ingredients, quantities, and cooking steps across every attached image/page.',
+      );
+    }
+
+    final timeout = hasVideoOrAudio
+        ? videoModelAttemptTimeout
+        : modelAttemptTimeout;
+
+    Object? lastError;
+    for (final modelName in _candidateModels) {
+      try {
+        final mediaModel = _ai.generativeModel(
+          model: modelName,
+          generationConfig: GenerationConfig(
+            responseMimeType: 'application/json',
+          ),
+        );
+        final response = await mediaModel
+            .generateContent([
+              Content.multi([
+                for (final part in validParts)
+                  InlineDataPart(part.mimeType, part.bytes),
+                TextPart(prompt.toString()),
+              ]),
+            ])
+            .timeout(timeout);
+        final text = response.text;
+        if (text != null && text.trim().isNotEmpty) {
+          return _decodeJsonObject(text);
+        }
+      } catch (e) {
+        lastError = e;
+        Logger.warn(
+          'PARSER: Direct multimodal media parse ($modelName) failed: $e',
+        );
+      }
+    }
+
+    if (lastError is Exception) throw lastError;
+    throw const FormatException('Failed to parse recipe from attached media.');
   }
 
   Future<Map<String, dynamic>> _processWithDirectModel(
     String input, {
     String? locale,
+    bool allowSearchGrounding = true,
   }) async {
     final isUrl = _isSingleUrl(input);
     final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
-    final directVideoUrl = _extractDirectVideoUrl(input);
+    final directVideoUrls = _extractDirectVideoUrls(input);
+    final carouselImageUrls = _extractCarouselImageUrls(input);
     final sourceUrlFromEvidence = _extractSourceUrlFromEvidence(input);
     final targetLocale =
         (locale != null && locale.trim().isNotEmpty) ? locale : 'en';
@@ -197,10 +301,13 @@ JSON SCHEMA (output must match exactly):
       }
     }
 
-    // 2b. Multimodal social video understanding via InlineDataPart('video/mp4', bytes)
-    if (youtubeWatchUrl == null && directVideoUrl != null) {
-      final videoBytes = await _downloadCompactVideoBytes(directVideoUrl);
-      if (videoBytes != null && videoBytes.isNotEmpty) {
+    // 2b. Multimodal social/direct video understanding via InlineDataPart(mimeType, bytes)
+    if (youtubeWatchUrl == null && directVideoUrls.isNotEmpty) {
+      final downloaded = await _downloadFirstWorkingVideo(
+        directVideoUrls,
+        sourceUrl: sourceUrlFromEvidence,
+      );
+      if (downloaded != null) {
         final videoPrompt =
             '$prompt\n\nA cooking video file is attached. Inspect the visual frames, on-screen text overlays, ingredient shots, and spoken audio in addition to the caption/evidence above to extract all ingredients, quantities, timers, step timestamps, and cooking instructions.';
         for (final modelName in _candidateModels) {
@@ -214,7 +321,7 @@ JSON SCHEMA (output must match exactly):
             final response = await videoModel
                 .generateContent([
                   Content.multi([
-                    InlineDataPart('video/mp4', videoBytes),
+                    InlineDataPart(downloaded.mimeType, downloaded.bytes),
                     TextPart(videoPrompt),
                   ]),
                 ])
@@ -235,9 +342,55 @@ JSON SCHEMA (output must match exactly):
       }
     }
 
-    // 2c. Google Search Grounding for bare URLs or social/web URLs lacking full local text evidence
-    if (isUrl ||
-        (sourceUrlFromEvidence != null && !_hasClearTextRecipeEvidence(input))) {
+    // 2b-ii. Multimodal carousel / infographic image slides (TikTok photo posts, IG carousels, Pinterest pins)
+    if (youtubeWatchUrl == null &&
+        carouselImageUrls.isNotEmpty &&
+        !_hasClearTextRecipeEvidence(input)) {
+      final imageParts = await _downloadCarouselImageParts(
+        carouselImageUrls,
+        sourceUrl: sourceUrlFromEvidence,
+      );
+      if (imageParts.isNotEmpty) {
+        final imgPrompt =
+            '$prompt\n\n${imageParts.length} recipe/carousel image(s) from this post are attached. Read ALL text, ingredient lists, measurements, and cooking steps visible in the images.';
+        for (final modelName in _candidateModels) {
+          try {
+            final visionModel = _ai.generativeModel(
+              model: modelName,
+              generationConfig: GenerationConfig(
+                responseMimeType: 'application/json',
+              ),
+            );
+            final response = await visionModel
+                .generateContent([
+                  Content.multi([
+                    for (final part in imageParts)
+                      InlineDataPart(part.mimeType, part.bytes),
+                    TextPart(imgPrompt),
+                  ]),
+                ])
+                .timeout(modelAttemptTimeout);
+            final text = response.text;
+            if (text != null && text.trim().isNotEmpty) {
+              final decoded = _decodeJsonObject(text);
+              if (_hasCompleteRecipePayload(decoded)) {
+                return decoded;
+              }
+            }
+          } catch (e) {
+            Logger.warn(
+              'PARSER: Inline carousel vision mode ($modelName) failed: $e',
+            );
+          }
+        }
+      }
+    }
+
+    // 2c. Google Search Grounding for bare URLs or URLs lacking full local text evidence
+    if (allowSearchGrounding &&
+        (isUrl ||
+            (sourceUrlFromEvidence != null &&
+                !_hasClearTextRecipeEvidence(input)))) {
       final targetUrlForSearch = isUrl
           ? input.trim()
           : sourceUrlFromEvidence!;
@@ -303,7 +456,25 @@ JSON SCHEMA (output must match exactly):
     throw const FormatException('All Gemini model candidates failed');
   }
 
-  Future<Uint8List?> _downloadCompactVideoBytes(String videoUrl) async {
+  Future<RecipeMediaPart?> _downloadFirstWorkingVideo(
+    List<String> videoUrls, {
+    String? sourceUrl,
+  }) async {
+    for (final url in videoUrls.take(3)) {
+      if (_isPlaylistStreamUrl(url)) continue;
+      final downloaded = await _downloadCompactVideoBytes(
+        url,
+        sourceUrl: sourceUrl,
+      );
+      if (downloaded != null) return downloaded;
+    }
+    return null;
+  }
+
+  Future<RecipeMediaPart?> _downloadCompactVideoBytes(
+    String videoUrl, {
+    String? sourceUrl,
+  }) async {
     final candidateUrls = kIsWeb
         ? <String>[
             videoUrl,
@@ -313,39 +484,54 @@ JSON SCHEMA (output must match exactly):
         : <String>[videoUrl];
 
     for (final reqUrl in candidateUrls) {
+      final cancelToken = CancelToken();
       try {
         final response = await _dio.get<List<int>>(
           reqUrl,
+          cancelToken: cancelToken,
           options: Options(
             responseType: ResponseType.bytes,
             followRedirects: true,
-            receiveTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 30),
             validateStatus: (s) => s != null && s >= 200 && s < 300,
             headers: kIsWeb
                 ? null
-                : const {
-                    'User-Agent':
-                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                  },
+                : _refererHeadersForUrl(videoUrl, sourceUrl: sourceUrl),
           ),
           onReceiveProgress: (received, total) {
-            if (received > _maxInlineVideoBytes ||
-                (total > _maxInlineVideoBytes)) {
-              throw DioException(
-                requestOptions: RequestOptions(path: reqUrl),
-                message: 'Video exceeds inline byte limit',
-              );
+            if (received > maxInlineMediaBytes ||
+                (total > 0 && total > maxInlineMediaBytes)) {
+              if (!cancelToken.isCancelled) {
+                cancelToken.cancel('Video exceeds inline byte limit');
+              }
             }
           },
         );
+        final contentType =
+            response.headers.value('content-type')?.split(';').first.trim().toLowerCase() ??
+            '';
+        if (contentType.startsWith('text/') ||
+            contentType.contains('json') ||
+            contentType.contains('mpegurl') ||
+            contentType.startsWith('image/')) {
+          Logger.warn(
+            'PARSER: Skipping non-video response ($contentType) from $videoUrl',
+          );
+          continue;
+        }
+
         final bytes = response.data;
         if (bytes != null &&
-            bytes.isNotEmpty &&
-            bytes.length <= _maxInlineVideoBytes) {
+            bytes.length >= 2048 &&
+            bytes.length <= maxInlineMediaBytes) {
+          final mimeType = _resolveVideoMimeType(contentType, videoUrl);
           Logger.log(
-            'PARSER: Downloaded ${bytes.length} video bytes for inline multimodal inspection.',
+            'PARSER: Downloaded ${bytes.length} video bytes ($mimeType) for inline multimodal inspection.',
           );
-          return Uint8List.fromList(bytes);
+          return RecipeMediaPart(
+            bytes: Uint8List.fromList(bytes),
+            mimeType: mimeType,
+          );
         }
       } catch (e) {
         Logger.warn('PARSER: Compact video byte download attempt failed: $e');
@@ -354,8 +540,121 @@ JSON SCHEMA (output must match exactly):
     return null;
   }
 
-  static bool _hasCompleteRecipePayload(Map<String, dynamic> decoded) {
-    if (decoded['needsMoreContent'] == true) return false;
+  Future<List<RecipeMediaPart>> _downloadCarouselImageParts(
+    List<String> imageUrls, {
+    String? sourceUrl,
+  }) async {
+    final parts = <RecipeMediaPart>[];
+    for (final imgUrl in imageUrls.take(_maxInlineImages)) {
+      final reqUrl = kIsWeb
+          ? 'https://corsproxy.io/?${Uri.encodeComponent(imgUrl)}'
+          : imgUrl;
+      try {
+        final response = await _dio.get<List<int>>(
+          reqUrl,
+          options: Options(
+            responseType: ResponseType.bytes,
+            followRedirects: true,
+            receiveTimeout: const Duration(seconds: 12),
+            validateStatus: (s) => s != null && s >= 200 && s < 300,
+            headers: kIsWeb
+                ? null
+                : _refererHeadersForUrl(imgUrl, sourceUrl: sourceUrl),
+          ),
+        );
+        final ct =
+            response.headers.value('content-type')?.split(';').first.trim().toLowerCase() ??
+            '';
+        if (ct == 'image/svg+xml' ||
+            ct.startsWith('text/') ||
+            ct.contains('json')) {
+          continue;
+        }
+        final bytes = response.data;
+        if (bytes != null &&
+            bytes.length >= 512 &&
+            bytes.length <= _maxInlineImageBytes) {
+          final mimeType = ct.startsWith('image/') ? ct : 'image/jpeg';
+          parts.add(
+            RecipeMediaPart(
+              bytes: Uint8List.fromList(bytes),
+              mimeType: mimeType,
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+    return parts;
+  }
+
+  static Map<String, String> _refererHeadersForUrl(
+    String mediaUrl, {
+    String? sourceUrl,
+  }) {
+    final lower = '$mediaUrl ${sourceUrl ?? ''}'.toLowerCase();
+    final headers = <String, String>{
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept': '*/*',
+    };
+    if (lower.contains('tiktok') || lower.contains('tikwm')) {
+      headers['Referer'] = 'https://www.tiktok.com/';
+    } else if (lower.contains('instagram') || lower.contains('cdninstagram')) {
+      headers['Referer'] = 'https://www.instagram.com/';
+    } else if (lower.contains('facebook') || lower.contains('fbcdn')) {
+      headers['Referer'] = 'https://www.facebook.com/';
+    } else if (lower.contains('bilibili') || lower.contains('bilivideo')) {
+      headers['Referer'] = 'https://www.bilibili.com/';
+    } else if (lower.contains('xiaohongshu') || lower.contains('xhscdn')) {
+      headers['Referer'] = 'https://www.xiaohongshu.com/';
+    } else if (lower.contains('vimeo') || lower.contains('vimeocdn')) {
+      headers['Referer'] = 'https://vimeo.com/';
+    } else if (lower.contains('pinterest') || lower.contains('pinimg')) {
+      headers['Referer'] = 'https://www.pinterest.com/';
+    }
+    return headers;
+  }
+
+  static String _resolveVideoMimeType(String contentType, String url) {
+    if (contentType.startsWith('video/') || contentType.startsWith('audio/')) {
+      return contentType;
+    }
+    final lower = url.toLowerCase();
+    if (RegExp(r'\.webm(\?|#|$)').hasMatch(lower)) return 'video/webm';
+    if (RegExp(r'\.mov(\?|#|$)').hasMatch(lower)) return 'video/quicktime';
+    if (RegExp(r'\.m4v(\?|#|$)').hasMatch(lower)) return 'video/x-m4v';
+    if (RegExp(r'\.3gp(\?|#|$)').hasMatch(lower)) return 'video/3gpp';
+    return 'video/mp4';
+  }
+
+  static bool _isPlaylistStreamUrl(String url) {
+    final lower = url.toLowerCase();
+    return RegExp(r'\.(m3u8|mpd)(\?|#|$)').hasMatch(lower);
+  }
+
+  static List<Map<String, dynamic>> extractRecipeMaps(
+    Map<String, dynamic> decoded,
+  ) {
+    if (decoded['needsMoreContent'] == true) return const [];
+    final items = <Map<String, dynamic>>[];
+    final rawRecipes = decoded['recipes'];
+    if (rawRecipes is List) {
+      for (final item in rawRecipes) {
+        if (item is Map) {
+          final map = Map<String, dynamic>.from(item);
+          if (_hasSingleRecipeFields(map)) {
+            items.add(map);
+          }
+        }
+      }
+    }
+    if (items.isEmpty && _hasSingleRecipeFields(decoded)) {
+      items.add(Map<String, dynamic>.from(decoded));
+    }
+    return items;
+  }
+
+  static bool _hasSingleRecipeFields(Map<String, dynamic> decoded) {
     final ingredients = decoded['ingredients'];
     final steps = decoded['steps'];
     return ingredients is List &&
@@ -364,23 +663,107 @@ JSON SCHEMA (output must match exactly):
         steps.isNotEmpty;
   }
 
+  static bool _hasCompleteRecipePayload(Map<String, dynamic> decoded) {
+    if (decoded['needsMoreContent'] == true) return false;
+    return extractRecipeMaps(decoded).isNotEmpty;
+  }
+
+  /// Extracts a canonical YouTube watch URL ONLY from bare URL input or explicit
+  /// evidence headers (`SOURCE URL:`, `DIRECT VIDEO URL:`, `EMBEDDED VIDEO URL:`),
+  /// avoiding accidental matches on unrelated links inside scraped article text.
   static String? _extractYouTubeWatchUrl(String input) {
+    final candidates = <String>[];
+    if (_isSingleUrl(input)) {
+      candidates.add(input.trim());
+    } else {
+      final headerMatches = RegExp(
+        r'^(?:SOURCE URL|DIRECT VIDEO URL|EMBEDDED VIDEO URL):\s*(https?:\/\/\S+)',
+        caseSensitive: false,
+        multiLine: true,
+      ).allMatches(input);
+      for (final m in headerMatches) {
+        final u = m.group(1)?.trim();
+        if (u != null && u.isNotEmpty) candidates.add(u);
+      }
+    }
+
+    for (final candidate in candidates) {
+      final id = _youTubeIdFromUrl(candidate);
+      if (id != null && id.isNotEmpty) {
+        return 'https://www.youtube.com/watch?v=$id';
+      }
+    }
+    return null;
+  }
+
+  static String? _youTubeIdFromUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri != null) {
+      final host = uri.host.toLowerCase();
+      if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
+        final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+        if (seg != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(seg)) {
+          return seg;
+        }
+      }
+      if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
+        final vParam = uri.queryParameters['v'];
+        if (vParam != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(vParam)) {
+          return vParam;
+        }
+        final pathMatch = RegExp(
+          r'^\/(?:embed|v|shorts|live)\/([A-Za-z0-9_-]{6,20})',
+          caseSensitive: false,
+        ).firstMatch(uri.path);
+        if (pathMatch != null) return pathMatch.group(1);
+      }
+    }
     final match = RegExp(
-      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+      r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
       caseSensitive: false,
-    ).firstMatch(input);
-    final videoId = match?.group(1);
-    if (videoId == null || videoId.isEmpty) return null;
-    return 'https://www.youtube.com/watch?v=$videoId';
+    ).firstMatch(url);
+    return match?.group(1);
+  }
+
+  static List<String> _extractDirectVideoUrls(String input) {
+    final urls = <String>[];
+    final seen = <String>{};
+    final matches = RegExp(
+      r'^(?:DIRECT VIDEO URL|ALTERNATE VIDEO URL):\s*(https?:\/\/\S+)',
+      caseSensitive: false,
+      multiLine: true,
+    ).allMatches(input);
+    for (final m in matches) {
+      final u = m.group(1)?.trim();
+      if (u != null && u.isNotEmpty && seen.add(u)) {
+        urls.add(u);
+      }
+    }
+    return urls;
   }
 
   static String? _extractDirectVideoUrl(String input) {
+    final urls = _extractDirectVideoUrls(input);
+    return urls.isNotEmpty ? urls.first : null;
+  }
+
+  static List<String> _extractCarouselImageUrls(String input) {
     final match = RegExp(
-      r'^DIRECT VIDEO URL:\s*(https?:\/\/\S+)',
+      r'^CAROUSEL IMAGES:\s*(\[[\s\S]*?\])$',
       caseSensitive: false,
       multiLine: true,
     ).firstMatch(input);
-    return match?.group(1)?.trim();
+    if (match == null) return const [];
+    try {
+      final decoded = json.decode(match.group(1)!);
+      if (decoded is List) {
+        return decoded
+            .map((e) => e.toString().trim())
+            .where((e) => e.startsWith('http'))
+            .toList(growable: false);
+      }
+    } catch (_) {}
+    return const [];
   }
 
   static String? _extractSourceUrlFromEvidence(String input) {
@@ -403,7 +786,7 @@ JSON SCHEMA (output must match exactly):
     }
 
     final tiktokMatch = RegExp(
-      r'tiktok\.com\/@([^\/\?]+)\/video\/(\d+)',
+      r'tiktok\.com\/@([^\/\?]+)\/(?:video|photo)\/(\d+)',
       caseSensitive: false,
     ).firstMatch(url);
     if (tiktokMatch != null) {
@@ -440,20 +823,32 @@ JSON SCHEMA (output must match exactly):
         input.contains('STRUCTURED DATA (JSON-LD):')) {
       return true;
     }
+    final stripped = input
+        .replaceAll(
+          RegExp(
+            r'^(?:SOURCE URL|EXTRACTION RULE|VIDEO PLATFORM|VIDEO ID|DIRECT VIDEO URL|ALTERNATE VIDEO URL|PAGE TITLE|SOURCE AUTHOR|META\/OG IMAGES|CAROUSEL IMAGES):.*$',
+            multiLine: true,
+          ),
+          '',
+        )
+        .trim();
+    if (stripped.length < 120) return false;
+
     final hasIngredientKeyword = RegExp(
       r'\b(ingredient|ingredients|bahan|bahan-bahan|komposisi)\b',
       caseSensitive: false,
-    ).hasMatch(input);
+    ).hasMatch(stripped);
     final hasInstructionKeyword = RegExp(
       r'\b(cara|method|instructions|steps|langkah|directions|preparation|pembuatan)\b',
       caseSensitive: false,
-    ).hasMatch(input);
-    final hasMeasurements = RegExp(
+    ).hasMatch(stripped);
+    final measurementCount = RegExp(
       r'\b\d+(?:[.,/]\d+)?\s*(?:g|gr|gram|kg|ml|l|liter|oz|lb|tbsp|tsp|cups?|cloves?|sdm|sdt|siung|buah|butir|bungkus)\b',
       caseSensitive: false,
-    ).hasMatch(input);
+    ).allMatches(stripped).length;
     return (hasIngredientKeyword && hasInstructionKeyword) ||
-        (hasMeasurements && (hasIngredientKeyword || hasInstructionKeyword));
+        (measurementCount >= 2 &&
+            (hasIngredientKeyword || hasInstructionKeyword));
   }
 
   static bool _isSingleUrl(String input) {
@@ -469,6 +864,14 @@ JSON SCHEMA (output must match exactly):
   @visibleForTesting
   static String? extractDirectVideoUrlForTesting(String input) =>
       _extractDirectVideoUrl(input);
+
+  @visibleForTesting
+  static String? extractYouTubeWatchUrlForTesting(String input) =>
+      _extractYouTubeWatchUrl(input);
+
+  @visibleForTesting
+  static List<String> extractCarouselImageUrlsForTesting(String input) =>
+      _extractCarouselImageUrls(input);
 
   @visibleForTesting
   static Map<String, dynamic> decodeJsonObjectForTesting(String rawText) =>

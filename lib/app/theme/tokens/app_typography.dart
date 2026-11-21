@@ -179,7 +179,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.23,
+    letterSpacing: -0.08,
     height: 1.385, // 18 / 13
   );
 
@@ -187,7 +187,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.23,
+    letterSpacing: -0.08,
     height: 1.385,
   );
 
@@ -197,7 +197,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.23,
+    letterSpacing: 0.0,
     height: 1.333, // 16 / 12
   );
 
@@ -205,7 +205,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 12,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.23,
+    letterSpacing: 0.0,
     height: 1.333,
   );
 
@@ -216,7 +216,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.23,
+    letterSpacing: 0.06,
     height: 1.182, // 13 / 11
   );
 
@@ -224,7 +224,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.23,
+    letterSpacing: 0.06,
     height: 1.182,
   );
 
@@ -249,4 +249,12 @@ class AppTypography {
 
   /// Dense list metadata — Footnote.
   static const TextStyle labelSmall = footnote;
+}
+
+/// Design-system text-style helpers for numeric alignment and formatting.
+extension SleraTextStyleX on TextStyle {
+  /// Enables proportional-height, fixed-width tabular numerals (`tnum`) so
+  /// counters, timers, prices, and timestamps never jitter horizontally.
+  TextStyle tabularFigures() =>
+      copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }

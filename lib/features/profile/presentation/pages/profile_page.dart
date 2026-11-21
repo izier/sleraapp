@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
@@ -14,6 +16,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -32,6 +35,7 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
 
@@ -40,9 +44,9 @@ class ProfilePage extends ConsumerWidget {
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               title: Text(t.profile),
             ),
             SliverFillRemaining(
@@ -73,6 +77,10 @@ class ProfilePage extends ConsumerWidget {
     final canUploadBite = ref.watch(
       isFeatureGloballyEnabledProvider(AppFeature.bitesUpload),
     );
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxWidth = profileUsesBoundedContentForWidth(screenWidth)
+        ? null
+        : double.infinity;
 
     return DefaultTabController(
       length: showBites ? 3 : 2,
@@ -80,23 +88,20 @@ class ProfilePage extends ConsumerWidget {
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar.large(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               title: Text(t.profile),
               actions: [
-                SleraIconButton.ghost(
+                SleraIconButton.tonal(
                   appIcon: AppIcons.bookmark,
                   tooltip: t.saved,
                   onPressed: () => context.push(RouteNames.saved),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                PopupMenuButton<String>(
+                const SizedBox(width: AppSpacing.sm),
+                SleraHeaderPopupButton<String>(
                   tooltip: t.create,
-                  icon: const AppIcon(
-                    AppIcons.addCircle,
-                    size: AppIconSize.nav,
-                  ),
+                  appIcon: AppIcons.addCircle,
                   onSelected: (val) {
                     if (val == 'recipe') {
                       context.push(RouteNames.recipeEditor);
@@ -105,55 +110,33 @@ class ProfilePage extends ConsumerWidget {
                     }
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem(
+                    SleraPopupMenuItem<String>(
                       value: 'recipe',
-                      child: Row(
-                        children: [
-                          const AppIcon(
-                            AppIcons.recipes,
-                            size: AppIconSize.control,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(t.createRecipe),
-                        ],
-                      ),
+                      text: t.createRecipe,
+                      appIcon: AppIcons.recipes,
                     ),
                     if (canUploadBite)
-                      PopupMenuItem(
+                      SleraPopupMenuItem<String>(
                         value: 'bite',
-                        child: Row(
-                          children: [
-                            const AppIcon(
-                              AppIcons.video,
-                              size: AppIconSize.control,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(t.uploadBite),
-                          ],
-                        ),
+                        text: t.uploadBite,
+                        appIcon: AppIcons.video,
                       ),
                   ],
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.list,
                   tooltip: t.settings,
                   onPressed: () => context.push(RouteNames.profileMenu),
                 ),
-                const SizedBox(width: AppSpacing.xs),
               ],
             ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
-                maxWidth:
-                    profileUsesBoundedContentForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    )
-                    ? null
-                    : double.infinity,
+                maxWidth: maxWidth,
                 padding: EdgeInsets.symmetric(
                   horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
+                    screenWidth,
                     compactPadding: AppSpacing.screenPadding,
                   ),
                 ),
@@ -167,7 +150,13 @@ class ProfilePage extends ConsumerWidget {
 
             // Instagram-style Collection Highlights shelf
             SliverToBoxAdapter(
-              child: ProfileCollectionHighlights(userId: user.id, isSelf: true),
+              child: AdaptiveContentWidth(
+                maxWidth: maxWidth,
+                child: ProfileCollectionHighlights(
+                  userId: user.id,
+                  isSelf: true,
+                ),
+              ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
 

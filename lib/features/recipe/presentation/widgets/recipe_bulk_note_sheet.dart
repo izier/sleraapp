@@ -5,6 +5,7 @@ import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/step_timer_parser.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
@@ -156,7 +157,7 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isIngredients = widget.mode == RecipeBulkNoteMode.ingredients;
 
     final parsedCount =
@@ -170,175 +171,168 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
         ? 'Type or paste ingredients as a note. Each line or comma will be parsed into quantity, unit, and item automatically.'
         : 'Type or paste preparation instructions. Each line or paragraph will become a step.';
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        MediaQuery.paddingOf(context).bottom + AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            helperText,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _controller,
-            minLines: 5,
-            maxLines: 9,
-            autofocus: true,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              hintText: hintText,
-              hintStyle: AppTypography.subheadline.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-              border: const OutlineInputBorder(
-                borderRadius: AppRadius.inputRadius,
-              ),
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (parsedCount > 0) ...[
-            Row(
-              children: [
-                const AppIcon(
-                  AppIcons.checkCircle,
-                  selected: true,
-                  size: AppIconSize.inline,
-                  color: AppColors.success,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  isIngredients
-                      ? '$parsedCount ingredient${parsedCount == 1 ? '' : 's'} recognized'
-                      : '$parsedCount step${parsedCount == 1 ? '' : 's'} recognized',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.success,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            SleraCard.filled(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.35,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 120),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (isIngredients)
-                        for (final item in _parsedIngredients)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(
-                              children: [
-                                const Text('• ', style: AppTypography.bodyEmphasized),
-                                Expanded(
-                                  child: Text(
-                                    item.unit.isNotEmpty
-                                        ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit} ${item.name}'
-                                        : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.name}',
-                                    style: theme.textTheme.bodySmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                      else
-                        for (var i = 0; i < _parsedSteps.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${widget.startStepIndex + i + 1}. ${_parsedSteps[i]}',
-                                    style: theme.textTheme.bodySmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Builder(
-                                  builder: (context) {
-                                    final timers = StepTimerParser.detectTimers(_parsedSteps[i]);
-                                    if (timers.isEmpty) return const SizedBox.shrink();
-                                    return Padding(
-                                      padding: const EdgeInsets.only(
-                                        left: AppSpacing.xs,
-                                      ),
-                                      child: SleraBadge(
-                                        label: timers
-                                            .map(
-                                              StepTimerParser.formatDuration,
-                                            )
-                                            .join(', '),
-                                        tone: SleraBadgeTone.primary,
-                                        icon: AppIcons.timer,
-                                        compact: true,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          helperText,
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppTextField(
+          controller: _controller,
+          minLines: 5,
+          maxLines: 9,
+          autofocus: true,
+          hintText: hintText,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (parsedCount > 0) ...[
           Row(
             children: [
-              Expanded(
-                child: SleraButton.outlined(
-                  onPressed: () => Navigator.of(context).pop(),
-                  label: 'Cancel',
-                  width: double.infinity,
-                ),
+              AppIcon(
+                AppIcons.checkCircle,
+                selected: true,
+                size: AppIconSize.inline,
+                color: ext.successText,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                flex: 2,
-                child: SleraButton.filled(
-                  onPressed: parsedCount > 0
-                      ? (isIngredients ? _submitIngredients : _submitSteps)
-                      : null,
-                  icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
-                  label: isIngredients
-                      ? (parsedCount > 0
-                          ? 'Add $parsedCount Ingredients'
-                          : 'Add Ingredients')
-                      : (parsedCount > 0
-                          ? 'Add $parsedCount Steps'
-                          : 'Add Steps'),
-                  width: double.infinity,
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                isIngredients
+                    ? '$parsedCount ingredient${parsedCount == 1 ? '' : 's'} recognized'
+                    : '$parsedCount step${parsedCount == 1 ? '' : 's'} recognized',
+                style: AppTypography.footnoteEmphasized.copyWith(
+                  color: ext.successText,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xs),
+          SleraCard.filled(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            borderRadius: AppRadius.md,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 140),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isIngredients)
+                      for (final item in _parsedIngredients)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xxs,
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                '• ',
+                                style: AppTypography.bodyEmphasized.copyWith(
+                                  color: ext.primaryText,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  item.unit.isNotEmpty
+                                      ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit} ${item.name}'
+                                      : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.name}',
+                                  style: AppTypography.footnote.copyWith(
+                                    color: ext.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                    else
+                      for (var i = 0; i < _parsedSteps.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xxs,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${widget.startStepIndex + i + 1}. ${_parsedSteps[i]}',
+                                  style: AppTypography.footnote.copyWith(
+                                    color: ext.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final timers = StepTimerParser.detectTimers(
+                                    _parsedSteps[i],
+                                  );
+                                  if (timers.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: AppSpacing.xs,
+                                    ),
+                                    child: SleraBadge(
+                                      label: timers
+                                          .map(
+                                            StepTimerParser.formatDuration,
+                                          )
+                                          .join(', '),
+                                      tone: SleraBadgeTone.primary,
+                                      icon: AppIcons.timer,
+                                      compact: true,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
         ],
-      ),
+        Row(
+          children: [
+            Expanded(
+              child: SleraButton.outlined(
+                onPressed: () => Navigator.of(context).pop(),
+                label: 'Cancel',
+                width: double.infinity,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 2,
+              child: SleraButton.filled(
+                onPressed: parsedCount > 0
+                    ? (isIngredients ? _submitIngredients : _submitSteps)
+                    : null,
+                icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+                label: isIngredients
+                    ? (parsedCount > 0
+                        ? 'Add $parsedCount Ingredients'
+                        : 'Add Ingredients')
+                    : (parsedCount > 0
+                        ? 'Add $parsedCount Steps'
+                        : 'Add Steps'),
+                width: double.infinity,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

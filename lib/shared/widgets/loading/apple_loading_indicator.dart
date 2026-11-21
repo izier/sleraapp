@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
+import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
@@ -53,7 +55,7 @@ class AppleLinearProgressIndicator extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           color: backgroundColor ?? color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(height / 2),
+          borderRadius: AppRadius.pillRadius,
         ),
         child: LinearProgressIndicator(
           minHeight: height,
@@ -102,14 +104,20 @@ class AppleLoadingOverlay extends StatelessWidget {
 
 /// Small inline loading indicator for buttons
 class AppleSmallLoadingIndicator extends StatelessWidget {
-  const AppleSmallLoadingIndicator({super.key});
+  const AppleSmallLoadingIndicator({super.key, this.color = AppColors.primary});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 16,
-      height: 16,
-      child: AppleLoadingIndicator(size: 16.0, strokeWidth: 2.0),
+    return SizedBox(
+      width: AppIconSize.inline,
+      height: AppIconSize.inline,
+      child: AppleLoadingIndicator(
+        size: AppIconSize.inline,
+        color: color,
+        strokeWidth: 2.0,
+      ),
     );
   }
 }

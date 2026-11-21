@@ -1,14 +1,17 @@
 import 'package:slera/app/theme/app_theme.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../../shared/widgets/inputs/app_dropdown.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
 import 'editor_list_items.dart';
 import 'editor_section_header.dart';
-import '../../../../shared/widgets/inputs/app_dropdown.dart';
 
 class RecipeEditorBody extends StatelessWidget {
   const RecipeEditorBody({
@@ -70,7 +73,6 @@ class RecipeEditorBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     return Form(
       key: formKey,
@@ -86,37 +88,21 @@ class RecipeEditorBody extends StatelessWidget {
             t: t,
           ),
           const SizedBox(height: AppSpacing.lg),
-          TextFormField(
+          AppTextFormField(
             controller: titleController,
             textInputAction: TextInputAction.next,
-            style: AppTypography.title2Emphasized,
-            decoration: InputDecoration(
-              labelText: t.recipeTitle,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.recipeTitleHint,
-              hintStyle: AppTypography.title2Emphasized.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-            ),
+            labelText: t.recipeTitle,
+            hintText: t.recipeTitleHint,
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyTitle
                 : null,
           ),
           const SizedBox(height: AppSpacing.md),
-          TextFormField(
+          AppTextFormField(
             controller: descController,
             maxLines: 2,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.description,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.descriptionHint,
-              hintStyle: AppTypography.subheadline.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            labelText: t.description,
+            hintText: t.descriptionHint,
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -151,61 +137,27 @@ class RecipeEditorBody extends StatelessWidget {
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.portionSize,
-                      style: AppTypography.footnote.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TextFormField(
-                      controller: portionSizeController,
-                      style: AppTypography.subheadline,
-                      decoration: InputDecoration(
-                        hintText: t.portionSizeHint,
-                        hintStyle: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: AppTextFormField(
+                  controller: portionSizeController,
+                  labelText: t.portionSize,
+                  hintText: t.portionSizeHint,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          TextFormField(
+          AppTextFormField(
             controller: notesController,
             maxLines: 2,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.recipeNotes,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.recipeNotesHint,
-              hintStyle: AppTypography.subheadline.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            labelText: t.recipeNotes,
+            hintText: t.recipeNotesHint,
           ),
           const SizedBox(height: AppSpacing.md),
-          TextFormField(
+          AppTextFormField(
             controller: videoUrlController,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.recipeVideoUrl,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.videoUrlHint,
-              hintStyle: AppTypography.subheadline.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            keyboardType: TextInputType.url,
+            labelText: t.recipeVideoUrl,
+            hintText: t.videoUrlHint,
           ),
           const SizedBox(height: AppSpacing.md),
           EditorSectionHeader(title: t.tagsAndCategories),
@@ -253,40 +205,32 @@ class RecipeEditorBody extends StatelessWidget {
     );
   }
 
-  void _showCustomServingsDialog(
+  Future<void> _showCustomServingsDialog(
     BuildContext context,
     int current,
     ValueChanged<int> onChanged,
-  ) {
+  ) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: current.toString());
-    AdaptiveDialog.show(
+    final raw = await showSleraTextInputDialog(
       context,
       title: t.customServings,
-      contentWidget: TextField(
-        controller: controller,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(hintText: t.enterServings),
-        autofocus: true,
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () {
-            final val = int.tryParse(controller.text);
-            if (val != null && val > 0) {
-              onChanged(val);
-            }
-            Navigator.pop(context);
-          },
-          child: Text(t.save),
-        ),
-      ],
+      hintText: t.enterServings,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
+      initialValue: current.toString(),
+      keyboardType: TextInputType.number,
+      textCapitalization: TextCapitalization.none,
+      validator: (val) {
+        final parsed = int.tryParse(val?.trim() ?? '');
+        if (parsed == null || parsed <= 0) return t.enterServings;
+        return null;
+      },
     );
+    if (raw == null) return;
+    final parsed = int.tryParse(raw);
+    if (parsed != null && parsed > 0) {
+      onChanged(parsed);
+    }
   }
 }
 
@@ -305,7 +249,7 @@ class _ImagePickerSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,25 +269,29 @@ class _ImagePickerSection extends StatelessWidget {
                         url: entry.value,
                         width: 100,
                         height: 100,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadius.mdRadius,
                         enableFullscreen: true,
                         galleryUrls: imageUrls,
                       ),
                       Positioned(
-                        top: 4,
-                        right: 4,
+                        top: 0,
+                        right: 0,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => onRemove(entry.key),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: AppColors.overlayMid,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const AppIcon(
-                              AppIcons.close,
-                              size: AppIconSize.inline - 4,
-                              color: AppColors.textOnDark,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xs),
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              decoration: const BoxDecoration(
+                                color: AppColors.overlayMid,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const AppIcon(
+                                AppIcons.close,
+                                size: AppIconSize.micro,
+                                color: AppColors.textOnDark,
+                              ),
                             ),
                           ),
                         ),
@@ -352,38 +300,27 @@ class _ImagePickerSection extends StatelessWidget {
                   ),
                 );
               }),
-              InkWell(
+              SleraCard.outlined(
+                width: 100,
+                height: 100,
+                borderRadius: AppRadius.card,
+                padding: EdgeInsets.zero,
                 onTap: onAdd,
-                borderRadius: AppRadius.cardRadius,
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.3,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AppIcon(
+                      AppIcons.camera,
+                      color: ext.primaryText,
                     ),
-                    borderRadius: AppRadius.cardRadius,
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
-                      style: BorderStyle.solid,
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      t.upload,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.primaryText,
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AppIcon(
-                        AppIcons.camera,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        t.upload,
-                        style: AppTypography.footnoteEmphasized.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -409,7 +346,7 @@ class _TagsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,15 +363,15 @@ class _TagsSection extends StatelessWidget {
               return InputChip(
                 label: Text(capitalized, style: AppTypography.footnote),
                 onDeleted: () => onRemove(entry.key),
-                deleteIconColor: theme.colorScheme.error,
+                deleteIconColor: ext.errorText,
                 visualDensity: VisualDensity.compact,
               );
             }),
-            ActionChip(
-              avatar: const AppIcon(AppIcons.add, size: AppIconSize.inline - 2),
-              label: Text(t.addTag, style: AppTypography.footnote),
-              onPressed: onAdd,
-              visualDensity: VisualDensity.compact,
+            SleraFilterChip(
+              appIcon: AppIcons.add,
+              label: t.addTag,
+              selected: false,
+              onSelected: onAdd,
             ),
           ],
         ),

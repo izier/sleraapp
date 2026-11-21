@@ -11,6 +11,7 @@ class AppRadius {
   static const double badge = 8.0;
   static const double sm = 10.0;
   static const double md = 14.0;
+  static const double input = md;
   static const double media = 16.0;
   static const double lg = 18.0;
   static const double bubble = 18.0;
@@ -42,6 +43,7 @@ class AppRadius {
     Radius.circular(dialog),
   );
   static const BorderRadius xlRadius = BorderRadius.all(Radius.circular(xl));
+  static const BorderRadius xxlRadius = BorderRadius.all(Radius.circular(xxl));
   static const BorderRadius chipRadius = BorderRadius.all(Radius.circular(full));
   static const BorderRadius buttonRadius = BorderRadius.all(
     Radius.circular(full),

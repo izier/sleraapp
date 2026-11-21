@@ -1,13 +1,15 @@
 import 'package:slera/app/theme/app_theme.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/step.dart';
 
@@ -106,48 +108,19 @@ class _StepSheetState extends State<StepSheet> {
     }
   }
 
-  void _showVideoLinkDialog() {
+  Future<void> _showVideoLinkDialog() async {
     final t = widget.t;
-    final controller = TextEditingController();
-    AdaptiveDialog.show(
+    final val = await showSleraTextInputDialog(
       context,
       title: t.addVideoLink,
-      contentWidget: TextField(
-        controller: controller,
-        autofocus: true,
-        style: AppTypography.subheadline,
-        decoration: InputDecoration(
-          hintText: t.videoUrlHint,
-          hintStyle: AppTypography.subheadline.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        onSubmitted: (val) {
-          if (val.trim().isNotEmpty) {
-            setState(() => _videoUrls = [..._videoUrls, val.trim()]);
-          }
-          Navigator.pop(context);
-        },
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () {
-            if (controller.text.trim().isNotEmpty) {
-              setState(
-                () => _videoUrls = [..._videoUrls, controller.text.trim()],
-              );
-            }
-            Navigator.pop(context);
-          },
-          child: Text(t.save),
-        ),
-      ],
+      hintText: t.videoUrlHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
+      textCapitalization: TextCapitalization.none,
+      keyboardType: TextInputType.url,
     );
+    if (!mounted || val == null || val.isEmpty) return;
+    setState(() => _videoUrls = [..._videoUrls, val]);
   }
 
   void _submit() {
@@ -169,7 +142,7 @@ class _StepSheetState extends State<StepSheet> {
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Form(
       key: _formKey,
@@ -195,26 +168,30 @@ class _StepSheetState extends State<StepSheet> {
                           url: _imageUrls[index],
                           width: 100,
                           height: 100,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          borderRadius: AppRadius.mdRadius,
                         ),
                         Positioned(
-                          top: AppSpacing.xs,
-                          right: AppSpacing.xs,
+                          top: 0,
+                          right: 0,
                           child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: () => setState(
                               () =>
                                   _imageUrls = [..._imageUrls]..removeAt(index),
                             ),
-                            child: Container(
+                            child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.xs),
-                              decoration: const BoxDecoration(
-                                color: AppColors.overlayMid,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const AppIcon(
-                                AppIcons.close,
-                                size: AppIconSize.inline - 4,
-                                color: AppColors.textOnPrimary,
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.xs),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.overlayMid,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const AppIcon(
+                                  AppIcons.close,
+                                  size: AppIconSize.micro,
+                                  color: AppColors.textOnDark,
+                                ),
                               ),
                             ),
                           ),
@@ -250,21 +227,19 @@ class _StepSheetState extends State<StepSheet> {
                     padding: const EdgeInsets.only(right: AppSpacing.sm),
                     child: Stack(
                       children: [
-                        Container(
+                        SleraCard.filled(
                           width: 140,
                           height: 100,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
+                          borderRadius: AppRadius.md,
+                          padding: EdgeInsets.zero,
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              const AppIcon(
+                              AppIcon(
                                 AppIcons.play,
                                 selected: true,
-                                size: AppIconSize.feature + 8,
-                                color: AppColors.overlayMid,
+                                size: AppIconSize.hero,
+                                color: ext.textSecondary,
                               ),
                               Positioned(
                                 bottom: AppSpacing.xs,
@@ -273,7 +248,7 @@ class _StepSheetState extends State<StepSheet> {
                                 child: Text(
                                   displayName,
                                   style: AppTypography.caption2.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    color: ext.textSecondary,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -284,23 +259,27 @@ class _StepSheetState extends State<StepSheet> {
                           ),
                         ),
                         Positioned(
-                          top: AppSpacing.xs,
-                          right: AppSpacing.xs,
+                          top: 0,
+                          right: 0,
                           child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: () => setState(
                               () =>
                                   _videoUrls = [..._videoUrls]..removeAt(index),
                             ),
-                            child: Container(
+                            child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.xs),
-                              decoration: const BoxDecoration(
-                                color: AppColors.overlayMid,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const AppIcon(
-                                AppIcons.close,
-                                size: AppIconSize.inline - 4,
-                                color: AppColors.textOnPrimary,
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.xs),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.overlayMid,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const AppIcon(
+                                  AppIcons.close,
+                                  size: AppIconSize.micro,
+                                  color: AppColors.textOnDark,
+                                ),
                               ),
                             ),
                           ),
@@ -313,15 +292,11 @@ class _StepSheetState extends State<StepSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          TextFormField(
+          AppTextFormField(
             controller: _instruction,
             autofocus: true,
             maxLines: 3,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.instruction,
-              labelStyle: AppTypography.subheadlineEmphasized,
-            ),
+            labelText: t.instruction,
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyInstruction
                 : null,
@@ -330,7 +305,12 @@ class _StepSheetState extends State<StepSheet> {
           Row(
             children: [
               Expanded(
-                child: Text(t.addTimer, style: AppTypography.labelLarge),
+                child: Text(
+                  t.addTimer,
+                  style: AppTypography.labelLarge.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
               ),
               SleraButton.ghost(
                 size: SleraButtonSize.small,
@@ -373,10 +353,13 @@ class _StepSheetState extends State<StepSheet> {
                 ].join(' ');
 
                 return Chip(
-                  label: Text(label, style: AppTypography.footnote),
+                  label: Text(
+                    label,
+                    style: AppTypography.footnote.tabularFigures(),
+                  ),
                   deleteIcon: const AppIcon(
                     AppIcons.close,
-                    size: AppIconSize.inline - 2,
+                    size: AppIconSize.xs,
                   ),
                   onDeleted: () =>
                       setState(() => _timers = [..._timers]..removeAt(index)),
@@ -387,54 +370,49 @@ class _StepSheetState extends State<StepSheet> {
           ],
           if (_isAddingTimer) ...[
             const SizedBox(height: AppSpacing.md),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.inputDecorationTheme.fillColor,
-                borderRadius: AppRadius.cardRadius,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: AppSpacing.huge,
-                      child: Row(
-                        children: [
-                          _TimerColumn(
-                            controller: _hourController,
-                            itemCount: 24,
-                            label: 'h',
-                            onSelectedItemChanged: (value) =>
-                                _setPickerDuration(hours: value),
-                          ),
-                          _TimerColumn(
-                            controller: _minuteController,
-                            itemCount: 60,
-                            label: 'm',
-                            onSelectedItemChanged: (value) =>
-                                _setPickerDuration(minutes: value),
-                          ),
-                          _TimerColumn(
-                            controller: _secondController,
-                            itemCount: 60,
-                            label: 's',
-                            onSelectedItemChanged: (value) =>
-                                _setPickerDuration(seconds: value),
-                          ),
-                        ],
-                      ),
+            SleraCard.filled(
+              borderRadius: AppRadius.card,
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: AppSpacing.huge,
+                    child: Row(
+                      children: [
+                        _TimerColumn(
+                          controller: _hourController,
+                          itemCount: 24,
+                          label: 'h',
+                          onSelectedItemChanged: (value) =>
+                              _setPickerDuration(hours: value),
+                        ),
+                        _TimerColumn(
+                          controller: _minuteController,
+                          itemCount: 60,
+                          label: 'm',
+                          onSelectedItemChanged: (value) =>
+                              _setPickerDuration(minutes: value),
+                        ),
+                        _TimerColumn(
+                          controller: _secondController,
+                          itemCount: 60,
+                          label: 's',
+                          onSelectedItemChanged: (value) =>
+                              _setPickerDuration(seconds: value),
+                        ),
+                      ],
                     ),
-                    SleraButton.ghost(
-                      size: SleraButtonSize.small,
-                      onPressed: _addTimer,
-                      icon: const AppIcon(
-                        AppIcons.check,
-                        size: AppIconSize.inline,
-                      ),
-                      label: t.addTimer,
+                  ),
+                  SleraButton.ghost(
+                    size: SleraButtonSize.small,
+                    onPressed: _addTimer,
+                    icon: const AppIcon(
+                      AppIcons.check,
+                      size: AppIconSize.inline,
                     ),
-                  ],
-                ),
+                    label: t.addTimer,
+                  ),
+                ],
               ),
             ),
           ],
@@ -478,6 +456,7 @@ class _TimerColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Expanded(
       child: CupertinoPicker.builder(
         scrollController: controller,
@@ -490,7 +469,9 @@ class _TimerColumn extends StatelessWidget {
           return Center(
             child: Text(
               '$index $label',
-              style: AppTypography.subheadlineEmphasized,
+              style: AppTypography.subheadlineEmphasized
+                  .tabularFigures()
+                  .copyWith(color: ext.textPrimary),
             ),
           );
         },

@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -15,7 +17,9 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/latest_recipe_note_provider.dart';
@@ -50,7 +54,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = activityUsesSplitWorkspaceForWidth(width);
 
@@ -59,16 +63,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       return Scaffold(
         appBar: AppBar(
           title: Text(t.activity),
-          backgroundColor: theme.scaffoldBackgroundColor,
+          backgroundColor: ext.bgColor,
           surfaceTintColor: AppColors.transparent,
+          scrolledUnderElevation: 0,
           actions: [
-            SleraIconButton.ghost(
+            SleraIconButton.tonal(
               appIcon: AppIcons.chartBar,
               selected: true,
               tooltip: t.activityStatsTitle,
               onPressed: () => context.push(RouteNames.activityStats),
             ),
-            const SizedBox(width: AppSpacing.xs),
           ],
         ),
         body: SafeArea(
@@ -95,7 +99,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                   ),
                   child: VerticalDivider(
                     width: 1,
-                    color: theme.dividerColor.withValues(alpha: 0.45),
+                    color: ext.dividerColor,
                   ),
                 ),
                 Expanded(
@@ -120,16 +124,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar.large(
             title: Text(t.activity),
-            backgroundColor: theme.scaffoldBackgroundColor,
+            backgroundColor: ext.bgColor,
             surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
             actions: [
-              SleraIconButton.ghost(
+              SleraIconButton.tonal(
                 appIcon: AppIcons.chartBar,
                 selected: true,
                 tooltip: t.activityStatsTitle,
                 onPressed: () => context.push(RouteNames.activityStats),
               ),
-              const SizedBox(width: AppSpacing.xs),
             ],
           ),
         ],
@@ -147,7 +151,7 @@ class _ActivityWorkspacePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,9 +162,7 @@ class _ActivityWorkspacePane extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.title3.copyWith(color: ext.textPrimary),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -419,7 +421,7 @@ class _CalendarMonthHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final now = DateTime.now();
     final isCurrentMonth = month.year == now.year && month.month == now.month;
 
@@ -449,8 +451,8 @@ class _CalendarMonthHeader extends StatelessWidget {
                         DateFormat.MMMM(
                           locale,
                         ).format(DateTime(month.year, m, 1)),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
                     ),
@@ -466,8 +468,8 @@ class _CalendarMonthHeader extends StatelessWidget {
                       value: y,
                       child: Text(
                         '$y',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
                     ),
@@ -521,7 +523,7 @@ class _DropdownPill<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return DropdownButtonHideUnderline(
       child: DropdownButton<T>(
         value: value,
@@ -531,18 +533,17 @@ class _DropdownPill<T> extends StatelessWidget {
         },
         isDense: true,
         icon: Padding(
-          padding: const EdgeInsets.only(left: 4),
+          padding: const EdgeInsets.only(left: AppSpacing.xs),
           child: AppIcon(
             AppIcons.chevronDown,
             size: AppIconSize.inline,
-            color: theme.colorScheme.primary,
+            color: ext.primaryText,
           ),
         ),
-        dropdownColor: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.onSurface,
+        dropdownColor: ext.surfaceElevatedColor,
+        borderRadius: AppRadius.mdRadius,
+        style: AppTypography.subheadlineEmphasized.copyWith(
+          color: ext.textPrimary,
         ),
       ),
     );
@@ -557,7 +558,7 @@ class _DayTimelineHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final formattedDay = DateFormat.EEEE(locale).format(day);
     final formattedDate = DateFormat.MMMd(locale).format(day);
@@ -567,28 +568,24 @@ class _DayTimelineHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '$formattedDay, $formattedDate',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface,
+          Expanded(
+            child: Text(
+              '$formattedDay, $formattedDate',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
             ),
           ),
-          if (itemCount > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: AppRadius.pillRadius,
-              ),
-              child: Text(
-                '$itemCount',
-                style: AppTypography.caption2.copyWith(
-                  color: theme.colorScheme.onPrimaryContainer,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+          if (itemCount > 0) ...[
+            const SizedBox(width: AppSpacing.sm),
+            SleraBadge(
+              label: '$itemCount',
+              tone: SleraBadgeTone.primary,
+              compact: true,
             ),
+          ],
         ],
       ),
     );
@@ -602,7 +599,7 @@ class _CalendarEmptyDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return SleraCard.filled(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -614,15 +611,13 @@ class _CalendarEmptyDay extends StatelessWidget {
           AppIcon(
             AppIcons.calendar,
             size: AppIconSize.control,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: ext.textSecondary,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               t.noHistoryYet,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.footnote.copyWith(color: ext.textSecondary),
             ),
           ),
         ],
@@ -647,7 +642,7 @@ class _CalendarGrid extends StatelessWidget {
     final firstWeekdayOffset = days.isEmpty ? 0 : days.first.day.weekday % 7;
     final cells = [for (var i = 0; i < firstWeekdayOffset; i++) null, ...days];
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     final weekDayLabels = List.generate(7, (index) {
       final date = DateTime(2026, 6, 7 + index);
@@ -668,9 +663,8 @@ class _CalendarGrid extends StatelessWidget {
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      style: AppTypography.caption2Emphasized.copyWith(
+                        color: ext.textSecondary,
                       ),
                     ),
                   ),
@@ -686,7 +680,7 @@ class _CalendarGrid extends StatelessWidget {
               crossAxisCount: 7,
               mainAxisSpacing: AppSpacing.xs,
               crossAxisSpacing: AppSpacing.xs,
-              childAspectRatio: 1.3,
+              childAspectRatio: 1.0,
             ),
             itemCount: cells.length,
             itemBuilder: (context, index) {
@@ -718,7 +712,7 @@ class _CalendarDayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final now = DateTime.now();
     final isToday =
         day.day.year == now.year &&
@@ -728,35 +722,29 @@ class _CalendarDayCell extends StatelessWidget {
 
     final Border border;
     if (isSelected) {
-      border = Border.all(color: theme.colorScheme.primary, width: 1.5);
+      border = Border.all(color: AppColors.primary, width: 1.5);
     } else if (isToday) {
-      border = Border.all(
-        color: theme.colorScheme.primary.withValues(alpha: 0.8),
-        width: 1.2,
-      );
+      border = Border.all(color: ext.primaryText, width: 1.2);
     } else {
-      border = Border.all(
-        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-        width: 0.8,
-      );
+      border = Border.all(color: ext.borderHairline, width: 0.75);
     }
 
     final Color bgColor;
     if (isSelected) {
-      bgColor = theme.colorScheme.primary;
+      bgColor = AppColors.primary;
     } else if (isToday) {
-      bgColor = theme.colorScheme.primary.withValues(alpha: 0.08);
+      bgColor = ext.tonalBg;
     } else {
       bgColor = AppColors.transparent;
     }
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: AppRadius.smRadius,
       child: Container(
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: AppRadius.smRadius,
           border: border,
         ),
         child: Column(
@@ -764,33 +752,43 @@ class _CalendarDayCell extends StatelessWidget {
           children: [
             Text(
               '${day.day.day}',
-              style: theme.textTheme.labelMedium?.copyWith(
+              style: AppTypography.footnote.tabularFigures().copyWith(
                 color: isSelected
-                    ? theme.colorScheme.onPrimary
-                    : (isToday
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface),
+                    ? AppColors.textOnPrimary
+                    : (isToday ? ext.primaryText : ext.textPrimary),
                 fontWeight: isSelected || isToday || hasItems
                     ? FontWeight.w700
                     : FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: AppSpacing.xxs),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (day.plannedCount > 0)
                   _CalendarDot(
                     color: isSelected
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.primary,
+                        ? AppColors.textOnPrimary
+                        : ext.primaryText,
                   ),
                 if (day.cookingCount > 0)
-                  const _CalendarDot(color: AppColors.warning),
+                  _CalendarDot(
+                    color: isSelected
+                        ? AppColors.textOnPrimary.withValues(alpha: 0.85)
+                        : ext.warningText,
+                  ),
                 if (day.shoppingCount > 0)
-                  const _CalendarDot(color: AppColors.success),
+                  _CalendarDot(
+                    color: isSelected
+                        ? AppColors.textOnPrimary.withValues(alpha: 0.72)
+                        : ext.successText,
+                  ),
                 if (day.leftoverCount > 0)
-                  _CalendarDot(color: theme.colorScheme.secondary),
+                  _CalendarDot(
+                    color: isSelected
+                        ? AppColors.textOnPrimary.withValues(alpha: 0.6)
+                        : ext.aiText,
+                  ),
               ],
             ),
           ],
@@ -835,7 +833,7 @@ class _CalendarEntryTile extends StatelessWidget {
       }
     }
 
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isActiveCooking = item.extra['isActive'] == true;
     final amount = item.amount > 0 && item.currency.isNotEmpty
         ? NumberFormat.currency(
@@ -853,14 +851,15 @@ class _CalendarEntryTile extends StatelessWidget {
           leading: AppIcon(
             isActiveCooking ? AppIcons.cook : _iconFor(item.type),
             selected: isActiveCooking,
-            color: isActiveCooking
-                ? AppColors.error
-                : _colorFor(item.type, theme),
+            color: isActiveCooking ? ext.errorText : _colorFor(item.type, ext),
           ),
           title: Text(
             item.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
           ),
           subtitle: isActiveCooking
               ? Padding(
@@ -880,6 +879,9 @@ class _CalendarEntryTile extends StatelessWidget {
                           item.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
                         ),
                     ],
                   ),
@@ -890,6 +892,9 @@ class _CalendarEntryTile extends StatelessWidget {
                     if (item.subtitle.isNotEmpty) item.subtitle,
                     if (amount.isNotEmpty) amount,
                   ].join(' · '),
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
                 ),
           trailing: isActiveCooking
               ? SleraButton.tonal(
@@ -909,7 +914,7 @@ class _CalendarEntryTile extends StatelessWidget {
                     : AppIcon(
                         AppIcons.forward,
                         size: AppIconSize.inline,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textTertiary,
                       )),
           onTap: item.route == null
               ? null
@@ -937,12 +942,12 @@ class _CalendarEntryTile extends StatelessWidget {
     };
   }
 
-  Color _colorFor(ActivityCalendarItemType type, ThemeData theme) {
+  Color _colorFor(ActivityCalendarItemType type, AppThemeExtension ext) {
     return switch (type) {
-      ActivityCalendarItemType.planned => theme.colorScheme.primary,
-      ActivityCalendarItemType.cooking => AppColors.warning,
-      ActivityCalendarItemType.shopping => AppColors.success,
-      ActivityCalendarItemType.leftover => theme.colorScheme.secondary,
+      ActivityCalendarItemType.planned => ext.primaryText,
+      ActivityCalendarItemType.cooking => ext.warningText,
+      ActivityCalendarItemType.shopping => ext.successText,
+      ActivityCalendarItemType.leftover => ext.aiText,
     };
   }
 }
@@ -1046,7 +1051,7 @@ DateTime? _historyDate(Object? value) {
 }
 
 double _activityBottomPadding(BuildContext context) {
-  return 72 + MediaQuery.paddingOf(context).bottom;
+  return FloatingNavBar.totalHeight(context) + AppSpacing.md;
 }
 
 double _shoppingHistoryTotal(Map<String, dynamic> item) {
@@ -1072,7 +1077,7 @@ class _ShoppingHistoryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = (item['items'] as List?) ?? [];
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -1101,28 +1106,39 @@ class _ShoppingHistoryCard extends ConsumerWidget {
         child: ExpansionTile(
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: const AppIcon(AppIcons.shopping),
+          leading: AppIcon(AppIcons.shopping, color: ext.successText),
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t.shoppingHistory),
-              if (total > 0)
+              Expanded(
+                child: Text(
+                  t.shoppingHistory,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+              ),
+              if (total > 0) ...[
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   NumberFormat.currency(
                     symbol: currency,
                     decimalDigits: 0,
                   ).format(total),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.footnoteEmphasized
+                      .tabularFigures()
+                      .copyWith(color: ext.primaryText),
                 ),
+              ],
             ],
           ),
           subtitle: Text(
             shopperName != null && shopperName.isNotEmpty
                 ? '$dateStr • Shopper: $shopperName'
                 : dateStr,
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
           ),
           trailing: SleraIconButton.ghost(
             appIcon: AppIcons.refresh,
@@ -1210,20 +1226,10 @@ class _HistoryDetailGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.76),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: child,
-      ),
+    return SleraCard.filled(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderRadius: AppRadius.md,
+      child: child,
     );
   }
 }
@@ -1235,6 +1241,7 @@ class _CookingHistoryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     final title = item['recipeTitle'] ?? t.recipe;
     final recipeId = item['recipeId'];
     final deductions = (item['pantryDeductions'] as List?) ?? [];
@@ -1253,8 +1260,15 @@ class _CookingHistoryCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ListTile(
-              leading: const AppIcon(AppIcons.cook),
-              title: Text('${t.cookingHistory}: $title'),
+              leading: AppIcon(AppIcons.cook, color: ext.warningText),
+              title: Text(
+                '${t.cookingHistory}: $title',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
               subtitle: Text(
                 item['cookedByName'] != null &&
                         item['cookedByName'].toString().isNotEmpty
@@ -1263,6 +1277,9 @@ class _CookingHistoryCard extends ConsumerWidget {
                               item['completedByName'].toString().isNotEmpty
                           ? '${_formatDate(item['completedAt'])} • Chef: ${item['completedByName']}'
                           : _formatDate(item['completedAt'])),
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1270,17 +1287,16 @@ class _CookingHistoryCard extends ConsumerWidget {
                   if (costTotal > 0) ...[
                     Text(
                       _formatHistoryCost(costTotal, costCurrency),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppTypography.footnoteEmphasized
+                          .tabularFigures()
+                          .copyWith(color: ext.primaryText),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                   ],
                   AppIcon(
                     AppIcons.forward,
                     size: AppIconSize.inline,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: ext.textTertiary,
                   ),
                 ],
               ),
@@ -1361,7 +1377,7 @@ class _HistoryQuantityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     if (name.isEmpty && quantity.isEmpty && price == null) {
       return const SizedBox.shrink();
     }
@@ -1379,26 +1395,23 @@ class _HistoryQuantityRow extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
+              style: AppTypography.caption1.copyWith(color: ext.textPrimary),
             ),
           ),
           if (quantity.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.sm),
             Text(
               quantity,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
             ),
           ],
           if (formattedPrice != null) ...[
             const SizedBox(width: AppSpacing.sm),
             Text(
               formattedPrice,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTypography.caption1Emphasized
+                  .tabularFigures()
+                  .copyWith(color: ext.primaryText),
             ),
           ],
         ],
@@ -1450,41 +1463,37 @@ class _LatestNoteView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final notes = ref.watch(latestRecipeNoteProvider(recipeId)).asData?.value;
     if (notes == null || notes.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl + 32,
+        AppSpacing.md,
         0,
         AppSpacing.md,
         AppSpacing.md,
       ),
-      child: Container(
+      child: SleraCard.outlined(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
-        ),
+        borderRadius: AppRadius.md,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppIcon(
               AppIcons.edit,
               size: AppIconSize.inline,
-              color: theme.colorScheme.primary,
+              color: ext.primaryText,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(
                 notes,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: AppTypography.caption1.copyWith(
                   fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ext.textSecondary,
                 ),
               ),
             ),
@@ -1509,7 +1518,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final plansAsync = ref.watch(cookingPlansProvider);
 
     return plansAsync.when(
@@ -1519,10 +1528,12 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
         if (unscheduled.isEmpty) {
           if (scrollable) {
             return Center(
-              child: Text(
-                t.noPlansYet,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                child: AppEmptyState.empty(
+                  iconPair: AppIcons.calendar,
+                  title: t.noPlansYet,
+                  compact: true,
                 ),
               ),
             );
@@ -1574,13 +1585,17 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                     AppIcon(
                       AppIcons.aiSparkles,
                       size: AppIconSize.inline,
-                      color: theme.colorScheme.primary,
+                      color: ext.primaryText,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      t.flexiblePlansCookAnytime,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Text(
+                        t.flexiblePlansCookAnytime,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
+                        ),
                       ),
                     ),
                     if (unscheduled.isNotEmpty) ...[
@@ -1604,14 +1619,14 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                       AppIcon(
                         AppIcons.squareList,
                         size: AppIconSize.control,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           t.noFlexibleMealsQueued,
                           style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: ext.textSecondary,
                           ),
                         ),
                       ),
@@ -1629,113 +1644,103 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
         return buildList();
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 
   void _showActions(BuildContext context, WidgetRef ref, PlannedRecipe p) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
 
     AppBottomSheet.show(
       context: context,
       title: p.recipe.title,
       useNavbarPadding: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: AppIcon(AppIcons.cook, color: theme.colorScheme.primary),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.cook,
+              leadingTone: ext.primaryText,
+              title: t.cookNow,
+              showChevron: true,
+              onTap: () {
+                Navigator.pop(context);
+                context.push(RouteNames.cooking, extra: p.recipe);
+              },
             ),
-            title: Text(t.cookNow, style: AppTypography.labelMedium),
-            onTap: () {
-              Navigator.pop(context);
-              context.push(RouteNames.cooking, extra: p.recipe);
-            },
-          ),
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.secondary.withValues(
-                alpha: 0.1,
-              ),
-              child: AppIcon(
-                AppIcons.calendar,
-                color: theme.colorScheme.secondary,
-              ),
-            ),
-            title: Text(t.scheduleMeal, style: AppTypography.labelMedium),
-            onTap: () async {
-              Navigator.pop(context);
-              final result = await MealPlanSchedulingSheet.show(
-                context: context,
-                recipeId: p.recipe.id,
-                recipeTitle: p.recipe.title,
-                defaultServings: p.recipe.servings,
-                initialDate: p.plannedFor,
-                initialMealType: p.type,
-                initialServings: p.servings,
-                initialLeftoversPlanned: p.leftoversPlanned,
-                initialLeftoverServings: p.leftoverServings,
-              );
-              if (result != null) {
-                social.togglePlan(
-                  p.recipe.id,
-                  false,
-                  plannedFor: result.plannedFor,
-                  type: result.type,
-                  servings: result.servings,
-                  leftoversPlanned: result.leftoversPlanned,
-                  leftoverServings: result.leftoverServings,
+            SleraListTile(
+              leadingIcon: AppIcons.calendar,
+              leadingTone: ext.infoText,
+              title: t.scheduleMeal,
+              showChevron: true,
+              onTap: () async {
+                Navigator.pop(context);
+                final result = await MealPlanSchedulingSheet.show(
+                  context: context,
+                  recipeId: p.recipe.id,
+                  recipeTitle: p.recipe.title,
+                  defaultServings: p.recipe.servings,
+                  initialDate: p.plannedFor,
+                  initialMealType: p.type,
+                  initialServings: p.servings,
+                  initialLeftoversPlanned: p.leftoversPlanned,
+                  initialLeftoverServings: p.leftoverServings,
                 );
-              }
-            },
-          ),
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: AppIcon(
-                AppIcons.send,
-                selected: true,
-                color: theme.colorScheme.primary,
-              ),
+                if (result != null) {
+                  social.togglePlan(
+                    p.recipe.id,
+                    false,
+                    plannedFor: result.plannedFor,
+                    type: result.type,
+                    servings: result.servings,
+                    leftoversPlanned: result.leftoversPlanned,
+                    leftoverServings: result.leftoverServings,
+                  );
+                }
+              },
             ),
-            title: Text(t.sendToSleraChat, style: AppTypography.labelMedium),
-            onTap: () {
-              Navigator.pop(context);
-              ShareToChatSheet.show(
-                context,
-                content: ShareableHistoryContent(
-                  historyId: p.recipe.id,
-                  type: 'cooking',
-                  title: p.recipe.title,
-                  subtitle:
-                      '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
-                  items: p.recipe.ingredients.map((i) => i.name).toList(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.error.withValues(alpha: 0.1),
-              child: AppIcon(AppIcons.delete, color: theme.colorScheme.error),
+            SleraListTile(
+              leadingIcon: AppIcons.send,
+              leadingTone: ext.primaryText,
+              title: t.sendToSleraChat,
+              showChevron: true,
+              onTap: () {
+                Navigator.pop(context);
+                ShareToChatSheet.show(
+                  context,
+                  content: ShareableHistoryContent(
+                    historyId: p.recipe.id,
+                    type: 'cooking',
+                    title: p.recipe.title,
+                    subtitle:
+                        '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
+                    items: p.recipe.ingredients.map((i) => i.name).toList(),
+                  ),
+                );
+              },
             ),
-            title: Text(
-              t.remove,
-              style: AppTypography.labelMedium.copyWith(
-                color: theme.colorScheme.error,
-              ),
+            SleraListTile(
+              leadingIcon: AppIcons.delete,
+              title: t.remove,
+              destructive: true,
+              onTap: () {
+                Navigator.pop(context);
+                social.togglePlan(p.recipe.id, true);
+              },
             ),
-            onTap: () {
-              Navigator.pop(context);
-              social.togglePlan(p.recipe.id, true);
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
+          ],
+        ),
       ),
     );
   }

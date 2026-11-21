@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../domain/entities/nutrition_info.dart';
 import 'nutriscore_badge.dart';
@@ -28,27 +30,15 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     final displayMultiplier = _showPerServing ? 1.0 : widget.servings.toDouble();
     final data = widget.nutrition.scaled(displayMultiplier);
     final macroRatios = data.macroPercentages;
     final healthTags = data.healthTags;
 
-    return Container(
+    return SleraCard.elevated(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -58,23 +48,26 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
             children: [
               Row(
                 children: [
-                  const AppIcon(
+                  AppIcon(
                     AppIcons.cook,
                     selected: true,
-                    color: AppColors.primary,
+                    color: ext.primaryText,
                     size: AppIconSize.control,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xs6),
                   Text(
                     t.nutritionFacts,
                     style: AppTypography.subheadlineEmphasized.copyWith(
-                      fontWeight: FontWeight.bold,
+                      color: ext.textPrimary,
                     ),
                   ),
                 ],
               ),
               if (data.nutriScore != null)
-                NutriScoreBadge(grade: data.nutriScore!, size: NutriScoreSize.small),
+                NutriScoreBadge(
+                  grade: data.nutriScore!,
+                  size: NutriScoreSize.small,
+                ),
             ],
           ),
 
@@ -103,16 +96,14 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
               Text(
                 '${data.calories.round()}',
                 style: AppTypography.largeTitleEmphasized.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: theme.colorScheme.onSurface,
+                  color: ext.textPrimary,
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 'kcal',
-                style: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
               const Spacer(),
@@ -120,7 +111,7 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
                 Text(
                   data.servingSize!,
                   style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
             ],
@@ -130,21 +121,21 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
 
           // Macro Distribution Horizontal Stacked Bar
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: AppRadius.xsRadius,
             child: SizedBox(
-              height: 8,
+              height: AppSpacing.sm,
               child: Row(
                 children: [
                   Expanded(
                     flex: (macroRatios['protein']! * 100).round().clamp(1, 100),
                     child: Container(color: AppColors.primary),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   Expanded(
                     flex: (macroRatios['carbs']! * 100).round().clamp(1, 100),
                     child: Container(color: AppColors.secondary),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   Expanded(
                     flex: (macroRatios['fat']! * 100).round().clamp(1, 100),
                     child: Container(color: AppColors.secondaryDark),
@@ -182,7 +173,10 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
           ),
 
           // Micro-nutrients Grid (Fiber, Sugar, Saturated Fat, Sodium)
-          if (data.fiber != null || data.sugar != null || data.saturatedFat != null || data.sodium != null) ...[
+          if (data.fiber != null ||
+              data.sugar != null ||
+              data.saturatedFat != null ||
+              data.sodium != null) ...[
             const SizedBox(height: AppSpacing.md),
             const Divider(height: 1),
             const SizedBox(height: AppSpacing.sm),
@@ -218,24 +212,15 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
           if (healthTags.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: AppSpacing.xs6,
+              runSpacing: AppSpacing.xs6,
               children: healthTags.map((tag) {
                 final label = _getHealthTagLabel(tag, t);
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: AppRadius.pillRadius,
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    label,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                return SleraBadge(
+                  label: label,
+                  tone: SleraBadgeTone.primary,
+                  compact: true,
+                  showBorder: true,
                 );
               }).toList(),
             ),
@@ -280,38 +265,34 @@ class _MacroMetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Column(
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 8,
-              height: 8,
+              width: AppSpacing.sm,
+              height: AppSpacing.sm,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Text(
               label,
-              style: AppTypography.caption1.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
             ),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           amount,
           style: AppTypography.subheadlineEmphasized.copyWith(
-            fontWeight: FontWeight.bold,
+            color: ext.textPrimary,
           ),
         ),
         Text(
           percentage,
-          style: AppTypography.caption2.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
         ),
       ],
     );
@@ -325,20 +306,18 @@ class _MicroNutrientPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           '$label: ',
-          style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
         ),
         Text(
           value,
           style: AppTypography.caption1Emphasized.copyWith(
-            fontWeight: FontWeight.bold,
+            color: ext.textPrimary,
           ),
         ),
       ],

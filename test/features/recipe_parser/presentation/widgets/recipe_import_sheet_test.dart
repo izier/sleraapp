@@ -66,6 +66,8 @@ void main() {
 
       expect(find.byType(SleraBadge), findsOneWidget);
       expect(find.text('8 of 10 monthly credits left'), findsOneWidget);
+      expect(find.text('Video'), findsOneWidget);
+      expect(find.text('Photo'), findsOneWidget);
     });
 
     testWidgets('shows localized remaining AI credits SleraBadge in Indonesian', (
@@ -78,6 +80,8 @@ void main() {
 
       expect(find.byType(SleraBadge), findsOneWidget);
       expect(find.text('8 dari 10 kredit bulanan tersisa'), findsOneWidget);
+      expect(find.text('Video'), findsOneWidget);
+      expect(find.text('Foto'), findsOneWidget);
     });
 
     test('gates Horizon-2+ non-core entry points and aligns EnvConfig base URL', () {

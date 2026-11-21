@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -14,6 +15,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../data/services/chat_sticker_gif_service.dart';
 import '../../domain/entities/chat_gif.dart';
@@ -189,46 +191,40 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final l10n = AppLocalizations.of(context)!;
     final mediaAssets = ref.watch(chatMediaAssetsProvider);
-
-    final bgColor = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
-    final dividerColor = isDark
-        ? AppColors.dividerDark
-        : AppColors.dividerLight;
 
     return Container(
       height: widget.height,
       decoration: BoxDecoration(
-        color: bgColor,
-        border: Border(top: BorderSide(color: dividerColor, width: 1)),
+        color: ext.cardColor,
+        border: Border(top: BorderSide(color: ext.dividerColor, width: 1)),
       ),
       child: Column(
         children: [
           // 1. Top 3-Column Tab Header (Telegram PC style)
-          _buildTopTabBar(l10n, isDark, dividerColor),
+          _buildTopTabBar(l10n, ext),
 
           // 2. Full-Width Search Bar with Quick Mood Filter Icons
-          _buildFullWidthSearchBar(l10n, isDark),
+          _buildFullWidthSearchBar(l10n, ext),
 
           // 3. Main Content Body
           Expanded(
             child: switch (_currentTab) {
               ChatMediaPanelTab.emojis => _buildEmojiBody(
                 l10n,
-                isDark,
+                ext,
                 mediaAssets,
               ),
               ChatMediaPanelTab.stickers => _buildStickerBody(
                 l10n,
-                isDark,
+                ext,
                 mediaAssets,
               ),
               ChatMediaPanelTab.gifs => _buildGifBody(
                 l10n,
-                isDark,
+                ext,
                 mediaAssets,
               ),
             },
@@ -236,31 +232,23 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
           // 4. Bottom Category Dock Strip (for Emojis)
           if (_currentTab == ChatMediaPanelTab.emojis)
-            _buildBottomEmojiDock(l10n, isDark, dividerColor),
+            _buildBottomEmojiDock(l10n, ext),
         ],
       ),
     );
   }
 
-  Widget _buildTopTabBar(
-    AppLocalizations l10n,
-    bool isDark,
-    Color dividerColor,
-  ) {
+  Widget _buildTopTabBar(AppLocalizations l10n, AppThemeExtension ext) {
     final tabs = [
       (tab: ChatMediaPanelTab.emojis, label: l10n.emojiTab),
       (tab: ChatMediaPanelTab.stickers, label: l10n.stickers),
       (tab: ChatMediaPanelTab.gifs, label: l10n.gifs),
     ];
 
-    final inactiveColor = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: dividerColor, width: 0.5)),
+        border: Border(bottom: BorderSide(color: ext.dividerColor, width: 0.5)),
       ),
       child: Row(
         children: tabs.map((item) {
@@ -289,7 +277,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   Text(
                     item.label,
                     style: AppTypography.labelMedium.copyWith(
-                      color: isSelected ? AppColors.primary : inactiveColor,
+                      color: isSelected ? ext.primaryText : ext.textSecondary,
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w500,
@@ -318,15 +306,10 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  Widget _buildFullWidthSearchBar(AppLocalizations l10n, bool isDark) {
-    final fieldBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
-    final iconColor = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final textColor = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-
+  Widget _buildFullWidthSearchBar(
+    AppLocalizations l10n,
+    AppThemeExtension ext,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.base,
@@ -338,7 +321,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
         decoration: BoxDecoration(
-          color: fieldBg,
+          color: ext.surfaceAltColor,
           borderRadius: AppRadius.pillRadius,
         ),
         child: Row(
@@ -346,17 +329,19 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
             AppIcon.svg(
               SleraIcons.search,
               size: AppIconSize.inline,
-              color: iconColor,
+              color: ext.textSecondary,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: TextField(
                 controller: _searchController,
                 onChanged: _onSearchQueryChanged,
-                style: AppTypography.footnote.copyWith(color: textColor),
+                style: AppTypography.footnote.copyWith(color: ext.textPrimary),
                 decoration: InputDecoration(
                   hintText: _searchPlaceholder(l10n),
-                  hintStyle: AppTypography.footnote.copyWith(color: iconColor),
+                  hintStyle: AppTypography.footnote.copyWith(
+                    color: ext.textSecondary,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -378,7 +363,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   child: AppIcon.svg(
                     SleraIcons.xmark_circleFill,
                     size: AppIconSize.inline,
-                    color: iconColor,
+                    color: ext.textSecondary,
                   ),
                 ),
               )
@@ -397,7 +382,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                       child: AppIcon.svg(
                         mood.icon,
                         size: AppIconSize.inline,
-                        color: iconColor,
+                        color: ext.textSecondary,
                       ),
                     ),
                   );
@@ -413,21 +398,17 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   Widget _buildEmojiBody(
     AppLocalizations l10n,
-    bool isDark,
+    AppThemeExtension ext,
     ChatMediaAssetsState mediaAssets,
   ) {
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-
     // 1. Search Results Mode
     if (_searchQuery.trim().isNotEmpty) {
       final results = ChatEmojiDataset.search(_searchQuery);
       if (results.isEmpty) {
-        return _buildEmptyState(
-          iconSvg: SleraIcons.search,
-          message: l10n.emojiNoResults,
-          isDark: isDark,
+        return AppEmptyState(
+          svgAsset: SleraIcons.search,
+          title: l10n.emojiNoResults,
+          compact: true,
         );
       }
       return GridView.builder(
@@ -452,19 +433,19 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
       if (_emojiCategory == 'fav') {
         emojis = mediaAssets.favoriteEmojis.toList();
         if (emojis.isEmpty) {
-          return _buildEmptyState(
-            iconSvg: SleraIcons.star,
-            message: l10n.emojiEmptyFavorites,
-            isDark: isDark,
+          return AppEmptyState(
+            svgAsset: SleraIcons.star,
+            title: l10n.emojiEmptyFavorites,
+            compact: true,
           );
         }
       } else if (_emojiCategory == 'recent') {
         emojis = mediaAssets.recentEmojis;
         if (emojis.isEmpty) {
-          return _buildEmptyState(
-            iconSvg: SleraIcons.clock_expiry,
-            message: l10n.emojiEmptyRecent,
-            isDark: isDark,
+          return AppEmptyState(
+            svgAsset: SleraIcons.clock_expiry,
+            title: l10n.emojiEmptyRecent,
+            compact: true,
           );
         }
       } else {
@@ -488,9 +469,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               ),
               child: Text(
                 _localizedEmojiCategoryTitle(l10n, _emojiCategory),
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
@@ -516,9 +496,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               ),
               child: Text(
                 l10n.emojiCatRecent,
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
@@ -536,9 +515,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               ),
               child: Text(
                 l10n.emojiCatFavorites,
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
@@ -556,9 +534,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               ),
               child: Text(
                 _localizedEmojiCategoryTitle(l10n, category.id),
-                style: AppTypography.caption1.copyWith(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
                 ),
               ),
             ),
@@ -589,22 +566,21 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   Widget _buildEmojiCell(String emoji) {
     return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: AppRadius.smRadius,
       onTap: () => _insertEmoji(emoji),
       onLongPress: () {
         HapticFeedback.mediumImpact();
         ref.read(chatMediaAssetsProvider.notifier).toggleFavoriteEmoji(emoji);
       },
       child: Center(
-        child: Text(emoji, style: const TextStyle(fontSize: 26, height: 1.1)),
+        child: Text(emoji, style: AppTypography.title1.copyWith(height: 1.1)),
       ),
     );
   }
 
   Widget _buildBottomEmojiDock(
     AppLocalizations l10n,
-    bool isDark,
-    Color dividerColor,
+    AppThemeExtension ext,
   ) {
     final dockItems = [
       (id: 'all', icon: SleraIcons.clock_expiry),
@@ -613,18 +589,11 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         (id: cat.id, icon: cat.iconSvg),
     ];
 
-    final inactiveIconColor = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    final activeBgColor = isDark
-        ? AppColors.surfaceAltDark
-        : AppColors.surfaceAlt;
-
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: dividerColor, width: 0.5)),
+        border: Border(top: BorderSide(color: ext.dividerColor, width: 0.5)),
       ),
       child: Row(
         children: [
@@ -653,8 +622,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                         height: 32,
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? activeBgColor
-                              : Colors.transparent,
+                              ? ext.surfaceAltColor
+                              : AppColors.transparent,
                           shape: BoxShape.circle,
                         ),
                         child: Center(
@@ -662,8 +631,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                             item.icon,
                             size: AppIconSize.inline,
                             color: isSelected
-                                ? AppColors.primary
-                                : inactiveIconColor,
+                                ? ext.primaryText
+                                : ext.textSecondary,
                           ),
                         ),
                       ),
@@ -682,16 +651,14 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               height: 32,
               margin: const EdgeInsets.only(left: AppSpacing.xs),
               decoration: BoxDecoration(
-                color: activeBgColor,
+                color: ext.surfaceAltColor,
                 borderRadius: AppRadius.pillRadius,
               ),
               child: Center(
                 child: AppIcon.svg(
                   SleraIcons.arrow_left,
                   size: AppIconSize.inline,
-                  color: isDark
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
+                  color: ext.textPrimary,
                 ),
               ),
             ),
@@ -705,7 +672,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   Widget _buildStickerBody(
     AppLocalizations l10n,
-    bool isDark,
+    AppThemeExtension ext,
     ChatMediaAssetsState mediaAssets,
   ) {
     final notifier = ref.read(chatMediaAssetsProvider.notifier);
@@ -735,21 +702,21 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                 _buildFilterChip(
                   label: l10n.stickerAllPacks,
                   isSelected: _stickerCategory == 'all',
-                  isDark: isDark,
+                  ext: ext,
                   onTap: () => setState(() => _stickerCategory = 'all'),
                 ),
                 _buildFilterChip(
                   label: l10n.emojiCatFavorites,
                   iconSvg: SleraIcons.star,
                   isSelected: _stickerCategory == 'fav',
-                  isDark: isDark,
+                  ext: ext,
                   onTap: () => setState(() => _stickerCategory = 'fav'),
                 ),
                 _buildFilterChip(
                   label: l10n.emojiCatRecent,
                   iconSvg: SleraIcons.clock_expiry,
                   isSelected: _stickerCategory == 'recent',
-                  isDark: isDark,
+                  ext: ext,
                   onTap: () => setState(() => _stickerCategory = 'recent'),
                 ),
                 _buildFilterChip(
@@ -757,14 +724,14 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                     mediaAssets.customStickers.length,
                   ),
                   isSelected: _stickerCategory == 'custom',
-                  isDark: isDark,
+                  ext: ext,
                   onTap: () => setState(() => _stickerCategory = 'custom'),
                 ),
                 ...ChatStickerGifService.stickerPacks.map(
                   (pack) => _buildFilterChip(
                     label: '${pack.iconEmoji} ${pack.title}',
                     isSelected: _stickerCategory == pack.id,
-                    isDark: isDark,
+                    ext: ext,
                     onTap: () => setState(() => _stickerCategory = pack.id),
                   ),
                 ),
@@ -779,16 +746,16 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   child: AppleLoadingIndicator(size: AppIconSize.control),
                 )
               : (stickers.isEmpty && !showAddCard)
-              ? _buildEmptyState(
-                  iconSvg: _stickerCategory == 'fav'
+              ? AppEmptyState(
+                  svgAsset: _stickerCategory == 'fav'
                       ? SleraIcons.star
                       : SleraIcons.photo,
-                  message: _stickerCategory == 'fav'
+                  title: _stickerCategory == 'fav'
                       ? l10n.stickerEmptyFavorites
                       : _stickerCategory == 'recent'
                       ? l10n.stickerEmptyRecent
                       : l10n.stickerNoResults,
-                  isDark: isDark,
+                  compact: true,
                 )
               : GridView.builder(
                   padding: const EdgeInsets.symmetric(
@@ -805,7 +772,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   itemCount: stickers.length + (showAddCard ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (showAddCard && index == 0) {
-                      return _buildAddStickerCard(l10n, isDark);
+                      return _buildAddStickerCard(l10n, ext);
                     }
                     final sticker = stickers[index - (showAddCard ? 1 : 0)];
                     final isFav = mediaAssets.favoriteStickerIds.contains(
@@ -814,7 +781,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                     return _buildStickerTile(
                       sticker: sticker,
                       isFav: isFav,
-                      isDark: isDark,
+                      ext: ext,
                       l10n: l10n,
                     );
                   },
@@ -824,33 +791,29 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  Widget _buildAddStickerCard(AppLocalizations l10n, bool isDark) {
-    final cardBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
-    final borderColor = isDark ? AppColors.dividerDark : AppColors.dividerLight;
-
+  Widget _buildAddStickerCard(AppLocalizations l10n, AppThemeExtension ext) {
     return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: AppRadius.mdRadius,
       onTap: () => _pickAndAddSticker(l10n),
       child: Container(
         decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: borderColor, width: 1),
+          color: ext.surfaceAltColor,
+          borderRadius: AppRadius.mdRadius,
+          border: Border.all(color: ext.borderHairline, width: 1),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const AppIcon.svg(
+            AppIcon.svg(
               SleraIcons.plus,
               size: AppIconSize.control,
-              color: AppColors.primary,
+              color: ext.primaryText,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               l10n.addSticker,
-              style: AppTypography.caption2.copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
+              style: AppTypography.caption2Emphasized.copyWith(
+                color: ext.primaryText,
               ),
               textAlign: TextAlign.center,
               maxLines: 1,
@@ -865,14 +828,13 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
   Widget _buildStickerTile({
     required ChatSticker sticker,
     required bool isFav,
-    required bool isDark,
+    required AppThemeExtension ext,
     required AppLocalizations l10n,
   }) {
     final notifier = ref.read(chatMediaAssetsProvider.notifier);
-    final tileBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: AppRadius.mdRadius,
       onTap: () {
         HapticFeedback.lightImpact();
         notifier.recordRecentSticker(sticker.id, sticker: sticker);
@@ -889,15 +851,15 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         );
       },
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: AppRadius.mdRadius,
         child: Container(
-          color: tileBg,
+          color: ext.surfaceAltColor,
           child: Stack(
             fit: StackFit.expand,
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.xs),
-                child: _buildStickerImage(sticker, isDark),
+                child: _buildStickerImage(sticker, ext),
               ),
               if (isFav)
                 Positioned(
@@ -924,14 +886,13 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  Widget _buildStickerImage(ChatSticker sticker, bool isDark) {
+  Widget _buildStickerImage(ChatSticker sticker, AppThemeExtension ext) {
     final path = sticker.assetPath;
     if (sticker.localPath != null && sticker.localPath!.isNotEmpty) {
       return Image.file(
         File(sticker.localPath!),
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) =>
-            _buildMediaFallback(SleraIcons.photo, isDark),
+        errorBuilder: (_, _, _) => _buildMediaFallback(SleraIcons.photo, ext),
       );
     }
     if (path.startsWith('http')) {
@@ -941,13 +902,13 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         placeholder: (_, _) => const Center(
           child: AppleLoadingIndicator(size: AppIconSize.inline),
         ),
-        errorWidget: (_, _, _) => _buildMediaFallback(SleraIcons.photo, isDark),
+        errorWidget: (_, _, _) => _buildMediaFallback(SleraIcons.photo, ext),
       );
     }
     return Image.asset(
       path,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => _buildMediaFallback(SleraIcons.photo, isDark),
+      errorBuilder: (_, _, _) => _buildMediaFallback(SleraIcons.photo, ext),
     );
   }
 
@@ -955,7 +916,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   Widget _buildGifBody(
     AppLocalizations l10n,
-    bool isDark,
+    AppThemeExtension ext,
     ChatMediaAssetsState mediaAssets,
   ) {
     final notifier = ref.read(chatMediaAssetsProvider.notifier);
@@ -995,7 +956,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   label: cat.label,
                   iconSvg: cat.icon,
                   isSelected: _gifCategory == cat.id,
-                  isDark: isDark,
+                  ext: ext,
                   onTap: () {
                     setState(() => _gifCategory = cat.id);
                     if (cat.id != 'fav' && cat.id != 'recent') {
@@ -1020,16 +981,16 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                   child: AppleLoadingIndicator(size: AppIconSize.control),
                 )
               : gifs.isEmpty
-              ? _buildEmptyState(
-                  iconSvg: _gifCategory == 'fav'
+              ? AppEmptyState(
+                  svgAsset: _gifCategory == 'fav'
                       ? SleraIcons.star
                       : SleraIcons.play_circle,
-                  message: _gifCategory == 'fav'
+                  title: _gifCategory == 'fav'
                       ? l10n.gifEmptySaved
                       : _gifCategory == 'recent'
                       ? l10n.gifEmptyRecent
                       : l10n.gifNoResults,
-                  isDark: isDark,
+                  compact: true,
                 )
               : GridView.builder(
                   padding: const EdgeInsets.symmetric(
@@ -1049,7 +1010,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                     final isSaved = mediaAssets.savedGifIds.contains(gif.id);
 
                     return InkWell(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: AppRadius.mdRadius,
                       onTap: () {
                         HapticFeedback.lightImpact();
                         notifier.recordRecentGif(gif.id, gif: gif);
@@ -1066,7 +1027,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                         );
                       },
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: AppRadius.mdRadius,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -1074,9 +1035,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                               imageUrl: gif.effectivePreviewUrl,
                               fit: BoxFit.cover,
                               placeholder: (_, _) => Container(
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
+                                color: ext.surfaceAltColor,
                                 child: const Center(
                                   child: AppleLoadingIndicator(
                                     size: AppIconSize.inline,
@@ -1085,7 +1044,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                               ),
                               errorWidget: (_, _, _) => _buildMediaFallback(
                                 SleraIcons.play_circle,
-                                isDark,
+                                ext,
                               ),
                             ),
                             if (isSaved)
@@ -1114,18 +1073,14 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                                   horizontal: AppSpacing.xs,
                                   vertical: 2,
                                 ),
-                                decoration: BoxDecoration(
+                                decoration: const BoxDecoration(
                                   color: AppColors.overlayMid,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.xs,
-                                  ),
+                                  borderRadius: AppRadius.xsRadius,
                                 ),
                                 child: Text(
                                   l10n.gifBadgeLabel,
-                                  style: AppTypography.caption2.copyWith(
-                                    color: AppColors.textOnPrimary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                  style: AppTypography.caption2Emphasized
+                                      .copyWith(color: AppColors.textOnPrimary),
                                 ),
                               ),
                             ),
@@ -1146,15 +1101,11 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     required String label,
     String? iconSvg,
     required bool isSelected,
-    required bool isDark,
+    required AppThemeExtension ext,
     required VoidCallback onTap,
   }) {
-    final bgColor = isSelected
-        ? AppColors.primary
-        : (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
-    final fgColor = isSelected
-        ? AppColors.textOnPrimary
-        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary);
+    final bgColor = isSelected ? AppColors.primary : ext.surfaceAltColor;
+    final fgColor = isSelected ? AppColors.textOnPrimary : ext.textSecondary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs / 2),
@@ -1177,7 +1128,11 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (iconSvg != null) ...[
-                AppIcon.svg(iconSvg, size: 12, color: fgColor),
+                AppIcon.svg(
+                  iconSvg,
+                  size: AppIconSize.micro,
+                  color: fgColor,
+                ),
                 const SizedBox(width: AppSpacing.xs),
               ],
               Text(
@@ -1194,41 +1149,14 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  Widget _buildEmptyState({
-    required String iconSvg,
-    required String message,
-    required bool isDark,
-  }) {
-    final color = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon.svg(iconSvg, size: AppIconSize.feature, color: color),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              message,
-              style: AppTypography.caption1.copyWith(color: color),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMediaFallback(String iconSvg, bool isDark) {
+  Widget _buildMediaFallback(String iconSvg, AppThemeExtension ext) {
     return Container(
-      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+      color: ext.surfaceAltColor,
       child: Center(
         child: AppIcon.svg(
           iconSvg,
           size: AppIconSize.control,
-          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+          color: ext.textSecondary,
         ),
       ),
     );

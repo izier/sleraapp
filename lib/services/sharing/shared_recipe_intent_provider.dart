@@ -36,6 +36,21 @@ class SharedRecipeIntentController extends Notifier<String?> {
   }
 
   void _handleSharedMedia(List<SharedMediaFile> media) {
+    if (media.isEmpty) return;
+
+    // Preserve local video/image file paths when shared from Gallery/TikTok/WhatsApp
+    // instead of discarding the file path in favor of an empty/short message.
+    for (final item in media) {
+      final path = item.path.trim();
+      if (path.isNotEmpty &&
+          (item.type == SharedMediaType.video ||
+              item.type == SharedMediaType.image ||
+              item.type == SharedMediaType.file)) {
+        state = path;
+        return;
+      }
+    }
+
     final input = media
         .map(
           (item) => item.message?.trim().isNotEmpty == true

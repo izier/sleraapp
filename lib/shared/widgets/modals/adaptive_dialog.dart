@@ -3,8 +3,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
 import '../buttons/slera_button.dart';
 
 class AdaptiveDialog extends StatelessWidget {
@@ -128,18 +130,25 @@ class AdaptiveDialog extends StatelessWidget {
     if (isIOS) {
       return CupertinoAlertDialog(
         title: Text(title),
-        content: Padding(padding: const EdgeInsets.only(top: 6), child: body),
+        content: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs6),
+          child: body,
+        ),
         actions: actions,
       );
     }
 
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Dialog(
       shape:
           theme.dialogTheme.shape ??
-          const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+          SleraShapes.card(
+            radius: AppRadius.dialog,
+            side: BorderSide(color: ext.borderHairline, width: 0.5),
+          ),
       backgroundColor:
-          theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface,
+          theme.dialogTheme.backgroundColor ?? ext.surfaceElevatedColor,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.lg,
@@ -154,16 +163,16 @@ class AdaptiveDialog extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Flexible(
                 child: SingleChildScrollView(
                   child: DefaultTextStyle.merge(
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textSecondary,
                     ),
                     child: body,
                   ),

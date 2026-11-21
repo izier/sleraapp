@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
-import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
@@ -30,7 +29,7 @@ InputDecoration _buildFieldDecoration({
 }) {
   final ext = AppThemeExtension.of(context);
   final hasError = errorText != null;
-  final mutedIconColor = hasError ? AppColors.error : ext.textTertiary;
+  final mutedIconColor = hasError ? ext.errorText : ext.textTertiary;
 
   final Widget? leadingIconWidget = prefixWidget != null
       ? Center(widthFactor: 1, heightFactor: 1, child: prefixWidget)

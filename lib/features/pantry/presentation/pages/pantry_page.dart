@@ -41,33 +41,32 @@ class PantryPage extends ConsumerWidget {
       appBar: AdaptiveAppBar(
         title: t.pantry,
         actions: [
-          SleraIconButton.ghost(
+          SleraIconButton.tonal(
             appIcon: AppIcons.search,
             tooltip: t.openFoodFactsSearch,
             onPressed: () => OpenFoodFactsSearchSheet.show(context),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraIconButton.ghost(
+          const SizedBox(width: AppSpacing.sm),
+          SleraIconButton.tonal(
             appIcon: AppIcons.aiSparkles,
             tooltip: t.cookWithAiChefTooltip,
             onPressed: () => PantryChefSheet.show(context),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraIconButton.ghost(
+          const SizedBox(width: AppSpacing.sm),
+          SleraIconButton.tonal(
             appIcon: AppIcons.refresh,
             tooltip: t.autoReplenishStaplesTooltip,
             onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
-          const SizedBox(width: AppSpacing.xs),
           if (ref.watch(
             isFeatureGloballyEnabledProvider(AppFeature.barcodeScanner),
           )) ...[
-            SleraIconButton.ghost(
+            const SizedBox(width: AppSpacing.sm),
+            SleraIconButton.tonal(
               appIcon: AppIcons.barcode,
               tooltip: t.scanBarcode,
               onPressed: () => _scanBarcode(context, ref),
             ),
-            const SizedBox(width: AppSpacing.xs),
           ],
         ],
       ),

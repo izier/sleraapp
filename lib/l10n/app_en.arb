@@ -3606,5 +3606,32 @@
   "profileUserNoRecipesTitle": "No recipes shared yet",
   "profileUserNoRecipesBody": "This chef hasn't published any recipes yet.",
   "chatMediaTab": "Media",
-  "chatFilesTab": "Files"
+  "chatFilesTab": "Files",
+  "pasteLink": "Paste link",
+  "clipboardEmpty": "Clipboard is empty",
+  "saveRecipe": "Save recipe",
+  "multiRecipeFoundCount": "Found {count} recipes",
+  "@multiRecipeFoundCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importAllRecipes": "Import All ({count})",
+  "@importAllRecipes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importedRecipesCount": "Imported {count} recipes",
+  "@importedRecipesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

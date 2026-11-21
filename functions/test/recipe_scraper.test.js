@@ -5,15 +5,31 @@ const {
   parseStructuredIngredientLine,
   extractTimersFromText,
   parseSchemaOrgRecipe,
+  isYouTubeUrl,
   isVideoSocialUrl,
+  isDirectVideoFileUrl,
+  isDirectMediaUrl,
   isPlayableVideoStreamUrl,
+  isDownloadableVideoFileUrl,
+  unwrapLoginRedirectUrl,
+  findDirectVideoUrls,
+  findDirectVideoUrl,
+  hasCompleteTextRecipeEvidence,
+  parseSubtitleTextToTranscript,
+  parseTikTokHtml,
   parseInstagramEmbedHtml,
   parseTwitterApiPayload,
   parseFacebookHtml,
   parseRedditListingJson,
+  parsePinterestHtml,
+  parseVimeoConfig,
+  parseStreamablePayload,
+  refererHeadersForUrl,
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
   normalizeStepClips,
+  extractRecipeItems,
+  hasRecipeResult,
 } = require("../src/video");
 const {cleanRecipeSteps} = require("../src/config");
 
@@ -349,5 +365,288 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(cleaned[2].videoTimestamp, 40);
     assert.equal(cleaned[2].videoEndTimestamp, 65);
     assert.equal(cleaned[3].videoEndTimestamp, null);
+  });
+
+  it("extractYouTubeVideoId handles arbitrary query param ordering, live, and mobile URLs", () => {
+    assert.equal(
+        extractYouTubeVideoId("https://www.youtube.com/watch?feature=shared&v=dQw4w9WgXcQ&t=12"),
+        "dQw4w9WgXcQ",
+    );
+    assert.equal(
+        extractYouTubeVideoId("https://m.youtube.com/live/AbCdEf12345?si=test"),
+        "AbCdEf12345",
+    );
+    assert.equal(
+        isYouTubeUrl("https://www.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ"),
+        true,
+    );
+  });
+
+  it("unwrapLoginRedirectUrl recovers canonical social URLs from login redirect walls", () => {
+    assert.equal(
+        unwrapLoginRedirectUrl(
+            "https://www.instagram.com/accounts/login/?next=%2Freel%2FC888XYZ%2F",
+        ),
+        "https://www.instagram.com/reel/C888XYZ/",
+    );
+    assert.equal(
+        unwrapLoginRedirectUrl(
+            "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F987654321",
+        ),
+        "https://www.facebook.com/reel/987654321",
+    );
+    assert.equal(
+        unwrapLoginRedirectUrl("https://www.tiktok.com/@chef/video/12345"),
+        "https://www.tiktok.com/@chef/video/12345",
+    );
+  });
+
+  it("findDirectVideoUrls filters out thumbnails and HTML pages while ranking MP4 streams", () => {
+    const urls = findDirectVideoUrls({
+      sourceUrl: "https://www.tiktok.com/@chef/video/7400001",
+      thumbnailUrl: "https://pbs.twimg.com/ext_tw_video_thumb/123/img.jpg",
+      cover: "https://cdn.example.com/video_cover.webp",
+      play: "https://www.tikwm.com/video/media/play/7400001.mp4",
+      hdplay: "https://www.tikwm.com/video/media/hdplay/7400001.mp4",
+      hls: "https://cdn.example.com/master.m3u8",
+    });
+    assert.deepEqual(urls, [
+      "https://www.tikwm.com/video/media/play/7400001.mp4",
+      "https://www.tikwm.com/video/media/hdplay/7400001.mp4",
+    ]);
+    assert.equal(
+        findDirectVideoUrl({
+          thumbnailUrl: "https://pbs.twimg.com/ext_tw_video_thumb/123/img.jpg",
+          permalink: "https://www.tiktok.com/@chef/video/7400001",
+        }),
+        "",
+    );
+  });
+
+  it("hasCompleteTextRecipeEvidence does not treat teaser video captions as complete recipes", () => {
+    assert.equal(
+        hasCompleteTextRecipeEvidence(
+            "SOURCE URL: https://www.tiktok.com/@chef/video/123\n" +
+            "PROXY CAPTION: Easy 5 minute crispy fried rice recipe! Watch until the end #recipe #goreng",
+        ),
+        false,
+    );
+    assert.equal(
+        hasCompleteTextRecipeEvidence(
+            "Ingredients:\n500 g chicken breast\n3 cloves garlic\n2 tbsp soy sauce\n1 tsp pepper\n\n" +
+            "Instructions:\n1. Chop the chicken and mince the garlic.\n" +
+            "2. Heat oil in a pan and fry the garlic until fragrant.\n" +
+            "3. Stir fry the chicken with soy sauce and pepper for 6 minutes until cooked through and serve warm.",
+        ),
+        true,
+    );
+  });
+
+  it("parseSubtitleTextToTranscript converts WebVTT and SRT subtitles into timestamped lines", () => {
+    const vtt = [
+      "WEBVTT",
+      "",
+      "00:00:04.200 --> 00:00:07.500",
+      "First, heat two tablespoons of oil.",
+      "",
+      "00:01:05.000 --> 00:01:10.000",
+      "<i>Add 200g chicken and stir fry.</i>",
+    ].join("\n");
+    assert.equal(
+        parseSubtitleTextToTranscript(vtt),
+        "[4s] First, heat two tablespoons of oil.\n[65s] Add 200g chicken and stir fry.",
+    );
+  });
+
+  it("parseTikTokHtml extracts hydration video streams, subtitles, and photo carousels", () => {
+    const html = `
+      <html><body>
+        <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">
+          {
+            "__DEFAULT_SCOPE__": {
+              "webapp.video-detail": {
+                "itemInfo": {
+                  "itemStruct": {
+                    "desc": "Swipe for full Nasi Uduk recipe!",
+                    "author": {"nickname": "Chef TikTok"},
+                    "video": {
+                      "playAddr": "https://v16.tiktokcdn.com/clip.mp4",
+                      "subtitleInfos": [
+                        {"LanguageCodeName": "ind-ID", "Url": "https://v16.tiktokcdn.com/sub.vtt"}
+                      ]
+                    },
+                    "imagePost": {
+                      "images": [
+                        {"imageURL": {"urlList": ["https://p16.tiktokcdn.com/slide1.jpg"]}},
+                        {"imageURL": {"urlList": ["https://p16.tiktokcdn.com/slide2.jpg"]}}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        </script>
+      </body></html>
+    `;
+    const parsed = parseTikTokHtml(html);
+    assert.equal(parsed.author, "Chef TikTok");
+    assert.equal(parsed.videoUrl, "https://v16.tiktokcdn.com/clip.mp4");
+    assert.equal(parsed.subtitleUrls.length, 1);
+    assert.deepEqual(parsed.carouselImages, [
+      "https://p16.tiktokcdn.com/slide1.jpg",
+      "https://p16.tiktokcdn.com/slide2.jpg",
+    ]);
+  });
+
+  it("parsePinterestHtml extracts progressive MP4 video, rich recipe ingredients, and outbound blog link", () => {
+    const html = `
+      <html><body>
+        <script id="__PWS_DATA__" type="application/json">
+          {
+            "props": {
+              "pin": {
+                "link": "https://cookingblog.example/garlic-butter-pasta",
+                "videos": {
+                  "video_list": {
+                    "V_HLSV4": {"url": "https://v1.pinimg.com/videos/hls/clip.m3u8"},
+                    "V_720P": {"url": "https://v1.pinimg.com/videos/mc/720p/clip.mp4"}
+                  }
+                },
+                "images": {"orig": {"url": "https://i.pinimg.com/originals/pasta.jpg"}},
+                "rich_metadata": {
+                  "title": "Garlic Butter Pasta",
+                  "recipe": {
+                    "categorized_ingredients": [
+                      {"ingredients": [{"amt": "200g", "name": "spaghetti"}, {"amt": "3 cloves", "name": "garlic"}]}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        </script>
+      </body></html>
+    `;
+    const parsed = parsePinterestHtml(html);
+    assert.equal(parsed.title, "Garlic Butter Pasta");
+    assert.equal(parsed.videoUrl, "https://v1.pinimg.com/videos/mc/720p/clip.mp4");
+    assert.equal(parsed.outboundUrl, "https://cookingblog.example/garlic-butter-pasta");
+    assert.ok(parsed.caption.includes("200g spaghetti"));
+    assert.deepEqual(parsed.carouselImages, ["https://i.pinimg.com/originals/pasta.jpg"]);
+  });
+
+  it("parseVimeoConfig and parseStreamablePayload extract direct MP4s and subtitles", () => {
+    const vimeo = parseVimeoConfig({
+      video: {title: "Artisan Sourdough", owner: {name: "Baker Jane"}},
+      request: {
+        files: {
+          progressive: [
+            {height: 1080, url: "https://vod-progressive.akamaized.net/1080.mp4"},
+            {height: 720, url: "https://vod-progressive.akamaized.net/720.mp4"},
+          ],
+        },
+        text_tracks: [{lang: "en", url: "/texttrack/123.vtt"}],
+      },
+    });
+    assert.equal(vimeo.title, "Artisan Sourdough");
+    assert.equal(vimeo.videoUrl, "https://vod-progressive.akamaized.net/720.mp4");
+    assert.equal(vimeo.subtitleUrls[0].url, "https://player.vimeo.com/texttrack/123.vtt");
+
+    const streamable = parseStreamablePayload({
+      title: "Quick Omelette",
+      thumbnail_url: "//cdn-cf-east.streamable.com/image/abc.jpg",
+      files: {"mp4-mobile": {url: "//cdn-cf-east.streamable.com/video/mp4-mobile/abc.mp4"}},
+    });
+    assert.equal(streamable.videoUrl, "https://cdn-cf-east.streamable.com/video/mp4-mobile/abc.mp4");
+    assert.equal(streamable.thumbnailUrl, "https://cdn-cf-east.streamable.com/image/abc.jpg");
+  });
+
+  it("parseRedditListingJson extracts companion DASH audio track and outbound recipe link", () => {
+    const parsed = parseRedditListingJson([
+      {
+        data: {
+          children: [
+            {
+              data: {
+                title: "Crispy Pork Belly",
+                author: "chef_r",
+                url_overridden_by_dest: "https://example.com/full-recipe",
+                secure_media: {
+                  reddit_video: {
+                    fallback_url: "https://v.redd.it/abc999/DASH_720.mp4?source=fallback",
+                    has_audio: true,
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    assert.ok(parsed);
+    assert.equal(parsed.audioUrls[0], "https://v.redd.it/abc999/DASH_AUDIO_128.mp4");
+    assert.equal(parsed.outboundUrl, "https://example.com/full-recipe");
+  });
+
+  it("parseFacebookHtml rejects login-wall boilerplate in og:description", () => {
+    const parsed = parseFacebookHtml(`
+      <html>
+        <head>
+          <meta property="og:title" content="Facebook" />
+          <meta property="og:description" content="Log into Facebook to start sharing and connecting with your friends." />
+        </head>
+        <body></body>
+      </html>
+    `);
+    assert.equal(parsed.caption, "");
+    assert.equal(parsed.title, "");
+  });
+
+  it("detects direct video/audio/image/pdf URLs and sets platform referer headers", () => {
+    assert.equal(isDirectVideoFileUrl("https://cdn.example.com/clip.mp4?token=1"), true);
+    assert.equal(isDirectMediaUrl("https://cdn.example.com/cookbook.pdf"), true);
+    assert.equal(isDownloadableVideoFileUrl("https://cdn.example.com/stream.m3u8"), false);
+    assert.equal(isDownloadableVideoFileUrl("https://cdn.example.com/clip.mp4"), true);
+    assert.equal(
+        refererHeadersForUrl("https://v16.tiktokcdn.com/clip.mp4")["Referer"],
+        "https://www.tiktok.com/",
+    );
+  });
+
+  it("extractRecipeItems separates multi-recipe video arrays and falls back to legacy single object", () => {
+    const multi = extractRecipeItems({
+      needsMoreContent: false,
+      recipes: [
+        {
+          title: "Recipe One",
+          ingredients: [{name: "Egg", quantity: 2, unit: "pcs", ingredientId: "egg"}],
+          steps: [{instruction: "Beat eggs", timers: [], videoTimestamp: 5, videoEndTimestamp: 20}],
+        },
+        {
+          title: "Recipe Two",
+          ingredients: [{name: "Toast", quantity: 2, unit: "slices", ingredientId: "bread"}],
+          steps: [{instruction: "Toast bread", timers: [], videoTimestamp: 22, videoEndTimestamp: 45}],
+        },
+        {
+          title: "Incomplete Third",
+          ingredients: [],
+          steps: [],
+        },
+      ],
+    });
+    assert.equal(multi.length, 2);
+    assert.equal(multi[0].title, "Recipe One");
+    assert.equal(multi[1].title, "Recipe Two");
+    assert.equal(hasRecipeResult({recipes: multi}), true);
+
+    const legacy = extractRecipeItems({
+      needsMoreContent: false,
+      title: "Single Dish",
+      ingredients: [{name: "Rice", quantity: 1, unit: "cup", ingredientId: "rice"}],
+      steps: [{instruction: "Steam rice", timers: []}],
+    });
+    assert.equal(legacy.length, 1);
+    assert.equal(legacy[0].title, "Single Dish");
   });
 });

@@ -33,7 +33,7 @@ class ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final statsAsync = ref.watch(userStatsProvider(user.id));
 
     return Column(
@@ -105,20 +105,18 @@ class ProfileHeader extends ConsumerWidget {
                 user.displayName.isEmpty ? user.email : user.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.headline,
+                style: AppTypography.headline.copyWith(color: ext.textPrimary),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             UserTierBadge(tier: user.subscriptionTier, size: 18),
           ],
         ),
         if (user.username.isNotEmpty) ...[
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             '@${user.username}',
-            style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
           ),
         ],
         if (user.bio?.isNotEmpty == true ||
@@ -171,23 +169,29 @@ class _StatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: AppRadius.smRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('$value', style: AppTypography.title3Emphasized),
-            const SizedBox(height: 2),
+            Text(
+              '$value',
+              style: AppTypography.title3Emphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: AppTypography.caption2.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTypography.caption2.copyWith(color: ext.textSecondary),
             ),
           ],
         ),
@@ -203,11 +207,15 @@ class _ProfileDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (user.bio?.isNotEmpty == true) ...[
-          Text(user.bio!, style: AppTypography.subheadline),
+          Text(
+            user.bio!,
+            style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+          ),
           const SizedBox(height: AppSpacing.xs),
         ],
         if (user.location?.isNotEmpty == true ||
@@ -220,6 +228,7 @@ class _ProfileDetails extends StatelessWidget {
                 _InfoItem(icon: AppIcons.location, text: user.location!),
               if (user.website?.isNotEmpty == true)
                 InkWell(
+                  borderRadius: AppRadius.xsRadius,
                   onTap: () => launchUrl(
                     Uri.parse(
                       user.website!.startsWith('http')
@@ -250,9 +259,13 @@ class _InfoItem extends StatelessWidget {
       children: [
         AppIcon(icon, size: AppIconSize.inline, color: ext.textSecondary),
         const SizedBox(width: AppSpacing.xs),
-        Text(
-          text,
-          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+          ),
         ),
       ],
     );

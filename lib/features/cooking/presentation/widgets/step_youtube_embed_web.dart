@@ -5,7 +5,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
-import '../../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/media/web_embed_pointer_guard.dart';
 import 'step_youtube_embed.dart';
 
@@ -159,14 +159,14 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
               child: IgnorePointer(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.overlayMid,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.mdRadius,
                     border: Border.all(
-                      color: AppColors.dividerDark,
+                      color: AppColors.overlaySubtleWhite,
                       width: 0.5,
                     ),
                   ),
@@ -175,8 +175,8 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
                     children: [
                       const AppIcon(
                         AppIcons.timer,
-                        color: AppColors.warning,
-                        size: 12,
+                        color: AppColors.warningTextDark,
+                        size: AppIconSize.micro,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Text(
@@ -184,10 +184,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
                           widget.startSeconds,
                           widget.enforceClipEnd ? widget.endSeconds : null,
                         ),
-                        style: AppTypography.caption2.copyWith(
-                          color: AppColors.textOnDark,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: AppTypography.caption2Emphasized
+                            .tabularFigures()
+                            .copyWith(color: AppColors.textOnDark),
                       ),
                     ],
                   ),

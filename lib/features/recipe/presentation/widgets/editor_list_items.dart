@@ -1,10 +1,11 @@
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-import '../../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
@@ -175,6 +176,7 @@ class EditorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
     // Ingredients keep the small leading thumbnail if only 1 image exists.
     // Steps always show images in the bottom strip for maximum visibility.
     final bool isStep = title.contains(RegExp(r'^\d+\.'));
@@ -186,18 +188,13 @@ class EditorTile extends StatelessWidget {
                 url: imageUrls.first,
                 width: 48,
                 height: 48,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppRadius.smRadius,
               )
             : null);
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-        ),
-      ),
+    return SleraCard.elevated(
+      padding: EdgeInsets.zero,
+      borderRadius: AppRadius.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -213,16 +210,26 @@ class EditorTile extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             minVerticalPadding: AppSpacing.xs,
             leading: singleLeading,
-            title: Text(title, style: AppTypography.subheadlineEmphasized),
+            title: Text(
+              title,
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
             subtitle: subtitle == null
                 ? null
-                : Text(subtitle!, style: AppTypography.footnote),
+                : Text(
+                    subtitle!,
+                    style: AppTypography.footnote.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
             trailing: showRemoveButton
                 ? SleraIconButton.ghost(
                     tooltip: tooltip,
                     onPressed: onRemove,
                     appIcon: AppIcons.removeCircle,
-                    iconColor: AppColors.primary,
+                    iconColor: ext.errorText,
                     size: SleraIconButtonSize.small,
                   )
                 : null,
@@ -235,7 +242,7 @@ class EditorTile extends StatelessWidget {
                 bottom: AppSpacing.sm,
               ),
               child: SizedBox(
-                height: 120, // Increased height for better visibility
+                height: 120,
                 child: ListView.separated(
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
@@ -247,9 +254,9 @@ class EditorTile extends StatelessWidget {
                       const SizedBox(width: AppSpacing.xs),
                   itemBuilder: (context, i) => RecipeImage(
                     url: imageUrls[i],
-                    width: 160, // Increased width
+                    width: 160,
                     height: 120,
-                    borderRadius: AppRadius.chipRadius,
+                    borderRadius: AppRadius.mediaRadius,
                     enableFullscreen: true,
                   ),
                 ),

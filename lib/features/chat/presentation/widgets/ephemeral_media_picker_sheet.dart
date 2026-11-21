@@ -39,7 +39,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -48,7 +48,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
         Text(
           t.ephemeralPickerDesc,
           style: AppTypography.caption1.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: ext.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -56,12 +56,12 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
         SleraListTile(
           leading: AppIcon(
             AppIcons.circle,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: ext.textSecondary,
           ),
           title: t.disappearingOff,
           subtitle: t.disappearingOffDesc,
           trailing: (!isViewOnce && ephemeralSeconds == null)
-              ? const AppIcon(AppIcons.check, color: AppColors.primary)
+              ? AppIcon(AppIcons.check, color: ext.primaryText)
               : null,
           onTap: () {
             Navigator.pop(context);
@@ -88,7 +88,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
           title: t.viewOnceOption,
           subtitle: t.disappearsImmediately,
           trailing: isViewOnce
-              ? const AppIcon(AppIcons.check, color: AppColors.primary)
+              ? AppIcon(AppIcons.check, color: ext.primaryText)
               : null,
           onTap: () {
             Navigator.pop(context);
@@ -97,11 +97,11 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
         ),
         for (final seconds in const [3, 10, 30])
           SleraListTile(
-            leading: const AppIcon(AppIcons.timer, color: AppColors.warning),
+            leading: AppIcon(AppIcons.timer, color: ext.warningText),
             title: t.secondsTimerOption(seconds),
             subtitle: t.disappearsAfterSeconds(seconds),
             trailing: ephemeralSeconds == seconds
-                ? const AppIcon(AppIcons.check, color: AppColors.primary)
+                ? AppIcon(AppIcons.check, color: ext.primaryText)
                 : null,
             onTap: () {
               Navigator.pop(context);
@@ -109,8 +109,8 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
             },
           ),
         const SizedBox(height: AppSpacing.sm),
-            ],
-          );
+      ],
+    );
   }
 }
 
@@ -133,7 +133,7 @@ class EphemeralMediaButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppAnimations.fast,
         width: 36,
         height: 36,
         decoration: BoxDecoration(
@@ -146,27 +146,23 @@ class EphemeralMediaButton extends StatelessWidget {
         ),
         child: Center(
           child: isViewOnce
-              ? const Text(
+              ? Text(
                   '1',
-                  style: TextStyle(
+                  style: AppTypography.subheadlineEmphasized.copyWith(
                     color: AppColors.textOnDark,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
                   ),
                 )
               : (ephemeralSeconds != null
                   ? Text(
                       '${ephemeralSeconds}s',
-                      style: const TextStyle(
-                        color: AppColors.textOnDark,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppTypography.caption2Emphasized
+                          .copyWith(color: AppColors.textOnDark)
+                          .tabularFigures(),
                     )
                   : const AppIcon(
                       AppIcons.timer,
                       color: AppColors.textOnDark,
-                      size: 18,
+                      size: AppIconSize.inline,
                     )),
         ),
       ),

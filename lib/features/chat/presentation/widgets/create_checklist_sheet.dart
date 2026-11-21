@@ -5,6 +5,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/chat_provider.dart';
 
@@ -84,7 +85,7 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
@@ -107,7 +108,7 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                 Text(
                   t.chatCreateChecklist,
                   style: AppTypography.title3Emphasized.copyWith(
-                    color: theme.colorScheme.onSurface,
+                    color: ext.textPrimary,
                   ),
                 ),
                 const Spacer(),
@@ -115,152 +116,126 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
               ],
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: ext.dividerColor),
         ],
 
-          // Scrollable Form Content
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md + bottomInset,
-              ),
-              children: [
-                // Title Field
-                TextField(
-                  controller: _titleController,
-                  decoration: InputDecoration(
-                    labelText: t.chatChecklistTitleHint,
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.sm),
-                      child: AppIcon(
-                        AppIcons.checkSquare,
-                        color: AppColors.primary,
-                        size: AppIconSize.control,
-                      ),
-                    ),
-                    border: const OutlineInputBorder(
-                      borderRadius: AppRadius.inputRadius,
-                    ),
-                    filled: true,
-                    fillColor: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.35),
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-
-                // Section Label
-                Row(
-                  children: [
-                    const AppIcon(
-                      AppIcons.list,
-                      size: AppIconSize.inline,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      t.tasksAndItems,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // Dynamic Item Inputs
-                ...List.generate(_itemControllers.length, (index) {
-                  final controller = _itemControllers[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                              width: 1.5,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: controller,
-                            decoration: InputDecoration(
-                              hintText: '${t.chatChecklistTaskHint} ${index + 1}',
-                              border: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.md),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_itemControllers.length > 1) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          SleraIconButton.ghost(
-                            size: SleraIconButtonSize.small,
-                            appIcon: AppIcons.delete,
-                            iconColor: AppColors.error,
-                            onPressed: () => _removeItem(index),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }),
-
-                const SizedBox(height: AppSpacing.xs),
-
-                // Add Item Button
-                SleraButton.outlined(
-                  width: double.infinity,
-                  icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
-                  label: t.chatChecklistAddItem,
-                  onPressed: _addItem,
-                ),
-
-                const SizedBox(height: AppSpacing.xl),
-
-                // Submit Button
-                SleraButton.filled(
-                  size: SleraButtonSize.large,
-                  width: double.infinity,
-                  icon: const AppIcon(
-                    AppIcons.send,
-                    selected: true,
-                    size: 18,
-                    color: AppColors.textOnPrimary,
-                  ),
-                  label: t.chatChecklistShare,
-                  onPressed: _submit,
-                ),
-              ],
+        // Scrollable Form Content
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md + bottomInset,
             ),
+            children: [
+              // Title Field
+              AppTextField(
+                controller: _titleController,
+                labelText: t.chatChecklistTitleHint,
+                hintText: t.chatChecklistTitleHint,
+                prefixAppIcon: AppIcons.checkSquare,
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+
+              // Section Label
+              Row(
+                children: [
+                  AppIcon(
+                    AppIcons.list,
+                    size: AppIconSize.inline,
+                    color: ext.primaryText,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    t.tasksAndItems,
+                    style: AppTypography.labelSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+
+              // Dynamic Item Inputs
+              ...List.generate(_itemControllers.length, (index) {
+                final controller = _itemControllers[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: ext.borderHairline,
+                            width: 1.5,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${index + 1}',
+                          style: AppTypography.caption1Emphasized
+                              .copyWith(color: ext.textSecondary)
+                              .tabularFigures(),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: AppTextField(
+                          controller: controller,
+                          hintText: '${t.chatChecklistTaskHint} ${index + 1}',
+                        ),
+                      ),
+                      if (_itemControllers.length > 1) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        SleraIconButton.ghost(
+                          size: SleraIconButtonSize.small,
+                          appIcon: AppIcons.delete,
+                          iconColor: ext.errorText,
+                          onPressed: () => _removeItem(index),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+
+              const SizedBox(height: AppSpacing.xs),
+
+              // Add Item Button
+              SleraButton.outlined(
+                width: double.infinity,
+                icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+                label: t.chatChecklistAddItem,
+                onPressed: _addItem,
+              ),
+
+              const SizedBox(height: AppSpacing.xl),
+
+              // Submit Button
+              SleraButton.filled(
+                size: SleraButtonSize.large,
+                width: double.infinity,
+                icon: const AppIcon(
+                  AppIcons.send,
+                  selected: true,
+                  size: AppIconSize.inline,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: t.chatChecklistShare,
+                onPressed: _submit,
+              ),
+            ],
           ),
-        ],
-      );
+        ),
+      ],
+    );
 
     if (widget.embedded) {
       return content;

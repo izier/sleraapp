@@ -28,7 +28,6 @@ class HomeQuickActionBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final currentFilter = ref.watch(homeFilterProvider);
     final isReadySelected = currentFilter == HomeFilter.zeroSpend;
@@ -66,7 +65,7 @@ class HomeQuickActionBar extends ConsumerWidget {
         _QuickActionItem(
           label: t.homeQuickActionAiRecipe,
           icon: AppIcons.aiSparkles,
-          accentColor: ext.primaryText,
+          accentColor: ext.aiText,
           onTap: () {
             HapticFeedback.lightImpact();
             RecipeImportSheet.show(context);
@@ -75,7 +74,7 @@ class HomeQuickActionBar extends ConsumerWidget {
       _QuickActionItem(
         label: t.homeQuickActionMealPlan,
         icon: AppIcons.calendar,
-        accentColor: AppColors.secondary,
+        accentColor: ext.warningText,
         onTap: () {
           HapticFeedback.lightImpact();
           context.go(RouteNames.activity);
@@ -85,7 +84,7 @@ class HomeQuickActionBar extends ConsumerWidget {
         _QuickActionItem(
           label: t.homeQuickActionFoodReels,
           icon: AppIcons.play,
-          accentColor: theme.colorScheme.primary,
+          accentColor: ext.primaryText,
           onTap: () {
             HapticFeedback.lightImpact();
             context.push(RouteNames.videoFeed, extra: {'initialIndex': 0});
@@ -95,7 +94,7 @@ class HomeQuickActionBar extends ConsumerWidget {
         _QuickActionItem(
           label: t.marketRadarTitle,
           icon: AppIcons.chartBar,
-          accentColor: theme.colorScheme.tertiary,
+          accentColor: ext.infoText,
           onTap: () {
             HapticFeedback.lightImpact();
             SleraMarketRadarSheet.show(context);

@@ -49,28 +49,35 @@ class FloatingNavBar extends StatelessWidget {
           right: horizontalPadding,
           bottom: bottomPadding,
         ),
-        child: ClipRRect(
-          borderRadius: AppRadius.pillRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              decoration: BoxDecoration(
-                color: ext.surfaceElevatedColor.withValues(
-                  alpha: isDark ? 0.94 : 0.96,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.pillRadius,
+            boxShadow: isDark
+                ? AppShadows.floatingNavDark
+                : AppShadows.floatingNav,
+          ),
+          child: ClipRRect(
+            borderRadius: AppRadius.pillRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: ext.surfaceElevatedColor.withValues(
+                    alpha: isDark ? 0.94 : 0.96,
+                  ),
+                  borderRadius: AppRadius.pillRadius,
+                  border: Border.all(color: ext.borderHairline, width: 0.6),
                 ),
-                borderRadius: AppRadius.pillRadius,
-                border: Border.all(color: ext.borderHairline, width: 0.6),
-                boxShadow: isDark ? AppShadows.none : AppShadows.floatingNav,
-              ),
-              child: BottomNavigationBar(
-                currentIndex: currentIndex,
-                onTap: onTap,
-                items: items,
-                elevation: 0,
-                backgroundColor: AppColors.transparent,
-                type: BottomNavigationBarType.fixed,
-                showSelectedLabels: true,
-                showUnselectedLabels: false,
+                child: BottomNavigationBar(
+                  currentIndex: currentIndex,
+                  onTap: onTap,
+                  items: items,
+                  elevation: 0,
+                  backgroundColor: AppColors.transparent,
+                  type: BottomNavigationBarType.fixed,
+                  showSelectedLabels: true,
+                  showUnselectedLabels: false,
+                ),
               ),
             ),
           ),

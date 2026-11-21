@@ -7,14 +7,17 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
@@ -186,10 +189,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
     final chefState = ref.watch(pantryChefNotifierProvider);
     final personalization = ref.watch(personalizationProvider).asData?.value;
 
@@ -220,12 +220,22 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // ── Mode Switcher (Strict Pantry-Only vs Flexible Extras) ──────────
-        _ModeSegmentedControl(
-          isStrict: chefState.isStrict,
-          strictLabel: t.pantryFilterStrict,
-          flexibleLabel: t.pantryFilterFlexible,
+        SleraTabBar<bool>(
+          selectedValue: chefState.isStrict,
           onChanged: (strict) =>
               ref.read(pantryChefNotifierProvider.notifier).toggleMode(strict),
+          items: [
+            SleraTabItem<bool>(
+              value: true,
+              label: t.pantryFilterStrict,
+              svgAsset: SleraIcons.lock_shieldFill,
+            ),
+            SleraTabItem<bool>(
+              value: false,
+              label: t.pantryFilterFlexible,
+              svgAsset: SleraIcons.sparklesFill,
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
 
@@ -239,11 +249,11 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                     _showIngredientsDrawer = !_showIngredientsDrawer;
                   });
                 },
-                leading: const AppIcon(
+                leading: AppIcon(
                   AppIcons.pantry,
                   selected: true,
                   size: AppIconSize.inline,
-                  color: AppColors.primary,
+                  color: ext.primaryText,
                 ),
                 label: t.pantryContextCount(activeCount),
                 trailing: AppIcon.svg(
@@ -251,9 +261,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                       ? SleraIcons.chevron_up
                       : SleraIcons.chevron_down,
                   size: AppIconSize.inline,
-                  color: isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondary,
+                  color: ext.textSecondary,
                 ),
                 isHighlighted: _showIngredientsDrawer,
               ),
@@ -270,10 +278,8 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                 selected: chefState.usePersonalization,
                 size: AppIconSize.inline,
                 color: chefState.usePersonalization
-                    ? (isDark ? AppColors.primaryLight : AppColors.primaryText)
-                    : (isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary),
+                    ? ext.primaryText
+                    : ext.textSecondary,
               ),
               label: chefState.usePersonalization
                   ? t.pantryChefPersonalizationOn
@@ -292,17 +298,15 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
               vertical: AppSpacing.xs,
             ),
             decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.warningSurfaceDark
-                  : AppColors.warningSurface,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              color: ext.warningBg,
+              borderRadius: AppRadius.smRadius,
             ),
             child: Row(
               children: [
                 AppIcon.svg(
                   SleraIcons.chef_tip,
                   size: AppIconSize.inline,
-                  color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
+                  color: ext.warningText,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -311,9 +315,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.caption2.copyWith(
-                      color: isDark
-                          ? AppColors.textPrimaryDark
-                          : AppColors.textPrimary,
+                      color: ext.textPrimary,
                     ),
                   ),
                 ),
@@ -329,11 +331,9 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
             constraints: const BoxConstraints(maxHeight: 168),
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: appTheme.surfaceAltColor,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: isDark ? AppColors.borderDark : AppColors.dividerLight,
-              ),
+              color: ext.surfaceAltColor,
+              borderRadius: AppRadius.mdRadius,
+              border: Border.all(color: ext.borderHairline),
             ),
             child: inStockLines.isEmpty
                 ? Padding(
@@ -344,9 +344,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                           : t.noPantryItemsInStock,
                       textAlign: TextAlign.center,
                       style: AppTypography.caption1.copyWith(
-                        color: isDark
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondary,
+                        color: ext.textSecondary,
                       ),
                     ),
                   )
@@ -361,9 +359,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                               inStockLines.length,
                             ),
                             style: AppTypography.caption1Emphasized.copyWith(
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondary,
+                              color: ext.textSecondary,
                             ),
                           ),
                           const Spacer(),
@@ -406,10 +402,12 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                                 selected: isSelected,
                                 badge: isExpiring
                                     ? Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.warning,
+                                        width: AppSpacing.xs6,
+                                        height: AppSpacing.xs6,
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? AppColors.textOnPrimary
+                                              : ext.warningText,
                                           shape: BoxShape.circle,
                                         ),
                                       )
@@ -430,10 +428,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
         ],
 
         const SizedBox(height: AppSpacing.sm),
-        Divider(
-          height: 1,
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
+        Divider(height: 1, color: ext.dividerColor),
 
         // ── Conversation Stream ────────────────────────────────────────────
         Expanded(
@@ -455,9 +450,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                       Text(
                         t.pantryChefCrafting,
                         style: AppTypography.caption1.copyWith(
-                          color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary,
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],
@@ -492,17 +485,14 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                             ),
                             decoration: BoxDecoration(
                               color: msg.isError
-                                  ? (isDark
-                                      ? AppColors.errorSurfaceDark
-                                      : AppColors.errorSurface)
+                                  ? ext.errorBg
                                   : isChef
-                                      ? appTheme.surfaceAltColor
+                                      ? ext.surfaceAltColor
                                       : AppColors.primary,
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              borderRadius: AppRadius.lgRadius,
                               border: msg.isError
                                   ? Border.all(
-                                      color: AppColors.error
-                                          .withValues(alpha: 0.4),
+                                      color: ext.errorText.withValues(alpha: 0.35),
                                     )
                                   : null,
                             ),
@@ -513,11 +503,9 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                                   msg.text,
                                   style: AppTypography.subheadline.copyWith(
                                     color: msg.isError
-                                        ? AppColors.error
+                                        ? ext.errorText
                                         : isChef
-                                            ? (isDark
-                                                ? AppColors.textPrimaryDark
-                                                : AppColors.textPrimary)
+                                            ? ext.textPrimary
                                             : AppColors.textOnPrimary,
                                   ),
                                 ),
@@ -529,7 +517,6 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                                     icon: const AppIcon(
                                       AppIcons.refresh,
                                       size: AppIconSize.inline,
-                                      color: AppColors.primary,
                                     ),
                                     onPressed: chefState.isGenerating
                                         ? null
@@ -640,11 +627,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
         Container(
           padding: const EdgeInsets.only(top: AppSpacing.xs),
           decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-              ),
-            ),
+            border: Border(top: BorderSide(color: ext.dividerColor)),
           ),
           child: Row(
             children: [
@@ -660,35 +643,11 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Semantics(
-                button: true,
-                label: t.askAiChef,
-                child: Material(
-                  color: chefState.isGenerating
-                      ? appTheme.surfaceAltColor
-                      : AppColors.primary,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: chefState.isGenerating ? null : () => _sendMessage(),
-                    child: SizedBox(
-                      width: AppSpacing.hitTarget,
-                      height: AppSpacing.hitTarget,
-                      child: Center(
-                        child: AppIcon(
-                          AppIcons.send,
-                          selected: true,
-                          size: AppIconSize.control,
-                          color: chefState.isGenerating
-                              ? (isDark
-                                  ? AppColors.textTertiaryDark
-                                  : AppColors.textTertiary)
-                              : AppColors.textOnPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              SleraIconButton.filled(
+                appIcon: AppIcons.send,
+                selected: true,
+                tooltip: t.askAiChef,
+                onPressed: chefState.isGenerating ? null : () => _sendMessage(),
               ),
             ],
           ),
@@ -708,142 +667,20 @@ class _ChefAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return Container(
       width: AppSpacing.xl,
       height: AppSpacing.xl,
       decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primary.withValues(alpha: 0.18)
-            : AppColors.primarySurface,
+        color: ext.aiBg,
         shape: BoxShape.circle,
       ),
-      child: const Center(
+      child: Center(
         child: AppIcon(
           AppIcons.aiSparkles,
           selected: true,
           size: AppIconSize.inline,
-          color: AppColors.primary,
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeSegmentedControl extends StatelessWidget {
-  const _ModeSegmentedControl({
-    required this.isStrict,
-    required this.strictLabel,
-    required this.flexibleLabel,
-    required this.onChanged,
-  });
-
-  final bool isStrict;
-  final String strictLabel;
-  final String flexibleLabel;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: appTheme.surfaceAltColor,
-        borderRadius: AppRadius.pillRadius,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _SegmentItem(
-              selected: isStrict,
-              label: strictLabel,
-              svgIcon: SleraIcons.lock_shieldFill,
-              onTap: () => onChanged(true),
-              isDark: isDark,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: _SegmentItem(
-              selected: !isStrict,
-              label: flexibleLabel,
-              svgIcon: SleraIcons.sparklesFill,
-              onTap: () => onChanged(false),
-              isDark: isDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentItem extends StatelessWidget {
-  const _SegmentItem({
-    required this.selected,
-    required this.label,
-    required this.svgIcon,
-    required this.onTap,
-    required this.isDark,
-  });
-
-  final bool selected;
-  final String label;
-  final String svgIcon;
-  final VoidCallback onTap;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected
-        ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary)
-        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary);
-
-    return Material(
-      color: AppColors.transparent,
-      child: InkWell(
-        borderRadius: AppRadius.pillRadius,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppAnimations.fast,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? (isDark ? AppColors.cardDark : AppColors.cardLight)
-                : AppColors.transparent,
-            borderRadius: AppRadius.pillRadius,
-            boxShadow: selected ? AppShadows.card : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AppIcon.svg(
-                svgIcon,
-                size: AppIconSize.inline,
-                color: selected ? AppColors.primary : fg,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: (selected
-                          ? AppTypography.caption1Emphasized
-                          : AppTypography.caption1)
-                      .copyWith(color: fg),
-                ),
-              ),
-            ],
-          ),
+          color: ext.aiText,
         ),
       ),
     );
@@ -867,22 +704,11 @@ class _ContextPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
 
-    final bg = isHighlighted
-        ? (isDark
-            ? AppColors.primary.withValues(alpha: 0.16)
-            : AppColors.primarySurface)
-        : appTheme.surfaceAltColor;
-    final border = isHighlighted
-        ? AppColors.primary.withValues(alpha: 0.35)
-        : (isDark ? AppColors.borderDark : AppColors.dividerLight);
-    final textColor = isHighlighted
-        ? (isDark ? AppColors.primaryLight : AppColors.primaryText)
-        : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary);
+    final bg = isHighlighted ? ext.tonalBg : ext.surfaceAltColor;
+    final border = isHighlighted ? ext.tonalBorder : ext.borderHairline;
+    final textColor = isHighlighted ? ext.primaryText : ext.textPrimary;
 
     return Material(
       color: bg,
@@ -934,7 +760,7 @@ class _MiniTextAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.chipRadius,
@@ -946,7 +772,7 @@ class _MiniTextAction extends StatelessWidget {
         child: Text(
           label,
           style: AppTypography.caption1Emphasized.copyWith(
-            color: isDark ? AppColors.primaryLight : AppColors.primaryText,
+            color: ext.primaryText,
           ),
         ),
       ),
@@ -967,13 +793,10 @@ class _QuickChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
 
     return Material(
-      color: appTheme.surfaceAltColor,
+      color: ext.surfaceAltColor,
       borderRadius: AppRadius.chipRadius,
       child: InkWell(
         onTap: onTap,
@@ -985,9 +808,7 @@ class _QuickChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             borderRadius: AppRadius.chipRadius,
-            border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.dividerLight,
-            ),
+            border: Border.all(color: ext.borderHairline),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -995,15 +816,13 @@ class _QuickChip extends StatelessWidget {
               AppIcon.svg(
                 svgIcon,
                 size: AppIconSize.inline,
-                color: AppColors.primary,
+                color: ext.primaryText,
               ),
               const SizedBox(width: AppSpacing.xs),
               Text(
                 label,
                 style: AppTypography.caption1Emphasized.copyWith(
-                  color: isDark
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
+                  color: ext.textPrimary,
                 ),
               ),
             ],
@@ -1029,10 +848,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     const matcher = RecipePantryMatcher();
 
@@ -1040,58 +856,31 @@ class _RecipeCandidateCard extends ConsumerWidget {
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320),
-      child: Container(
-        decoration: BoxDecoration(
-          color: appTheme.cardColor,
-          borderRadius: AppRadius.cardRadius,
-          border: Border.all(
-            color: isDark ? AppColors.borderDark : AppColors.dividerLight,
-          ),
-          boxShadow: AppShadows.card,
-        ),
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Card Header
             Container(
               padding: const EdgeInsets.all(AppSpacing.base),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.primary.withValues(alpha: 0.14)
-                    : AppColors.primarySurface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.card),
-                ),
-              ),
+              color: ext.tonalBg,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (isSaved) ...[
-                    Row(
-                      children: [
-                        const AppIcon(
-                          AppIcons.check,
-                          selected: true,
-                          size: AppIconSize.inline,
-                          color: AppColors.success,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          t.pantryChefSavedPersonalBadge,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: AppColors.success,
-                          ),
-                        ),
-                      ],
+                    SleraBadge(
+                      label: t.pantryChefSavedPersonalBadge,
+                      tone: SleraBadgeTone.success,
+                      icon: AppIcons.check,
+                      compact: true,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                   ],
                   Text(
                     recipe.title,
                     style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: isDark
-                          ? AppColors.textPrimaryDark
-                          : AppColors.textPrimary,
+                      color: ext.textPrimary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -1101,9 +890,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                       recipe.ingredients.length,
                     ),
                     style: AppTypography.caption2.copyWith(
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
+                      color: ext.textSecondary,
                     ),
                   ),
                   if (recipe.hardware.isNotEmpty) ...[
@@ -1113,9 +900,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption2Emphasized.copyWith(
-                        color: isDark
-                            ? AppColors.primaryLight
-                            : AppColors.primaryText,
+                        color: ext.primaryText,
                       ),
                     ),
                   ],
@@ -1138,7 +923,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
 
                     return Padding(
                       padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs / 2,
+                        vertical: AppSpacing.xxs,
                       ),
                       child: Row(
                         children: [
@@ -1146,9 +931,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                             isOwned ? AppIcons.check : AppIcons.shopping,
                             selected: true,
                             size: AppIconSize.inline,
-                            color: isOwned
-                                ? AppColors.success
-                                : AppColors.secondary,
+                            color: isOwned ? ext.successText : ext.warningText,
                           ),
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
@@ -1157,9 +940,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                                   ? ing.displayName
                                   : ing.name,
                               style: AppTypography.caption1.copyWith(
-                                color: isDark
-                                    ? AppColors.textPrimaryDark
-                                    : AppColors.textPrimary,
+                                color: ext.textPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1174,9 +955,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Text(
                       t.recipeMoreItemsCount(recipe.ingredients.length - 4),
                       style: AppTypography.caption2.copyWith(
-                        color: isDark
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondary,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
@@ -1191,7 +970,6 @@ class _RecipeCandidateCard extends ConsumerWidget {
                         AppIcons.bookmark,
                         selected: true,
                         size: AppIconSize.inline,
-                        color: AppColors.textOnPrimary,
                       ),
                       label: t.pantryChefConfirmAndSave,
                       onPressed: isSaving
@@ -1221,9 +999,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Text(
                       t.pantryChefSavedPersonalHint,
                       style: AppTypography.caption2.copyWith(
-                        color: isDark
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondary,
+                        color: ext.textSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -1232,12 +1008,9 @@ class _RecipeCandidateCard extends ConsumerWidget {
                         Expanded(
                           child: SleraButton.outlined(
                             size: SleraButtonSize.small,
-                            icon: AppIcon(
+                            icon: const AppIcon(
                               AppIcons.edit,
                               size: AppIconSize.inline,
-                              color: isDark
-                                  ? AppColors.textPrimaryDark
-                                  : AppColors.textPrimary,
                             ),
                             label: t.editRecipe,
                             onPressed: () {
@@ -1257,7 +1030,6 @@ class _RecipeCandidateCard extends ConsumerWidget {
                               AppIcons.cook,
                               selected: true,
                               size: AppIconSize.inline,
-                              color: AppColors.textOnPrimary,
                             ),
                             label: t.cookAction,
                             onPressed: () {

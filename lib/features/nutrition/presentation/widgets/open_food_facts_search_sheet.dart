@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -50,6 +51,7 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
   void _onSearchChanged(String query) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
       ref.read(openFoodFactsSearchQueryProvider.notifier).state = query;
     });
   }
@@ -74,7 +76,7 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final searchResultsAsync = ref.watch(openFoodFactsSearchResultsProvider);
     final query = ref.watch(openFoodFactsSearchQueryProvider);
 
@@ -157,29 +159,10 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                           },
                         ),
                         const SizedBox(height: AppSpacing.lg),
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppIcon(
-                                  AppIcons.barcode,
-                                  size: AppIconSize.hero,
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.4),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  t.scanBarcodePrompt,
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.subheadline.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        AppEmptyState.initial(
+                          iconPair: AppIcons.barcode,
+                          title: t.scanBarcode,
+                          message: t.scanBarcodePrompt,
                         ),
                       ],
                     ),
@@ -188,11 +171,9 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                     data: (products) {
                       if (products.isEmpty) {
                         return Center(
-                          child: Text(
-                            t.productNotFoundTryManual,
-                            style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                          child: AppEmptyState.searchEmpty(
+                            query: query,
+                            message: t.productNotFoundTryManual,
                           ),
                         );
                       }
@@ -200,15 +181,18 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                       return ListView.separated(
                         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                         itemCount: products.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: ext.dividerColor),
                         itemBuilder: (context, index) {
                           final product = products[index];
 
                           return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xs,
+                            ),
                             leading: product.imageUrl != null
                                 ? ClipRRect(
-                                    borderRadius: AppRadius.cardRadius,
+                                    borderRadius: AppRadius.smRadius,
                                     child: CachedNetworkImage(
                                       imageUrl: product.imageUrl!,
                                       width: 48,
@@ -220,17 +204,22 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                                     width: 48,
                                     height: 48,
                                     decoration: BoxDecoration(
-                                      color: theme.colorScheme.surfaceContainerHighest,
-                                      borderRadius: AppRadius.cardRadius,
+                                      color: ext.surfaceAltColor,
+                                      borderRadius: AppRadius.smRadius,
                                     ),
-                                    child: const AppIcon(
-                                      AppIcons.pantry,
-                                      size: AppIconSize.nav,
+                                    child: Center(
+                                      child: AppIcon(
+                                        AppIcons.pantry,
+                                        size: AppIconSize.nav,
+                                        color: ext.textSecondary,
+                                      ),
                                     ),
                                   ),
                             title: Text(
                               product.name,
-                              style: AppTypography.bodyEmphasized,
+                              style: AppTypography.bodyEmphasized.copyWith(
+                                color: ext.textPrimary,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -241,19 +230,23 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                                     child: Text(
                                       product.brand!,
                                       style: AppTypography.caption1.copyWith(
-                                        color: theme.colorScheme.primary,
+                                        color: ext.primaryText,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 if (product.nutriScore != null)
-                                  NutriScoreBadge(grade: product.nutriScore!, size: NutriScoreSize.small),
+                                  NutriScoreBadge(
+                                    grade: product.nutriScore!,
+                                    size: NutriScoreSize.small,
+                                  ),
                               ],
                             ),
-                            trailing: const AppIcon(
+                            trailing: AppIcon(
                               AppIcons.forward,
                               size: AppIconSize.inline,
+                              color: ext.textTertiary,
                             ),
                             onTap: () => ScannedProductModal.show(context, product),
                           );
@@ -262,9 +255,8 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                     },
                     loading: () => const Center(child: AppleLoadingIndicator()),
                     error: (err, _) => Center(
-                      child: Text(
-                        t.errorSomethingWentWrong,
-                        style: AppTypography.subheadline.copyWith(color: theme.colorScheme.error),
+                      child: AppEmptyState.error(
+                        title: t.errorSomethingWentWrong,
                       ),
                     ),
                   ),

@@ -7325,4 +7325,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatFilesTab => 'Files';
+
+  @override
+  String get pasteLink => 'Paste link';
+
+  @override
+  String get clipboardEmpty => 'Clipboard is empty';
+
+  @override
+  String multiRecipeFoundCount(int count) {
+    return 'Found $count recipes';
+  }
+
+  @override
+  String importAllRecipes(int count) {
+    return 'Import All ($count)';
+  }
+
+  @override
+  String importedRecipesCount(int count) {
+    return 'Imported $count recipes';
+  }
 }

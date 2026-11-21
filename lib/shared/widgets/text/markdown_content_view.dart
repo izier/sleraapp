@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
@@ -19,12 +19,12 @@ class MarkdownContentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final baseTextColor = theme.colorScheme.onSurface;
+    final ext = AppThemeExtension.of(context);
+    final baseTextColor = ext.textPrimary;
 
-    final defaultBodyStyle = AppTypography.body.copyWith(
-      height: 1.5,
-      color: baseTextColor.withValues(alpha: 0.85),
+    final defaultBodyStyle = (textStyle ?? AppTypography.body).copyWith(
+      height: textStyle?.height ?? 1.5,
+      color: textStyle?.color ?? ext.textSecondary,
     );
 
     final lines = data.split('\n');
@@ -51,7 +51,7 @@ class MarkdownContentView extends StatelessWidget {
             child: Divider(
               height: 1,
               thickness: 0.5,
-              color: theme.dividerColor,
+              color: ext.dividerColor,
             ),
           ),
         );
@@ -71,7 +71,6 @@ class MarkdownContentView extends StatelessWidget {
             child: Text(
               text,
               style: AppTypography.title2Emphasized.copyWith(
-                fontWeight: FontWeight.bold,
                 color: baseTextColor,
               ),
             ),
@@ -93,7 +92,6 @@ class MarkdownContentView extends StatelessWidget {
             child: Text(
               text,
               style: AppTypography.title3Emphasized.copyWith(
-                fontWeight: FontWeight.bold,
                 color: baseTextColor,
               ),
             ),
@@ -114,10 +112,7 @@ class MarkdownContentView extends StatelessWidget {
             ),
             child: Text(
               text,
-              style: AppTypography.headline.copyWith(
-                fontWeight: FontWeight.bold,
-                color: baseTextColor,
-              ),
+              style: AppTypography.headline.copyWith(color: baseTextColor),
             ),
           ),
         );
@@ -138,12 +133,15 @@ class MarkdownContentView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 6.0, right: 8.0),
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                  ),
                   child: Container(
-                    width: 5,
-                    height: 5,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                    width: AppSpacing.xs6,
+                    height: AppSpacing.xs6,
+                    decoration: BoxDecoration(
+                      color: ext.primaryText,
                       shape: BoxShape.circle,
                     ),
                   ),

@@ -9,12 +9,14 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 import '../widgets/ephemeral_media_picker_sheet.dart';
 
 enum EditorTool { none, crop, rotate, draw, text, adjust }
@@ -239,36 +241,20 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   }
 
   Future<void> _addTextAnnotation() async {
-    final textController = TextEditingController();
     final t = AppLocalizations.of(context)!;
-    final text = await AdaptiveDialog.show<String>(
+    final text = await showSleraTextInputDialog(
       context,
       title: t.addAnnotationText,
-      contentWidget: TextField(
-        controller: textController,
-        autofocus: true,
-        decoration: InputDecoration(
-          hintText: t.enterAnnotationHint,
-        ),
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () => Navigator.pop(context, textController.text.trim()),
-          child: Text(t.addMembersButton),
-        ),
-      ],
+      hintText: t.enterAnnotationHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.addMembersButton,
     );
 
-    if (text != null && text.isNotEmpty && mounted) {
+    if (text != null && text.trim().isNotEmpty && mounted) {
       setState(() {
         _textAnnotations.add(
           TextAnnotation(
-            text: text,
+            text: text.trim(),
             position: const Offset(120, 200),
             color: _selectedColor,
           ),
@@ -316,7 +302,8 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   }
 
   bool get _hasModifications {
-    final hasCrop = _cropRect.left > 0.001 ||
+    final hasCrop = _imageHistory.isNotEmpty ||
+        _cropRect.left > 0.001 ||
         _cropRect.top > 0.001 ||
         (_cropRect.width - 1.0).abs() > 0.001 ||
         (_cropRect.height - 1.0).abs() > 0.001;
@@ -480,79 +467,90 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
               children: [
                 // TOP BAR
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                    vertical: AppSpacing.sm,
+                  ),
                   child: Row(
                     children: [
-                  SleraIconButton.ghost(
-                    appIcon: AppIcons.close,
-                    iconColor: AppColors.textOnDark,
-                    tooltip: t.cancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const Spacer(),
+                      SleraIconButton.tonal(
+                        appIcon: AppIcons.close,
+                        color: AppColors.overlayMid,
+                        iconColor: AppColors.textOnDark,
+                        tooltip: t.cancel,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const Spacer(),
 
-                  if (FeatureFlags.enableEphemeralChatMedia) ...[
-                    // Ephemeral View-Once / Timed Toggle
-                    EphemeralMediaButton(
-                      isViewOnce: _isViewOnce,
-                      ephemeralSeconds: _ephemeralSeconds,
-                      onTap: () {
-                        EphemeralMediaPickerSheet.show(
-                          context,
+                      if (FeatureFlags.enableEphemeralChatMedia) ...[
+                        // Ephemeral View-Once / Timed Toggle
+                        EphemeralMediaButton(
                           isViewOnce: _isViewOnce,
                           ephemeralSeconds: _ephemeralSeconds,
-                          onSelected: (viewOnce, seconds) {
-                            setState(() {
-                              _isViewOnce = viewOnce;
-                              _ephemeralSeconds = seconds;
-                            });
+                          onTap: () {
+                            EphemeralMediaPickerSheet.show(
+                              context,
+                              isViewOnce: _isViewOnce,
+                              ephemeralSeconds: _ephemeralSeconds,
+                              onSelected: (viewOnce, seconds) {
+                                setState(() {
+                                  _isViewOnce = viewOnce;
+                                  _ephemeralSeconds = seconds;
+                                });
+                              },
+                            );
                           },
-                        );
-                      },
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
 
-                  // Undo & Redo
-                  SleraIconButton.ghost(
-                    size: SleraIconButtonSize.small,
-                    appIcon: AppIcons.undo,
-                    iconColor: AppColors.textOnDark,
-                    tooltip: t.undo,
-                    onPressed: (_drawingPaths.isNotEmpty || _textAnnotations.isNotEmpty)
-                        ? _undo
-                        : null,
-                  ),
-                  SleraIconButton.ghost(
-                    size: SleraIconButtonSize.small,
-                    appIcon: AppIcons.redo,
-                    iconColor: AppColors.textOnDark,
-                    tooltip: t.redo,
-                    onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
-                  ),
-                  SleraIconButton.ghost(
-                    size: SleraIconButtonSize.small,
-                    appIcon: AppIcons.refresh,
-                    iconColor: AppColors.textOnDark,
-                    tooltip: t.reset,
-                    onPressed: _resetAll,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
+                      // Undo & Redo
+                      SleraIconButton.tonal(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.undo,
+                        color: AppColors.overlayMid,
+                        iconColor: AppColors.textOnDark,
+                        tooltip: t.undo,
+                        onPressed: (_drawingPaths.isNotEmpty ||
+                                _textAnnotations.isNotEmpty ||
+                                _imageHistory.isNotEmpty)
+                            ? _undo
+                            : null,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraIconButton.tonal(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.redo,
+                        color: AppColors.overlayMid,
+                        iconColor: AppColors.textOnDark,
+                        tooltip: t.redo,
+                        onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraIconButton.tonal(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.refresh,
+                        color: AppColors.overlayMid,
+                        iconColor: AppColors.textOnDark,
+                        tooltip: t.reset,
+                        onPressed: _resetAll,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
 
-                  // Confirm / Save Button
-                  SleraButton.filled(
-                    size: SleraButtonSize.small,
-                    onPressed: _exportAndSave,
-                    icon: const AppIcon(
-                      AppIcons.check,
-                      size: 16,
-                      color: AppColors.textOnPrimary,
-                    ),
-                    label: widget.isSentImage ? 'Confirm Edit' : 'Confirm',
+                      // Confirm / Save Button
+                      SleraButton.filled(
+                        size: SleraButtonSize.small,
+                        onPressed: _exportAndSave,
+                        icon: const AppIcon(
+                          AppIcons.check,
+                          size: 16,
+                          color: AppColors.textOnPrimary,
+                        ),
+                        label: widget.isSentImage ? 'Confirm Edit' : 'Confirm',
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
 
             // CANVAS AREA
             Expanded(
@@ -646,7 +644,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
                                           color: item.backgroundColor,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: AppRadius.smRadius,
                                           border: Border.all(
                                             color: _selectedTextIndex == index
                                                 ? AppColors.primary
@@ -1019,6 +1017,7 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const activeColor = AppColors.primaryTextDark;
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -1027,16 +1026,15 @@ class _ToolButton extends StatelessWidget {
           AppIcon(
             icon,
             selected: isActive,
-            color: isActive ? AppColors.primary : AppColors.textSecondaryDark,
-            size: 22,
+            color: isActive ? activeColor : AppColors.textSecondaryDark,
+            size: AppIconSize.nav,
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              color: isActive ? AppColors.primary : AppColors.textSecondaryDark,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+            style: AppTypography.caption2.copyWith(
+              color: isActive ? activeColor : AppColors.textSecondaryDark,
+              fontWeight: isActive ? FontWeight.w700 : FontWeight.normal,
             ),
           ),
         ],
@@ -1046,7 +1044,11 @@ class _ToolButton extends StatelessWidget {
 }
 
 class _AspectChip extends StatelessWidget {
-  const _AspectChip({required this.label, required this.isSelected, required this.onSelect});
+  const _AspectChip({
+    required this.label,
+    required this.isSelected,
+    required this.onSelect,
+  });
 
   final String label;
   final bool isSelected;
@@ -1057,17 +1059,21 @@ class _AspectChip extends StatelessWidget {
     return GestureDetector(
       onTap: onSelect,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.base,
+          vertical: AppSpacing.xs6,
+        ),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.textOnDark.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected
+              ? AppColors.primary
+              : AppColors.textOnDark.withValues(alpha: 0.12),
+          borderRadius: AppRadius.pillRadius,
         ),
         child: Text(
           label,
-          style: TextStyle(
+          style: AppTypography.caption1.copyWith(
             color: AppColors.textOnDark,
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
           ),
         ),
       ),
@@ -1076,7 +1082,11 @@ class _AspectChip extends StatelessWidget {
 }
 
 class _StyleChip extends StatelessWidget {
-  const _StyleChip({required this.label, required this.isSelected, required this.onSelect});
+  const _StyleChip({
+    required this.label,
+    required this.isSelected,
+    required this.onSelect,
+  });
 
   final String label;
   final bool isSelected;
@@ -1087,17 +1097,21 @@ class _StyleChip extends StatelessWidget {
     return GestureDetector(
       onTap: onSelect,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.base,
+          vertical: AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.textOnDark.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected
+              ? AppColors.primary
+              : AppColors.textOnDark.withValues(alpha: 0.12),
+          borderRadius: AppRadius.pillRadius,
         ),
         child: Text(
           label,
-          style: TextStyle(
+          style: AppTypography.caption2.copyWith(
             color: AppColors.textOnDark,
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
           ),
         ),
       ),
@@ -1106,7 +1120,11 @@ class _StyleChip extends StatelessWidget {
 }
 
 class _AdjustmentSlider extends StatelessWidget {
-  const _AdjustmentSlider({required this.label, required this.value, required this.onChanged});
+  const _AdjustmentSlider({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String label;
   final double value;
@@ -1120,7 +1138,9 @@ class _AdjustmentSlider extends StatelessWidget {
           width: 80,
           child: Text(
             label,
-            style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
+            style: AppTypography.caption2.copyWith(
+              color: AppColors.textSecondaryDark,
+            ),
           ),
         ),
         Expanded(
@@ -1133,10 +1153,12 @@ class _AdjustmentSlider extends StatelessWidget {
           ),
         ),
         SizedBox(
-          width: 32,
+          width: 36,
           child: Text(
             '${value.toInt()}',
-            style: const TextStyle(color: AppColors.textOnDark, fontSize: 11),
+            style: AppTypography.caption2
+                .copyWith(color: AppColors.textOnDark)
+                .tabularFigures(),
             textAlign: TextAlign.right,
           ),
         ),

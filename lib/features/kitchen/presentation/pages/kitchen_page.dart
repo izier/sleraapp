@@ -329,43 +329,41 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     bool showAllActions = false,
   }) {
     return [
-      SleraIconButton.ghost(
+      SleraIconButton.tonal(
         tooltip: t.openFoodFactsSearch,
         appIcon: AppIcons.search,
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
       ),
-      const SizedBox(width: AppSpacing.xs),
+      const SizedBox(width: AppSpacing.sm),
       if (_isProcessingReceipt)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Tooltip(
-            message: _receiptStageMessage ?? t.receiptStageOptimizing,
-            child: const SizedBox(
-              width: 24,
-              height: 24,
-              child: AppleLoadingIndicator(size: 18),
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Tooltip(
+              message: _receiptStageMessage ?? t.receiptStageOptimizing,
+              child: const AppleLoadingIndicator(size: 18),
             ),
           ),
         )
       else
-        SleraIconButton.ghost(
+        SleraIconButton.tonal(
           tooltip: t.kitchenActionHubTitle,
           appIcon: AppIcons.addCircle,
           onPressed: () => _showActionHub(context),
         ),
-      const SizedBox(width: AppSpacing.xs),
-      SleraIconButton.ghost(
+      const SizedBox(width: AppSpacing.sm),
+      SleraIconButton.tonal(
         tooltip: t.cookWithAiChefTooltip,
         appIcon: AppIcons.aiSparkles,
         onPressed: () => PantryChefSheet.show(context),
       ),
-      const SizedBox(width: AppSpacing.xs),
-      SleraIconButton.ghost(
+      const SizedBox(width: AppSpacing.sm),
+      SleraIconButton.tonal(
         tooltip: t.kitchenToolsTitle,
         appIcon: AppIcons.more,
         onPressed: () => KitchenToolsSheet.show(context),
       ),
-      const SizedBox(width: AppSpacing.xs),
     ];
   }
 }
@@ -495,9 +493,7 @@ class _KitchenHouseholdBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (householdId == null) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme = AppThemeExtension.of(context);
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
@@ -523,7 +519,7 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                 color: appTheme.surfaceAltColor,
                 borderRadius: BorderRadius.circular(AppRadius.full),
                 border: Border.all(
-                  color: theme.dividerColor.withValues(alpha: 0.15),
+                  color: appTheme.borderHairline,
                 ),
               ),
               child: ConstrainedBox(
@@ -535,7 +531,7 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                       memberCount > 1 ? AppIcons.people : AppIcons.home,
                       selected: true,
                       size: AppIconSize.inline - 2,
-                      color: theme.colorScheme.primary,
+                      color: appTheme.primaryText,
                     ),
                     const SizedBox(width: AppSpacing.xs6),
                     Flexible(
@@ -544,7 +540,7 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: theme.colorScheme.onSurface,
+                          color: appTheme.textPrimary,
                         ),
                       ),
                     ),

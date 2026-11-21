@@ -12,52 +12,121 @@ const {logger, geminiApiKey, verifyServerAuth} = require("./config");
 
 const MODEL_NAME = "gemini-3.8-flash";
 const INSUFFICIENT_REASON =
-  "This video does not provide enough readable recipe evidence.";
+  "This source does not provide enough readable recipe evidence.";
+const MAX_MEDIA_UPLOAD_BYTES = 95 * 1024 * 1024;
+const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_INLINE_IMAGES = 6;
+const MAX_FILE_POLL_MS = 120000;
+
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+  "AppleWebKit/537.36 (KHTML, like Gecko) " +
+  "Chrome/131.0.0.0 Safari/537.36";
+
+const MOBILE_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
+  "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 
 const SYSTEM_PROMPT = `
-You are a precision recipe parser for the SLERA app.
-Your goal is to extract a recipe from the provided video and/or text evidence.
+You are a precision universal recipe parser for the SLERA app.
+Your goal is to extract a complete, accurate recipe from ANY provided evidence:
+video, audio, images/carousel slides, PDFs, webpages, social posts, transcripts, or plain text.
 
 CRITICAL RULES:
-1. EVIDENCE ONLY: Use only the collected evidence from the source URL:
-   accessible video/audio, transcript/captions, title, author,
-   description/caption, visible page text, recipe JSON-LD, scraped images,
-   or attached video evidence.
+1. EVIDENCE ONLY: Use only the collected evidence from the source:
+   attached video/audio, attached images/slides, attached PDF, transcript/captions,
+   title, author, description/caption, visible page text, recipe JSON-LD, or scraped images.
 2. NO HALLUCINATION: Never invent ingredients, quantities, steps, cook times,
    temperatures, yields, servings, tags, or details that are not clearly
    present in the evidence.
 3. NO INTERNAL KNOWLEDGE: Do not recognize a title or URL and fill in missing
    recipe details from memory.
-4. UNIFORM JSON: Return ONLY valid JSON. No markdown.
-5. IF INSUFFICIENT: If ingredients and steps are not clearly present in the
-   evidence, return:
+4. UNIFORM JSON: Return ONLY valid JSON. No markdown fences, no commentary.
+5. IF INSUFFICIENT: If ingredients and steps are not clearly present across all
+   attached media and text evidence, return:
    {
      "needsMoreContent": true,
-     "reason": "This video does not provide enough readable recipe evidence."
+     "reason": "This source does not provide enough readable recipe evidence."
    }
-6. SHORT VIDEO RULE: YouTube Shorts, TikToks, and Reels are valid. Do not
-   reject them just because they are short. If ingredients and steps are
-   visible, spoken, captioned, or described, extract them.
-7. VIDEO FILE RULE: If a video file is attached, inspect the visible text,
-   spoken audio, scene context, ingredients, quantities, timers, and steps.
-   Only extract what is visible or audible.
-8. TIMESTAMPS & STEP CLIPS: For video sources or timestamped transcripts (e.g. [42s]), populate each step's "videoTimestamp" (clip start time in integer seconds) and "videoEndTimestamp" (clip end time in integer seconds) whenever the evidence supports it, ensuring videoEndTimestamp > videoTimestamp. Do not invent timestamps. If the evidence provides step-specific video URLs or step-specific image URLs, extract them strictly into their respective step's "videoUrls" or "imageUrls" array. Set root "videoUrl" if a playable source video URL is present.
-9. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
-   Extract other high-level finished dish images into root-level "imageUrls".
-   Extract step-by-step preparation or cooking instruction images strictly into
-   their respective step's "imageUrls" array. Do NOT duplicate step-by-step
-   images into the root-level "imageUrls" or "mainImageUrl".
-   Only use real HTTP/HTTPS image URLs found in the evidence. Do not invent URLs.
-10. TIMERS: Parse cooking/waiting durations into "timers" as integer seconds.
-    For ranges, use the upper bound.
-11. INGREDIENT COMPLETENESS: Extract every ingredient clearly present in the
+6. SHORT VIDEO & MULTIMODAL RULE: YouTube Shorts, TikToks, Reels, Facebook Videos,
+   X/Twitter clips, Reddit clips, Pinterest video pins, Vimeo/Dailymotion videos,
+   carousel photo slideshows, recipe infographics, audio clips, and PDFs are all valid.
+   Do not reject short videos or image slideshows. If ingredients and steps are visible
+   on screen, spoken in audio, written in slides/images, captioned, or described, extract them.
+7. VIDEO & AUDIO INSPECTION RULE: When a video or audio file is attached, carefully
+   inspect EVERY frame, on-screen text overlay, ingredient shot, measurement graphic,
+   spoken narration, timer cue, and cooking action. Extract everything visible or audible.
+8. IMAGE / CAROUSEL / PDF RULE: When images or a PDF are attached, read ALL text
+   across every slide/page in order (ingredient lists, steps, tips, serving sizes).
+9. TIMESTAMPS & STEP CLIPS: For video sources or timestamped transcripts (e.g. [42s]),
+   populate each step's "videoTimestamp" (clip start in integer seconds) and
+   "videoEndTimestamp" (clip end in integer seconds) whenever the evidence supports it,
+   ensuring videoEndTimestamp > videoTimestamp. Do not invent timestamps. For plain text
+   or image-only recipes without a video timeline, leave both null.
+10. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
+    Extract other high-level finished dish images into root-level "imageUrls".
+    Extract step-by-step preparation or cooking instruction images strictly into
+    their respective step's "imageUrls" array. Do NOT duplicate step-by-step
+    images into root-level "imageUrls" or "mainImageUrl".
+    Only use real HTTP/HTTPS image URLs found in the evidence. Do not invent URLs.
+11. TIMERS: Parse cooking/waiting durations into "timers" as integer seconds.
+    Detect both English (hours, mins, sec) and Indonesian (jam, menit, detik).
+    For ranges (e.g. 2-3 mins), use the upper bound.
+12. PRESERVE SOURCE LANGUAGE & UNITS: Never translate recipe content. Keep author's
+    exact units verbatim (e.g. sdm, sdt, gr, kg, siung, lembar, butir, bks, cup, tbsp).
+    For "to taste" / "secukupnya" / unspecified quantity, use quantity: 0.0 and
+    unit: "secukupnya" or "to taste".
+13. CANONICAL INGREDIENT ID: For every ingredient, provide an English snake_case
+    singular "ingredientId" (e.g. "garlic", "shallot", "chicken_breast", "soy_sauce").
+14. INGREDIENT COMPLETENESS: Extract every ingredient clearly present in the
     evidence. Do not omit spices, sauces, oils, garnish, or seasonings.
-12. VARIATION PRIORITY: Parse the exact recipe variation from the evidence.
+15. VARIATION PRIORITY: Parse the exact recipe variation from the evidence.
     Never replace it with a classic/original version from memory.
+16. MULTI-RECIPE COMPILATION RULE: If the video, audio, slides, or webpage clearly
+    teaches MULTIPLE DISTINCT standalone recipes (for example "3 Chicken Marinades",
+    "5 Easy Meal Prep Recipes"), extract EVERY distinct recipe as its own separate
+    entry inside the top-level "recipes" array, each with its own title, description,
+    servings, ingredients, steps (with its own videoTimestamp/videoEndTimestamp segment),
+    and tags. If the source teaches ONE recipe (including components like cake + frosting),
+    include only that single recipe in "recipes" (and mirror its fields at top level).
 
 JSON SCHEMA:
 {
   "needsMoreContent": false,
+  "recipes": [
+    {
+      "title": "",
+      "sourceAuthor": "",
+      "description": "",
+      "mainImageUrl": "",
+      "imageUrls": [],
+      "videoUrl": "",
+      "servings": 1,
+      "portionSize": null,
+      "notes": null,
+      "ingredients": [
+        {
+          "name": "",
+          "quantity": 0.0,
+          "unit": "",
+          "note": "",
+          "ingredientId": ""
+        }
+      ],
+      "steps": [
+        {
+          "instruction": "",
+          "timers": [],
+          "imageUrls": [],
+          "videoUrls": [],
+          "videoTimestamp": null,
+          "videoEndTimestamp": null
+        }
+      ],
+      "originalLanguage": "en",
+      "tags": []
+    }
+  ],
   "title": "",
   "sourceAuthor": "",
   "description": "",
@@ -65,24 +134,10 @@ JSON SCHEMA:
   "imageUrls": [],
   "videoUrl": "",
   "servings": 1,
-  "ingredients": [
-    {
-      "name": "",
-      "quantity": 0.0,
-      "unit": "",
-      "note": ""
-    }
-  ],
-  "steps": [
-    {
-      "instruction": "",
-      "timers": [],
-      "imageUrls": [],
-      "videoUrls": [],
-      "videoTimestamp": null,
-      "videoEndTimestamp": null
-    }
-  ],
+  "portionSize": null,
+  "notes": null,
+  "ingredients": [],
+  "steps": [],
   "originalLanguage": "en",
   "tags": []
 }
@@ -104,8 +159,8 @@ function needsMoreContent(reason = INSUFFICIENT_REASON) {
  * @return {string} JSON object text.
  */
 function cleanGeminiJson(text) {
-  const cleaned = text
-      .replace(/```json/g, "")
+  const cleaned = String(text || "")
+      .replace(/```json/gi, "")
       .replace(/```/g, "")
       .trim();
 
@@ -119,17 +174,50 @@ function cleanGeminiJson(text) {
   return cleaned.substring(start, end + 1);
 }
 
+function isSingleRecipePayload(value) {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      Array.isArray(value.ingredients) &&
+      value.ingredients.length > 0 &&
+      Array.isArray(value.steps) &&
+      value.steps.length > 0,
+  );
+}
+
+/**
+ * Extracts all valid recipe objects from either `value.recipes` or top-level
+ * fields while preserving backwards compatibility.
+ *
+ * @param {*} value Parsed response object.
+ * @return {Array<Object>}
+ */
+function extractRecipeItems(value) {
+  if (!value || value.needsMoreContent === true) return [];
+  const items = [];
+  if (Array.isArray(value.recipes)) {
+    for (const entry of value.recipes) {
+      if (isSingleRecipePayload(entry)) {
+        items.push(entry);
+      }
+    }
+  }
+  if (items.length === 0 && isSingleRecipePayload(value)) {
+    items.push(value);
+  }
+  return items;
+}
+
 /**
  * @param {*} value Parsed response object.
  * @return {boolean}
  */
 function hasRecipeResult(value) {
-  return value &&
-    value.needsMoreContent !== true &&
-    Array.isArray(value.ingredients) &&
-    value.ingredients.length > 0 &&
-    Array.isArray(value.steps) &&
-    value.steps.length > 0;
+  return Boolean(
+    value &&
+      value.needsMoreContent !== true &&
+      extractRecipeItems(value).length > 0,
+  );
 }
 
 /**
@@ -144,7 +232,67 @@ function decodeHtmlEntities(text) {
       .replace(/&quot;/g, "\"")
       .replace(/&#39;/g, "'")
       .replace(/&#x27;/g, "'")
-      .replace(/&nbsp;/g, " ");
+      .replace(/&apos;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&#160;/g, " ")
+      .replace(/&rsquo;/g, "'")
+      .replace(/&lsquo;/g, "'")
+      .replace(/&rdquo;/g, "\"")
+      .replace(/&ldquo;/g, "\"")
+      .replace(/&mdash;/g, "-")
+      .replace(/&ndash;/g, "-")
+      .replace(/&frac12;/g, "1/2")
+      .replace(/&frac14;/g, "1/4")
+      .replace(/&frac34;/g, "3/4")
+      .replace(/&#(\d+);/g, (m, code) => {
+        const n = parseInt(code, 10);
+        return Number.isFinite(n) ? String.fromCharCode(n) : m;
+      })
+      .replace(/&#x([0-9a-fA-F]+);/g, (m, hex) => {
+        const n = parseInt(hex, 16);
+        return Number.isFinite(n) ? String.fromCharCode(n) : m;
+      });
+}
+
+/**
+ * Strips inline HTML tags and decodes HTML entities cleanly.
+ *
+ * @param {string} text Raw text or HTML fragment.
+ * @return {string}
+ */
+function stripHtmlToPlainText(text) {
+  return decodeHtmlEntities(
+      String(text || "")
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<\/(?:p|div|li|h[1-6])>/gi, "\n")
+          .replace(/<[^>]*>/g, " "),
+  )
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s+/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+}
+
+/**
+ * Deduplicates an array of strings while preserving order.
+ *
+ * @param {Array<string>} list Input array.
+ * @return {Array<string>}
+ */
+function dedupeStrings(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
 }
 
 /**
@@ -191,11 +339,75 @@ function extractJsonAfterMarker(html, marker) {
 
     if (depth === 0) {
       const json = html.substring(start, i + 1);
-      return JSON.parse(json);
+      try {
+        return JSON.parse(json);
+      } catch (_) {
+        return null;
+      }
     }
   }
 
   return null;
+}
+
+/**
+ * Parses WebVTT or SRT subtitle text into a compact `[Xs] text` transcript.
+ *
+ * @param {string} rawSubtitle Raw VTT/SRT content.
+ * @return {string}
+ */
+function parseSubtitleTextToTranscript(rawSubtitle) {
+  if (!rawSubtitle || typeof rawSubtitle !== "string") return "";
+  const lines = rawSubtitle.replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let currentSec = null;
+  let buffer = [];
+
+  const flush = () => {
+    const text = decodeHtmlEntities(buffer.join(" "))
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (text) {
+      const line = currentSec !== null ? `[${currentSec}s] ${text}` : text;
+      if (out.length === 0 || out[out.length - 1] !== line) {
+        out.push(line);
+      }
+    }
+    buffer = [];
+  };
+
+  const timeRegex =
+    /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,]\d{1,3}\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,]\d{1,3}/;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flush();
+      continue;
+    }
+    if (
+      /^WEBVTT/i.test(line) ||
+      /^NOTE\b/i.test(line) ||
+      /^STYLE\b/i.test(line) ||
+      /^\d+$/.test(line)
+    ) {
+      continue;
+    }
+    const timeMatch = line.match(timeRegex);
+    if (timeMatch) {
+      flush();
+      const hours = timeMatch[1] ? parseInt(timeMatch[1], 10) : 0;
+      const mins = parseInt(timeMatch[2], 10) || 0;
+      const secs = parseInt(timeMatch[3], 10) || 0;
+      currentSec = hours * 3600 + mins * 60 + secs;
+      continue;
+    }
+    buffer.push(line);
+  }
+  flush();
+
+  return out.join("\n").trim();
 }
 
 /**
@@ -212,10 +424,7 @@ async function fetchCaptionTrackText(baseUrl) {
   const response = await axios.get(url.toString(), {
     timeout: 10000,
     headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-        "AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/120.0.0.0 Safari/537.36",
+      "User-Agent": BROWSER_USER_AGENT,
       "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
     },
   });
@@ -246,7 +455,12 @@ async function fetchCaptionTrackText(baseUrl) {
     return lines.join("\n").trim();
   }
 
-  return decodeHtmlEntities(String(data || ""))
+  const rawString = String(data || "");
+  if (/-->/.test(rawString)) {
+    return parseSubtitleTextToTranscript(rawString);
+  }
+
+  return decodeHtmlEntities(rawString)
       .replace(/<text[^>]*>/g, " ")
       .replace(/<\/text>/g, "\n")
       .replace(/<[^>]*>/g, "")
@@ -256,7 +470,7 @@ async function fetchCaptionTrackText(baseUrl) {
 
 /**
  * @param {string} videoId YouTube video ID.
- * @return {Promise<{title: string, description: string, transcript: string}>}
+ * @return {Promise<{title: string, description: string, transcript: string, author: string}>}
  */
 async function fetchYouTubeMetadataHtmlFallback(videoId) {
   try {
@@ -265,17 +479,14 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
         {
           timeout: 15000,
           headers: {
-            "User-Agent":
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-              "AppleWebKit/537.36 (KHTML, like Gecko) " +
-              "Chrome/120.0.0.0 Safari/537.36",
-            "Accept-Language":
-              "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+            "User-Agent": BROWSER_USER_AGENT,
+            "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+999",
           },
         },
     );
 
-    const html = response.data;
+    const html = typeof response.data === "string" ? response.data : "";
     const playerResponse =
       extractJsonAfterMarker(html, "ytInitialPlayerResponse") || {};
     const details = playerResponse.videoDetails || {};
@@ -313,6 +524,7 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
 
     return {
       title: details.title || "",
+      author: details.author || "",
       description: details.shortDescription || "",
       transcript,
     };
@@ -323,6 +535,7 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
 
     return {
       title: "",
+      author: "",
       description: "",
       transcript: "",
     };
@@ -395,7 +608,7 @@ function extractYoutubeTranscriptPackageText(result) {
 
 /**
  * @param {string} videoId YouTube video ID.
- * @return {Promise<{title: string, description: string, transcript: string}>}
+ * @return {Promise<{title: string, author: string, description: string, transcript: string}>}
  */
 async function fetchYouTubeMetadataAndTranscript(videoId) {
   const [defaultResult, idResult, enResult, htmlResult] =
@@ -429,6 +642,7 @@ async function fetchYouTubeMetadataAndTranscript(videoId) {
       htmlResult.value :
       {
         title: "",
+        author: "",
         description: "",
         transcript: "",
       };
@@ -440,85 +654,55 @@ async function fetchYouTubeMetadataAndTranscript(videoId) {
     );
   }
 
-  logger.info(
-      "YouTube metadata result",
-      {
-        title: Boolean(htmlData.title),
-        descriptionChars: htmlData.description.length,
-        transcriptChars: transcript.length,
-      },
-  );
+  logger.info("YouTube metadata result", {
+    title: Boolean(htmlData.title),
+    descriptionChars: htmlData.description.length,
+    transcriptChars: transcript.length,
+  });
 
   return {
     title: htmlData.title || "",
+    author: htmlData.author || "",
     description: htmlData.description || "",
     transcript,
   };
 }
 
 /**
- * @param {*} value Value to search.
+ * Unwraps login-wall redirect URLs such as Instagram `/accounts/login/?next=...`
+ * or Facebook `/login/?next=...` back to the canonical target post URL.
+ *
+ * @param {string} url Candidate URL.
  * @return {string}
  */
-function findDirectVideoUrl(value) {
-  if (!value) return "";
+function unwrapLoginRedirectUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const lowerPath = parsed.pathname.toLowerCase();
+    const isLoginGate =
+      lowerPath.includes("/login") ||
+      lowerPath.includes("/accounts/login") ||
+      lowerPath.includes("/signin") ||
+      lowerPath.includes("/checkpoint");
+    if (!isLoginGate) return trimmed;
 
-  if (typeof value === "string") {
-    const lower = value.toLowerCase();
-
-    const looksVideo =
-      lower.includes(".mp4") ||
-      lower.includes("videoplayback") ||
-      lower.includes("video") ||
-      lower.includes("playaddr") ||
-      lower.includes("download");
-
-    const looksUrl =
-      lower.startsWith("http://") ||
-      lower.startsWith("https://");
-
-    if (looksUrl && looksVideo) {
-      return value;
-    }
-
-    return "";
-  }
-
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findDirectVideoUrl(item);
-      if (found) return found;
-    }
-    return "";
-  }
-
-  if (typeof value === "object") {
-    const priorityKeys = [
-      "videoUrl",
-      "video_url",
-      "downloadUrl",
-      "download_url",
-      "playAddr",
-      "play_addr",
-      "url",
-      "src",
-      "media",
-    ];
-
-    for (const key of priorityKeys) {
-      if (Object.prototype.hasOwnProperty.call(value, key)) {
-        const found = findDirectVideoUrl(value[key]);
-        if (found) return found;
+    for (const key of ["next", "redirect_url", "redirect", "url", "u"]) {
+      const target = parsed.searchParams.get(key);
+      if (!target) continue;
+      const decoded = target.trim();
+      if (/^https?:\/\//i.test(decoded)) {
+        return decoded;
+      }
+      if (decoded.startsWith("/")) {
+        return `${parsed.origin}${decoded}`;
       }
     }
-
-    for (const key of Object.keys(value)) {
-      const found = findDirectVideoUrl(value[key]);
-      if (found) return found;
-    }
+  } catch (_) {
+    // Keep original string if URL parsing fails.
   }
-
-  return "";
+  return trimmed;
 }
 
 /**
@@ -550,7 +734,8 @@ function decodeJsonEscapedString(raw) {
 }
 
 /**
- * Resolves shortlinks and share redirects (TikTok, Instagram, Facebook, Reddit, X, Pinterest).
+ * Resolves shortlinks and share redirects (TikTok, Instagram, Facebook, Reddit, X, Pinterest, etc.)
+ * and unwraps login-wall `?next=` redirects.
  *
  * @param {string} url Input URL.
  * @return {Promise<string>}
@@ -559,12 +744,11 @@ async function resolveSocialRedirectUrl(url) {
   try {
     const res = await axios.get(url, {
       timeout: 8000,
-      maxRedirects: 6,
+      maxRedirects: 8,
       validateStatus: (s) => s >= 200 && s < 500,
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
-          "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "User-Agent": MOBILE_USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     });
     const finalUrl =
@@ -572,7 +756,10 @@ async function resolveSocialRedirectUrl(url) {
       res.request.res &&
       res.request.res.responseUrl;
     if (finalUrl && typeof finalUrl === "string" && finalUrl.startsWith("http")) {
-      return finalUrl;
+      const unwrapped = unwrapLoginRedirectUrl(finalUrl);
+      if (unwrapped && unwrapped !== url) {
+        return unwrapped;
+      }
     }
     if (typeof res.data === "string" && res.data.trim()) {
       const $ = cheerio.load(res.data);
@@ -580,13 +767,13 @@ async function resolveSocialRedirectUrl(url) {
         $("meta[property=\"og:url\"]").attr("content") ||
         $("link[rel=\"canonical\"]").attr("href");
       if (canonical && canonical.startsWith("http")) {
-        return decodeHtmlEntities(canonical.trim());
+        return unwrapLoginRedirectUrl(decodeHtmlEntities(canonical.trim()));
       }
     }
   } catch (_) {
     // Keep original URL on failure.
   }
-  return url;
+  return unwrapLoginRedirectUrl(url);
 }
 
 /**
@@ -604,15 +791,603 @@ function isSocialLoginBoilerplate(text) {
     lower.includes("login • instagram") ||
     lower.includes("sign up to see photos and videos") ||
     lower.includes("log in to instagram") ||
+    lower.includes("log in to facebook") ||
+    lower.includes("log into facebook") ||
     lower.includes("log in or sign up to view") ||
+    lower.includes("see posts, photos and more on facebook") ||
+    lower.includes("you must log in to continue") ||
     lower.includes("javascript is not available") ||
+    lower.includes("something went wrong, but don’t fret") ||
+    lower.includes("something went wrong, but don't fret") ||
     lower === "instagram" ||
-    lower === "facebook"
+    lower === "facebook" ||
+    lower === "tiktok" ||
+    lower === "tiktok - make your day" ||
+    lower === "x" ||
+    lower === "twitter"
   );
 }
 
 /**
- * Parses Instagram `/p/{shortcode}/embed/captioned/` or OpenGraph HTML.
+ * Returns true when URL looks like an image file or image thumbnail endpoint.
+ *
+ * @param {string} url Candidate URL.
+ * @return {boolean}
+ */
+function looksLikeImageUrl(url) {
+  const lower = String(url || "").trim().toLowerCase();
+  if (!lower) return false;
+  if (/\.(jpe?g|png|webp|gif|bmp|avif|heic|svg)(\?|#|$)/i.test(lower)) {
+    return true;
+  }
+  if (
+    lower.includes("pbs.twimg.com/") ||
+    lower.includes("i.ytimg.com/") ||
+    lower.includes("img.youtube.com/") ||
+    lower.includes("preview.redd.it/") ||
+    lower.includes("i.redd.it/") ||
+    lower.includes("i.pinimg.com/")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isDirectVideoFileUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  if (looksLikeImageUrl(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const lowerPath = parsed.pathname.toLowerCase();
+    if (/\.(mp4|mov|webm|m4v|3gp|mkv|ogv)(\?|#|$)/i.test(lowerPath)) {
+      return true;
+    }
+    const mimeHint = parsed.searchParams.get("mime_type") ||
+      parsed.searchParams.get("mime") ||
+      "";
+    if (mimeHint.toLowerCase().startsWith("video/")) return true;
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isDirectAudioFileUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return /\.(mp3|m4a|wav|ogg|aac|flac|opus)$/i.test(parsed.pathname);
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isDirectImageFileUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return /\.(jpe?g|png|webp|heic|gif)$/i.test(parsed.pathname);
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isDirectPdfFileUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return /\.pdf$/i.test(parsed.pathname);
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isDirectMediaUrl(url) {
+  return (
+    isDirectVideoFileUrl(url) ||
+    isDirectAudioFileUrl(url) ||
+    isDirectImageFileUrl(url) ||
+    isDirectPdfFileUrl(url)
+  );
+}
+
+/**
+ * @param {string} url Any YouTube URL.
+ * @return {string}
+ */
+function extractYouTubeVideoId(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "youtu.be" || host.endsWith(".youtu.be")) {
+      const seg = parsed.pathname.split("/").filter(Boolean)[0] || "";
+      if (/^[A-Za-z0-9_-]{6,20}$/.test(seg)) return seg;
+    }
+    if (
+      host.includes("youtube.com") ||
+      host.includes("youtube-nocookie.com")
+    ) {
+      const vParam = parsed.searchParams.get("v");
+      if (vParam && /^[A-Za-z0-9_-]{6,20}$/.test(vParam)) return vParam;
+      const pathMatch = parsed.pathname.match(
+          /^\/(?:shorts|embed|v|live)\/([A-Za-z0-9_-]{6,20})/i,
+      );
+      if (pathMatch && pathMatch[1]) return pathMatch[1];
+    }
+  } catch (_) {
+    // Fallback to regex below for partial strings.
+  }
+  const match = trimmed.match(
+      /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/i,
+  );
+  return match ? match[1] : "";
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isYouTubeUrl(url) {
+  const lower = String(url || "").toLowerCase();
+  if (
+    !lower.includes("youtube.com") &&
+    !lower.includes("youtube-nocookie.com") &&
+    !lower.includes("youtu.be")
+  ) {
+    return false;
+  }
+  return Boolean(extractYouTubeVideoId(url));
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isVideoSocialUrl(url) {
+  const lower = String(url || "").toLowerCase();
+
+  return (
+    isYouTubeUrl(url) ||
+    isDirectVideoFileUrl(url) ||
+    lower.includes("tiktok.com") ||
+    lower.includes("douyin.com") ||
+    lower.includes("instagram.com") ||
+    lower.includes("instagr.am") ||
+    lower.includes("facebook.com") ||
+    lower.includes("fb.watch") ||
+    lower.includes("fb.me") ||
+    lower.includes("x.com") ||
+    lower.includes("twitter.com") ||
+    lower.includes("t.co/") ||
+    lower.includes("fxtwitter.com") ||
+    lower.includes("vxtwitter.com") ||
+    lower.includes("fixupx.com") ||
+    lower.includes("reddit.com") ||
+    lower.includes("redd.it") ||
+    lower.includes("v.redd.it") ||
+    lower.includes("pinterest.") ||
+    lower.includes("pin.it") ||
+    lower.includes("threads.net") ||
+    lower.includes("threads.com") ||
+    lower.includes("vimeo.com") ||
+    lower.includes("dailymotion.com") ||
+    lower.includes("dai.ly") ||
+    lower.includes("bilibili.com") ||
+    lower.includes("b23.tv") ||
+    lower.includes("xiaohongshu.com") ||
+    lower.includes("xhslink.com") ||
+    lower.includes("lemon8-app.com") ||
+    lower.includes("snackvideo.com") ||
+    lower.includes("likee.video") ||
+    lower.includes("streamable.com") ||
+    lower.includes("loom.com") ||
+    lower.includes("twitch.tv") ||
+    lower.includes("rumble.com") ||
+    lower.includes("kwai.com") ||
+    lower.includes("kuaishou.com")
+  );
+}
+
+/**
+ * Returns true only when `url` is a YouTube link or a direct playable media
+ * stream (e.g. `.mp4`, `.m3u8`, `.webm`, or known media stream CDNs), rather
+ * than a social post HTML webpage URL or image thumbnail.
+ *
+ * @param {string} url Candidate video URL.
+ * @return {boolean}
+ */
+function isPlayableVideoStreamUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return false;
+  if (looksLikeImageUrl(trimmed)) return false;
+  if (isYouTubeUrl(trimmed)) return true;
+
+  const lower = trimmed.toLowerCase();
+  if (
+    /\.(mp4|m3u8|webm|mov|m4v|mpd|3gp)(\?|#|$)/i.test(lower) ||
+    lower.includes("video.twimg.com") ||
+    lower.includes("googlevideo.com") ||
+    lower.includes("tiktokcdn") ||
+    (lower.includes("tikwm.com") &&
+      (lower.includes("/video/") || lower.includes("/play"))) ||
+    (lower.includes("cdninstagram.com") &&
+      (lower.includes(".mp4") || lower.includes("/v/t"))) ||
+    (lower.includes("fbcdn.net") &&
+      (lower.includes(".mp4") || lower.includes("video"))) ||
+    lower.includes("xhscdn.com") ||
+    lower.includes("pinimg.com/videos/") ||
+    lower.includes("vimeocdn.com") ||
+    lower.includes("cdn-cf-east.streamable.com") ||
+    (lower.includes("v.redd.it") &&
+      (lower.includes("dash_") ||
+        lower.includes("cmaf_") ||
+        lower.includes("hls"))) ||
+    (lower.includes("firebasestorage.googleapis.com") &&
+      /\.(mp4|mov|webm|m4v)/i.test(decodeURIComponent(lower)))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns true when `url` can be downloaded as a binary video file and uploaded
+ * to Gemini File API (excludes YouTube web URLs and HLS/DASH text manifests).
+ *
+ * @param {string} url Candidate video URL.
+ * @return {boolean}
+ */
+function isDownloadableVideoFileUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return false;
+  if (isYouTubeUrl(trimmed) || looksLikeImageUrl(trimmed)) return false;
+  const lower = trimmed.toLowerCase();
+  if (/\.(m3u8|mpd)(\?|#|$)/i.test(lower) || lower.includes("hlsplaylist")) {
+    return false;
+  }
+  return isPlayableVideoStreamUrl(trimmed) || isDirectVideoFileUrl(trimmed);
+}
+
+/**
+ * Collects an ordered, deduplicated list of verifiable downloadable video stream
+ * URLs from a metadata payload, prioritizing compact MP4 streams first.
+ *
+ * @param {*} value Value to search.
+ * @return {Array<string>}
+ */
+function findDirectVideoUrls(value) {
+  const candidates = [];
+  const seen = new Set();
+
+  const addCandidate = (raw, allowTrustedKey = false) => {
+    if (typeof raw !== "string") return;
+    const trimmed = raw.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    if (looksLikeImageUrl(trimmed)) return;
+    if (isYouTubeUrl(trimmed)) return;
+    const lower = trimmed.toLowerCase();
+    if (/\.(m3u8|mpd)(\?|#|$)/i.test(lower)) return;
+
+    const isVerified = isDownloadableVideoFileUrl(trimmed);
+    const isSocialHtmlPage =
+      /https?:\/\/(?:www\.|m\.)?(?:tiktok\.com\/@|instagram\.com\/(?:p|reel|reels|tv)\/|facebook\.com\/(?:reel|watch|share)|x\.com\/[^/]+\/status|twitter\.com\/[^/]+\/status|reddit\.com\/r\/|pinterest\.[^/]+\/pin\/)/i.test(
+          trimmed,
+      );
+    if (isSocialHtmlPage) return;
+
+    if (isVerified || allowTrustedKey) {
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        candidates.push(trimmed);
+      }
+    }
+  };
+
+  const priorityKeys = [
+    "videoUrls",
+    "videoUrl",
+    "video_url",
+    "play",
+    "browser_native_sd_url",
+    "playable_url",
+    "sd_src_no_ratelimit",
+    "sd_src",
+    "browser_native_hd_url",
+    "playable_url_quality_hd",
+    "hdplay",
+    "hd_src_no_ratelimit",
+    "hd_src",
+    "playAddr",
+    "play_addr",
+    "downloadAddr",
+    "downloadUrl",
+    "download_url",
+    "wmplay",
+    "fallback_url",
+    "contentUrl",
+    "video_versions",
+    "url",
+    "src",
+    "media",
+  ];
+
+  const trustedMediaKeys = new Set([
+    "videoUrls",
+    "videoUrl",
+    "video_url",
+    "play",
+    "hdplay",
+    "wmplay",
+    "browser_native_sd_url",
+    "browser_native_hd_url",
+    "playable_url",
+    "playable_url_quality_hd",
+    "sd_src",
+    "sd_src_no_ratelimit",
+    "hd_src",
+    "hd_src_no_ratelimit",
+    "playAddr",
+    "play_addr",
+    "downloadAddr",
+    "downloadUrl",
+    "download_url",
+    "fallback_url",
+    "contentUrl",
+  ]);
+
+  const skipKeys = new Set([
+    "thumbnail",
+    "thumbnailUrl",
+    "thumbnail_url",
+    "cover",
+    "origin_cover",
+    "avatar",
+    "images",
+    "carouselImages",
+    "metaImages",
+    "photos",
+    "audioUrl",
+    "outboundUrl",
+    "sourceUrl",
+    "permalink",
+  ]);
+
+  const visit = (node, trustedKey = false, depth = 0) => {
+    if (!node || depth > 8) return;
+    if (typeof node === "string") {
+      addCandidate(node, trustedKey);
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        visit(item, trustedKey, depth + 1);
+      }
+      return;
+    }
+    if (typeof node === "object") {
+      for (const key of priorityKeys) {
+        if (Object.prototype.hasOwnProperty.call(node, key)) {
+          visit(node[key], trustedMediaKeys.has(key), depth + 1);
+        }
+      }
+      for (const key of Object.keys(node)) {
+        if (skipKeys.has(key) || priorityKeys.includes(key)) continue;
+        visit(node[key], false, depth + 1);
+      }
+    }
+  };
+
+  visit(value);
+  return candidates;
+}
+
+/**
+ * @param {*} value Value to search.
+ * @return {string}
+ */
+function findDirectVideoUrl(value) {
+  const urls = findDirectVideoUrls(value);
+  return urls.length > 0 ? urls[0] : "";
+}
+
+/**
+ * Builds platform-appropriate Referer/Origin headers so CDN media downloads do
+ * not fail with HTTP 403 Forbidden.
+ *
+ * @param {string} mediaUrl Target video/audio/image URL.
+ * @param {string=} sourceUrl Original page URL.
+ * @return {Object}
+ */
+function refererHeadersForUrl(mediaUrl, sourceUrl = "") {
+  const lower = `${mediaUrl || ""} ${sourceUrl || ""}`.toLowerCase();
+  const headers = {
+    "User-Agent": BROWSER_USER_AGENT,
+    "Accept": "*/*",
+    "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+  };
+  if (lower.includes("tiktok") || lower.includes("tikwm")) {
+    headers["Referer"] = "https://www.tiktok.com/";
+    headers["Origin"] = "https://www.tiktok.com";
+  } else if (lower.includes("instagram") || lower.includes("cdninstagram")) {
+    headers["Referer"] = "https://www.instagram.com/";
+    headers["Origin"] = "https://www.instagram.com";
+  } else if (lower.includes("facebook") || lower.includes("fbcdn")) {
+    headers["Referer"] = "https://www.facebook.com/";
+    headers["Origin"] = "https://www.facebook.com";
+  } else if (lower.includes("bilibili") || lower.includes("bilivideo")) {
+    headers["Referer"] = "https://www.bilibili.com/";
+  } else if (lower.includes("xiaohongshu") || lower.includes("xhscdn")) {
+    headers["Referer"] = "https://www.xiaohongshu.com/";
+  } else if (lower.includes("vimeo") || lower.includes("vimeocdn")) {
+    headers["Referer"] = "https://vimeo.com/";
+  } else if (lower.includes("pinterest") || lower.includes("pinimg")) {
+    headers["Referer"] = "https://www.pinterest.com/";
+  } else if (lower.includes("reddit") || lower.includes("redd.it")) {
+    headers["Referer"] = "https://www.reddit.com/";
+  }
+  return headers;
+}
+
+/**
+ * Parses TikTok HTML hydration data (`__UNIVERSAL_DATA_FOR_REHYDRATION__` or `SIGI_STATE`)
+ * for caption, author, direct video streams, subtitle tracks, and photo carousels.
+ *
+ * @param {string} html Raw TikTok HTML.
+ * @return {Object}
+ */
+function parseTikTokHtml(html) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+    videoUrls: [],
+    carouselImages: [],
+    subtitleUrls: [],
+  };
+  if (!html || typeof html !== "string") return out;
+
+  const $ = cheerio.load(html);
+
+  const inspectItemStruct = (item) => {
+    if (!item || typeof item !== "object") return;
+    const desc = String(item.desc || "").trim();
+    if (desc && !isSocialLoginBoilerplate(desc) && desc.length > out.caption.length) {
+      out.caption = decodeHtmlEntities(desc);
+      out.description = out.caption;
+      const firstLine = out.caption.split("\n")[0].trim();
+      out.title = firstLine.length > 120 ? `${firstLine.substring(0, 120)}...` : firstLine;
+    }
+    if (item.author && typeof item.author === "object") {
+      out.author = out.author || item.author.nickname || item.author.uniqueId || "";
+    }
+    if (item.video && typeof item.video === "object") {
+      const vid = item.video;
+      if (vid.playAddr && String(vid.playAddr).startsWith("http")) {
+        out.videoUrls.push(String(vid.playAddr).trim());
+      }
+      if (vid.downloadAddr && String(vid.downloadAddr).startsWith("http")) {
+        out.videoUrls.push(String(vid.downloadAddr).trim());
+      }
+      if (Array.isArray(vid.bitrateInfo)) {
+        for (const info of vid.bitrateInfo) {
+          const playAddr = info && info.PlayAddr;
+          if (playAddr && Array.isArray(playAddr.UrlList)) {
+            for (const u of playAddr.UrlList) {
+              if (typeof u === "string" && u.startsWith("http")) {
+                out.videoUrls.push(u.trim());
+              }
+            }
+          }
+        }
+      }
+      for (const k of ["originCover", "cover", "dynamicCover"]) {
+        if (!out.thumbnailUrl && vid[k] && String(vid[k]).startsWith("http")) {
+          out.thumbnailUrl = String(vid[k]).trim();
+        }
+      }
+      if (Array.isArray(vid.subtitleInfos)) {
+        for (const sub of vid.subtitleInfos) {
+          if (sub && sub.Url && String(sub.Url).startsWith("http")) {
+            out.subtitleUrls.push({
+              url: String(sub.Url).trim(),
+              lang: String(sub.LanguageCodeName || "").toLowerCase(),
+            });
+          }
+        }
+      }
+    }
+    if (item.imagePost && Array.isArray(item.imagePost.images)) {
+      for (const imgEntry of item.imagePost.images) {
+        const urlList = imgEntry && imgEntry.imageURL && imgEntry.imageURL.urlList;
+        if (Array.isArray(urlList) && urlList[0] && String(urlList[0]).startsWith("http")) {
+          out.carouselImages.push(String(urlList[0]).trim());
+        }
+      }
+    }
+  };
+
+  const universalRaw = $("#__UNIVERSAL_DATA_FOR_REHYDRATION__").html();
+  if (universalRaw) {
+    try {
+      const parsed = JSON.parse(universalRaw.trim());
+      const scope = parsed && parsed["__DEFAULT_SCOPE__"];
+      const detail = scope && scope["webapp.video-detail"];
+      const itemStruct = detail && detail.itemInfo && detail.itemInfo.itemStruct;
+      inspectItemStruct(itemStruct);
+    } catch (_) {
+      // Ignore invalid hydration JSON.
+    }
+  }
+
+  const sigiRaw = $("#SIGI_STATE").html();
+  if (sigiRaw && !out.caption) {
+    try {
+      const parsed = JSON.parse(sigiRaw.trim());
+      const itemModule = parsed && parsed.ItemModule;
+      if (itemModule && typeof itemModule === "object") {
+        const firstItem = Object.values(itemModule)[0];
+        inspectItemStruct(firstItem);
+      }
+    } catch (_) {
+      // Ignore invalid SIGI_STATE JSON.
+    }
+  }
+
+  if (!out.caption) {
+    const ogDesc =
+      $("meta[property=\"og:description\"]").attr("content") ||
+      $("meta[name=\"description\"]").attr("content") ||
+      "";
+    const decoded = decodeHtmlEntities(ogDesc.trim());
+    if (decoded && !isSocialLoginBoilerplate(decoded)) {
+      out.caption = decoded;
+      out.description = decoded;
+    }
+  }
+
+  if (!out.thumbnailUrl) {
+    const ogImg = $("meta[property=\"og:image\"]").attr("content") || "";
+    if (ogImg.startsWith("http")) out.thumbnailUrl = decodeHtmlEntities(ogImg.trim());
+  }
+
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.videoUrl = out.videoUrls[0] || "";
+  out.carouselImages = dedupeStrings(out.carouselImages);
+  return out;
+}
+
+/**
+ * Parses Instagram `/p/{shortcode}/embed/captioned/` or OpenGraph HTML,
+ * including double-escaped `contextJSON` and carousel slide images.
  *
  * @param {string} html Raw HTML.
  * @return {Object}
@@ -625,6 +1400,8 @@ function parseInstagramEmbedHtml(html) {
     author: "",
     thumbnailUrl: "",
     videoUrl: "",
+    videoUrls: [],
+    carouselImages: [],
   };
   if (!html || typeof html !== "string") return out;
 
@@ -663,20 +1440,23 @@ function parseInstagramEmbedHtml(html) {
     }
   }
 
-  const videoUrlMatch = searchableSource.match(
-      /"video_url"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
-  );
-  if (videoUrlMatch && videoUrlMatch[1]) {
-    const decodedVid = decodeJsonEscapedString(videoUrlMatch[1]);
+  const videoRegex = /"video_url"\s*:\s*"((?:[^"\\]|\\.)*)"/gi;
+  let vidMatch;
+  while ((vidMatch = videoRegex.exec(searchableSource)) !== null) {
+    const decodedVid = decodeJsonEscapedString(vidMatch[1]);
     if (decodedVid.startsWith("http")) {
-      out.videoUrl = decodedVid;
+      out.videoUrls.push(decodedVid);
     }
+  }
+  if (out.videoUrls.length > 0) {
+    out.videoUrl = out.videoUrls[0];
   }
 
   if (!out.caption) {
     const capRegexes = [
       /"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
       /"caption"\s*:\s*\{\s*(?:[^{}]*,)?\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
+      /"accessibility_caption"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
     ];
     for (const rx of capRegexes) {
       const m = searchableSource.match(rx);
@@ -691,17 +1471,20 @@ function parseInstagramEmbedHtml(html) {
     }
   }
 
-  const displayUrlMatch = searchableSource.match(
-      /"display_url"\s*:\s*"((?:[^"\\]|\\.)*)"/i,
-  );
-  if (displayUrlMatch && displayUrlMatch[1]) {
-    const img = decodeJsonEscapedString(displayUrlMatch[1]);
-    if (img.startsWith("http")) out.thumbnailUrl = img;
+  const displayRegex = /"display_url"\s*:\s*"((?:[^"\\]|\\.)*)"/gi;
+  let dispMatch;
+  while ((dispMatch = displayRegex.exec(searchableSource)) !== null) {
+    const img = decodeJsonEscapedString(dispMatch[1]);
+    if (img.startsWith("http")) {
+      if (!out.thumbnailUrl) out.thumbnailUrl = img;
+      out.carouselImages.push(img);
+    }
   }
   if (!out.thumbnailUrl) {
     const embImg = $("img.EmbeddedMediaImage").first().attr("src");
     if (embImg && embImg.startsWith("http")) {
       out.thumbnailUrl = decodeHtmlEntities(embImg);
+      out.carouselImages.push(out.thumbnailUrl);
     }
   }
 
@@ -728,15 +1511,15 @@ function parseInstagramEmbedHtml(html) {
     }
   }
 
-  if (!out.videoUrl) {
-    const ogVideo =
-      $("meta[property=\"og:video:secure_url\"]").attr("content") ||
-      $("meta[property=\"og:video\"]").attr("content") ||
-      $("meta[property=\"og:video:url\"]").attr("content") ||
-      "";
-    if (ogVideo && ogVideo.startsWith("http")) {
-      out.videoUrl = decodeHtmlEntities(ogVideo.trim());
-    }
+  const ogVideo =
+    $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+    $("meta[property=\"og:video\"]").attr("content") ||
+    $("meta[property=\"og:video:url\"]").attr("content") ||
+    "";
+  if (ogVideo && ogVideo.startsWith("http")) {
+    const decodedOgVid = decodeHtmlEntities(ogVideo.trim());
+    out.videoUrls.push(decodedOgVid);
+    if (!out.videoUrl) out.videoUrl = decodedOgVid;
   }
 
   if (!out.thumbnailUrl) {
@@ -746,8 +1529,12 @@ function parseInstagramEmbedHtml(html) {
       "";
     if (ogImg && ogImg.startsWith("http")) {
       out.thumbnailUrl = decodeHtmlEntities(ogImg.trim());
+      out.carouselImages.push(out.thumbnailUrl);
     }
   }
+
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.carouselImages = dedupeStrings(out.carouselImages);
 
   if (out.caption) {
     const firstLine = out.caption.split("\n")[0].trim();
@@ -758,7 +1545,8 @@ function parseInstagramEmbedHtml(html) {
 }
 
 /**
- * Parses FxTwitter, VxTwitter, or Twitter Syndication JSON payload.
+ * Parses FxTwitter, VxTwitter, or Twitter Syndication JSON payload,
+ * including quoted tweets, long-form articles, videos, and recipe photo cards.
  *
  * @param {Object} data Parsed JSON object.
  * @return {Object}
@@ -771,43 +1559,58 @@ function parseTwitterApiPayload(data) {
     author: "",
     thumbnailUrl: "",
     videoUrl: "",
+    videoUrls: [],
+    carouselImages: [],
   };
   if (!data || typeof data !== "object") return out;
 
   const tweet = data.tweet && typeof data.tweet === "object" ? data.tweet : data;
 
-  let articleText = "";
-  if (tweet.article && typeof tweet.article === "object") {
-    const artTitle = tweet.article.title || "";
-    const blocks =
-      tweet.article.content && Array.isArray(tweet.article.content.blocks) ?
-        tweet.article.content.blocks
-            .map((b) => (b && b.text ? String(b.text).trim() : ""))
-            .filter(Boolean)
-            .join("\n") :
-        tweet.article.preview_text || "";
-    articleText = [artTitle, blocks].filter(Boolean).join("\n\n");
-  }
+  const extractTweetText = (node) => {
+    if (!node || typeof node !== "object") return "";
+    let articleText = "";
+    if (node.article && typeof node.article === "object") {
+      const artTitle = node.article.title || "";
+      const blocks =
+        node.article.content && Array.isArray(node.article.content.blocks) ?
+          node.article.content.blocks
+              .map((b) => (b && b.text ? String(b.text).trim() : ""))
+              .filter(Boolean)
+              .join("\n") :
+          node.article.preview_text || "";
+      articleText = [artTitle, blocks].filter(Boolean).join("\n\n");
+    }
 
-  const noteTweetText =
-    tweet.note_tweet &&
-    tweet.note_tweet.note_tweet_results &&
-    tweet.note_tweet.note_tweet_results.result &&
-    tweet.note_tweet.note_tweet_results.result.text ?
-      String(tweet.note_tweet.note_tweet_results.result.text) :
-      "";
+    const noteTweetText =
+      node.note_tweet &&
+      node.note_tweet.note_tweet_results &&
+      node.note_tweet.note_tweet_results.result &&
+      node.note_tweet.note_tweet_results.result.text ?
+        String(node.note_tweet.note_tweet_results.result.text) :
+        "";
 
-  const rawText =
-    articleText ||
-    noteTweetText ||
-    (tweet.raw_text && tweet.raw_text.text) ||
-    tweet.text ||
-    tweet.full_text ||
-    "";
-  if (rawText) {
-    out.caption = String(rawText).trim();
-    out.description = out.caption;
-    const firstLine = out.caption.split("\n")[0].trim();
+    return String(
+        articleText ||
+        noteTweetText ||
+        (node.raw_text && node.raw_text.text) ||
+        node.text ||
+        node.full_text ||
+        "",
+    ).trim();
+  };
+
+  const mainText = extractTweetText(tweet);
+  const quotedNode = tweet.quote || tweet.quoted_tweet || null;
+  const quotedText = extractTweetText(quotedNode);
+  const combinedText = [
+    mainText,
+    quotedText ? `QUOTED POST:\n${quotedText}` : "",
+  ].filter(Boolean).join("\n\n");
+
+  if (combinedText) {
+    out.caption = combinedText;
+    out.description = combinedText;
+    const firstLine = (mainText || quotedText).split("\n")[0].trim();
     out.title = firstLine.length > 100 ? `${firstLine.substring(0, 100)}...` : firstLine;
   }
 
@@ -819,76 +1622,99 @@ function parseTwitterApiPayload(data) {
     out.author = tweet.user_name || tweet.user_screen_name || "";
   }
 
-  if (tweet.media && typeof tweet.media === "object") {
-    if (Array.isArray(tweet.media.videos) && tweet.media.videos.length > 0) {
-      const v = tweet.media.videos[0];
-      if (v && v.url) out.videoUrl = String(v.url).trim();
-      if (v && v.thumbnail_url) out.thumbnailUrl = String(v.thumbnail_url).trim();
-    }
-    if (!out.thumbnailUrl && Array.isArray(tweet.media.photos) && tweet.media.photos.length > 0) {
-      const p = tweet.media.photos[0];
-      if (p && p.url) out.thumbnailUrl = String(p.url).trim();
-    }
-  }
-
-  if (Array.isArray(tweet.media_extended)) {
-    for (const m of tweet.media_extended) {
-      if (!m || typeof m !== "object") continue;
-      if ((m.type === "video" || m.type === "gif") && m.url && !out.videoUrl) {
-        out.videoUrl = String(m.url).trim();
-      }
-      if (m.thumbnail_url && !out.thumbnailUrl) {
-        out.thumbnailUrl = String(m.thumbnail_url).trim();
-      } else if (m.url && !out.thumbnailUrl && m.type === "image") {
-        out.thumbnailUrl = String(m.url).trim();
-      }
-    }
-  }
-
-  const pickBestVariant = (variants) => {
-    if (!Array.isArray(variants)) return "";
-    let bestUrl = "";
-    let bestBitrate = -1;
+  const pickMp4Variants = (variants) => {
+    if (!Array.isArray(variants)) return [];
+    const mp4s = [];
     for (const v of variants) {
       if (!v || typeof v !== "object") continue;
       const cType = String(v.content_type || v.type || "").toLowerCase();
       const vUrl = String(v.url || v.src || "").trim();
       if (!vUrl) continue;
       if (cType.includes("mp4") || vUrl.includes(".mp4")) {
-        const br = Number(v.bitrate) || 0;
-        if (br >= bestBitrate) {
-          bestBitrate = br;
-          bestUrl = vUrl;
+        mp4s.push({url: vUrl, bitrate: Number(v.bitrate) || 0});
+      }
+    }
+    mp4s.sort((a, b) => b.bitrate - a.bitrate);
+    return mp4s.map((x) => x.url);
+  };
+
+  const collectMediaFromNode = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.media && typeof node.media === "object") {
+      if (Array.isArray(node.media.videos)) {
+        for (const v of node.media.videos) {
+          if (v && v.url) out.videoUrls.push(String(v.url).trim());
+          if (v && Array.isArray(v.variants)) {
+            out.videoUrls.push(...pickMp4Variants(v.variants));
+          }
+          if (v && v.thumbnail_url && !out.thumbnailUrl) {
+            out.thumbnailUrl = String(v.thumbnail_url).trim();
+          }
+        }
+      }
+      if (Array.isArray(node.media.photos)) {
+        for (const p of node.media.photos) {
+          if (p && p.url) {
+            const pUrl = String(p.url).trim();
+            out.carouselImages.push(pUrl);
+            if (!out.thumbnailUrl) out.thumbnailUrl = pUrl;
+          }
         }
       }
     }
-    return bestUrl;
+
+    if (Array.isArray(node.media_extended)) {
+      for (const m of node.media_extended) {
+        if (!m || typeof m !== "object") continue;
+        if ((m.type === "video" || m.type === "gif") && m.url) {
+          out.videoUrls.push(String(m.url).trim());
+        }
+        if (m.thumbnail_url && !out.thumbnailUrl) {
+          out.thumbnailUrl = String(m.thumbnail_url).trim();
+        }
+        if (m.url && m.type === "image") {
+          const imgUrl = String(m.url).trim();
+          out.carouselImages.push(imgUrl);
+          if (!out.thumbnailUrl) out.thumbnailUrl = imgUrl;
+        }
+      }
+    }
+
+    if (node.video && Array.isArray(node.video.variants)) {
+      out.videoUrls.push(...pickMp4Variants(node.video.variants));
+      if (!out.thumbnailUrl && node.video.poster) {
+        out.thumbnailUrl = String(node.video.poster).trim();
+      }
+    }
+
+    if (Array.isArray(node.mediaDetails)) {
+      for (const md of node.mediaDetails) {
+        if (!md || typeof md !== "object") continue;
+        if (md.media_url_https) {
+          const imgUrl = String(md.media_url_https).trim();
+          if (!out.thumbnailUrl) out.thumbnailUrl = imgUrl;
+          if (md.type === "photo") out.carouselImages.push(imgUrl);
+        }
+        if (md.video_info && Array.isArray(md.video_info.variants)) {
+          out.videoUrls.push(...pickMp4Variants(md.video_info.variants));
+        }
+      }
+    }
   };
 
-  if (!out.videoUrl && tweet.video && Array.isArray(tweet.video.variants)) {
-    out.videoUrl = pickBestVariant(tweet.video.variants);
-    if (!out.thumbnailUrl && tweet.video.poster) {
-      out.thumbnailUrl = String(tweet.video.poster).trim();
-    }
-  }
+  collectMediaFromNode(tweet);
+  collectMediaFromNode(quotedNode);
 
-  if (!out.videoUrl && Array.isArray(tweet.mediaDetails)) {
-    for (const md of tweet.mediaDetails) {
-      if (!md || typeof md !== "object") continue;
-      if (!out.thumbnailUrl && md.media_url_https) {
-        out.thumbnailUrl = String(md.media_url_https).trim();
-      }
-      if (!out.videoUrl && md.video_info && Array.isArray(md.video_info.variants)) {
-        out.videoUrl = pickBestVariant(md.video_info.variants);
-      }
-    }
-  }
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.videoUrl = out.videoUrls[0] || "";
+  out.carouselImages = dedupeStrings(out.carouselImages);
 
   return out;
 }
 
 /**
- * Parses Facebook HTML (OpenGraph + embedded Relay JSON for Reels/Watch/Videos).
+ * Parses Facebook HTML (OpenGraph + embedded Relay JSON for Reels/Watch/Videos),
+ * filtering out login-wall boilerplate and collecting SD + HD video streams.
  *
  * @param {string} html Raw HTML.
  * @return {Object}
@@ -901,6 +1727,7 @@ function parseFacebookHtml(html) {
     author: "",
     thumbnailUrl: "",
     videoUrl: "",
+    videoUrls: [],
   };
   if (!html || typeof html !== "string") return out;
 
@@ -912,41 +1739,43 @@ function parseFacebookHtml(html) {
     $("meta[name=\"twitter:player:stream\"]").attr("content") ||
     "";
   if (ogVideo && ogVideo.startsWith("http")) {
-    out.videoUrl = decodeHtmlEntities(ogVideo.trim());
+    out.videoUrls.push(decodeHtmlEntities(ogVideo.trim()));
   }
 
-  if (!out.videoUrl) {
-    const streamKeys = [
-      "browser_native_hd_url",
-      "playable_url_quality_hd",
-      "browser_native_sd_url",
-      "playable_url",
-      "hd_src_no_ratelimit",
-      "hd_src",
-      "sd_src_no_ratelimit",
-      "sd_src",
-    ];
-    for (const key of streamKeys) {
-      const match = html.match(new RegExp(`"${key}"\\s*:\\s*"(https?:[^"]+)"`, "i"));
-      if (match && match[1]) {
-        const candidate = decodeJsonEscapedString(match[1]);
-        if (candidate.startsWith("http")) {
-          out.videoUrl = candidate;
-          break;
-        }
+  // Prefer HD first for playback clarity, while keeping SD candidates for fast Gemini fallback.
+  const streamKeys = [
+    "browser_native_hd_url",
+    "playable_url_quality_hd",
+    "browser_native_sd_url",
+    "playable_url",
+    "progressive_url",
+    "hd_src_no_ratelimit",
+    "hd_src",
+    "sd_src_no_ratelimit",
+    "sd_src",
+  ];
+  for (const key of streamKeys) {
+    const match = html.match(new RegExp(`"${key}"\\s*:\\s*"(https?:[^"]+)"`, "i"));
+    if (match && match[1]) {
+      const candidate = decodeJsonEscapedString(match[1]);
+      if (candidate.startsWith("http")) {
+        out.videoUrls.push(candidate);
       }
     }
   }
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.videoUrl = out.videoUrls[0] || "";
 
   let relayText = "";
   for (const regex of [
-    /"message"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/i,
-    /"description"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/i,
+    /"message"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/gi,
+    /"description"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/gi,
+    /"savable_description"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)+)"/gi,
   ]) {
-    const m = html.match(regex);
-    if (m && m[1]) {
+    let m;
+    while ((m = regex.exec(html)) !== null) {
       const decoded = decodeJsonEscapedString(m[1]).trim();
-      if (decoded.length > relayText.length) {
+      if (decoded && !isSocialLoginBoilerplate(decoded) && decoded.length > relayText.length) {
         relayText = decoded;
       }
     }
@@ -964,7 +1793,9 @@ function parseFacebookHtml(html) {
     $("meta[name=\"description\"]").attr("content") ||
     $("meta[name=\"twitter:description\"]").attr("content") ||
     "";
-  const decodedOgDesc = ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "";
+  const rawOgDesc = ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "";
+  const decodedOgDesc = isSocialLoginBoilerplate(rawOgDesc) ? "" : rawOgDesc;
+
   out.caption =
     relayText.length >= decodedOgDesc.length ?
       relayText || decodedOgDesc :
@@ -977,10 +1808,11 @@ function parseFacebookHtml(html) {
     $("title").text() ||
     "";
   const decodedTitle = ogTitle ? decodeHtmlEntities(ogTitle.trim()) : "";
-  const isGenericFbTitle = /^(facebook|log in or sign up to view|watch|reel)$/i.test(
-      decodedTitle,
-  );
-  if (!isGenericFbTitle && decodedTitle) {
+  const isGenericFbTitle =
+    !decodedTitle ||
+    isSocialLoginBoilerplate(decodedTitle) ||
+    /^(facebook|log in or sign up to view|watch|reel|video)$/i.test(decodedTitle);
+  if (!isGenericFbTitle) {
     out.title = decodedTitle;
   } else if (out.caption) {
     const firstLine = out.caption.split("\n")[0].trim();
@@ -999,7 +1831,7 @@ function parseFacebookHtml(html) {
 }
 
 /**
- * Parses Reddit `.json` listing array (post + comments + crosspost + reddit_video).
+ * Parses Reddit `.json` listing array (post + comments + crosspost + reddit_video + audio + gallery + outbound link).
  *
  * @param {Array} listing Reddit JSON listing array.
  * @return {Object|null}
@@ -1026,8 +1858,8 @@ function parseRedditListingJson(listing) {
       postData.selftext || (crosspostParent && crosspostParent.selftext) || "",
   );
 
-  const extractRedditVideo = (node) => {
-    if (!node || typeof node !== "object") return "";
+  const extractRedditVideoInfo = (node) => {
+    if (!node || typeof node !== "object") return {videoUrl: "", audioUrls: []};
     const candidates = [
       node.secure_media && node.secure_media.reddit_video,
       node.media && node.media.reddit_video,
@@ -1035,31 +1867,67 @@ function parseRedditListingJson(listing) {
     ];
     for (const rv of candidates) {
       if (rv && typeof rv === "object") {
-        if (rv.fallback_url) return decodeHtmlEntities(String(rv.fallback_url).trim());
-        if (rv.scrubber_media_url) {
-          return decodeHtmlEntities(String(rv.scrubber_media_url).trim());
+        const videoUrl = rv.fallback_url ?
+          decodeHtmlEntities(String(rv.fallback_url).trim()) :
+          (rv.scrubber_media_url ?
+            decodeHtmlEntities(String(rv.scrubber_media_url).trim()) :
+            "");
+        if (videoUrl) {
+          const audioUrls = [];
+          const baseMatch = videoUrl.match(/^(https?:\/\/v\.redd\.it\/[^/?#]+)\//i);
+          if (baseMatch && baseMatch[1] && rv.has_audio !== false) {
+            audioUrls.push(`${baseMatch[1]}/DASH_AUDIO_128.mp4`);
+            audioUrls.push(`${baseMatch[1]}/DASH_AUDIO_64.mp4`);
+            audioUrls.push(`${baseMatch[1]}/DASH_audio.mp4`);
+          }
+          return {videoUrl, audioUrls};
         }
       }
     }
     if (
       node.url_overridden_by_dest &&
-      String(node.url_overridden_by_dest).endsWith(".mp4")
+      String(node.url_overridden_by_dest).toLowerCase().endsWith(".mp4")
     ) {
-      return decodeHtmlEntities(String(node.url_overridden_by_dest).trim());
+      return {
+        videoUrl: decodeHtmlEntities(String(node.url_overridden_by_dest).trim()),
+        audioUrls: [],
+      };
     }
-    return "";
+    return {videoUrl: "", audioUrls: []};
   };
 
-  const videoUrl =
-    extractRedditVideo(postData) || extractRedditVideo(crosspostParent);
+  const primaryMedia = extractRedditVideoInfo(postData);
+  const mediaInfo = primaryMedia.videoUrl ?
+    primaryMedia :
+    extractRedditVideoInfo(crosspostParent);
+
+  let outboundUrl = "";
+  const destCandidate =
+    postData.url_overridden_by_dest ||
+    (crosspostParent && crosspostParent.url_overridden_by_dest) ||
+    "";
+  if (
+    destCandidate &&
+    /^https?:\/\//i.test(String(destCandidate)) &&
+    !String(destCandidate).includes("reddit.com") &&
+    !String(destCandidate).includes("redd.it")
+  ) {
+    outboundUrl = decodeHtmlEntities(String(destCandidate).trim());
+  }
 
   const images = [];
   const collectImages = (node) => {
     if (!node || typeof node !== "object") return;
-    if (node.preview && Array.isArray(node.preview.images)) {
-      for (const img of node.preview.images) {
-        if (img && img.source && img.source.url) {
-          images.push(decodeHtmlEntities(String(img.source.url)));
+    if (
+      node.gallery_data &&
+      Array.isArray(node.gallery_data.items) &&
+      node.media_metadata &&
+      typeof node.media_metadata === "object"
+    ) {
+      for (const item of node.gallery_data.items) {
+        const meta = item && node.media_metadata[item.media_id];
+        if (meta && meta.s && (meta.s.u || meta.s.gif)) {
+          images.push(decodeHtmlEntities(String(meta.s.u || meta.s.gif)));
         }
       }
     }
@@ -1070,12 +1938,20 @@ function parseRedditListingJson(listing) {
         }
       }
     }
+    if (node.preview && Array.isArray(node.preview.images)) {
+      for (const img of node.preview.images) {
+        if (img && img.source && img.source.url) {
+          images.push(decodeHtmlEntities(String(img.source.url)));
+        }
+      }
+    }
     if (node.thumbnail && String(node.thumbnail).startsWith("http")) {
       images.push(decodeHtmlEntities(String(node.thumbnail)));
     }
   };
   collectImages(postData);
   collectImages(crosspostParent);
+  const uniqueImages = dedupeStrings(images);
 
   const comments = [];
   const visitComments = (children, depth = 0) => {
@@ -1084,7 +1960,7 @@ function parseRedditListingJson(listing) {
       const cData = child && child.data;
       if (!cData || typeof cData !== "object") continue;
       const cAuthor = String(cData.author || "");
-      const body = String(cData.body || "").trim();
+      const body = decodeHtmlEntities(String(cData.body || "").trim());
       const isAutoMod = cAuthor.toLowerCase() === "automoderator";
       if (!isAutoMod && body && body !== "[deleted]" && body !== "[removed]") {
         if (cAuthor === author) {
@@ -1122,17 +1998,349 @@ function parseRedditListingJson(listing) {
     author,
     description: [selftext, ...comments.slice(0, 8)].filter(Boolean).join("\n\n"),
     caption: [title, selftext, ...comments.slice(0, 8)].filter(Boolean).join("\n\n"),
-    videoUrl,
-    thumbnailUrl: images[0] || "",
-    images,
+    videoUrl: mediaInfo.videoUrl,
+    videoUrls: mediaInfo.videoUrl ? [mediaInfo.videoUrl] : [],
+    audioUrls: mediaInfo.audioUrls,
+    outboundUrl,
+    thumbnailUrl: uniqueImages[0] || "",
+    images: uniqueImages,
+    carouselImages: uniqueImages,
     evidence,
   };
 }
 
 /**
- * Zero-key fallback extractor for TikTok, Instagram, Facebook, X/Twitter, Reddit, and other video sources.
- * Uses public oEmbed endpoints, TikWM public API, Instagram captioned embed,
- * FxTwitter/VxTwitter/Syndication, Reddit JSON, and social crawler OpenGraph tags.
+ * Parses Pinterest HTML (`__PWS_DATA__`, JSON-LD `Recipe` / `VideoObject`, OpenGraph)
+ * for video streams, rich pin recipe ingredients, infographic images, and outbound links.
+ *
+ * @param {string} html Raw Pinterest HTML.
+ * @return {Object}
+ */
+function parsePinterestHtml(html) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+    videoUrls: [],
+    carouselImages: [],
+    outboundUrl: "",
+  };
+  if (!html || typeof html !== "string") return out;
+
+  const $ = cheerio.load(html);
+
+  const pwsRaw = $("#__PWS_DATA__").html();
+  if (pwsRaw) {
+    try {
+      const parsed = JSON.parse(pwsRaw.trim());
+      const visitPin = (node, depth = 0) => {
+        if (!node || typeof node !== "object" || depth > 12) return;
+        if (Array.isArray(node)) {
+          for (const item of node) visitPin(item, depth + 1);
+          return;
+        }
+        if (node.videos && node.videos.video_list && typeof node.videos.video_list === "object") {
+          const vList = node.videos.video_list;
+          const orderedKeys = ["V_720P", "V_EXP7", "V_EXP6", "V_EXP5", "V_480P", "V_360P", "V_HLSV4"];
+          for (const k of [...orderedKeys, ...Object.keys(vList)]) {
+            const vEntry = vList[k];
+            if (vEntry && vEntry.url && String(vEntry.url).startsWith("http")) {
+              out.videoUrls.push(String(vEntry.url).trim());
+            }
+          }
+        }
+        if (node.story_pin_data && Array.isArray(node.story_pin_data.pages)) {
+          for (const page of node.story_pin_data.pages) {
+            if (!page || typeof page !== "object") continue;
+            if (Array.isArray(page.blocks)) {
+              for (const block of page.blocks) {
+                if (block && block.text) {
+                  out.caption = [out.caption, String(block.text).trim()].filter(Boolean).join("\n");
+                }
+                if (block && block.video && block.video.video_list) {
+                  for (const vEntry of Object.values(block.video.video_list)) {
+                    if (vEntry && vEntry.url && String(vEntry.url).startsWith("http")) {
+                      out.videoUrls.push(String(vEntry.url).trim());
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (!out.outboundUrl && typeof node.link === "string" && /^https?:\/\//i.test(node.link)) {
+          if (!node.link.includes("pinterest.")) {
+            out.outboundUrl = node.link.trim();
+          }
+        }
+        if (node.images && node.images.orig && node.images.orig.url) {
+          const origUrl = String(node.images.orig.url).trim();
+          out.carouselImages.push(origUrl);
+          if (!out.thumbnailUrl) out.thumbnailUrl = origUrl;
+        }
+        if (node.rich_metadata && typeof node.rich_metadata === "object") {
+          const rm = node.rich_metadata;
+          if (!out.title && rm.title) out.title = decodeHtmlEntities(String(rm.title).trim());
+          if (rm.description) {
+            const desc = decodeHtmlEntities(String(rm.description).trim());
+            if (desc.length > out.description.length) out.description = desc;
+          }
+          if (rm.recipe && Array.isArray(rm.recipe.categorized_ingredients)) {
+            const ingLines = [];
+            for (const cat of rm.recipe.categorized_ingredients) {
+              if (cat && Array.isArray(cat.ingredients)) {
+                for (const ing of cat.ingredients) {
+                  const line = [ing.amt, ing.name].filter(Boolean).join(" ").trim();
+                  if (line) ingLines.push(line);
+                }
+              }
+            }
+            if (ingLines.length > 0) {
+              out.caption = [out.caption, "Ingredients:\n" + ingLines.join("\n")].filter(Boolean).join("\n\n");
+            }
+          }
+        }
+        for (const val of Object.values(node)) {
+          if (val && typeof val === "object") visitPin(val, depth + 1);
+        }
+      };
+      visitPin(parsed);
+    } catch (_) {
+      // Ignore malformed __PWS_DATA__.
+    }
+  }
+
+  // Fallback MP4 URLs in raw script tags
+  const mp4Matches = html.match(/https?:\/\/v\d*\.pinimg\.com\/videos\/[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || [];
+  for (const m of mp4Matches) {
+    out.videoUrls.push(decodeJsonEscapedString(m));
+  }
+
+  const ogTitle = $("meta[property=\"og:title\"]").attr("content") || $("title").text() || "";
+  if (!out.title && ogTitle) out.title = decodeHtmlEntities(ogTitle.trim());
+  const ogDesc =
+    $("meta[property=\"og:description\"]").attr("content") ||
+    $("meta[name=\"description\"]").attr("content") ||
+    "";
+  if (ogDesc) {
+    const decoded = decodeHtmlEntities(ogDesc.trim());
+    if (decoded.length > out.description.length) out.description = decoded;
+  }
+  const ogImg = $("meta[property=\"og:image\"]").attr("content") || "";
+  if (ogImg.startsWith("http")) {
+    const decodedImg = decodeHtmlEntities(ogImg.trim());
+    if (!out.thumbnailUrl) out.thumbnailUrl = decodedImg;
+    out.carouselImages.push(decodedImg);
+  }
+
+  if (out.description && !out.caption.includes(out.description)) {
+    out.caption = [out.description, out.caption].filter(Boolean).join("\n\n");
+  }
+
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  // Prefer downloadable MP4 over HLS m3u8
+  const mp4Only = out.videoUrls.filter((u) => !/\.m3u8(\?|#|$)/i.test(u));
+  out.videoUrl = mp4Only[0] || out.videoUrls[0] || "";
+  out.carouselImages = dedupeStrings(out.carouselImages);
+  return out;
+}
+
+/**
+ * Parses Vimeo player config JSON (`https://player.vimeo.com/video/{id}/config`)
+ * for progressive MP4 streams and WebVTT caption tracks.
+ *
+ * @param {Object} config Parsed Vimeo config JSON.
+ * @return {Object}
+ */
+function parseVimeoConfig(config) {
+  const out = {
+    title: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+    videoUrls: [],
+    subtitleUrls: [],
+  };
+  if (!config || typeof config !== "object") return out;
+
+  const video = config.video || {};
+  out.title = String(video.title || "").trim();
+  if (video.owner && video.owner.name) {
+    out.author = String(video.owner.name).trim();
+  }
+  if (video.thumbs && typeof video.thumbs === "object") {
+    out.thumbnailUrl = video.thumbs["1280"] || video.thumbs["960"] || video.thumbs.base || "";
+  }
+
+  const req = config.request || {};
+  const files = req.files || {};
+  if (Array.isArray(files.progressive)) {
+    // Prefer 720p/540p/360p MP4 first for compact fast Gemini upload, then higher resolutions.
+    const sorted = files.progressive
+        .filter((f) => f && f.url && String(f.url).startsWith("http"))
+        .slice()
+        .sort((a, b) => Math.abs((a.height || 720) - 720) - Math.abs((b.height || 720) - 720));
+    for (const f of sorted) {
+      out.videoUrls.push(String(f.url).trim());
+    }
+  }
+  if (Array.isArray(req.text_tracks)) {
+    for (const track of req.text_tracks) {
+      if (track && track.url) {
+        const trackUrl = String(track.url).startsWith("http") ?
+          String(track.url).trim() :
+          `https://player.vimeo.com${track.url}`;
+        out.subtitleUrls.push({
+          url: trackUrl,
+          lang: String(track.lang || "").toLowerCase(),
+        });
+      }
+    }
+  }
+
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.videoUrl = out.videoUrls[0] || "";
+  return out;
+}
+
+/**
+ * Parses Streamable API JSON (`https://api.streamable.com/videos/{code}`).
+ *
+ * @param {Object} data Streamable JSON response.
+ * @return {Object}
+ */
+function parseStreamablePayload(data) {
+  const out = {
+    title: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+    videoUrls: [],
+  };
+  if (!data || typeof data !== "object") return out;
+
+  out.title = String(data.title || "").trim();
+  if (data.thumbnail_url) {
+    const thumb = String(data.thumbnail_url).trim();
+    out.thumbnailUrl = thumb.startsWith("//") ? `https:${thumb}` : thumb;
+  }
+
+  if (data.files && typeof data.files === "object") {
+    for (const key of ["mp4-mobile", "mp4", "original"]) {
+      const f = data.files[key];
+      if (f && f.url) {
+        const u = String(f.url).trim();
+        out.videoUrls.push(u.startsWith("//") ? `https:${u}` : u);
+      }
+    }
+  }
+  out.videoUrls = dedupeStrings(out.videoUrls);
+  out.videoUrl = out.videoUrls[0] || "";
+  return out;
+}
+
+/**
+ * Fetches and converts the best available subtitle track into a timestamped transcript.
+ *
+ * @param {Array<Object>} subtitleUrls Candidate subtitle tracks.
+ * @param {string} sourceUrl Original page URL.
+ * @return {Promise<string>}
+ */
+async function fetchFirstWorkingSubtitleTranscript(subtitleUrls, sourceUrl) {
+  if (!Array.isArray(subtitleUrls) || subtitleUrls.length === 0) return "";
+  const sorted = subtitleUrls.slice().sort((a, b) => {
+    const score = (lang) => {
+      if (lang.startsWith("id")) return 0;
+      if (lang.startsWith("en")) return 1;
+      return 2;
+    };
+    return score(a.lang || "") - score(b.lang || "");
+  });
+  for (const sub of sorted.slice(0, 3)) {
+    try {
+      const res = await axios.get(sub.url, {
+        timeout: 8000,
+        responseType: "text",
+        headers: refererHeadersForUrl(sub.url, sourceUrl),
+      });
+      if (typeof res.data === "string" && res.data.trim()) {
+        const transcript = parseSubtitleTextToTranscript(res.data);
+        if (transcript.length >= 20) return transcript;
+      }
+    } catch (_) {
+      // Try next subtitle track.
+    }
+  }
+  return "";
+}
+
+/**
+ * Merges fields from `incoming` into `target`, preserving richer text and
+ * accumulating video URL candidates and carousel images.
+ *
+ * @param {Object} target Accumulator metadata object.
+ * @param {Object|null} incoming Newly parsed metadata object.
+ */
+function mergeSocialMetadata(target, incoming) {
+  if (!incoming || typeof incoming !== "object") return;
+  if (incoming.title && !isSocialLoginBoilerplate(incoming.title) && !target.title) {
+    target.title = incoming.title;
+  }
+  if (
+    incoming.caption &&
+    !isSocialLoginBoilerplate(incoming.caption) &&
+    incoming.caption.length > target.caption.length
+  ) {
+    target.caption = incoming.caption;
+  }
+  if (
+    incoming.description &&
+    !isSocialLoginBoilerplate(incoming.description) &&
+    incoming.description.length > target.description.length
+  ) {
+    target.description = incoming.description;
+  }
+  if (incoming.author && !target.author) {
+    target.author = incoming.author;
+  }
+  if (incoming.thumbnailUrl && !target.thumbnailUrl) {
+    target.thumbnailUrl = incoming.thumbnailUrl;
+  }
+  if (incoming.transcript && incoming.transcript.length > target.transcript.length) {
+    target.transcript = incoming.transcript;
+  }
+  if (incoming.outboundUrl && !target.outboundUrl) {
+    target.outboundUrl = incoming.outboundUrl;
+  }
+  if (incoming.videoUrl) {
+    target.videoUrls.push(incoming.videoUrl);
+    if (!target.videoUrl) target.videoUrl = incoming.videoUrl;
+  }
+  if (Array.isArray(incoming.videoUrls)) {
+    target.videoUrls.push(...incoming.videoUrls);
+  }
+  if (Array.isArray(incoming.audioUrls)) {
+    target.audioUrls.push(...incoming.audioUrls);
+  }
+  if (Array.isArray(incoming.carouselImages)) {
+    target.carouselImages.push(...incoming.carouselImages);
+  }
+  if (Array.isArray(incoming.subtitleUrls)) {
+    target.subtitleUrls.push(...incoming.subtitleUrls);
+  }
+  target.videoUrls = dedupeStrings(target.videoUrls);
+  target.audioUrls = dedupeStrings(target.audioUrls);
+  target.carouselImages = dedupeStrings(target.carouselImages);
+  if (!target.videoUrl && target.videoUrls.length > 0) {
+    target.videoUrl = target.videoUrls[0];
+  }
+}
+
+/**
+ * Zero-key fallback extractor for TikTok, Instagram, Facebook, X/Twitter, Reddit,
+ * Pinterest, Vimeo, Dailymotion, Streamable, Threads, Xiaohongshu, Bilibili, and other video sources.
  *
  * @param {string} url Target social/video URL.
  * @return {Promise<Object|null>}
@@ -1155,69 +2363,106 @@ async function fetchZeroKeySocialMetadata(url) {
     lowerInitial.includes("pin.it") ||
     lowerInitial.includes("xhslink.com") ||
     lowerInitial.includes("b23.tv") ||
-    lowerInitial.includes("dai.ly")
+    lowerInitial.includes("dai.ly") ||
+    lowerInitial.includes("bit.ly") ||
+    lowerInitial.includes("tinyurl.com") ||
+    lowerInitial.includes("s.id/") ||
+    lowerInitial.includes("rb.gy/")
   ) {
     targetUrl = await resolveSocialRedirectUrl(targetUrl);
   }
 
   const lower = targetUrl.toLowerCase();
   const result = {
+    resolvedUrl: targetUrl,
     title: "",
     description: "",
     caption: "",
     author: "",
     thumbnailUrl: "",
     videoUrl: "",
+    videoUrls: [],
+    audioUrls: [],
+    carouselImages: [],
+    subtitleUrls: [],
+    transcript: "",
+    outboundUrl: "",
   };
 
   if (lower.includes("tiktok.com")) {
-    try {
-      const oembedRes = await axios.get("https://www.tiktok.com/oembed", {
+    const [oembedSettled, tikwmSettled, htmlSettled] = await Promise.allSettled([
+      axios.get("https://www.tiktok.com/oembed", {
         params: {url: targetUrl},
-        timeout: 10000,
-      });
-      if (oembedRes.data) {
-        result.title = oembedRes.data.title || result.title;
-        result.caption = oembedRes.data.title || result.caption;
-        result.author = oembedRes.data.author_name || result.author;
-        result.thumbnailUrl =
-          oembedRes.data.thumbnail_url || result.thumbnailUrl;
-      }
-    } catch (err) {
-      logger.warn("TikTok oEmbed fallback failed", {message: err.message});
-    }
-
-    try {
-      const tikwmRes = await axios.get("https://www.tikwm.com/api/", {
+        timeout: 9000,
+      }),
+      axios.get("https://www.tikwm.com/api/", {
         params: {url: targetUrl, hd: 0},
-        timeout: 15000,
+        timeout: 14000,
+      }),
+      axios.get(targetUrl, {
+        timeout: 10000,
+        headers: {
+          "User-Agent": BROWSER_USER_AGENT,
+          "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+        },
+      }),
+    ]);
+
+    if (oembedSettled.status === "fulfilled" && oembedSettled.value.data) {
+      const oe = oembedSettled.value.data;
+      mergeSocialMetadata(result, {
+        title: oe.title || "",
+        caption: oe.title || "",
+        author: oe.author_name || "",
+        thumbnailUrl: oe.thumbnail_url || "",
       });
-      const data = tikwmRes.data && tikwmRes.data.data;
-      if (data) {
-        result.title = data.title || result.title;
-        result.caption = data.title || result.caption;
-        if (data.author) {
-          result.author =
-            data.author.nickname || data.author.unique_id || result.author;
-        }
-        result.thumbnailUrl =
-          data.origin_cover || data.cover || result.thumbnailUrl;
-        const playUrl = data.play || data.wmplay || "";
-        if (playUrl) {
-          result.videoUrl = playUrl.startsWith("http") ?
-            playUrl :
-            `https://www.tikwm.com${playUrl}`;
-        }
-      }
-    } catch (err) {
-      logger.warn("TikWM metadata fallback failed", {message: err.message});
     }
 
-    if (!result.caption) {
-      try {
-        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
-          timeout: 10000,
+    if (tikwmSettled.status === "fulfilled") {
+      const data = tikwmSettled.value.data && tikwmSettled.value.data.data;
+      if (data && typeof data === "object") {
+        const toAbs = (u) => {
+          if (!u || typeof u !== "string") return "";
+          return u.startsWith("http") ? u : `https://www.tikwm.com${u}`;
+        };
+        const twVideos = [data.play, data.hdplay, data.wmplay]
+            .map(toAbs)
+            .filter(Boolean);
+        const twImages = Array.isArray(data.images) ?
+          data.images.map(toAbs).filter(Boolean) :
+          [];
+        mergeSocialMetadata(result, {
+          title: data.title || "",
+          caption: data.title || "",
+          description: data.title || "",
+          author: data.author ? (data.author.nickname || data.author.unique_id || "") : "",
+          thumbnailUrl: toAbs(data.origin_cover || data.cover || ""),
+          videoUrl: twVideos[0] || "",
+          videoUrls: twVideos,
+          carouselImages: twImages,
         });
+      }
+    } else {
+      logger.warn("TikWM metadata fallback failed", {
+        message: tikwmSettled.reason && tikwmSettled.reason.message,
+      });
+    }
+
+    if (htmlSettled.status === "fulfilled" && typeof htmlSettled.value.data === "string") {
+      const parsedTt = parseTikTokHtml(htmlSettled.value.data);
+      mergeSocialMetadata(result, parsedTt);
+    }
+
+    if (result.subtitleUrls.length > 0 && !result.transcript) {
+      result.transcript = await fetchFirstWorkingSubtitleTranscript(
+          result.subtitleUrls,
+          targetUrl,
+      );
+    }
+
+    if (!result.caption && result.videoUrls.length === 0 && result.carouselImages.length === 0) {
+      try {
+        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {timeout: 10000});
         if (
           typeof jinaRes.data === "string" &&
           jinaRes.data.trim() &&
@@ -1242,47 +2487,33 @@ async function fetchZeroKeySocialMetadata(url) {
         `https://www.ddinstagram.com/reels/${shortcode}`,
         `https://www.kkinstagram.com/reel/${shortcode}`,
       ];
-      for (const igEndpoint of igCandidates) {
-        if (result.caption && result.videoUrl) break;
-        try {
-          const embedRes = await axios.get(igEndpoint, {
-            timeout: 10000,
-            headers: {
-              "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-              "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
-            },
-          });
-          if (typeof embedRes.data === "string") {
-            const parsedIg = parseInstagramEmbedHtml(embedRes.data);
-            result.title = result.title || parsedIg.title;
-            if (parsedIg.caption && parsedIg.caption.length > result.caption.length) {
-              result.caption = parsedIg.caption;
-              result.description = parsedIg.description;
-            }
-            result.author = result.author || parsedIg.author;
-            result.thumbnailUrl = result.thumbnailUrl || parsedIg.thumbnailUrl;
-            result.videoUrl = result.videoUrl || parsedIg.videoUrl;
-          }
-        } catch (err) {
-          logger.warn("Instagram candidate fetch failed", {
-            endpoint: igEndpoint,
-            message: err.message,
-          });
+      const igSettled = await Promise.allSettled(
+          igCandidates.map((igEndpoint) =>
+            axios.get(igEndpoint, {
+              timeout: 9000,
+              headers: {
+                "User-Agent": BROWSER_USER_AGENT,
+                "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+              },
+            }),
+          ),
+      );
+      for (const item of igSettled) {
+        if (item.status === "fulfilled" && typeof item.value.data === "string") {
+          const parsedIg = parseInstagramEmbedHtml(item.value.data);
+          mergeSocialMetadata(result, parsedIg);
         }
       }
-      if (!result.videoUrl || !result.caption) {
+
+      if (result.videoUrls.length === 0 || !result.caption) {
         try {
           const gqlUrl =
             "https://www.instagram.com/graphql/query/?doc_id=8845758582119845&variables=" +
             encodeURIComponent(JSON.stringify({shortcode}));
           const gqlRes = await axios.get(gqlUrl, {
-            timeout: 10000,
+            timeout: 9000,
             headers: {
-              "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "User-Agent": BROWSER_USER_AGENT,
               "X-IG-App-ID": "936619743392459",
               "Accept": "application/json",
             },
@@ -1293,42 +2524,48 @@ async function fetchZeroKeySocialMetadata(url) {
             (gqlRes.data.data.xdt_shortcode_media ||
               gqlRes.data.data.shortcode_media);
           if (media && typeof media === "object") {
-            if (!result.videoUrl && media.video_url) {
-              result.videoUrl = String(media.video_url).trim();
-            }
-            if (!result.thumbnailUrl && media.display_url) {
-              result.thumbnailUrl = String(media.display_url).trim();
-            }
-            if (!result.author && media.owner && media.owner.username) {
-              result.author = String(media.owner.username).trim();
+            const gqlVideos = [];
+            const gqlImages = [];
+            if (media.video_url) gqlVideos.push(String(media.video_url).trim());
+            if (media.display_url) gqlImages.push(String(media.display_url).trim());
+            const sidecarEdges =
+              media.edge_sidecar_to_children && media.edge_sidecar_to_children.edges;
+            if (Array.isArray(sidecarEdges)) {
+              for (const edge of sidecarEdges) {
+                const node = edge && edge.node;
+                if (!node) continue;
+                if (node.video_url) gqlVideos.push(String(node.video_url).trim());
+                if (node.display_url) gqlImages.push(String(node.display_url).trim());
+              }
             }
             const edges =
               media.edge_media_to_caption && media.edge_media_to_caption.edges;
-            if (
-              !result.caption &&
-              Array.isArray(edges) &&
-              edges[0] &&
-              edges[0].node &&
-              edges[0].node.text
-            ) {
-              const gqlCap = String(edges[0].node.text).trim();
-              if (!isSocialLoginBoilerplate(gqlCap)) {
-                result.caption = gqlCap;
-                result.description = gqlCap;
-              }
-            }
+            const gqlCap =
+              Array.isArray(edges) && edges[0] && edges[0].node && edges[0].node.text ?
+                String(edges[0].node.text).trim() :
+                "";
+            mergeSocialMetadata(result, {
+              author: media.owner && media.owner.username ? String(media.owner.username).trim() : "",
+              caption: gqlCap,
+              description: gqlCap,
+              thumbnailUrl: gqlImages[0] || "",
+              videoUrl: gqlVideos[0] || "",
+              videoUrls: gqlVideos,
+              carouselImages: gqlImages,
+            });
           }
         } catch (_) {
           // Ignore GraphQL fallback error.
         }
       }
-      if (!result.caption) {
+
+      if (!result.caption && result.videoUrls.length === 0) {
         for (const jinaTarget of [
           `https://r.jina.ai/https://www.instagram.com/p/${shortcode}/embed/captioned/`,
           `https://r.jina.ai/https://www.instagram.com/reel/${shortcode}/`,
         ]) {
           try {
-            const jinaRes = await axios.get(jinaTarget, {timeout: 10000});
+            const jinaRes = await axios.get(jinaTarget, {timeout: 9000});
             if (
               typeof jinaRes.data === "string" &&
               jinaRes.data.trim() &&
@@ -1351,9 +2588,7 @@ async function fetchZeroKeySocialMetadata(url) {
     lower.includes("vxtwitter.com") ||
     lower.includes("fixupx.com")
   ) {
-    const tweetMatch = targetUrl.match(
-        /(?:status|statuses)\/(\d+)/i,
-    );
+    const tweetMatch = targetUrl.match(/(?:status|statuses)\/(\d+)/i);
     const tweetId = tweetMatch ? tweetMatch[1] : "";
     if (tweetId) {
       const endpoints = [
@@ -1361,94 +2596,85 @@ async function fetchZeroKeySocialMetadata(url) {
         `https://api.vxtwitter.com/Twitter/status/${tweetId}`,
         `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&token=a`,
       ];
-      for (const ep of endpoints) {
-        if (result.caption && result.videoUrl) break;
-        try {
-          const xRes = await axios.get(ep, {timeout: 10000});
-          if (xRes.data && typeof xRes.data === "object") {
-            const parsedX = parseTwitterApiPayload(xRes.data);
-            result.title = parsedX.title || result.title;
-            result.caption = parsedX.caption || result.caption;
-            result.description = parsedX.description || result.description;
-            result.author = parsedX.author || result.author;
-            result.thumbnailUrl = parsedX.thumbnailUrl || result.thumbnailUrl;
-            result.videoUrl = parsedX.videoUrl || result.videoUrl;
-          }
-        } catch (err) {
-          logger.warn("X/Twitter zero-key API fallback failed", {
-            endpoint: ep,
-            message: err.message,
-          });
+      const settled = await Promise.allSettled(
+          endpoints.map((ep) => axios.get(ep, {timeout: 9000})),
+      );
+      for (const item of settled) {
+        if (item.status === "fulfilled" && item.value.data && typeof item.value.data === "object") {
+          mergeSocialMetadata(result, parseTwitterApiPayload(item.value.data));
         }
       }
     }
   } else if (lower.includes("reddit.com") || lower.includes("redd.it")) {
-    try {
-      const cleanUrl = targetUrl.split("?")[0].replace(/\/$/, "");
-      const jsonUrl = cleanUrl.endsWith(".json") ?
-        `${cleanUrl}?raw_json=1` :
-        `${cleanUrl}.json?raw_json=1`;
-      const redditRes = await axios.get(jsonUrl, {
-        timeout: 12000,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; SleraRecipeBot/1.0)",
-          "Accept": "application/json",
-        },
-      });
-      const parsedReddit = parseRedditListingJson(redditRes.data);
-      if (parsedReddit) {
-        result.title = parsedReddit.title || result.title;
-        result.caption = parsedReddit.caption || result.caption;
-        result.description = parsedReddit.description || result.description;
-        result.author = parsedReddit.author || result.author;
-        result.thumbnailUrl = parsedReddit.thumbnailUrl || result.thumbnailUrl;
-        result.videoUrl = parsedReddit.videoUrl || result.videoUrl;
+    const cleanUrl = targetUrl.split("?")[0].replace(/\/$/, "");
+    const redditCandidates = [
+      cleanUrl.endsWith(".json") ? `${cleanUrl}?raw_json=1` : `${cleanUrl}.json?raw_json=1`,
+      cleanUrl
+          .replace("https://www.reddit.com", "https://old.reddit.com")
+          .replace("https://reddit.com", "https://old.reddit.com") + ".json?raw_json=1",
+    ];
+    for (const jsonUrl of dedupeStrings(redditCandidates)) {
+      try {
+        const redditRes = await axios.get(jsonUrl, {
+          timeout: 11000,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; SleraRecipeBot/1.0)",
+            "Accept": "application/json",
+          },
+        });
+        const parsedReddit = parseRedditListingJson(redditRes.data);
+        if (parsedReddit) {
+          mergeSocialMetadata(result, parsedReddit);
+          break;
+        }
+      } catch (err) {
+        logger.warn("Reddit JSON metadata fetch failed", {
+          url: jsonUrl,
+          message: err.message,
+        });
       }
-    } catch (err) {
-      logger.warn("Reddit JSON metadata fetch failed", {message: err.message});
     }
   } else if (
     lower.includes("facebook.com") ||
     lower.includes("fb.watch") ||
     lower.includes("fb.me")
   ) {
-    const fbAgents = [
-      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    const mbasicUrl = targetUrl
+        .replace("://www.facebook.com", "://mbasic.facebook.com")
+        .replace("://m.facebook.com", "://mbasic.facebook.com");
+    const fbRequests = [
+      {
+        url: targetUrl,
+        ua: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      },
+      {
+        url: targetUrl,
+        ua: BROWSER_USER_AGENT,
+      },
+      ...(mbasicUrl !== targetUrl ? [{url: mbasicUrl, ua: MOBILE_USER_AGENT}] : []),
     ];
-    for (const ua of fbAgents) {
-      if (result.caption && result.videoUrl) break;
-      try {
-        const fbRes = await axios.get(targetUrl, {
-          timeout: 12000,
-          maxRedirects: 5,
-          headers: {
-            "User-Agent": ua,
-            "Accept":
-              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
-          },
-        });
-        if (typeof fbRes.data === "string" && fbRes.data.trim()) {
-          const parsedFb = parseFacebookHtml(fbRes.data);
-          result.title = parsedFb.title || result.title;
-          if (parsedFb.caption && parsedFb.caption.length > result.caption.length) {
-            result.caption = parsedFb.caption;
-            result.description = parsedFb.description;
-          }
-          result.author = parsedFb.author || result.author;
-          result.thumbnailUrl = parsedFb.thumbnailUrl || result.thumbnailUrl;
-          result.videoUrl = parsedFb.videoUrl || result.videoUrl;
-        }
-      } catch (err) {
-        logger.warn("Facebook HTML fetch failed", {message: err.message});
+
+    const fbSettled = await Promise.allSettled(
+        fbRequests.map((reqCfg) =>
+          axios.get(reqCfg.url, {
+            timeout: 11000,
+            maxRedirects: 5,
+            headers: {
+              "User-Agent": reqCfg.ua,
+              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+            },
+          }),
+        ),
+    );
+    for (const item of fbSettled) {
+      if (item.status === "fulfilled" && typeof item.value.data === "string" && item.value.data.trim()) {
+        mergeSocialMetadata(result, parseFacebookHtml(item.value.data));
       }
     }
-    if (!result.caption) {
+    if (!result.caption && result.videoUrls.length === 0) {
       try {
-        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
-          timeout: 10000,
-        });
+        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {timeout: 10000});
         if (
           typeof jinaRes.data === "string" &&
           jinaRes.data.trim() &&
@@ -1461,79 +2687,202 @@ async function fetchZeroKeySocialMetadata(url) {
         // Ignore Jina fallback failure.
       }
     }
-  }
-
-  const botAgents = [
-    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-    "TelegramBot (like TwitterBot)",
-  ];
-
-  for (const ua of botAgents) {
-    if (result.caption && result.videoUrl) break;
+  } else if (lower.includes("pinterest.") || lower.includes("pin.it")) {
     try {
-      const botRes = await axios.get(targetUrl, {
-        timeout: 12000,
+      const pinRes = await axios.get(targetUrl, {
+        timeout: 11000,
         maxRedirects: 5,
         headers: {
-          "User-Agent": ua,
-          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+          "User-Agent": BROWSER_USER_AGENT,
+          "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
         },
       });
-      if (typeof botRes.data === "string" && botRes.data.trim()) {
-        if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
-          const parsedIg = parseInstagramEmbedHtml(botRes.data);
-          result.title = result.title || parsedIg.title;
-          if (parsedIg.caption && parsedIg.caption.length > result.caption.length) {
-            result.caption = parsedIg.caption;
-            result.description = parsedIg.description;
+      if (typeof pinRes.data === "string" && pinRes.data.trim()) {
+        mergeSocialMetadata(result, parsePinterestHtml(pinRes.data));
+      }
+    } catch (err) {
+      logger.warn("Pinterest fetch failed", {message: err.message});
+    }
+  } else if (lower.includes("vimeo.com")) {
+    const vimeoMatch = targetUrl.match(/vimeo\.com\/(?:video\/|channels\/[\w-]+\/|manage\/videos\/)?(\d+)/i);
+    const vimeoId = vimeoMatch ? vimeoMatch[1] : "";
+    const tasks = [
+      axios.get("https://vimeo.com/api/oembed.json", {
+        params: {url: targetUrl},
+        timeout: 9000,
+      }),
+    ];
+    if (vimeoId) {
+      tasks.push(
+          axios.get(`https://player.vimeo.com/video/${vimeoId}/config`, {
+            timeout: 9000,
+            headers: {"Referer": "https://vimeo.com/", "User-Agent": BROWSER_USER_AGENT},
+          }),
+      );
+    }
+    const settled = await Promise.allSettled(tasks);
+    if (settled[0].status === "fulfilled" && settled[0].value.data) {
+      const oe = settled[0].value.data;
+      mergeSocialMetadata(result, {
+        title: oe.title || "",
+        description: oe.description || "",
+        caption: oe.description || "",
+        author: oe.author_name || "",
+        thumbnailUrl: oe.thumbnail_url || "",
+      });
+    }
+    if (settled[1] && settled[1].status === "fulfilled" && settled[1].value.data) {
+      mergeSocialMetadata(result, parseVimeoConfig(settled[1].value.data));
+    }
+    if (result.subtitleUrls.length > 0 && !result.transcript) {
+      result.transcript = await fetchFirstWorkingSubtitleTranscript(
+          result.subtitleUrls,
+          targetUrl,
+      );
+    }
+  } else if (lower.includes("dailymotion.com") || lower.includes("dai.ly")) {
+    const dmMatch = targetUrl.match(/(?:dailymotion\.com\/video\/|dai\.ly\/)([A-Za-z0-9]+)/i);
+    const dmId = dmMatch ? dmMatch[1] : "";
+    const tasks = [
+      axios.get("https://www.dailymotion.com/services/oembed", {
+        params: {url: targetUrl, format: "json"},
+        timeout: 9000,
+      }),
+    ];
+    if (dmId) {
+      tasks.push(
+          axios.get(`https://www.dailymotion.com/player/metadata/video/${dmId}`, {
+            timeout: 9000,
+            headers: {"User-Agent": BROWSER_USER_AGENT},
+          }),
+      );
+    }
+    const settled = await Promise.allSettled(tasks);
+    if (settled[0].status === "fulfilled" && settled[0].value.data) {
+      const oe = settled[0].value.data;
+      mergeSocialMetadata(result, {
+        title: oe.title || "",
+        author: oe.author_name || "",
+        thumbnailUrl: oe.thumbnail_url || "",
+      });
+    }
+    if (settled[1] && settled[1].status === "fulfilled" && settled[1].value.data) {
+      const meta = settled[1].value.data;
+      const subUrls = [];
+      if (meta.subtitles && meta.subtitles.data && typeof meta.subtitles.data === "object") {
+        for (const [langKey, entry] of Object.entries(meta.subtitles.data)) {
+          if (entry && Array.isArray(entry.urls) && entry.urls[0]) {
+            subUrls.push({url: String(entry.urls[0]), lang: langKey});
           }
-          result.author = result.author || parsedIg.author;
-          result.thumbnailUrl = result.thumbnailUrl || parsedIg.thumbnailUrl;
-          result.videoUrl = result.videoUrl || parsedIg.videoUrl;
-          continue;
-        }
-
-        const $ = cheerio.load(botRes.data);
-        const ogTitle =
-          $("meta[property=\"og:title\"]").attr("content") ||
-          $("meta[name=\"twitter:title\"]").attr("content") ||
-          $("title").text() ||
-          "";
-        const ogDesc =
-          $("meta[property=\"og:description\"]").attr("content") ||
-          $("meta[name=\"description\"]").attr("content") ||
-          $("meta[name=\"twitter:description\"]").attr("content") ||
-          "";
-        const ogImage =
-          $("meta[property=\"og:image\"]").attr("content") ||
-          $("meta[name=\"twitter:image\"]").attr("content") ||
-          "";
-        const ogVideo =
-          $("meta[property=\"og:video:secure_url\"]").attr("content") ||
-          $("meta[property=\"og:video\"]").attr("content") ||
-          $("meta[property=\"og:video:url\"]").attr("content") ||
-          $("meta[name=\"twitter:player:stream\"]").attr("content") ||
-          "";
-
-        if (ogTitle && !result.title) {
-          result.title = decodeHtmlEntities(ogTitle.trim());
-        }
-        if (ogDesc && ogDesc.length > result.description.length) {
-          result.description = decodeHtmlEntities(ogDesc.trim());
-          if (!result.caption) result.caption = result.description;
-        }
-        if (ogImage && !result.thumbnailUrl) {
-          result.thumbnailUrl = ogImage.trim();
-        }
-        if (ogVideo && !result.videoUrl && ogVideo.startsWith("http")) {
-          result.videoUrl = ogVideo.trim();
         }
       }
-    } catch (botErr) {
-      logger.warn("Bot UA metadata fetch failed", {
-        ua,
-        message: botErr.message,
+      mergeSocialMetadata(result, {
+        title: meta.title || "",
+        description: meta.description || "",
+        caption: meta.description || "",
+        author: meta.owner ? (meta.owner.screenname || meta.owner.username || "") : "",
+        thumbnailUrl: meta.poster_url || "",
+        subtitleUrls: subUrls,
+      });
+    }
+    if (result.subtitleUrls.length > 0 && !result.transcript) {
+      result.transcript = await fetchFirstWorkingSubtitleTranscript(
+          result.subtitleUrls,
+          targetUrl,
+      );
+    }
+  } else if (lower.includes("streamable.com")) {
+    const stMatch = targetUrl.match(/streamable\.com\/(?:e\/|o\/)?([A-Za-z0-9]+)/i);
+    if (stMatch && stMatch[1]) {
+      try {
+        const stRes = await axios.get(`https://api.streamable.com/videos/${stMatch[1]}`, {
+          timeout: 9000,
+        });
+        mergeSocialMetadata(result, parseStreamablePayload(stRes.data));
+      } catch (err) {
+        logger.warn("Streamable API fetch failed", {message: err.message});
+      }
+    }
+  }
+
+  // Bot UA OpenGraph / embedded stream fallback if still missing caption or video
+  if (!result.caption || result.videoUrls.length === 0) {
+    const botAgents = [
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "TelegramBot (like TwitterBot)",
+    ];
+
+    const botSettled = await Promise.allSettled(
+        botAgents.map((ua) =>
+          axios.get(targetUrl, {
+            timeout: 10000,
+            maxRedirects: 5,
+            headers: {
+              "User-Agent": ua,
+              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+            },
+          }),
+        ),
+    );
+
+    for (const item of botSettled) {
+      if (item.status !== "fulfilled" || typeof item.value.data !== "string" || !item.value.data.trim()) {
+        continue;
+      }
+      const html = item.value.data;
+      if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
+        mergeSocialMetadata(result, parseInstagramEmbedHtml(html));
+        continue;
+      }
+      if (lower.includes("facebook.com") || lower.includes("fb.watch") || lower.includes("fb.me")) {
+        mergeSocialMetadata(result, parseFacebookHtml(html));
+        continue;
+      }
+
+      const $ = cheerio.load(html);
+      const ogTitle =
+        $("meta[property=\"og:title\"]").attr("content") ||
+        $("meta[name=\"twitter:title\"]").attr("content") ||
+        $("title").text() ||
+        "";
+      const ogDesc =
+        $("meta[property=\"og:description\"]").attr("content") ||
+        $("meta[name=\"description\"]").attr("content") ||
+        $("meta[name=\"twitter:description\"]").attr("content") ||
+        "";
+      const ogImage =
+        $("meta[property=\"og:image\"]").attr("content") ||
+        $("meta[name=\"twitter:image\"]").attr("content") ||
+        "";
+      const ogVideo =
+        $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+        $("meta[property=\"og:video\"]").attr("content") ||
+        $("meta[property=\"og:video:url\"]").attr("content") ||
+        $("meta[name=\"twitter:player:stream\"]").attr("content") ||
+        "";
+
+      const embeddedVideos = [];
+      if (ogVideo && ogVideo.startsWith("http")) {
+        embeddedVideos.push(decodeHtmlEntities(ogVideo.trim()));
+      }
+      const inlineVideoRegex =
+        /"(?:contentUrl|video_url|playable_url|masterUrl|playAddr|backupUrl)"\s*:\s*"(https?:[^"]+)"/gi;
+      let ivm;
+      while ((ivm = inlineVideoRegex.exec(html)) !== null) {
+        const dec = decodeJsonEscapedString(ivm[1]);
+        if (dec.startsWith("http") && !looksLikeImageUrl(dec)) {
+          embeddedVideos.push(dec);
+        }
+      }
+
+      mergeSocialMetadata(result, {
+        title: ogTitle ? decodeHtmlEntities(ogTitle.trim()) : "",
+        description: ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "",
+        caption: ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "",
+        thumbnailUrl: ogImage && ogImage.startsWith("http") ? decodeHtmlEntities(ogImage.trim()) : "",
+        videoUrl: embeddedVideos[0] || "",
+        videoUrls: embeddedVideos,
       });
     }
   }
@@ -1544,7 +2893,11 @@ async function fetchZeroKeySocialMetadata(url) {
     result.caption ||
     result.author ||
     result.thumbnailUrl ||
-    result.videoUrl;
+    result.videoUrl ||
+    result.videoUrls.length > 0 ||
+    result.carouselImages.length > 0 ||
+    result.transcript ||
+    result.outboundUrl;
 
   return hasAny ? result : null;
 }
@@ -1581,7 +2934,16 @@ async function fetchProxyMetadata(url) {
         },
     );
 
-    return Object.assign({}, zeroKeyData || {}, response.data || {});
+    const combined = Object.assign({}, zeroKeyData || {}, response.data || {});
+    const mergedVideoUrls = dedupeStrings([
+      ...(zeroKeyData && Array.isArray(zeroKeyData.videoUrls) ? zeroKeyData.videoUrls : []),
+      ...findDirectVideoUrls(response.data),
+    ]);
+    if (mergedVideoUrls.length > 0) {
+      combined.videoUrls = mergedVideoUrls;
+      combined.videoUrl = combined.videoUrl || mergedVideoUrls[0];
+    }
+    return combined;
   } catch (error) {
     logger.warn("Proxy metadata scraper failed", {
       message: error.message,
@@ -1592,51 +2954,233 @@ async function fetchProxyMetadata(url) {
 }
 
 /**
- * @param {string} url Direct video URL.
- * @param {string} tempVideoPath Temp file path.
+ * Infers MIME type for Gemini File API upload from response Content-Type and URL.
+ *
+ * @param {string} contentType HTTP Content-Type header.
+ * @param {string} url Media URL.
+ * @param {string=} fallbackMime Fallback MIME type.
+ * @return {string}
+ */
+function resolveMediaMimeType(contentType, url, fallbackMime = "video/mp4") {
+  const ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+  if (
+    ct.startsWith("video/") ||
+    ct.startsWith("audio/") ||
+    ct === "application/pdf"
+  ) {
+    return ct;
+  }
+  const lowerUrl = String(url || "").toLowerCase();
+  if (/\.webm(\?|#|$)/i.test(lowerUrl)) return "video/webm";
+  if (/\.mov(\?|#|$)/i.test(lowerUrl)) return "video/quicktime";
+  if (/\.m4v(\?|#|$)/i.test(lowerUrl)) return "video/x-m4v";
+  if (/\.3gp(\?|#|$)/i.test(lowerUrl)) return "video/3gpp";
+  if (/\.mp3(\?|#|$)/i.test(lowerUrl)) return "audio/mpeg";
+  if (/\.m4a(\?|#|$)/i.test(lowerUrl)) return "audio/mp4";
+  if (/\.wav(\?|#|$)/i.test(lowerUrl)) return "audio/wav";
+  if (/\.ogg(\?|#|$)/i.test(lowerUrl)) return "audio/ogg";
+  if (/\.pdf(\?|#|$)/i.test(lowerUrl)) return "application/pdf";
+  return fallbackMime;
+}
+
+/**
+ * Downloads a binary media stream (video, audio, or PDF) with strict Content-Type
+ * and size validation, uploads to Gemini File API, and waits until ACTIVE.
+ *
+ * @param {string} mediaUrl Direct media URL.
+ * @param {string} sourceUrl Original source URL (for Referer headers).
+ * @param {GoogleAIFileManager} fileManager Gemini file manager.
+ * @param {string=} fallbackMime Fallback MIME type.
+ * @return {Promise<Object>}
+ */
+async function uploadMediaForGemini(
+    mediaUrl,
+    sourceUrl,
+    fileManager,
+    fallbackMime = "video/mp4",
+) {
+  const controller = new AbortController();
+  const tempPath = path.join(
+      os.tmpdir(),
+      `slera_media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`,
+  );
+
+  try {
+    const response = await axios.get(mediaUrl, {
+      responseType: "stream",
+      timeout: 120000,
+      maxRedirects: 6,
+      signal: controller.signal,
+      validateStatus: (s) => s >= 200 && s < 300,
+      headers: refererHeadersForUrl(mediaUrl, sourceUrl),
+    });
+
+    const contentType = String(response.headers["content-type"] || "").toLowerCase();
+    if (
+      contentType.includes("text/html") ||
+      contentType.includes("application/json") ||
+      contentType.includes("text/plain") ||
+      contentType.includes("mpegurl") ||
+      contentType.includes("dash+xml") ||
+      contentType.startsWith("image/")
+    ) {
+      controller.abort();
+      throw new Error(`Rejected non-media Content-Type: ${contentType}`);
+    }
+
+    const declaredLen = parseInt(response.headers["content-length"] || "0", 10);
+    if (declaredLen > MAX_MEDIA_UPLOAD_BYTES) {
+      controller.abort();
+      throw new Error(`Media exceeds max upload size (${declaredLen} bytes).`);
+    }
+
+    let downloadedBytes = 0;
+    const writer = fs.createWriteStream(tempPath);
+
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        controller.abort();
+        writer.destroy();
+        reject(err);
+      };
+
+      response.data.on("data", (chunk) => {
+        downloadedBytes += chunk.length;
+        if (downloadedBytes > MAX_MEDIA_UPLOAD_BYTES) {
+          fail(new Error("Media stream exceeded max upload byte cap."));
+        }
+      });
+      response.data.on("error", fail);
+      writer.on("error", fail);
+      writer.on("finish", () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      });
+      response.data.pipe(writer);
+    });
+
+    if (downloadedBytes < 1024) {
+      throw new Error(`Downloaded media too small (${downloadedBytes} bytes).`);
+    }
+
+    const mimeType = resolveMediaMimeType(contentType, mediaUrl, fallbackMime);
+    const uploadedFile = await fileManager.uploadFile(tempPath, {
+      mimeType,
+      displayName: "recipe_media",
+    });
+
+    let file = await fileManager.getFile(uploadedFile.file.name);
+    const deadline = Date.now() + MAX_FILE_POLL_MS;
+    let pollDelayMs = 2000;
+
+    while (file.state === "PROCESSING") {
+      if (Date.now() >= deadline) {
+        throw new Error("Gemini media file processing timed out.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs));
+      pollDelayMs = Math.min(pollDelayMs + 1000, 5000);
+      file = await fileManager.getFile(uploadedFile.file.name);
+    }
+
+    if (file.state === "FAILED") {
+      throw new Error("Gemini media file processing failed.");
+    }
+
+    return uploadedFile;
+  } finally {
+    try {
+      if (fs.existsSync(tempPath)) {
+        fs.unlinkSync(tempPath);
+      }
+    } catch (cleanupErr) {
+      logger.warn("Temp media cleanup failed", {message: cleanupErr.message});
+    }
+  }
+}
+
+/**
+ * Tries each downloadable video candidate URL in order until one uploads cleanly.
+ *
+ * @param {Array<string>} candidateUrls Ordered video URL candidates.
+ * @param {string} sourceUrl Original source page URL.
  * @param {GoogleAIFileManager} fileManager Gemini file manager.
  * @return {Promise<Object>}
  */
-async function uploadVideoForGemini(url, tempVideoPath, fileManager) {
-  const response = await axios.get(url, {
-    responseType: "stream",
-    timeout: 180000,
-    maxRedirects: 5,
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-        "AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/120.0.0.0 Safari/537.36",
-      "Accept": "*/*",
-    },
-  });
+async function uploadFirstWorkingVideo(candidateUrls, sourceUrl, fileManager) {
+  const filtered = dedupeStrings(candidateUrls)
+      .filter((u) => isDownloadableVideoFileUrl(u) || isDirectVideoFileUrl(u))
+      .slice(0, 4);
 
-  const writer = fs.createWriteStream(tempVideoPath);
-  response.data.pipe(writer);
-
-  await new Promise((resolve, reject) => {
-    writer.on("finish", resolve);
-    writer.on("error", reject);
-    response.data.on("error", reject);
-  });
-
-  const uploadedFile = await fileManager.uploadFile(tempVideoPath, {
-    mimeType: "video/mp4",
-    displayName: "recipe_video",
-  });
-
-  let file = await fileManager.getFile(uploadedFile.file.name);
-
-  while (file.state === "PROCESSING") {
-    await new Promise((resolve) => setTimeout(resolve, 5000));
-    file = await fileManager.getFile(uploadedFile.file.name);
+  for (const candidateUrl of filtered) {
+    try {
+      logger.info("Attempting video download & Gemini File API upload.");
+      const uploadedFile = await uploadMediaForGemini(
+          candidateUrl,
+          sourceUrl,
+          fileManager,
+          "video/mp4",
+      );
+      return {uploadedFile, directVideoUrl: candidateUrl};
+    } catch (err) {
+      logger.warn("Video candidate upload failed; trying next candidate", {
+        message: err.message,
+      });
+    }
   }
+  return {uploadedFile: null, directVideoUrl: ""};
+}
 
-  if (file.state === "FAILED") {
-    throw new Error("Gemini video file processing failed.");
-  }
+/**
+ * Downloads up to `maxImages` recipe/carousel images as Gemini inlineData parts.
+ *
+ * @param {Array<string>} imageUrls Candidate image URLs.
+ * @param {string} sourceUrl Original source URL.
+ * @param {number=} maxImages Max number of inline images.
+ * @return {Promise<Array<Object>>}
+ */
+async function fetchInlineImagesForGemini(
+    imageUrls,
+    sourceUrl,
+    maxImages = MAX_INLINE_IMAGES,
+) {
+  const uniqueUrls = dedupeStrings(imageUrls).slice(0, maxImages);
+  if (uniqueUrls.length === 0) return [];
 
-  return uploadedFile;
+  const settled = await Promise.allSettled(
+      uniqueUrls.map(async (imgUrl) => {
+        const res = await axios.get(imgUrl, {
+          responseType: "arraybuffer",
+          timeout: 12000,
+          maxContentLength: MAX_INLINE_IMAGE_BYTES,
+          maxBodyLength: MAX_INLINE_IMAGE_BYTES,
+          validateStatus: (s) => s >= 200 && s < 300,
+          headers: refererHeadersForUrl(imgUrl, sourceUrl),
+        });
+        const ct = String(res.headers["content-type"] || "")
+            .split(";")[0]
+            .trim()
+            .toLowerCase();
+        const mimeType = ct.startsWith("image/") ? ct : "image/jpeg";
+        if (mimeType === "image/svg+xml") return null;
+        const buf = Buffer.from(res.data);
+        if (buf.length < 512 || buf.length > MAX_INLINE_IMAGE_BYTES) return null;
+        return {
+          inlineData: {
+            mimeType,
+            data: buf.toString("base64"),
+          },
+        };
+      }),
+  );
+
+  return settled
+      .filter((r) => r.status === "fulfilled" && r.value)
+      .map((r) => r.value);
 }
 
 /**
@@ -1651,105 +3195,40 @@ function hasRecipeKeywords(evidence) {
 }
 
 /**
- * @param {string} url Any YouTube URL.
- * @return {string}
- */
-function extractYouTubeVideoId(url) {
-  try {
-    const pattern =
-      "(?:youtube\\.com\\/(?:watch\\?v=|embed\\/|v\\/|shorts\\/)" +
-      "|youtu\\.be\\/)([^?&#\\s]+)";
-    const match = url.match(new RegExp(pattern));
-    return match ? match[1] : "";
-  } catch (_) {
-    return "";
-  }
-}
-
-/**
- * @param {string} url URL.
- * @return {boolean}
- */
-function isYouTubeUrl(url) {
-  return (
-    url.includes("youtube.com/shorts") ||
-    url.includes("youtube.com/watch") ||
-    url.includes("youtube.com/embed") ||
-    url.includes("youtu.be")
-  );
-}
-
-/**
- * @param {string} url URL.
- * @return {boolean}
- */
-function isVideoSocialUrl(url) {
-  const lower = String(url || "").toLowerCase();
-
-  return (
-    isYouTubeUrl(lower) ||
-    lower.includes("tiktok.com") ||
-    lower.includes("instagram.com") ||
-    lower.includes("instagr.am") ||
-    lower.includes("facebook.com") ||
-    lower.includes("fb.watch") ||
-    lower.includes("fb.me") ||
-    lower.includes("x.com") ||
-    lower.includes("twitter.com") ||
-    lower.includes("t.co/") ||
-    lower.includes("fxtwitter.com") ||
-    lower.includes("vxtwitter.com") ||
-    lower.includes("fixupx.com") ||
-    lower.includes("reddit.com") ||
-    lower.includes("redd.it") ||
-    lower.includes("pinterest.") ||
-    lower.includes("pin.it") ||
-    lower.includes("threads.net") ||
-    lower.includes("threads.com") ||
-    lower.includes("vimeo.com") ||
-    lower.includes("dailymotion.com") ||
-    lower.includes("dai.ly") ||
-    lower.includes("bilibili.com") ||
-    lower.includes("b23.tv") ||
-    lower.includes("xiaohongshu.com") ||
-    lower.includes("xhslink.com") ||
-    lower.includes("lemon8-app.com") ||
-    lower.includes("snackvideo.com") ||
-    lower.includes("likee.video")
-  );
-}
-
-/**
- * Returns true only when `url` is a YouTube link or a direct playable media
- * stream (e.g. `.mp4`, `.m3u8`, `.webm`, or known media stream CDNs), rather
- * than a social post HTML webpage URL.
+ * Stricter check than `hasRecipeKeywords`: returns true ONLY when text evidence
+ * clearly contains BOTH ingredient measurements/list AND step/cooking instructions,
+ * preventing video sources with teaser captions (e.g. "Easy fried rice recipe!")
+ * from skipping video download & multimodal visual inspection.
  *
- * @param {string} url Candidate video URL.
+ * @param {string} evidence Collected text evidence.
  * @return {boolean}
  */
-function isPlayableVideoStreamUrl(url) {
-  const trimmed = String(url || "").trim();
-  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return false;
-  if (isYouTubeUrl(trimmed.toLowerCase())) return true;
-  const lower = trimmed.toLowerCase();
-  if (
-    /\.(mp4|m3u8|webm|mov|m4v|mpd)(\?|#|$)/i.test(lower) ||
-    lower.includes("video.twimg.com") ||
-    lower.includes("googlevideo.com") ||
-    lower.includes("tiktokcdn") ||
-    lower.includes("tikwm.com") ||
-    lower.includes("cdninstagram.com") ||
-    lower.includes("fbcdn.net") ||
-    lower.includes("xhscdn.com") ||
-    lower.includes("pinimg.com/videos/") ||
-    (lower.includes("v.redd.it") &&
-      (lower.includes("dash_") ||
-        lower.includes("cmaf_") ||
-        lower.includes("hls")))
-  ) {
-    return true;
-  }
-  return false;
+function hasCompleteTextRecipeEvidence(evidence) {
+  const text = String(evidence || "")
+      .replace(/^(?:SOURCE URL|THUMBNAIL|PROXY AUTHOR|AUTHOR|PAGE TITLE|TITLE|META\/OG IMAGES):.*$/gm, "")
+      .trim();
+  if (text.length < 180) return false;
+
+  const measurementMatches = text.match(
+      /\b\d+(?:[.,/]\d+)?\s*(?:g|gr|gram|grams|kg|ml|l|liter|litre|oz|lb|lbs|tbsp|tsp|tablespoons?|teaspoons?|cups?|cloves?|sdm|sdt|siung|buah|butir|bungkus|bks|lembar|lbr|batang|btg|ruas|ikat|potong|slice|slices|can|cans|pcs)\b/gi,
+  ) || [];
+  const hasIngredientHeading = /\b(ingredients?|bahan(?:-bahan)?|komposisi)\b/i.test(text);
+  const hasStepHeading =
+    /\b(instructions?|directions?|method|preparation|steps?|cara\s+membuat|cara\s+masak|langkah(?:-langkah)?|how\s+to\s+make)\b/i.test(
+        text,
+    );
+  const cookingVerbs = text.match(
+      /\b(fry|bake|boil|simmer|saute|sauté|whisk|chop|slice|mince|preheat|marinate|blend|stir|roast|grill|steam|mix|combine|cook|heat|pour|serve|goreng|rebus|tumis|campur|campurkan|masak|panggang|kukus|aduk|haluskan|potong|iris|marinasi|masukkan|tuang|sajikan|diamkan)\b/gi,
+  ) || [];
+
+  const hasStrongIngredients =
+    measurementMatches.length >= 3 ||
+    (hasIngredientHeading && measurementMatches.length >= 1);
+  const hasStrongSteps =
+    (hasStepHeading && cookingVerbs.length >= 1) ||
+    cookingVerbs.length >= 3;
+
+  return hasStrongIngredients && hasStrongSteps;
 }
 
 /**
@@ -1762,14 +3241,17 @@ function proxyDataToEvidence(proxyData) {
   const parts = [];
 
   const pushField = (label, value) => {
-    if (value && typeof value === "string") {
+    if (value && typeof value === "string" && !isSocialLoginBoilerplate(value)) {
       parts.push(`${label}: ${value}`);
     }
   };
 
   pushField("PROXY TITLE", proxyData.title);
   pushField("PROXY DESCRIPTION", proxyData.description);
-  pushField("PROXY CAPTION", proxyData.caption);
+  if (proxyData.caption && proxyData.caption !== proxyData.description) {
+    pushField("PROXY CAPTION", proxyData.caption);
+  }
+  pushField("VIDEO TRANSCRIPT", proxyData.transcript);
   pushField("PROXY AUTHOR", proxyData.author);
   pushField("PROXY AUTHOR", proxyData.author_name);
   pushField("THUMBNAIL", proxyData.thumbnailUrl);
@@ -1810,6 +3292,38 @@ function findRecipeJsonLd(jsonLdData) {
 }
 
 /**
+ * Finds Schema.org VideoObject data from JSON-LD items or graph.
+ * @param {Array<*>} jsonLdData Parsed JSON-LD objects.
+ * @return {Object|null}
+ */
+function findVideoObjectJsonLd(jsonLdData) {
+  if (!Array.isArray(jsonLdData)) return null;
+  const visit = (node, depth = 0) => {
+    if (!node || depth > 8) return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = visit(item, depth + 1);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (typeof node === "object") {
+      const t = node["@type"];
+      const isVideo =
+        (typeof t === "string" && t.toLowerCase().includes("videoobject")) ||
+        (Array.isArray(t) && t.some((x) => String(x).toLowerCase().includes("videoobject")));
+      if (isVideo) return node;
+      for (const val of Object.values(node)) {
+        const found = visit(val, depth + 1);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return visit(jsonLdData);
+}
+
+/**
  * @param {string} text Text.
  * @return {string}
  */
@@ -1822,11 +3336,61 @@ function slugifyIngredient(text) {
 }
 
 /**
+ * Normalizes unicode fraction characters into ASCII fractions.
+ *
+ * @param {string} text Raw text.
+ * @return {string}
+ */
+function normalizeUnicodeFractions(text) {
+  return String(text || "")
+      .replace(/½/g, " 1/2 ")
+      .replace(/¼/g, " 1/4 ")
+      .replace(/¾/g, " 3/4 ")
+      .replace(/⅓/g, " 1/3 ")
+      .replace(/⅔/g, " 2/3 ")
+      .replace(/⅛/g, " 1/8 ")
+      .replace(/\s+/g, " ")
+      .trim();
+}
+
+/**
+ * Parses numeric quantity strings including decimals, fractions (`1/2`),
+ * and mixed fractions (`1 1/2`).
+ *
+ * @param {string} qtyStr Raw quantity token.
+ * @return {number}
+ */
+function parseQuantityString(qtyStr) {
+  const cleaned = normalizeUnicodeFractions(qtyStr);
+  if (!cleaned) return 0.0;
+
+  const mixed = cleaned.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+  if (mixed) {
+    const whole = parseFloat(mixed[1]);
+    const num = parseFloat(mixed[2]);
+    const denom = parseFloat(mixed[3]);
+    if (denom > 0) return whole + num / denom;
+  }
+
+  if (cleaned.includes("/")) {
+    const parts = cleaned.split("/");
+    const num = parseFloat(parts[0].trim());
+    const denom = parseFloat(parts[1].trim());
+    if (!isNaN(num) && !isNaN(denom) && denom > 0) {
+      return num / denom;
+    }
+  }
+
+  const parsed = parseFloat(cleaned.replace(",", "."));
+  return isNaN(parsed) ? 1.0 : parsed;
+}
+
+/**
  * @param {string} line Raw ingredient text.
  * @return {{name: string, quantity: number, unit: string, note: string, ingredientId: string}|null}
  */
 function parseStructuredIngredientLine(line) {
-  const trimmed = String(line || "").trim();
+  const trimmed = normalizeUnicodeFractions(stripHtmlToPlainText(line));
   if (!trimmed) return null;
 
   const secukupnyaRegex =
@@ -1852,22 +3416,7 @@ function parseStructuredIngredientLine(line) {
     let name = (match[3] || "").trim();
     if (!name) name = trimmed;
 
-    let quantity = 1.0;
-    if (qtyStr) {
-      if (qtyStr.includes("/")) {
-        const parts = qtyStr.split("/");
-        const num = parseFloat(parts[0].trim());
-        const denom = parseFloat(parts[1].trim());
-        if (!isNaN(num) && !isNaN(denom) && denom > 0) {
-          quantity = num / denom;
-        }
-      } else {
-        const parsed = parseFloat(qtyStr.replace(",", "."));
-        quantity = isNaN(parsed) ? 1.0 : parsed;
-      }
-    } else {
-      quantity = 0.0;
-    }
+    const quantity = qtyStr ? parseQuantityString(qtyStr) : 0.0;
 
     return {
       name,
@@ -1914,6 +3463,29 @@ function extractTimersFromText(text) {
 }
 
 /**
+ * Extracts image URLs from a Schema.org step image value (string, object, or array).
+ *
+ * @param {*} rawImage Raw Schema.org image field.
+ * @return {Array<string>}
+ */
+function extractSchemaStepImages(rawImage) {
+  const images = [];
+  if (typeof rawImage === "string" && rawImage.startsWith("http")) {
+    images.push(rawImage.trim());
+  } else if (Array.isArray(rawImage)) {
+    for (const img of rawImage) {
+      images.push(...extractSchemaStepImages(img));
+    }
+  } else if (rawImage && typeof rawImage === "object") {
+    const u = rawImage.url || rawImage.contentUrl || rawImage.thumbnailUrl;
+    if (typeof u === "string" && u.startsWith("http")) {
+      images.push(u.trim());
+    }
+  }
+  return dedupeStrings(images);
+}
+
+/**
  * Parses Schema.org Recipe into Slera recipe schema.
  * @param {Object|null} recipeLd Recipe JSON-LD.
  * @param {string} url Source URL.
@@ -1924,41 +3496,39 @@ function extractTimersFromText(text) {
 function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
   if (!recipeLd) return null;
 
-  const title =
-    recipeLd.name || recipeLd.headline || pageTitle || "Imported Recipe";
-  const description = recipeLd.description || "";
+  const title = stripHtmlToPlainText(
+      recipeLd.name || recipeLd.headline || pageTitle || "Imported Recipe",
+  );
+  const description = stripHtmlToPlainText(recipeLd.description || "");
 
   let author = "";
   if (recipeLd.author) {
     if (typeof recipeLd.author === "string") {
-      author = recipeLd.author;
+      author = stripHtmlToPlainText(recipeLd.author);
     } else if (recipeLd.author.name) {
-      author = String(recipeLd.author.name);
+      author = stripHtmlToPlainText(recipeLd.author.name);
     } else if (Array.isArray(recipeLd.author) && recipeLd.author[0]) {
-      author = recipeLd.author[0].name || String(recipeLd.author[0]);
+      author = stripHtmlToPlainText(
+          recipeLd.author[0].name || String(recipeLd.author[0]),
+      );
     }
   }
 
   let mainImageUrl = "";
-  const imageUrls = [];
-  const rawImage = recipeLd.image;
-  if (typeof rawImage === "string" && rawImage) {
-    mainImageUrl = rawImage;
-    imageUrls.push(rawImage);
-  } else if (Array.isArray(rawImage) && rawImage.length > 0) {
-    for (const img of rawImage) {
-      const u = typeof img === "string" ? img : img && img.url;
-      if (u) imageUrls.push(u);
-    }
-    mainImageUrl = imageUrls[0] || "";
-  } else if (rawImage && rawImage.url) {
-    mainImageUrl = rawImage.url;
-    imageUrls.push(rawImage.url);
-  }
-
-  if (!mainImageUrl && Array.isArray(pageImages) && pageImages.length > 0) {
+  const imageUrls = extractSchemaStepImages(recipeLd.image);
+  if (imageUrls.length > 0) {
+    mainImageUrl = imageUrls[0];
+  } else if (Array.isArray(pageImages) && pageImages.length > 0) {
     mainImageUrl = pageImages[0];
     imageUrls.push(pageImages[0]);
+  }
+
+  let videoUrl = "";
+  if (recipeLd.video && typeof recipeLd.video === "object") {
+    const rawVid = recipeLd.video.contentUrl || recipeLd.video.embedUrl || "";
+    if (isPlayableVideoStreamUrl(rawVid)) {
+      videoUrl = String(rawVid).trim();
+    }
   }
 
   let servings = 1;
@@ -1967,6 +3537,11 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
     servings = Math.max(1, Math.min(100, Math.round(rawYield)));
   } else if (typeof rawYield === "string") {
     const match = rawYield.match(/\d+/);
+    if (match) {
+      servings = Math.max(1, Math.min(100, parseInt(match[0], 10)));
+    }
+  } else if (Array.isArray(rawYield) && rawYield.length > 0) {
+    const match = String(rawYield[0]).match(/\d+/);
     if (match) {
       servings = Math.max(1, Math.min(100, parseInt(match[0], 10)));
     }
@@ -1981,77 +3556,42 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
   }
 
   const steps = [];
-  const rawSteps = recipeLd.recipeInstructions;
-  if (Array.isArray(rawSteps)) {
-    for (const step of rawSteps) {
-      if (typeof step === "string" && step.trim()) {
-        steps.push({
-          instruction: step.trim(),
-          timers: extractTimersFromText(step),
-          imageUrls: [],
-          videoUrls: [],
-          videoTimestamp: 0,
-        });
-      } else if (step && typeof step === "object") {
-        if (
-          step["@type"] === "HowToSection" &&
-          Array.isArray(step.itemListElement)
-        ) {
-          for (const subStep of step.itemListElement) {
-            const text = (subStep.text || subStep.name || "").trim();
-            if (text) {
-              const stepImages = [];
-              if (typeof subStep.image === "string") {
-                stepImages.push(subStep.image);
-              } else if (Array.isArray(subStep.image)) {
-                stepImages.push(...subStep.image);
-              }
-              steps.push({
-                instruction: text,
-                timers: extractTimersFromText(text),
-                imageUrls: stepImages,
-                videoUrls: [],
-                videoTimestamp: 0,
-              });
-            }
-          }
-        } else {
-          const text = (step.text || step.name || "").trim();
-          if (text) {
-            const stepImages = [];
-            if (typeof step.image === "string") {
-              stepImages.push(step.image);
-            } else if (Array.isArray(step.image)) {
-              for (const img of step.image) {
-                if (typeof img === "string") stepImages.push(img);
-                else if (img && img.url) stepImages.push(img.url);
-              }
-            } else if (step.image && step.image.url) {
-              stepImages.push(step.image.url);
-            }
-            steps.push({
-              instruction: text,
-              timers: extractTimersFromText(text),
-              imageUrls: stepImages,
-              videoUrls: [],
-              videoTimestamp: 0,
-            });
-          }
-        }
+  const pushStep = (rawText, stepImages = []) => {
+    const cleanText = stripHtmlToPlainText(rawText);
+    if (!cleanText) return;
+    steps.push({
+      instruction: cleanText,
+      timers: extractTimersFromText(cleanText),
+      imageUrls: stepImages,
+      videoUrls: [],
+      videoTimestamp: null,
+      videoEndTimestamp: null,
+    });
+  };
+
+  const visitSteps = (node) => {
+    if (!node) return;
+    if (typeof node === "string") {
+      const lines = node.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      for (const line of lines) pushStep(line);
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) visitSteps(item);
+      return;
+    }
+    if (typeof node === "object") {
+      if (Array.isArray(node.itemListElement) && node.itemListElement.length > 0) {
+        visitSteps(node.itemListElement);
+        return;
+      }
+      const text = node.text || node.instruction || node.description || node.name || "";
+      if (text) {
+        pushStep(text, extractSchemaStepImages(node.image));
       }
     }
-  } else if (typeof rawSteps === "string" && rawSteps.trim()) {
-    const lines = rawSteps.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    for (const line of lines) {
-      steps.push({
-        instruction: line,
-        timers: extractTimersFromText(line),
-        imageUrls: [],
-        videoUrls: [],
-        videoTimestamp: 0,
-      });
-    }
-  }
+  };
+  visitSteps(recipeLd.recipeInstructions);
 
   if (ingredients.length === 0 || steps.length === 0) {
     return null;
@@ -2070,7 +3610,10 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
 
   const tags = ["Beginner", "Homemade"];
   if (recipeLd.recipeCuisine) {
-    tags.unshift(String(recipeLd.recipeCuisine));
+    const cuisine = Array.isArray(recipeLd.recipeCuisine) ?
+      recipeLd.recipeCuisine[0] :
+      recipeLd.recipeCuisine;
+    if (cuisine) tags.unshift(String(cuisine));
   }
 
   return {
@@ -2080,12 +3623,128 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
     description,
     mainImageUrl,
     imageUrls,
+    videoUrl: videoUrl || null,
     servings,
     ingredients,
     steps,
     originalLanguage,
     tags,
     sourceUrl: url,
+  };
+}
+
+/**
+ * Extracts clean readable recipe text from Cheerio DOM after stripping scripts,
+ * styles, navigation, and boilerplate elements.
+ *
+ * @param {Function} $ Loaded Cheerio instance.
+ * @return {string}
+ */
+function extractCleanBodyText($) {
+  const $clone = cheerio.load($.html());
+  $clone("script, style, noscript, svg, template, iframe, nav, footer, aside").remove();
+
+  const recipeSelectors = [
+    "[itemtype*=\"schema.org/Recipe\"]",
+    ".wprm-recipe-container",
+    ".wprm-recipe",
+    ".tasty-recipes",
+    ".mv-recipe-card",
+    ".recipe-card",
+    ".recipe-content",
+    "article",
+    "main",
+  ];
+
+  for (const selector of recipeSelectors) {
+    const el = $clone(selector).first();
+    if (el.length > 0) {
+      const txt = el.text().replace(/\s+/g, " ").trim();
+      if (txt.length >= 250) {
+        return txt.substring(0, 14000);
+      }
+    }
+  }
+
+  return $clone("body").text().replace(/\s+/g, " ").trim().substring(0, 14000);
+}
+
+/**
+ * Extracts embedded video URLs (YouTube iframes, HTML5 `<video>`, `<source>`,
+ * OpenGraph video, and JSON-LD VideoObject) from an arbitrary webpage.
+ *
+ * @param {Function} $ Loaded Cheerio instance.
+ * @param {Array<*>} jsonLdData Parsed JSON-LD objects.
+ * @param {string} baseUrl Page URL for resolving relative paths.
+ * @return {{embeddedYouTubeUrl: string, directVideoUrls: Array<string>, videoTranscript: string}}
+ */
+function extractEmbeddedVideosFromPage($, jsonLdData, baseUrl) {
+  let embeddedYouTubeUrl = "";
+  const directVideoUrls = [];
+  let videoTranscript = "";
+
+  const resolveAbs = (raw) => {
+    if (!raw || typeof raw !== "string") return "";
+    try {
+      return new URL(raw.trim(), baseUrl).toString();
+    } catch (_) {
+      return "";
+    }
+  };
+
+  $("iframe").each((_, el) => {
+    const src = $(el).attr("src") || $(el).attr("data-src") || $(el).attr("data-lazy-src") || "";
+    const abs = resolveAbs(src);
+    if (!embeddedYouTubeUrl && abs && isYouTubeUrl(abs)) {
+      const ytId = extractYouTubeVideoId(abs);
+      if (ytId) embeddedYouTubeUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    }
+  });
+
+  $("video, video source").each((_, el) => {
+    const src = $(el).attr("src") || $(el).attr("data-src") || "";
+    const abs = resolveAbs(src);
+    if (abs && isPlayableVideoStreamUrl(abs)) {
+      directVideoUrls.push(abs);
+    }
+  });
+
+  const ogVideo =
+    $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+    $("meta[property=\"og:video:url\"]").attr("content") ||
+    $("meta[property=\"og:video\"]").attr("content") ||
+    "";
+  if (ogVideo) {
+    const abs = resolveAbs(ogVideo);
+    if (abs && isYouTubeUrl(abs) && !embeddedYouTubeUrl) {
+      const ytId = extractYouTubeVideoId(abs);
+      if (ytId) embeddedYouTubeUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    } else if (abs && isPlayableVideoStreamUrl(abs)) {
+      directVideoUrls.push(abs);
+    }
+  }
+
+  const videoObj = findVideoObjectJsonLd(jsonLdData);
+  if (videoObj) {
+    if (videoObj.transcript && typeof videoObj.transcript === "string") {
+      videoTranscript = videoObj.transcript.trim();
+    }
+    for (const candidate of [videoObj.contentUrl, videoObj.embedUrl]) {
+      const abs = resolveAbs(candidate);
+      if (!abs) continue;
+      if (isYouTubeUrl(abs) && !embeddedYouTubeUrl) {
+        const ytId = extractYouTubeVideoId(abs);
+        if (ytId) embeddedYouTubeUrl = `https://www.youtube.com/watch?v=${ytId}`;
+      } else if (isPlayableVideoStreamUrl(abs)) {
+        directVideoUrls.push(abs);
+      }
+    }
+  }
+
+  return {
+    embeddedYouTubeUrl,
+    directVideoUrls: dedupeStrings(directVideoUrls),
+    videoTranscript,
   };
 }
 
@@ -2098,6 +3757,9 @@ async function scrapeStandardPageEvidence(url) {
   if (
     url.includes("redd.it") ||
     url.includes("/s/") ||
+    url.includes("bit.ly") ||
+    url.includes("tinyurl.com") ||
+    url.includes("s.id/") ||
     (url.includes("reddit.com") && !url.includes("/comments/"))
   ) {
     targetUrl = await resolveSocialRedirectUrl(url);
@@ -2110,18 +3772,19 @@ async function scrapeStandardPageEvidence(url) {
   }
 
   let responseData = null;
+  let responseContentType = "";
   try {
     const response = await axios.get(directUrl, {
       timeout: 15000,
+      maxContentLength: 10 * 1024 * 1024,
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-          "AppleWebKit/537.36 (KHTML, like Gecko) " +
-          "Chrome/120.0.0.0 Safari/537.36",
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
         "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
       },
     });
     responseData = response.data;
+    responseContentType = String(response.headers["content-type"] || "").toLowerCase();
   } catch (err) {
     logger.warn("Direct standard page fetch failed, trying reader fallback", {
       url: directUrl,
@@ -2129,7 +3792,27 @@ async function scrapeStandardPageEvidence(url) {
     });
   }
 
-  let evidence = "";
+  // Handle direct binary/document media returned at arbitrary URLs (no file extension)
+  if (
+    responseContentType.startsWith("video/") ||
+    responseContentType.startsWith("audio/") ||
+    responseContentType.startsWith("image/") ||
+    responseContentType.includes("application/pdf")
+  ) {
+    return {
+      evidence: "",
+      jsonLdData: [],
+      pageTitle: "",
+      images: responseContentType.startsWith("image/") ? [targetUrl] : [],
+      directVideoUrl: responseContentType.startsWith("video/") ? targetUrl : "",
+      directVideoUrls: responseContentType.startsWith("video/") ? [targetUrl] : [],
+      detectedMediaContentType: responseContentType.split(";")[0].trim(),
+      resolvedUrl: targetUrl,
+      embeddedYouTubeUrl: "",
+      recipeLd: null,
+      schemaRecipe: null,
+    };
+  }
 
   if (directUrl.includes("reddit.com") && Array.isArray(responseData)) {
     const parsedReddit = parseRedditListingJson(responseData);
@@ -2140,18 +3823,43 @@ async function scrapeStandardPageEvidence(url) {
         pageTitle: parsedReddit.title,
         images: parsedReddit.images || [],
         directVideoUrl: parsedReddit.videoUrl || "",
+        directVideoUrls: parsedReddit.videoUrls || [],
+        audioUrls: parsedReddit.audioUrls || [],
+        outboundUrl: parsedReddit.outboundUrl || "",
         author: parsedReddit.author || "",
+        embeddedYouTubeUrl: "",
         recipeLd: null,
         schemaRecipe: null,
       };
     }
   }
 
+  // Plain text / markdown recipes served directly
+  if (
+    typeof responseData === "string" &&
+    responseData.trim() &&
+    (responseContentType.startsWith("text/plain") ||
+      responseContentType.startsWith("text/markdown"))
+  ) {
+    return {
+      evidence: `PLAIN TEXT CONTENT:\n${responseData.trim().substring(0, 14000)}\n`,
+      jsonLdData: [],
+      pageTitle: "",
+      images: [],
+      directVideoUrl: "",
+      directVideoUrls: [],
+      embeddedYouTubeUrl: "",
+      recipeLd: null,
+      schemaRecipe: null,
+    };
+  }
+
+  let evidence = "";
+
   if (typeof responseData === "string" && responseData.trim()) {
     const $ = cheerio.load(responseData);
-    const pageTitle = $("title").text();
-    const body = $("body").text().replace(/\s+/g, " ").trim();
-    const bodyText = body.substring(0, 7000);
+    const pageTitle = decodeHtmlEntities($("title").text().trim());
+    const bodyText = extractCleanBodyText($);
     const jsonLdData = [];
 
     $("script[type=\"application/ld+json\"]").each((_, el) => {
@@ -2167,12 +3875,25 @@ async function scrapeStandardPageEvidence(url) {
       evidence += `PAGE TITLE: ${pageTitle}\n`;
     }
 
+    const metaDesc =
+      $("meta[property=\"og:description\"]").attr("content") ||
+      $("meta[name=\"description\"]").attr("content") ||
+      "";
+    if (metaDesc && metaDesc.trim()) {
+      evidence += `META DESCRIPTION: ${decodeHtmlEntities(metaDesc.trim())}\n`;
+    }
+
     if (bodyText) {
       evidence += `CONTENT EXCERPT:\n${bodyText}\n`;
     }
 
     if (jsonLdData.length > 0) {
       evidence += `JSON-LD METADATA:\n${JSON.stringify(jsonLdData, null, 2)}\n`;
+    }
+
+    const embeddedVideos = extractEmbeddedVideosFromPage($, jsonLdData, targetUrl);
+    if (embeddedVideos.videoTranscript) {
+      evidence += `VIDEO TRANSCRIPT:\n${embeddedVideos.videoTranscript}\n`;
     }
 
     let recipeLd = findRecipeJsonLd(jsonLdData);
@@ -2210,14 +3931,14 @@ async function scrapeStandardPageEvidence(url) {
     });
 
     if (images.length > 0) {
-      evidence += `META/OG IMAGES:\n${JSON.stringify(images)}\n`;
+      evidence += `META/OG IMAGES:\n${JSON.stringify(dedupeStrings(images))}\n`;
     }
 
     const schemaRecipe = parseSchemaOrgRecipe(
         recipeLd,
         url,
         pageTitle,
-        images,
+        dedupeStrings(images),
     );
 
     if (!schemaRecipe && bodyText.length < 300) {
@@ -2226,7 +3947,7 @@ async function scrapeStandardPageEvidence(url) {
           timeout: 12000,
         });
         if (typeof jinaRes.data === "string" && jinaRes.data.trim().length > bodyText.length) {
-          evidence += `\nREADER EXCERPT:\n${jinaRes.data.trim().substring(0, 12000)}\n`;
+          evidence += `\nREADER EXCERPT:\n${jinaRes.data.trim().substring(0, 14000)}\n`;
         }
       } catch (_) {
         // Ignore Jina fallback failure.
@@ -2237,7 +3958,10 @@ async function scrapeStandardPageEvidence(url) {
       evidence,
       jsonLdData,
       pageTitle,
-      images,
+      images: dedupeStrings(images),
+      directVideoUrl: embeddedVideos.directVideoUrls[0] || "",
+      directVideoUrls: embeddedVideos.directVideoUrls,
+      embeddedYouTubeUrl: embeddedVideos.embeddedYouTubeUrl,
       recipeLd,
       schemaRecipe,
     };
@@ -2248,12 +3972,15 @@ async function scrapeStandardPageEvidence(url) {
       timeout: 15000,
     });
     if (typeof jinaRes.data === "string" && jinaRes.data.trim()) {
-      const jinaText = jinaRes.data.trim().substring(0, 12000);
+      const jinaText = jinaRes.data.trim().substring(0, 14000);
       return {
         evidence: `READER EXCERPT:\n${jinaText}\n`,
         jsonLdData: [],
         pageTitle: "",
         images: [],
+        directVideoUrl: "",
+        directVideoUrls: [],
+        embeddedYouTubeUrl: "",
         recipeLd: null,
         schemaRecipe: null,
       };
@@ -2267,9 +3994,39 @@ async function scrapeStandardPageEvidence(url) {
     jsonLdData: [],
     pageTitle: "",
     images: [],
+    directVideoUrl: "",
+    directVideoUrls: [],
+    embeddedYouTubeUrl: "",
     recipeLd: null,
     schemaRecipe: null,
   };
+}
+
+/**
+ * Runs Gemini content generation with JSON response MIME type and safe parsing.
+ *
+ * @param {GoogleGenerativeAI} genAI Generative AI client.
+ * @param {Array<Object>} parts Request parts (fileData, inlineData, text).
+ * @return {Promise<Object>}
+ */
+async function invokeGeminiRecipeExtraction(genAI, parts) {
+  const model = genAI.getGenerativeModel({
+    model: MODEL_NAME,
+    generationConfig: {
+      responseMimeType: "application/json",
+    },
+  });
+  const result = await model.generateContent(parts);
+  const text = result.response.text();
+  try {
+    return JSON.parse(cleanGeminiJson(text));
+  } catch (parseError) {
+    logger.warn("Gemini JSON parse failed", {
+      message: parseError.message,
+      raw: text.substring(0, 500),
+    });
+    return needsMoreContent();
+  }
 }
 
 const scrapevideometadata = onRequest(
@@ -2314,51 +4071,94 @@ const scrapevideometadata = onRequest(
       const genAI = new GoogleGenerativeAI(apiKey);
       const fileManager = new GoogleAIFileManager(apiKey);
 
-      logger.info(`Starting recipe ingestion pipeline for: ${url}`);
+      logger.info(`Starting universal recipe ingestion pipeline for: ${url}`);
 
-      const isYouTube = isYouTubeUrl(url);
-      const videoId = isYouTube ? extractYouTubeVideoId(url) : "";
-      const normalizedUrl =
+      const uploadedFiles = [];
+      let useNativeYouTubeUri = false;
+      let nativeYouTubeUrl = "";
+      let inlineImageParts = [];
+      let scrapedStandard = null;
+      let proxyData = null;
+
+      let isYouTube = isYouTubeUrl(url);
+      let videoId = isYouTube ? extractYouTubeVideoId(url) : "";
+      let normalizedUrl =
         isYouTube && videoId ?
           `https://www.youtube.com/watch?v=${videoId}` :
           url;
 
-      const tempVideoPath = path.join(os.tmpdir(), `vid_${Date.now()}.mp4`);
-
-      let uploadedFile = null;
-      let useNativeYouTubeUri = false;
-      let scrapedStandard = null;
       let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
 
       try {
         let hasReadableEvidence = false;
-        let hasVideoEvidence = false;
-        let proxyData = null;
-        let resolvedDirectVideoUrl = "";
+        let hasMultimodalEvidence = false;
+        const candidateVideoUrls = [];
+        const candidateAudioUrls = [];
+        const candidateCarouselImages = [];
+        let resolvedPlayableVideoUrl = "";
+        const directPdfUrl = isDirectPdfFileUrl(url) ? url : "";
+        const directAudioUrl = isDirectAudioFileUrl(url) ? url : "";
+        const directImageUrl = isDirectImageFileUrl(url) ? url : "";
 
         if (sharedText && typeof sharedText === "string" && sharedText.trim()) {
           promptEvidence += `USER SHARED CAPTION:\n${sharedText.trim()}\n`;
           hasReadableEvidence = true;
         }
 
-        if (isYouTube) {
-          logger.info(
-              "TIER 1 YouTube: transcript, HTML captionTracks, metadata",
+        // PATH 1: Direct Video / Audio / Image / PDF URL
+        if (isDirectVideoFileUrl(url)) {
+          logger.info("PATH 1 Direct video file URL detected.");
+          candidateVideoUrls.push(url);
+          resolvedPlayableVideoUrl = url;
+        } else if (directAudioUrl) {
+          logger.info("PATH 1 Direct audio file URL detected.");
+          const audioUpload = await uploadMediaForGemini(
+              directAudioUrl,
+              url,
+              fileManager,
+              "audio/mpeg",
           );
+          uploadedFiles.push(audioUpload);
+          hasMultimodalEvidence = true;
+        } else if (directPdfUrl) {
+          logger.info("PATH 1 Direct PDF file URL detected.");
+          const pdfUpload = await uploadMediaForGemini(
+              directPdfUrl,
+              url,
+              fileManager,
+              "application/pdf",
+          );
+          uploadedFiles.push(pdfUpload);
+          hasMultimodalEvidence = true;
+        } else if (directImageUrl) {
+          logger.info("PATH 1 Direct image URL detected.");
+          inlineImageParts = await fetchInlineImagesForGemini([directImageUrl], url, 1);
+          if (inlineImageParts.length > 0) {
+            hasMultimodalEvidence = true;
+          }
+        } else if (isYouTube) {
+          // PATH 2: YouTube (keep winning native YouTube + transcript + oEmbed pipeline)
+          logger.info("PATH 2 YouTube: transcript, HTML captionTracks, metadata, native fileUri");
 
-          if (videoId) {
-            const ytData = await fetchYouTubeMetadataAndTranscript(videoId);
+          const [ytMetaSettled, oEmbedSettled] = await Promise.allSettled([
+            videoId ? fetchYouTubeMetadataAndTranscript(videoId) : Promise.resolve(null),
+            fetchYouTubeOEmbed(normalizedUrl),
+          ]);
 
+          if (ytMetaSettled.status === "fulfilled" && ytMetaSettled.value) {
+            const ytData = ytMetaSettled.value;
             if (ytData.title) {
               promptEvidence += `TITLE: ${ytData.title}\n`;
               hasReadableEvidence = true;
             }
-
+            if (ytData.author) {
+              promptEvidence += `AUTHOR: ${ytData.author}\n`;
+              hasReadableEvidence = true;
+            }
             if (ytData.description) {
               promptEvidence += `DESCRIPTION:\n${ytData.description}\n`;
               hasReadableEvidence = true;
             }
-
             if (ytData.transcript) {
               promptEvidence += `VIDEO TRANSCRIPT:\n${ytData.transcript}\n`;
               hasReadableEvidence = true;
@@ -2366,140 +4166,225 @@ const scrapevideometadata = onRequest(
             }
           }
 
-          try {
-            const oEmbed = await fetchYouTubeOEmbed(normalizedUrl);
-
+          if (oEmbedSettled.status === "fulfilled" && oEmbedSettled.value) {
+            const oEmbed = oEmbedSettled.value;
             if (oEmbed.title && !promptEvidence.includes("TITLE:")) {
               promptEvidence += `TITLE: ${oEmbed.title}\n`;
               hasReadableEvidence = true;
             }
-
-            if (oEmbed.author_name) {
+            if (oEmbed.author_name && !promptEvidence.includes("AUTHOR:")) {
               promptEvidence += `AUTHOR: ${oEmbed.author_name}\n`;
               hasReadableEvidence = true;
             }
-
             if (oEmbed.thumbnail_url) {
               promptEvidence += `THUMBNAIL: ${oEmbed.thumbnail_url}\n`;
               hasReadableEvidence = true;
             }
-          } catch (oEmbedError) {
-            logger.warn("YouTube oEmbed failed", {
-              message: oEmbedError.message,
-            });
+          }
+
+          if (videoId) {
+            useNativeYouTubeUri = true;
+            nativeYouTubeUrl = normalizedUrl;
+            hasMultimodalEvidence = true;
+          }
+        } else if (isVideoSocialUrl(url)) {
+          // PATH 3: Non-YouTube Social / Video Platform (dedicated extractor FIRST!)
+          logger.info("PATH 3 Social/Video platform extraction triggered first.");
+          proxyData = await fetchProxyMetadata(url);
+
+          if (proxyData) {
+            const proxyEvidence = proxyDataToEvidence(proxyData);
+            if (proxyEvidence.trim()) {
+              promptEvidence += `\n${proxyEvidence}\n`;
+              hasReadableEvidence = true;
+            }
+
+            candidateVideoUrls.push(...findDirectVideoUrls(proxyData));
+            if (proxyData.videoUrl && isPlayableVideoStreamUrl(proxyData.videoUrl)) {
+              resolvedPlayableVideoUrl = proxyData.videoUrl;
+            }
+            if (Array.isArray(proxyData.audioUrls)) {
+              candidateAudioUrls.push(...proxyData.audioUrls);
+            }
+            if (Array.isArray(proxyData.carouselImages)) {
+              candidateCarouselImages.push(...proxyData.carouselImages);
+            }
+
+            // Follow outbound YouTube or recipe blog links (e.g. Pinterest pins & Reddit link posts)
+            if (proxyData.outboundUrl) {
+              if (isYouTubeUrl(proxyData.outboundUrl)) {
+                const outYtId = extractYouTubeVideoId(proxyData.outboundUrl);
+                if (outYtId) {
+                  isYouTube = true;
+                  videoId = outYtId;
+                  normalizedUrl = `https://www.youtube.com/watch?v=${outYtId}`;
+                  useNativeYouTubeUri = true;
+                  nativeYouTubeUrl = normalizedUrl;
+                  hasMultimodalEvidence = true;
+                  const ytData = await fetchYouTubeMetadataAndTranscript(outYtId);
+                  if (ytData.description) promptEvidence += `\nLINKED VIDEO DESCRIPTION:\n${ytData.description}\n`;
+                  if (ytData.transcript) promptEvidence += `\nVIDEO TRANSCRIPT:\n${ytData.transcript}\n`;
+                  hasReadableEvidence = true;
+                }
+              } else if (!hasCompleteTextRecipeEvidence(promptEvidence)) {
+                try {
+                  scrapedStandard = await scrapeStandardPageEvidence(proxyData.outboundUrl);
+                  if (
+                    scrapedStandard &&
+                    scrapedStandard.schemaRecipe &&
+                    hasRecipeResult(scrapedStandard.schemaRecipe)
+                  ) {
+                    logger.info("Recovered complete Schema.org recipe from outbound social link.");
+                    return res.status(200).json(scrapedStandard.schemaRecipe);
+                  }
+                  if (scrapedStandard && scrapedStandard.evidence) {
+                    promptEvidence += `\nLINKED RECIPE PAGE:\n${scrapedStandard.evidence}\n`;
+                    hasReadableEvidence = true;
+                  }
+                } catch (_) {
+                  // Continue with social evidence.
+                }
+              }
+            }
           }
         } else {
-          logger.info("TIER 1 Direct HTML/JSON metadata extraction");
-
+          // PATH 4: General Web Page / Food Blog / Article / Unknown URL
+          logger.info("PATH 4 Direct HTML/JSON/Media extraction.");
           try {
             scrapedStandard = await scrapeStandardPageEvidence(url);
 
-            if (
-              scrapedStandard &&
-              scrapedStandard.evidence &&
-              scrapedStandard.evidence.trim()
-            ) {
-              promptEvidence += scrapedStandard.evidence;
-              hasReadableEvidence = true;
-            }
-            if (scrapedStandard && scrapedStandard.directVideoUrl) {
-              resolvedDirectVideoUrl = scrapedStandard.directVideoUrl;
-            }
-
-            if (
-              scrapedStandard &&
-              scrapedStandard.schemaRecipe &&
-              hasRecipeResult(scrapedStandard.schemaRecipe)
-            ) {
-              logger.info(
-                  "Direct Schema.org recipe successfully parsed from page evidence.",
-              );
-              return res.status(200).json(scrapedStandard.schemaRecipe);
+            if (scrapedStandard && scrapedStandard.detectedMediaContentType) {
+              const ct = scrapedStandard.detectedMediaContentType;
+              const mediaTarget = scrapedStandard.resolvedUrl || url;
+              if (ct.startsWith("video/")) {
+                candidateVideoUrls.push(mediaTarget);
+                resolvedPlayableVideoUrl = mediaTarget;
+              } else if (ct.startsWith("audio/")) {
+                const audioUpload = await uploadMediaForGemini(mediaTarget, url, fileManager, ct);
+                uploadedFiles.push(audioUpload);
+                hasMultimodalEvidence = true;
+              } else if (ct === "application/pdf") {
+                const pdfUpload = await uploadMediaForGemini(mediaTarget, url, fileManager, ct);
+                uploadedFiles.push(pdfUpload);
+                hasMultimodalEvidence = true;
+              } else if (ct.startsWith("image/")) {
+                inlineImageParts = await fetchInlineImagesForGemini([mediaTarget], url, 1);
+                if (inlineImageParts.length > 0) hasMultimodalEvidence = true;
+              }
+            } else {
+              if (
+                scrapedStandard &&
+                scrapedStandard.evidence &&
+                scrapedStandard.evidence.trim()
+              ) {
+                promptEvidence += scrapedStandard.evidence;
+                hasReadableEvidence = true;
+              }
+              if (scrapedStandard && Array.isArray(scrapedStandard.directVideoUrls)) {
+                candidateVideoUrls.push(...scrapedStandard.directVideoUrls);
+              }
+              if (scrapedStandard && scrapedStandard.directVideoUrl) {
+                candidateVideoUrls.push(scrapedStandard.directVideoUrl);
+                if (!resolvedPlayableVideoUrl && isPlayableVideoStreamUrl(scrapedStandard.directVideoUrl)) {
+                  resolvedPlayableVideoUrl = scrapedStandard.directVideoUrl;
+                }
+              }
+              if (scrapedStandard && scrapedStandard.embeddedYouTubeUrl && !useNativeYouTubeUri) {
+                nativeYouTubeUrl = scrapedStandard.embeddedYouTubeUrl;
+              }
+              if (
+                scrapedStandard &&
+                scrapedStandard.schemaRecipe &&
+                hasRecipeResult(scrapedStandard.schemaRecipe)
+              ) {
+                logger.info("Direct Schema.org recipe successfully parsed from page evidence.");
+                return res.status(200).json(scrapedStandard.schemaRecipe);
+              }
             }
           } catch (scrapeError) {
-            logger.warn("Tier 1 scraping failed or blocked", {
+            logger.warn("Standard page scraping failed or blocked", {
               message: scrapeError.message,
             });
           }
         }
 
-        const needsVisualFallback =
-          isVideoSocialUrl(url) &&
-          (
-            !hasReadableEvidence ||
-            !hasRecipeKeywords(promptEvidence) ||
-            isYouTube
-          );
+        // Helper to attach downloadable video (+ Reddit audio) or carousel images or embedded YouTube
+        const attachAvailableVisualMedia = async () => {
+          if (hasMultimodalEvidence) return true;
 
-        if (needsVisualFallback) {
-          logger.info("TIER 2 Proxy metadata/video fallback triggered.");
-
-          if (isYouTube && videoId) {
+          // 1. Embedded YouTube video on a blog/article
+          if (nativeYouTubeUrl && !useNativeYouTubeUri) {
             useNativeYouTubeUri = true;
-            hasVideoEvidence = true;
-            logger.info(
-                "Using native Gemini YouTube fileUri for direct video/audio inspection.",
-            );
+            hasMultimodalEvidence = true;
+            return true;
           }
 
-          if (!hasVideoEvidence) {
-            proxyData = await fetchProxyMetadata(url);
+          // 2. Downloadable direct video stream -> Gemini File API
+          if (candidateVideoUrls.length > 0) {
+            const videoResult = await uploadFirstWorkingVideo(
+                candidateVideoUrls,
+                url,
+                fileManager,
+            );
+            if (videoResult.uploadedFile) {
+              uploadedFiles.push(videoResult.uploadedFile);
+              resolvedPlayableVideoUrl = resolvedPlayableVideoUrl || videoResult.directVideoUrl;
+              hasMultimodalEvidence = true;
 
-            if (proxyData) {
-              const proxyEvidence = proxyDataToEvidence(proxyData);
-
-              if (proxyEvidence.trim()) {
-                promptEvidence += `\n${proxyEvidence}\n`;
-                hasReadableEvidence = true;
-              }
-
-              const directVideoUrl =
-                findDirectVideoUrl(proxyData) || resolvedDirectVideoUrl;
-
-              if (directVideoUrl) {
-                resolvedDirectVideoUrl = directVideoUrl;
+              // Attach companion audio track (e.g. Reddit v.redd.it separate DASH audio)
+              for (const audioUrl of dedupeStrings(candidateAudioUrls).slice(0, 2)) {
                 try {
-                  logger.info("Direct video URL found. Uploading to Gemini.");
-
-                  uploadedFile = await uploadVideoForGemini(
-                      directVideoUrl,
-                      tempVideoPath,
+                  const audioUpload = await uploadMediaForGemini(
+                      audioUrl,
+                      url,
                       fileManager,
+                      "audio/mp4",
                   );
-
-                  hasVideoEvidence = true;
-
-                  logger.info(
-                      "Video uploaded to Gemini File API for visual/audio " +
-                      "recipe extraction.",
-                  );
-                } catch (videoError) {
-                  logger.warn("Video upload fallback failed", {
-                    message: videoError.message,
-                  });
+                  uploadedFiles.push(audioUpload);
+                  logger.info("Attached companion audio track alongside video.");
+                  break;
+                } catch (_) {
+                  // Optional audio track not present.
                 }
-              } else {
-                logger.warn("Proxy returned no direct video URL.");
               }
-            } else if (resolvedDirectVideoUrl) {
-              try {
-                uploadedFile = await uploadVideoForGemini(
-                    resolvedDirectVideoUrl,
-                    tempVideoPath,
-                    fileManager,
-                );
-                hasVideoEvidence = true;
-              } catch (videoError) {
-                logger.warn("Direct video upload failed", {
-                  message: videoError.message,
-                });
-              }
+              return true;
             }
           }
+
+          // 3. Photo carousel / recipe card images -> Gemini Vision inlineData
+          if (candidateCarouselImages.length > 0) {
+            inlineImageParts = await fetchInlineImagesForGemini(
+                candidateCarouselImages,
+                url,
+                MAX_INLINE_IMAGES,
+            );
+            if (inlineImageParts.length > 0) {
+              hasMultimodalEvidence = true;
+              logger.info(
+                  `Attached ${inlineImageParts.length} carousel/recipe images for visual extraction.`,
+              );
+              return true;
+            }
+          }
+
+          return false;
+        };
+
+        // Always attach visual/multimodal media up front for direct video URLs OR whenever
+        // text evidence is NOT already a complete recipe (ingredients + measurements + steps).
+        const textAlreadyComplete = hasCompleteTextRecipeEvidence(promptEvidence);
+        if (
+          isDirectVideoFileUrl(url) ||
+          (!textAlreadyComplete &&
+            (candidateVideoUrls.length > 0 ||
+              candidateCarouselImages.length > 0 ||
+              Boolean(nativeYouTubeUrl)))
+        ) {
+          await attachAvailableVisualMedia();
         }
 
         const hasKeywords = hasRecipeKeywords(promptEvidence);
-        if (!hasVideoEvidence && (!hasReadableEvidence || !hasKeywords)) {
+        if (!hasMultimodalEvidence && (!hasReadableEvidence || !hasKeywords)) {
           if (
             scrapedStandard &&
             scrapedStandard.schemaRecipe &&
@@ -2508,7 +4393,7 @@ const scrapevideometadata = onRequest(
             return res.status(200).json(scrapedStandard.schemaRecipe);
           }
           logger.info(
-              "Direct video unavailable and text evidence lacks recipe keywords. Rejecting to prevent hallucination.",
+              "No multimodal media available and text evidence lacks recipe signals. Rejecting to prevent hallucination.",
           );
           return res.status(200).json(
               needsMoreContent(
@@ -2517,96 +4402,94 @@ const scrapevideometadata = onRequest(
           );
         }
 
-        const content = [];
-
-        if (uploadedFile) {
-          content.push({
-            fileData: {
-              mimeType: uploadedFile.file.mimeType,
-              fileUri: uploadedFile.file.uri,
-            },
-          });
-        } else if (useNativeYouTubeUri) {
-          content.push({
-            fileData: {
-              mimeType: "video/mp4",
-              fileUri: normalizedUrl,
-            },
-          });
-        }
-
-        let finalPrompt =
-          `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${promptEvidence}`;
-
-        if (uploadedFile || useNativeYouTubeUri) {
-          finalPrompt +=
-            "\n\nA video is attached. Inspect it for visible recipe " +
-            "text, spoken instructions, ingredients, quantities, timers, " +
-            "and cooking steps. Only use what is visible or audible.";
-        }
-
-        content.push({
-          text: finalPrompt,
-        });
-
-        let result;
-        const candidateModels = [
-          MODEL_NAME,
-        ];
-        let lastModelError = null;
-
-        for (const candidateModel of candidateModels) {
-          try {
-            const model = genAI.getGenerativeModel({
-              model: candidateModel,
+        const buildContentParts = () => {
+          const parts = [];
+          for (const uploaded of uploadedFiles) {
+            parts.push({
+              fileData: {
+                mimeType: uploaded.file.mimeType,
+                fileUri: uploaded.file.uri,
+              },
             });
-            result = await model.generateContent(content);
-            if (result) break;
-          } catch (modelErr) {
-            lastModelError = modelErr;
-            logger.warn(
-                `Model ${candidateModel} failed: ${modelErr.message}`,
-            );
+          }
+          if (uploadedFiles.length === 0 && useNativeYouTubeUri && nativeYouTubeUrl) {
+            parts.push({
+              fileData: {
+                mimeType: "video/mp4",
+                fileUri: nativeYouTubeUrl,
+              },
+            });
+          }
+          for (const imgPart of inlineImageParts) {
+            parts.push(imgPart);
+          }
+
+          let finalPrompt = `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${promptEvidence}`;
+          if (uploadedFiles.length > 0 || useNativeYouTubeUri) {
+            finalPrompt +=
+              "\n\nA video/audio/document file is attached. Inspect it carefully for " +
+              "visible recipe text, on-screen overlays, spoken instructions, ingredients, " +
+              "quantities, timers, step timestamps, and cooking steps. Only use what is visible or audible.";
+          }
+          if (inlineImageParts.length > 0) {
+            finalPrompt +=
+              `\n\n${inlineImageParts.length} image(s) from this post are attached. ` +
+              "Read ALL text, ingredient lists, measurements, and cooking steps shown in the images.";
+          }
+          parts.push({text: finalPrompt});
+          return {parts, finalPrompt};
+        };
+
+        let recipeJson = null;
+        let lastModelError = null;
+        const firstAttempt = buildContentParts();
+
+        try {
+          recipeJson = await invokeGeminiRecipeExtraction(genAI, firstAttempt.parts);
+        } catch (modelErr) {
+          lastModelError = modelErr;
+          logger.warn(`Primary Gemini attempt failed: ${modelErr.message}`);
+        }
+
+        // YouTube native fileUri failure fallback -> text-only transcript/description pass
+        if (!recipeJson && useNativeYouTubeUri && promptEvidence.trim()) {
+          logger.info("Native YouTube fileUri failed; trying text-only fallback.");
+          try {
+            recipeJson = await invokeGeminiRecipeExtraction(genAI, [
+              {text: firstAttempt.finalPrompt},
+            ]);
+          } catch (fallbackErr) {
+            lastModelError = fallbackErr;
           }
         }
 
-        if (!result && useNativeYouTubeUri && promptEvidence.trim()) {
+        // AUTOMATIC ESCALATION RETRY:
+        // If the first pass was text-only and returned needsMoreContent (or empty recipe),
+        // AND we have unattached video/carousel images/embedded YouTube, attach them and retry!
+        if (
+          (!recipeJson || !hasRecipeResult(recipeJson)) &&
+          !hasMultimodalEvidence &&
+          (candidateVideoUrls.length > 0 ||
+            candidateCarouselImages.length > 0 ||
+            Boolean(nativeYouTubeUrl))
+        ) {
           logger.info(
-              "Native YouTube fileUri failed across models; trying text-only fallback.",
+              "Text-only pass did not yield a complete recipe; escalating to multimodal media inspection.",
           );
-          const fallbackContent = [{text: finalPrompt}];
-
-          for (const candidateModel of candidateModels) {
+          const attached = await attachAvailableVisualMedia();
+          if (attached) {
             try {
-              const model = genAI.getGenerativeModel({
-                model: candidateModel,
-              });
-              result = await model.generateContent(fallbackContent);
-              if (result) break;
-            } catch (modelErr) {
-              lastModelError = modelErr;
+              const escalated = buildContentParts();
+              recipeJson = await invokeGeminiRecipeExtraction(genAI, escalated.parts);
+            } catch (escErr) {
+              lastModelError = escErr;
+              logger.warn(`Escalated multimodal Gemini attempt failed: ${escErr.message}`);
             }
           }
         }
 
-        if (!result) {
-          throw lastModelError ||
-            new Error("All Gemini model candidates failed.");
-        }
-
-        const text = result.response.text();
-
-        let recipeJson;
-
-        try {
-          recipeJson = JSON.parse(cleanGeminiJson(text));
-        } catch (parseError) {
-          logger.warn("Gemini JSON parse failed", {
-            message: parseError.message,
-            raw: text.substring(0, 500),
-          });
-
-          recipeJson = needsMoreContent();
+        if (!recipeJson) {
+          throw lastModelError || new Error("All Gemini extraction attempts failed.");
         }
 
         const isInvalid =
@@ -2625,35 +4508,62 @@ const scrapevideometadata = onRequest(
         }
 
         if (recipeJson && recipeJson.needsMoreContent !== true) {
+          let resolvedVideoUrl = null;
           if (isYouTube && normalizedUrl) {
-            recipeJson.videoUrl = normalizedUrl;
-          } else if (resolvedDirectVideoUrl) {
-            recipeJson.videoUrl = resolvedDirectVideoUrl;
+            resolvedVideoUrl = normalizedUrl;
+          } else if (nativeYouTubeUrl && isYouTubeUrl(nativeYouTubeUrl)) {
+            resolvedVideoUrl = nativeYouTubeUrl;
+          } else if (
+            resolvedPlayableVideoUrl &&
+            isPlayableVideoStreamUrl(resolvedPlayableVideoUrl)
+          ) {
+            resolvedVideoUrl = resolvedPlayableVideoUrl;
           } else if (
             recipeJson.videoUrl &&
-            !isPlayableVideoStreamUrl(recipeJson.videoUrl)
+            isPlayableVideoStreamUrl(recipeJson.videoUrl)
           ) {
-            recipeJson.videoUrl = null;
+            resolvedVideoUrl = recipeJson.videoUrl;
           }
-          if (!recipeJson.sourceAuthor) {
-            recipeJson.sourceAuthor =
-              (proxyData && (proxyData.author || proxyData.author_name)) ||
-              (scrapedStandard && scrapedStandard.author) ||
-              null;
-          }
+
+          const resolvedAuthor =
+            recipeJson.sourceAuthor ||
+            (proxyData && (proxyData.author || proxyData.author_name)) ||
+            (scrapedStandard && scrapedStandard.author) ||
+            null;
           const fallbackThumb =
             (proxyData && (proxyData.thumbnailUrl || proxyData.thumbnail_url)) ||
+            (candidateCarouselImages.length > 0 ? candidateCarouselImages[0] : null) ||
             (scrapedStandard &&
               Array.isArray(scrapedStandard.images) &&
               scrapedStandard.images[0]) ||
             null;
-          if (!recipeJson.mainImageUrl && fallbackThumb) {
-            recipeJson.mainImageUrl = fallbackThumb;
+
+          const rawItems = extractRecipeItems(recipeJson);
+          const normalizedItems = rawItems.map((entry) => {
+            const itemVideo =
+              resolvedVideoUrl ||
+              (entry.videoUrl && isPlayableVideoStreamUrl(entry.videoUrl)
+                ? entry.videoUrl
+                : null);
+            return {
+              ...entry,
+              videoUrl: itemVideo,
+              sourceAuthor: entry.sourceAuthor || resolvedAuthor,
+              mainImageUrl: entry.mainImageUrl || fallbackThumb,
+              thumbnailUrl: entry.thumbnailUrl || fallbackThumb,
+              steps: normalizeStepClips(entry.steps),
+            };
+          });
+
+          if (normalizedItems.length > 0) {
+            recipeJson = {
+              ...normalizedItems[0],
+              needsMoreContent: false,
+              recipes: normalizedItems,
+            };
+          } else {
+            recipeJson = needsMoreContent();
           }
-          if (!recipeJson.thumbnailUrl && fallbackThumb) {
-            recipeJson.thumbnailUrl = fallbackThumb;
-          }
-          recipeJson.steps = normalizeStepClips(recipeJson.steps);
         }
 
         return res.status(200).json(recipeJson);
@@ -2685,24 +4595,14 @@ const scrapevideometadata = onRequest(
           rawEvidence: promptEvidence || null,
         });
       } finally {
-        if (uploadedFile) {
+        for (const uploaded of uploadedFiles) {
           await fileManager
-              .deleteFile(uploadedFile.file.name)
+              .deleteFile(uploaded.file.name)
               .catch((deleteError) => {
                 logger.error("File deletion failed", {
                   message: deleteError.message,
                 });
               });
-        }
-
-        try {
-          if (tempVideoPath && fs.existsSync(tempVideoPath)) {
-            fs.unlinkSync(tempVideoPath);
-          }
-        } catch (cleanupError) {
-          logger.warn("Temp video unlinking failed", {
-            message: cleanupError.message,
-          });
         }
       }
     },
@@ -2762,18 +4662,34 @@ function normalizeStepClips(rawSteps) {
 module.exports = {
   scrapevideometadata,
   findRecipeJsonLd,
+  extractRecipeItems,
+  hasRecipeResult,
+  normalizeStepClips,
   parseStructuredIngredientLine,
   extractTimersFromText,
   parseSchemaOrgRecipe,
   scrapeStandardPageEvidence,
+  isYouTubeUrl,
   isVideoSocialUrl,
+  isDirectVideoFileUrl,
+  isDirectMediaUrl,
   isPlayableVideoStreamUrl,
+  isDownloadableVideoFileUrl,
+  unwrapLoginRedirectUrl,
+  findDirectVideoUrls,
+  findDirectVideoUrl,
+  hasCompleteTextRecipeEvidence,
+  parseSubtitleTextToTranscript,
+  parseTikTokHtml,
   parseInstagramEmbedHtml,
   parseTwitterApiPayload,
   parseFacebookHtml,
   parseRedditListingJson,
+  parsePinterestHtml,
+  parseVimeoConfig,
+  parseStreamablePayload,
+  refererHeadersForUrl,
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
   normalizeStepClips,
 };
-

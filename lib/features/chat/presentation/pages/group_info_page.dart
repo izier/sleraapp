@@ -7,20 +7,27 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -115,28 +122,14 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
   Future<void> _editGroupName(ChatRoom currentRoom) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: currentRoom.groupName ?? '');
-    final newName = await AdaptiveDialog.show<String>(
+    final newName = await showSleraTextInputDialog(
       context,
       title: t.editGroupName,
-      contentWidget: AppTextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        hintText: t.groupNameLabel,
-        prefixAppIcon: AppIcons.people,
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: Text(t.save),
-        ),
-      ],
+      hintText: t.groupNameLabel,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
+      initialValue: currentRoom.groupName ?? '',
+      textCapitalization: TextCapitalization.words,
     );
 
     if (newName != null &&
@@ -151,30 +144,15 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
   Future<void> _editGroupDescription(ChatRoom currentRoom) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(
-      text: currentRoom.groupDescription ?? '',
-    );
-    final newDesc = await AdaptiveDialog.show<String>(
+    final newDesc = await showSleraTextInputDialog(
       context,
       title: t.editGroupDescription,
-      contentWidget: AppTextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        hintText: t.addGroupDescriptionHint,
-        prefixAppIcon: AppIcons.notes,
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: Text(t.save),
-        ),
-      ],
+      hintText: t.addGroupDescriptionHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
+      initialValue: currentRoom.groupDescription ?? '',
+      textCapitalization: TextCapitalization.sentences,
+      validator: (_) => null,
     );
 
     if (newDesc != null && mounted) {
@@ -335,7 +313,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     required String currentUserId,
   }) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     AppBottomSheet.show<void>(
       context: context,
@@ -351,27 +329,25 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   children: [
                     UserAvatar(url: targetAvatarUrl, radius: 20),
                     const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      targetUserName,
-                      style: AppTypography.headline.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        targetUserName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: ext.dividerColor),
 
               // View Profile
-              ListTile(
-                leading: AppIcon(
-                  AppIcons.personCircle,
-                  color: theme.colorScheme.onSurface,
-                ),
-                title: Text(
-                  t.viewProfileAction,
-                  style: TextStyle(color: theme.colorScheme.onSurface),
-                ),
+              SleraListTile(
+                leadingIcon: AppIcons.personCircle,
+                title: t.viewProfileAction,
                 onTap: () {
                   Navigator.pop(context);
                   context.push(
@@ -383,16 +359,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
               // Direct Message
               if (targetUserId != currentUserId)
-                ListTile(
-                  leading: AppIcon(
-                    AppIcons.chat,
-                    selected: true,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  title: Text(
-                    t.messageUserAction(targetUserName),
-                    style: TextStyle(color: theme.colorScheme.onSurface),
-                  ),
+                SleraListTile(
+                  leadingIcon: AppIcons.chat,
+                  title: t.messageUserAction(targetUserName),
                   onTap: () async {
                     Navigator.pop(context);
                     final dmRoomId = await ref
@@ -416,11 +385,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 ListTile(
                   leading: AppIcon(
                     isTargetAdmin ? AppIcons.personRemove : AppIcons.personAdd,
-                    color: AppColors.info,
+                    color: ext.infoText,
                   ),
                   title: Text(
                     isTargetAdmin ? 'Dismiss as Admin' : 'Make Group Admin',
-                    style: const TextStyle(color: AppColors.info),
+                    style: AppTypography.body.copyWith(color: ext.infoText),
                   ),
                   onTap: () async {
                     Navigator.pop(context);
@@ -434,15 +403,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                         );
                   },
                 ),
-                ListTile(
-                  leading: const AppIcon(
-                    AppIcons.personRemove,
-                    color: AppColors.error,
-                  ),
-                  title: Text(
-                    t.removeFromGroupAction,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
+                SleraListTile(
+                  leadingIcon: AppIcons.personRemove,
+                  title: t.removeFromGroupAction,
+                  destructive: true,
                   onTap: () async {
                     Navigator.pop(context);
                     final confirm = await AdaptiveDialog.showConfirmation(
@@ -474,8 +438,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
@@ -586,20 +549,15 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
     return Scaffold(
       appBar: AppBar(
-        leading: SleraIconButton.ghost(
-          appIcon: AppIcons.back,
-          onPressed: () => context.pop(),
-        ),
+        scrolledUnderElevation: 0,
+        surfaceTintColor: AppColors.transparent,
+        leadingWidth: SleraBackButton.appBarLeadingWidth,
+        leading: const SleraBackButton(),
         title: Text(t.groupInfoTitle),
         actions: [
-          PopupMenuButton<String>(
-            icon: const AppIcon(AppIcons.ellipsisVertical),
+          SleraHeaderPopupButton<String>(
+            appIcon: AppIcons.ellipsisVertical,
             tooltip: t.chatOptions,
-            elevation: 6,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
             onSelected: (val) async {
               switch (val) {
                 case 'search':
@@ -628,126 +586,44 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
+              SleraPopupMenuItem(
                 value: 'search',
-                child: Row(
-                  children: [
-                    AppIcon(
-                      AppIcons.search,
-                      size: 18,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      t.chatSearchInChat,
-                      style: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
+                appIcon: AppIcons.search,
+                text: t.chatSearchInChat,
               ),
-              PopupMenuItem(
+              SleraPopupMenuItem(
                 value: 'mute',
-                child: Row(
-                  children: [
-                    AppIcon(
-                      isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                      size: 18,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      isMuted
-                          ? t.chatUnmuteNotifications
-                          : t.chatMuteNotifications,
-                      style: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
+                appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
+                text: isMuted
+                    ? t.chatUnmuteNotifications
+                    : t.chatMuteNotifications,
               ),
-              PopupMenuItem(
+              SleraPopupMenuItem(
                 value: 'sharing',
-                child: Row(
-                  children: [
-                    AppIcon(
-                      isSharingRestricted ? AppIcons.share : AppIcons.block,
-                      selected: isSharingRestricted,
-                      size: 18,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      isSharingRestricted
-                          ? 'Enable sharing'
-                          : 'Disable sharing',
-                      style: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
+                appIcon: isSharingRestricted ? AppIcons.share : AppIcons.block,
+                text: isSharingRestricted
+                    ? 'Enable sharing'
+                    : 'Disable sharing',
               ),
               const PopupMenuDivider(),
-              PopupMenuItem(
+              SleraPopupMenuItem(
                 value: 'clear',
-                child: Row(
-                  children: [
-                    const AppIcon(
-                      AppIcons.undo,
-                      size: 18,
-                      color: AppColors.warning,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      t.chatClearHistory,
-                      style: AppTypography.subheadline.copyWith(
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
-                ),
+                appIcon: AppIcons.undo,
+                text: t.chatClearHistory,
+                color: ext.warningText,
               ),
-              PopupMenuItem(
+              SleraPopupMenuItem(
                 value: 'leave',
-                child: Row(
-                  children: [
-                    const AppIcon(
-                      AppIcons.logout,
-                      size: 18,
-                      color: AppColors.error,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      t.leaveGroupAction,
-                      style: AppTypography.subheadline.copyWith(
-                        color: AppColors.error,
-                      ),
-                    ),
-                  ],
-                ),
+                appIcon: AppIcons.logout,
+                text: t.leaveGroupAction,
+                isDestructive: true,
               ),
               if (isCurrentUserAdmin)
-                PopupMenuItem(
+                SleraPopupMenuItem(
                   value: 'delete',
-                  child: Row(
-                    children: [
-                      const AppIcon(
-                        AppIcons.delete,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(
-                        t.deleteGroupAction,
-                        style: AppTypography.subheadline.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                  ),
+                  appIcon: AppIcons.delete,
+                  text: t.deleteGroupAction,
+                  isDestructive: true,
                 ),
             ],
           ),
@@ -782,11 +658,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                           height: 104,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: theme.colorScheme.surfaceContainerHighest,
+                            color: ext.surfaceAltColor,
                             border: Border.all(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.25,
-                              ),
+                              color: ext.tonalBorder,
                               width: 2.5,
                             ),
                           ),
@@ -803,14 +677,14 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                     AppIcons.people,
                                     selected: true,
                                     size: 48,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    color: ext.textTertiary,
                                   ),
                                 )
                               : AppIcon(
                                   AppIcons.people,
                                   selected: true,
                                   size: 48,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                  color: ext.textTertiary,
                                 ),
                         ),
                       ),
@@ -824,17 +698,17 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                           child: Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
+                              color: AppColors.primary,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: theme.colorScheme.surface,
+                                color: ext.bgColor,
                                 width: 2.5,
                               ),
                             ),
                             child: const AppIcon(
                               AppIcons.camera,
                               selected: true,
-                              size: 16,
+                              size: AppIconSize.inline,
                               color: AppColors.textOnPrimary,
                             ),
                           ),
@@ -850,8 +724,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   children: [
                     Text(
                       room.groupName ?? widget.groupName,
-                      style: AppTypography.title2.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.title2Emphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
                     if (isCurrentUserAdmin) ...[
@@ -860,8 +734,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                         onTap: () => _editGroupName(room),
                         child: AppIcon(
                           AppIcons.edit,
-                          size: 18,
-                          color: theme.colorScheme.primary,
+                          size: AppIconSize.inline,
+                          color: ext.primaryText,
                         ),
                       ),
                     ],
@@ -872,7 +746,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 Text(
                   '${t.groupLabel} · ${t.chatMembersCount(room.participantIds.length)}',
                   style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
 
@@ -892,7 +766,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             room.groupDescription!,
                             textAlign: TextAlign.center,
                             style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                           ),
                         ),
@@ -902,8 +776,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             onTap: () => _editGroupDescription(room),
                             child: AppIcon(
                               AppIcons.edit,
-                              size: 14,
-                              color: theme.colorScheme.primary,
+                              size: AppIconSize.xs,
+                              color: ext.primaryText,
                             ),
                           ),
                         ],
@@ -915,7 +789,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   SleraButton.ghost(
                     size: SleraButtonSize.small,
                     onPressed: () => _editGroupDescription(room),
-                    icon: const AppIcon(AppIcons.add, size: 14),
+                    icon: const AppIcon(AppIcons.add, size: AppIconSize.xs),
                     label: t.addGroupDescriptionHint,
                   ),
                 ],
@@ -1009,16 +883,13 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               children: [
                 // Media Grid
                 mediaItems.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.chatNoSharedMedia,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.gallery,
+                        title: t.chatNoSharedMedia,
+                        compact: true,
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 3,
@@ -1043,20 +914,30 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   imageUrl: item.url,
                                   fit: BoxFit.cover,
                                   placeholder: (context, url) => Container(
-                                    color: theme.brightness == Brightness.dark
-                                        ? AppColors.surfaceAltDark
-                                        : AppColors.surfaceAlt,
+                                    color: ext.surfaceAltColor,
                                   ),
-                                  errorWidget: (context, url, error) =>
-                                      const AppIcon(AppIcons.gallery),
+                                  errorWidget: (context, url, error) => Container(
+                                    color: ext.surfaceAltColor,
+                                    child: AppIcon(
+                                      AppIcons.gallery,
+                                      color: ext.textTertiary,
+                                    ),
+                                  ),
                                 ),
                                 if (item.isVideo)
-                                  const Center(
-                                    child: AppIcon(
-                                      AppIcons.play,
-                                      selected: true,
-                                      color: AppColors.textOnDark,
-                                      size: 28,
+                                  Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.overlayMid,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const AppIcon(
+                                        AppIcons.play,
+                                        selected: true,
+                                        color: AppColors.textOnDark,
+                                        size: AppIconSize.inline,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -1067,53 +948,43 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Docs
                 docs.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.noSharedDocuments,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.docText,
+                        title: t.noSharedDocuments,
+                        compact: true,
                       )
                     : ListView.separated(
                         itemCount: docs.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: ext.dividerColor),
                         itemBuilder: (context, idx) {
                           final m = docs[idx];
-                          return ListTile(
-                            leading: const AppIcon(AppIcons.docText, selected: true),
-                            title: Text(
-                              m.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          return SleraListTile(
+                            leadingIcon: AppIcons.docText,
+                            leadingTone: ext.primaryText,
+                            title: m.text,
                           );
                         },
                       ),
 
                 // Links
                 links.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.chatNoSharedLinks,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.link,
+                        title: t.chatNoSharedLinks,
+                        compact: true,
                       )
                     : ListView.separated(
                         itemCount: links.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 1),
+                            Divider(height: 1, color: ext.dividerColor),
                         itemBuilder: (context, idx) {
                           final m = links[idx];
-                          return ListTile(
-                            leading: const AppIcon(AppIcons.link),
-                            title: Text(
-                              m.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          return SleraListTile(
+                            leadingIcon: AppIcons.link,
+                            leadingTone: ext.primaryText,
+                            title: m.text,
+                            showChevron: true,
                             onTap: () {
                               final match = RegExp(
                                 r'https?://[^\s]+',
@@ -1128,15 +999,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Audio
                 audioMessages.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.noVoiceNotes,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.mic,
+                        title: t.noVoiceNotes,
+                        compact: true,
                       )
                     : ListView.builder(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
                         itemCount: audioMessages.length,
                         itemBuilder: (context, idx) => VoiceNoteBubble(
                           message: audioMessages[idx],
@@ -1147,13 +1019,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Recipes & Bites
                 recipeMessages.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.noRecipesFound,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.recipes,
+                        title: t.noRecipesFound,
+                        compact: true,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.symmetric(
@@ -1167,41 +1036,24 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                           final m = recipeMessages[idx];
                           final isRecipe =
                               m.recipeId != null && m.recipeId!.isNotEmpty;
-                          return ListTile(
+                          return SleraListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadius.xs),
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
-                                child: AppIcon(
-                                  isRecipe
-                                      ? AppIcons.recipes
-                                      : AppIcons.video,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                ),
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: ext.surfaceAltColor,
+                                borderRadius: AppRadius.xsRadius,
+                              ),
+                              child: AppIcon(
+                                isRecipe ? AppIcons.recipes : AppIcons.video,
+                                color: ext.primaryText,
+                                size: AppIconSize.control,
                               ),
                             ),
-                            title: Text(
-                              m.recipeTitle ?? m.videoPostTitle ?? m.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.subheadlineEmphasized,
-                            ),
-                            subtitle: Text(
-                              isRecipe ? t.recipes : t.bites,
-                              style: AppTypography.caption1.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            trailing: const AppIcon(
-                              AppIcons.forward,
-                              size: 14,
-                            ),
+                            title: m.recipeTitle ?? m.videoPostTitle ?? m.text,
+                            subtitle: isRecipe ? t.recipes : t.bites,
+                            showChevron: true,
                             onTap: () {
                               if (isRecipe && m.recipeId != null) {
                                 context.push(
@@ -1220,13 +1072,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Misc (Polls, Shopping lists, Pantry items, Checklists, Cooking sessions)
                 miscMessages.isEmpty
-                    ? Center(
-                        child: Text(
-                          t.noInteractiveItems,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.grid,
+                        title: t.noInteractiveItems,
+                        compact: true,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.symmetric(
@@ -1266,36 +1115,24 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             subtitle = 'Live session';
                           }
 
-                          return ListTile(
+                          return SleraListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadius.xs),
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                color: isDark
-                                    ? AppColors.surfaceAltDark
-                                    : AppColors.surfaceAlt,
-                                child: AppIcon(
-                                  icon,
-                                  selected: true,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                ),
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: ext.surfaceAltColor,
+                                borderRadius: AppRadius.xsRadius,
+                              ),
+                              child: AppIcon(
+                                icon,
+                                selected: true,
+                                color: ext.primaryText,
+                                size: AppIconSize.control,
                               ),
                             ),
-                            title: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.subheadlineEmphasized,
-                            ),
-                            subtitle: Text(
-                              subtitle,
-                              style: AppTypography.caption1.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                            title: title,
+                            subtitle: subtitle,
                           );
                         },
                       ),
@@ -1303,7 +1140,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             ),
           ),
 
-          const Divider(height: 1),
+          Divider(height: 1, color: ext.dividerColor),
           const SizedBox(height: AppSpacing.sm),
 
           // Participants Section Header
@@ -1315,13 +1152,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 Text(
                   t.participantsCount(room.participantIds.length),
                   style: AppTypography.headline.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
                 SleraButton.ghost(
                   size: SleraButtonSize.small,
                   onPressed: () => AddGroupMembersSheet.show(context, room),
-                  icon: const AppIcon(AppIcons.personAdd, size: 16),
+                  icon: const AppIcon(
+                    AppIcons.personAdd,
+                    size: AppIconSize.inline,
+                  ),
                   label: t.addMembersButton,
                 ),
               ],
@@ -1378,48 +1218,27 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                     ),
-                    leading: profile != null
-                        ? UserAvatar(url: profile.avatarUrl, radius: 20)
-                        : CircleAvatar(
-                            radius: 20,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            child: Text(
-                              displayName.isNotEmpty ? displayName[0] : '?',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
+                    leading: UserAvatar(
+                      url: profile?.avatarUrl,
+                      radius: 20,
+                    ),
                     title: Row(
                       children: [
                         Flexible(
                           child: Text(
                             displayName,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body.copyWith(
-                              fontWeight: FontWeight.w600,
+                            style: AppTypography.bodyEmphasized.copyWith(
+                              color: ext.textPrimary,
                             ),
                           ),
                         ),
                         if (isMe) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.secondaryContainer,
-                              borderRadius: AppRadius.pillRadius,
-                            ),
-                            child: Text(
-                              t.you,
-                              style: AppTypography.caption2.copyWith(
-                                color: theme.colorScheme.onSecondaryContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          SleraBadge(
+                            label: t.you,
+                            tone: SleraBadgeTone.neutral,
+                            compact: true,
                           ),
                         ],
                       ],
@@ -1428,52 +1247,33 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                         ? Text(
                             '@${profile.username}',
                             style: AppTypography.caption1.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                           )
                         : null,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isCreator)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            margin: const EdgeInsets.only(right: 4),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primaryContainer,
-                              borderRadius: AppRadius.pillRadius,
-                            ),
-                            child: Text(
-                              t.owner,
-                              style: AppTypography.caption2.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          )
-                        else if (isAdmin)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            margin: const EdgeInsets.only(right: 4),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: AppRadius.pillRadius,
-                            ),
-                            child: Text(
-                              t.adminRole,
-                              style: AppTypography.caption2.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                        if (isCreator) ...[
+                          SleraBadge(
+                            label: t.owner,
+                            tone: SleraBadgeTone.primary,
+                            compact: true,
                           ),
-                        const AppIcon(AppIcons.ellipsisVertical, size: 16),
+                          const SizedBox(width: AppSpacing.xs),
+                        ] else if (isAdmin) ...[
+                          SleraBadge(
+                            label: t.adminRole,
+                            tone: SleraBadgeTone.neutral,
+                            compact: true,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        AppIcon(
+                          AppIcons.ellipsisVertical,
+                          size: AppIconSize.inline,
+                          color: ext.textTertiary,
+                        ),
                       ],
                     ),
                     onTap: () => _showMemberOptions(
@@ -1487,13 +1287,19 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     ),
                   );
                 },
-                loading: () => const ListTile(
-                  leading: CircleAvatar(radius: 20),
-                  title: SizedBox(width: 80, height: 16),
+                loading: () => ListTile(
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: ext.surfaceAltColor,
+                  ),
+                  title: const SizedBox(width: 80, height: 16),
                 ),
                 error: (context, error) => ListTile(
-                  leading: const CircleAvatar(radius: 20),
-                  title: Text(room.participantNames[userId] ?? 'Member'),
+                  leading: const UserAvatar(url: null, radius: 20),
+                  title: Text(
+                    room.participantNames[userId] ?? 'Member',
+                    style: AppTypography.body.copyWith(color: ext.textPrimary),
+                  ),
                 ),
               );
             },
@@ -1507,41 +1313,35 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             child: Column(
               children: [
                 ListTile(
-                  leading: const AppIcon(
+                  leading: AppIcon(
                     AppIcons.logout,
-                    color: AppColors.error,
+                    color: ext.errorText,
                   ),
                   title: Text(
                     t.leaveGroupAction,
-                    style: const TextStyle(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.bodyEmphasized.copyWith(
+                      color: ext.errorText,
                     ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  tileColor: AppColors.error.withValues(alpha: 0.08),
+                  shape: SleraShapes.card(radius: AppRadius.md),
+                  tileColor: ext.errorBg,
                   onTap: () => _confirmLeaveGroup(context),
                 ),
                 if (isCurrentUserAdmin) ...[
                   const SizedBox(height: AppSpacing.sm),
                   ListTile(
-                    leading: const AppIcon(
+                    leading: AppIcon(
                       AppIcons.delete,
-                      color: AppColors.error,
+                      color: ext.errorText,
                     ),
                     title: Text(
                       t.deleteGroupAction,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.bodyEmphasized.copyWith(
+                        color: ext.errorText,
                       ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    tileColor: AppColors.error.withValues(alpha: 0.08),
+                    shape: SleraShapes.card(radius: AppRadius.md),
+                    tileColor: ext.errorBg,
                     onTap: () => _confirmDeleteGroup(context),
                   ),
                 ],
@@ -1561,7 +1361,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     required VoidCallback onTap,
     bool isActive = false,
   }) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return GestureDetector(
       onTap: onTap,
@@ -1573,25 +1373,20 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isActive
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.surfaceContainerHighest,
+              color: isActive ? AppColors.primary : ext.surfaceAltColor,
             ),
             child: AppIcon(
               icon,
               selected: true,
               size: 22,
-              color: isActive
-                  ? AppColors.textOnPrimary
-                  : theme.colorScheme.primary,
+              color: isActive ? AppColors.textOnPrimary : ext.primaryText,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
-            style: AppTypography.caption2.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
+            style: AppTypography.caption2Emphasized.copyWith(
+              color: ext.textSecondary,
             ),
           ),
         ],

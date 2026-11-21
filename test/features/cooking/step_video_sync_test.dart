@@ -326,6 +326,85 @@ void main() {
     );
 
     testWidgets(
+      'preserves StepYouTubeEmbed element identity across Hero, PiP, Expanded PiP, and larger Cooking transitions',
+      (tester) async {
+        final playerKey = GlobalKey<StepVideoSyncState>();
+        late StateSetter outerSetState;
+        var mode = 'hero';
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  outerSetState = setState;
+                  final isHero = mode == 'hero';
+                  final isCompactPip = mode == 'pip';
+                  final isExpandedPip = mode == 'expanded_pip';
+                  final isLargerCooking = mode == 'larger_cooking';
+                  final width = switch (mode) {
+                    'hero' || 'larger_cooking' => 390.0,
+                    'expanded_pip' => 300.0,
+                    _ => 180.0,
+                  };
+                  final height = switch (mode) {
+                    'hero' => 560.0,
+                    'larger_cooking' => 420.0,
+                    'expanded_pip' => 533.0,
+                    _ => 320.0,
+                  };
+                  return SizedBox(
+                    width: width,
+                    height: height,
+                    child: StepVideoSync(
+                      key: playerKey,
+                      imageUrls: const [],
+                      videoUrls: const [
+                        'https://www.youtube.com/shorts/Pap9qlLcweI',
+                      ],
+                      videoTimestamp: 19,
+                      enforceClipEnd: false,
+                      autoActivateEmbed: true,
+                      compactMode: isCompactPip,
+                      fillFrame: isHero || isCompactPip || isExpandedPip || isLargerCooking,
+                      fillAvailableWidth: isHero || isLargerCooking,
+                      borderRadius: isHero
+                          ? BorderRadius.zero
+                          : BorderRadius.circular(20),
+                      height: height,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final initialState = playerKey.currentState;
+        final initialEmbedElement = tester.element(find.byType(StepYouTubeEmbed));
+        expect(initialState, isNotNull);
+
+        for (final nextMode in const [
+          'pip',
+          'expanded_pip',
+          'hero',
+          'larger_cooking',
+          'pip',
+        ]) {
+          outerSetState(() => mode = nextMode);
+          await tester.pump();
+          expect(playerKey.currentState, same(initialState));
+          expect(
+            tester.element(find.byType(StepYouTubeEmbed)),
+            same(initialEmbedElement),
+            reason: 'Expected embed element identity preserved for mode $nextMode',
+          );
+        }
+      },
+    );
+
+    testWidgets(
       'honors explicit smaller inline height without vertical overflow',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);

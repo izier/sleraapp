@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -16,14 +17,13 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
@@ -90,6 +90,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final isLoading = signInState.isLoading;
     final t = AppLocalizations.of(context)!;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final locale = ref.watch(localeProvider);
 
     String? serverError;
@@ -133,7 +134,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemOverlay,
       child: Scaffold(
-        backgroundColor: isDarkMode ? AppColors.bgDark : AppColors.bgLight,
+        backgroundColor: ext.bgColor,
         body: Stack(
           children: [
             // ── Scrollable Auth Container ──────────────────────────────────────
@@ -143,15 +144,17 @@ class _AuthPageState extends ConsumerState<AuthPage>
                 slivers: [
                   SliverAppBar(
                     pinned: true,
-                    backgroundColor: AppColors.transparent,
+                    backgroundColor: ext.bgColor,
+                    surfaceTintColor: AppColors.transparent,
                     elevation: 0,
                     scrolledUnderElevation: 0,
+                    leadingWidth: SleraBackButton.appBarLeadingWidth,
                     leading: context.canPop() ? const SleraBackButton() : null,
                   ),
                   SliverPadding(
                     padding: EdgeInsets.symmetric(
                       horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
+                        width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
                     ),
@@ -178,9 +181,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           : t.createANewAccount,
                                       textAlign: TextAlign.center,
                                       style: AppTypography.title2Emphasized
-                                          .copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                          .copyWith(color: ext.textPrimary),
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
                                     Text(
@@ -189,10 +190,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           : t.authRegisterSubtitle,
                                       textAlign: TextAlign.center,
                                       style: AppTypography.subheadline.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withValues(alpha: 0.6),
+                                        color: ext.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -201,8 +199,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
                               const SizedBox(height: AppSpacing.xxl),
 
-                              // Form panel in GlassContainer
-                              GlassContainer(
+                              // Form panel
+                              SleraCard.elevated(
                                 padding: const EdgeInsets.all(
                                   AppSpacing.cardPadding,
                                 ),
@@ -231,14 +229,12 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
                                     // REGISTRATION ADDITIONAL FIELDS
                                     AnimatedCrossFade(
-                                      duration: const Duration(
-                                        milliseconds: 250,
-                                      ),
+                                      duration: AppAnimations.medium,
                                       crossFadeState: !_isLogin
                                           ? CrossFadeState.showFirst
                                           : CrossFadeState.showSecond,
-                                      firstCurve: Curves.easeInOutCubic,
-                                      secondCurve: Curves.easeInOutCubic,
+                                      firstCurve: AppAnimations.emphasized,
+                                      secondCurve: AppAnimations.emphasized,
                                       layoutBuilder:
                                           (
                                             topChild,
@@ -320,17 +316,14 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             ? AppIcons.eyeSlash
                                             : AppIcons.eye,
                                         size: SleraIconButtonSize.small,
-                                        iconColor: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withValues(alpha: 0.5),
+                                        iconColor: ext.textTertiary,
                                         onPressed: () => setState(
                                           () => _isObscured = !_isObscured,
                                         ),
                                       ),
                                     ),
                                     if (!_isLogin) ...[
-                                      _buildPasswordRequirements(locale),
+                                      _buildPasswordRequirements(locale, ext),
                                     ],
 
                                     // CONFIRM PASSWORD (REGISTER ONLY)
@@ -360,20 +353,19 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                                     _passwordConfirmController
                                                             .text ==
                                                         _passwordController.text
-                                                    ? AppColors.success
-                                                    : AppColors.error,
+                                                    ? ext.successText
+                                                    : ext.errorText,
                                               ),
-                                              const SizedBox(width: 4),
+                                              const SizedBox(
+                                                width: AppSpacing.xs,
+                                              ),
                                             ],
                                             SleraIconButton.ghost(
                                               appIcon: _isObscured
                                                   ? AppIcons.eyeSlash
                                                   : AppIcons.eye,
                                               size: SleraIconButtonSize.small,
-                                              iconColor: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface
-                                                  .withValues(alpha: 0.5),
+                                              iconColor: ext.textTertiary,
                                               onPressed: () => setState(
                                                 () =>
                                                     _isObscured = !_isObscured,
@@ -387,7 +379,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           });
                                         },
                                       ),
-                                      _buildConfirmPasswordStatus(locale),
+                                      _buildConfirmPasswordStatus(locale, ext),
                                     ],
 
                                     if (!_isLogin) ...[
@@ -404,13 +396,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             },
                                           ),
                                           Expanded(
-                                            child: RichText(
-                                              text: TextSpan(
+                                            child: Text.rich(
+                                              TextSpan(
                                                 style: AppTypography.caption1
                                                     .copyWith(
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).colorScheme.onSurface,
+                                                      color: ext.textSecondary,
                                                     ),
                                                 children: [
                                                   TextSpan(
@@ -430,7 +420,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                                         .caption1Emphasized
                                                         .copyWith(
                                                           color:
-                                                              AppColors.primary,
+                                                              ext.primaryText,
                                                           decoration:
                                                               TextDecoration
                                                                   .underline,
@@ -461,7 +451,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                                         .caption1Emphasized
                                                         .copyWith(
                                                           color:
-                                                              AppColors.primary,
+                                                              ext.primaryText,
                                                           decoration:
                                                               TextDecoration
                                                                   .underline,
@@ -493,24 +483,20 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           vertical: AppSpacing.sm,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.error.withValues(
-                                            alpha: 0.08,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.sm,
-                                          ),
+                                          color: ext.errorBg,
+                                          borderRadius: AppRadius.smRadius,
                                           border: Border.all(
-                                            color: AppColors.error.withValues(
-                                              alpha: 0.2,
+                                            color: ext.errorText.withValues(
+                                              alpha: 0.25,
                                             ),
                                           ),
                                         ),
                                         child: Row(
                                           children: [
-                                            const AppIcon(
+                                            AppIcon(
                                               AppIcons.error,
                                               selected: true,
-                                              color: AppColors.error,
+                                              color: ext.errorText,
                                               size: AppIconSize.control,
                                             ),
                                             const SizedBox(
@@ -519,11 +505,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             Expanded(
                                               child: Text(
                                                 serverError,
-                                                style: AppTypography.labelSmall
+                                                style: AppTypography
+                                                    .footnoteEmphasized
                                                     .copyWith(
-                                                      color: AppColors.error,
-                                                      fontWeight:
-                                                          FontWeight.bold,
+                                                      color: ext.errorText,
                                                     ),
                                               ),
                                             ),
@@ -534,23 +519,17 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                     const SizedBox(height: AppSpacing.lg),
 
                                     // SUBMIT CTA BUTTON
-                                    AdaptiveButton(
+                                    SleraButton.filled(
                                       width: double.infinity,
-                                      color: AppColors.primary,
+                                      label: _isLogin
+                                          ? t.login
+                                          : t.createAccount,
                                       onPressed: isLoading
                                           ? null
                                           : () {
                                               HapticFeedback.mediumImpact();
                                               _submit();
                                             },
-                                      child: Text(
-                                        _isLogin ? t.login : t.createAccount,
-                                        style: AppTypography.buttonLarge
-                                            .copyWith(
-                                              color: AppColors.textOnPrimary,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                      ),
                                     ),
                                   ],
                                 ),
@@ -562,10 +541,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                 child: Text(
                                   t.orContinueWith,
                                   style: AppTypography.caption1.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.5),
+                                    color: ext.textTertiary,
                                   ),
                                 ),
                               ),
@@ -599,7 +575,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                 Center(
                                   child: SleraButton.ghost(
                                     label: t.forgotPassword,
-                                    foregroundColor: AppColors.primary,
+                                    foregroundColor: ext.primaryText,
                                     onPressed: () =>
                                         context.push(RouteNames.forgotPassword),
                                   ),
@@ -616,12 +592,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           _passwordConfirmController.clear();
                                           setState(() => _isLogin = !_isLogin);
                                         },
-                                  child: RichText(
-                                    text: TextSpan(
+                                  child: Text.rich(
+                                    TextSpan(
                                       style: AppTypography.footnote.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurface,
+                                        color: ext.textPrimary,
                                       ),
                                       children: [
                                         TextSpan(
@@ -630,10 +604,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                               : "${t.alreadyHaveAnAccount.split('?').first}? ",
                                           style: AppTypography.footnote
                                               .copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurface
-                                                    .withValues(alpha: 0.6),
+                                                color: ext.textSecondary,
                                               ),
                                         ),
                                         TextSpan(
@@ -642,9 +613,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                               : t.login,
                                           style: AppTypography
                                               .footnoteEmphasized
-                                              .copyWith(
-                                                color: AppColors.primary,
-                                              ),
+                                              .copyWith(color: ext.primaryText),
                                         ),
                                       ],
                                     ),
@@ -662,37 +631,31 @@ class _AuthPageState extends ConsumerState<AuthPage>
               ),
             ),
 
-            // GLASSMORPHIC LOADING OVERLAY
+            // LOADING OVERLAY
             if (isLoading) ...[
               Positioned.fill(
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
-                    child: Container(
-                      color: AppColors.overlayLight,
-                      child: Center(
-                        child: GlassContainer(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 24,
+                child: ColoredBox(
+                  color: AppColors.overlayLight,
+                  child: Center(
+                    child: SleraCard.elevated(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.lg,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AppleLoadingIndicator(
+                            size: AppIconSize.feature,
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const AppleLoadingIndicator(size: 28),
-                              const SizedBox(height: 12),
-                              Text(
-                                t.loading,
-                                style: AppTypography.labelMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: AppSpacing.base),
+                          Text(
+                            t.loading,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: ext.textPrimary,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -718,17 +681,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
     return AppTextField(
       controller: controller,
       labelText: labelText,
-      prefixWidget: Padding(
-        padding: const EdgeInsets.only(left: AppSpacing.xs),
-        child: AppIcon(
-          icon,
-          size: AppIconSize.control,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+      prefixAppIcon: icon,
       errorText: errorText,
       obscureText: obscureText,
-      isPassword: obscureText,
+      isPassword: obscureText && suffixIcon == null,
       keyboardType: keyboardType,
       onChanged: onChanged,
       suffixWidget: suffixIcon,
@@ -741,7 +697,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     required VoidCallback? onPressed,
     bool isLoading = false,
   }) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return SleraButton.outlined(
       onPressed: isLoading ? null : onPressed,
@@ -749,14 +705,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Image.asset(iconPath, width: 20, height: 20),
+          Image.asset(
+            iconPath,
+            width: AppIconSize.control,
+            height: AppIconSize.control,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             label,
-            style: AppTypography.buttonMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppTypography.buttonMedium.copyWith(color: ext.textPrimary),
           ),
         ],
       ),
@@ -858,7 +815,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     );
   }
 
-  Widget _buildPasswordRequirements(Locale locale) {
+  Widget _buildPasswordRequirements(Locale locale, AppThemeExtension ext) {
     final password = _passwordController.text;
     final isId = locale.languageCode == 'id';
 
@@ -877,9 +834,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       ),
     ];
 
-    final mutedColor = Theme.of(
-      context,
-    ).colorScheme.onSurface.withValues(alpha: 0.45);
+    final mutedColor = ext.textTertiary;
 
     return Padding(
       padding: const EdgeInsets.only(
@@ -892,17 +847,17 @@ class _AuthPageState extends ConsumerState<AuthPage>
         children: reqs.map((req) {
           final isMet = req.$1;
           final label = req.$2;
-          final color = isMet ? AppColors.success : mutedColor;
+          final color = isMet ? ext.successText : mutedColor;
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2.0),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
             child: Row(
               children: [
                 isMet
-                    ? const AppIcon(
+                    ? AppIcon(
                         AppIcons.checkCircle,
                         selected: true,
                         size: AppIconSize.inline,
-                        color: AppColors.success,
+                        color: ext.successText,
                       )
                     : Container(
                         width: AppIconSize.inline,
@@ -912,13 +867,14 @@ class _AuthPageState extends ConsumerState<AuthPage>
                           border: Border.all(color: mutedColor, width: 1.5),
                         ),
                       ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xs6),
                 Text(
                   label,
-                  style: AppTypography.caption1.copyWith(
-                    color: color,
-                    fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
-                  ),
+                  style:
+                      (isMet
+                              ? AppTypography.caption1Emphasized
+                              : AppTypography.caption1)
+                          .copyWith(color: color),
                 ),
               ],
             ),
@@ -928,13 +884,14 @@ class _AuthPageState extends ConsumerState<AuthPage>
     );
   }
 
-  Widget _buildConfirmPasswordStatus(Locale locale) {
+  Widget _buildConfirmPasswordStatus(Locale locale, AppThemeExtension ext) {
     final password = _passwordController.text;
     final confirm = _passwordConfirmController.text;
     if (confirm.isEmpty) return const SizedBox.shrink();
 
     final isId = locale.languageCode == 'id';
     final matches = password.isNotEmpty && confirm == password;
+    final statusColor = matches ? ext.successText : ext.errorText;
 
     return Padding(
       padding: const EdgeInsets.only(
@@ -948,16 +905,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
             matches ? AppIcons.checkCircle : AppIcons.close,
             selected: true,
             size: AppIconSize.inline,
-            color: matches ? AppColors.success : AppColors.error,
+            color: statusColor,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xs6),
           Text(
             matches
                 ? (isId ? 'Kata sandi cocok' : 'Passwords match')
                 : (isId ? 'Kata sandi tidak cocok' : 'Passwords do not match'),
-            style: AppTypography.caption1.copyWith(
-              color: matches ? AppColors.success : AppColors.error,
-              fontWeight: FontWeight.w600,
+            style: AppTypography.caption1Emphasized.copyWith(
+              color: statusColor,
             ),
           ),
         ],

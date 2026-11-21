@@ -18,6 +18,7 @@ class SleraFilterChip extends StatelessWidget {
     required this.onSelected,
     this.icon,
     this.appIcon,
+    this.leading,
     this.badge,
   });
 
@@ -26,6 +27,7 @@ class SleraFilterChip extends StatelessWidget {
   final VoidCallback onSelected;
   final IconData? icon;
   final AppIconPair? appIcon;
+  final Widget? leading;
   final Widget? badge;
 
   @override
@@ -65,7 +67,10 @@ class SleraFilterChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (appIcon != null) ...[
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: AppSpacing.xs6),
+                ] else if (appIcon != null) ...[
                   AppIcon(
                     appIcon!,
                     selected: selected,

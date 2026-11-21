@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
@@ -26,7 +26,8 @@ class SleraPopupMenuItem<T> extends PopupMenuItem<T> {
            selected: selected,
            svgAsset: svgAsset,
            icon: icon,
-           color: isDestructive ? AppColors.error : color,
+           color: color,
+           isDestructive: isDestructive,
          ),
        );
 }
@@ -41,6 +42,7 @@ class SleraMenuRow extends StatelessWidget {
     this.svgAsset,
     this.icon,
     this.color,
+    this.isDestructive = false,
   });
 
   final String text;
@@ -49,11 +51,13 @@ class SleraMenuRow extends StatelessWidget {
   final String? svgAsset;
   final IconData? icon;
   final Color? color;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final effectiveColor = color ?? theme.colorScheme.onSurface;
+    final ext = AppThemeExtension.of(context);
+    final effectiveColor =
+        color ?? (isDestructive ? ext.errorText : ext.textPrimary);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -62,18 +66,18 @@ class SleraMenuRow extends StatelessWidget {
           AppIcon(
             appIcon!,
             selected: selected,
-            size: 18,
+            size: AppIconSize.control,
             color: effectiveColor,
           )
         else if (svgAsset != null)
           AppIcon.svg(
             svgAsset!,
             selected: selected,
-            size: 18,
+            size: AppIconSize.control,
             color: effectiveColor,
           )
         else if (icon != null)
-          Icon(icon, size: 18, color: effectiveColor),
+          Icon(icon, size: AppIconSize.control, color: effectiveColor),
         const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Text(

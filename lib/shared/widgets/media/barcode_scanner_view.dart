@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../buttons/slera_button.dart';
+import '../buttons/slera_icon_button.dart';
 import '../loading/apple_loading_indicator.dart';
 import '../navigation/slera_back_button.dart';
 
@@ -43,18 +45,23 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   late AnimationController _animationController;
   late Animation<double> _scanPositionAnimation;
 
+  static const _scanLineSweepDuration = Duration(milliseconds: 2400);
+
   @override
   void initState() {
     super.initState();
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2500),
+      duration: _scanLineSweepDuration,
     );
     _animationController.repeat(reverse: true);
 
     _scanPositionAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+      CurvedAnimation(
+        parent: _animationController,
+        curve: AppAnimations.standard,
+      ),
     );
 
     _checkPermissionAndInitialize();
@@ -222,20 +229,17 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
+                    color: AppColors.primarySurfaceDark,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      ),
-                    ],
+                    border: Border.all(
+                      color: AppColors.tonalBorderDark,
+                      width: 1,
+                    ),
                   ),
                   child: const AppIcon(
                     AppIcons.camera,
-                    size: 64,
-                    color: AppColors.primary,
+                    size: AppIconSize.hero,
+                    color: AppColors.primaryTextDark,
                   ),
                 ),
               ),
@@ -323,17 +327,22 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 controller: simController,
                 style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.surfaceDark,
                   labelText: t.barcodeNumberFieldLabel,
                   labelStyle: AppTypography.footnote.copyWith(
                     color: AppColors.textSecondaryDark,
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: AppColors.textOnDark.withValues(alpha: 0.3),
-                    ),
+                  enabledBorder: const OutlineInputBorder(
+                    borderRadius: AppRadius.inputRadius,
+                    borderSide: BorderSide(color: AppColors.borderDark),
                   ),
                   focusedBorder: const OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.primary),
+                    borderRadius: AppRadius.inputRadius,
+                    borderSide: BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 keyboardType: TextInputType.number,
@@ -374,24 +383,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Close button
-          GestureDetector(
-            onTap: () => Navigator.of(context).pop(),
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.sm + 2),
-              decoration: BoxDecoration(
-                color: AppColors.overlayMid,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.textOnDark.withValues(alpha: 0.15),
-                  width: 1,
-                ),
-              ),
-              child: const AppIcon(
-                AppIcons.close,
-                color: AppColors.textOnDark,
-                size: AppIconSize.control,
-              ),
-            ),
+          SleraIconButton.tonal(
+            appIcon: AppIcons.close,
+            tooltip: t.cancel,
+            color: AppColors.overlayMid,
+            iconColor: AppColors.textOnDark,
+            onPressed: () => Navigator.of(context).pop(),
           ),
           // Title / indicator pill
           Container(
@@ -403,7 +400,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               color: AppColors.overlayMid,
               borderRadius: AppRadius.pillRadius,
               border: Border.all(
-                color: AppColors.textOnDark.withValues(alpha: 0.15),
+                color: AppColors.overlaySubtleWhite,
                 width: 1,
               ),
             ),
@@ -411,10 +408,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: AppSpacing.sm,
+                  height: AppSpacing.sm,
                   decoration: const BoxDecoration(
-                    color: AppColors.success,
+                    color: AppColors.successTextDark,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -430,25 +427,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
             ),
           ),
           // Flash toggle button
-          GestureDetector(
-            onTap: _toggleFlash,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.sm + 2),
-              decoration: BoxDecoration(
-                color: AppColors.overlayMid,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.textOnDark.withValues(alpha: 0.15),
-                  width: 1,
-                ),
-              ),
-              child: AppIcon(
-                _isFlashOn ? AppIcons.flashOn : AppIcons.flashOff,
-                selected: true,
-                color: _isFlashOn ? AppColors.secondary : AppColors.textOnDark,
-                size: 20,
-              ),
-            ),
+          SleraIconButton.tonal(
+            appIcon: _isFlashOn ? AppIcons.flashOn : AppIcons.flashOff,
+            selected: true,
+            color: AppColors.overlayMid,
+            iconColor: _isFlashOn ? AppColors.secondary : AppColors.textOnDark,
+            onPressed: _toggleFlash,
           ),
         ],
       ),
@@ -462,6 +446,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
       appBar: AppBar(
         backgroundColor: AppColors.transparent,
         elevation: 0,
+        leadingWidth: SleraBackButton.appBarLeadingWidth,
         leading: const SleraBackButton(color: AppColors.textOnDark),
         title: Text(
           t.barcodeScannerSimulationMode,
@@ -479,20 +464,17 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
+                    color: AppColors.primarySurfaceDark,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      ),
-                    ],
+                    border: Border.all(
+                      color: AppColors.tonalBorderDark,
+                      width: 1,
+                    ),
                   ),
                   child: const AppIcon(
                     AppIcons.laptop,
-                    size: 64,
-                    color: AppColors.primary,
+                    size: AppIconSize.hero,
+                    color: AppColors.primaryTextDark,
                   ),
                 ),
               ),
@@ -517,17 +499,22 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 controller: simController,
                 style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.surfaceDark,
                   labelText: t.barcodeNumberFieldLabel,
                   labelStyle: AppTypography.footnote.copyWith(
                     color: AppColors.textSecondaryDark,
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: AppColors.textOnDark.withValues(alpha: 0.3),
-                    ),
+                  enabledBorder: const OutlineInputBorder(
+                    borderRadius: AppRadius.inputRadius,
+                    borderSide: BorderSide(color: AppColors.borderDark),
                   ),
                   focusedBorder: const OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.primary),
+                    borderRadius: AppRadius.inputRadius,
+                    borderSide: BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 keyboardType: TextInputType.number,
@@ -595,7 +582,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                   child: Text(
                     t.cameraErrorOccurred(_errorMessage ?? ''),
                     style: AppTypography.footnote.copyWith(
-                      color: AppColors.error,
+                      color: AppColors.errorTextDark,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -648,15 +635,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 width: scanSize - 16,
                 top: top + 8 + ((scanSize - 18) * _scanPositionAnimation.value),
                 child: Container(
-                  height: 3,
+                  height: 2,
                   decoration: BoxDecoration(
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.7),
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                    ],
+                    borderRadius: AppRadius.pillRadius,
                     gradient: LinearGradient(
                       colors: [
                         AppColors.primary.withValues(alpha: 0.0),

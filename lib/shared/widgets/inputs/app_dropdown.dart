@@ -30,7 +30,9 @@ class AppDropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final inputTheme = Theme.of(context).inputDecorationTheme;
+    final theme = Theme.of(context);
+    final inputTheme = theme.inputDecorationTheme;
+    final errorColor = theme.colorScheme.error;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,13 +82,13 @@ class AppDropdown<T> extends StatelessWidget {
               borderRadius: AppRadius.inputRadius,
               borderSide: BorderSide(color: AppColors.primary, width: 1.5),
             ),
-            errorBorder: const OutlineInputBorder(
+            errorBorder: OutlineInputBorder(
               borderRadius: AppRadius.inputRadius,
-              borderSide: BorderSide(color: AppColors.error),
+              borderSide: BorderSide(color: errorColor),
             ),
-            focusedErrorBorder: const OutlineInputBorder(
+            focusedErrorBorder: OutlineInputBorder(
               borderRadius: AppRadius.inputRadius,
-              borderSide: BorderSide(color: AppColors.error, width: 1.5),
+              borderSide: BorderSide(color: errorColor, width: 1.5),
             ),
           ),
         ),

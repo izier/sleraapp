@@ -36,22 +36,17 @@ class SkuPosVerificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final chain = ProductSku.normalizeStoreChain(storeName);
     final chainLabel = chain.replaceAll('_', ' ').toUpperCase();
 
-    return Container(
+    return SleraCard.outlined(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-          width: 1.5,
-        ),
-      ),
+      borderRadius: AppRadius.lg,
+      color: ext.surfaceAltColor,
+      borderColor: ext.tonalBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -74,9 +69,8 @@ class SkuPosVerificationCard extends StatelessWidget {
               if (observedPrice != null && observedPrice! > 0)
                 Text(
                   '$currency ${observedPrice!.toInt()}',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: ext.priceColor,
                   ),
                 ),
             ],
@@ -86,22 +80,21 @@ class SkuPosVerificationCard extends StatelessWidget {
           // Raw POS Line
           Text(
             '"$rawLine"',
-            style: AppTypography.title3.copyWith(
-              letterSpacing: 0.5,
-              fontWeight: FontWeight.w600,
+            style: AppTypography.title3Emphasized.copyWith(
+              color: ext.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             t.confirmStoreFormatSubtitle,
             style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: ext.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
 
           // Suggested SKU mapping target
-          SleraCard.filled(
+          SleraCard.elevated(
             borderRadius: AppRadius.md,
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Row(
@@ -110,7 +103,7 @@ class SkuPosVerificationCard extends StatelessWidget {
                   AppIcons.pantry,
                   selected: true,
                   size: AppIconSize.nav,
-                  color: theme.colorScheme.primary,
+                  color: ext.primaryText,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -119,14 +112,14 @@ class SkuPosVerificationCard extends StatelessWidget {
                     children: [
                       Text(
                         suggestedSku.displayName,
-                        style: AppTypography.labelMedium.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
                       Text(
                         '${suggestedSku.brand} • ${suggestedSku.category}',
                         style: AppTypography.caption2.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],

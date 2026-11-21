@@ -3,14 +3,15 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../domain/entities/chat_message.dart';
 
 class LocationBubble extends StatelessWidget {
@@ -50,41 +51,24 @@ class LocationBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final lat = message.locationLatitude;
     final lng = message.locationLongitude;
     final tile = (lat != null && lng != null)
         ? _latLngToTile(lat, lng, 15)
         : null;
-    final textPrimary = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = isDark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-        ),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Interactive Map Graphic / Tile Header
-          GestureDetector(
-            onTap: _openMap,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppRadius.card),
-              ),
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Interactive Map Graphic / Tile Header
+            GestureDetector(
+              onTap: _openMap,
               child: SizedBox(
                 height: 120,
                 width: double.infinity,
@@ -102,25 +86,19 @@ class LocationBubble extends StatelessWidget {
                                   'User-Agent': 'SleraApp/1.0 (flutter)',
                                 },
                           errorBuilder: (_, _, _) => Container(
-                            color: isDark
-                                ? AppColors.surfaceDark
-                                : AppColors.surfaceAlt,
-                            child: const Center(
+                            color: ext.surfaceAltColor,
+                            child: Center(
                               child: AppIcon.svg(
                                 SleraIcons.mapFill,
                                 size: AppIconSize.hero,
-                                color: AppColors.primary,
+                                color: ext.primaryText,
                               ),
                             ),
                           ),
                         ),
                       )
                     else
-                      Container(
-                        color: isDark
-                            ? AppColors.surfaceDark
-                            : AppColors.surfaceAlt,
-                      ),
+                      Container(color: ext.surfaceAltColor),
 
                     // Map Pin
                     Container(
@@ -140,45 +118,47 @@ class LocationBubble extends StatelessWidget {
                 ),
               ),
             ),
-          ),
 
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message.locationName ?? t.chatLocation,
-                  style: AppTypography.headline.copyWith(color: textPrimary),
-                ),
-                if (message.locationAddress != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    message.locationAddress!,
-                    style: AppTypography.caption1.copyWith(
-                      color: textSecondary,
+                    message.locationName ?? t.chatLocation,
+                    style: AppTypography.headline.copyWith(
+                      color: ext.textPrimary,
                     ),
                   ),
-                ],
-                const SizedBox(height: AppSpacing.md),
+                  if (message.locationAddress != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      message.locationAddress!,
+                      style: AppTypography.caption1.copyWith(
+                        color: ext.textSecondary,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
 
-                // Open in Maps Button
-                SleraButton.outlined(
-                  size: SleraButtonSize.small,
-                  width: double.infinity,
-                  foregroundColor: textPrimary,
-                  icon: AppIcon.svg(
-                    SleraIcons.map,
-                    size: AppIconSize.control,
-                    color: textPrimary,
+                  // Open in Maps Button
+                  SleraButton.outlined(
+                    size: SleraButtonSize.small,
+                    width: double.infinity,
+                    foregroundColor: ext.textPrimary,
+                    icon: AppIcon.svg(
+                      SleraIcons.map,
+                      size: AppIconSize.control,
+                      color: ext.textPrimary,
+                    ),
+                    label: t.openInMapsAction,
+                    onPressed: _openMap,
                   ),
-                  label: t.openInMapsAction,
-                  onPressed: _openMap,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

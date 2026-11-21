@@ -14,6 +14,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
@@ -38,7 +39,6 @@ class RatingListSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final parentRecipeId = recipeId.contains('_var_')
         ? recipeId.split('_var_').first
         : recipeId;
@@ -57,17 +57,9 @@ class RatingListSheet extends ConsumerWidget {
           }),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Text(
-                t.unableToLoadReviews,
-                textAlign: TextAlign.center,
-                style: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: AppEmptyState.error(title: t.unableToLoadReviews),
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -138,7 +130,7 @@ class _RatingItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final profileAsync = ref.watch(userProfileProvider(rating.userId));
 
@@ -183,48 +175,52 @@ class _RatingItem extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTypography.subheadlineEmphasized
-                                    .copyWith(color: theme.colorScheme.primary),
+                                    .copyWith(color: ext.primaryText),
                               ),
                             ),
                             if (profileAsync.value != null) ...[
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               UserTierBadge(
                                 tier: profileAsync.value!.subscriptionTier,
-                                size: 14,
+                                size: AppIconSize.xs,
                               ),
                             ],
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       _formatDate(rating.createdAt),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 10,
+                      style: AppTypography.caption2.copyWith(
+                        color: ext.textTertiary,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     _RatingMenuButton(rating: rating),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Row(
                   children: List.generate(5, (i) {
                     return AppIcon(
                       AppIcons.star,
                       selected: i < rating.rating,
-                      size: AppIconSize.inline - 4,
+                      size: AppIconSize.micro,
                       color: i < rating.rating
-                          ? AppColors.star
-                          : theme.colorScheme.outlineVariant,
+                          ? ext.starColor
+                          : ext.borderHairline,
                     );
                   }),
                 ),
                 if (rating.comment.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  Text(rating.comment, style: AppTypography.subheadline),
+                  Text(
+                    rating.comment,
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
                 ],
                 if (rating.notes != null && rating.notes!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
@@ -239,24 +235,24 @@ class _RatingItem extends ConsumerWidget {
                           children: [
                             AppIcon(
                               AppIcons.edit,
-                              size: AppIconSize.inline - 4,
-                              color: theme.colorScheme.primary,
+                              size: AppIconSize.micro,
+                              color: ext.primaryText,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
                               t.notes,
                               style: AppTypography.footnoteEmphasized.copyWith(
-                                color: theme.colorScheme.primary,
+                                color: ext.primaryText,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           rating.notes!,
                           style: AppTypography.footnote.copyWith(
                             fontStyle: FontStyle.italic,
-                            color: theme.colorScheme.onSurface,
+                            color: ext.textPrimary,
                           ),
                         ),
                       ],
@@ -281,7 +277,7 @@ class _RatingItem extends ConsumerWidget {
                             url: rating.imageUrls[i],
                             width: 120,
                             height: 120,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            borderRadius: AppRadius.mdRadius,
                             enableFullscreen: true,
                             galleryUrls: rating.imageUrls,
                           ),
@@ -292,11 +288,11 @@ class _RatingItem extends ConsumerWidget {
                 ],
                 if (rating.cookCountAtTime > 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: AppSpacing.xs6),
                     child: Text(
                       t.cookedCountTimes(rating.cookCountAtTime),
                       style: AppTypography.footnoteEmphasized.copyWith(
-                        color: theme.colorScheme.secondary,
+                        color: ext.textSecondary,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -325,15 +321,15 @@ class _RatingMenuButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final isOwner = currentUser?.id == rating.userId;
 
     return PopupMenuButton<String>(
       icon: AppIcon(
         AppIcons.ellipsisVertical,
-        size: AppIconSize.inline - 2,
-        color: theme.colorScheme.onSurfaceVariant,
+        size: AppIconSize.xs,
+        color: ext.textSecondary,
       ),
       onSelected: (value) async {
         final t = AppLocalizations.of(context)!;
@@ -381,17 +377,29 @@ class _RatingMenuButton extends ConsumerWidget {
         final t = AppLocalizations.of(context)!;
         return [
           if (isOwner) ...[
-            PopupMenuItem(value: 'edit', child: Text(t.edit)),
-            PopupMenuItem(
+            SleraPopupMenuItem<String>(
+              value: 'edit',
+              appIcon: AppIcons.edit,
+              text: t.edit,
+            ),
+            SleraPopupMenuItem<String>(
               value: 'delete',
-              child: Text(
-                t.delete,
-                style: AppTypography.body.copyWith(color: AppColors.error),
-              ),
+              appIcon: AppIcons.delete,
+              text: t.delete,
+              isDestructive: true,
             ),
           ] else ...[
-            PopupMenuItem(value: 'report', child: Text(t.reportContent)),
-            PopupMenuItem(value: 'block', child: Text(t.blockUser)),
+            SleraPopupMenuItem<String>(
+              value: 'report',
+              appIcon: AppIcons.flag,
+              text: t.reportContent,
+            ),
+            SleraPopupMenuItem<String>(
+              value: 'block',
+              appIcon: AppIcons.block,
+              text: t.blockUser,
+              isDestructive: true,
+            ),
           ],
         ];
       },

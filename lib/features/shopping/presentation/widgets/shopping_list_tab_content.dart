@@ -292,7 +292,7 @@ class _ShoppingListTabContentState
                   const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
-                    iconColor: AppColors.error,
+                    iconColor: AppThemeExtension.of(context).errorText,
                     tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
@@ -571,31 +571,30 @@ class _ShoppingSectionState extends State<_ShoppingSection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
           onTap: () => setState(() => _isExpanded = !_isExpanded),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: AppRadius.smRadius,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: [
                 AppIcon(
                   _isExpanded ? AppIcons.chevronDown : AppIcons.forward,
-                  size: AppIconSize.inline - 2,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  size: AppIconSize.xs,
+                  color: ext.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     widget.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textSecondary,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
@@ -664,7 +663,8 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
     final languageCode = Localizations.localeOf(context).languageCode;
-    final statusColor = isChecked ? AppColors.success : AppColors.warning;
+    final ext = AppThemeExtension.of(context);
+    final statusColor = isChecked ? ext.successText : ext.warningText;
 
     final estimatedPrice = widget.priceEstimate?.estimatedPrice ?? 0;
     final estimatedCurrency = widget.priceEstimate?.currency ?? 'IDR';

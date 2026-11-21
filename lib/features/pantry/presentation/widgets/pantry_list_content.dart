@@ -699,7 +699,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   const SizedBox(width: AppSpacing.xs6),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.delete,
-                    iconColor: AppColors.error,
+                    iconColor: AppThemeExtension.of(context).errorText,
                     tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
@@ -873,7 +873,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 trailing: AppIcon(
                   AppIcons.aiSparkles,
                   size: AppIconSize.inline,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: AppThemeExtension.of(context).aiText,
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
@@ -1194,40 +1194,39 @@ class _PantrySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.tonal(
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor: theme.colorScheme.primary.withValues(alpha: 0.14),
       child: Row(
         children: [
           _SummaryStat(
             icon: AppIcons.kitchen,
             count: total,
             label: t.pantry,
-            color: theme.colorScheme.primary,
+            color: ext.primaryText,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
             icon: AppIcons.checkCircle,
             count: ready,
             label: t.pantryStatusReady,
-            color: AppColors.success,
+            color: ext.successText,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
             icon: AppIcons.help,
             count: uncertain,
             label: t.pantryStatusUnsure,
-            color: AppColors.warning,
+            color: ext.warningText,
           ),
           const _SummaryVerticalDivider(),
           _SummaryStat(
             icon: AppIcons.close,
             count: empty,
             label: t.pantryStatusOut,
-            color: theme.colorScheme.error,
+            color: ext.errorText,
           ),
         ],
       ),
@@ -1250,24 +1249,20 @@ class _SummaryStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Expanded(
       child: Column(
         children: [
           AppIcon(icon, size: AppIconSize.control, color: color),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             count.toString(),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface,
-            ),
+            style: AppTypography.headline.copyWith(color: ext.textPrimary),
           ),
           Text(
             label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 11,
+            style: AppTypography.caption2.copyWith(
+              color: ext.textSecondary,
               height: 1.15,
             ),
             textAlign: TextAlign.center,
@@ -1289,7 +1284,7 @@ class _SummaryVerticalDivider extends StatelessWidget {
       height: 32,
       width: 1,
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      color: Theme.of(context).colorScheme.outlineVariant,
+      color: AppThemeExtension.of(context).dividerColor,
     );
   }
 }
@@ -1326,31 +1321,30 @@ class _PantrySectionState extends State<_PantrySection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
           onTap: () => setState(() => _isExpanded = !_isExpanded),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: AppRadius.smRadius,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: [
                 AppIcon(
                   _isExpanded ? AppIcons.chevronDown : AppIcons.forward,
-                  size: AppIconSize.inline - 2,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  size: AppIconSize.xs,
+                  color: ext.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     widget.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textSecondary,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),

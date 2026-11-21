@@ -21,14 +21,13 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final formatter = personalization.currencyFormat;
 
     return SleraCard.outlined(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+      borderColor: ext.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -42,7 +41,7 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                     padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
                       color: ext.infoBg,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderRadius: AppRadius.smRadius,
                     ),
                     child: AppIcon(
                       AppIcons.tag,
@@ -74,17 +73,9 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
             children: [
               // 1. Estimated Stock Value
               Expanded(
-                child: Container(
+                child: SleraCard.elevated(
                   padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: 0.4,
-                      ),
-                    ),
-                  ),
+                  borderRadius: AppRadius.md,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -93,27 +84,26 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                           AppIcon(
                             AppIcons.kitchen,
                             selected: true,
-                            size: AppIconSize.inline - 3,
+                            size: AppIconSize.xs,
                             color: ext.textSecondary,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               t.pantryAssetValuation,
                               style: AppTypography.caption2.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: ext.textSecondary,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         formatter.format(economy.totalEstimatedValue),
                         style: AppTypography.headline.copyWith(
-                          color: theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.bold,
+                          color: ext.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -126,15 +116,11 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
 
               // 2. Food Waste Rescued Value
               Expanded(
-                child: Container(
+                child: SleraCard.outlined(
                   padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: ext.successBg,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: ext.successText.withValues(alpha: 0.3),
-                    ),
-                  ),
+                  borderRadius: AppRadius.md,
+                  color: ext.successBg,
+                  borderColor: ext.successText.withValues(alpha: 0.3),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -142,10 +128,10 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                         children: [
                           AppIcon(
                             AppIcons.tasteRescue,
-                            size: AppIconSize.inline - 3,
+                            size: AppIconSize.xs,
                             color: ext.successText,
                           ),
-                          const SizedBox(width: AppSpacing.xxs * 2),
+                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               t.foodWasteRescuedValue,
@@ -157,12 +143,11 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.xxs * 2),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         formatter.format(economy.rescuedValue),
                         style: AppTypography.headline.copyWith(
                           color: ext.successText,
-                          fontWeight: FontWeight.bold,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -171,8 +156,7 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
                         Text(
                           t.rescuedMealsCount(economy.rescuedServingsCount),
                           style: AppTypography.caption2.copyWith(
-                            color: ext.successText.withValues(alpha: 0.9),
-                            fontSize: 10,
+                            color: ext.successText,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -185,30 +169,24 @@ class HouseholdFoodEconomyCard extends ConsumerWidget {
           ),
 
           const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1),
+          Divider(height: 1, color: ext.dividerColor),
           const SizedBox(height: AppSpacing.xs),
 
           // Core Staples Health Pulse Row
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const AppIcon(
-                    AppIcons.cook,
-                    selected: true,
-                    size: AppIconSize.inline - 2,
-                    color: AppColors.secondary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    t.staplesHealthTitle,
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
+              AppIcon(
+                AppIcons.cook,
+                selected: true,
+                size: AppIconSize.xs,
+                color: ext.warningText,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                t.staplesHealthTitle,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
             ],
           ),
@@ -262,44 +240,47 @@ class _StapleStatusChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
-    Color badgeColor;
-    Color badgeSurfaceColor;
-    String statusText;
+    final SleraBadgeTone badgeTone;
+    final String statusText;
 
     switch (status.health) {
       case StapleHealth.secure:
-        badgeColor = AppColors.success;
-        badgeSurfaceColor = AppColors.successSurface;
+        badgeTone = SleraBadgeTone.success;
         statusText = t.stapleStatusSecure;
         break;
       case StapleHealth.low:
-        badgeColor = AppColors.secondary;
-        badgeSurfaceColor = AppColors.warningSurface;
+        badgeTone = SleraBadgeTone.warning;
         statusText = t.stapleStatusLow;
         break;
       case StapleHealth.empty:
-        badgeColor = AppColors.error;
-        badgeSurfaceColor = AppColors.errorSurface;
+        badgeTone = SleraBadgeTone.error;
         statusText = t.stapleStatusEmpty;
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: status.health == StapleHealth.empty
-              ? AppColors.error.withValues(alpha: 0.35)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
+    return SleraCard.elevated(
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      borderRadius: AppRadius.sm,
+      borderColor: status.health == StapleHealth.empty
+          ? ext.errorText.withValues(alpha: 0.4)
+          : ext.borderHairline,
+      onTap: status.health == StapleHealth.empty
+          ? () async {
+              await ref
+                  .read(shoppingListControllerProvider)
+                  .addItem(name: status.suggestedName);
+              if (context.mounted) {
+                SleraToast.success(
+                  context,
+                  t.stapleAddedToast(status.suggestedName),
+                  actionLabel: t.tapToView,
+                  openRoute: '${RouteNames.kitchen}?tab=shopping',
+                );
+              }
+            }
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
@@ -308,72 +289,27 @@ class _StapleStatusChip extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(emoji, style: AppTypography.caption1),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
                   label,
-                  style: AppTypography.caption2.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
+                  style: AppTypography.caption2Emphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          if (status.health == StapleHealth.empty)
-            GestureDetector(
-              onTap: () async {
-                await ref
-                    .read(shoppingListControllerProvider)
-                    .addItem(name: status.suggestedName);
-                if (context.mounted) {
-                  SleraToast.success(
-                    context,
-                    t.stapleAddedToast(status.suggestedName),
-                    actionLabel: t.tapToView,
-                    openRoute: '${RouteNames.kitchen}?tab=shopping',
-                  );
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.error,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  t.stapleAddToShopping,
-                  style: AppTypography.caption2.copyWith(
-                    fontSize: 9,
-                    color: AppColors.textOnPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: badgeSurfaceColor,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Text(
-                statusText,
-                style: AppTypography.caption2.copyWith(
-                  fontSize: 9,
-                  color: badgeColor,
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
+          const SizedBox(height: AppSpacing.xs),
+          SleraBadge(
+            label: status.health == StapleHealth.empty
+                ? t.stapleAddToShopping
+                : statusText,
+            tone: badgeTone,
+            solid: status.health == StapleHealth.empty,
+            compact: true,
+          ),
         ],
       ),
     );

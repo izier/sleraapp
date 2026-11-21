@@ -6,6 +6,69 @@ import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
 import '../../../../services/audio/sound_service.dart';
 
+class RecipeSocialOverride {
+  const RecipeSocialOverride({
+    this.isLiked,
+    this.likesDelta = 0,
+    this.isSaved,
+    this.isPlanned,
+  });
+
+  final bool? isLiked;
+  final int likesDelta;
+  final bool? isSaved;
+  final bool? isPlanned;
+
+  RecipeSocialOverride copyWith({
+    bool? isLiked,
+    int? likesDelta,
+    bool? isSaved,
+    bool? isPlanned,
+  }) {
+    return RecipeSocialOverride(
+      isLiked: isLiked ?? this.isLiked,
+      likesDelta: likesDelta ?? this.likesDelta,
+      isSaved: isSaved ?? this.isSaved,
+      isPlanned: isPlanned ?? this.isPlanned,
+    );
+  }
+}
+
+class RecipeSocialOverridesNotifier
+    extends Notifier<Map<String, RecipeSocialOverride>> {
+  @override
+  Map<String, RecipeSocialOverride> build() => const {};
+
+  static String parentId(String recipeId) =>
+      recipeId.contains('_var_') ? recipeId.split('_var_').first : recipeId;
+
+  void update(
+    String recipeId,
+    RecipeSocialOverride Function(RecipeSocialOverride current) transform,
+  ) {
+    final key = parentId(recipeId);
+    final current = state[key] ?? const RecipeSocialOverride();
+    state = {...state, key: transform(current)};
+  }
+}
+
+final recipeSocialOverridesProvider =
+    NotifierProvider<
+      RecipeSocialOverridesNotifier,
+      Map<String, RecipeSocialOverride>
+    >(RecipeSocialOverridesNotifier.new);
+
+final userSavedRecipeIdsProvider = StreamProvider<Set<String>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const <String>{});
+  return FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.id)
+      .collection('saved_recipes')
+      .snapshots()
+      .map((snap) => snap.docs.map((d) => d.id).toSet());
+});
+
 class SocialActionsNotifier extends Notifier<void> {
   @override
   void build() {}
@@ -115,15 +178,26 @@ class SocialActionsNotifier extends Notifier<void> {
         .doc(parentId)
         .collection('likes')
         .doc(user.id);
+    final overrides = ref.read(recipeSocialOverridesProvider.notifier);
+    final nextLiked = !currentlyLiked;
+    overrides.update(
+      parentId,
+      (curr) => curr.copyWith(
+        isLiked: nextLiked,
+        likesDelta: curr.likesDelta + (nextLiked ? 1 : -1),
+      ),
+    );
+    if (nextLiked) {
+      ref.read(soundServiceProvider).play(
+            SleraSound.socialLikeBookmark,
+            haptic: SleraHaptic.light,
+          );
+    }
 
     try {
       if (currentlyLiked) {
         await likeDoc.delete();
       } else {
-        ref.read(soundServiceProvider).play(
-              SleraSound.socialLikeBookmark,
-              haptic: SleraHaptic.light,
-            );
         await likeDoc.set({
           'userId': user.id,
           'recipeId': parentId,
@@ -131,6 +205,13 @@ class SocialActionsNotifier extends Notifier<void> {
         });
       }
     } catch (e, st) {
+      overrides.update(
+        parentId,
+        (curr) => curr.copyWith(
+          isLiked: currentlyLiked,
+          likesDelta: curr.likesDelta + (nextLiked ? -1 : 1),
+        ),
+      );
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'recipes',
         error: e,
@@ -151,18 +232,40 @@ class SocialActionsNotifier extends Notifier<void> {
         .doc(user.id)
         .collection('saved_recipes')
         .doc(parentId);
-
-    if (currentlySaved) {
-      await userSaveDoc.delete();
-    } else {
+    final overrides = ref.read(recipeSocialOverridesProvider.notifier);
+    final nextSaved = !currentlySaved;
+    overrides.update(
+      parentId,
+      (curr) => curr.copyWith(isSaved: nextSaved),
+    );
+    if (nextSaved) {
       ref.read(soundServiceProvider).play(
             SleraSound.socialLikeBookmark,
             haptic: SleraHaptic.light,
           );
-      await userSaveDoc.set({
-        'recipeId': parentId,
-        'savedAt': FieldValue.serverTimestamp(),
-      });
+    }
+
+    try {
+      if (currentlySaved) {
+        await userSaveDoc.delete();
+      } else {
+        await userSaveDoc.set({
+          'recipeId': parentId,
+          'savedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e, st) {
+      overrides.update(
+        parentId,
+        (curr) => curr.copyWith(isSaved: currentlySaved),
+      );
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'saved_recipes',
+        error: e,
+        operation: 'toggleSave($recipeId)',
+        stackTrace: st,
+      );
+      rethrow;
     }
   }
 
@@ -190,41 +293,55 @@ class SocialActionsNotifier extends Notifier<void> {
         .doc(user.id)
         .collection('cooking_plans')
         .doc(parentId);
+    final overrides = ref.read(recipeSocialOverridesProvider.notifier);
+    final nextPlanned = !(currentlyPlanned && type == null);
+    overrides.update(
+      parentId,
+      (curr) => curr.copyWith(isPlanned: nextPlanned),
+    );
 
-    if (currentlyPlanned && type == null) {
-      await planDoc.delete();
+    try {
+      if (currentlyPlanned && type == null) {
+        await planDoc.delete();
 
-      final cooking = ref.read(cookingProvider);
-      final sessionRecipeId = cooking.sessions.containsKey(parentId)
-          ? parentId
-          : recipeId;
-      if (cooking.sessions.containsKey(sessionRecipeId)) {
-        ref.read(cookingProvider.notifier).cancelCooking(sessionRecipeId);
+        final cooking = ref.read(cookingProvider);
+        final sessionRecipeId = cooking.sessions.containsKey(parentId)
+            ? parentId
+            : recipeId;
+        if (cooking.sessions.containsKey(sessionRecipeId)) {
+          ref.read(cookingProvider.notifier).cancelCooking(sessionRecipeId);
+        }
+      } else {
+        final householdId =
+            user.currentHouseholdId != null && user.currentHouseholdId!.isNotEmpty
+            ? user.currentHouseholdId!
+            : 'private_${user.id}';
+        await planDoc.set(
+          MealPlanEntryModel.createMap(
+            recipeId: parentId,
+            type: type ?? 'planned',
+            createdBy: user.id,
+            householdId: householdId,
+            servings: servings,
+            plannedFor: plannedFor,
+            leftoversPlanned: leftoversPlanned,
+            leftoverServings: leftoverServings,
+            assigneeIds: assigneeIds.isEmpty ? [user.id] : assigneeIds,
+            budgetTarget: budgetTarget,
+            currency: 'IDR',
+            generatedShoppingGroupId: generatedShoppingGroupId,
+            shoppingGroupStatus: shoppingGroupStatus,
+            source: source,
+            trustSummary: trustSummary,
+          ),
+        );
       }
-    } else {
-      final householdId =
-          user.currentHouseholdId != null && user.currentHouseholdId!.isNotEmpty
-          ? user.currentHouseholdId!
-          : 'private_${user.id}';
-      await planDoc.set(
-        MealPlanEntryModel.createMap(
-          recipeId: parentId,
-          type: type ?? 'planned',
-          createdBy: user.id,
-          householdId: householdId,
-          servings: servings,
-          plannedFor: plannedFor,
-          leftoversPlanned: leftoversPlanned,
-          leftoverServings: leftoverServings,
-          assigneeIds: assigneeIds.isEmpty ? [user.id] : assigneeIds,
-          budgetTarget: budgetTarget,
-          currency: 'IDR',
-          generatedShoppingGroupId: generatedShoppingGroupId,
-          shoppingGroupStatus: shoppingGroupStatus,
-          source: source,
-          trustSummary: trustSummary,
-        ),
+    } catch (e) {
+      overrides.update(
+        parentId,
+        (curr) => curr.copyWith(isPlanned: currentlyPlanned),
       );
+      rethrow;
     }
   }
 

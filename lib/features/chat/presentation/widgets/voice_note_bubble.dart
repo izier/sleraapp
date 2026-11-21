@@ -3,6 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -185,6 +186,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     final isDark = theme.brightness == Brightness.dark;
@@ -201,20 +203,18 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
 
     final bubbleColor = widget.isCurrentUser
         ? (isDark ? AppColors.primaryDarker : AppColors.primarySurface)
-        : (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
+        : ext.surfaceAltColor;
     final textColor = widget.isCurrentUser
         ? (isDark ? AppColors.textOnPrimary : AppColors.primaryDarker)
-        : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary);
+        : ext.textPrimary;
     final activeWaveColor = widget.isCurrentUser
         ? (isDark ? AppColors.textOnPrimary : AppColors.primary)
-        : AppColors.primary;
+        : ext.primaryText;
     final inactiveWaveColor = widget.isCurrentUser
         ? (isDark
               ? AppColors.textOnPrimary.withValues(alpha: 0.35)
               : AppColors.primary.withValues(alpha: 0.28))
-        : (isDark
-              ? AppColors.textSecondaryDark.withValues(alpha: 0.35)
-              : AppColors.textSecondary.withValues(alpha: 0.35));
+        : ext.textSecondary.withValues(alpha: 0.35);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -228,9 +228,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
         border: Border.all(
           color: widget.isCurrentUser
               ? AppColors.primary.withValues(alpha: 0.22)
-              : (isDark ? AppColors.dividerDark : AppColors.dividerLight),
+              : ext.borderHairline,
         ),
-        boxShadow: AppShadows.card,
+        boxShadow: isDark ? null : AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,12 +241,12 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
             Container(
               margin: const EdgeInsets.only(bottom: AppSpacing.xs),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs,
-                vertical: AppSpacing.xs / 2,
+                horizontal: AppSpacing.xs6,
+                vertical: 2,
               ),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                color: ext.tonalBg,
+                borderRadius: AppRadius.smRadius,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -255,7 +255,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                     widget.message?.isViewOnce == true
                         ? SleraIcons.viewfinder_circle_fill
                         : SleraIcons.timer,
-                    size: AppIconSize.inline,
+                    size: AppIconSize.xs,
                     color: activeWaveColor,
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -263,10 +263,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                     widget.message?.isViewOnce == true
                         ? t.viewOnce
                         : '${widget.message?.ephemeralSeconds}s',
-                    style: AppTypography.caption2.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
+                    style: AppTypography.caption2Emphasized
+                        .copyWith(color: textColor)
+                        .tabularFigures(),
                   ),
                 ],
               ),
@@ -411,15 +410,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                                   width: 2.5,
                                   decoration: BoxDecoration(
                                     color: activeWaveColor,
-                                    borderRadius: BorderRadius.circular(1),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: activeWaveColor.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                        blurRadius: 3,
-                                      ),
-                                    ],
+                                    borderRadius: AppRadius.pillRadius,
                                   ),
                                 ),
                               ),
@@ -437,19 +428,18 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                 onTap: _toggleSpeed,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xs / 2,
+                    horizontal: AppSpacing.xs6,
+                    vertical: 2,
                   ),
                   decoration: BoxDecoration(
                     color: textColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    borderRadius: AppRadius.smRadius,
                   ),
                   child: Text(
                     '${_speed}x',
-                    style: AppTypography.caption2.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
+                    style: AppTypography.caption2Emphasized
+                        .copyWith(color: textColor)
+                        .tabularFigures(),
                   ),
                 ),
               ),
@@ -464,10 +454,12 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
             children: [
               Text(
                 '${_formatDuration(_position)} / ${_formatDuration(_duration > Duration.zero ? _duration : Duration(seconds: fallbackDuration))}',
-                style: AppTypography.caption2.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: textColor.withValues(alpha: 0.8),
-                ),
+                style: AppTypography.caption2
+                    .copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: textColor.withValues(alpha: 0.8),
+                    )
+                    .tabularFigures(),
               ),
               if (widget.meta != null) widget.meta!,
             ],

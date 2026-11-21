@@ -7,8 +7,10 @@ import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/taste_rescue_ai_service.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -38,6 +40,7 @@ class TasteRescueSheet extends ConsumerStatefulWidget {
     return AppBottomSheet.show<void>(
       context: context,
       title: AppLocalizations.of(context)!.tasteRescueSheetTitle,
+      scrollable: false,
       child: TasteRescueSheet(
         recipe: recipe,
         currentStepIndex: currentStepIndex,
@@ -137,7 +140,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context);
     final isIndonesian = locale.languageCode.toLowerCase().startsWith('id');
@@ -145,22 +148,24 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
     final pantryLinesAsync = ref.watch(pantryLinesProvider);
     final pantryLines = pantryLinesAsync.value ?? [];
 
-    final categories = TasteRescueCatalog.getCategories(isIndonesian: isIndonesian);
+    final categories = TasteRescueCatalog.getCategories(
+      isIndonesian: isIndonesian,
+    );
     final activeCategory = TasteRescueCatalog.getCategoryForProblem(
       _selectedProblem,
       isIndonesian: isIndonesian,
     );
 
-    return Container(
+    return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header Mode Switch (Instant Catalog vs Custom AI Chef)
           SleraTabBar<bool>(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: EdgeInsets.zero,
             selectedValue: _showAiTab,
             onChanged: (val) => setState(() => _showAiTab = val),
             items: [
@@ -181,35 +186,26 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
           if (!_showAiTab) ...[
             // Problem Horizontal Category Chips
             SizedBox(
-              height: 42,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: EdgeInsets.zero,
                 itemCount: categories.length,
-                separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.xs),
                 itemBuilder: (context, index) {
                   final cat = categories[index];
                   final isSelected = cat.problem == _selectedProblem;
-                  return ChoiceChip(
-                    avatar: Text(cat.emoji, style: AppTypography.subheadline),
-                    label: Text(
-                      cat.label,
-                      style: AppTypography.caption1.copyWith(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-                      ),
+                  return SleraFilterChip(
+                    leading: Text(
+                      cat.emoji,
+                      style: AppTypography.subheadline,
                     ),
+                    label: cat.label,
                     selected: isSelected,
-                    selectedColor: theme.colorScheme.primary,
-                    showCheckmark: false,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.pillRadius.topLeft.x),
-                    ),
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedProblem = cat.problem);
-                      }
+                    onSelected: () {
+                      setState(() => _selectedProblem = cat.problem);
                     },
                   );
                 },
@@ -219,96 +215,74 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
 
             // Problem Subtitle Info
             if (activeCategory != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Row(
-                    children: [
-                      AppIcon(
-                        AppIcons.info,
-                        selected: true,
-                        size: 14,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          activeCategory.subtitle,
-                          style: AppTypography.footnote.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+              SleraCard.filled(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                borderRadius: AppRadius.md,
+                child: Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.info,
+                      selected: true,
+                      size: AppIconSize.xs,
+                      color: ext.primaryText,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        activeCategory.subtitle,
+                        style: AppTypography.footnote.copyWith(
+                          color: ext.textSecondary,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             const SizedBox(height: AppSpacing.xs),
 
             // Quick Dish Type Filter
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Row(
-                children: [
-                  Text(
-                    t.dishStyle,
-                    style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+            Row(
+              children: [
+                Text(
+                  t.dishStyle,
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        SleraFilterChip(
+                          label: t.dishStyleAll,
+                          selected: _selectedDishContext == 0,
+                          onSelected: () =>
+                              setState(() => _selectedDishContext = 0),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        SleraFilterChip(
+                          label: t.dishStyleSoups,
+                          selected: _selectedDishContext == 1,
+                          onSelected: () =>
+                              setState(() => _selectedDishContext = 1),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        SleraFilterChip(
+                          label: t.dishStyleStirFry,
+                          selected: _selectedDishContext == 2,
+                          onSelected: () =>
+                              setState(() => _selectedDishContext = 2),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          ChoiceChip(
-                            label: Text(
-                              t.dishStyleAll,
-                              style: AppTypography.caption2,
-                            ),
-                            selected: _selectedDishContext == 0,
-                            onSelected: (val) {
-                              if (val) setState(() => _selectedDishContext = 0);
-                            },
-                          ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            label: Text(
-                              t.dishStyleSoups,
-                              style: AppTypography.caption2,
-                            ),
-                            selected: _selectedDishContext == 1,
-                            onSelected: (val) {
-                              if (val) setState(() => _selectedDishContext = 1);
-                            },
-                          ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            label: Text(
-                              t.dishStyleStirFry,
-                              style: AppTypography.caption2,
-                            ),
-                            selected: _selectedDishContext == 2,
-                            onSelected: (val) {
-                              if (val) setState(() => _selectedDishContext = 2);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
 
@@ -316,11 +290,14 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
             Expanded(
               child: Builder(
                 builder: (context) {
-                  final allSolutions = activeCategory?.solutions ?? const <TasteRescueSolution>[];
+                  final allSolutions =
+                      activeCategory?.solutions ??
+                      const <TasteRescueSolution>[];
                   final filteredSolutions = allSolutions.where((sol) {
                     if (_selectedDishContext == 1) {
-                      // Soup / Stew preferred
-                      final text = '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'.toLowerCase();
+                      final text =
+                          '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'
+                              .toLowerCase();
                       return text.contains('soup') ||
                           text.contains('stew') ||
                           text.contains('kuah') ||
@@ -328,35 +305,31 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           text.contains('gulai') ||
                           text.contains('dilution');
                     } else if (_selectedDishContext == 2) {
-                      // Stir-fry / dry preferred
-                      final text = '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'.toLowerCase();
-                      return !text.contains('chunk') && !text.contains('sponge');
+                      final text =
+                          '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'
+                              .toLowerCase();
+                      return !text.contains('chunk') &&
+                          !text.contains('sponge');
                     }
                     return true;
                   }).toList();
 
-                  final displaySolutions = filteredSolutions.isNotEmpty ? filteredSolutions : allSolutions;
+                  final displaySolutions = filteredSolutions.isNotEmpty
+                      ? filteredSolutions
+                      : allSolutions;
 
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.xl,
-                    ),
-                    itemCount: displaySolutions.length + 1, // +1 for the Postpone AI escalation card
-                    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                    itemCount: displaySolutions.length + 1,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.md),
                     itemBuilder: (context, index) {
                       // Escalation card at bottom
                       if (index == displaySolutions.length) {
-                        return Container(
+                        return SleraCard.filled(
                           margin: const EdgeInsets.only(top: AppSpacing.xs),
                           padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(AppRadius.lg),
-                            border: Border.all(color: theme.colorScheme.outlineVariant),
-                          ),
+                          borderRadius: AppRadius.lg,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -366,15 +339,14 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                     AppIcons.aiSparkles,
                                     selected: true,
                                     size: AppIconSize.inline,
-                                    color: theme.colorScheme.primary,
+                                    color: ext.primaryText,
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(
                                       t.tasteTroubleshootingPrompt,
-                                      style: AppTypography.footnote.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: AppTypography.footnoteEmphasized
+                                          .copyWith(color: ext.textPrimary),
                                     ),
                                   ),
                                 ],
@@ -383,7 +355,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                               Text(
                                 t.tasteTroubleshootingDesc,
                                 style: AppTypography.caption1.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                  color: ext.textSecondary,
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.sm),
@@ -391,13 +363,14 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 size: SleraButtonSize.small,
                                 icon: const AppIcon(
                                   AppIcons.magicWand,
-                                  size: 14,
+                                  size: AppIconSize.xs,
                                 ),
                                 label: t.consultAiChef,
                                 onPressed: () {
                                   setState(() {
                                     _showAiTab = true;
-                                    if (_aiPromptController.text.isEmpty && activeCategory != null) {
+                                    if (_aiPromptController.text.isEmpty &&
+                                        activeCategory != null) {
                                       _aiPromptController.text = isIndonesian
                                           ? 'Masakan ${widget.recipe.title} mengalami masalah ${activeCategory.label.toLowerCase()}'
                                           : 'Cooking ${widget.recipe.title} and encountered ${activeCategory.label.toLowerCase()}';
@@ -411,84 +384,69 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                       }
 
                       final solution = displaySolutions[index];
-                      final matchedPantryItem = _findMatchingPantryItemName(solution, pantryLines);
+                      final matchedPantryItem = _findMatchingPantryItemName(
+                        solution,
+                        pantryLines,
+                      );
 
-                  return Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: matchedPantryItem != null
-                          ? AppColors.success.withValues(alpha: 0.08)
-                          : theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(
+                      return SleraCard.outlined(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        borderRadius: AppRadius.lg,
                         color: matchedPantryItem != null
-                            ? AppColors.success.withValues(alpha: 0.5)
-                            : theme.colorScheme.outlineVariant,
-                        width: matchedPantryItem != null ? 1.5 : 1.0,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                            ? ext.successBg
+                            : ext.cardColor,
+                        borderColor: matchedPantryItem != null
+                            ? ext.successText.withValues(alpha: 0.5)
+                            : ext.borderHairline,
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                solution.title,
-                                style: AppTypography.subheadlineEmphasized,
-                              ),
-                            ),
-                            if (solution.badgeText != null) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  solution.badgeText!,
-                                  style: AppTypography.caption2.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.onPrimaryContainer,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    solution.title,
+                                    style: AppTypography.subheadlineEmphasized
+                                        .copyWith(color: ext.textPrimary),
                                   ),
                                 ),
+                                if (solution.badgeText != null) ...[
+                                  const SizedBox(width: AppSpacing.xs),
+                                  SleraBadge(
+                                    label: solution.badgeText!,
+                                    tone: SleraBadgeTone.primary,
+                                    compact: true,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (matchedPantryItem != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              SleraBadge(
+                                label: t.inYourPantryItem(matchedPantryItem),
+                                tone: SleraBadgeTone.success,
+                                icon: AppIcons.verifiedSeal,
+                                compact: true,
                               ),
                             ],
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              solution.actionInstruction,
+                              style: AppTypography.subheadlineEmphasized
+                                  .copyWith(color: ext.textPrimary),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              '💡 ${solution.mechanism}',
+                              style: AppTypography.footnote.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
-                        if (matchedPantryItem != null) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          SleraBadge(
-                            label: t.inYourPantryItem(matchedPantryItem),
-                            tone: SleraBadgeTone.success,
-                            icon: AppIcons.verifiedSeal,
-                            compact: true,
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          solution.actionInstruction,
-                          style: AppTypography.subheadline.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '💡 ${solution.mechanism}',
-                          style: AppTypography.footnote.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
                   );
                 },
               ),
@@ -497,12 +455,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
             // AI Custom Emergency Diagnosis Tab
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.xl,
-                ),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -511,7 +464,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           ? 'Jelaskan masalah masakan Anda, AI Chef akan mencari solusi berdasarkan bumbu & stok dapur Anda.'
                           : 'Describe what went wrong, and the AI Chef will diagnose a rescue step tailored to your recipe and available pantry stock.',
                       style: AppTypography.footnote.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -526,46 +479,51 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                         appIcon: AppIcons.aiSparkles,
                         onPressed: _isAiDiagnosing
                             ? null
-                            : () => _submitAiDiagnosis(pantryLines, isIndonesian),
+                            : () => _submitAiDiagnosis(
+                                pantryLines,
+                                isIndonesian,
+                              ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     SleraButton.filled(
                       width: double.infinity,
                       isLoading: _isAiDiagnosing,
-                      icon: const AppIcon(AppIcons.magicWand, size: 16),
+                      icon: const AppIcon(
+                        AppIcons.magicWand,
+                        size: AppIconSize.inline,
+                      ),
                       label: _isAiDiagnosing
                           ? (isIndonesian ? 'Mendiagnosis...' : 'Diagnosing...')
-                          : (isIndonesian ? 'Dapatkan Solusi AI' : 'Get AI Rescue Solution'),
+                          : (isIndonesian
+                                ? 'Dapatkan Solusi AI'
+                                : 'Get AI Rescue Solution'),
                       onPressed: _isAiDiagnosing
                           ? null
                           : () => _submitAiDiagnosis(pantryLines, isIndonesian),
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
-                    if (_aiResponse != null) ...[
-                      Container(
+                    if (_aiResponse != null)
+                      SleraCard.tonal(
                         padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                          border: Border.all(color: theme.colorScheme.primary),
-                        ),
+                        borderRadius: AppRadius.lg,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                const AppIcon(
+                                AppIcon(
                                   AppIcons.aiSparkles,
                                   selected: true,
-                                  color: AppColors.star,
-                                  size: 18,
+                                  color: ext.starColor,
+                                  size: AppIconSize.inline,
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
                                 Text(
                                   t.aiChefDiagnosis,
-                                  style: AppTypography.subheadlineEmphasized,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: ext.textPrimary),
                                 ),
                               ],
                             ),
@@ -573,33 +531,44 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                             Text(
                               _aiResponse!.summary,
                               style: AppTypography.headline.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
+                                color: ext.textPrimary,
                               ),
                             ),
-                            const Divider(height: 24),
+                            Divider(
+                              height: AppSpacing.lg,
+                              thickness: 0.5,
+                              color: ext.dividerColor,
+                            ),
                             Text(
                               t.actionSteps,
-                              style: AppTypography.caption1.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.primary,
+                              style: AppTypography.caption1Emphasized.copyWith(
+                                color: ext.primaryText,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            for (var i = 0; i < _aiResponse!.actionSteps.length; i++)
+                            for (
+                              var i = 0;
+                              i < _aiResponse!.actionSteps.length;
+                              i++
+                            )
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.xs6,
+                                ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       '${i + 1}. ',
-                                      style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
+                                      style: AppTypography.bodyEmphasized
+                                          .tabularFigures()
+                                          .copyWith(color: ext.primaryText),
                                     ),
                                     Expanded(
                                       child: Text(
                                         _aiResponse!.actionSteps[i],
-                                        style: AppTypography.subheadline,
+                                        style: AppTypography.subheadline
+                                            .copyWith(color: ext.textPrimary),
                                       ),
                                     ),
                                   ],
@@ -607,35 +576,25 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                               ),
                             if (_aiResponse!.pantryRemedyUsed != null) ...[
                               const SizedBox(height: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                              SleraBadge(
+                                label: t.utilizingPantryStock(
+                                  _aiResponse!.pantryRemedyUsed!,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  t.utilizingPantryStock(_aiResponse!.pantryRemedyUsed!),
-                                  style: AppTypography.caption2.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.success,
-                                  ),
-                                ),
+                                tone: SleraBadgeTone.success,
+                                icon: AppIcons.verifiedSeal,
+                                compact: true,
                               ),
                             ],
                             const SizedBox(height: AppSpacing.sm),
                             Text(
                               '💡 ${_aiResponse!.culinaryReasoning}',
                               style: AppTypography.footnote.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: ext.textSecondary,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),

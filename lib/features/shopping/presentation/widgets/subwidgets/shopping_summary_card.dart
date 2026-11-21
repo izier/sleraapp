@@ -33,7 +33,7 @@ class ShoppingSummaryCard extends ConsumerWidget {
     });
     final tripEstimateAsync = ref.watch(shoppingTripPriceEstimateProvider);
 
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider).value;
     final formattedTotalPrice = formatShoppingCurrency(
@@ -44,7 +44,6 @@ class ShoppingSummaryCard extends ConsumerWidget {
 
     return SleraCard.tonal(
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor: theme.colorScheme.primary.withValues(alpha: 0.14),
       child: Column(
         children: [
           Row(
@@ -53,21 +52,21 @@ class ShoppingSummaryCard extends ConsumerWidget {
                 icon: AppIcons.bag,
                 count: items.length,
                 label: t.shopping,
-                color: theme.colorScheme.primary,
+                color: ext.primaryText,
               ),
               const _SummaryVerticalDivider(),
               _SummaryStat(
                 icon: AppIcons.shopping,
                 count: remaining,
                 label: t.shoppingStatusToBuy,
-                color: AppColors.warning,
+                color: ext.warningText,
               ),
               const _SummaryVerticalDivider(),
               _SummaryStat(
                 icon: AppIcons.checkCircle,
                 count: done,
                 label: t.shoppingStatusBought,
-                color: AppColors.success,
+                color: ext.successText,
               ),
             ],
           ),
@@ -86,8 +85,8 @@ class ShoppingSummaryCard extends ConsumerWidget {
                         width: double.infinity,
                         icon: AppIcon(
                           AppIcons.chartBar,
-                          color: theme.colorScheme.primary,
-                          size: AppIconSize.inline - 2,
+                          color: ext.primaryText,
+                          size: AppIconSize.xs,
                         ),
                         label: t.marketRadarTitle,
                         onPressed: () => SleraMarketRadarSheet.show(context),
@@ -101,8 +100,7 @@ class ShoppingSummaryCard extends ConsumerWidget {
                       width: double.infinity,
                       icon: const AppIcon(
                         AppIcons.addToCart,
-                        color: AppColors.textOnPrimary,
-                        size: AppIconSize.inline - 2,
+                        size: AppIconSize.xs,
                       ),
                       label: t.shoppingExportCart,
                       onPressed: () {
@@ -127,7 +125,7 @@ class ShoppingSummaryCard extends ConsumerWidget {
               (tripEstimateAsync.asData?.value.estimatedItemCount ?? 0) >
                   0) ...[
             const SizedBox(height: AppSpacing.md),
-            const Divider(height: 1),
+            Divider(height: 1, color: ext.dividerColor),
             const SizedBox(height: AppSpacing.md),
             if (totalPrice > 0) ...[
               Row(
@@ -135,15 +133,14 @@ class ShoppingSummaryCard extends ConsumerWidget {
                 children: [
                   Text(
                     t.totalPrice,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textSecondary,
                     ),
                   ),
                   Text(
                     formattedTotalPrice,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
+                    style: AppTypography.headline.copyWith(
+                      color: ext.priceColor,
                     ),
                   ),
                 ],
@@ -200,21 +197,20 @@ class ShoppingSummaryCard extends ConsumerWidget {
                               children: [
                                 Text(
                                   label,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                                  style: AppTypography.caption1Emphasized
+                                      .copyWith(color: ext.textSecondary),
                                 ),
                                 Text(
                                   '$inferredItemCount '
                                   '${t.shoppingEstimatedPriceCoverage}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: ext.textSecondary,
                                   ),
                                 ),
                                 Text(
                                   trustLine,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: ext.textSecondary,
                                   ),
                                 ),
                               ],
@@ -232,9 +228,8 @@ class ShoppingSummaryCard extends ConsumerWidget {
                                     personalization ??
                                         UserPersonalization.empty(),
                                   ),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.primary,
+                                  style: AppTypography.headline.copyWith(
+                                    color: ext.priceColor,
                                   ),
                                   textAlign: TextAlign.right,
                                   maxLines: 1,
@@ -242,8 +237,8 @@ class ShoppingSummaryCard extends ConsumerWidget {
                                 ),
                                 Text(
                                   '${t.shoppingEstimatedRange}: $range',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: ext.textSecondary,
                                   ),
                                   textAlign: TextAlign.right,
                                   maxLines: 2,
@@ -260,19 +255,15 @@ class ShoppingSummaryCard extends ConsumerWidget {
                           children: [
                             AppIcon(
                               AppIcons.warning,
-                              size: AppIconSize.inline - 2,
-                              color: AppThemeExtension.of(context).warningText,
+                              size: AppIconSize.xs,
+                              color: ext.warningText,
                             ),
-                            const SizedBox(width: AppSpacing.xxs * 2),
+                            const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: Text(
                                 t.shoppingBudgetWatch,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: AppThemeExtension.of(
-                                    context,
-                                  ).warningText,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: AppTypography.caption2Emphasized
+                                    .copyWith(color: ext.warningText),
                               ),
                             ),
                           ],
@@ -316,7 +307,7 @@ class _SummaryStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return Expanded(
       child: Column(
         children: [
@@ -327,19 +318,14 @@ class _SummaryStat extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Text(
                 '$count',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
+                style: AppTypography.headline.copyWith(color: color),
               ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTypography.caption2.copyWith(color: ext.textSecondary),
           ),
         ],
       ),
@@ -355,9 +341,7 @@ class _SummaryVerticalDivider extends StatelessWidget {
     return Container(
       height: 24,
       width: 1,
-      color: Theme.of(
-        context,
-      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.2),
+      color: AppThemeExtension.of(context).dividerColor,
     );
   }
 }
@@ -407,7 +391,7 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final userPers = personalization ?? UserPersonalization.empty();
     final showMarketRadar = ref.watch(
@@ -431,42 +415,51 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
           : null,
       borderRadius: AppRadius.sm,
       padding: const EdgeInsets.all(AppSpacing.sm),
-      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+      color: ext.cardColor,
+      borderColor: ext.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  AppIcon(
-                    AppIcons.repost,
-                    size: AppIconSize.inline - 2,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.xs6),
-                  Text(
-                    t.shoppingStorePriceSpread,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      AppIcons.repost,
+                      size: AppIconSize.xs,
+                      color: ext.primaryText,
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.xxs * 2),
-                  AppIcon(
-                    AppIcons.forward,
-                    size: AppIconSize.inline - 4,
-                    color: AppThemeExtension.of(context).textSecondary,
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.xs6),
+                    Flexible(
+                      child: Text(
+                        t.shoppingStorePriceSpread,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    AppIcon(
+                      AppIcons.forward,
+                      size: AppIconSize.micro,
+                      color: ext.textSecondary,
+                    ),
+                  ],
+                ),
               ),
-              if (savingsPct > 0)
+              if (savingsPct > 0) ...[
+                const SizedBox(width: AppSpacing.xs),
                 SleraBadge(
                   label: t.shoppingSaveUpTo(savingsPct.toStringAsFixed(0)),
                   tone: SleraBadgeTone.success,
                   compact: true,
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -478,8 +471,8 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
                   children: [
                     Text(
                       t.marketRadarTradMarket,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      style: AppTypography.caption2.copyWith(
+                        color: ext.textSecondary,
                       ),
                     ),
                     Text(
@@ -488,19 +481,14 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
                         estimate.currency,
                         userPers,
                       ),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppThemeExtension.of(context).successText,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.successText,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                width: 1,
-                height: 24,
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-              ),
+              Container(width: 1, height: 24, color: ext.dividerColor),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -508,8 +496,8 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
                   children: [
                     Text(
                       t.marketRadarSupermarket,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      style: AppTypography.caption2.copyWith(
+                        color: ext.textSecondary,
                       ),
                     ),
                     Text(
@@ -518,9 +506,8 @@ class _StorePriceSpreadComparison extends ConsumerWidget {
                         estimate.currency,
                         userPers,
                       ),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
                   ],

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../../../app/theme/app_theme.dart';
-import '../../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class CookingVoiceCommandsHelpSheet extends StatelessWidget {
   const CookingVoiceCommandsHelpSheet({super.key, required this.languageCode});
@@ -20,7 +20,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isIndonesian = languageCode.trim().toLowerCase().startsWith('id');
 
     final categories = isIndonesian
@@ -34,9 +34,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
           isIndonesian
               ? 'Anda dapat mengontrol aktivitas memasak menggunakan perintah suara di bawah ini. Pastikan mikrofon aktif.'
               : 'You can control your cooking session hands-free using these voice commands. Make sure microphone is active.',
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
         ...categories.map((cat) => _buildCategoryCard(context, cat)),
@@ -45,7 +43,7 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
   }
 
   Widget _buildCategoryCard(BuildContext context, _CommandCategory cat) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     return SleraCard.filled(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -56,14 +54,16 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
             children: [
               AppIcon(
                 cat.iconPair,
-                color: theme.colorScheme.primary,
+                color: ext.primaryText,
                 size: AppIconSize.control,
               ),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                cat.title,
-                style: AppTypography.headline.copyWith(
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  cat.title,
+                  style: AppTypography.headline.copyWith(
+                    color: ext.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -77,26 +77,28 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
                 children: [
                   Text(
                     '• ',
-                    style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
+                    style: AppTypography.bodyEmphasized.copyWith(
+                      color: ext.primaryText,
+                    ),
                   ),
                   Expanded(
-                    child: RichText(
-                      text: TextSpan(
+                    child: Text.rich(
+                      TextSpan(
                         style: AppTypography.body.copyWith(
-                          color: theme.colorScheme.onSurface,
+                          color: ext.textPrimary,
                         ),
                         children: [
                           TextSpan(
                             text: '"${cmd.example}"',
-                            style: AppTypography.body.copyWith(
-                              fontWeight: FontWeight.w600,
+                            style: AppTypography.bodyEmphasized.copyWith(
                               fontStyle: FontStyle.italic,
+                              color: ext.textPrimary,
                             ),
                           ),
                           TextSpan(
                             text: ' — ${cmd.description}',
                             style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: ext.textSecondary,
                             ),
                           ),
                         ],

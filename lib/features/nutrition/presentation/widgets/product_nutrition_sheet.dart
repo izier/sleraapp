@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/open_food_facts_product.dart';
 import 'nutriscore_badge.dart';
@@ -24,181 +26,189 @@ class ProductNutritionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.8,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-                // Product Header Row
-                Row(
+          // Product Header Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (product.imageUrl != null)
+                ClipRRect(
+                  borderRadius: AppRadius.mdRadius,
+                  child: CachedNetworkImage(
+                    imageUrl: product.imageUrl!,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.contain,
+                    placeholder: (_, _) => Container(
+                      width: 80,
+                      height: 80,
+                      color: ext.surfaceAltColor,
+                    ),
+                    errorWidget: (_, _, _) => Container(
+                      width: 80,
+                      height: 80,
+                      color: ext.surfaceAltColor,
+                      child: Center(
+                        child: AppIcon(
+                          AppIcons.barcode,
+                          size: AppIconSize.nav,
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: ext.surfaceAltColor,
+                    borderRadius: AppRadius.mdRadius,
+                  ),
+                  child: Center(
+                    child: AppIcon(
+                      AppIcons.barcode,
+                      size: AppIconSize.feature,
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (product.imageUrl != null)
-                      ClipRRect(
-                        borderRadius: AppRadius.cardRadius,
-                        child: CachedNetworkImage(
-                          imageUrl: product.imageUrl!,
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.contain,
-                          placeholder: (_, _) => Container(
-                            width: 80,
-                            height: 80,
-                            color: theme.colorScheme.surfaceContainerHighest,
-                          ),
-                          errorWidget: (_, _, _) => Container(
-                            width: 80,
-                            height: 80,
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            child: const AppIcon(
-                              AppIcons.barcode,
-                              size: AppIconSize.nav,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: AppRadius.cardRadius,
-                        ),
-                        child: const AppIcon(
-                          AppIcons.barcode,
-                          size: AppIconSize.feature,
+                    if (product.brand != null)
+                      Text(
+                        product.brand!,
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: ext.primaryText,
                         ),
                       ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (product.brand != null)
-                            Text(
-                              product.brand!,
-                              style: AppTypography.caption1Emphasized.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          Text(
-                            product.name,
-                            style: AppTypography.title3Emphasized,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                    Text(
+                      product.name,
+                      style: AppTypography.title3Emphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (product.quantity != null)
+                      Text(
+                        product.quantity!,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.xs6),
+                    Row(
+                      children: [
+                        if (product.nutriScore != null)
+                          NutriScoreBadge(
+                            grade: product.nutriScore!,
+                            size: NutriScoreSize.small,
                           ),
-                          if (product.quantity != null)
-                            Text(
-                              product.quantity!,
-                              style: AppTypography.caption1.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              if (product.nutriScore != null)
-                                NutriScoreBadge(grade: product.nutriScore!, size: NutriScoreSize.small),
-                              if (product.novaGroup != null) ...[
-                                const SizedBox(width: 6),
-                                NovaGroupBadge(group: product.novaGroup!),
-                              ],
-                            ],
-                          ),
+                        if (product.novaGroup != null) ...[
+                          const SizedBox(width: AppSpacing.xs6),
+                          NovaGroupBadge(group: product.novaGroup!),
                         ],
-                      ),
+                      ],
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
 
-                const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.lg),
 
-                // Full Nutrition Facts Card (if available)
-                if (product.nutrition != null) ...[
-                  NutritionFactsCard(
-                    nutrition: product.nutrition!,
-                    showServingToggle: false,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ] else ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: AppRadius.cardRadius,
-                      border: Border.all(color: theme.colorScheme.outlineVariant),
-                    ),
-                    child: Center(
-                      child: Text(
-                        t.noNutritionData,
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // Ingredients List Section
-                if (product.ingredientsText != null && product.ingredientsText!.isNotEmpty) ...[
-                  Text(t.ingredientsList, style: AppTypography.subheadlineEmphasized),
-                  const SizedBox(height: AppSpacing.xs),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: AppRadius.cardRadius,
-                      border: Border.all(color: theme.colorScheme.outlineVariant),
-                    ),
-                    child: Text(
-                      product.ingredientsText!,
-                      style: AppTypography.caption1.copyWith(height: 1.4),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // Allergens Section
-                if (product.allergens.isNotEmpty) ...[
-                  Text(t.allergenWarning, style: AppTypography.subheadlineEmphasized),
-                  const SizedBox(height: AppSpacing.xs),
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: product.allergens.map((allergy) {
-                      final clean = allergy.replaceAll('en:', '').replaceAll('id:', '');
-                      return Chip(
-                        label: Text(
-                          clean,
-                          style: AppTypography.caption1.copyWith(
-                            color: AppColors.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        backgroundColor: AppColors.error.withValues(alpha: 0.1),
-                        side: BorderSide(color: AppColors.error.withValues(alpha: 0.3)),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // Barcode Identifier Footer
-                Center(
-                  child: Text(
-                    '${t.barcodeLabel(product.barcode)} • OpenFoodFacts',
-                    style: AppTypography.caption2.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+          // Full Nutrition Facts Card (if available)
+          if (product.nutrition != null) ...[
+            NutritionFactsCard(
+              nutrition: product.nutrition!,
+              showServingToggle: false,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ] else ...[
+            SleraCard.outlined(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Center(
+                child: Text(
+                  t.noNutritionData,
+                  style: AppTypography.subheadline.copyWith(
+                    color: ext.textSecondary,
                   ),
                 ),
-              ],
+              ),
             ),
-          );
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // Ingredients List Section
+          if (product.ingredientsText != null &&
+              product.ingredientsText!.isNotEmpty) ...[
+            Text(
+              t.ingredientsList,
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SleraCard.outlined(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text(
+                product.ingredientsText!,
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textPrimary,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // Allergens Section
+          if (product.allergens.isNotEmpty) ...[
+            Text(
+              t.allergenWarning,
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: product.allergens.map((allergy) {
+                final clean = allergy.replaceAll('en:', '').replaceAll('id:', '');
+                return SleraBadge(
+                  label: clean,
+                  tone: SleraBadgeTone.error,
+                  showBorder: true,
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // Barcode Identifier Footer
+          Center(
+            child: Text(
+              '${t.barcodeLabel(product.barcode)} • OpenFoodFacts',
+              style: AppTypography.caption2.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

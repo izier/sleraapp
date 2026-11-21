@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/recipe_trust_signals.dart';
 
@@ -43,39 +44,16 @@ class _RecipeTrustChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final color = _color(theme);
 
-    return Container(
-      constraints: BoxConstraints(maxWidth: compact ? 116 : 180),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 4,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.xs),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(
-            _icon,
-            size: compact ? AppIconSize.inline - 5 : AppIconSize.inline - 3,
-            color: color,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              _label(t),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption2Emphasized.copyWith(color: color),
-            ),
-          ),
-        ],
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: compact ? 132 : 200),
+      child: SleraBadge(
+        label: recipeTrustSignalLabel(t, signal),
+        icon: _icon,
+        tone: _tone,
+        compact: compact,
+        showBorder: true,
       ),
     );
   }
@@ -90,18 +68,14 @@ class _RecipeTrustChip extends StatelessWidget {
     };
   }
 
-  Color _color(ThemeData theme) {
+  SleraBadgeTone get _tone {
     return switch (signal) {
-      RecipeTrustSignal.creator => theme.colorScheme.primary,
-      RecipeTrustSignal.imported => theme.colorScheme.tertiary,
-      RecipeTrustSignal.aiVariation => theme.colorScheme.secondary,
-      RecipeTrustSignal.sourceLinked => theme.colorScheme.onSurfaceVariant,
-      RecipeTrustSignal.publicRecipe => theme.colorScheme.primary,
+      RecipeTrustSignal.creator => SleraBadgeTone.primary,
+      RecipeTrustSignal.imported => SleraBadgeTone.info,
+      RecipeTrustSignal.aiVariation => SleraBadgeTone.ai,
+      RecipeTrustSignal.sourceLinked => SleraBadgeTone.neutral,
+      RecipeTrustSignal.publicRecipe => SleraBadgeTone.primary,
     };
-  }
-
-  String _label(AppLocalizations t) {
-    return recipeTrustSignalLabel(t, signal);
   }
 }
 

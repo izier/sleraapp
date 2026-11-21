@@ -11,8 +11,10 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -160,8 +162,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
         _sheetController.size > (_collapsedSheetFraction + 0.08);
     _sheetController.animateTo(
       isExpanded ? _collapsedSheetFraction : _kCookingSheetMaxFraction,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: AppAnimations.medium,
+      curve: AppAnimations.decelerate,
     );
   }
 
@@ -183,7 +185,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
     _alarmController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: AppAnimations.slow,
     )..repeat(reverse: true);
     _sheetController.addListener(_handleSheetExtentChanged);
 
@@ -226,8 +228,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
         _sheetController.size > _collapsedSheetFraction) {
       _sheetController.animateTo(
         _collapsedSheetFraction,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -240,8 +242,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
           : _kCookingSheetMaxFraction;
       _sheetController.animateTo(
         target,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -255,8 +257,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
       );
       controller.animateTo(
         nextOffset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -270,8 +272,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
       );
       controller.animateTo(
         nextOffset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -290,8 +292,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
       );
       controller.animateTo(
         nextOffset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -310,8 +312,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
       );
       controller.animateTo(
         nextOffset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
       );
     }
   }
@@ -450,8 +452,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.standard,
       );
     }
     _speakCurrentStep(delayed: true);
@@ -778,6 +780,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
   Widget _buildStepInstructionContent({
     required ThemeData theme,
+    required AppThemeExtension ext,
     required AppLocalizations t,
     required RecipeCookingState session,
     required int stepIndex,
@@ -790,8 +793,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
       children: [
         Text(
           stepBadgeText.toUpperCase(),
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.primary,
+          style: AppTypography.labelLarge.copyWith(
+            color: ext.primaryText,
             fontWeight: FontWeight.w800,
             letterSpacing: 2.0,
           ),
@@ -809,6 +812,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         ? theme.textTheme.displaySmall
                         : theme.textTheme.headlineSmall)
                     ?.copyWith(
+                      color: ext.textPrimary,
                       height: session.largeTypeMode ? 1.35 : 1.5,
                       fontWeight: session.largeTypeMode
                           ? FontWeight.w700
@@ -821,7 +825,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
   }
 
   Widget _buildStepNavigationRow({
-    required ThemeData theme,
+    required AppThemeExtension ext,
     required AppLocalizations t,
     required RecipeCookingState session,
     required List<dynamic> steps,
@@ -839,7 +843,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 size: SleraButtonSize.large,
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                foregroundColor: isAlarmActive ? theme.colorScheme.error : null,
+                foregroundColor: isAlarmActive ? ext.errorText : null,
                 onPressed: () => _goPreviousStep(widget.recipe.id),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -858,7 +862,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               size: SleraButtonSize.large,
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
+              backgroundColor: isAlarmActive ? AppColors.error : null,
               foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
               onPressed: session.currentStepIndex < steps.length - 1
                   ? () => _goNextStep(widget.recipe.id)
@@ -884,8 +888,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
     ref.read(cookingProvider.notifier).previousStep(recipeId);
     if (_pageController.hasClients) {
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.standard,
       );
     }
   }
@@ -897,8 +901,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
     ref.read(cookingProvider.notifier).nextStep(recipeId);
     if (_pageController.hasClients) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: AppAnimations.medium,
+        curve: AppAnimations.standard,
       );
     }
   }
@@ -1024,7 +1028,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
         );
       }
       // Show rating sheet after a small delay
-      Future.delayed(const Duration(milliseconds: 500), () {
+      Future.delayed(AppAnimations.slow, () {
         if (router.configuration.navigatorKey.currentContext != null) {
           RatingSheet.show(
             router.configuration.navigatorKey.currentContext!,
@@ -1058,6 +1062,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
     final state = ref.watch(cookingProvider);
     final session = state.sessions[widget.recipe.id];
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
@@ -1088,14 +1093,16 @@ class _CookingPageState extends ConsumerState<CookingPage>
       },
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.xs),
-            child: SleraIconButton.ghost(
-              appIcon: AppIcons.back,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              onPressed: () => context.pop(),
-            ),
+          backgroundColor: isAlarmActive ? AppColors.error : ext.bgColor,
+          surfaceTintColor: AppColors.transparent,
+          scrolledUnderElevation: 0,
+          leadingWidth: SleraBackButton.appBarLeadingWidth,
+          leading: SleraBackButton(
+            backgroundColor: isAlarmActive
+                ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                : null,
+            color: isAlarmActive ? AppColors.textOnPrimary : null,
+            onPressed: () => context.pop(),
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1106,7 +1113,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.headline.copyWith(
-                  color: isAlarmActive ? AppColors.textOnPrimary : null,
+                  color: isAlarmActive
+                      ? AppColors.textOnPrimary
+                      : ext.textPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1119,40 +1128,46 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption1.copyWith(
                   color: isAlarmActive
-                      ? AppColors.textOnPrimary.withValues(alpha: 0.8)
-                      : theme.colorScheme.onSurfaceVariant,
+                      ? AppColors.textOnPrimary.withValues(alpha: 0.85)
+                      : ext.textSecondary,
                 ),
               ),
             ],
           ),
           actions: [
-            SleraIconButton.ghost(
-              size: SleraIconButtonSize.small,
+            SleraIconButton.tonal(
               appIcon: AppIcons.textFormatSize,
               selected: session.largeTypeMode,
+              color: isAlarmActive
+                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                  : null,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cookingLargeTypeMode,
               onPressed: () => ref
                   .read(cookingProvider.notifier)
                   .toggleLargeTypeMode(widget.recipe.id),
             ),
-            const SizedBox(width: 2),
-            SleraIconButton.ghost(
-              size: SleraIconButtonSize.small,
+            const SizedBox(width: AppSpacing.sm),
+            SleraIconButton.tonal(
               appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
               selected: session.handsFreeMode,
+              color: isAlarmActive
+                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                  : null,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cookingHandsFreeMode,
               onPressed: () => ref
                   .read(cookingProvider.notifier)
                   .toggleHandsFreeMode(widget.recipe.id),
             ),
-            const SizedBox(width: 2),
-            SleraIconButton.ghost(
-              size: SleraIconButtonSize.small,
+            const SizedBox(width: AppSpacing.sm),
+            SleraIconButton.tonal(
               appIcon: AppIcons.tasteRescue,
               selected: true,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
+              color: isAlarmActive
+                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                  : null,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : ext.starColor,
               tooltip: t.tasteRescueTooltip,
               onPressed: () => TasteRescueSheet.show(
                 context,
@@ -1160,19 +1175,19 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 currentStepIndex: session.currentStepIndex,
               ),
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSpacing.sm),
             if (isAlarmActive) ...[
-              SleraIconButton.ghost(
-                size: SleraIconButtonSize.small,
+              SleraIconButton.tonal(
                 appIcon: AppIcons.bellSlash,
                 selected: true,
+                color: AppColors.textOnPrimary.withValues(alpha: 0.18),
                 onPressed: () => ref
                     .read(cookingProvider.notifier)
                     .dismissAlarm(widget.recipe.id),
                 iconColor: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpacing.sm),
             ],
             Consumer(
               builder: (context, ref, _) {
@@ -1193,9 +1208,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 if (hasSession) return const SizedBox.shrink();
 
                 return Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xs),
-                  child: SleraIconButton.ghost(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: SleraIconButton.tonal(
                     appIcon: AppIcons.people,
+                    color: isAlarmActive
+                        ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                        : null,
                     iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
                     tooltip: t.startGroupCook,
                     onPressed: () async {
@@ -1213,13 +1231,15 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 );
               },
             ),
-            SleraIconButton.ghost(
+            SleraIconButton.tonal(
               appIcon: AppIcons.close,
+              color: isAlarmActive
+                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
+                  : null,
               iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cancel,
               onPressed: () => _showCancelDialog(context, ref),
             ),
-            const SizedBox(width: AppSpacing.xs),
           ],
         ),
         body: LayoutBuilder(
@@ -1258,8 +1278,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     children: [
                       LinearProgressIndicator(
                         value: (session.currentStepIndex + 1) / steps.length,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
+                        color: AppColors.primary,
+                        backgroundColor: ext.surfaceAltColor,
                       ),
                       Consumer(
                         builder: (context, ref, _) {
@@ -1318,146 +1338,131 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               child: Row(
                                 children: [
                                   if (activeStep?.videoTimestamp != null &&
-                                      activeStep!.videoTimestamp! > 0)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.sm,
-                                        vertical: AppSpacing.xs,
+                                      activeStep!.videoTimestamp! > 0) ...[
+                                    SleraBadge(
+                                      icon: AppIcons.timer,
+                                      label: formatClipTimestampRange(
+                                        activeStep.videoTimestamp,
+                                        activeStep.videoEndTimestamp,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: theme
-                                            .colorScheme
-                                            .surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.full,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const AppIcon(
-                                            AppIcons.timer,
-                                            size: 12,
-                                            color: AppColors.warning,
-                                          ),
-                                          const SizedBox(
-                                            width: AppSpacing.xs,
-                                          ),
-                                          Text(
-                                            formatClipTimestampRange(
-                                              activeStep.videoTimestamp,
-                                              activeStep.videoEndTimestamp,
-                                            ),
-                                            style: theme.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
+                                      tone: SleraBadgeTone.warning,
+                                      compact: true,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                  ],
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Material(
+                                              color: AppColors.transparent,
+                                              child: InkWell(
+                                                onTap: () => _stepMediaKey
+                                                    .currentState
+                                                    ?.restartFromTimestamp(),
+                                                borderRadius:
+                                                    AppRadius.pillRadius,
+                                                child: Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal:
+                                                            AppSpacing.sm,
+                                                        vertical: AppSpacing.xs,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: ext.surfaceAltColor,
+                                                    borderRadius:
+                                                        AppRadius.pillRadius,
+                                                    border: Border.all(
+                                                      color: ext.borderHairline,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      AppIcon(
+                                                        AppIcons.undo,
+                                                        size: AppIconSize.xs,
+                                                        color: ext.primaryText,
+                                                      ),
+                                                      const SizedBox(
+                                                        width: AppSpacing.xs,
+                                                      ),
+                                                      Text(
+                                                        t.videoReplayTooltip,
+                                                        style: AppTypography
+                                                            .caption1Emphasized
+                                                            .copyWith(
+                                                              color: ext
+                                                                  .textPrimary,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  const Spacer(),
-                                  Material(
-                                    color: AppColors.transparent,
-                                    child: InkWell(
-                                      onTap: () => _stepMediaKey
-                                          .currentState
-                                          ?.restartFromTimestamp(),
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.full,
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm,
-                                          vertical: AppSpacing.xs,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: theme
-                                              .colorScheme
-                                              .surfaceContainerHighest
-                                              .withValues(alpha: 0.9),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.full,
-                                          ),
-                                          border: Border.all(
-                                            color: theme
-                                                .colorScheme
-                                                .outlineVariant
-                                                .withValues(alpha: 0.4),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            AppIcon(
-                                              AppIcons.undo,
-                                              size: 13,
-                                              color: theme.colorScheme.primary,
+                                              ),
                                             ),
                                             const SizedBox(
                                               width: AppSpacing.xs,
                                             ),
-                                            Text(
-                                              t.videoReplayTooltip,
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w600,
+                                            Material(
+                                              color: AppColors.transparent,
+                                              child: InkWell(
+                                                onTap: _toggleCookingVideoSize,
+                                                borderRadius:
+                                                    AppRadius.pillRadius,
+                                                child: Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal:
+                                                            AppSpacing.sm,
+                                                        vertical: AppSpacing.xs,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: ext.surfaceAltColor,
+                                                    borderRadius:
+                                                        AppRadius.pillRadius,
+                                                    border: Border.all(
+                                                      color: ext.borderHairline,
+                                                    ),
                                                   ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  Material(
-                                    color: AppColors.transparent,
-                                    child: InkWell(
-                                      onTap: _toggleCookingVideoSize,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.full,
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm,
-                                          vertical: AppSpacing.xs,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: theme
-                                              .colorScheme
-                                              .surfaceContainerHighest
-                                              .withValues(alpha: 0.9),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.full,
-                                          ),
-                                          border: Border.all(
-                                            color: theme
-                                                .colorScheme
-                                                .outlineVariant
-                                                .withValues(alpha: 0.4),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            AppIcon.svg(
-                                              _isCookingVideoExpanded
-                                                  ? SleraIcons.arrow_down_right
-                                                  : SleraIcons.arrow_up_left,
-                                              size: 13,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                            const SizedBox(
-                                              width: AppSpacing.xs,
-                                            ),
-                                            Text(
-                                              _isCookingVideoExpanded
-                                                  ? t.cookingVideoCollapseTooltip
-                                                  : t.cookingVideoExpandTooltip,
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w600,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      AppIcon.svg(
+                                                        _isCookingVideoExpanded
+                                                            ? SleraIcons
+                                                                  .arrow_down_right
+                                                            : SleraIcons
+                                                                  .arrow_up_left,
+                                                        size: AppIconSize.xs,
+                                                        color: ext.primaryText,
+                                                      ),
+                                                      const SizedBox(
+                                                        width: AppSpacing.xs,
+                                                      ),
+                                                      Text(
+                                                        _isCookingVideoExpanded
+                                                            ? t.cookingVideoCollapseTooltip
+                                                            : t.cookingVideoExpandTooltip,
+                                                        style: AppTypography
+                                                            .caption1Emphasized
+                                                            .copyWith(
+                                                              color: ext
+                                                                  .textPrimary,
+                                                            ),
+                                                      ),
+                                                    ],
                                                   ),
+                                                ),
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -1560,6 +1565,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                         ),
                                         child: _buildStepInstructionContent(
                                           theme: theme,
+                                          ext: ext,
                                           t: t,
                                           session: session,
                                           stepIndex: session.currentStepIndex,
@@ -1578,7 +1584,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                 ] else ...[
                                   const SizedBox(height: AppSpacing.lg),
                                   _buildStepNavigationRow(
-                                    theme: theme,
+                                    ext: ext,
                                     t: t,
                                     session: session,
                                     steps: steps,
@@ -1636,6 +1642,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                     ],
                                     _buildStepInstructionContent(
                                       theme: theme,
+                                      ext: ext,
                                       t: t,
                                       session: session,
                                       stepIndex: index,
@@ -1658,7 +1665,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         ] else ...[
                           const SizedBox(height: AppSpacing.xl),
                           _buildStepNavigationRow(
-                            theme: theme,
+                            ext: ext,
                             t: t,
                             session: session,
                             steps: steps,
@@ -1837,7 +1844,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         builder: (context, child) => Container(
                           decoration: BoxDecoration(
                             border: Border.all(
-                              color: theme.colorScheme.error.withValues(
+                              color: AppColors.error.withValues(
                                 alpha: _alarmController.value,
                               ),
                               width: 8,
@@ -1877,28 +1884,28 @@ class _CookingPageState extends ConsumerState<CookingPage>
               ],
             );
 
-            if (!useWideStation) {
-              return cookingStage;
-            }
-
+            // Keep cookingStage under an invariant Row -> Expanded path across
+            // responsive breakpoint transitions so the shared video never reparents.
             final panelWidth = constraints.maxWidth >= 1100 ? 380.0 : 320.0;
             return Row(
               children: [
                 Expanded(child: cookingStage),
-                VerticalDivider(
-                  width: 1,
-                  color: theme.dividerColor.withValues(alpha: 0.45),
-                ),
-                SizedBox(
-                  width: panelWidth,
-                  child: _CookingIngredientsPanel(
-                    recipeId: widget.recipe.id,
-                    session: session,
-                    personalization: personalization,
-                    languageCode: languageCode,
-                    scrollController: _wideIngredientsScrollController,
+                if (useWideStation) ...[
+                  VerticalDivider(
+                    width: 1,
+                    color: ext.dividerColor,
                   ),
-                ),
+                  SizedBox(
+                    width: panelWidth,
+                    child: _CookingIngredientsPanel(
+                      recipeId: widget.recipe.id,
+                      session: session,
+                      personalization: personalization,
+                      languageCode: languageCode,
+                      scrollController: _wideIngredientsScrollController,
+                    ),
+                  ),
+                ],
               ],
             );
           },
@@ -1937,7 +1944,8 @@ class CookingIngredientsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final scaledTitleHeight = MediaQuery.textScalerOf(context).scale(32.0);
     final minExpandedLayoutHeight = 32.0 + math.max(36.0, scaledTitleHeight);
@@ -1965,10 +1973,8 @@ class CookingIngredientsSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.4,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.xs),
+                color: ext.textTertiary.withValues(alpha: 0.4),
+                borderRadius: AppRadius.pillRadius,
               ),
             ),
           ),
@@ -1982,8 +1988,8 @@ class CookingIngredientsSheet extends StatelessWidget {
                     t.ingredients,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.title3Emphasized.copyWith(
+                      color: ext.textPrimary,
                     ),
                   ),
                 ),
@@ -2011,17 +2017,13 @@ class CookingIngredientsSheet extends StatelessWidget {
     );
 
     return Container(
-      decoration: const BoxDecoration(
-        boxShadow: AppShadows.modal,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xxl),
-        ),
+      decoration: BoxDecoration(
+        boxShadow: isDark ? AppShadows.floatingNavDark : AppShadows.modal,
+        borderRadius: AppRadius.sheetRadius,
       ),
       child: Material(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xxl),
-        ),
+        color: ext.surfaceElevatedColor,
+        borderRadius: AppRadius.sheetRadius,
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxHeight < minExpandedLayoutHeight) {
@@ -2071,11 +2073,11 @@ class _CookingIngredientsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return ColoredBox(
-      color: theme.colorScheme.surface,
+      color: ext.cardColor,
       child: SafeArea(
         top: false,
         child: Column(
@@ -2092,8 +2094,8 @@ class _CookingIngredientsPanel extends StatelessWidget {
                 t.ingredients,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
             ),
@@ -2134,7 +2136,7 @@ class _CookingIngredientsList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final ingredients = session.recipe.ingredients;
 
     return ListView.builder(
@@ -2168,7 +2170,7 @@ class _CookingIngredientsList extends ConsumerWidget {
             ),
             style: AppTypography.body.copyWith(
               decoration: isChecked ? TextDecoration.lineThrough : null,
-              color: isChecked ? theme.colorScheme.onSurfaceVariant : null,
+              color: isChecked ? ext.textSecondary : ext.textPrimary,
             ),
           ),
           subtitle: isChecked
@@ -2181,7 +2183,9 @@ class _CookingIngredientsList extends ConsumerWidget {
                     children: [
                       Text(
                         '${t.cookingDeductionUsed}:',
-                        style: theme.textTheme.bodySmall,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
+                        ),
                       ),
                       AmountAdjuster(
                         value: adjustedQty,
@@ -2321,88 +2325,78 @@ Future<int?> _showLeftoverServingsDialog(
   BuildContext context,
   int defaultServings,
 ) {
-  return showDialog<int>(
-    context: context,
-    builder: (context) => _LeftoverServingsDialog(
-      initialServings: defaultServings > 1 ? 1 : defaultServings,
-    ),
-  );
-}
-
-class _LeftoverServingsDialog extends StatefulWidget {
-  const _LeftoverServingsDialog({required this.initialServings});
-
-  final int initialServings;
-
-  @override
-  State<_LeftoverServingsDialog> createState() =>
-      _LeftoverServingsDialogState();
-}
-
-class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
-  late int _servings;
-
-  @override
-  void initState() {
-    super.initState();
-    _servings = widget.initialServings.clamp(1, 12).toInt();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-
-    return AdaptiveDialog(
-      title: t.leftoversSaveTitle,
-      contentWidget: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.leftoversSaveMessage, style: theme.textTheme.bodyMedium),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              Expanded(child: Text(t.servings)),
-              SleraIconButton.ghost(
-                size: SleraIconButtonSize.small,
-                appIcon: AppIcons.removeCircle,
-                onPressed: _servings > 1
-                    ? () => setState(() => _servings--)
-                    : null,
+  final t = AppLocalizations.of(context)!;
+  var servings = (defaultServings > 1 ? 1 : defaultServings).clamp(1, 12).toInt();
+  return AdaptiveDialog.show<int>(
+    context,
+    title: t.leftoversSaveTitle,
+    contentWidget: StatefulBuilder(
+      builder: (dialogContext, setDialogState) {
+        final ext = AppThemeExtension.of(dialogContext);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t.leftoversSaveMessage,
+              style: AppTypography.subheadline.copyWith(
+                color: ext.textSecondary,
               ),
-              Text(
-                '$_servings',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t.servings,
+                    style: AppTypography.body.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
-              SleraIconButton.ghost(
-                size: SleraIconButtonSize.small,
-                appIcon: AppIcons.addCircle,
-                onPressed: _servings < 12
-                    ? () => setState(() => _servings++)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+                SleraIconButton.ghost(
+                  size: SleraIconButtonSize.small,
+                  appIcon: AppIcons.removeCircle,
+                  onPressed: servings > 1
+                      ? () => setDialogState(() => servings--)
+                      : null,
+                ),
+                Text(
+                  '$servings',
+                  style: AppTypography.headline
+                      .copyWith(color: ext.textPrimary)
+                      .tabularFigures(),
+                ),
+                SleraIconButton.ghost(
+                  size: SleraIconButtonSize.small,
+                  appIcon: AppIcons.addCircle,
+                  onPressed: servings < 12
+                      ? () => setDialogState(() => servings++)
+                      : null,
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+    actions: [
+      AdaptiveDialogAction(
+        onAction: (dialogContext) =>
+            Navigator.of(dialogContext, rootNavigator: true).pop(0),
+        child: Text(t.leftoversNone),
       ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.of(context).pop(0),
-          child: Text(t.leftoversNone),
-        ),
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: Text(t.cancel),
-        ),
-        AdaptiveDialogAction(
-          isDefault: true,
-          onPressed: () => Navigator.of(context).pop(_servings),
-          child: Text(t.save),
-        ),
-      ],
-    );
-  }
+      AdaptiveDialogAction(
+        onAction: (dialogContext) =>
+            Navigator.of(dialogContext, rootNavigator: true).pop(null),
+        child: Text(t.cancel),
+      ),
+      AdaptiveDialogAction(
+        isDefault: true,
+        onAction: (dialogContext) =>
+            Navigator.of(dialogContext, rootNavigator: true).pop(servings),
+        child: Text(t.save),
+      ),
+    ],
+  );
 }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -16,7 +17,10 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -327,29 +331,30 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
           itemBuilder: (context, index) {
             final album = _albums[index];
             final isSelected = album.id == _selectedAlbum?.id;
+            final ext = AppThemeExtension.of(context);
 
             return FutureBuilder<int>(
               future: album.assetCountAsync,
               builder: (context, snapshot) {
                 final count = snapshot.data ?? 0;
-                return ListTile(
+                return SleraListTile(
                   leading: Container(
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                      color: ext.surfaceAltColor,
+                      borderRadius: AppRadius.xsRadius,
                     ),
-                    child: const AppIcon(
+                    child: AppIcon(
                       AppIcons.folder,
                       selected: true,
-                      color: AppColors.primary,
+                      color: ext.primaryText,
                     ),
                   ),
-                  title: Text(album.name, style: AppTypography.labelMedium),
-                  subtitle: Text('$count items'),
+                  title: album.name,
+                  subtitle: '$count items',
                   trailing: isSelected
-                      ? const AppIcon(AppIcons.check, color: AppColors.primary)
+                      ? AppIcon(AppIcons.check, color: ext.primaryText)
                       : null,
                   onTap: () {
                     Navigator.pop(context);
@@ -368,7 +373,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
     setState(() => _selectedCategoryIndex = index);
   }
 
-  Widget _buildRecipePickerView(AppLocalizations t, ThemeData theme) {
+  Widget _buildRecipePickerView(AppLocalizations t) {
     return Consumer(
       builder: (context, ref, _) {
         final user = ref.watch(authStateProvider).value;
@@ -377,25 +382,27 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
         return recipesAsync.when(
           data: (recipes) {
             if (recipes.isEmpty) {
-              return Center(child: Text(t.noRecipesFound));
+              return AppEmptyState.empty(
+                iconPair: AppIcons.recipes,
+                title: t.noRecipesFound,
+                compact: true,
+              );
             }
             return ListView.builder(
               physics: const BouncingScrollPhysics(),
               itemCount: recipes.length,
               itemBuilder: (context, index) {
                 final recipe = recipes[index];
-                return ListTile(
+                return SleraListTile(
                   leading: RecipeImage(
                     url: recipe.mainImageUrl,
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    borderRadius: AppRadius.xsRadius,
                     width: 44,
                     height: 44,
                   ),
-                  title: Text(recipe.title, style: AppTypography.labelMedium),
-                  subtitle: Text(
-                    '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
-                    style: AppTypography.caption1,
-                  ),
+                  title: recipe.title,
+                  subtitle:
+                      '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
                   onTap: () {
                     if (widget.roomId != null) {
                       ref.read(chatControllerProvider).sendRecipe(
@@ -414,20 +421,25 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
             );
           },
           loading: () => const Center(child: AppleLoadingIndicator()),
-          error: (e, _) => Center(child: Text(e.toString())),
+          error: (e, _) => AppEmptyState.error(title: e.toString(), compact: true),
         );
       },
     );
   }
 
-  Widget _buildShoppingListView(AppLocalizations t, ThemeData theme) {
+  Widget _buildShoppingListView(AppLocalizations t) {
     return Consumer(
       builder: (context, ref, _) {
+        final ext = AppThemeExtension.of(context);
         final itemsAsync = ref.watch(shoppingListProvider);
         return itemsAsync.when(
           data: (items) {
             if (items.isEmpty) {
-              return Center(child: Text(t.chatEmptyShoppingList));
+              return AppEmptyState.empty(
+                iconPair: AppIcons.shopping,
+                title: t.chatEmptyShoppingList,
+                compact: true,
+              );
             }
             return Column(
               children: [
@@ -442,7 +454,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       width: double.infinity,
                       icon: const AppIcon(
                         AppIcons.addToCart,
-                        size: 16,
+                        size: AppIconSize.inline,
                         color: AppColors.textOnPrimary,
                       ),
                       label: t.chatShoppingShareAll(items.length),
@@ -475,22 +487,32 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                           : item.quantity;
                       return ListTile(
                         leading: item.isChecked
-                            ? const AppIcon(
+                            ? AppIcon(
                                 AppIcons.checkCircle,
                                 selected: true,
-                                color: AppColors.success,
+                                color: ext.successText,
                               )
                             : AppIcon(
                                 AppIcons.circle,
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: ext.textTertiary,
                               ),
                         title: Text(
                           item.name,
-                          style: TextStyle(
-                            decoration: item.isChecked ? TextDecoration.lineThrough : null,
+                          style: AppTypography.subheadline.copyWith(
+                            color: item.isChecked
+                                ? ext.textSecondary
+                                : ext.textPrimary,
+                            decoration: item.isChecked
+                                ? TextDecoration.lineThrough
+                                : null,
                           ),
                         ),
-                        subtitle: Text(qtyStr),
+                        subtitle: Text(
+                          qtyStr,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
                         onTap: () {
                           if (widget.roomId != null) {
                             ref.read(chatControllerProvider).shareShoppingList(
@@ -509,7 +531,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
             );
           },
           loading: () => const Center(child: AppleLoadingIndicator()),
-          error: (e, _) => Center(child: Text(e.toString())),
+          error: (e, _) => AppEmptyState.error(title: e.toString(), compact: true),
         );
       },
     );
@@ -543,8 +565,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SizedBox(
@@ -571,8 +592,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        color: ext.surfaceAltColor,
+                        borderRadius: AppRadius.pillRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -596,15 +617,15 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                     ? t.chatChecklist
                                                     : t.chatPoll))))),
                             style: AppTypography.title3Emphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
+                              color: ext.textPrimary,
                             ),
                           ),
                           if (_selectedCategoryIndex == 0) ...[
                             const SizedBox(width: AppSpacing.xs),
                             AppIcon(
                               AppIcons.chevronDown,
-                              size: 14,
-                              color: theme.colorScheme.onSurfaceVariant,
+                              size: AppIconSize.xs,
+                              color: ext.textSecondary,
                             ),
                           ],
                         ],
@@ -615,7 +636,16 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
 
                   // More Menu Popup
                   PopupMenuButton<String>(
-                    icon: const AppIcon(AppIcons.ellipsisVertical, size: 20),
+                    color: ext.surfaceElevatedColor,
+                    shape: SleraShapes.card(
+                      radius: AppRadius.md,
+                      side: BorderSide(color: ext.borderHairline, width: 0.5),
+                    ),
+                    icon: AppIcon(
+                      AppIcons.ellipsisVertical,
+                      size: AppIconSize.control,
+                      color: ext.textPrimary,
+                    ),
                     onSelected: (val) {
                       if (val == 'system') {
                         _pickWithSystemAppChooser();
@@ -630,36 +660,20 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       }
                     },
                     itemBuilder: (context) => [
-                      PopupMenuItem(
+                      SleraPopupMenuItem(
                         value: 'system',
-                        child: Row(
-                          children: [
-                            const AppIcon(AppIcons.folder, size: 18),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(t.chooseAppToOpen),
-                          ],
-                        ),
+                        appIcon: AppIcons.folder,
+                        text: t.chooseAppToOpen,
                       ),
-                      PopupMenuItem(
+                      SleraPopupMenuItem(
                         value: 'quality',
-                        child: Row(
-                          children: [
-                            AppIcon(
-                              _sendInHighQuality
-                                  ? AppIcons.verifiedSeal
-                                  : AppIcons.aiSparkles,
-                              selected: _sendInHighQuality,
-                              size: 18,
-                              color: _sendInHighQuality ? AppColors.primary : null,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              _sendInHighQuality
-                                  ? t.highQualityActive
-                                  : t.sendInHighQuality,
-                            ),
-                          ],
-                        ),
+                        appIcon: _sendInHighQuality
+                            ? AppIcons.verifiedSeal
+                            : AppIcons.aiSparkles,
+                        text: _sendInHighQuality
+                            ? t.highQualityActive
+                            : t.sendInHighQuality,
+                        color: _sendInHighQuality ? ext.primaryText : null,
                       ),
                     ],
                   ),
@@ -682,14 +696,16 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                   AppIcons.gallery,
                                   selected: true,
                                   size: 52,
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.8),
+                                  color: ext.primaryText.withValues(alpha: 0.8),
                                 ),
                                 const SizedBox(height: AppSpacing.md),
-                                const Text(
+                                Text(
                                   kIsWeb
                                       ? 'Select media from your device'
                                       : 'Browse media or use system picker',
-                                  style: AppTypography.title3Emphasized,
+                                  style: AppTypography.title3Emphasized.copyWith(
+                                    color: ext.textPrimary,
+                                  ),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
@@ -698,7 +714,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                       ? 'Choose photos or videos to send to chat'
                                       : 'Permission needed for gallery grid, or use file chooser',
                                   style: AppTypography.footnote.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    color: ext.textSecondary,
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -708,7 +724,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                   icon: const AppIcon(
                                     AppIcons.folderAdd,
                                     selected: true,
-                                    size: 18,
+                                    size: AppIconSize.inline,
                                     color: AppColors.textOnPrimary,
                                   ),
                                   label: t.choosePhotosVideos,
@@ -747,34 +763,28 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                 separatorBuilder: (_, _) => Divider(
                                   height: 1,
                                   indent: 64,
-                                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+                                  color: ext.dividerColor,
                                 ),
                                 itemBuilder: (context, index) {
                                   if (index == 0) {
-                                    return ListTile(
+                                    return SleraListTile(
                                       leading: Container(
                                         width: 44,
                                         height: 44,
                                         decoration: BoxDecoration(
-                                          color: AppColors.primary.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                                          color: ext.tonalBg,
+                                          borderRadius: AppRadius.smRadius,
                                         ),
-                                        child: const AppIcon(
+                                        child: AppIcon(
                                           AppIcons.folderAdd,
                                           selected: true,
-                                          color: AppColors.primary,
-                                          size: 24,
+                                          color: ext.primaryText,
+                                          size: AppIconSize.nav,
                                         ),
                                       ),
-                                      title: Text(
-                                        t.chooseAppToOpen,
-                                        style: AppTypography.labelLarge,
-                                      ),
-                                      subtitle: Text(
-                                        t.browseOtherAppsDesc,
-                                        style: AppTypography.caption1,
-                                      ),
-                                      trailing: const AppIcon(AppIcons.forward, size: 16),
+                                      title: t.chooseAppToOpen,
+                                      subtitle: t.browseOtherAppsDesc,
+                                      showChevron: true,
                                       onTap: _pickWithSystemAppChooser,
                                     );
                                   }
@@ -791,13 +801,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                       width: 44,
                                       height: 44,
                                       decoration: BoxDecoration(
-                                        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                                        color: ext.surfaceAltColor,
                                         borderRadius: AppRadius.buttonRadius,
                                       ),
                                       child: AppIcon(
                                         icon,
                                         selected: asset.type != AssetType.image,
-                                        color: theme.colorScheme.primary,
+                                        color: ext.primaryText,
                                         size: 22,
                                       ),
                                     ),
@@ -805,20 +815,19 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                       asset.title ?? 'Document $index',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                        fontSize: 14,
-                                      ),
+                                      style: (isSelected
+                                              ? AppTypography.subheadlineEmphasized
+                                              : AppTypography.subheadline)
+                                          .copyWith(color: ext.textPrimary),
                                     ),
                                     subtitle: Text(
                                       dur.isNotEmpty ? '$dur • $dateStr' : dateStr,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                      style: AppTypography.caption1.copyWith(
+                                        color: ext.textSecondary,
                                       ),
                                     ),
                                     trailing: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 180),
+                                      duration: AppAnimations.fast,
                                       width: 24,
                                       height: 24,
                                       decoration: BoxDecoration(
@@ -827,7 +836,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                             ? AppColors.primary
                                             : AppColors.transparent,
                                         border: Border.all(
-                                          color: isSelected ? AppColors.primary : theme.colorScheme.outline,
+                                          color: isSelected
+                                              ? AppColors.primary
+                                              : ext.borderHairline,
                                           width: 1.5,
                                         ),
                                       ),
@@ -835,11 +846,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                           ? Center(
                                               child: Text(
                                                 '${selectIndex + 1}',
-                                                style: const TextStyle(
-                                                  color: AppColors.textOnPrimary,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
+                                                style: AppTypography
+                                                    .caption2Emphasized
+                                                    .copyWith(
+                                                      color: AppColors
+                                                          .textOnPrimary,
+                                                    )
+                                                    .tabularFigures(),
                                               ),
                                             )
                                           : null,
@@ -874,10 +887,10 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                               )
                             else if (_selectedCategoryIndex == 3)
                               // RECIPES TAB: Embedded into the same sheet
-                              _buildRecipePickerView(t, theme)
+                              _buildRecipePickerView(t)
                             else if (_selectedCategoryIndex == 4)
                               // SHOPPING TAB: Embedded into the same sheet
-                              _buildShoppingListView(t, theme)
+                              _buildShoppingListView(t)
                             else if (_selectedCategoryIndex == 5)
                               // CHECKLIST TAB: Embedded into the same sheet
                               (widget.roomId != null
@@ -908,8 +921,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                       onTap: _pickFromCamera,
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                                          borderRadius: BorderRadius.circular(AppRadius.xs),
+                                          color: ext.surfaceAltColor,
+                                          borderRadius: AppRadius.xsRadius,
                                         ),
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
@@ -918,15 +931,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                               AppIcons.camera,
                                               selected: true,
                                               size: 36,
-                                              color: theme.colorScheme.primary,
+                                              color: ext.primaryText,
                                             ),
                                             const SizedBox(height: AppSpacing.xs),
                                             Text(
                                               t.chatCamera,
-                                              style: AppTypography.caption1.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: theme.colorScheme.onSurface,
-                                              ),
+                                              style: AppTypography.caption1Emphasized
+                                                  .copyWith(color: ext.textPrimary),
                                             ),
                                           ],
                                         ),
@@ -961,9 +972,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                 horizontal: AppSpacing.xs,
                                                 vertical: 2,
                                               ),
-                                              decoration: BoxDecoration(
+                                              decoration: const BoxDecoration(
                                                 color: AppColors.overlayMid,
-                                                borderRadius: BorderRadius.circular(AppRadius.xs),
+                                                borderRadius: AppRadius.xsRadius,
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
@@ -977,10 +988,12 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                   const SizedBox(width: 3),
                                                   Text(
                                                     _formatDuration(asset.duration),
-                                                    style: AppTypography.caption2.copyWith(
-                                                      color: AppColors.textOnDark,
-                                                      fontWeight: FontWeight.bold,
-                                                    ),
+                                                    style: AppTypography
+                                                        .caption2Emphasized
+                                                        .copyWith(
+                                                          color: AppColors.textOnDark,
+                                                        )
+                                                        .tabularFigures(),
                                                   ),
                                                 ],
                                               ),
@@ -1012,10 +1025,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                   ? Center(
                                                       child: Text(
                                                         '${selectIndex + 1}',
-                                                        style: AppTypography.caption1.copyWith(
-                                                          color: AppColors.textOnPrimary,
-                                                          fontWeight: FontWeight.bold,
-                                                        ),
+                                                        style: AppTypography
+                                                            .caption2Emphasized
+                                                            .copyWith(
+                                                              color: AppColors
+                                                                  .textOnPrimary,
+                                                            )
+                                                            .tabularFigures(),
                                                       ),
                                                     )
                                                   : null,
@@ -1041,7 +1057,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                   icon: const AppIcon(
                                     AppIcons.send,
                                     selected: true,
-                                    size: 18,
+                                    size: AppIconSize.inline,
                                     color: AppColors.textOnPrimary,
                                   ),
                                   label: t.attachSelectedItems(_selectedAssets.length),
@@ -1054,10 +1070,10 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
             // Bottom Category Navigation Tabs (Medias, Files, Location, Recipe, Shopping, Checklist, Poll)
             Container(
               decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                color: ext.cardColor,
                 border: Border(
                   top: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                    color: ext.borderHairline,
                   ),
                 ),
               ),
@@ -1153,6 +1169,7 @@ class _AssetThumbnailView extends StatelessWidget {
       );
     }
 
+    final placeholderColor = AppThemeExtension.of(context).surfaceAltColor;
     return FutureBuilder<Uint8List?>(
       future: asset.thumbnailDataWithSize(const ThumbnailSize(250, 250)),
       builder: (context, snapshot) {
@@ -1165,7 +1182,7 @@ class _AssetThumbnailView extends StatelessWidget {
           );
         }
         return Container(
-          color: AppColors.shimmerBase,
+          color: placeholderColor,
         );
       },
     );
@@ -1187,9 +1204,9 @@ class _BottomActionTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const activeColor = AppColors.primary;
-    final inactiveColor = theme.colorScheme.onSurfaceVariant;
+    final ext = AppThemeExtension.of(context);
+    final activeColor = ext.primaryText;
+    final inactiveColor = ext.textSecondary;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1208,10 +1225,10 @@ class _BottomActionTab extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: AppTypography.caption2.copyWith(
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                color: isActive ? activeColor : inactiveColor,
-              ),
+              style: (isActive
+                      ? AppTypography.caption2Emphasized
+                      : AppTypography.caption2)
+                  .copyWith(color: isActive ? activeColor : inactiveColor),
             ),
           ],
         ),

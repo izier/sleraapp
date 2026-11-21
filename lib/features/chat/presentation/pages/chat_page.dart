@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -16,13 +16,17 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -221,7 +225,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
@@ -238,37 +242,40 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           if (_isSelectionMode)
             SliverAppBar(
               pinned: true,
-              leading: SleraIconButton.ghost(
+              scrolledUnderElevation: 0,
+              surfaceTintColor: AppColors.transparent,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: SleraBackButton(
                 appIcon: AppIcons.close,
                 onPressed: _exitSelectionMode,
               ),
               title: Text(
                 '${_selectedRoomIds.length} selected',
                 style: AppTypography.headline.copyWith(
-                  color: theme.colorScheme.onSurface,
+                  color: ext.textPrimary,
                 ),
               ),
               actions: [
-                SleraIconButton.ghost(
+                SleraIconButton.tonal(
                   appIcon: AppIcons.pin,
                   tooltip: t.pinUnpinAction,
                   onPressed: () => _batchPin(allRooms),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.bellSlash,
                   tooltip: t.muteAction,
                   onPressed: () => _batchMute(allRooms),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.checkCircle,
                   tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                PopupMenuButton<String>(
-                  icon: const AppIcon(AppIcons.ellipsisVertical),
+                const SizedBox(width: AppSpacing.sm),
+                SleraHeaderPopupButton<String>(
+                  appIcon: AppIcons.ellipsisVertical,
                   onSelected: (action) {
                     switch (action) {
                       case 'pin':
@@ -289,103 +296,33 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     }
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem(
+                    SleraPopupMenuItem(
                       value: 'pin',
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            AppIcons.pin,
-                            color: theme.colorScheme.onSurface,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            t.pinUnpinAction,
-                            style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
+                      appIcon: AppIcons.pin,
+                      text: t.pinUnpinAction,
                     ),
-                    PopupMenuItem(
+                    SleraPopupMenuItem(
                       value: 'mute',
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            AppIcons.bellSlash,
-                            color: theme.colorScheme.onSurface,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            t.muteAction,
-                            style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
+                      appIcon: AppIcons.bellSlash,
+                      text: t.muteAction,
                     ),
-                    PopupMenuItem(
+                    SleraPopupMenuItem(
                       value: 'read',
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            AppIcons.checkCircle,
-                            color: theme.colorScheme.onSurface,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            t.markReadUnread,
-                            style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
+                      appIcon: AppIcons.checkCircle,
+                      text: t.markReadUnread,
                     ),
                     const PopupMenuDivider(),
-                    PopupMenuItem(
+                    SleraPopupMenuItem(
                       value: 'clear',
-                      child: Row(
-                        children: [
-                          const AppIcon(
-                            AppIcons.undo,
-                            color: AppColors.warning,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            t.chatClearHistory,
-                            style: AppTypography.subheadline.copyWith(
-                              color: AppColors.warning,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                      appIcon: AppIcons.undo,
+                      text: t.chatClearHistory,
+                      color: ext.warningText,
                     ),
-                    PopupMenuItem(
+                    SleraPopupMenuItem(
                       value: 'delete',
-                      child: Row(
-                        children: [
-                          const AppIcon(
-                            AppIcons.delete,
-                            color: AppColors.error,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            t.delete,
-                            style: AppTypography.subheadline.copyWith(
-                              color: AppColors.error,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                      appIcon: AppIcons.delete,
+                      text: t.delete,
+                      isDestructive: true,
                     ),
                   ],
                 ),
@@ -394,28 +331,27 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           else
             SliverAppBar.large(
               title: Text(t.chat),
-              backgroundColor: theme.scaffoldBackgroundColor,
-              surfaceTintColor: theme.colorScheme.surface,
-              scrolledUnderElevation: 3.0,
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
               actions: [
-                SleraIconButton.ghost(
+                SleraIconButton.tonal(
                   appIcon: AppIcons.people,
                   tooltip: t.chatNewGroup,
                   onPressed: () => CreateGroupSheet.show(context),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.search,
                   tooltip: t.chatSearchMessages,
                   onPressed: () => _showChatSearch(context),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
                   appIcon: AppIcons.edit,
                   tooltip: t.newMessage,
                   onPressed: () => _showUserSearch(context, ref),
                 ),
-                const SizedBox(width: AppSpacing.xs),
               ],
             ),
           roomsAsync.when(
@@ -527,25 +463,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                           onChanged: (_) =>
                                               _toggleRoomSelection(room.id),
                                           shape: const CircleBorder(),
-                                          activeColor:
-                                              theme.colorScheme.primary,
+                                          activeColor: AppColors.primary,
                                         ),
                                         const SizedBox(width: AppSpacing.xs),
                                       ],
                                       if (isGroup)
-                                        CircleAvatar(
+                                        UserAvatar(
+                                          url: room.groupAvatarUrl,
+                                          isGroup: true,
                                           radius: 28,
-                                          backgroundColor: theme
-                                              .colorScheme
-                                              .surfaceContainerHighest,
-                                          child: AppIcon(
-                                            AppIcons.people,
-                                            selected: true,
-                                            size: 24,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
                                         )
                                       else
                                         otherAvatarAsync.when(
@@ -555,30 +481,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                           ),
                                           loading: () => CircleAvatar(
                                             radius: 28,
-                                            backgroundColor: theme
-                                                .colorScheme
-                                                .surfaceContainerHighest,
+                                            backgroundColor: ext.surfaceAltColor,
                                             child: const AppleLoadingIndicator(
                                               size: 16,
                                             ),
                                           ),
-                                          error: (_, _) => CircleAvatar(
+                                          error: (_, _) => const UserAvatar(
+                                            url: null,
                                             radius: 28,
-                                            backgroundColor: theme
-                                                .colorScheme
-                                                .surfaceContainerHighest,
-                                            child: Text(
-                                              displayTitle.isNotEmpty
-                                                  ? displayTitle[0]
-                                                  : '?',
-                                              style: AppTypography
-                                                  .title3Emphasized
-                                                  .copyWith(
-                                                    color: theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                                  ),
-                                            ),
                                           ),
                                         ),
                                       const SizedBox(width: AppSpacing.md),
@@ -598,9 +508,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                     style: AppTypography
                                                         .headline
                                                         .copyWith(
-                                                          color: theme
-                                                              .colorScheme
-                                                              .onSurface,
+                                                          color: ext.textPrimary,
                                                         ),
                                                   ),
                                                 ),
@@ -609,11 +517,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                   AppIcon(
                                                     AppIcons.bellSlash,
                                                     selected: true,
-                                                    size: 14,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant
-                                                        .withValues(alpha: 0.6),
+                                                    size: AppIconSize.xs,
+                                                    color: ext.textTertiary,
                                                   ),
                                                 ],
                                               ],
@@ -629,11 +534,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                     selected: isLastMessageRead,
                                                     size: 13,
                                                     color: isLastMessageRead
-                                                        ? (theme.brightness == Brightness.dark
-                                                            ? AppColors.primaryLight
-                                                            : theme.colorScheme.primary)
-                                                        : theme.colorScheme.onSurfaceVariant
-                                                            .withValues(alpha: 0.7),
+                                                        ? ext.primaryText
+                                                        : ext.textTertiary,
                                                   ),
                                                   const SizedBox(width: AppSpacing.xs),
                                                 ],
@@ -659,12 +561,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                                       .subheadline)
                                                             .copyWith(
                                                               color: unreadCount > 0
-                                                                  ? theme
-                                                                        .colorScheme
-                                                                        .onSurface
-                                                                  : theme
-                                                                        .colorScheme
-                                                                        .onSurfaceVariant,
+                                                                  ? ext.textPrimary
+                                                                  : ext.textSecondary,
                                                             ),
                                                   ),
                                                 ),
@@ -689,7 +587,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                 if (index < rooms.length - 1)
                                   Divider(
                                     indent: 72,
-                                    color: theme.colorScheme.outlineVariant,
+                                    color: ext.dividerColor,
                                   ),
                               ],
                             ),
@@ -701,8 +599,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             loading: () => const SliverFillRemaining(
               child: Center(child: AppleLoadingIndicator()),
             ),
-            error: (e, _) =>
-                SliverFillRemaining(child: Center(child: Text(e.toString()))),
+            error: (e, _) => AppEmptyState.error(
+              useSliver: true,
+              title: e.toString(),
+            ),
           ),
         ],
       ),
@@ -803,7 +703,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     required int unreadCount,
   }) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final controller = ref.read(chatControllerProvider);
 
     final currentUser = ref.read(authStateProvider).value;
@@ -816,209 +715,141 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       title: displayTitle,
       scrollable: false,
       child: Builder(
-        builder: (sheetContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: AppIcon(
-                isPinned ? AppIcons.pinSlash : AppIcons.pin,
-                color: theme.colorScheme.onSurface,
-              ),
-              title: Text(
-                isPinned ? t.chatUnpinChat : t.chatPinToTop,
-                style: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              trailing: isPinned
-                  ? SleraBadge(
-                      label: t.pinnedLabel,
-                      icon: AppIcons.pin,
-                      compact: true,
-                    )
-                  : null,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                controller.togglePinChat(roomId: room.id, isPinned: !isPinned);
-              },
-            ),
-            ListTile(
-              leading: AppIcon(
-                isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                color: theme.colorScheme.onSurface,
-              ),
-              title: Text(
-                isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications,
-                style: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              trailing: isMuted
-                  ? SleraBadge(
-                      label: t.mutedLabel,
-                      icon: AppIcons.bellSlash,
-                      compact: true,
-                    )
-                  : null,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                if (isMuted) {
-                  controller.toggleMuteChat(roomId: room.id, isMuted: false);
-                } else {
-                  ChatMuteModal.show(
-                    context,
-                    onMute: (duration) {
-                      controller.toggleMuteChat(
-                        roomId: room.id,
-                        isMuted: true,
-                        duration: duration,
-                      );
-                    },
+        builder: (sheetContext) {
+          final ext = AppThemeExtension.of(sheetContext);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SleraListTile(
+                leadingIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
+                title: isPinned ? t.chatUnpinChat : t.chatPinToTop,
+                trailing: isPinned
+                    ? SleraBadge(
+                        label: t.pinnedLabel,
+                        icon: AppIcons.pin,
+                        compact: true,
+                      )
+                    : null,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  controller.togglePinChat(
+                    roomId: room.id,
+                    isPinned: !isPinned,
                   );
-                }
-              },
-            ),
-            if (unreadCount > 0)
-              ListTile(
-                leading: AppIcon(
-                  AppIcons.checkCircle,
-                  color: theme.colorScheme.onSurface,
-                ),
-                title: Text(
-                  t.chatMarkAsRead,
-                  style: AppTypography.subheadline.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Text(
-                    '$unreadCount',
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textOnPrimary,
-                    ),
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  controller.markAsRead(room.id);
-                },
-              )
-            else
-              ListTile(
-                leading: AppIcon(
-                  AppIcons.chat,
-                  color: theme.colorScheme.onSurface,
-                ),
-                title: Text(
-                  t.markAsUnreadAction,
-                  style: AppTypography.subheadline.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  controller.markAsUnread(room.id);
                 },
               ),
-            ListTile(
-              leading: AppIcon(
-                AppIcons.checkCircle,
-                color: theme.colorScheme.onSurface,
-              ),
-              title: Text(
-                t.selectAction,
-                style: AppTypography.subheadline.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _enterSelectionMode(room.id);
-              },
-            ),
-            ListTile(
-              leading: const AppIcon(
-                AppIcons.undo,
-                color: AppColors.warning,
-              ),
-              title: Text(
-                t.chatClearHistory,
-                style: AppTypography.subheadline.copyWith(
-                  color: AppColors.warning,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _confirmClearHistory(context, ref, room);
-              },
-            ),
-            const Divider(height: 1),
-            if (room.isGroup) ...[
-              ListTile(
-                leading: const AppIcon(
-                  AppIcons.logout,
-                  color: AppColors.error,
-                ),
-                title: Text(
-                  t.leaveGroupAction,
-                  style: AppTypography.subheadline.copyWith(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              SleraListTile(
+                leadingIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
+                title: isMuted
+                    ? t.chatUnmuteNotifications
+                    : t.chatMuteNotifications,
+                trailing: isMuted
+                    ? SleraBadge(
+                        label: t.mutedLabel,
+                        icon: AppIcons.bellSlash,
+                        compact: true,
+                      )
+                    : null,
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _confirmLeaveGroup(context, ref, room);
+                  if (isMuted) {
+                    controller.toggleMuteChat(roomId: room.id, isMuted: false);
+                  } else {
+                    ChatMuteModal.show(
+                      context,
+                      onMute: (duration) {
+                        controller.toggleMuteChat(
+                          roomId: room.id,
+                          isMuted: true,
+                          duration: duration,
+                        );
+                      },
+                    );
+                  }
                 },
               ),
-              if (isAdmin)
-                ListTile(
-                  leading: const AppIcon(
-                    AppIcons.delete,
-                    color: AppColors.error,
-                  ),
-                  title: Text(
-                    t.deleteGroupAction,
-                    style: AppTypography.subheadline.copyWith(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
+              if (unreadCount > 0)
+                SleraListTile(
+                  leadingIcon: AppIcons.checkCircle,
+                  title: t.chatMarkAsRead,
+                  trailing: SleraBadge(
+                    label: '$unreadCount',
+                    tone: SleraBadgeTone.primary,
+                    solid: true,
+                    compact: true,
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    _confirmDeleteGroup(context, ref, room);
+                    controller.markAsRead(room.id);
+                  },
+                )
+              else
+                SleraListTile(
+                  leadingIcon: AppIcons.chat,
+                  title: t.markAsUnreadAction,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    controller.markAsUnread(room.id);
                   },
                 ),
-            ] else
+              SleraListTile(
+                leadingIcon: AppIcons.checkCircle,
+                title: t.selectAction,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _enterSelectionMode(room.id);
+                },
+              ),
               ListTile(
-                leading: const AppIcon(
-                  AppIcons.delete,
-                  color: AppColors.error,
+                leading: AppIcon(
+                  AppIcons.undo,
+                  color: ext.warningText,
                 ),
                 title: Text(
-                  t.delete,
-                  style: AppTypography.subheadline.copyWith(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
+                  t.chatClearHistory,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.warningText,
                   ),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _confirmDeleteChat(context, ref, room);
+                  _confirmClearHistory(context, ref, room);
                 },
               ),
-          ],
-        ),
+              Divider(height: 1, color: ext.dividerColor),
+              if (room.isGroup) ...[
+                SleraListTile(
+                  leadingIcon: AppIcons.logout,
+                  title: t.leaveGroupAction,
+                  destructive: true,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _confirmLeaveGroup(context, ref, room);
+                  },
+                ),
+                if (isAdmin)
+                  SleraListTile(
+                    leadingIcon: AppIcons.delete,
+                    title: t.deleteGroupAction,
+                    destructive: true,
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _confirmDeleteGroup(context, ref, room);
+                    },
+                  ),
+              ] else
+                SleraListTile(
+                  leadingIcon: AppIcons.delete,
+                  title: t.delete,
+                  destructive: true,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _confirmDeleteChat(context, ref, room);
+                  },
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1165,6 +996,7 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     final resultsAsync = ref.watch(chatSearchResultsProvider(_query));
 
     return SizedBox(
@@ -1187,11 +1019,19 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: _query.isEmpty
-                ? Center(child: Text(t.chatSearchMessagesHint))
+                ? AppEmptyState.initial(
+                    iconPair: AppIcons.search,
+                    title: t.chatSearchMessagesHint,
+                    compact: true,
+                  )
                 : resultsAsync.when(
                     data: (results) {
                       if (results.isEmpty) {
-                        return Center(child: Text(t.chatNoMessagesFound));
+                        return AppEmptyState.searchEmpty(
+                          query: _query,
+                          title: t.chatNoMessagesFound,
+                          compact: true,
+                        );
                       }
 
                       return ListView.separated(
@@ -1200,7 +1040,7 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
                         ),
                         itemCount: results.length,
                         separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.sm),
+                            Divider(height: 1, color: ext.dividerColor),
                         itemBuilder: (context, index) {
                           final result = results[index];
                           return ListTile(
@@ -1209,13 +1049,23 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
                               result.otherParticipantName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subheadlineEmphasized
+                                  .copyWith(color: ext.textPrimary),
                             ),
                             subtitle: Text(
                               result.preview,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
+                              style: AppTypography.footnote.copyWith(
+                                color: ext.textSecondary,
+                              ),
                             ),
-                            trailing: Text(_formatTime(result.timestamp)),
+                            trailing: Text(
+                              _formatTime(result.timestamp),
+                              style: AppTypography.caption1
+                                  .copyWith(color: ext.textTertiary)
+                                  .tabularFigures(),
+                            ),
                             onTap: () {
                               Navigator.pop(context);
                               context.push(
@@ -1235,7 +1085,10 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
                       );
                     },
                     loading: () => const Center(child: AppleLoadingIndicator()),
-                    error: (e, _) => Center(child: Text(e.toString())),
+                    error: (e, _) => AppEmptyState.error(
+                      title: e.toString(),
+                      compact: true,
+                    ),
                   ),
           ),
         ],
@@ -1289,7 +1142,7 @@ class _RoomMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final hasUnread = unreadCount > 0;
 
     return Column(
@@ -1304,12 +1157,11 @@ class _RoomMeta extends StatelessWidget {
                         ? AppTypography.caption1Emphasized
                         : AppTypography.caption1)
                     .copyWith(
-                      color: hasUnread
-                          ? theme.colorScheme.onSurface
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                      color: hasUnread ? ext.textPrimary : ext.textSecondary,
+                    )
+                    .tabularFigures(),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1317,8 +1169,8 @@ class _RoomMeta extends StatelessWidget {
               AppIcon(
                 AppIcons.pin,
                 selected: true,
-                size: 14,
-                color: theme.colorScheme.primary,
+                size: AppIconSize.xs,
+                color: ext.primaryText,
               ),
               const SizedBox(width: AppSpacing.xs),
             ],
@@ -1326,16 +1178,16 @@ class _RoomMeta extends StatelessWidget {
               Container(
                 constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(10),
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: AppRadius.pillRadius,
                 ),
                 child: Text(
                   unreadCount > 99 ? '99+' : '$unreadCount',
                   textAlign: TextAlign.center,
-                  style: AppTypography.caption2Emphasized.copyWith(
-                    color: theme.colorScheme.onPrimary,
-                  ),
+                  style: AppTypography.caption2Emphasized
+                      .copyWith(color: AppColors.textOnPrimary)
+                      .tabularFigures(),
                 ),
               ),
           ],
@@ -1379,7 +1231,7 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
           onChanged: (value) {
             _debounce?.cancel();
             _debounce = Timer(const Duration(milliseconds: 500), () {
-              setState(() => _query = value);
+              if (mounted) setState(() => _query = value);
             });
           },
           onClear: () {
@@ -1400,13 +1252,17 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
               }).toList();
 
               if (filtered.isEmpty) {
-                return Center(
-                  child: Text(
-                    _query.isEmpty
-                        ? t.chatSearchUsersEmpty
-                        : t.chatNoUsersFound,
-                  ),
-                );
+                return _query.isEmpty
+                    ? AppEmptyState.empty(
+                        iconPair: AppIcons.people,
+                        title: t.chatSearchUsersEmpty,
+                        compact: true,
+                      )
+                    : AppEmptyState.searchEmpty(
+                        query: _query,
+                        title: t.chatNoUsersFound,
+                        compact: true,
+                      );
               }
 
               return ListView.builder(
@@ -1421,7 +1277,10 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
               );
             },
             loading: () => const Center(child: AppleLoadingIndicator()),
-            error: (e, _) => Center(child: Text(e.toString())),
+            error: (e, _) => AppEmptyState.error(
+              title: e.toString(),
+              compact: true,
+            ),
           ),
         ),
       ],
@@ -1435,6 +1294,7 @@ class _UserTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ext = AppThemeExtension.of(context);
     return ListTile(
       leading: UserAvatar(url: profile.avatarUrl, radius: 20),
       title: Row(
@@ -1444,20 +1304,20 @@ class _UserTile extends ConsumerWidget {
             child: Text(
               profile.displayName,
               style: AppTypography.headline.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
+                color: ext.textPrimary,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           UserTierBadge(tier: profile.subscriptionTier, size: 14),
         ],
       ),
       subtitle: Text(
         '@${profile.username}',
         style: AppTypography.subheadline.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: ext.textSecondary,
         ),
       ),
       onTap: () async {

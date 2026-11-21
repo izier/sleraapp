@@ -18,10 +18,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
@@ -47,8 +50,13 @@ import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/video_post_provider.dart';
+import '../../../social/presentation/widgets/bite_card.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart'
-    show socialActionsProvider;
+    show
+        RecipeSocialOverridesNotifier,
+        recipeSocialOverridesProvider,
+        socialActionsProvider,
+        userSavedRecipeIdsProvider;
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import '../../domain/entities/search_history_entry.dart';
 import '../providers/search_history_provider.dart';
@@ -112,24 +120,6 @@ EdgeInsets _searchContentPadding(
   );
 }
 
-Widget _boundedSearchRow(BuildContext context, Widget child) {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.hasBoundedWidth
-          ? constraints.maxWidth
-          : MediaQuery.sizeOf(context).width;
-      final maxWidth = SleraBreakpoints.contentMaxWidthForWidth(width);
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: child,
-        ),
-      );
-    },
-  );
-}
-
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
 
@@ -144,8 +134,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _recipeScrollController = ScrollController();
-  final _nestedScrollController = ScrollController();
-  var _appBarCollapsed = false;
   var _isSearchFocused = false;
 
   final List<Recipe> _recipes = [];
@@ -181,7 +169,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
       vsync: this,
     );
     _recipeScrollController.addListener(_onRecipeScroll);
-    _nestedScrollController.addListener(_onNestedScroll);
     _searchFocusNode.addListener(_onSearchFocusChange);
 
     // Task 2: Handle initial tag from query params
@@ -208,7 +195,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _searchFocusNode.dispose();
     _searchController.dispose();
     _recipeScrollController.dispose();
-    _nestedScrollController.dispose();
     super.dispose();
   }
 
@@ -222,18 +208,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (_tabController.index != 0) return;
     if (_recipeScrollController.position.extentAfter > 360) return;
     _loadMoreRecipes();
-  }
-
-  void _onNestedScroll() {
-    // SliverAppBar.large expands to ~152 px; treat it as collapsed once
-    // the outer scroll position passes that threshold.
-    const collapseThreshold = 100.0;
-    final isCollapsed =
-        _nestedScrollController.hasClients &&
-        _nestedScrollController.offset >= collapseThreshold;
-    if (isCollapsed != _appBarCollapsed) {
-      setState(() => _appBarCollapsed = isCollapsed);
-    }
   }
 
   Future<void> _loadMoreRecipes({bool clear = false}) async {
@@ -711,14 +685,21 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 const SizedBox(height: AppSpacing.md),
 
                 // Allergen Warning Filter
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    t.filterHideAllergens,
-                    style: AppTypography.subheadlineEmphasized,
-                  ),
-                  value: draftAllergens,
-                  onChanged: (v) => setModalState(() => draftAllergens = v),
+                SleraGroupedSection(
+                  children: [
+                    SleraListTile(
+                      leadingIcon: AppIcons.shieldCheck,
+                      leadingTone: AppThemeExtension.of(context).warningText,
+                      title: t.filterHideAllergens,
+                      onTap: () =>
+                          setModalState(() => draftAllergens = !draftAllergens),
+                      trailing: Switch.adaptive(
+                        value: draftAllergens,
+                        onChanged: (v) =>
+                            setModalState(() => draftAllergens = v),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
@@ -798,6 +779,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final showBites = ref.watch(
       isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
     );
@@ -816,27 +798,23 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: NestedScrollView(
-        controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar(
-            floating: true,
-            snap: true,
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 2.0,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.xs),
-              child: SleraBackButton(
-                onPressed: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go(RouteNames.home);
-                  }
-                },
-              ),
+          SliverAppBar.large(
+            pinned: true,
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            leading: SleraBackButton(
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(RouteNames.home);
+                }
+              },
             ),
-            title: Text(t.searchTitle, style: AppTypography.title3Emphasized),
+            title: Text(t.searchTitle),
           ),
           SliverPadding(
             padding: const EdgeInsets.only(
@@ -844,9 +822,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
               bottom: AppSpacing.sm,
             ),
             sliver: SliverToBoxAdapter(
-              child: _boundedSearchRow(
-                context,
-                Column(
+              child: AdaptiveContentWidth(
+                padding: EdgeInsets.zero,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
@@ -1160,9 +1138,9 @@ class _AccountsTabBody extends StatelessWidget {
           padding: _searchContentPadding(context),
           itemCount: users.length,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (context, i) => _boundedSearchRow(
-            context,
-            _SearchUserTile(
+          itemBuilder: (context, i) => AdaptiveContentWidth(
+            padding: EdgeInsets.zero,
+            child: _SearchUserTile(
               profile: users[i],
               onTap: () => context.push(
                 '${RouteNames.search}/user-profile',
@@ -1339,18 +1317,24 @@ class _RecipeQuickMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
+    final parentId = RecipeSocialOverridesNotifier.parentId(recipe.id);
+    final override = ref.watch(recipeSocialOverridesProvider)[parentId];
+    final savedIds = ref.watch(userSavedRecipeIdsProvider).value;
+    final isSaved =
+        override?.isSaved ??
+        (savedIds != null ? savedIds.contains(parentId) : recipe.isSavedByMe);
 
     return PopupMenuButton<String>(
       icon: AppIcon(
         AppIcons.ellipsisVertical,
-        color: AppThemeExtension.of(context).textSecondary,
+        color: ext.textSecondary,
         size: AppIconSize.control,
       ),
       onSelected: (value) {
         if (value == 'save') {
-          social.toggleSave(recipe.id, recipe.isSavedByMe);
+          social.toggleSave(recipe.id, isSaved);
         } else if (value == 'schedule') {
           MealPlanSchedulingSheet.show(
             context: context,
@@ -1377,36 +1361,34 @@ class _RecipeQuickMenu extends ConsumerWidget {
       itemBuilder: (context) => [
         SleraPopupMenuItem(
           value: 'save',
-          text: recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
-          svgAsset: recipe.isSavedByMe
-              ? SleraIcons.bookmarkFill
-              : SleraIcons.bookmark,
-          color: recipe.isSavedByMe ? theme.colorScheme.primary : null,
+          text: isSaved ? t.removedFromSaved : t.saveRecipe,
+          svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
+          color: isSaved ? ext.primaryText : null,
         ),
         const PopupMenuDivider(),
         SleraPopupMenuItem(
           value: 'cooking',
           text: t.activeCooking,
           svgAsset: SleraIcons.flame,
-          color: AppColors.error,
+          color: ext.errorText,
         ),
         SleraPopupMenuItem(
           value: 'asap',
           text: t.cookAsap,
           svgAsset: SleraIcons.timer,
-          color: AppColors.warning,
+          color: ext.warningText,
         ),
         SleraPopupMenuItem(
           value: 'planned',
           text: t.quickPlan,
           svgAsset: SleraIcons.calendar_schedule,
-          color: theme.colorScheme.primary,
+          color: ext.primaryText,
         ),
         SleraPopupMenuItem(
           value: 'schedule',
           text: t.scheduleMeal,
           svgAsset: SleraIcons.calendar,
-          color: theme.colorScheme.secondary,
+          color: ext.infoText,
         ),
       ],
     );
@@ -1426,70 +1408,84 @@ class _SearchUserTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(
+    return SleraCard.elevated(
+      borderRadius: AppRadius.card,
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
+          vertical: AppSpacing.sm,
         ),
-        leading: UserAvatar(url: profile.avatarUrl, radius: 24),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            Flexible(
-              child: Text(
-                profile.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            UserTierBadge(tier: profile.subscriptionTier, size: 16),
-          ],
-        ),
-        subtitle: Row(
-          children: [
-            Text(
-              '@${profile.username}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            UserAvatar(url: profile.avatarUrl, radius: 24),
+            const SizedBox(width: AppSpacing.base),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          profile.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.headline.copyWith(
+                            color: ext.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      UserTierBadge(tier: profile.subscriptionTier, size: 16),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '@${profile.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      ref
+                          .watch(followersCountProvider(profile.id))
+                          .when(
+                            data: (followerCount) => Text(
+                              followerCount == 1
+                                  ? t.followerCountOne
+                                  : t.followerCountOther(followerCount),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: ext.primaryText,
+                              ),
+                            ),
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, _) => const SizedBox.shrink(),
+                          ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            ref
-                .watch(followersCountProvider(profile.id))
-                .when(
-                  data: (followerCount) => Text(
-                    followerCount == 1
-                        ? t.followerCountOne
-                        : t.followerCountOther(followerCount),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const SizedBox.shrink(),
-                ),
+            AppIcon(
+              AppIcons.forward,
+              size: AppIconSize.inline,
+              color: ext.textTertiary,
+            ),
           ],
-        ),
-        trailing: AppIcon(
-          AppIcons.forward,
-          size: AppIconSize.inline,
-          color: AppThemeExtension.of(context).textTertiary,
         ),
       ),
     );
@@ -1505,7 +1501,6 @@ class _BitesTabBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bitesAsync = ref.watch(videoPostsProvider);
-    final theme = Theme.of(context);
 
     return bitesAsync.when(
       data: (bites) {
@@ -1521,7 +1516,7 @@ class _BitesTabBody extends ConsumerWidget {
 
         if (filtered.isEmpty) {
           if (q.isEmpty) {
-            return Center(
+            return _searchMessageShell(
               child: AppEmptyState.initial(
                 iconPair: AppIcons.play,
                 title: t.searchBitesInitialTitle,
@@ -1529,7 +1524,7 @@ class _BitesTabBody extends ConsumerWidget {
               ),
             );
           }
-          return Center(
+          return _searchMessageShell(
             child: AppEmptyState.searchEmpty(
               query: query.trim(),
               title: t.noSleraBitesFound,
@@ -1539,20 +1534,28 @@ class _BitesTabBody extends ConsumerWidget {
           );
         }
 
+        final width = MediaQuery.sizeOf(context).width;
         final padding = SleraBreakpoints.contentSidePaddingForWidth(
-          MediaQuery.sizeOf(context).width,
+          width,
           compactPadding: AppSpacing.screenPadding,
+        );
+        final columns = SleraBreakpoints.gridColumnsForWidth(
+          width,
+          minTileWidth: 165,
+          maxColumns: 4,
         );
 
         return GridView.builder(
+          physics: const BouncingScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
             padding,
             AppSpacing.md,
             padding,
-            FloatingNavBar.totalHeight(context),
+            FloatingNavBar.totalHeight(context) + AppSpacing.md,
           ),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
             crossAxisSpacing: AppSpacing.md,
             mainAxisSpacing: AppSpacing.md,
             childAspectRatio: 0.65,
@@ -1562,7 +1565,9 @@ class _BitesTabBody extends ConsumerWidget {
             final bite = filtered[index];
             final originalIndex = bites.indexOf(bite);
 
-            return GestureDetector(
+            return BiteCard(
+              bite: bite,
+              showModerationStatus: false,
               onTap: () {
                 context.push(
                   RouteNames.videoFeed,
@@ -1572,79 +1577,12 @@ class _BitesTabBody extends ConsumerWidget {
                   },
                 );
               },
-              child: ClipRRect(
-                borderRadius: AppRadius.cardRadius,
-                child: Container(
-                  color: theme.cardColor,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (bite.thumbnail.trim().isNotEmpty)
-                        Image.network(
-                          bite.thumbnail.trim(),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            color: theme.cardColor,
-                          ),
-                        ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              AppColors.transparent,
-                              AppColors.overlayDark,
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                        ),
-                      ),
-                      const Center(
-                        child: AppIcon(
-                          AppIcons.play,
-                          selected: true,
-                          color: AppColors.textOnDark,
-                          size: AppIconSize.hero,
-                        ),
-                      ),
-                      Positioned(
-                        left: AppSpacing.sm,
-                        bottom: AppSpacing.sm,
-                        right: AppSpacing.sm,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '@${bite.creatorName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption1Emphasized.copyWith(
-                                color: AppColors.textOnDark,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              bite.caption,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption2.copyWith(
-                                color: AppColors.textSecondaryDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             );
           },
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(
+      error: (e, _) => _searchMessageShell(
         child: AppEmptyState.error(
           title: t.couldNotLoadBites,
           message: e.toString(),
@@ -1663,8 +1601,7 @@ class _CollectionsTabBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final collectionsAsync = ref.watch(allPublicCollectionsProvider);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ext = AppThemeExtension.of(context);
 
     return collectionsAsync.when(
       loading: () =>
@@ -1703,8 +1640,9 @@ class _CollectionsTabBody extends ConsumerWidget {
           );
         }
 
+        final width = MediaQuery.sizeOf(context).width;
         final padding = SleraBreakpoints.contentSidePaddingForWidth(
-          MediaQuery.sizeOf(context).width,
+          width,
           compactPadding: AppSpacing.screenPadding,
         );
 
@@ -1719,7 +1657,7 @@ class _CollectionsTabBody extends ConsumerWidget {
           ),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: SleraBreakpoints.gridColumnsForWidth(
-              MediaQuery.sizeOf(context).width,
+              width,
               minTileWidth: 160,
               maxColumns: 4,
             ),
@@ -1730,8 +1668,9 @@ class _CollectionsTabBody extends ConsumerWidget {
           itemCount: filtered.length,
           itemBuilder: (context, index) {
             final collection = filtered[index];
-            final hasCover = collection.coverImageUrl != null &&
-                collection.coverImageUrl!.isNotEmpty;
+            final hasCover =
+                collection.coverImageUrl != null &&
+                collection.coverImageUrl!.trim().isNotEmpty;
 
             return SleraCard.elevated(
               borderRadius: AppRadius.card,
@@ -1740,65 +1679,54 @@ class _CollectionsTabBody extends ConsumerWidget {
                 context.push(RouteNames.collectionDetailPath(collection.id));
               },
               child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppRadius.card),
-                        ),
-                        child: Container(
-                          width: double.infinity,
-                          color: isDark
-                              ? AppColors.surfaceAltDark
-                              : AppColors.surfaceAlt,
-                          child: hasCover
-                              ? Image.network(
-                                  collection.coverImageUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Center(
-                                    child: AppIcon(
-                                      AppIcons.bookmark,
-                                      size: 36,
-                                      color: AppThemeExtension.of(context).primaryText,
-                                    ),
-                                  ),
-                                )
-                              : Center(
-                                  child: AppIcon(
-                                    AppIcons.bookmark,
-                                    size: 36,
-                                    color: AppThemeExtension.of(context).primaryText,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            collection.title,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      color: ext.surfaceAltColor,
+                      child: hasCover
+                          ? RecipeImage(
+                              url: collection.coverImageUrl,
+                              width: double.infinity,
+                              height: double.infinity,
+                              borderRadius: BorderRadius.zero,
+                              fit: BoxFit.cover,
+                            )
+                          : Center(
+                              child: AppIcon(
+                                AppIcons.bookmark,
+                                size: AppIconSize.hero,
+                                color: ext.primaryText,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${collection.recipeCount} ${t.tabRecipes}',
-                            style: AppTypography.caption1.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          collection.title,
+                          style: AppTypography.subheadlineEmphasized.copyWith(
+                            color: ext.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '${collection.recipeCount} ${t.tabRecipes}',
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         );

@@ -11,6 +11,7 @@ import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -49,7 +50,7 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final recipesAsync = ref.watch(allSearchableRecipesProvider);
 
     final screenHeight = MediaQuery.sizeOf(context).height;
@@ -93,7 +94,6 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                   );
                 }
 
-                final ext = AppThemeExtension.of(context);
                 return ListView.separated(
                   padding: const EdgeInsets.symmetric(
                     vertical: AppSpacing.sm,
@@ -110,39 +110,16 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                           ? SleraCardVariant.tonal
                           : SleraCardVariant.outlined,
                       borderColor: isSelected
-                          ? theme.colorScheme.primary
+                          ? ext.tonalBorder
                           : ext.borderHairline,
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         onTap: () => Navigator.of(context).pop(recipe),
-                        leading: ClipRRect(
-                          borderRadius: AppRadius.badgeRadius,
-                          child: recipe.mainImageUrl != null &&
-                                  recipe.mainImageUrl!.isNotEmpty
-                              ? Image.network(
-                                  recipe.mainImageUrl!,
-                                  width: AppSpacing.hitTarget,
-                                  height: AppSpacing.hitTarget,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
-                                    width: AppSpacing.hitTarget,
-                                    height: AppSpacing.hitTarget,
-                                    color: ext.surfaceAltColor,
-                                    child: AppIcon(
-                                      AppIcons.recipes,
-                                      color: ext.textSecondary,
-                                    ),
-                                  ),
-                                )
-                              : Container(
-                                  width: AppSpacing.hitTarget,
-                                  height: AppSpacing.hitTarget,
-                                  color: ext.surfaceAltColor,
-                                  child: AppIcon(
-                                    AppIcons.recipes,
-                                    color: ext.textSecondary,
-                                  ),
-                                ),
+                        leading: RecipeImage(
+                          url: recipe.mainImageUrl,
+                          width: AppSpacing.hitTarget,
+                          height: AppSpacing.hitTarget,
+                          borderRadius: AppRadius.smRadius,
                         ),
                         title: Text(
                           recipe.title,
@@ -162,12 +139,12 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                             ? AppIcon(
                                 AppIcons.checkCircle,
                                 selected: true,
-                                color: theme.colorScheme.primary,
+                                color: ext.primaryText,
                               )
                             : AppIcon(
                                 AppIcons.forward,
                                 size: AppIconSize.inline,
-                                color: ext.textSecondary,
+                                color: ext.textTertiary,
                               ),
                       ),
                     );
@@ -176,7 +153,10 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
               },
               loading: () => const Center(child: AppleLoadingIndicator()),
               error: (err, _) => Center(
-                child: Text(t.errorLoadingRecipes(err.toString())),
+                child: AppEmptyState.error(
+                  title: t.errorSomethingWentWrong,
+                  message: t.errorLoadingRecipes(err.toString()),
+                ),
               ),
             ),
           ),

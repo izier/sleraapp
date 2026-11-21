@@ -108,7 +108,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return Column(
@@ -128,7 +128,9 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
         // Poll Options List
         Text(
           t.collections,
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: AppTypography.subheadlineEmphasized.copyWith(
+            color: ext.textPrimary,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
 
@@ -148,7 +150,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
                   SleraIconButton.ghost(
                     size: SleraIconButtonSize.small,
                     appIcon: AppIcons.removeCircle,
-                    iconColor: AppColors.error,
+                    iconColor: ext.errorText,
                     onPressed: () => _removeOption(index),
                   ),
               ],
@@ -161,18 +163,25 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
             alignment: Alignment.centerLeft,
             child: SleraButton.ghost(
               size: SleraButtonSize.small,
-              icon: const AppIcon(AppIcons.add, size: 18),
+              icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
               label: t.chatPollAddOption,
               onPressed: _addOption,
             ),
           ),
 
-        const Divider(height: AppSpacing.xxl),
+        Divider(height: AppSpacing.xxl, color: ext.dividerColor),
 
         // Settings Switches
         SwitchListTile.adaptive(
-          title: Text(t.chatPollMultipleAnswers),
-          secondary: const AppIcon(AppIcons.checkSquare),
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            t.chatPollMultipleAnswers,
+            style: AppTypography.body.copyWith(color: ext.textPrimary),
+          ),
+          secondary: AppIcon(
+            AppIcons.checkSquare,
+            color: ext.textSecondary,
+          ),
           value: _allowMultiple,
           onChanged: (val) => setState(() => _allowMultiple = val),
         ),

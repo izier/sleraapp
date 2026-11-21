@@ -39,7 +39,7 @@ class SleraBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = _resolvePalette(ext, isDark);
     final bg = solid ? palette.solidBg : palette.softBg;
-    final fg = solid ? AppColors.textOnPrimary : palette.fg;
+    final fg = solid ? palette.solidFg : palette.fg;
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -61,10 +61,18 @@ class SleraBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            AppIcon(icon!, size: compact ? 12 : AppIconSize.inline, color: fg),
+            AppIcon(
+              icon!,
+              size: compact ? AppIconSize.micro : AppIconSize.inline,
+              color: fg,
+            ),
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.xs6),
           ] else if (iconData != null) ...[
-            Icon(iconData, size: compact ? 12 : AppIconSize.inline, color: fg),
+            Icon(
+              iconData,
+              size: compact ? AppIconSize.micro : AppIconSize.inline,
+              color: fg,
+            ),
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.xs6),
           ],
           Flexible(
@@ -86,10 +94,14 @@ class SleraBadge extends StatelessWidget {
 
   _BadgePalette _resolvePalette(AppThemeExtension ext, bool isDark) {
     if (customColor != null) {
+      final isLightFill =
+          ThemeData.estimateBrightnessForColor(customColor!) ==
+          Brightness.light;
       return _BadgePalette(
         softBg: customColor!.withValues(alpha: isDark ? 0.22 : 0.12),
         solidBg: customColor!,
         fg: customColor!,
+        solidFg: isLightFill ? AppColors.textPrimary : AppColors.textOnPrimary,
       );
     }
     return switch (tone) {
@@ -97,36 +109,43 @@ class SleraBadge extends StatelessWidget {
         softBg: ext.tagBg,
         solidBg: ext.textPrimary,
         fg: ext.tagText,
+        solidFg: ext.bgColor,
       ),
       SleraBadgeTone.primary => _BadgePalette(
         softBg: ext.tonalBg,
         solidBg: AppColors.primary,
         fg: ext.primaryText,
+        solidFg: AppColors.textOnPrimary,
       ),
       SleraBadgeTone.success => _BadgePalette(
         softBg: ext.successBg,
         solidBg: AppColors.success,
         fg: ext.successText,
+        solidFg: AppColors.textOnPrimary,
       ),
       SleraBadgeTone.warning => _BadgePalette(
         softBg: ext.warningBg,
         solidBg: AppColors.warning,
         fg: ext.warningText,
+        solidFg: AppColors.textPrimary,
       ),
       SleraBadgeTone.error => _BadgePalette(
         softBg: ext.errorBg,
         solidBg: AppColors.error,
         fg: ext.errorText,
+        solidFg: AppColors.textOnPrimary,
       ),
       SleraBadgeTone.info => _BadgePalette(
         softBg: ext.infoBg,
         solidBg: AppColors.info,
         fg: ext.infoText,
+        solidFg: AppColors.textOnPrimary,
       ),
       SleraBadgeTone.ai => _BadgePalette(
-        softBg: AppColors.aiMagic.withValues(alpha: isDark ? 0.24 : 0.12),
+        softBg: ext.aiBg,
         solidBg: AppColors.aiMagic,
-        fg: isDark ? AppColors.textPrimaryDark : AppColors.aiMagic,
+        fg: ext.aiText,
+        solidFg: AppColors.textOnPrimary,
       ),
     };
   }
@@ -137,9 +156,11 @@ class _BadgePalette {
     required this.softBg,
     required this.solidBg,
     required this.fg,
+    required this.solidFg,
   });
 
   final Color softBg;
   final Color solidBg;
   final Color fg;
+  final Color solidFg;
 }

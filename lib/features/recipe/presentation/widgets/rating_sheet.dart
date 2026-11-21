@@ -11,7 +11,6 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
-import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../domain/entities/recipe_rating.dart';
@@ -89,7 +88,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final user = ref.watch(authStateProvider).value;
     final cookCountAsync = ref.watch(cookCountProvider(widget.recipeId));
 
@@ -99,7 +98,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
       children: [
         Text(
           widget.recipeTitle,
-          style: AppTypography.subheadline,
+          style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
           textAlign: TextAlign.center,
         ),
         cookCountAsync.when(
@@ -107,9 +106,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               t.youHaveCookedThisRecipe(count),
-              style: AppTypography.labelSmall.copyWith(
-                color: theme.colorScheme.primary,
-              ),
+              style: AppTypography.labelSmall.copyWith(color: ext.primaryText),
               textAlign: TextAlign.center,
             ),
           ),
@@ -125,7 +122,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             return SleraIconButton.ghost(
               appIcon: AppIcons.star,
               selected: filled,
-              iconColor: filled ? AppColors.star : theme.colorScheme.outline,
+              iconColor: filled ? ext.starColor : ext.textTertiary,
               size: SleraIconButtonSize.large,
               onPressed: () => setState(() => _rating = starValue),
             );
@@ -168,7 +165,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                         url: _localImagePaths[index],
                         width: 80,
                         height: 80,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: AppRadius.mdRadius,
                         enableFullscreen: true,
                         galleryUrls: _localImagePaths,
                       ),
@@ -176,18 +173,22 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                         top: 0,
                         right: 0,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () =>
                               setState(() => _localImagePaths.removeAt(index)),
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: AppColors.overlayMid,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const AppIcon(
-                              AppIcons.close,
-                              size: AppIconSize.inline - 4,
-                              color: AppColors.textOnDark,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xs),
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              decoration: const BoxDecoration(
+                                color: AppColors.overlayMid,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const AppIcon(
+                                AppIcons.close,
+                                size: AppIconSize.micro,
+                                color: AppColors.textOnDark,
+                              ),
                             ),
                           ),
                         ),
@@ -206,6 +207,9 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
         ),
         const SizedBox(height: AppSpacing.xl),
         SleraButton.filled(
+          isLoading: _isSubmitting,
+          label: t.save,
+          width: double.infinity,
           onPressed: _isSubmitting
               ? null
               : () async {
@@ -272,9 +276,6 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                     if (mounted) setState(() => _isSubmitting = false);
                   }
                 },
-          child: _isSubmitting
-              ? const AppleSmallLoadingIndicator()
-              : Text(t.save, style: AppTypography.buttonMedium),
         ),
       ],
     );

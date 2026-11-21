@@ -6,11 +6,13 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/feature_flags/app_features.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../domain/entities/market_basket_trend.dart';
 import '../../../domain/entities/regional_price_index.dart';
@@ -80,7 +82,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
@@ -98,57 +100,28 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
         // Mode Segmented Control: Indeks Komoditas vs 9 Bahan Pokok
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment<int>(
+          child: SleraTabBar<int>(
+            selectedValue: _selectedTabIndex,
+            onChanged: (val) => setState(() => _selectedTabIndex = val),
+            items: [
+              SleraTabItem<int>(
                 value: 0,
-                label: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const AppIcon(
-                      AppIcons.chartBar,
-                      selected: true,
-                      size: AppIconSize.inline - 2,
-                    ),
-                    const SizedBox(width: AppSpacing.xs6),
-                    Text(
-                      t.marketRadarCommodityTab,
-                      style: AppTypography.caption1Emphasized,
-                    ),
-                  ],
-                ),
+                label: t.marketRadarCommodityTab,
+                iconPair: AppIcons.chartBar,
               ),
-              ButtonSegment<int>(
+              SleraTabItem<int>(
                 value: 1,
-                label: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const AppIcon(
-                      AppIcons.shopping,
-                      selected: true,
-                      size: AppIconSize.inline - 2,
-                    ),
-                    const SizedBox(width: AppSpacing.xs6),
-                    Text(
-                      t.marketRadarSembakoTab,
-                      style: AppTypography.caption1Emphasized,
-                    ),
-                  ],
-                ),
+                label: t.marketRadarSembakoTab,
+                iconPair: AppIcons.shopping,
               ),
             ],
-            selected: {_selectedTabIndex},
-            onSelectionChanged: (selection) {
-              setState(() => _selectedTabIndex = selection.first);
-            },
           ),
         ),
 
         if (_selectedTabIndex == 0)
-          _buildCommodityDirectoryTab(theme, currency, personalization)
+          _buildCommodityDirectoryTab(ext, currency, personalization)
         else
-          _buildSembakoBasketTab(theme, currency, personalization, basketAsync),
+          _buildSembakoBasketTab(ext, currency, personalization, basketAsync),
       ],
     );
   }
@@ -157,7 +130,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
   // TAB 0: All Commodities Index Directory (Stock/Crypto Ticker)
   // -------------------------------------------------------------
   Widget _buildCommodityDirectoryTab(
-    ThemeData theme,
+    AppThemeExtension ext,
     String currency,
     UserPersonalization personalization,
   ) {
@@ -177,14 +150,14 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
               AppIcon(
                 AppIcons.cook,
                 selected: true,
-                size: AppIconSize.inline - 3,
-                color: theme.colorScheme.primary,
+                size: AppIconSize.xs,
+                color: ext.primaryText,
               ),
-              const SizedBox(width: AppSpacing.xxs * 2),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 t.marketRadarTopMovers,
                 style: AppTypography.caption1Emphasized.copyWith(
-                  color: theme.colorScheme.onSurface,
+                  color: ext.textPrimary,
                 ),
               ),
             ],
@@ -200,9 +173,8 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
               itemBuilder: (context, idx) {
                 final mover = topMovers[idx];
                 final isRising = mover.priceTrend == 'rising';
-                final moverColor = isRising
-                    ? AppColors.error
-                    : AppColors.success;
+                final moverBg = isRising ? ext.errorBg : ext.successBg;
+                final moverFg = isRising ? ext.errorText : ext.successText;
                 final deltaSign = isRising ? '+' : '';
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -210,10 +182,10 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: moverColor.withValues(alpha: 0.1),
+                    color: moverBg,
                     borderRadius: AppRadius.pillRadius,
                     border: Border.all(
-                      color: moverColor.withValues(alpha: 0.3),
+                      color: moverFg.withValues(alpha: 0.25),
                     ),
                   ),
                   child: Row(
@@ -222,14 +194,14 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                       Text(
                         mover.ingredient,
                         style: AppTypography.caption2Emphasized.copyWith(
-                          color: theme.colorScheme.onSurface,
+                          color: ext.textPrimary,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         '$deltaSign${mover.priceTrendDeltaPercent}%',
                         style: AppTypography.caption2Emphasized.copyWith(
-                          color: moverColor,
+                          color: moverFg,
                         ),
                       ),
                     ],
@@ -357,12 +329,9 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
           ),
           error: (err, _) => Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Text(
-              t.marketRadarLoadFailed(err.toString()),
-              style: AppTypography.footnote.copyWith(
-                color: theme.colorScheme.error,
-              ),
-              textAlign: TextAlign.center,
+            child: AppEmptyState.error(
+              title: t.errorSomethingWentWrong,
+              message: t.marketRadarLoadFailed(err.toString()),
             ),
           ),
         ),
@@ -372,15 +341,11 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
 
   Widget _buildCategoryChip(String label, String key, String currentCategory) {
     final isSelected = key == currentCategory;
-    return ChoiceChip(
-      label: Text(label),
+    return SleraFilterChip(
+      label: label,
       selected: isSelected,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
-      labelStyle: AppTypography.caption1Emphasized.copyWith(
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-      ),
-      onSelected: (val) {
-        if (val) {
+      onSelected: () {
+        if (!isSelected) {
           ref.read(foodIndexFilterProvider.notifier).setCategory(key);
         }
       },
@@ -391,7 +356,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
   // TAB 1: 9 Bahan Pokok & Store Spread
   // -------------------------------------------------------------
   Widget _buildSembakoBasketTab(
-    ThemeData theme,
+    AppThemeExtension ext,
     String currency,
     UserPersonalization personalization,
     AsyncValue<MarketBasketTrend> basketAsync,
@@ -433,23 +398,27 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                       Text(
                         t.marketRadarSubtitle,
                         style: AppTypography.caption1.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: ext.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Row(
                         children: [
                           AppIcon(
                             AppIcons.location,
                             selected: true,
-                            size: AppIconSize.inline - 3,
-                            color: theme.colorScheme.primary,
+                            size: AppIconSize.xs,
+                            color: ext.primaryText,
                           ),
-                          const SizedBox(width: AppSpacing.xxs * 2),
-                          Text(
-                            regionLabel,
-                            style: AppTypography.caption1Emphasized.copyWith(
-                              color: theme.colorScheme.primary,
+                          const SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              regionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption1Emphasized.copyWith(
+                                color: ext.primaryText,
+                              ),
                             ),
                           ),
                         ],
@@ -457,48 +426,16 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: trend.isFromCache
-                        ? theme.colorScheme.surfaceContainerHighest
-                        : AppColors.success.withValues(alpha: 0.12),
-                    borderRadius: AppRadius.pillRadius,
-                    border: Border.all(
-                      color: trend.isFromCache
-                          ? theme.colorScheme.outlineVariant
-                          : AppColors.success.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: trend.isFromCache
-                              ? theme.colorScheme.onSurfaceVariant
-                              : AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        trend.isFromCache
-                            ? t.marketRadarOfflineBadge
-                            : t.marketRadarLiveBadge,
-                        style: AppTypography.caption2Emphasized.copyWith(
-                          color: trend.isFromCache
-                              ? theme.colorScheme.onSurfaceVariant
-                              : AppColors.success,
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: AppSpacing.sm),
+                SleraBadge(
+                  label: trend.isFromCache
+                      ? t.marketRadarOfflineBadge
+                      : t.marketRadarLiveBadge,
+                  tone: trend.isFromCache
+                      ? SleraBadgeTone.neutral
+                      : SleraBadgeTone.success,
+                  compact: true,
+                  showBorder: true,
                 ),
               ],
             ),
@@ -506,22 +443,9 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
 
             // Traditional vs Supermarket Price Spread Banner
             if (tradMarket != null && supermarket != null)
-              Container(
+              SleraCard.tonal(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      theme.colorScheme.primary.withValues(alpha: 0.08),
-                      AppColors.success.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                  ),
-                ),
+                borderRadius: AppRadius.md,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -531,7 +455,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                           AppIcons.tag,
                           selected: true,
                           size: AppIconSize.inline,
-                          color: AppThemeExtension.of(context).successText,
+                          color: ext.successText,
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
@@ -540,7 +464,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                               savingsPct.toStringAsFixed(1),
                             ),
                             style: AppTypography.caption1Emphasized.copyWith(
-                              color: theme.colorScheme.onSurface,
+                              color: ext.textPrimary,
                             ),
                           ),
                         ),
@@ -581,7 +505,9 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
               children: [
                 Text(
                   t.marketRadarSembakoSectionTitle,
-                  style: AppTypography.subheadlineEmphasized,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.textPrimary,
+                  ),
                 ),
                 Text(
                   t.marketRadarCoverage(
@@ -589,7 +515,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
                     trend.itemCount,
                   ),
                   style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
               ],
@@ -618,14 +544,10 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
         child: Center(child: AppleSmallLoadingIndicator()),
       ),
       error: (err, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.huge),
-        child: Center(
-          child: Text(
-            err.toString(),
-            style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.error,
-            ),
-          ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+        child: AppEmptyState.error(
+          title: t.errorSomethingWentWrong,
+          message: err.toString(),
         ),
       ),
     );
@@ -648,7 +570,7 @@ class _RegionalPriceIndexCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.outlined(
@@ -657,7 +579,7 @@ class _RegionalPriceIndexCard extends StatelessWidget {
       },
       borderRadius: AppRadius.md,
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+      borderColor: ext.borderHairline,
       child: Row(
         children: [
           Expanded(
@@ -666,33 +588,27 @@ class _RegionalPriceIndexCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      item.ingredient,
-                      style: AppTypography.subheadlineEmphasized,
+                    Flexible(
+                      child: Text(
+                        item.ingredient,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
                     ),
                     if (item.isStrategic) ...[
                       const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
-                        ),
-                        child: Text(
-                          t.marketRadarStrategicBadge,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontSize: 9,
-                          ),
-                        ),
+                      SleraBadge(
+                        label: t.marketRadarStrategicBadge,
+                        tone: SleraBadgeTone.primary,
+                        compact: true,
                       ),
                     ],
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   t.marketRadarRangeLabel(
                     _formatCurrency(item.minPrice, currency, personalization),
@@ -700,20 +616,20 @@ class _RegionalPriceIndexCard extends StatelessWidget {
                     item.unit,
                   ),
                   style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 _formatCurrency(item.averagePrice, currency, personalization),
-                style: AppTypography.subheadline.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
@@ -764,59 +680,45 @@ class _StoreBasketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final ext = AppThemeExtension.of(context);
 
-    return Container(
+    return SleraCard.elevated(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: isCheaper
-              ? AppColors.success.withValues(alpha: 0.5)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
+      borderRadius: AppRadius.sm,
+      borderColor: isCheaper
+          ? ext.successText.withValues(alpha: 0.45)
+          : ext.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                storeType,
-                style: AppTypography.caption2.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  storeType,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption2.copyWith(
+                    color: ext.textSecondary,
+                  ),
                 ),
               ),
-              if (isCheaper)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                  ),
-                  child: Text(
-                    AppLocalizations.of(context)!.marketRadarCheapestBadge,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      fontSize: 9,
-                      color: AppColors.success,
-                    ),
-                  ),
+              if (isCheaper) ...[
+                const SizedBox(width: AppSpacing.xs),
+                SleraBadge(
+                  label: AppLocalizations.of(context)!.marketRadarCheapestBadge,
+                  tone: SleraBadgeTone.success,
+                  compact: true,
                 ),
+              ],
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             _formatCurrency(amount, currency, personalization),
             style: AppTypography.subheadlineEmphasized.copyWith(
-              color: isCheaper
-                  ? AppColors.success
-                  : theme.colorScheme.onSurface,
+              color: isCheaper ? ext.successText : ext.textPrimary,
             ),
           ),
         ],
@@ -855,7 +757,7 @@ class _CommodityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
     return SleraCard.outlined(
@@ -864,7 +766,7 @@ class _CommodityCard extends StatelessWidget {
       },
       borderRadius: AppRadius.md,
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+      borderColor: ext.borderHairline,
       child: Row(
         children: [
           Expanded(
@@ -873,37 +775,46 @@ class _CommodityCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(item.name, style: AppTypography.subheadlineEmphasized),
+                    Flexible(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       '/${item.unit}',
                       style: AppTypography.caption2.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: ext.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   t.marketRadarRangeNoUnitLabel(
                     _formatCurrency(item.minPrice, currency, personalization),
                     _formatCurrency(item.maxPrice, currency, personalization),
                   ),
                   style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: ext.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 _formatCurrency(item.averagePrice, currency, personalization),
-                style: AppTypography.subheadline.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
+                style: AppTypography.subheadlineEmphasized.copyWith(
+                  color: ext.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
@@ -950,7 +861,7 @@ class _MarketPriceTrendRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final isRising = trend == 'rising';
     final isFalling = trend == 'falling';
 
@@ -975,12 +886,12 @@ class _MarketPriceTrendRow extends StatelessWidget {
           icon: trendIcon,
           compact: true,
         ),
-        const SizedBox(width: AppSpacing.xxs * 2),
+        const SizedBox(width: AppSpacing.xs),
         AppIcon(
           AppIcons.edit,
           selected: true,
-          size: AppIconSize.inline - 2,
-          color: theme.colorScheme.primary.withValues(alpha: 0.6),
+          size: AppIconSize.xs,
+          color: ext.primaryText.withValues(alpha: 0.7),
         ),
       ],
     );

@@ -93,6 +93,7 @@ class AppColors {
   static const Color warningTextDark = Color(0xFFFFC44D);
 
   static const Color error = Color(0xFFC8232C);
+  static const Color errorDark = Color(0xFFFF6B70); // WCAG AA on dark surfaces
   static const Color errorSurface = Color(0xFFFFF0F1);
   static const Color errorSurfaceDark = Color(0xFF2E1416);
   static const Color errorText = Color(0xFFA81B23);
@@ -115,6 +116,7 @@ class AppColors {
   static const Color overlayMidWhite = Color(0x3DFFFFFF); // 24% white
   static const Color scrim = Color(0xFF000000);
   static const Color cardShadowDark = Color(0x33000000);
+  static const Color floatingShadowDark = Color(0x52000000);
   static const Color cardShadowLight = Color(0x12000000);
   static const Color ctaShadow = Color(0x38FF383C);
   static const Color inputFocusShadow = Color(0x2EFF383C);
@@ -124,10 +126,15 @@ class AppColors {
   static const Color navBgLight = Color(0xFFFFFFFF); // light mode
   static const Color navActive = Color(0xFFFF383C);
   static const Color navInactive = Color(0xFF787571);
+  static const Color navInactiveDark = Color(0xFF8E8E95);
 
   // ── AI & Probabilistic ────────────────────────────────────────────────────
   static const Color aiProcessing = Color(0xFF8E8E93);
   static const Color aiMagic = Color(0xFF5856D6);
+  static const Color aiSurface = Color(0xFFF0EFFF);
+  static const Color aiSurfaceDark = Color(0xFF212040);
+  static const Color aiText = Color(0xFF4745B5); // >= 4.5:1 on white/aiSurface
+  static const Color aiTextDark = Color(0xFFA8A6FF); // >= 4.5:1 on obsidian
   static const Color aiGlass = Color(0x1AFFFFFF);
   static const Color probabilisticBorder = Color(0x4D8E8E93);
 

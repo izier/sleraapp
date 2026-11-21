@@ -5,9 +5,11 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -234,7 +236,7 @@ class _AutoReplenishStaplesSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final isIndonesian = locale.languageCode.toLowerCase().startsWith('id');
@@ -247,371 +249,390 @@ class _AutoReplenishStaplesSheetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-            Text(
-              isIndonesian
-                  ? 'Otomatis masukkan barang pokok ke daftar belanja saat stok dapur menipis atau setiap jadwal mingguan.'
-                  : 'Automatically queue staple items into your household shopping list when pantry stock runs low or on a weekly schedule.',
-              style: AppTypography.footnote.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+        Text(
+          isIndonesian
+              ? 'Otomatis masukkan barang pokok ke daftar belanja saat stok dapur menipis atau setiap jadwal mingguan.'
+              : 'Automatically queue staple items into your household shopping list when pantry stock runs low or on a weekly schedule.',
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
 
-            // Starter Presets Carousel
-            Text(
-              isIndonesian ? 'Barang Pokok Populer (1-Sentuh)' : 'Quick Staple Presets (1-Tap)',
-              style: AppTypography.subheadlineEmphasized,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                itemCount: _starterPresets.length,
-                separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
-                itemBuilder: (context, index) {
-                  final p = _starterPresets[index];
-                  final isAlreadyAdded = activeSlugs.contains(p.id);
-                  final labelName = isIndonesian ? p.nameId : p.nameEn;
+        // Starter Presets Carousel
+        Text(
+          isIndonesian
+              ? 'Barang Pokok Populer (1-Sentuh)'
+              : 'Quick Staple Presets (1-Tap)',
+          style: AppTypography.subheadlineEmphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          child: Row(
+            children: [
+              for (int index = 0; index < _starterPresets.length; index++) ...[
+                if (index > 0) const SizedBox(width: AppSpacing.xs),
+                Builder(
+                  builder: (context) {
+                    final p = _starterPresets[index];
+                    final isAlreadyAdded = activeSlugs.contains(p.id);
+                    final labelName = isIndonesian ? p.nameId : p.nameEn;
 
-                  return ActionChip(
-                    avatar: Text(p.emoji, style: AppTypography.footnote),
-                    label: Text(
-                      isAlreadyAdded ? '$labelName ✓' : labelName,
-                      style: AppTypography.footnote.copyWith(
-                        fontWeight: isAlreadyAdded ? FontWeight.w700 : FontWeight.w500,
-                        color: isAlreadyAdded
-                            ? AppThemeExtension.of(context).successText
-                            : theme.colorScheme.onSurface,
+                    return SleraFilterChip(
+                      leading: Text(
+                        p.emoji,
+                        style: AppTypography.subheadline,
                       ),
-                    ),
-                    backgroundColor: isAlreadyAdded
-                        ? AppThemeExtension.of(context).successBg
-                        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    side: BorderSide(
-                      color: isAlreadyAdded
-                          ? AppThemeExtension.of(context).successText
-                          : theme.colorScheme.outlineVariant,
-                    ),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.pillRadius,
-                    ),
-                    onPressed: isAlreadyAdded
-                        ? null
-                        : () => _addPresetRule(
-                              p.id,
-                              labelName,
-                              p.min,
-                              p.restock,
-                              p.unit,
-                            ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Active Rules Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${isIndonesian ? "Aturan Aktif" : "Active Staple Rules"} (${rules.length})',
-                  style: AppTypography.subheadlineEmphasized,
-                ),
-                SleraButton.ghost(
-                  size: SleraButtonSize.small,
-                  onPressed: () {
-                    setState(() => _isCreatingCustom = !_isCreatingCustom);
+                      label: isAlreadyAdded ? '$labelName ✓' : labelName,
+                      selected: isAlreadyAdded,
+                      onSelected: () {
+                        if (isAlreadyAdded) return;
+                        _addPresetRule(
+                          p.id,
+                          labelName,
+                          p.min,
+                          p.restock,
+                          p.unit,
+                        );
+                      },
+                    );
                   },
-                  icon: AppIcon(
-                    _isCreatingCustom ? AppIcons.removeCircle : AppIcons.addCircle,
-                    size: AppIconSize.inline,
-                  ),
-                  label: _isCreatingCustom
-                      ? (isIndonesian ? 'Batal' : 'Cancel')
-                      : (isIndonesian ? 'Tambah Baru' : 'Add Custom'),
                 ),
               ],
-            ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
 
-            if (_isCreatingCustom) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: theme.colorScheme.primary),
+        // Active Rules Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '${isIndonesian ? "Aturan Aktif" : "Active Staple Rules"} (${rules.length})',
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            SleraButton.ghost(
+              size: SleraButtonSize.small,
+              onPressed: () {
+                setState(() => _isCreatingCustom = !_isCreatingCustom);
+              },
+              icon: AppIcon(
+                _isCreatingCustom ? AppIcons.removeCircle : AppIcons.addCircle,
+                size: AppIconSize.inline,
+              ),
+              label: _isCreatingCustom
+                  ? (isIndonesian ? 'Batal' : 'Cancel')
+                  : (isIndonesian ? 'Tambah Baru' : 'Add Custom'),
+            ),
+          ],
+        ),
+
+        if (_isCreatingCustom) ...[
+          const SizedBox(height: AppSpacing.xs),
+          SleraCard.outlined(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            borderRadius: AppRadius.lg,
+            color: ext.surfaceAltColor,
+            borderColor: ext.tonalBorder,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isIndonesian
+                      ? 'Tambah Aturan Pokok Baru'
+                      : 'Create Auto-Replenish Rule',
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.textPrimary,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                const SizedBox(height: AppSpacing.sm),
+                AppTextField(
+                  controller: _nameController,
+                  labelText: isIndonesian ? 'Nama Bahan' : 'Ingredient Name',
+                  hintText: isIndonesian
+                      ? 'mis. Kopi Bubuk, Gula Pasir'
+                      : 'e.g. Coffee Beans, Olive Oil',
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
                   children: [
-                    Text(
-                      isIndonesian ? 'Tambah Aturan Pokok Baru' : 'Create Auto-Replenish Rule',
-                      style: AppTypography.subheadlineEmphasized,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppTextField(
-                      controller: _nameController,
-                      labelText: isIndonesian ? 'Nama Bahan' : 'Ingredient Name',
-                      hintText: isIndonesian ? 'mis. Kopi Bubuk, Gula Pasir' : 'e.g. Coffee Beans, Olive Oil',
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t?.minThresholdLabel ??
-                                    (isIndonesian
-                                        ? 'Batas Minimum (≤)'
-                                        : 'Min Threshold (≤)'),
-                                style: AppTypography.caption1,
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  SleraIconButton.ghost(
-                                    size: SleraIconButtonSize.small,
-                                    appIcon: AppIcons.removeCircle,
-                                    onPressed: _minThreshold > 1
-                                        ? () => setState(() => _minThreshold -= 1)
-                                        : null,
-                                  ),
-                                  Text(
-                                    _minThreshold == _minThreshold.toInt()
-                                        ? '${_minThreshold.toInt()}'
-                                        : '$_minThreshold',
-                                    style: AppTypography.subheadlineEmphasized,
-                                  ),
-                                  SleraIconButton.ghost(
-                                    size: SleraIconButtonSize.small,
-                                    appIcon: AppIcons.addCircle,
-                                    onPressed: () => setState(() => _minThreshold += 1),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t?.restockAmountLabel ??
-                                    (isIndonesian
-                                        ? 'Jumlah Restock (+)'
-                                        : 'Restock Amount (+)'),
-                                style: AppTypography.caption1,
-                              ),
-                              const SizedBox(height: AppSpacing.xxs * 2),
-                              Row(
-                                children: [
-                                  SleraIconButton.ghost(
-                                    size: SleraIconButtonSize.small,
-                                    appIcon: AppIcons.removeCircle,
-                                    onPressed: _restockAmount > 1
-                                        ? () => setState(() => _restockAmount -= 1)
-                                        : null,
-                                  ),
-                                  Text(
-                                    _restockAmount == _restockAmount.toInt()
-                                        ? '${_restockAmount.toInt()}'
-                                        : '$_restockAmount',
-                                    style: AppTypography.subheadlineEmphasized,
-                                  ),
-                                  SleraIconButton.ghost(
-                                    size: SleraIconButtonSize.small,
-                                    appIcon: AppIcons.addCircle,
-                                    onPressed: () => setState(() => _restockAmount += 1),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        DropdownButton<String>(
-                          value: _unit,
-                          items: _unitOptions
-                              .map((u) => DropdownMenuItem(value: u, child: Text(u)))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _unit = val);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    // Trigger Mode Segmented
-                    SleraTabBar<AutoReplenishTriggerType>(
-                      selectedValue: _triggerType,
-                      onChanged: (val) => setState(() => _triggerType = val),
-                      items: [
-                        SleraTabItem(
-                          value: AutoReplenishTriggerType.threshold,
-                          label: t?.triggerWhenLow ??
-                              (isIndonesian ? 'Saat Menipis' : 'When Low'),
-                        ),
-                        SleraTabItem(
-                          value: AutoReplenishTriggerType.weeklySchedule,
-                          label: t?.triggerWeekly ??
-                              (isIndonesian ? 'Jadwal Mingguan' : 'Weekly'),
-                        ),
-                        SleraTabItem(
-                          value: AutoReplenishTriggerType.both,
-                          label: t?.triggerBoth ??
-                              (isIndonesian ? 'Keduanya' : 'Both'),
-                        ),
-                      ],
-                    ),
-                    if (_triggerType != AutoReplenishTriggerType.threshold) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isIndonesian ? 'Hari Restock:' : 'Restock Day:',
-                            style: AppTypography.caption1,
+                            t?.minThresholdLabel ??
+                                (isIndonesian
+                                    ? 'Batas Minimum (≤)'
+                                    : 'Min Threshold (≤)'),
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
-                          DropdownButton<int>(
-                            value: _scheduledWeekday,
-                            items: List.generate(7, (i) => i + 1)
-                                .map((w) => DropdownMenuItem(
-                                      value: w,
-                                      child: Text(_weekdayName(w, isIndonesian)),
-                                    ))
-                                .toList(),
-                            onChanged: (val) {
-                              if (val != null) setState(() => _scheduledWeekday = val);
-                            },
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: [
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.removeCircle,
+                                onPressed: _minThreshold > 1
+                                    ? () => setState(() => _minThreshold -= 1)
+                                    : null,
+                              ),
+                              Text(
+                                _minThreshold == _minThreshold.toInt()
+                                    ? '${_minThreshold.toInt()}'
+                                    : '$_minThreshold',
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                              ),
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.addCircle,
+                                onPressed: () =>
+                                    setState(() => _minThreshold += 1),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    SleraButton.filled(
-                      width: double.infinity,
-                      onPressed: _saveCustomRule,
-                      label: isIndonesian ? 'Simpan Aturan' : 'Save Rule',
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t?.restockAmountLabel ??
+                                (isIndonesian
+                                    ? 'Jumlah Restock (+)'
+                                    : 'Restock Amount (+)'),
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: [
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.removeCircle,
+                                onPressed: _restockAmount > 1
+                                    ? () => setState(() => _restockAmount -= 1)
+                                    : null,
+                              ),
+                              Text(
+                                _restockAmount == _restockAmount.toInt()
+                                    ? '${_restockAmount.toInt()}'
+                                    : '$_restockAmount',
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                              ),
+                              SleraIconButton.ghost(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.addCircle,
+                                onPressed: () =>
+                                    setState(() => _restockAmount += 1),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    DropdownButton<String>(
+                      value: _unit,
+                      items: _unitOptions
+                          .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _unit = val);
+                      },
                     ),
                   ],
                 ),
-              ),
-            ],
-
-            const SizedBox(height: AppSpacing.sm),
-            rulesAsync.when(
-              data: (items) {
-                if (items.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                    child: Center(
-                      child: Text(
-                        isIndonesian
-                            ? 'Belum ada aturan barang pokok. Pilih preset di atas atau tambah baru.'
-                            : 'No auto-replenish staples set yet. Tap a quick preset above or create one!',
-                        style: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+                const SizedBox(height: AppSpacing.sm),
+                // Trigger Mode Segmented
+                SleraTabBar<AutoReplenishTriggerType>(
+                  selectedValue: _triggerType,
+                  onChanged: (val) => setState(() => _triggerType = val),
+                  items: [
+                    SleraTabItem(
+                      value: AutoReplenishTriggerType.threshold,
+                      label: t?.triggerWhenLow ??
+                          (isIndonesian ? 'Saat Menipis' : 'When Low'),
                     ),
-                  );
-                }
-
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final rule = items[index];
-
-                    final triggerDescription = switch (rule.triggerType) {
-                      AutoReplenishTriggerType.threshold =>
-                        isIndonesian ? 'Saat stok ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit}' : 'When stock ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit}',
-                      AutoReplenishTriggerType.weeklySchedule =>
-                        isIndonesian ? 'Setiap ${_weekdayName(rule.scheduledWeekday, true)}' : 'Every ${_weekdayName(rule.scheduledWeekday, false)}',
-                      AutoReplenishTriggerType.both =>
-                        isIndonesian ? 'Saat ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} atau tiap ${_weekdayName(rule.scheduledWeekday, true)}' : 'When ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} or every ${_weekdayName(rule.scheduledWeekday, false)}',
-                    };
-
-                    return SleraCard.outlined(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
+                    SleraTabItem(
+                      value: AutoReplenishTriggerType.weeklySchedule,
+                      label: t?.triggerWeekly ??
+                          (isIndonesian ? 'Jadwal Mingguan' : 'Weekly'),
+                    ),
+                    SleraTabItem(
+                      value: AutoReplenishTriggerType.both,
+                      label: t?.triggerBoth ??
+                          (isIndonesian ? 'Keduanya' : 'Both'),
+                    ),
+                  ],
+                ),
+                if (_triggerType != AutoReplenishTriggerType.threshold) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isIndonesian ? 'Hari Restock:' : 'Restock Day:',
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
+                        ),
                       ),
-                      borderRadius: AppRadius.md,
-                      borderColor: rule.isEnabled
-                          ? theme.colorScheme.outlineVariant
-                          : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      DropdownButton<int>(
+                        value: _scheduledWeekday,
+                        items: List.generate(7, (i) => i + 1)
+                            .map((w) => DropdownMenuItem(
+                                  value: w,
+                                  child: Text(_weekdayName(w, isIndonesian)),
+                                ))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _scheduledWeekday = val);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                SleraButton.filled(
+                  width: double.infinity,
+                  onPressed: _saveCustomRule,
+                  label: isIndonesian ? 'Simpan Aturan' : 'Save Rule',
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: AppSpacing.sm),
+        rulesAsync.when(
+          data: (items) {
+            if (items.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: AppEmptyState.empty(
+                  compact: true,
+                  iconPair: AppIcons.pantry,
+                  title: isIndonesian
+                      ? 'Belum ada aturan barang pokok'
+                      : 'No auto-replenish staples yet',
+                  message: isIndonesian
+                      ? 'Pilih preset di atas atau tambah aturan baru.'
+                      : 'Tap a quick preset above or create a custom staple rule.',
+                ),
+              );
+            }
+
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+              itemBuilder: (context, index) {
+                final rule = items[index];
+
+                final triggerDescription = switch (rule.triggerType) {
+                  AutoReplenishTriggerType.threshold => isIndonesian
+                      ? 'Saat stok ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit}'
+                      : 'When stock ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit}',
+                  AutoReplenishTriggerType.weeklySchedule => isIndonesian
+                      ? 'Setiap ${_weekdayName(rule.scheduledWeekday, true)}'
+                      : 'Every ${_weekdayName(rule.scheduledWeekday, false)}',
+                  AutoReplenishTriggerType.both => isIndonesian
+                      ? 'Saat ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} atau tiap ${_weekdayName(rule.scheduledWeekday, true)}'
+                      : 'When ≤ ${rule.minThresholdQuantity} ${rule.quantityUnit} or every ${_weekdayName(rule.scheduledWeekday, false)}',
+                };
+
+                return SleraCard.outlined(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  borderRadius: AppRadius.md,
+                  borderColor: rule.isEnabled
+                      ? ext.borderHairline
+                      : ext.borderHairline.withValues(alpha: 0.45),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      rule.displayName,
-                                      style: AppTypography.subheadlineEmphasized.copyWith(
-                                        color: rule.isEnabled ? null : theme.colorScheme.onSurfaceVariant,
-                                      ),
+                                Flexible(
+                                  child: Text(
+                                    rule.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.subheadlineEmphasized
+                                        .copyWith(
+                                      color: rule.isEnabled
+                                          ? ext.textPrimary
+                                          : ext.textSecondary,
                                     ),
-                                    const SizedBox(width: AppSpacing.xs6),
-                                    SleraBadge(
-                                      label: '+${rule.restockQuantity == rule.restockQuantity.toInt() ? rule.restockQuantity.toInt() : rule.restockQuantity} ${rule.quantityUnit}',
-                                      tone: SleraBadgeTone.primary,
-                                      compact: true,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.xxs),
-                                Text(
-                                  triggerDescription,
-                                  style: AppTypography.caption1.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs6),
+                                SleraBadge(
+                                  label:
+                                      '+${rule.restockQuantity == rule.restockQuantity.toInt() ? rule.restockQuantity.toInt() : rule.restockQuantity} ${rule.quantityUnit}',
+                                  tone: SleraBadgeTone.primary,
+                                  compact: true,
                                 ),
                               ],
                             ),
-                          ),
-                          Switch.adaptive(
-                            value: rule.isEnabled,
-                            activeTrackColor: AppColors.primary,
-                            onChanged: (val) {
-                              ref
-                                  .read(autoReplenishControllerProvider.notifier)
-                                  .toggleRule(rule, val);
-                            },
-                          ),
-                          SleraIconButton.ghost(
-                            size: SleraIconButtonSize.small,
-                            appIcon: AppIcons.delete,
-                            iconColor: theme.colorScheme.error,
-                            onPressed: () {
-                              ref
-                                  .read(autoReplenishControllerProvider.notifier)
-                                  .deleteRule(rule.id);
-                            },
-                          ),
-                        ],
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              triggerDescription,
+                              style: AppTypography.caption1.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
+                      Switch.adaptive(
+                        value: rule.isEnabled,
+                        onChanged: (val) {
+                          ref
+                              .read(autoReplenishControllerProvider.notifier)
+                              .toggleRule(rule, val);
+                        },
+                      ),
+                      SleraIconButton.ghost(
+                        size: SleraIconButtonSize.small,
+                        appIcon: AppIcons.delete,
+                        iconColor: ext.errorText,
+                        onPressed: () {
+                          ref
+                              .read(autoReplenishControllerProvider.notifier)
+                              .deleteRule(rule.id);
+                        },
+                      ),
+                    ],
+                  ),
                 );
               },
-              loading: () => const Center(child: AppleLoadingIndicator()),
-              error: (_, _) => const SizedBox.shrink(),
-            ),
-          ],
-        );
+            );
+          },
+          loading: () => const Center(child: AppleLoadingIndicator()),
+          error: (_, _) => const SizedBox.shrink(),
+        ),
+      ],
+    );
   }
 }
