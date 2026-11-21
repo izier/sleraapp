@@ -6,38 +6,37 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/slera_repost.dart';
 
 /// Stream of all reposts made by a given user.
-final userRepostsProvider = StreamProvider.family<List<SleraRepost>, String>((
-  ref,
-  userId,
-) {
-  if (userId.isEmpty) return Stream.value([]);
+final userRepostsProvider =
+    StreamProvider.autoDispose.family<List<SleraRepost>, String>((ref, userId) {
+      if (userId.isEmpty) return Stream.value([]);
 
-  return FirebaseFirestore.instance
-      .collection('users')
-      .doc(userId)
-      .collection('reposts')
-      .orderBy('repostedAt', descending: true)
-      .snapshots()
-      .map((snapshot) {
-        return snapshot.docs
-            .map((doc) => SleraRepost.fromMap(doc.id, doc.data()))
-            .toList();
-      });
-});
+      return FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .collection('reposts')
+          .orderBy('repostedAt', descending: true)
+          .limit(60)
+          .snapshots()
+          .map((snapshot) {
+            return snapshot.docs
+                .map((doc) => SleraRepost.fromMap(doc.id, doc.data()))
+                .toList();
+          });
+    });
 
 /// Stream checking if the currently logged in user has reposted a specific item.
-final isItemRepostedProvider = StreamProvider.family<bool, String>((
+final isItemRepostedProvider = StreamProvider.autoDispose.family<bool, String>((
   ref,
   targetId,
 ) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || targetId.isEmpty) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null || targetId.isEmpty) {
     return Stream.value(false);
   }
 
   return FirebaseFirestore.instance
       .collection('users')
-      .doc(user.id)
+      .doc(userId)
       .collection('reposts')
       .doc(targetId)
       .snapshots()

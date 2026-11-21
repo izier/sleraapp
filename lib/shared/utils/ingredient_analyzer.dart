@@ -13,6 +13,8 @@ class IngredientAnalysis {
 }
 
 class IngredientAnalyzer {
+  static final Map<String, IngredientAnalysis> _analyzeCache = {};
+
   static IngredientAnalysis analyze(String name, {String? storageType}) {
     final lower = name.toLowerCase().trim();
     if (lower.isEmpty) {
@@ -22,6 +24,11 @@ class IngredientAnalyzer {
         shelfLifeDays: 30,
       );
     }
+
+    final storageKey = storageType?.trim().toLowerCase() ?? '';
+    final cacheKey = '$lower|$storageKey';
+    final cached = _analyzeCache[cacheKey];
+    if (cached != null) return cached;
 
     // 1. Resolve canonical ID from food ontology
     final canonicalId = PantryIngredientIds.localFromDisplayName(lower);
@@ -45,11 +52,15 @@ class IngredientAnalyzer {
       storageType: resolvedStorage,
     );
 
-    return IngredientAnalysis(
+    final result = IngredientAnalysis(
       category: category,
       storageType: resolvedStorage,
       shelfLifeDays: shelfLifeDays,
     );
+    if (_analyzeCache.length >= 1024) {
+      _analyzeCache.clear();
+    }
+    return _analyzeCache[cacheKey] = result;
   }
 
   /// Universal supermarket department resolver.
@@ -652,23 +663,23 @@ class IngredientAnalyzer {
     ]);
   }
 
+  static final Map<String, RegExp> _keywordRegexCache = {};
+
   static bool _matchesWord(String text, List<String> keywords) {
     for (final keyword in keywords) {
-      if (keyword.contains(' ')) {
-        // Multi-word phrase: match as sequence with boundaries
-        final pattern = RegExp(
-          '(^|\\s)${RegExp.escape(keyword)}(\\s|\$|[.,!?;:])',
-          caseSensitive: false,
-        );
-        if (pattern.hasMatch(text)) return true;
-      } else {
-        // Single word: use standard \b boundary
-        final pattern = RegExp(
+      final pattern = _keywordRegexCache.putIfAbsent(keyword, () {
+        if (keyword.contains(' ')) {
+          return RegExp(
+            '(^|\\s)${RegExp.escape(keyword)}(\\s|\$|[.,!?;:])',
+            caseSensitive: false,
+          );
+        }
+        return RegExp(
           '\\b${RegExp.escape(keyword)}\\b',
           caseSensitive: false,
         );
-        if (pattern.hasMatch(text)) return true;
-      }
+      });
+      if (pattern.hasMatch(text)) return true;
     }
     return false;
   }

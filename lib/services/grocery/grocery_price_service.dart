@@ -3,35 +3,39 @@ import 'package:intl/intl.dart';
 class GroceryPriceService {
   const GroceryPriceService();
 
+  static final NumberFormat _idrFormat = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+  static final NumberFormat _usdFormat = NumberFormat.currency(
+    locale: 'en_US',
+    symbol: '\$',
+    decimalDigits: 2,
+  );
+  static final NumberFormat _eurFormat = NumberFormat.currency(
+    locale: 'de_DE',
+    symbol: '€',
+    decimalDigits: 2,
+  );
+  static final NumberFormat _gbpFormat = NumberFormat.currency(
+    locale: 'en_GB',
+    symbol: '£',
+    decimalDigits: 2,
+  );
+
   static String formatCurrency(double amount, {String currency = 'IDR'}) {
     if (amount <= 0) return 'Free';
 
     final cleanCurrency = currency.trim().toUpperCase();
     if (cleanCurrency == 'IDR') {
-      final formatted = NumberFormat.currency(
-        locale: 'id_ID',
-        symbol: 'Rp ',
-        decimalDigits: 0,
-      ).format(amount);
-      return formatted;
+      return _idrFormat.format(amount);
     } else if (cleanCurrency == 'USD') {
-      return NumberFormat.currency(
-        locale: 'en_US',
-        symbol: '\$',
-        decimalDigits: 2,
-      ).format(amount);
+      return _usdFormat.format(amount);
     } else if (cleanCurrency == 'EUR') {
-      return NumberFormat.currency(
-        locale: 'de_DE',
-        symbol: '€',
-        decimalDigits: 2,
-      ).format(amount);
+      return _eurFormat.format(amount);
     } else if (cleanCurrency == 'GBP') {
-      return NumberFormat.currency(
-        locale: 'en_GB',
-        symbol: '£',
-        decimalDigits: 2,
-      ).format(amount);
+      return _gbpFormat.format(amount);
     } else {
       return '$cleanCurrency ${amount.toStringAsFixed(2)}';
     }

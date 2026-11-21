@@ -32,8 +32,7 @@ class PollBubble extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final user = ref.watch(authStateProvider).value;
-    final currentUserId = user?.id;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     final isCreator = message.senderId == currentUserId;
     final isClosed = message.pollClosed;

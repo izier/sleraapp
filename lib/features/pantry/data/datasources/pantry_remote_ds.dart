@@ -385,15 +385,22 @@ class PantryRemoteDataSource {
     return a.toUtc().millisecondsSinceEpoch == b.toUtc().millisecondsSinceEpoch;
   }
 
+  static final RegExp _slugNonAlnumRegex = RegExp(r'[^a-z0-9]+');
+  static final RegExp _slugMultiUnderscoreRegex = RegExp(r'_+');
+  static final RegExp _slugEdgeUnderscoreRegex = RegExp(r'^_|_$');
+  static final RegExp _slugTrailingUnderscoreRegex = RegExp(r'_$');
+
   String _slug(String value, {int maxLength = 48}) {
     final normalized = value
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'_+'), '_')
-        .replaceAll(RegExp(r'^_|_$'), '')
+        .replaceAll(_slugNonAlnumRegex, '_')
+        .replaceAll(_slugMultiUnderscoreRegex, '_')
+        .replaceAll(_slugEdgeUnderscoreRegex, '')
         .trim();
     if (normalized.length <= maxLength) return normalized;
-    return normalized.substring(0, maxLength).replaceAll(RegExp(r'_$'), '');
+    return normalized
+        .substring(0, maxLength)
+        .replaceAll(_slugTrailingUnderscoreRegex, '');
   }
 
   /// Legacy path used by older app versions (`pantry/{userId}/items`).

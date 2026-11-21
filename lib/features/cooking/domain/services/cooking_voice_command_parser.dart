@@ -971,8 +971,45 @@ _ParsedCommand? _parseIndonesian(String words) {
   return null;
 }
 
+final RegExp _voiceWhitespaceRegex = RegExp(r'\s+');
+final Map<String, RegExp> _stepNumberRegexCache = {};
+final RegExp _durationRegex = RegExp(
+  r'(\d+)\s*(hour|hours|hr|hrs|jam|minute|minutes|min|mins|menit|second|seconds|sec|secs|detik)',
+);
+final RegExp _timerSubjectRegex = RegExp(r'(?:for|timer)\s+([a-z0-9 ]+)$');
+final List<RegExp> _englishShoppingPatterns = [
+  RegExp(r'^add\s+(.+?)\s+to\s+(?:the\s+)?shopping(?:\s+list)?$'),
+  RegExp(r"^(?:i am|i'm)\s+out\s+of\s+(.+)$"),
+  RegExp(r'^out\s+of\s+(.+)$'),
+  RegExp(r'^buy\s+(.+)$'),
+];
+final List<RegExp> _englishUsedPatterns = [
+  RegExp(r'^mark\s+(.+?)\s+(?:as\s+)?used$'),
+  RegExp(r'^i\s+used\s+(.+)$'),
+  RegExp(r'^used\s+(.+)$'),
+];
+final List<RegExp> _englishLeftoverPatterns = [
+  RegExp(r'^save\s+leftover\s+(.+)$'),
+  RegExp(r'^save\s+leftovers?\s+(.+)$'),
+  RegExp(r'^leftover\s+(.+)$'),
+];
+final List<RegExp> _indonesianShoppingPatterns = [
+  RegExp(r'^(?:tambah|tambahkan|masukkan)\s+(.+?)\s+ke\s+belanja$'),
+  RegExp(r'^beli\s+(.+)$'),
+  RegExp(r'^(.+?)\s+habis$'),
+];
+final List<RegExp> _indonesianUsedPatterns = [
+  RegExp(r'^tandai\s+(.+?)\s+(?:sudah\s+)?(?:dipakai|terpakai)$'),
+  RegExp(r'^(?:saya|aku)\s+pakai\s+(.+)$'),
+  RegExp(r'^(.+?)\s+sudah\s+dipakai$'),
+];
+final List<RegExp> _indonesianLeftoverPatterns = [
+  RegExp(r'^simpan\s+sisa\s+(.+)$'),
+  RegExp(r'^sisa\s+(.+)$'),
+];
+
 String _normalizeWords(String words) {
-  return words.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return words.trim().toLowerCase().replaceAll(_voiceWhitespaceRegex, ' ');
 }
 
 bool _hasAny(String words, List<String> phrases) {
@@ -981,12 +1018,16 @@ bool _hasAny(String words, List<String> phrases) {
 
 int? _extractStepNumber(String words, List<String> labels) {
   for (final label in labels) {
-    final numericMatch = RegExp('$label\\s+(\\d+)').firstMatch(words);
+    final regex = _stepNumberRegexCache.putIfAbsent(
+      label,
+      () => RegExp('$label\\s+(\\d+)'),
+    );
+    final numericMatch = regex.firstMatch(words);
     if (numericMatch != null) {
       return int.tryParse(numericMatch.group(1) ?? '');
     }
   }
-  final wordNumbers = <String, int>{
+  const wordNumbers = <String, int>{
     'one': 1,
     'two': 2,
     'three': 3,
@@ -1017,9 +1058,7 @@ int? _extractStepNumber(String words, List<String> labels) {
 }
 
 int? _extractDurationSeconds(String words) {
-  final match = RegExp(
-    r'(\d+)\s*(hour|hours|hr|hrs|jam|minute|minutes|min|mins|menit|second|seconds|sec|secs|detik)',
-  ).firstMatch(words);
+  final match = _durationRegex.firstMatch(words);
   if (match == null) return null;
   final value = int.tryParse(match.group(1) ?? '');
   final unit = match.group(2) ?? '';
@@ -1042,7 +1081,7 @@ int? _extractDurationSeconds(String words) {
 }
 
 String? _extractTimerSubject(String words) {
-  final named = RegExp(r'(?:for|timer)\s+([a-z0-9 ]+)$').firstMatch(words);
+  final named = _timerSubjectRegex.firstMatch(words);
   return _cleanSubject(named?.group(1));
 }
 
@@ -1056,61 +1095,31 @@ String? _subjectAfter(String words, List<String> markers) {
 }
 
 String? _englishShoppingSubject(String words) {
-  final patterns = [
-    RegExp(r'^add\s+(.+?)\s+to\s+(?:the\s+)?shopping(?:\s+list)?$'),
-    RegExp(r"^(?:i am|i'm)\s+out\s+of\s+(.+)$"),
-    RegExp(r'^out\s+of\s+(.+)$'),
-    RegExp(r'^buy\s+(.+)$'),
-  ];
-  return _subjectFromPatterns(words, patterns) ??
+  return _subjectFromPatterns(words, _englishShoppingPatterns) ??
       _subjectAfter(words, const ['add to shopping', 'buy']);
 }
 
 String? _englishUsedSubject(String words) {
-  final patterns = [
-    RegExp(r'^mark\s+(.+?)\s+(?:as\s+)?used$'),
-    RegExp(r'^i\s+used\s+(.+)$'),
-    RegExp(r'^used\s+(.+)$'),
-  ];
-  return _subjectFromPatterns(words, patterns) ??
+  return _subjectFromPatterns(words, _englishUsedPatterns) ??
       _subjectAfter(words, const ['mark used', 'i used']);
 }
 
 String? _englishLeftoverSubject(String words) {
-  final patterns = [
-    RegExp(r'^save\s+leftover\s+(.+)$'),
-    RegExp(r'^save\s+leftovers?\s+(.+)$'),
-    RegExp(r'^leftover\s+(.+)$'),
-  ];
-  return _subjectFromPatterns(words, patterns);
+  return _subjectFromPatterns(words, _englishLeftoverPatterns);
 }
 
 String? _indonesianShoppingSubject(String words) {
-  final patterns = [
-    RegExp(r'^(?:tambah|tambahkan|masukkan)\s+(.+?)\s+ke\s+belanja$'),
-    RegExp(r'^beli\s+(.+)$'),
-    RegExp(r'^(.+?)\s+habis$'),
-  ];
-  return _subjectFromPatterns(words, patterns) ??
+  return _subjectFromPatterns(words, _indonesianShoppingPatterns) ??
       _subjectAfter(words, const ['tambah ke belanja', 'beli']);
 }
 
 String? _indonesianUsedSubject(String words) {
-  final patterns = [
-    RegExp(r'^tandai\s+(.+?)\s+(?:sudah\s+)?(?:dipakai|terpakai)$'),
-    RegExp(r'^(?:saya|aku)\s+pakai\s+(.+)$'),
-    RegExp(r'^(.+?)\s+sudah\s+dipakai$'),
-  ];
-  return _subjectFromPatterns(words, patterns) ??
+  return _subjectFromPatterns(words, _indonesianUsedPatterns) ??
       _subjectAfter(words, const ['tandai terpakai', 'saya pakai']);
 }
 
 String? _indonesianLeftoverSubject(String words) {
-  final patterns = [
-    RegExp(r'^simpan\s+sisa\s+(.+)$'),
-    RegExp(r'^sisa\s+(.+)$'),
-  ];
-  return _subjectFromPatterns(words, patterns);
+  return _subjectFromPatterns(words, _indonesianLeftoverPatterns);
 }
 
 String? _subjectFromPatterns(String words, List<RegExp> patterns) {

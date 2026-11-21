@@ -149,13 +149,17 @@ const onIngredientPriceContributionCreated = onDocumentCreated(
       const legacyRef = db.collection("ingredient_prices").doc(legacyDocId);
 
       const result = await db.runTransaction(async (transaction) => {
-        const dailySnapshot = await transaction.get(dailyRef);
-        const fingerprintSnapshot = await transaction.get(fingerprintRef);
-        const indexSnapshots = [];
-        for (const ref of indexRefs) {
-          indexSnapshots.push(await transaction.get(ref));
-        }
-        const legacySnapshot = await transaction.get(legacyRef);
+        const [
+          dailySnapshot,
+          fingerprintSnapshot,
+          legacySnapshot,
+          ...indexSnapshots
+        ] = await transaction.getAll(
+            dailyRef,
+            fingerprintRef,
+            legacyRef,
+            ...indexRefs,
+        );
 
         const existingForModeration = indexSnapshots
             .filter((snapshot) => snapshot.exists)

@@ -39,6 +39,26 @@ import '../widgets/chat_delete_modal.dart';
 import '../widgets/chat_mute_modal.dart';
 import 'profile_picture_viewer_page.dart';
 
+final RegExp _chatUrlRegex = RegExp(r'https?://[^\s]+');
+final Map<String, DateFormat> _chatDetailDateTimeFormatCache = {};
+final Map<String, DateFormat> _chatDetailDateFormatCache = {};
+
+DateFormat _chatDetailDateTimeFormat() {
+  final locale = Intl.defaultLocale ?? '';
+  return _chatDetailDateTimeFormatCache.putIfAbsent(
+    locale,
+    () => DateFormat('MMM d, yyyy · HH:mm'),
+  );
+}
+
+DateFormat _chatDetailDateFormat() {
+  final locale = Intl.defaultLocale ?? '';
+  return _chatDetailDateFormatCache.putIfAbsent(
+    locale,
+    () => DateFormat('MMM d, yyyy'),
+  );
+}
+
 class ChatDetailMediaItem {
   const ChatDetailMediaItem({
     required this.url,
@@ -245,25 +265,39 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
-    final rooms = ref.watch(chatRoomsProvider).value ?? [];
-    final currentRoom = rooms.firstWhere(
-      (r) => r.id == widget.roomId,
-      orElse: () => ChatRoom(
-        id: widget.roomId,
-        participantIds: const [],
-        participantNames: const {},
-      ),
+    final roomStreamAsync = ref.watch(
+      singleChatRoomStreamProvider(widget.roomId),
     );
+    final fallbackRoom = roomStreamAsync.value != null
+        ? null
+        : ref.watch(
+            chatRoomsProvider.select((roomsAsync) {
+              final list = roomsAsync.value;
+              if (list == null) return null;
+              for (final room in list) {
+                if (room.id == widget.roomId) return room;
+              }
+              return null;
+            }),
+          );
+    final currentRoom =
+        roomStreamAsync.value ??
+        fallbackRoom ??
+        ChatRoom(
+          id: widget.roomId,
+          participantIds: const [],
+          participantNames: const {},
+        );
 
     final otherProfileAsync = widget.otherParticipantId != null
         ? ref.watch(userProfileProvider(widget.otherParticipantId!))
         : const AsyncValue.data(null);
     final otherProfile = otherProfileAsync.value;
 
-    final isPinned = currentRoom.pinnedByUsers.contains(currentUser?.id);
-    final isMuted = currentRoom.isMutedFor(currentUser?.id ?? '');
+    final isPinned = currentRoom.pinnedByUsers.contains(currentUserId);
+    final isMuted = currentRoom.isMutedFor(currentUserId ?? '');
     final isGroup = currentRoom.isGroup;
 
     final messages = ref.watch(chatMessagesProvider(widget.roomId)).value ?? [];
@@ -658,7 +692,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     currentRoom.participantNames[m
                                         .message
                                         .senderId] ??
-                                    (m.message.senderId == currentUser?.id
+                                    (m.message.senderId == currentUserId
                                         ? t.you
                                         : null),
                                 timestamp: m.message.timestamp,
@@ -677,46 +711,50 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         onLongPress: () {
                           _showGoToMessageDialog(context, item.message.id);
                         },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CachedNetworkImage(
-                              imageUrl: displayUrl,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) => Container(
-                                color: ext.surfaceAltColor,
-                                child: const Center(
-                                  child: AppleLoadingIndicator(size: 16),
-                                ),
-                              ),
-                              errorWidget: (context, url, error) => Container(
-                                color: ext.surfaceAltColor,
-                                child: AppIcon(
-                                  item.isVideo
-                                      ? AppIcons.video
-                                      : AppIcons.gallery,
-                                  selected: item.isVideo,
-                                  color: ext.textTertiary,
-                                ),
-                              ),
-                            ),
-                            if (item.isVideo)
-                              Center(
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.overlayMid,
-                                    shape: BoxShape.circle,
+                        child: RepaintBoundary(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CachedNetworkImage(
+                                imageUrl: displayUrl,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 320,
+                                memCacheHeight: 320,
+                                placeholder: (context, url) => Container(
+                                  color: ext.surfaceAltColor,
+                                  child: const Center(
+                                    child: AppleLoadingIndicator(size: 16),
                                   ),
-                                  child: const AppIcon(
-                                    AppIcons.play,
-                                    selected: true,
-                                    color: AppColors.textOnDark,
-                                    size: AppIconSize.inline,
+                                ),
+                                errorWidget: (context, url, error) => Container(
+                                  color: ext.surfaceAltColor,
+                                  child: AppIcon(
+                                    item.isVideo
+                                        ? AppIcons.video
+                                        : AppIcons.gallery,
+                                    selected: item.isVideo,
+                                    color: ext.textTertiary,
                                   ),
                                 ),
                               ),
-                          ],
+                              if (item.isVideo)
+                                Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.overlayMid,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const AppIcon(
+                                      AppIcons.play,
+                                      selected: true,
+                                      color: AppColors.textOnDark,
+                                      size: AppIconSize.inline,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -739,9 +777,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         leadingIcon: AppIcons.docText,
                         leadingTone: ext.primaryText,
                         title: m.text,
-                        subtitle: DateFormat(
-                          'MMM d, yyyy · HH:mm',
-                        ).format(m.timestamp),
+                        subtitle: _chatDetailDateTimeFormat().format(
+                          m.timestamp,
+                        ),
                       );
                     },
                   ),
@@ -758,9 +796,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     itemCount: linkMessages.length,
                     itemBuilder: (context, index) {
                       final item = linkMessages[index];
-                      final urlMatch = RegExp(
-                        r'https?://[^\s]+',
-                      ).firstMatch(item.text);
+                      final urlMatch = _chatUrlRegex.firstMatch(item.text);
                       final url = urlMatch?.group(0);
 
                       return SleraCard.outlined(
@@ -786,9 +822,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             ),
                           ),
                           subtitle: Text(
-                            DateFormat(
-                              'MMM d, yyyy · HH:mm',
-                            ).format(item.timestamp),
+                            _chatDetailDateTimeFormat().format(item.timestamp),
                             style: AppTypography.caption1.copyWith(
                               color: ext.textSecondary,
                             ),
@@ -851,9 +885,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  DateFormat(
-                                    'MMM d, yyyy · HH:mm',
-                                  ).format(item.timestamp),
+                                  _chatDetailDateTimeFormat().format(
+                                    item.timestamp,
+                                  ),
                                   style: AppTypography.caption2.copyWith(
                                     color: ext.textSecondary,
                                   ),
@@ -871,7 +905,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             VoiceNoteBubble(
                               audioUrl: item.audioUrl ?? '',
                               durationSeconds: item.audioDurationSeconds ?? 0,
-                              isCurrentUser: item.senderId == currentUser?.id,
+                              isCurrentUser: item.senderId == currentUserId,
                             ),
                           ],
                         ),
@@ -931,7 +965,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             ),
                           ),
                           subtitle: Text(
-                            DateFormat('MMM d, yyyy').format(item.timestamp),
+                            _chatDetailDateFormat().format(item.timestamp),
                             style: AppTypography.caption1.copyWith(
                               color: ext.textSecondary,
                             ),

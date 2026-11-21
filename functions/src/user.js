@@ -73,8 +73,10 @@ const updateusername = onRequest(
         const publicRef = db.collection("users_public").doc(decoded.uid);
         const usernameRef = db.collection("usernames").doc(username);
 
-        const userSnapshot = await transaction.get(userRef);
-        const usernameSnapshot = await transaction.get(usernameRef);
+        const [
+          userSnapshot,
+          usernameSnapshot,
+        ] = await transaction.getAll(userRef, usernameRef);
         if (!userSnapshot.exists) {
           return {status: 404, body: {error: "user-not-found"}};
         }

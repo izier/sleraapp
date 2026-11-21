@@ -134,7 +134,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
     final t = AppLocalizations.of(context)!;
 
     return Column(
@@ -163,6 +163,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                       ? Image.file(
                           File(_selectedAvatarPath!),
                           fit: BoxFit.cover,
+                          cacheWidth: 240,
                         )
                       : AppIcon(
                           AppIcons.people,
@@ -323,9 +324,9 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           constraints: const BoxConstraints(maxHeight: 220),
           child: Consumer(
             builder: (context, ref, child) {
-              if (currentUser == null) return const SizedBox.shrink();
+              if (currentUserId == null) return const SizedBox.shrink();
               final followersAsync = ref.watch(
-                followersProvider(currentUser.id),
+                followersProvider(currentUserId),
               );
 
               return followersAsync.when(

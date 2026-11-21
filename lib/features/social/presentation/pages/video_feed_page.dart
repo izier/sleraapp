@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
@@ -26,10 +25,9 @@ import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 
 import '../../../recipe/domain/entities/recipe.dart';
-import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
-import '../../../pantry/domain/entities/pantry_line.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
+import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../providers/video_post_provider.dart';
 import '../../domain/services/video_preload_manager.dart';
 import '../../../../services/sharing/share_card_service.dart';
@@ -77,6 +75,16 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
 
   void _syncPreloadForIndex(List<VideoPost> reels, int index) {
     if (reels.isEmpty) return;
+    final activeUrls = <String>{};
+    for (var i = index - 1; i <= index + 2; i++) {
+      if (i >= 0 && i < reels.length) {
+        final url = reels[i].videoUrl;
+        if (url.isNotEmpty) activeUrls.add(url);
+      }
+    }
+    final manager = ref.read(videoPreloadManagerProvider);
+    manager.evictExcept(activeUrls);
+
     final preloadUrls = <String>[];
     for (final offset in [1, 2, -1]) {
       final targetIndex = index + offset;
@@ -85,15 +93,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
         if (url.isNotEmpty) preloadUrls.add(url);
       }
     }
-    ref.read(videoPreloadManagerProvider).preload(preloadUrls);
-
-    final activeUrls = <String>{};
-    for (var i = index - 1; i <= index + 2; i++) {
-      if (i >= 0 && i < reels.length) {
-        activeUrls.add(reels[i].videoUrl);
-      }
-    }
-    ref.read(videoPreloadManagerProvider).evictExcept(activeUrls);
+    manager.preload(preloadUrls);
   }
 
   @override
@@ -819,34 +819,24 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pantry = ref.watch(pantryLinesProvider).asData?.value ?? [];
-
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('recipes')
-          .doc(recipeId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data?.exists != true) {
-          return const SizedBox.shrink();
-        }
-
-        final doc = snapshot.data!;
-        final recipe = RecipeModel.fromMap(doc.id, doc.data()!);
-        return _buildCard(context, recipe: recipe, pantry: pantry);
-      },
-    );
+    final recipe = ref.watch(recipeStreamProvider(recipeId)).asData?.value;
+    if (recipe == null) {
+      return const SizedBox.shrink();
+    }
+    final pantryIndex = ref.watch(pantryMatchIndexProvider);
+    return _buildCard(context, recipe: recipe, pantryIndex: pantryIndex);
   }
 
   Widget _buildCard(
     BuildContext context, {
     required Recipe recipe,
-    required List<PantryLine> pantry,
+    required PantryMatchIndex pantryIndex,
   }) {
-    final missingCount = const RecipePantryMatcher().countMissing(
-      recipe,
-      pantry,
-    );
+    const matcher = RecipePantryMatcher();
+    final missingCount = matcher.countMissingWithIndex(recipe, pantryIndex);
+    final matchPercentage = missingCount == 0
+        ? 100
+        : matcher.calculateMatchPercentageWithIndex(recipe, pantryIndex).round();
     final t = AppLocalizations.of(context)!;
 
     return Container(
@@ -882,12 +872,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                 Text(
                   missingCount == 0
                       ? t.cookableNow100
-                      : t.pantryMatchNeedsItems(
-                          const RecipePantryMatcher()
-                              .calculateMatchPercentage(recipe, pantry)
-                              .round(),
-                          missingCount,
-                        ),
+                      : t.pantryMatchNeedsItems(matchPercentage, missingCount),
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
                         ? AppColors.successTextDark

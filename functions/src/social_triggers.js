@@ -26,6 +26,7 @@ async function updateRecipeRatingAggregate(recipeId) {
   const ratings = await db
       .collection("recipe_ratings")
       .where("recipeId", "==", safeRecipeId)
+      .select("rating")
       .get();
 
   let ratingTotal = 0;
@@ -84,12 +85,14 @@ const onRecipeLikeCreated = onDocumentCreated("recipes/{recipeId}/likes/{userId}
   const {recipeId, userId} = event.params;
   const recipeRef = db.collection("recipes").doc(recipeId);
 
-  await recipeRef.update({
-    likesCount: FieldValue.increment(1),
-  });
+  const [, recipeDoc] = await Promise.all([
+    recipeRef.update({
+      likesCount: FieldValue.increment(1),
+    }),
+    recipeRef.get(),
+  ]);
 
   // Notify author
-  const recipeDoc = await recipeRef.get();
   const recipe = recipeDoc.data() || {};
   const authorId = recipe.authorId;
   const recipeTitle = recipe.title || "your recipe";
@@ -159,12 +162,14 @@ const onRecipeCommentCreated = onDocumentCreated("recipes/{recipeId}/comments/{c
   const {userId} = event.data.data();
   const recipeRef = db.collection("recipes").doc(recipeId);
 
-  await recipeRef.update({
-    commentsCount: FieldValue.increment(1),
-  });
+  const [, recipeDoc] = await Promise.all([
+    recipeRef.update({
+      commentsCount: FieldValue.increment(1),
+    }),
+    recipeRef.get(),
+  ]);
 
   // Notify author
-  const recipeDoc = await recipeRef.get();
   const recipe = recipeDoc.data() || {};
   const authorId = recipe.authorId;
   const recipeTitle = recipe.title || "your recipe";
@@ -204,12 +209,14 @@ const onRecipeReplyCreated = onDocumentCreated("recipes/{recipeId}/comments/{com
   const {userId} = event.data.data();
   const commentRef = db.collection("recipes").doc(recipeId).collection("comments").doc(commentId);
 
-  await commentRef.update({
-    replyCount: FieldValue.increment(1),
-  });
+  const [, commentDoc] = await Promise.all([
+    commentRef.update({
+      replyCount: FieldValue.increment(1),
+    }),
+    commentRef.get(),
+  ]);
 
   // Notify original commenter
-  const commentDoc = await commentRef.get();
   const comment = commentDoc.data() || {};
   const recipientId = comment.userId;
 
@@ -290,6 +297,12 @@ const BLOCKED_BITE_TERMS = [
   "phishing",
 ];
 
+// Word-boundary match prevents false positives like "nasi goreng" matching "gore".
+const BLOCKED_BITE_TERM_REGEXES = BLOCKED_BITE_TERMS.map((term) => {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i");
+});
+
 const DEFAULT_TRUSTED_BITE_HOSTS = [
   "firebasestorage.googleapis.com",
   "storage.googleapis.com",
@@ -343,11 +356,9 @@ function evaluateBiteModeration(data) {
   }
 
   const isValidHttpsUrl = Boolean(parsedUrl && parsedUrl.protocol === "https:");
-  // Word-boundary match prevents false positives like "nasi goreng" matching "gore".
-  const hasProhibitedTerm = BLOCKED_BITE_TERMS.some((term) => {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${escaped}\\b`, "i").test(combinedText);
-  });
+  const hasProhibitedTerm = BLOCKED_BITE_TERM_REGEXES.some(
+      (regex) => regex.test(combinedText),
+  );
 
   if (!creatorId || !recipeId || !isValidHttpsUrl || hasProhibitedTerm) {
     return {
@@ -586,13 +597,15 @@ const onVideoPostCreated = onDocumentCreated(
         updatePayload.moderationReason = decision.moderationReason;
       }
 
-      await event.data.ref.update(updatePayload);
-      await db.collection("audit_logs").add({
-        action: decision.auditAction,
-        postId,
-        creatorId: decision.creatorId,
-        timestamp: FieldValue.serverTimestamp(),
-      });
+      await Promise.all([
+        event.data.ref.update(updatePayload),
+        db.collection("audit_logs").add({
+          action: decision.auditAction,
+          postId,
+          creatorId: decision.creatorId,
+          timestamp: FieldValue.serverTimestamp(),
+        }),
+      ]);
     },
 );
 
@@ -602,11 +615,13 @@ const onVideoLikeCreated = onDocumentCreated(
       const {postId, userId} = event.params;
       const postRef = db.collection("video_posts").doc(postId);
 
-      await postRef.set({
-        likesCount: FieldValue.increment(1),
-      }, {merge: true});
+      const [, postDoc] = await Promise.all([
+        postRef.set({
+          likesCount: FieldValue.increment(1),
+        }, {merge: true}),
+        postRef.get(),
+      ]);
 
-      const postDoc = await postRef.get();
       const post = postDoc.data() || {};
       const creatorId = safeString(post.creatorId || post.userId, 128);
       const title = safeString(post.title || post.caption, 80) || "your Bite";
@@ -675,35 +690,40 @@ const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async
   const reportsSnapshot = await db
       .collection("video_reports")
       .where("postId", "==", postId)
+      .count()
       .get();
 
-  const reportCount = reportsSnapshot.size;
+  const reportCount = reportsSnapshot.data().count;
 
-  // Audit log entry
-  await db.collection("audit_logs").add({
-    action: "video_report_created",
-    reportId: event.params.reportId,
-    postId: postId,
-    reporterUserId: reportData.reporterUserId || "anonymous",
-    totalReportsForPost: reportCount,
-    timestamp: FieldValue.serverTimestamp(),
-  });
+  const writes = [
+    db.collection("audit_logs").add({
+      action: "video_report_created",
+      reportId: event.params.reportId,
+      postId: postId,
+      reporterUserId: reportData.reporterUserId || "anonymous",
+      totalReportsForPost: reportCount,
+      timestamp: FieldValue.serverTimestamp(),
+    }),
+  ];
 
   // Auto-flag post if report count threshold reached (>= 3 reports)
   if (reportCount >= 3) {
-    await db.collection("video_posts").doc(postId).update({
-      status: "flagged_moderation",
-      flaggedAt: FieldValue.serverTimestamp(),
-      flagReason: "exceeded_user_report_threshold",
-    });
-
-    await db.collection("audit_logs").add({
-      action: "video_post_auto_flagged",
-      postId: postId,
-      totalReports: reportCount,
-      timestamp: FieldValue.serverTimestamp(),
-    });
+    writes.push(
+        db.collection("video_posts").doc(postId).update({
+          status: "flagged_moderation",
+          flaggedAt: FieldValue.serverTimestamp(),
+          flagReason: "exceeded_user_report_threshold",
+        }),
+        db.collection("audit_logs").add({
+          action: "video_post_auto_flagged",
+          postId: postId,
+          totalReports: reportCount,
+          timestamp: FieldValue.serverTimestamp(),
+        }),
+    );
   }
+
+  await Promise.all(writes);
 });
 
 module.exports = {

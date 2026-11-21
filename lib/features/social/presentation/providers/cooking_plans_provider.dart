@@ -81,11 +81,9 @@ final inaccessibleRecipeCacheProvider = Provider<InaccessibleRecipeCache>((
   return InaccessibleRecipeCache();
 });
 
-/// Safely fetches and hydrates a recipe referenced by a plan or bookmark.
-///
-/// Exposed for unit testing stream resilience when individual recipe documents
-/// are deleted or transition to restricted visibility.
-Future<Recipe?> safeFetchHydratedRecipe(
+/// Safely fetches a raw recipe document without running per-recipe social
+/// hydration so callers can batch-hydrate via [RecipeSocialStateHydrator.hydrateAll].
+Future<Recipe?> _safeFetchRawRecipe(
   FirebaseFirestore firestore, {
   required String recipeId,
   required String userId,
@@ -103,25 +101,11 @@ Future<Recipe?> safeFetchHydratedRecipe(
       inaccessibleCache?.markInaccessible(userId, recipeId);
       return null;
     }
-    final parsed = RecipeModel.fromMap(
+    return RecipeModel.fromMap(
       recipeDoc.id,
       data,
       currentUserId: userId,
     );
-    try {
-      return await RecipeSocialStateHydrator.hydrate(
-        recipe: parsed,
-        userId: userId,
-        firestore: firestore,
-      );
-    } on FirebaseException catch (e, st) {
-      Logger.warn(
-        'Recipe social state hydration failed ($recipeId): ${e.code}',
-        e,
-        st,
-      );
-      return parsed;
-    }
   } on FirebaseException catch (e, st) {
     if (e.code == 'permission-denied' || e.code == 'not-found') {
       inaccessibleCache?.markInaccessible(userId, recipeId);
@@ -139,12 +123,153 @@ Future<Recipe?> safeFetchHydratedRecipe(
   }
 }
 
+/// Safely fetches and hydrates a recipe referenced by a plan or bookmark.
+///
+/// Exposed for unit testing stream resilience when individual recipe documents
+/// are deleted or transition to restricted visibility.
+Future<Recipe?> safeFetchHydratedRecipe(
+  FirebaseFirestore firestore, {
+  required String recipeId,
+  required String userId,
+  InaccessibleRecipeCache? inaccessibleCache,
+}) async {
+  final parsed = await _safeFetchRawRecipe(
+    firestore,
+    recipeId: recipeId,
+    userId: userId,
+    inaccessibleCache: inaccessibleCache,
+  );
+  if (parsed == null) return null;
+  try {
+    return await RecipeSocialStateHydrator.hydrate(
+      recipe: parsed,
+      userId: userId,
+      firestore: firestore,
+    );
+  } on FirebaseException catch (e, st) {
+    Logger.warn(
+      'Recipe social state hydration failed ($recipeId): ${e.code}',
+      e,
+      st,
+    );
+    return parsed;
+  }
+}
+
+const _rawRecipeCacheTtl = Duration(seconds: 60);
+const _rawRecipeCacheMaxEntries = 200;
+
+/// Batch-fetches raw recipes via `whereIn` chunks of 30, falling back to
+/// per-document reads ONLY for a chunk that raises a [FirebaseException] so a
+/// single deleted/private recipe never breaks the rest of the batch.
+Future<Map<String, Recipe>> safeFetchRawRecipesBatch(
+  FirebaseFirestore firestore, {
+  required Iterable<String> recipeIds,
+  required String userId,
+  InaccessibleRecipeCache? inaccessibleCache,
+  Map<String, ({Recipe recipe, DateTime fetchedAt})>? reuseCache,
+  DateTime Function()? now,
+}) async {
+  final clock = now ?? DateTime.now;
+  final currentTime = clock();
+  final result = <String, Recipe>{};
+  final toFetch = <String>[];
+
+  for (final rawId in recipeIds) {
+    final id = rawId.trim();
+    if (id.isEmpty || result.containsKey(id)) continue;
+    if (inaccessibleCache != null && inaccessibleCache.contains(userId, id)) {
+      continue;
+    }
+    final cached = reuseCache?[id];
+    if (cached != null &&
+        currentTime.difference(cached.fetchedAt) < _rawRecipeCacheTtl) {
+      result[id] = cached.recipe;
+      continue;
+    }
+    toFetch.add(id);
+  }
+
+  if (toFetch.isEmpty) return result;
+
+  const chunkSize = 30;
+  final chunks = <List<String>>[
+    for (var i = 0; i < toFetch.length; i += chunkSize)
+      toFetch.sublist(
+        i,
+        (i + chunkSize) < toFetch.length ? (i + chunkSize) : toFetch.length,
+      ),
+  ];
+
+  final chunkResults = await Future.wait(
+    chunks.map((chunk) async {
+      try {
+        final snapshot = await firestore
+            .collection('recipes')
+            .where(FieldPath.documentId, whereIn: chunk)
+            .get();
+        final fetched = <String, Recipe>{};
+        for (final doc in snapshot.docs) {
+          fetched[doc.id] = RecipeModel.fromMap(
+            doc.id,
+            doc.data(),
+            currentUserId: userId,
+          );
+        }
+        for (final requestedId in chunk) {
+          if (!fetched.containsKey(requestedId)) {
+            inaccessibleCache?.markInaccessible(userId, requestedId);
+          }
+        }
+        return fetched;
+      } on FirebaseException {
+        final fallbackList = await Future.wait(
+          chunk.map(
+            (id) => _safeFetchRawRecipe(
+              firestore,
+              recipeId: id,
+              userId: userId,
+              inaccessibleCache: inaccessibleCache,
+            ),
+          ),
+        );
+        return <String, Recipe>{
+          for (final recipe in fallbackList.whereType<Recipe>())
+            recipe.id: recipe,
+        };
+      }
+    }),
+  );
+
+  for (final chunkMap in chunkResults) {
+    for (final entry in chunkMap.entries) {
+      result[entry.key] = entry.value;
+      if (reuseCache != null) {
+        if (reuseCache.length >= _rawRecipeCacheMaxEntries &&
+            !reuseCache.containsKey(entry.key)) {
+          reuseCache.removeWhere(
+            (_, v) => currentTime.difference(v.fetchedAt) >= _rawRecipeCacheTtl,
+          );
+          if (reuseCache.length >= _rawRecipeCacheMaxEntries &&
+              reuseCache.isNotEmpty) {
+            reuseCache.remove(reuseCache.keys.first);
+          }
+        }
+        reuseCache[entry.key] = (recipe: entry.value, fetchedAt: currentTime);
+      }
+    }
+  }
+
+  return result;
+}
+
 final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
   final uid = verifiedAuthenticatedUid(ref);
   if (uid == null) return Stream.value(const <PlannedRecipe>[]);
 
   final firestore = FirebaseFirestore.instance;
   final inaccessibleCache = ref.read(inaccessibleRecipeCacheProvider);
+  final rawRecipeCache = <String, ({Recipe recipe, DateTime fetchedAt})>{};
   return resilientFirestoreStream(
     firestore
         .collection('users')
@@ -153,23 +278,44 @@ final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
         .orderBy('plannedAt', descending: true)
         .snapshots()
         .asyncMap((snapshot) async {
-          final resolved = await Future.wait(
-            snapshot.docs.map((doc) async {
-              final plan = MealPlanEntryModel.fromMap(doc.id, doc.data());
-              final recipe = await safeFetchHydratedRecipe(
-                firestore,
-                recipeId: plan.recipeId,
-                userId: uid,
-                inaccessibleCache: inaccessibleCache,
-              );
-              if (recipe == null) return null;
-              return PlannedRecipe(
-                recipe: recipe.copyWith(isPlanned: true),
-                plan: plan,
-              );
-            }),
+          final plans = snapshot.docs
+              .map((doc) => MealPlanEntryModel.fromMap(doc.id, doc.data()))
+              .toList(growable: false);
+          if (plans.isEmpty) return const <PlannedRecipe>[];
+
+          final rawById = await safeFetchRawRecipesBatch(
+            firestore,
+            recipeIds: plans.map((p) => p.recipeId),
+            userId: uid,
+            inaccessibleCache: inaccessibleCache,
+            reuseCache: rawRecipeCache,
           );
-          return resolved.whereType<PlannedRecipe>().toList();
+          final validRaw = rawById.values.toList(growable: false);
+          List<Recipe> hydratedList = validRaw;
+          try {
+            hydratedList = await RecipeSocialStateHydrator.hydrateAll(
+              recipes: validRaw,
+              userId: uid,
+              firestore: firestore,
+              skipPlannedCheck: true,
+            );
+          } on FirebaseException catch (e, st) {
+            Logger.warn(
+              'Batch recipe social state hydration failed: ${e.code}',
+              e,
+              st,
+            );
+          }
+          final byId = {for (final r in hydratedList) r.id: r};
+
+          return [
+            for (final plan in plans)
+              if (byId[plan.recipeId] != null)
+                PlannedRecipe(
+                  recipe: byId[plan.recipeId]!.copyWith(isPlanned: true),
+                  plan: plan,
+                ),
+          ];
         }),
     fallback: const <PlannedRecipe>[],
     contextLabel: 'users/$uid/cooking_plans',
@@ -182,6 +328,7 @@ final savedRecipesProvider = StreamProvider<List<Recipe>>((ref) {
 
   final firestore = FirebaseFirestore.instance;
   final inaccessibleCache = ref.read(inaccessibleRecipeCacheProvider);
+  final rawRecipeCache = <String, ({Recipe recipe, DateTime fetchedAt})>{};
   return resilientFirestoreStream(
     firestore
         .collection('users')
@@ -190,19 +337,43 @@ final savedRecipesProvider = StreamProvider<List<Recipe>>((ref) {
         .orderBy('savedAt', descending: true)
         .snapshots()
         .asyncMap((snapshot) async {
-          final resolved = await Future.wait(
-            snapshot.docs.map((doc) async {
-              final recipeId = doc.data()['recipeId'] as String? ?? doc.id;
-              final recipe = await safeFetchHydratedRecipe(
-                firestore,
-                recipeId: recipeId,
-                userId: uid,
-                inaccessibleCache: inaccessibleCache,
-              );
-              return recipe?.copyWith(isSavedByMe: true);
-            }),
+          final recipeIds = snapshot.docs
+              .map((doc) => doc.data()['recipeId'] as String? ?? doc.id)
+              .toList(growable: false);
+          if (recipeIds.isEmpty) return const <Recipe>[];
+
+          final rawById = await safeFetchRawRecipesBatch(
+            firestore,
+            recipeIds: recipeIds,
+            userId: uid,
+            inaccessibleCache: inaccessibleCache,
+            reuseCache: rawRecipeCache,
           );
-          return resolved.whereType<Recipe>().toList();
+          final validRaw = rawById.values.toList(growable: false);
+          List<Recipe> hydratedList = validRaw;
+          try {
+            hydratedList = await RecipeSocialStateHydrator.hydrateAll(
+              recipes: validRaw,
+              userId: uid,
+              firestore: firestore,
+              skipSavedCheck: true,
+            );
+          } on FirebaseException catch (e, st) {
+            Logger.warn(
+              'Batch saved recipe hydration failed: ${e.code}',
+              e,
+              st,
+            );
+          }
+          final byId = {
+            for (final r in hydratedList)
+              r.id: r.copyWith(isSavedByMe: true),
+          };
+
+          return [
+            for (final id in recipeIds)
+              if (byId[id] != null) byId[id]!,
+          ];
         }),
     fallback: const <Recipe>[],
     contextLabel: 'users/$uid/saved_recipes',
@@ -233,10 +404,8 @@ Stream<bool> watchRecipeSavedStatus(
   );
 }
 
-final isRecipeSavedProvider = StreamProvider.family<bool, String>((
-  ref,
-  recipeId,
-) {
+final isRecipeSavedProvider =
+    StreamProvider.autoDispose.family<bool, String>((ref, recipeId) {
   final uid = verifiedAuthenticatedUid(ref);
   if (uid == null || recipeId.isEmpty) return Stream.value(false);
   return watchRecipeSavedStatus(

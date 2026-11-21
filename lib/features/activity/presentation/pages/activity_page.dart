@@ -39,6 +39,12 @@ import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
+final Map<String, DateFormat> _activityMonthFormatCache = {};
+final Map<String, DateFormat> _activityWeekdayFormatCache = {};
+final Map<String, DateFormat> _activityFullDayFormatCache = {};
+final Map<String, DateFormat> _activityMonthDayFormatCache = {};
+final Map<String, DateFormat> _activityHmFormatCache = {};
+
 bool activityUsesSplitWorkspaceForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
 }
@@ -119,26 +125,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       );
     }
 
-    return Scaffold(
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar.large(
-            title: Text(t.activity),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            actions: [
-              SleraIconButton.tonal(
-                appIcon: AppIcons.chartBar,
-                selected: true,
-                tooltip: t.activityStatsTitle,
-                onPressed: () => context.push(RouteNames.activityStats),
-              ),
-            ],
-          ),
-        ],
-        body: const _ActivityCalendar(primary: true),
-      ),
+    return const Scaffold(
+      body: _ActivityCalendar(primary: true, showLargeAppBar: true),
     );
   }
 }
@@ -173,9 +161,13 @@ class _ActivityWorkspacePane extends StatelessWidget {
 }
 
 class _ActivityCalendar extends ConsumerStatefulWidget {
-  const _ActivityCalendar({this.primary});
+  const _ActivityCalendar({
+    this.primary,
+    this.showLargeAppBar = false,
+  });
 
   final bool? primary;
+  final bool showLargeAppBar;
 
   @override
   ConsumerState<_ActivityCalendar> createState() => _ActivityCalendarState();
@@ -184,6 +176,15 @@ class _ActivityCalendar extends ConsumerStatefulWidget {
 class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
   late DateTime _visibleMonth;
   late DateTime _selectedDay;
+  List<Map<String, dynamic>>? _lastShopping;
+  List<Map<String, dynamic>>? _lastCooking;
+  List<PlannedRecipe>? _lastPlans;
+  _ActivityActiveSessionsSummary? _lastActiveSessions;
+  Locale? _lastLocale;
+  List<ActivityCalendarItem>? _cachedItems;
+  DateTime? _lastDaysMonth;
+  List<ActivityCalendarDay>? _cachedDays;
+  (int, int)? _cachedYearRange;
 
   @override
   void initState() {
@@ -198,8 +199,11 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     final shoppingAsync = ref.watch(shoppingHistoryProvider);
     final cookingAsync = ref.watch(cookingHistoryProvider);
     final plansAsync = ref.watch(cookingPlansProvider);
-    final cookingState = ref.watch(cookingProvider);
+    final activeSessionsSummary = ref.watch(
+      cookingProvider.select(_ActivityActiveSessionsSummary.fromState),
+    );
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
 
     final isInitialLoading =
         shoppingAsync.isLoading &&
@@ -209,94 +213,239 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
         !cookingAsync.hasValue &&
         !plansAsync.hasValue;
     if (isInitialLoading) {
-      return const Center(child: AppleLoadingIndicator());
+      if (!widget.showLargeAppBar) {
+        return const Center(child: AppleLoadingIndicator());
+      }
+      return CustomScrollView(
+        primary: widget.primary,
+        slivers: [
+          SliverAppBar.large(
+            title: Text(t.activity),
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            actions: [
+              SleraIconButton.tonal(
+                appIcon: AppIcons.chartBar,
+                selected: true,
+                tooltip: t.activityStatsTitle,
+                onPressed: () => context.push(RouteNames.activityStats),
+              ),
+            ],
+          ),
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: AppleLoadingIndicator()),
+          ),
+        ],
+      );
     }
 
     final shopping = shoppingAsync.value ?? const <Map<String, dynamic>>[];
     final cooking = cookingAsync.value ?? const <Map<String, dynamic>>[];
     final plans = plansAsync.value ?? const <PlannedRecipe>[];
+    final locale = Localizations.localeOf(context);
 
-    final items = _calendarItems(
-      t: t,
-      shopping: shopping,
-      cooking: cooking,
-      plans: plans,
-      activeSessions: cookingState.sessions,
-    );
-    final days = ActivityCalendarBuilder.monthDays(
-      month: _visibleMonth,
-      items: items,
-    );
+    final itemsDirty =
+        _cachedItems == null ||
+        !identical(_lastShopping, shopping) ||
+        !identical(_lastCooking, cooking) ||
+        !identical(_lastPlans, plans) ||
+        _lastActiveSessions != activeSessionsSummary ||
+        _lastLocale != locale;
+    if (itemsDirty) {
+      _lastShopping = shopping;
+      _lastCooking = cooking;
+      _lastPlans = plans;
+      _lastActiveSessions = activeSessionsSummary;
+      _lastLocale = locale;
+      final rebuiltItems = _calendarItems(
+        t: t,
+        shopping: shopping,
+        cooking: cooking,
+        plans: plans,
+        activeSessions: activeSessionsSummary.entries,
+      );
+      _cachedItems = rebuiltItems;
+      _cachedYearRange = _calendarYearRange(rebuiltItems);
+    }
+    final items = _cachedItems!;
+
+    final daysDirty =
+        itemsDirty ||
+        _cachedDays == null ||
+        _lastDaysMonth?.year != _visibleMonth.year ||
+        _lastDaysMonth?.month != _visibleMonth.month;
+    if (daysDirty) {
+      _lastDaysMonth = _visibleMonth;
+      _cachedDays = ActivityCalendarBuilder.monthDays(
+        month: _visibleMonth,
+        items: items,
+      );
+    }
+    final days = _cachedDays!;
     final selectedItems =
-        items
-            .where(
-              (item) =>
-                  ActivityCalendarBuilder.dayKey(item.date) == _selectedDay,
-            )
-            .toList()
-          ..sort((a, b) => a.date.compareTo(b.date));
-    final yearRange = _calendarYearRange(items);
+        (_selectedDay.year == _visibleMonth.year &&
+                _selectedDay.month == _visibleMonth.month &&
+                _selectedDay.day >= 1 &&
+                _selectedDay.day <= days.length)
+            ? days[_selectedDay.day - 1].items
+            : (items
+                  .where(
+                    (item) =>
+                        ActivityCalendarBuilder.dayKey(item.date) ==
+                        _selectedDay,
+                  )
+                  .toList()
+                ..sort((a, b) => a.date.compareTo(b.date)));
+    final yearRange = _cachedYearRange!;
+    final unscheduledPlans = widget.showLargeAppBar
+        ? plans.where((p) => p.plannedFor == null).toList(growable: false)
+        : const <PlannedRecipe>[];
 
-    return ListView(
+    return CustomScrollView(
       primary: widget.primary,
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        _activityBottomPadding(context),
-      ),
-      children: [
-        _CalendarMonthHeader(
-          month: _visibleMonth,
-          minYear: yearRange.$1,
-          maxYear: yearRange.$2,
-          onToday: () => setState(() {
-            final now = DateTime.now();
-            _visibleMonth = DateTime(now.year, now.month);
-            _selectedDay = ActivityCalendarBuilder.dayKey(now);
-          }),
-          onPrevious: () => setState(() {
-            _visibleMonth = DateTime(
-              _visibleMonth.year,
-              _visibleMonth.month - 1,
-            );
-            _selectedDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-          }),
-          onNext: () => setState(() {
-            _visibleMonth = DateTime(
-              _visibleMonth.year,
-              _visibleMonth.month + 1,
-            );
-            _selectedDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-          }),
-          onMonthChanged: (month) => setState(() {
-            _visibleMonth = DateTime(_visibleMonth.year, month);
-            _selectedDay = DateTime(_visibleMonth.year, month, 1);
-          }),
-          onYearChanged: (year) => setState(() {
-            _visibleMonth = DateTime(year, _visibleMonth.month);
-            _selectedDay = DateTime(year, _visibleMonth.month, 1);
-          }),
+      slivers: [
+        if (widget.showLargeAppBar)
+          SliverAppBar.large(
+            title: Text(t.activity),
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            actions: [
+              SleraIconButton.tonal(
+                appIcon: AppIcons.chartBar,
+                selected: true,
+                tooltip: t.activityStatsTitle,
+                onPressed: () => context.push(RouteNames.activityStats),
+              ),
+            ],
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CalendarMonthHeader(
+                  month: _visibleMonth,
+                  minYear: yearRange.$1,
+                  maxYear: yearRange.$2,
+                  onToday: () => setState(() {
+                    final now = DateTime.now();
+                    _visibleMonth = DateTime(now.year, now.month);
+                    _selectedDay = ActivityCalendarBuilder.dayKey(now);
+                  }),
+                  onPrevious: () => setState(() {
+                    _visibleMonth = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month - 1,
+                    );
+                    _selectedDay = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month,
+                      1,
+                    );
+                  }),
+                  onNext: () => setState(() {
+                    _visibleMonth = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month + 1,
+                    );
+                    _selectedDay = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month,
+                      1,
+                    );
+                  }),
+                  onMonthChanged: (month) => setState(() {
+                    _visibleMonth = DateTime(_visibleMonth.year, month);
+                    _selectedDay = DateTime(_visibleMonth.year, month, 1);
+                  }),
+                  onYearChanged: (year) => setState(() {
+                    _visibleMonth = DateTime(year, _visibleMonth.month);
+                    _selectedDay = DateTime(year, _visibleMonth.month, 1);
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _CalendarGrid(
+                  days: days,
+                  selectedDay: _selectedDay,
+                  onDaySelected: (day) => setState(() => _selectedDay = day),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _DayTimelineHeader(
+                  day: _selectedDay,
+                  itemCount: selectedItems.length,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        _CalendarGrid(
-          days: days,
-          selectedDay: _selectedDay,
-          onDaySelected: (day) => setState(() => _selectedDay = day),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        _DayTimelineHeader(day: _selectedDay, itemCount: selectedItems.length),
-        const SizedBox(height: AppSpacing.sm),
         if (selectedItems.isEmpty)
-          _CalendarEmptyDay(t: t)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            sliver: SliverToBoxAdapter(child: _CalendarEmptyDay(t: t)),
+          )
         else
-          ...selectedItems.map((item) => _CalendarEntryTile(item: item)),
-        if (!activityUsesSplitWorkspaceForWidth(
-          MediaQuery.sizeOf(context).width,
-        )) ...[
-          const SizedBox(height: AppSpacing.lg),
-          const _UnscheduledPlanShelf(showHeader: true, scrollable: false),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            sliver: SliverList.builder(
+              itemCount: selectedItems.length,
+              itemBuilder: (_, index) => RepaintBoundary(
+                child: _CalendarEntryTile(item: selectedItems[index]),
+              ),
+            ),
+          ),
+        if (unscheduledPlans.isNotEmpty) ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _UnscheduledPlansHeader(count: unscheduledPlans.length),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            sliver: SliverList.builder(
+              itemCount: unscheduledPlans.length,
+              itemBuilder: (context, index) {
+                final plan = unscheduledPlans[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: RepaintBoundary(
+                    child: RecipeCard(
+                      recipe: plan.recipe,
+                      onTap: () {
+                        context.push(
+                          RouteNames.recipeDetailPath(plan.recipe.id),
+                        );
+                      },
+                      trailing: SleraIconButton.ghost(
+                        appIcon: AppIcons.ellipsisVertical,
+                        onPressed: () =>
+                            _showUnscheduledPlanActions(context, ref, plan),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
+        SliverToBoxAdapter(
+          child: SizedBox(height: _activityBottomPadding(context)),
+        ),
       ],
     );
   }
@@ -306,23 +455,23 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     required List<Map<String, dynamic>> shopping,
     required List<Map<String, dynamic>> cooking,
     required List<PlannedRecipe> plans,
-    Map<String, RecipeCookingState> activeSessions = const {},
+    List<_ActivityActiveSessionItem> activeSessions = const [],
   }) {
     return [
-      for (final entry in activeSessions.entries)
+      for (final entry in activeSessions)
         ActivityCalendarItem(
-          id: 'active_cooking:${entry.key}',
+          id: 'active_cooking:${entry.recipeId}',
           type: ActivityCalendarItemType.cooking,
-          date: entry.value.updatedAt,
-          title: entry.value.recipe.title,
+          date: entry.updatedAt,
+          title: entry.recipe.title,
           subtitle:
-              'Active Cooking • Step ${entry.value.currentStepIndex + 1}/${entry.value.recipe.steps.length}',
+              'Active Cooking • Step ${entry.currentStepIndex + 1}/${entry.totalSteps}',
           route: RouteNames.cooking,
           extra: {
             'isActive': true,
-            'recipe': entry.value.recipe,
-            'currentStepIndex': entry.value.currentStepIndex,
-            'totalSteps': entry.value.recipe.steps.length,
+            'recipe': entry.recipe,
+            'currentStepIndex': entry.currentStepIndex,
+            'totalSteps': entry.totalSteps,
           },
         ),
       for (final plan in plans)
@@ -397,6 +546,75 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
   }
 }
 
+class _ActivityActiveSessionItem {
+  const _ActivityActiveSessionItem({
+    required this.recipeId,
+    required this.recipe,
+    required this.currentStepIndex,
+    required this.totalSteps,
+    required this.updatedAt,
+  });
+
+  final String recipeId;
+  final Recipe recipe;
+  final int currentStepIndex;
+  final int totalSteps;
+  final DateTime updatedAt;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is _ActivityActiveSessionItem &&
+            other.recipeId == recipeId &&
+            other.currentStepIndex == currentStepIndex &&
+            other.totalSteps == totalSteps &&
+            other.updatedAt == updatedAt &&
+            other.recipe.title == recipe.title;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(recipeId, currentStepIndex, totalSteps, updatedAt);
+}
+
+class _ActivityActiveSessionsSummary {
+  const _ActivityActiveSessionsSummary(this.entries);
+
+  factory _ActivityActiveSessionsSummary.fromState(CookingState state) {
+    if (state.sessions.isEmpty) {
+      return const _ActivityActiveSessionsSummary([]);
+    }
+    return _ActivityActiveSessionsSummary([
+      for (final entry in state.sessions.entries)
+        _ActivityActiveSessionItem(
+          recipeId: entry.key,
+          recipe: entry.value.recipe,
+          currentStepIndex: entry.value.currentStepIndex,
+          totalSteps: entry.value.recipe.steps.length,
+          updatedAt: entry.value.updatedAt,
+        ),
+    ]);
+  }
+
+  final List<_ActivityActiveSessionItem> entries;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! _ActivityActiveSessionsSummary ||
+        other.entries.length != entries.length) {
+      return false;
+    }
+    for (var i = 0; i < entries.length; i++) {
+      if (other.entries[i] != entries[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(entries);
+}
+
 class _CalendarMonthHeader extends StatelessWidget {
   const _CalendarMonthHeader({
     required this.month,
@@ -448,9 +666,9 @@ class _CalendarMonthHeader extends StatelessWidget {
                     DropdownMenuItem(
                       value: m,
                       child: Text(
-                        DateFormat.MMMM(
-                          locale,
-                        ).format(DateTime(month.year, m, 1)),
+                        _activityMonthFormatCache
+                            .putIfAbsent(locale, () => DateFormat.MMMM(locale))
+                            .format(DateTime(month.year, m, 1)),
                         style: AppTypography.subheadlineEmphasized.copyWith(
                           color: ext.textPrimary,
                         ),
@@ -560,8 +778,12 @@ class _DayTimelineHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final locale = Localizations.localeOf(context).languageCode;
-    final formattedDay = DateFormat.EEEE(locale).format(day);
-    final formattedDate = DateFormat.MMMd(locale).format(day);
+    final formattedDay = _activityFullDayFormatCache
+        .putIfAbsent(locale, () => DateFormat.EEEE(locale))
+        .format(day);
+    final formattedDate = _activityMonthDayFormatCache
+        .putIfAbsent(locale, () => DateFormat.MMMd(locale))
+        .format(day);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -644,9 +866,13 @@ class _CalendarGrid extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final ext = AppThemeExtension.of(context);
 
+    final weekdayFormat = _activityWeekdayFormatCache.putIfAbsent(
+      locale,
+      () => DateFormat.E(locale),
+    );
     final weekDayLabels = List.generate(7, (index) {
       final date = DateTime(2026, 6, 7 + index);
-      return DateFormat.E(locale).format(date);
+      return weekdayFormat.format(date);
     });
 
     return SleraCard.filled(
@@ -672,26 +898,35 @@ class _CalendarGrid extends StatelessWidget {
                 .toList(),
           ),
           const SizedBox(height: AppSpacing.sm),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.zero,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: AppSpacing.xs,
-              crossAxisSpacing: AppSpacing.xs,
-              childAspectRatio: 1.0,
-            ),
-            itemCount: cells.length,
-            itemBuilder: (context, index) {
-              final day = cells[index];
-              if (day == null) return const SizedBox.shrink();
-              return _CalendarDayCell(
-                day: day,
-                isSelected: day.day == selectedDay,
-                onTap: () => onDaySelected(day.day),
-              );
-            },
+          Column(
+            children: [
+              for (var rowStart = 0; rowStart < cells.length; rowStart += 7) ...[
+                if (rowStart > 0) const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    for (var col = 0; col < 7; col++) ...[
+                      if (col > 0) const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: AspectRatio(
+                          aspectRatio: 1.0,
+                          child: (rowStart + col < cells.length &&
+                                  cells[rowStart + col] != null)
+                              ? _CalendarDayCell(
+                                  day: cells[rowStart + col]!,
+                                  isSelected:
+                                      cells[rowStart + col]!.day == selectedDay,
+                                  onTap: () => onDaySelected(
+                                    cells[rowStart + col]!.day,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -836,10 +1071,7 @@ class _CalendarEntryTile extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     final isActiveCooking = item.extra['isActive'] == true;
     final amount = item.amount > 0 && item.currency.isNotEmpty
-        ? NumberFormat.currency(
-            symbol: item.currency,
-            decimalDigits: 0,
-          ).format(item.amount)
+        ? _formatHistoryCost(item.amount, item.currency)
         : '';
 
     return Padding(
@@ -888,7 +1120,12 @@ class _CalendarEntryTile extends StatelessWidget {
                 )
               : Text(
                   [
-                    DateFormat.Hm().format(item.date),
+                    _activityHmFormatCache
+                        .putIfAbsent(
+                          Intl.defaultLocale ?? '',
+                          () => DateFormat.Hm(),
+                        )
+                        .format(item.date),
                     if (item.subtitle.isNotEmpty) item.subtitle,
                     if (amount.isNotEmpty) amount,
                   ].join(' · '),
@@ -1123,10 +1360,7 @@ class _ShoppingHistoryCard extends ConsumerWidget {
               if (total > 0) ...[
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  NumberFormat.currency(
-                    symbol: currency,
-                    decimalDigits: 0,
-                  ).format(total),
+                  _formatHistoryCost(total, currency),
                   style: AppTypography.footnoteEmphasized
                       .tabularFigures()
                       .copyWith(color: ext.primaryText),
@@ -1187,12 +1421,23 @@ class _ShoppingHistoryCard extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
 
     try {
-      for (final item in items) {
-        await controller.addItem(
-          name: item['name'] ?? '',
-          quantity: item['quantity'] ?? '',
-        );
-      }
+      await controller.addItems([
+        for (final item in items)
+          if (item is Map)
+            (
+              name: item['name']?.toString() ?? '',
+              quantity: item['quantity']?.toString() ?? '',
+              category: item['category']?.toString(),
+              storageType: item['storageType']?.toString(),
+              price: null,
+              currency: null,
+              ingredientId: item['ingredientId']?.toString(),
+              needsMapping:
+                  (item['ingredientId']?.toString().trim().isNotEmpty ?? false)
+                  ? false
+                  : null,
+            ),
+      ]);
       if (context.mounted) {
         SleraToast.success(
           context,
@@ -1350,16 +1595,23 @@ class _CookingHistoryCard extends ConsumerWidget {
   }
 }
 
+final Map<String, NumberFormat> _historyCostFormatCache = {};
+
 String _formatHistoryCost(double total, String currency) {
   final resolvedCurrency = currency.trim().toUpperCase();
-  final symbol = resolvedCurrency == 'IDR'
-      ? 'Rp'
-      : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
-  return NumberFormat.currency(
-    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
-    decimalDigits: total % 1 == 0 ? 0 : 2,
-    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
-  ).format(total);
+  final decimalDigits = total % 1 == 0 ? 0 : 2;
+  final cacheKey = '$resolvedCurrency:$decimalDigits';
+  final formatter = _historyCostFormatCache.putIfAbsent(cacheKey, () {
+    final symbol = resolvedCurrency == 'IDR'
+        ? 'Rp'
+        : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
+    return NumberFormat.currency(
+      symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
+      decimalDigits: decimalDigits,
+      locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
+    );
+  });
+  return formatter.format(total);
 }
 
 class _HistoryQuantityRow extends StatelessWidget {
@@ -1504,6 +1756,146 @@ class _LatestNoteView extends ConsumerWidget {
   }
 }
 
+class _UnscheduledPlansHeader extends StatelessWidget {
+  const _UnscheduledPlansHeader({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: Row(
+        children: [
+          AppIcon(
+            AppIcons.aiSparkles,
+            size: AppIconSize.inline,
+            color: ext.primaryText,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              t.flexiblePlansCookAnytime,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
+            ),
+          ),
+          if (count > 0) ...[
+            const SizedBox(width: AppSpacing.xs),
+            SleraBadge(
+              label: '$count',
+              tone: SleraBadgeTone.primary,
+              compact: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+void _showUnscheduledPlanActions(
+  BuildContext context,
+  WidgetRef ref,
+  PlannedRecipe p,
+) {
+  final t = AppLocalizations.of(context)!;
+  final ext = AppThemeExtension.of(context);
+  final social = ref.read(socialActionsProvider.notifier);
+
+  AppBottomSheet.show(
+    context: context,
+    title: p.recipe.title,
+    useNavbarPadding: true,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: SleraGroupedSection(
+        children: [
+          SleraListTile(
+            leadingIcon: AppIcons.cook,
+            leadingTone: ext.primaryText,
+            title: t.cookNow,
+            showChevron: true,
+            onTap: () {
+              Navigator.pop(context);
+              context.push(RouteNames.cooking, extra: p.recipe);
+            },
+          ),
+          SleraListTile(
+            leadingIcon: AppIcons.calendar,
+            leadingTone: ext.infoText,
+            title: t.scheduleMeal,
+            showChevron: true,
+            onTap: () async {
+              Navigator.pop(context);
+              final result = await MealPlanSchedulingSheet.show(
+                context: context,
+                recipeId: p.recipe.id,
+                recipeTitle: p.recipe.title,
+                defaultServings: p.recipe.servings,
+                initialDate: p.plannedFor,
+                initialMealType: p.type,
+                initialServings: p.servings,
+                initialLeftoversPlanned: p.leftoversPlanned,
+                initialLeftoverServings: p.leftoverServings,
+              );
+              if (result != null) {
+                social.togglePlan(
+                  p.recipe.id,
+                  false,
+                  plannedFor: result.plannedFor,
+                  type: result.type,
+                  servings: result.servings,
+                  leftoversPlanned: result.leftoversPlanned,
+                  leftoverServings: result.leftoverServings,
+                );
+              }
+            },
+          ),
+          SleraListTile(
+            leadingIcon: AppIcons.send,
+            leadingTone: ext.primaryText,
+            title: t.sendToSleraChat,
+            showChevron: true,
+            onTap: () {
+              Navigator.pop(context);
+              final localeKey = Intl.defaultLocale ?? '';
+              final formattedPlannedDate = p.plannedFor != null
+                  ? _activityMonthDayFormatCache
+                        .putIfAbsent(localeKey, () => DateFormat.MMMd())
+                        .format(p.plannedFor!)
+                  : t.todayAction;
+              ShareToChatSheet.show(
+                context,
+                content: ShareableHistoryContent(
+                  historyId: p.recipe.id,
+                  type: 'cooking',
+                  title: p.recipe.title,
+                  subtitle:
+                      '${t.plannedForDate(formattedPlannedDate)} (${p.servings} servings)',
+                  items: p.recipe.ingredients.map((i) => i.name).toList(),
+                ),
+              );
+            },
+          ),
+          SleraListTile(
+            leadingIcon: AppIcons.delete,
+            title: t.remove,
+            destructive: true,
+            onTap: () {
+              Navigator.pop(context);
+              social.togglePlan(p.recipe.id, true);
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _UnscheduledPlanShelf extends ConsumerWidget {
   const _UnscheduledPlanShelf({
     this.showHeader = true,
@@ -1565,7 +1957,8 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   },
                   trailing: SleraIconButton.ghost(
                     appIcon: AppIcons.ellipsisVertical,
-                    onPressed: () => _showActions(context, ref, p),
+                    onPressed: () =>
+                        _showUnscheduledPlanActions(context, ref, p),
                   ),
                 ),
               );
@@ -1578,37 +1971,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    AppIcon(
-                      AppIcons.aiSparkles,
-                      size: AppIconSize.inline,
-                      color: ext.primaryText,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(
-                      child: Text(
-                        t.flexiblePlansCookAnytime,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.headline.copyWith(
-                          color: ext.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (unscheduled.isNotEmpty) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      SleraBadge(
-                        label: '${unscheduled.length}',
-                        tone: SleraBadgeTone.primary,
-                        compact: true,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              _UnscheduledPlansHeader(count: unscheduled.length),
               const SizedBox(height: AppSpacing.sm),
               if (unscheduled.isEmpty)
                 SleraCard.filled(
@@ -1651,95 +2014,6 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
             title: t.errorSomethingWentWrong,
             message: e.toString(),
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context, WidgetRef ref, PlannedRecipe p) {
-    final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
-    final social = ref.read(socialActionsProvider.notifier);
-
-    AppBottomSheet.show(
-      context: context,
-      title: p.recipe.title,
-      useNavbarPadding: true,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: SleraGroupedSection(
-          children: [
-            SleraListTile(
-              leadingIcon: AppIcons.cook,
-              leadingTone: ext.primaryText,
-              title: t.cookNow,
-              showChevron: true,
-              onTap: () {
-                Navigator.pop(context);
-                context.push(RouteNames.cooking, extra: p.recipe);
-              },
-            ),
-            SleraListTile(
-              leadingIcon: AppIcons.calendar,
-              leadingTone: ext.infoText,
-              title: t.scheduleMeal,
-              showChevron: true,
-              onTap: () async {
-                Navigator.pop(context);
-                final result = await MealPlanSchedulingSheet.show(
-                  context: context,
-                  recipeId: p.recipe.id,
-                  recipeTitle: p.recipe.title,
-                  defaultServings: p.recipe.servings,
-                  initialDate: p.plannedFor,
-                  initialMealType: p.type,
-                  initialServings: p.servings,
-                  initialLeftoversPlanned: p.leftoversPlanned,
-                  initialLeftoverServings: p.leftoverServings,
-                );
-                if (result != null) {
-                  social.togglePlan(
-                    p.recipe.id,
-                    false,
-                    plannedFor: result.plannedFor,
-                    type: result.type,
-                    servings: result.servings,
-                    leftoversPlanned: result.leftoversPlanned,
-                    leftoverServings: result.leftoverServings,
-                  );
-                }
-              },
-            ),
-            SleraListTile(
-              leadingIcon: AppIcons.send,
-              leadingTone: ext.primaryText,
-              title: t.sendToSleraChat,
-              showChevron: true,
-              onTap: () {
-                Navigator.pop(context);
-                ShareToChatSheet.show(
-                  context,
-                  content: ShareableHistoryContent(
-                    historyId: p.recipe.id,
-                    type: 'cooking',
-                    title: p.recipe.title,
-                    subtitle:
-                        '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
-                    items: p.recipe.ingredients.map((i) => i.name).toList(),
-                  ),
-                );
-              },
-            ),
-            SleraListTile(
-              leadingIcon: AppIcons.delete,
-              title: t.remove,
-              destructive: true,
-              onTap: () {
-                Navigator.pop(context);
-                social.togglePlan(p.recipe.id, true);
-              },
-            ),
-          ],
         ),
       ),
     );

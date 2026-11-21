@@ -12,12 +12,12 @@ const _activityNotificationTypes = ['pantry', 'cooking', 'system', 'alert'];
 
 final notificationsProvider =
     StreamProvider.autoDispose<List<UserNotification>>((ref) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value([]);
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream.value([]);
 
       return FirebaseFirestore.instance
           .collection('notifications')
-          .where('userId', isEqualTo: user.id)
+          .where('userId', isEqualTo: userId)
           .where('type', whereIn: _activityNotificationTypes)
           .orderBy('timestamp', descending: true)
           .limit(_notificationStreamLimit)
@@ -48,12 +48,12 @@ final notificationsProvider =
 
 final chatNotificationsProvider =
     StreamProvider.autoDispose<List<UserNotification>>((ref) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value([]);
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream.value([]);
 
       return FirebaseFirestore.instance
           .collection('notifications')
-          .where('userId', isEqualTo: user.id)
+          .where('userId', isEqualTo: userId)
           .where('type', isEqualTo: NotificationType.chat.name)
           .orderBy('timestamp', descending: true)
           .limit(_notificationStreamLimit)
@@ -87,13 +87,13 @@ final unreadNotificationsCountProvider = Provider<int>((ref) {
 });
 
 final unreadChatsCountProvider = Provider<int>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return 0;
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return 0;
 
   final rooms = ref.watch(chatRoomsProvider).value ?? [];
   return rooms.fold<int>(
     0,
-    (total, room) => total + room.unreadCountFor(user.id),
+    (total, room) => total + room.unreadCountFor(userId),
   );
 });
 

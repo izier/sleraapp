@@ -19,6 +19,7 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/app_user.dart';
@@ -45,6 +46,28 @@ final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
       return AuthNotifier(ref);
     });
+
+/// Lightweight auth selectors that isolate downstream providers from unrelated
+/// user-document field mutations (points, dailyAiUsage, bio, etc.).
+typedef UserHouseholdKey = ({String userId, String? currentHouseholdId});
+
+final currentUserIdProvider = Provider<String?>((ref) {
+  return ref.watch(authStateProvider.select((s) => s.asData?.value?.id));
+});
+
+final currentUserHouseholdKeyProvider = Provider<UserHouseholdKey?>((ref) {
+  return ref.watch(
+    authStateProvider.select((s) {
+      final user = s.asData?.value;
+      if (user == null || user.id.isEmpty) return null;
+      return (userId: user.id, currentHouseholdId: user.currentHouseholdId);
+    }),
+  );
+});
+
+final authIsLoadingProvider = Provider<bool>((ref) {
+  return ref.watch(authStateProvider.select((s) => s.isLoading));
+});
 
 class _EmailRegistrationBootstrap {
   _EmailRegistrationBootstrap._();
@@ -99,7 +122,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       _userDocSubscription?.cancel();
 
       if (user == null) {
-        state = const AsyncData(null);
+        UsersPublicSync.resetCache();
+        RecipeSocialStateHydrator.clearCache();
+        if (state.asData?.value != null || state.isLoading || state.hasError) {
+          state = const AsyncData(null);
+        }
         _isInitializing = false;
         return;
       }
@@ -180,7 +207,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           unawaited(_ensurePrivateHousehold(appUser));
         }
 
-        state = AsyncData(appUser);
+        if (state.asData?.value != appUser || state.isLoading || state.hasError) {
+          state = AsyncData(appUser);
+        }
         if (FirebaseAuth.instance.currentUser != null) {
           unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
         }
@@ -297,6 +326,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    UsersPublicSync.resetCache();
+    RecipeSocialStateHydrator.clearCache();
     state = const AsyncData(null);
     _ref.invalidate(signInStateProvider);
 
@@ -331,7 +362,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       }
 
       final appUser = _appUserFromPrivateMap(user, data);
-      state = AsyncData(appUser);
+      if (state.asData?.value != appUser || state.isLoading || state.hasError) {
+        state = AsyncData(appUser);
+      }
       unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
     } catch (e, st) {
       state = AsyncError(e, st);
@@ -366,13 +399,23 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             .where('authorId', isEqualTo: uid)
             .get();
         final recipeController = _ref.read(recipeControllerProvider.notifier);
-        for (final doc in recipeSnapshot.docs) {
-          try {
-            await recipeController.delete(doc.id);
-          } catch (_) {}
-          try {
-            await _firestore.collection('recipes').doc(doc.id).delete();
-          } catch (_) {}
+        const batchSize = 6;
+        final docs = recipeSnapshot.docs;
+        for (var i = 0; i < docs.length; i += batchSize) {
+          final chunk = docs.sublist(
+            i,
+            (i + batchSize) < docs.length ? (i + batchSize) : docs.length,
+          );
+          await Future.wait(
+            chunk.map((doc) async {
+              try {
+                await recipeController.delete(doc.id);
+              } catch (_) {}
+              try {
+                await _firestore.collection('recipes').doc(doc.id).delete();
+              } catch (_) {}
+            }),
+          );
         }
       } catch (e, st) {
         Logger.error('Error during recipes deletion in account cleanup', e, st);
@@ -380,14 +423,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
       // 2. Delete User's Video Posts (Bites) & Storage Files
       try {
-        final creatorSnap = await _firestore
-            .collection('video_posts')
-            .where('creatorId', isEqualTo: uid)
-            .get();
-        final legacySnap = await _firestore
-            .collection('video_posts')
-            .where('userId', isEqualTo: uid)
-            .get();
+        final [creatorSnap, legacySnap] = await Future.wait([
+          _firestore
+              .collection('video_posts')
+              .where('creatorId', isEqualTo: uid)
+              .get(),
+          _firestore
+              .collection('video_posts')
+              .where('userId', isEqualTo: uid)
+              .get(),
+        ]);
         final postIds = <String>{
           for (final doc in creatorSnap.docs) doc.id,
           for (final doc in legacySnap.docs) doc.id,

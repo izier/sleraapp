@@ -9,11 +9,30 @@ import 'ai_credit_policy.dart';
 final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
   ref,
 ) async* {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) {
+  final key = ref.watch(
+    authStateProvider.select((s) {
+      final u = s.asData?.value;
+      if (u == null) return null;
+      return (
+        id: u.id,
+        tier: u.subscriptionTier,
+        householdId: u.currentHouseholdId,
+        dailyAiUsage: u.dailyAiUsage,
+      );
+    }),
+  );
+  if (key == null) {
     yield AiCreditSnapshot.guest(DateTime.now());
     return;
   }
+
+  final user = AppUser(
+    id: key.id,
+    email: '',
+    subscriptionTier: key.tier,
+    currentHouseholdId: key.householdId,
+    dailyAiUsage: key.dailyAiUsage,
+  );
 
   final fallback = AiCreditSnapshot.fromLocalUser(user, DateTime.now());
   yield fallback;

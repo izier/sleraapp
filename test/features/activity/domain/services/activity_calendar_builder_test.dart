@@ -47,4 +47,59 @@ void main() {
     expect(june5.totalSpend, 120000);
     expect(june5.items.map((item) => item.id), ['shop-1', 'cook-2']);
   });
+
+  test('ActivityCalendarDay aggregates counts and spend in a single pass', () {
+    final day = ActivityCalendarDay(
+      day: DateTime(2026, 6, 5),
+      items: [
+        ActivityCalendarItem(
+          id: 'shop-1',
+          type: ActivityCalendarItemType.shopping,
+          date: DateTime(2026, 6, 5, 8),
+          title: 'Market run',
+          amount: 45000,
+        ),
+        ActivityCalendarItem(
+          id: 'shop-2',
+          type: ActivityCalendarItemType.shopping,
+          date: DateTime(2026, 6, 5, 9),
+          title: 'Fresh produce',
+          amount: 25000,
+        ),
+        ActivityCalendarItem(
+          id: 'cook-1',
+          type: ActivityCalendarItemType.cooking,
+          date: DateTime(2026, 6, 5, 12),
+          title: 'Lunch',
+          amount: 30000,
+        ),
+        ActivityCalendarItem(
+          id: 'plan-1',
+          type: ActivityCalendarItemType.planned,
+          date: DateTime(2026, 6, 5, 19),
+          title: 'Planned dinner',
+        ),
+        ActivityCalendarItem(
+          id: 'shop-0',
+          type: ActivityCalendarItemType.shopping,
+          date: DateTime(2026, 6, 5, 20),
+          title: 'Free sample',
+          amount: 0,
+        ),
+        ActivityCalendarItem(
+          id: 'left-1',
+          type: ActivityCalendarItemType.leftover,
+          date: DateTime(2026, 6, 5, 21),
+          title: 'Soup leftover',
+        ),
+      ],
+    );
+
+    expect(day.totalCount, 6);
+    expect(day.shoppingCount, 3);
+    expect(day.cookingCount, 1);
+    expect(day.plannedCount, 1);
+    expect(day.leftoverCount, 1);
+    expect(day.totalSpend, 70000);
+  });
 }

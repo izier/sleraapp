@@ -892,6 +892,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
       return Image.file(
         File(sticker.localPath!),
         fit: BoxFit.contain,
+        cacheWidth: 240,
         errorBuilder: (_, _, _) => _buildMediaFallback(SleraIcons.photo, ext),
       );
     }
@@ -899,6 +900,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
       return CachedNetworkImage(
         imageUrl: path,
         fit: BoxFit.contain,
+        memCacheWidth: 240,
         placeholder: (_, _) => const Center(
           child: AppleLoadingIndicator(size: AppIconSize.inline),
         ),
@@ -1034,6 +1036,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                             CachedNetworkImage(
                               imageUrl: gif.effectivePreviewUrl,
                               fit: BoxFit.cover,
+                              memCacheWidth: 320,
                               placeholder: (_, _) => Container(
                                 color: ext.surfaceAltColor,
                                 child: const Center(

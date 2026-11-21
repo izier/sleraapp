@@ -370,6 +370,159 @@ class UnitConverter {
     return (quantity: q1 + q2, unit: u1);
   }
 
+  static final Map<
+    String,
+    ({
+      double quantity,
+      String unit,
+      String name,
+      bool isRemove,
+      double? price,
+    })
+  > _parseSmartCache = {};
+
+  static final RegExp _removeCommandRegex = RegExp(
+    r'^(please\s+)?(remove|delete|erase|discard|hapus|buang|hilangkan|tolong\s+hapus(kan)?|tolong\s+buang)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _fillerPrefixRegex = RegExp(
+    r'^(of|dari)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _pricePrefixPattern = RegExp(
+    r'(?:(?:(?:se)?harga|for|price|rp\.?)\s*(?:\$|rp\.?)?|\$)\s*([\d\.,]+)\s*(k|rb|ribu|thousand)?(?:\s*(?:dollars?|bucks|rupiah))?',
+    caseSensitive: false,
+  );
+  static final RegExp _priceSuffixPattern = RegExp(
+    r'\b([\d\.,]+)\s*(k|rb|ribu|thousand|dollars?|bucks)(?:\s*rupiah)?$',
+    caseSensitive: false,
+  );
+  static final RegExp _thousandsFormatRegex = RegExp(
+    r'^\d{1,3}(?:[.,]\d{3})+$',
+  );
+  static final RegExp _dotOrCommaRegex = RegExp(r'[.,]');
+  static final RegExp _usDecimalThousandsRegex = RegExp(
+    r'^\d{1,3}(?:,\d{3})+\.\d+$',
+  );
+  static final RegExp _euDecimalThousandsRegex = RegExp(
+    r'^\d{1,3}(?:\.\d{3})+,\d+$',
+  );
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static final RegExp _mixedNumberRegex = RegExp(
+    r'^(\d+)\s+(\d+/\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)(?:\s+(.+))?$',
+  );
+  static final RegExp _standaloneFractionRegex = RegExp(
+    r'^(\d+/\d+)\s*([a-zA-Z]*)(?:\s+(.+))?$',
+  );
+  static final RegExp _decimalOrIntQuantityRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?(?:\s+(.+))?$',
+  );
+  static final RegExp _postNominalQuantityRegex = RegExp(
+    r'^(.+?)\s+(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?$',
+  );
+  static final RegExp _batchConjunctionRegex = RegExp(
+    r'\s+(?:and|dan)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _batchDelimiterRegex = RegExp(r'[,;\n]+');
+  static final RegExp _simpleFractionTokenRegex = RegExp(r'^\d+/\d+$');
+  static final RegExp _nonAlphaLowerRegex = RegExp(r'[^a-z]');
+
+  static final List<RegExp> _leadingCommandRegexes = [
+    RegExp(r'^(please\s+)?add\s+'),
+    RegExp(r'^(please\s+)?put\s+'),
+    RegExp(r'^(i\s+)?bought\s+'),
+    RegExp(r'^(i\s+)?buy\s+'),
+    RegExp(r'^(saya|aku)\s+beli\s+'),
+    RegExp(r'^(tolong\s+)?tambah(kan)?\s+'),
+    RegExp(r'^(tolong\s+)?masuk(kan|in)?\s+'),
+  ];
+
+  static final List<RegExp> _trailingDestinationRegexes = [
+    RegExp(r'\s+to\s+(the\s+)?(pantry|shopping|shopping list)$'),
+    RegExp(r'\s+ke\s+(stok|dapur|pantry|belanja|daftar belanja)$'),
+  ];
+
+  static final List<(RegExp, String)> _complexNumberReplacements = [
+    // English Fractions
+    (
+      RegExp(
+        r'\bthree\s+quarters\s+of\s+a\b|\bthree\s+quarters\s+of\b|\bthree\s+quarters\b',
+        caseSensitive: false,
+      ),
+      '0.75',
+    ),
+    (
+      RegExp(
+        r'\btwo\s+thirds\s+of\s+a\b|\btwo\s+thirds\s+of\b|\btwo\s+thirds\b',
+        caseSensitive: false,
+      ),
+      '0.67',
+    ),
+    (
+      RegExp(r'\bhalf\s+a\s+kilo\b|\bhalf\s+kilo\b', caseSensitive: false),
+      '0.5 kg',
+    ),
+    (
+      RegExp(
+        r'\bhalf\s+an?\s+of\b|\bhalf\s+an?\b|\bhalf\s+of\b|\bhalf\b',
+        caseSensitive: false,
+      ),
+      '0.5',
+    ),
+    (
+      RegExp(
+        r'\bquarter\s+of\s+an?\b|\bquarter\s+of\b|\bquarter\b',
+        caseSensitive: false,
+      ),
+      '0.25',
+    ),
+    (
+      RegExp(
+        r'\bone\s+third\s+of\s+a\b|\bone\s+third\s+of\b|\bone\s+third\b',
+        caseSensitive: false,
+      ),
+      '0.33',
+    ),
+
+    // Indonesian Fractions
+    (RegExp(r'\btiga\s+perempat\b', caseSensitive: false), '0.75'),
+    (RegExp(r'\bdua\s+pertiga\b', caseSensitive: false), '0.67'),
+    (
+      RegExp(
+        r'\bsetengah\s+kilo\b|\bseparuh\s+kilo\b|\btengah\s+kilo\b',
+        caseSensitive: false,
+      ),
+      '0.5 kg',
+    ),
+    (
+      RegExp(r'\bsetengah\b|\bseparuh\b|\btengah\b', caseSensitive: false),
+      '0.5',
+    ),
+    (RegExp(r'\bseperempat\b', caseSensitive: false), '0.25'),
+    (RegExp(r'\bsepertiga\b', caseSensitive: false), '0.33'),
+
+    // Composite Teen & Tens (Indonesian)
+    (RegExp(r'\bsebelas\b', caseSensitive: false), '11'),
+    (RegExp(r'\bdua\s+belas\b', caseSensitive: false), '12'),
+    (RegExp(r'\btiga\s+belas\b', caseSensitive: false), '13'),
+    (RegExp(r'\bempat\s+belas\b', caseSensitive: false), '14'),
+    (RegExp(r'\blima\s+belas\b', caseSensitive: false), '15'),
+    (RegExp(r'\benam\s+belas\b', caseSensitive: false), '16'),
+    (RegExp(r'\btujuh\s+belas\b', caseSensitive: false), '17'),
+    (RegExp(r'\bdelapan\s+belas\b', caseSensitive: false), '18'),
+    (RegExp(r'\bsembilan\s+belas\b', caseSensitive: false), '19'),
+    (RegExp(r'\bdua\s+puluh\b', caseSensitive: false), '20'),
+    (RegExp(r'\btiga\s+puluh\b', caseSensitive: false), '30'),
+    (RegExp(r'\bempat\s+puluh\b', caseSensitive: false), '40'),
+    (RegExp(r'\blima\s+puluh\b', caseSensitive: false), '50'),
+    (RegExp(r'\benam\s+puluh\b', caseSensitive: false), '60'),
+    (RegExp(r'\btujuh\s+puluh\b', caseSensitive: false), '70'),
+    (RegExp(r'\bdelapan\s+puluh\b', caseSensitive: false), '80'),
+    (RegExp(r'\bsembilan\s+puluh\b', caseSensitive: false), '90'),
+    (RegExp(r'\bseratus\b', caseSensitive: false), '100'),
+  ];
+
   static ({
     double quantity,
     String unit,
@@ -377,15 +530,14 @@ class UnitConverter {
     bool isRemove,
     double? price,
   }) parseSmart(String input) {
+    final cached = _parseSmartCache[input];
+    if (cached != null) return cached;
+
     var isRemove = false;
     var trimmed = input.trim();
-    final removePattern = RegExp(
-      r'^(please\s+)?(remove|delete|erase|discard|hapus|buang|hilangkan|tolong\s+hapus(kan)?|tolong\s+buang)\s+',
-      caseSensitive: false,
-    );
-    if (removePattern.hasMatch(trimmed)) {
+    if (_removeCommandRegex.hasMatch(trimmed)) {
       isRemove = true;
-      trimmed = trimmed.replaceFirst(removePattern, '').trim();
+      trimmed = trimmed.replaceFirst(_removeCommandRegex, '').trim();
     }
 
     final priceExtraction = _extractPrice(trimmed);
@@ -394,30 +546,37 @@ class UnitConverter {
 
     final s = _normalizeVoiceLikeInput(trimmed);
     if (s.isEmpty) {
-      return (
+      final emptyResult = (
         quantity: 0.0,
         unit: '',
         name: '',
         isRemove: isRemove,
         price: extractedPrice,
       );
+      if (_parseSmartCache.length >= 1024) {
+        _parseSmartCache.clear();
+      }
+      return _parseSmartCache[input] = emptyResult;
     }
 
     final raw = _parseSmartRaw(s);
 
     var cleanedName = raw.name.trim();
-    final fillerPattern = RegExp(r'^(of|dari)\s+', caseSensitive: false);
-    if (fillerPattern.hasMatch(cleanedName)) {
-      cleanedName = cleanedName.replaceFirst(fillerPattern, '').trim();
+    if (_fillerPrefixRegex.hasMatch(cleanedName)) {
+      cleanedName = cleanedName.replaceFirst(_fillerPrefixRegex, '').trim();
     }
 
-    return (
+    final result = (
       quantity: raw.quantity,
       unit: _canonicalParsedUnit(raw.unit),
       name: cleanedName,
       isRemove: isRemove,
       price: extractedPrice,
     );
+    if (_parseSmartCache.length >= 1024) {
+      _parseSmartCache.clear();
+    }
+    return _parseSmartCache[input] = result;
   }
 
   static const Map<String, String> _parsedUnitAliases = {
@@ -458,11 +617,7 @@ class UnitConverter {
     var text = input;
 
     // Pattern 1: explicit prefix like "seharga 25.000", "harga 25rb", "for $15", "for 15k", "rp 25.000"
-    final pricePrefixPattern = RegExp(
-      r'(?:(?:(?:se)?harga|for|price|rp\.?)\s*(?:\$|rp\.?)?|\$)\s*([\d\.,]+)\s*(k|rb|ribu|thousand)?(?:\s*(?:dollars?|bucks|rupiah))?',
-      caseSensitive: false,
-    );
-    var match = pricePrefixPattern.firstMatch(text);
+    var match = _pricePrefixPattern.firstMatch(text);
     if (match != null) {
       final parsed = _parsePriceNumber(match.group(1)!, match.group(2));
       if (parsed != null && parsed > 0) {
@@ -473,11 +628,7 @@ class UnitConverter {
     }
 
     // Pattern 2: trailing price suffix like "25 ribu", "25rb", "25k", "15 dollars" at end of string
-    final priceSuffixPattern = RegExp(
-      r'\b([\d\.,]+)\s*(k|rb|ribu|thousand|dollars?|bucks)(?:\s*rupiah)?$',
-      caseSensitive: false,
-    );
-    match = priceSuffixPattern.firstMatch(text.trim());
+    match = _priceSuffixPattern.firstMatch(text.trim());
     if (match != null) {
       final parsed = _parsePriceNumber(match.group(1)!, match.group(2));
       if (parsed != null && parsed > 0) {
@@ -505,19 +656,19 @@ class UnitConverter {
     }
 
     // Thousands formatting with period/comma: 25.000, 25,000, 1.500.000, 1,500,000
-    if (RegExp(r'^\d{1,3}(?:[.,]\d{3})+$').hasMatch(cleanStr)) {
-      final digitsOnly = cleanStr.replaceAll(RegExp(r'[.,]'), '');
+    if (_thousandsFormatRegex.hasMatch(cleanStr)) {
+      final digitsOnly = cleanStr.replaceAll(_dotOrCommaRegex, '');
       return double.tryParse(digitsOnly);
     }
 
     // Decimal with thousands separators: 1,250.50
-    if (RegExp(r'^\d{1,3}(?:,\d{3})+\.\d+$').hasMatch(cleanStr)) {
+    if (_usDecimalThousandsRegex.hasMatch(cleanStr)) {
       final normalized = cleanStr.replaceAll(',', '');
       return double.tryParse(normalized);
     }
 
     // Decimal with thousands separators (Indonesian/European): 1.250,50
-    if (RegExp(r'^\d{1,3}(?:\.\d{3})+,\d+$').hasMatch(cleanStr)) {
+    if (_euDecimalThousandsRegex.hasMatch(cleanStr)) {
       final normalized = cleanStr.replaceAll('.', '').replaceAll(',', '.');
       return double.tryParse(normalized);
     }
@@ -557,12 +708,10 @@ class UnitConverter {
     for (final entry in vulgarFractions.entries) {
       processedInput = processedInput.replaceAll(entry.key, ' ${entry.value} ');
     }
-    processedInput = processedInput.replaceAll(RegExp(r'\s+'), ' ').trim();
+    processedInput = processedInput.replaceAll(_whitespaceRegex, ' ').trim();
 
     // 2. Handle mixed numbers like "1 1/2 cups flour" or "1 0.5 cups"
-    final mixedMatch = RegExp(
-      r'^(\d+)\s+(\d+/\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)(?:\s+(.+))?$',
-    ).firstMatch(processedInput);
+    final mixedMatch = _mixedNumberRegex.firstMatch(processedInput);
     if (mixedMatch != null) {
       final whole = double.parse(mixedMatch.group(1)!);
       final fractionalPart = mixedMatch.group(2)!;
@@ -579,9 +728,7 @@ class UnitConverter {
     }
 
     // 3. Handle standalone fractions like "1/2 cup flour"
-    final fractionMatch = RegExp(
-      r'^(\d+/\d+)\s*([a-zA-Z]*)(?:\s+(.+))?$',
-    ).firstMatch(processedInput);
+    final fractionMatch = _standaloneFractionRegex.firstMatch(processedInput);
     if (fractionMatch != null) {
       final fracStr = fractionMatch.group(1)!;
       final parts = fracStr.split('/');
@@ -592,9 +739,7 @@ class UnitConverter {
     }
 
     // 4. Handle standard decimals/integers like "500g chicken" or "1.5 l water"
-    final match = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?(?:\s+(.+))?$',
-    ).firstMatch(processedInput);
+    final match = _decimalOrIntQuantityRegex.firstMatch(processedInput);
     if (match != null) {
       final qtyStr = match.group(1);
       if (qtyStr != null) {
@@ -617,9 +762,7 @@ class UnitConverter {
     }
 
     // 4b. Handle post-nominal quantities like "telur 10 butir" or "susu 2 kotak"
-    final postMatch = RegExp(
-      r'^(.+?)\s+(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?$',
-    ).firstMatch(processedInput);
+    final postMatch = _postNominalQuantityRegex.firstMatch(processedInput);
     if (postMatch != null) {
       final candidateName = postMatch.group(1)?.trim() ?? '';
       final qtyStr = postMatch.group(2);
@@ -648,8 +791,8 @@ class UnitConverter {
     if (normalized.isEmpty) return const [];
 
     final initialParts = normalized
-        .replaceAll(RegExp(r'\s+(?:and|dan)\s+', caseSensitive: false), ',')
-        .split(RegExp(r'[,;\n]+'))
+        .replaceAll(_batchConjunctionRegex, ',')
+        .split(_batchDelimiterRegex)
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)
         .toList();
@@ -704,19 +847,19 @@ class UnitConverter {
       final cleanWord = word.replaceAll(',', '.');
       final isNumeric =
           double.tryParse(cleanWord) != null ||
-          RegExp(r'^\d+/\d+$').hasMatch(word);
+          _simpleFractionTokenRegex.hasMatch(word);
 
       if (current.isNotEmpty && isNumeric) {
         final lastWord = current.last.toLowerCase().replaceAll(
-          RegExp(r'[^a-z]'),
+          _nonAlphaLowerRegex,
           '',
         );
         final lastWordIsNumeric =
             double.tryParse(current.last.replaceAll(',', '.')) != null ||
-            RegExp(r'^\d+/\d+$').hasMatch(current.last);
+            _simpleFractionTokenRegex.hasMatch(current.last);
 
         final nextWord = (i + 1 < words.length)
-            ? words[i + 1].toLowerCase().replaceAll(RegExp(r'[^a-z]'), '')
+            ? words[i + 1].toLowerCase().replaceAll(_nonAlphaLowerRegex, '')
             : '';
         final isPriceTransition =
             priceWords.contains(lastWord) || priceWords.contains(nextWord);
@@ -740,113 +883,19 @@ class UnitConverter {
   }
 
   static String _normalizeVoiceLikeInput(String input) {
-    var value = input.trim().replaceAll(RegExp(r'\s+'), ' ');
+    var value = input.trim().replaceAll(_whitespaceRegex, ' ');
     if (value.isEmpty) return '';
 
     var lower = value.toLowerCase();
-    final leadingCommands = [
-      RegExp(r'^(please\s+)?add\s+'),
-      RegExp(r'^(please\s+)?put\s+'),
-      RegExp(r'^(i\s+)?bought\s+'),
-      RegExp(r'^(i\s+)?buy\s+'),
-      RegExp(r'^(saya|aku)\s+beli\s+'),
-      RegExp(r'^(tolong\s+)?tambah(kan)?\s+'),
-      RegExp(r'^(tolong\s+)?masuk(kan|in)?\s+'),
-    ];
-    for (final command in leadingCommands) {
+    for (final command in _leadingCommandRegexes) {
       lower = lower.replaceFirst(command, '');
     }
 
-    final trailingDestinations = [
-      RegExp(r'\s+to\s+(the\s+)?(pantry|shopping|shopping list)$'),
-      RegExp(r'\s+ke\s+(stok|dapur|pantry|belanja|daftar belanja)$'),
-    ];
-    for (final destination in trailingDestinations) {
+    for (final destination in _trailingDestinationRegexes) {
       lower = lower.replaceFirst(destination, '');
     }
 
-    // Apply complex fraction and composite phrase replacements
-    final complexNumberReplacements = [
-      // English Fractions
-      (
-        RegExp(
-          r'\bthree\s+quarters\s+of\s+a\b|\bthree\s+quarters\s+of\b|\bthree\s+quarters\b',
-          caseSensitive: false,
-        ),
-        '0.75',
-      ),
-      (
-        RegExp(
-          r'\btwo\s+thirds\s+of\s+a\b|\btwo\s+thirds\s+of\b|\btwo\s+thirds\b',
-          caseSensitive: false,
-        ),
-        '0.67',
-      ),
-      (
-        RegExp(r'\bhalf\s+a\s+kilo\b|\bhalf\s+kilo\b', caseSensitive: false),
-        '0.5 kg',
-      ),
-      (
-        RegExp(
-          r'\bhalf\s+an?\s+of\b|\bhalf\s+an?\b|\bhalf\s+of\b|\bhalf\b',
-          caseSensitive: false,
-        ),
-        '0.5',
-      ),
-      (
-        RegExp(
-          r'\bquarter\s+of\s+an?\b|\bquarter\s+of\b|\bquarter\b',
-          caseSensitive: false,
-        ),
-        '0.25',
-      ),
-      (
-        RegExp(
-          r'\bone\s+third\s+of\s+a\b|\bone\s+third\s+of\b|\bone\s+third\b',
-          caseSensitive: false,
-        ),
-        '0.33',
-      ),
-
-      // Indonesian Fractions
-      (RegExp(r'\btiga\s+perempat\b', caseSensitive: false), '0.75'),
-      (RegExp(r'\bdua\s+pertiga\b', caseSensitive: false), '0.67'),
-      (
-        RegExp(
-          r'\bsetengah\s+kilo\b|\bseparuh\s+kilo\b|\btengah\s+kilo\b',
-          caseSensitive: false,
-        ),
-        '0.5 kg',
-      ),
-      (
-        RegExp(r'\bsetengah\b|\bseparuh\b|\btengah\b', caseSensitive: false),
-        '0.5',
-      ),
-      (RegExp(r'\bseperempat\b', caseSensitive: false), '0.25'),
-      (RegExp(r'\bsepertiga\b', caseSensitive: false), '0.33'),
-
-      // Composite Teen & Tens (Indonesian)
-      (RegExp(r'\bsebelas\b', caseSensitive: false), '11'),
-      (RegExp(r'\bdua\s+belas\b', caseSensitive: false), '12'),
-      (RegExp(r'\btiga\s+belas\b', caseSensitive: false), '13'),
-      (RegExp(r'\bempat\s+belas\b', caseSensitive: false), '14'),
-      (RegExp(r'\blima\s+belas\b', caseSensitive: false), '15'),
-      (RegExp(r'\benam\s+belas\b', caseSensitive: false), '16'),
-      (RegExp(r'\btujuh\s+belas\b', caseSensitive: false), '17'),
-      (RegExp(r'\bdelapan\s+belas\b', caseSensitive: false), '18'),
-      (RegExp(r'\bsembilan\s+belas\b', caseSensitive: false), '19'),
-      (RegExp(r'\bdua\s+puluh\b', caseSensitive: false), '20'),
-      (RegExp(r'\btiga\s+puluh\b', caseSensitive: false), '30'),
-      (RegExp(r'\bempat\s+puluh\b', caseSensitive: false), '40'),
-      (RegExp(r'\blima\s+puluh\b', caseSensitive: false), '50'),
-      (RegExp(r'\benam\s+puluh\b', caseSensitive: false), '60'),
-      (RegExp(r'\btujuh\s+puluh\b', caseSensitive: false), '70'),
-      (RegExp(r'\bdelapan\s+puluh\b', caseSensitive: false), '80'),
-      (RegExp(r'\bsembilan\s+puluh\b', caseSensitive: false), '90'),
-      (RegExp(r'\bseratus\b', caseSensitive: false), '100'),
-    ];
-
-    for (final replacement in complexNumberReplacements) {
+    for (final replacement in _complexNumberReplacements) {
       lower = lower.replaceAll(replacement.$1, replacement.$2);
     }
 

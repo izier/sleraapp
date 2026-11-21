@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/utils/logger.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/entities/recipe_rating.dart';
 import '../../domain/entities/step.dart';
 import '../../domain/usecases/create_recipe.dart';
 import '../../domain/usecases/get_recipe.dart';
@@ -51,7 +52,7 @@ final recipeControllerProvider =
     });
 
 final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
-  final user = ref.watch(authStateProvider).value;
+  final userId = ref.watch(currentUserIdProvider);
   final legacyVariationId = LegacyRecipeVariationId.parse(id);
   final offlineCache = ref.watch(offlineRecipeCacheServiceProvider);
 
@@ -65,7 +66,7 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
           recipe = RecipeModel.fromMap(
             snapshot.id,
             snapshot.data()!,
-            currentUserId: user?.id,
+            currentUserId: userId,
           );
         } else if (legacyVariationId != null) {
           final parentSnapshot = await FirebaseFirestore.instance
@@ -77,7 +78,7 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
             final parent = RecipeModel.fromMap(
               parentSnapshot.id,
               parentData,
-              currentUserId: user?.id,
+              currentUserId: userId,
             );
             recipe = legacyRecipeVariationFromParent(
               parent: parent,
@@ -92,7 +93,7 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
 
         final hydrated = await RecipeSocialStateHydrator.hydrate(
           recipe: recipe,
-          userId: user?.id,
+          userId: userId,
         );
 
         unawaited(offlineCache.cacheRecipe(hydrated));
@@ -159,8 +160,12 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       try {
-        final existing = await ref.read(getRecipeProvider)(recipe.id);
-        final uploadedRecipe = await _uploadMedia(recipe);
+        final results = await Future.wait<Object>([
+          ref.read(getRecipeProvider)(recipe.id),
+          _uploadMedia(recipe),
+        ]);
+        final existing = results[0] as Recipe;
+        final uploadedRecipe = results[1] as Recipe;
 
         // Storage Cleanup: Delete removed images
         final storage = ref.read(storageServiceProvider);
@@ -203,60 +208,65 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return recipe;
 
-    // 1. Upload main imageUrls
-    final nextImageUrls = <String>[];
-    for (final url in recipe.imageUrls) {
-      if (_isLocalPath(url)) {
-        final uploaded = await storage.uploadRecipeImage(
-          userId: user.id,
-          filePath: url,
-        );
-        nextImageUrls.add(uploaded);
-      } else if (url.trim().isNotEmpty) {
-        nextImageUrls.add(url);
-      }
-    }
+    final rawMainImage = recipe.mainImageUrl;
+    final mainMatchesOriginalIndex =
+        rawMainImage != null && _isLocalPath(rawMainImage)
+        ? recipe.imageUrls.indexOf(rawMainImage)
+        : -1;
+    final needsSeparateMainUpload =
+        rawMainImage != null &&
+        _isLocalPath(rawMainImage) &&
+        mainMatchesOriginalIndex == -1;
 
-    // 2. Upload step images
-    final nextSteps = <Step>[];
-    for (final step in recipe.steps) {
-      final nextStepImageUrls = <String>[];
-      for (final url in step.imageUrls) {
+    // Upload headline images, step images, and standalone main image concurrently
+    final headlineFuture = Future.wait(
+      recipe.imageUrls.map((url) async {
         if (_isLocalPath(url)) {
-          final uploaded = await storage.uploadRecipeImage(
-            userId: user.id,
-            filePath: url,
-          );
-          nextStepImageUrls.add(uploaded);
-        } else {
-          nextStepImageUrls.add(url);
+          return storage.uploadRecipeImage(userId: user.id, filePath: url);
         }
-      }
+        return url.trim().isNotEmpty ? url : null;
+      }),
+    );
 
-      nextSteps.add(
-        Step(
+    final stepsFuture = Future.wait(
+      recipe.steps.map((step) async {
+        final nextStepImageUrls = await Future.wait(
+          step.imageUrls.map((url) async {
+            if (_isLocalPath(url)) {
+              return storage.uploadRecipeImage(userId: user.id, filePath: url);
+            }
+            return url;
+          }),
+        );
+        return Step(
           index: step.index,
           instruction: step.instruction,
           timers: step.timers,
           videoTimestamp: step.videoTimestamp,
           imageUrls: nextStepImageUrls,
           videoUrls: step.videoUrls,
-        ),
-      );
-    }
-
-    // 3. Handle mainImageUrl (avoid duplicate upload if it's already in nextImageUrls)
-    String? finalMainImageUrl = recipe.mainImageUrl;
-    if (finalMainImageUrl != null && _isLocalPath(finalMainImageUrl)) {
-      final indexInOriginal = recipe.imageUrls.indexOf(finalMainImageUrl);
-      if (indexInOriginal != -1 && indexInOriginal < nextImageUrls.length) {
-        finalMainImageUrl = nextImageUrls[indexInOriginal];
-      } else {
-        finalMainImageUrl = await storage.uploadRecipeImage(
-          userId: user.id,
-          filePath: finalMainImageUrl,
         );
-      }
+      }),
+    );
+
+    final standaloneMainFuture = needsSeparateMainUpload
+        ? storage.uploadRecipeImage(userId: user.id, filePath: rawMainImage)
+        : Future<String?>.value(rawMainImage);
+
+    final results = await Future.wait<Object?>([
+      headlineFuture,
+      stepsFuture,
+      standaloneMainFuture,
+    ]);
+
+    final uploadedHeadlines = results[0]! as List<String?>;
+    final nextImageUrls = uploadedHeadlines.whereType<String>().toList();
+    final nextSteps = results[1]! as List<Step>;
+    String? finalMainImageUrl = results[2] as String?;
+
+    if (mainMatchesOriginalIndex != -1 &&
+        mainMatchesOriginalIndex < uploadedHeadlines.length) {
+      finalMainImageUrl = uploadedHeadlines[mainMatchesOriginalIndex];
     }
 
     return recipe.copyWith(
@@ -311,7 +321,7 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
   ref,
   userId,
 ) {
-  final currentUser = ref.watch(authStateProvider).value;
+  final currentUserId = ref.watch(currentUserIdProvider);
   var query = FirebaseFirestore.instance
       .collection('recipes')
       .where('authorId', isEqualTo: userId)
@@ -321,7 +331,7 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
       ) // ✅ Filter out imported recipes from personal list
       .orderBy('sourceType'); // REQUIRED for isNotEqualTo queries in Firestore
 
-  if (currentUser?.id != userId) {
+  if (currentUserId != userId) {
     query = query.where('visibility', isEqualTo: 'public');
   }
 
@@ -335,17 +345,18 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
             .toList();
         return RecipeSocialStateHydrator.hydrateAll(
           recipes: recipes,
-          userId: currentUser?.id,
+          userId: currentUserId,
         );
       });
 });
 
 final allSearchableRecipesProvider = StreamProvider<List<Recipe>>((ref) {
-  final currentUser = ref.watch(authStateProvider).value;
+  final currentUserId = ref.watch(currentUserIdProvider);
 
   return FirebaseFirestore.instance
       .collection('recipes')
       .where('visibility', isEqualTo: 'public')
+      .limit(60)
       .snapshots()
       .asyncMap((snapshot) async {
         final recipes = <Recipe>[];
@@ -355,7 +366,27 @@ final allSearchableRecipesProvider = StreamProvider<List<Recipe>>((ref) {
         }
         return RecipeSocialStateHydrator.hydrateAll(
           recipes: recipes,
-          userId: currentUser?.id,
+          userId: currentUserId,
         );
       });
 });
+
+/// Shared live stream of ratings for a recipe, sorted newest-first.
+/// Avoids creating duplicate Firestore listeners on every widget rebuild.
+final recipeRatingsProvider = StreamProvider.autoDispose
+    .family<List<RecipeRating>, String>((ref, recipeId) {
+      final cleanId = recipeId.trim();
+      if (cleanId.isEmpty) return Stream.value(const <RecipeRating>[]);
+
+      return FirebaseFirestore.instance
+          .collection('recipe_ratings')
+          .where('recipeId', isEqualTo: cleanId)
+          .snapshots()
+          .map((snapshot) {
+            final ratings = snapshot.docs
+                .map((doc) => RecipeRating.fromMap(doc.id, doc.data()))
+                .toList();
+            ratings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            return ratings;
+          });
+    });

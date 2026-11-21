@@ -24,20 +24,20 @@ final pantryRepositoryProvider = Provider<PantryRepository>((ref) {
 
 /// Live pantry projection for the signed-in user (empty stream when logged out).
 final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
-  final auth = ref.watch(authStateProvider);
-  if (auth.isLoading) {
+  final isLoading = ref.watch(authIsLoadingProvider);
+  if (isLoading) {
     return const Stream.empty();
   }
   final uid = verifiedAuthenticatedUid(ref);
-  final user = auth.value;
-  if (uid == null || user == null) {
+  final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+  if (uid == null || householdKey == null) {
     clearPantryHouseholdIdCache();
     return Stream.value(const <PantryLine>[]);
   }
   final repository = ref.watch(pantryRepositoryProvider);
   return resilientFirestoreStream(
     ref
-        .watch(pantryHouseholdIdProvider(user).future)
+        .watch(pantryHouseholdIdProvider(householdKey).future)
         .asStream()
         .asyncExpand(repository.watchLines),
     fallback: const <PantryLine>[],
@@ -45,50 +45,82 @@ final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
   );
 });
 
-final pantryHouseholdIdProvider = FutureProvider.family<String, AppUser>((
-  ref,
-  user,
-) async {
-  return resolvePantryHouseholdId(user);
-});
+final pantryHouseholdIdProvider =
+    FutureProvider.family<String, UserHouseholdKey>((ref, key) async {
+      return resolvePantryHouseholdIdForKey(
+        userId: key.userId,
+        currentHouseholdId: key.currentHouseholdId,
+      );
+    });
 
 final Map<String, String> _pantryHouseholdIdCache = {};
+final Map<String, ({String householdId, DateTime verifiedAt})>
+_verifiedHouseholdCache = {};
+const Duration _verifiedHouseholdTtl = Duration(minutes: 5);
 
 void clearPantryHouseholdIdCache([String? userId]) {
   if (userId != null) {
     _pantryHouseholdIdCache.remove(userId);
+    _verifiedHouseholdCache.remove(userId);
   } else {
     _pantryHouseholdIdCache.clear();
+    _verifiedHouseholdCache.clear();
   }
 }
 
 Future<String> resolvePantryHouseholdId(
   AppUser user, {
   FirebaseFirestore? firestore,
+}) {
+  return resolvePantryHouseholdIdForKey(
+    userId: user.id,
+    currentHouseholdId: user.currentHouseholdId,
+    firestore: firestore,
+  );
+}
+
+Future<String> resolvePantryHouseholdIdForKey({
+  required String userId,
+  String? currentHouseholdId,
+  FirebaseFirestore? firestore,
 }) async {
   final db = firestore ?? FirebaseFirestore.instance;
-  final fallback = 'private_${user.id}';
+  final fallback = 'private_$userId';
 
-  var candidate = user.currentHouseholdId?.trim();
+  var candidate = currentHouseholdId?.trim();
   if (candidate == null || candidate.isEmpty) {
-    final cached = _pantryHouseholdIdCache[user.id];
+    final cached = _pantryHouseholdIdCache[userId];
     if (cached != null && cached.isNotEmpty) {
       return cached;
     }
     try {
-      final doc = await db.collection('users').doc(user.id).get();
+      final doc = await db.collection('users').doc(userId).get();
       candidate = doc.data()?['currentHouseholdId']?.toString().trim();
     } on FirebaseException {
       return fallback;
     }
   }
 
+  if (candidate != null && candidate.isNotEmpty) {
+    final cachedVerified = _verifiedHouseholdCache[userId];
+    if (cachedVerified != null &&
+        cachedVerified.householdId == candidate &&
+        DateTime.now().difference(cachedVerified.verifiedAt) <
+            _verifiedHouseholdTtl) {
+      return cachedVerified.householdId;
+    }
+  }
+
   final verified = await verifyAccessibleHouseholdId(
     db,
-    userId: user.id,
+    userId: userId,
     candidateHouseholdId: candidate,
   );
-  _pantryHouseholdIdCache[user.id] = verified;
+  _pantryHouseholdIdCache[userId] = verified;
+  _verifiedHouseholdCache[userId] = (
+    householdId: verified,
+    verifiedAt: DateTime.now(),
+  );
   return verified;
 }
 

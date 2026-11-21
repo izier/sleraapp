@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../profile/presentation/providers/household_provider.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -214,9 +214,10 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final theme = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = kitchenUsesSplitWorkspaceForWidth(width);
-    final user = ref.watch(authStateProvider).value;
-    final householdId = user?.currentHouseholdId ??
-        (user != null ? 'private_${user.id}' : null);
+    final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+    final householdId = householdKey == null
+        ? null
+        : (householdKey.currentHouseholdId ?? 'private_${householdKey.userId}');
 
     final titleWidget = householdId != null
         ? _KitchenHouseholdBadge(
@@ -480,7 +481,7 @@ String _aiCreditMessage(AppLocalizations t, AiCreditDenialReason reason) {
   };
 }
 
-class _KitchenHouseholdBadge extends StatelessWidget {
+class _KitchenHouseholdBadge extends ConsumerWidget {
   const _KitchenHouseholdBadge({
     required this.householdId,
     required this.onTap,
@@ -490,73 +491,76 @@ class _KitchenHouseholdBadge extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (householdId == null) return const SizedBox.shrink();
 
     final appTheme = AppThemeExtension.of(context);
+    final householdSummary = ref.watch(
+      userHouseholdsProvider.select((asyncHouseholds) {
+        final list = asyncHouseholds.asData?.value;
+        if (list == null) return null;
+        for (final h in list) {
+          if (h.id == householdId) {
+            return (name: h.name, memberCount: h.memberIds.length);
+          }
+        }
+        return null;
+      }),
+    );
 
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('households')
-          .doc(householdId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data();
-        final name = data?['name']?.toString() ?? 'My Kitchen';
-        final memberCount = (data?['memberIds'] as List?)?.length ?? 1;
+    final name = householdSummary?.name ?? 'My Kitchen';
+    final memberCount = householdSummary?.memberCount ?? 1;
 
-        return Material(
-          color: AppColors.transparent,
-          child: InkWell(
-            onTap: onTap,
+    return Material(
+      color: AppColors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm + 4,
+            vertical: 5,
+          ),
+          decoration: BoxDecoration(
+            color: appTheme.surfaceAltColor,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm + 4,
-                vertical: 5,
-              ),
-              decoration: BoxDecoration(
-                color: appTheme.surfaceAltColor,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                border: Border.all(
-                  color: appTheme.borderHairline,
-                ),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIcon(
-                      memberCount > 1 ? AppIcons.people : AppIcons.home,
-                      selected: true,
-                      size: AppIconSize.inline - 2,
-                      color: appTheme.primaryText,
-                    ),
-                    const SizedBox(width: AppSpacing.xs6),
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: appTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xxs * 2),
-                    AppIcon(
-                      AppIcons.chevronDown,
-                      size: AppIconSize.inline - 4,
-                      color: appTheme.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
+            border: Border.all(
+              color: appTheme.borderHairline,
             ),
           ),
-        );
-      },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(
+                  memberCount > 1 ? AppIcons.people : AppIcons.home,
+                  selected: true,
+                  size: AppIconSize.inline - 2,
+                  color: appTheme.primaryText,
+                ),
+                const SizedBox(width: AppSpacing.xs6),
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: appTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs * 2),
+                AppIcon(
+                  AppIcons.chevronDown,
+                  size: AppIconSize.inline - 4,
+                  color: appTheme.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

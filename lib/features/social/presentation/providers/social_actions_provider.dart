@@ -4,6 +4,7 @@ import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../../services/audio/sound_service.dart';
 
 class RecipeSocialOverride {
@@ -59,11 +60,11 @@ final recipeSocialOverridesProvider =
     >(RecipeSocialOverridesNotifier.new);
 
 final userSavedRecipeIdsProvider = StreamProvider<Set<String>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(const <String>{});
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value(const <String>{});
   return FirebaseFirestore.instance
       .collection('users')
-      .doc(user.id)
+      .doc(userId)
       .collection('saved_recipes')
       .snapshots()
       .map((snap) => snap.docs.map((d) => d.id).toSet());
@@ -125,38 +126,39 @@ class SocialActionsNotifier extends Notifier<void> {
         .doc(biteId.trim());
 
     try {
+      final db = FirebaseFirestore.instance;
+      final batch = db.batch();
+      final savedRecipeDoc = (recipeId != null && recipeId.isNotEmpty)
+          ? db
+                .collection('users')
+                .doc(user.id)
+                .collection('saved_recipes')
+                .doc(recipeId)
+          : null;
+
       if (currentlySaved) {
-        await biteDoc.delete();
-        if (recipeId != null && recipeId.isNotEmpty) {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.id)
-              .collection('saved_recipes')
-              .doc(recipeId)
-              .delete();
+        batch.delete(biteDoc);
+        if (savedRecipeDoc != null) {
+          batch.delete(savedRecipeDoc);
         }
       } else {
         ref.read(soundServiceProvider).play(
               SleraSound.socialLikeBookmark,
               haptic: SleraHaptic.light,
             );
-        await biteDoc.set({
+        batch.set(biteDoc, {
           'biteId': biteId.trim(),
           'recipeId': recipeId ?? '',
           'savedAt': FieldValue.serverTimestamp(),
         });
-        if (recipeId != null && recipeId.isNotEmpty) {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.id)
-              .collection('saved_recipes')
-              .doc(recipeId)
-              .set({
+        if (savedRecipeDoc != null) {
+          batch.set(savedRecipeDoc, {
             'recipeId': recipeId,
             'savedAt': FieldValue.serverTimestamp(),
           });
         }
       }
+      await batch.commit();
     } catch (e, st) {
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'saved_bites',
@@ -204,6 +206,11 @@ class SocialActionsNotifier extends Notifier<void> {
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
+      RecipeSocialStateHydrator.invalidateRecipeState(
+        userId: user.id,
+        recipeId: parentId,
+        isLiked: nextLiked,
+      );
     } catch (e, st) {
       overrides.update(
         parentId,
@@ -254,6 +261,11 @@ class SocialActionsNotifier extends Notifier<void> {
           'savedAt': FieldValue.serverTimestamp(),
         });
       }
+      RecipeSocialStateHydrator.invalidateRecipeState(
+        userId: user.id,
+        recipeId: parentId,
+        isSaved: nextSaved,
+      );
     } catch (e, st) {
       overrides.update(
         parentId,
@@ -336,6 +348,11 @@ class SocialActionsNotifier extends Notifier<void> {
           ),
         );
       }
+      RecipeSocialStateHydrator.invalidateRecipeState(
+        userId: user.id,
+        recipeId: parentId,
+        isPlanned: nextPlanned,
+      );
     } catch (e) {
       overrides.update(
         parentId,
@@ -532,9 +549,12 @@ final socialActionsProvider = NotifierProvider<SocialActionsNotifier, void>(() {
   return SocialActionsNotifier();
 });
 
-final isBiteLikedProvider = StreamProvider.family<bool, String>((ref, biteId) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || biteId.trim().isEmpty) {
+final isBiteLikedProvider = StreamProvider.autoDispose.family<bool, String>((
+  ref,
+  biteId,
+) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null || biteId.trim().isEmpty) {
     return Stream.value(false);
   }
 
@@ -542,20 +562,23 @@ final isBiteLikedProvider = StreamProvider.family<bool, String>((ref, biteId) {
       .collection('video_posts')
       .doc(biteId.trim())
       .collection('likes')
-      .doc(user.id)
+      .doc(userId)
       .snapshots()
       .map((doc) => doc.exists);
 });
 
-final isBiteSavedProvider = StreamProvider.family<bool, String>((ref, biteId) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || biteId.trim().isEmpty) {
+final isBiteSavedProvider = StreamProvider.autoDispose.family<bool, String>((
+  ref,
+  biteId,
+) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null || biteId.trim().isEmpty) {
     return Stream.value(false);
   }
 
   return FirebaseFirestore.instance
       .collection('users')
-      .doc(user.id)
+      .doc(userId)
       .collection('saved_bites')
       .doc(biteId.trim())
       .snapshots()
@@ -563,12 +586,12 @@ final isBiteSavedProvider = StreamProvider.family<bool, String>((ref, biteId) {
 });
 
 final blockedUsersProvider = StreamProvider<Set<String>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value({});
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value({});
 
   return FirebaseFirestore.instance
       .collection('users')
-      .doc(user.id)
+      .doc(userId)
       .collection('blocked_users')
       .snapshots()
       .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
@@ -601,9 +624,9 @@ class RecipeComment {
   final String? parentId;
 }
 
-final recipeCommentsProvider =
-    StreamProvider.family<List<RecipeComment>, String>((ref, recipeId) {
-      final user = ref.watch(authStateProvider).value;
+final recipeCommentsProvider = StreamProvider.autoDispose
+    .family<List<RecipeComment>, String>((ref, recipeId) {
+      final userId = ref.watch(currentUserIdProvider);
       final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
 
       final realRecipeId = recipeId.contains('_var_')
@@ -615,6 +638,7 @@ final recipeCommentsProvider =
           .doc(realRecipeId)
           .collection('comments')
           .orderBy('createdAt', descending: true)
+          .limit(100)
           .snapshots()
           .map((snapshot) {
             return snapshot.docs
@@ -632,7 +656,7 @@ final recipeCommentsProvider =
                         (data['createdAt'] as Timestamp?)?.toDate() ??
                         DateTime.now(),
                     likesCount: data['likesCount'] ?? 0,
-                    isLikedByMe: user != null && likes[user.id] == true,
+                    isLikedByMe: userId != null && likes[userId] == true,
                     replyCount: data['replyCount'] ?? 0,
                   );
                 })
@@ -641,12 +665,12 @@ final recipeCommentsProvider =
           });
     });
 
-final commentRepliesProvider =
-    StreamProvider.family<
+final commentRepliesProvider = StreamProvider.autoDispose
+    .family<
       List<RecipeComment>,
       ({String recipeId, String commentId})
     >((ref, arg) {
-      final user = ref.watch(authStateProvider).value;
+      final userId = ref.watch(currentUserIdProvider);
       final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
 
       final realRecipeId = arg.recipeId.contains('_var_')
@@ -677,7 +701,7 @@ final commentRepliesProvider =
                         (data['createdAt'] as Timestamp?)?.toDate() ??
                         DateTime.now(),
                     likesCount: data['likesCount'] ?? 0,
-                    isLikedByMe: user != null && likes[user.id] == true,
+                    isLikedByMe: userId != null && likes[userId] == true,
                     parentId: arg.commentId,
                   );
                 })

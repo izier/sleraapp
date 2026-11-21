@@ -41,36 +41,54 @@ final isFeatureEnabledProvider =
   return status.isAvailable;
 });
 
+class RemoteConfigRevisionNotifier extends Notifier<int> {
+  @override
+  int build() {
+    try {
+      final remoteConfig = ref.watch(remoteConfigServiceProvider);
+      final sub = remoteConfig.onRevisionChanged.listen((rev) {
+        state = rev;
+      });
+      ref.onDispose(sub.cancel);
+      return remoteConfig.revision;
+    } catch (_) {
+      // Allow isolated widget tests without initialized Firebase to fall back safely.
+      return 0;
+    }
+  }
+}
+
+/// Shared broadcast subscription to Remote Config revision updates so feature-flag
+/// providers only subscribe to Remote Config once rather than once per feature.
+final remoteConfigRevisionProvider =
+    NotifierProvider<RemoteConfigRevisionNotifier, int>(
+      RemoteConfigRevisionNotifier.new,
+    );
+
 /// Whether an [AppFeature] is enabled remotely (not killed via Remote Config).
 ///
 /// Use this to hide UI entry points when a feature is globally disabled while
 /// keeping `tierLocked` entry points visible so users can still see upgrade prompts.
 final isFeatureGloballyEnabledProvider =
     Provider.family<bool, AppFeature>((ref, feature) {
-  final status = ref.watch(featureAccessStatusProvider(feature));
-  return !status.isGloballyDisabled;
+  final service = ref.watch(featureFlagServiceProvider);
+  ref.watch(remoteConfigRevisionProvider);
+  return service.isGloballyEnabled(feature);
 });
 
 /// Returns detailed access status for an [AppFeature] (available, tierLocked, globallyDisabled).
 final featureAccessStatusProvider =
     Provider.family<FeatureAccessStatus, AppFeature>((ref, feature) {
   final service = ref.watch(featureFlagServiceProvider);
-  try {
-    final remoteConfig = ref.watch(remoteConfigServiceProvider);
-    final sub = remoteConfig.onRevisionChanged.listen((_) {
-      ref.invalidateSelf();
-    });
-    ref.onDispose(sub.cancel);
-  } catch (_) {
-    // Allow isolated widget tests without initialized Firebase to fall back safely.
-  }
+  ref.watch(remoteConfigRevisionProvider);
 
   SubscriptionTier tier = SubscriptionTier.free;
   try {
-    final user = ref.watch(authStateProvider).value;
-    if (user != null) {
-      tier = user.subscriptionTier;
-    }
+    tier = ref.watch(
+      authStateProvider.select(
+        (s) => s.asData?.value?.subscriptionTier ?? SubscriptionTier.free,
+      ),
+    );
   } catch (_) {
     tier = SubscriptionTier.free;
   }

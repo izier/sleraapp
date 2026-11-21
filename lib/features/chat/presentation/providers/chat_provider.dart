@@ -22,13 +22,71 @@ const _chatSearchMessageLimit = 50;
 /// Tracks the active open chat room ID (if any) to suppress redundant global notification sounds.
 final activeChatRoomIdProvider = StateProvider<String?>((ref) => null);
 
+ChatRoom? _chatRoomFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+  final data = doc.data();
+  if (data == null) return null;
+
+  final clearedAtRaw = data['clearedAt'] as Map? ?? {};
+  final clearedAt = clearedAtRaw.map(
+    (key, value) => MapEntry(
+      key.toString(),
+      (value as Timestamp?)?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0),
+    ),
+  );
+
+  final mutedUntilRaw = data['mutedUntil'] as Map? ?? {};
+  final mutedUntil = mutedUntilRaw.map(
+    (key, value) => MapEntry(
+      key.toString(),
+      (value as Timestamp?)?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0),
+    ),
+  );
+
+  return ChatRoom(
+    id: doc.id,
+    participantIds: List<String>.from(data['participantIds'] ?? []),
+    participantNames: Map<String, String>.from(data['participantNames'] ?? {}),
+    lastMessage: data['lastMessage'],
+    lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+    lastMessageSenderId: data['lastMessageSenderId'],
+    lastMessageSenderName: data['lastMessageSenderName'],
+    lastMessageStatus: data['lastMessageStatus'],
+    isHouseholdRoom: data['isHouseholdRoom'] == true,
+    unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
+      (key, value) => MapEntry(key.toString(), value is num ? value.toInt() : 0),
+    ),
+    isGroup: data['isGroup'] == true,
+    groupName: data['groupName'],
+    groupAvatarUrl: data['groupAvatarUrl'],
+    groupDescription: data['groupDescription'],
+    createdBy: data['createdBy'],
+    activeCallId: data['activeCallId'],
+    adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
+    pinnedMessageId: data['pinnedMessageId'],
+    pinnedMessageIds: List<String>.from(
+      data['pinnedMessageIds'] ??
+          (data['pinnedMessageId'] != null ? [data['pinnedMessageId']] : []),
+    ),
+    pinnedMessageText: data['pinnedMessageText'],
+    pinnedMessageSenderName: data['pinnedMessageSenderName'],
+    typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
+    pinnedByUsers: List<String>.from(data['pinnedByUsers'] ?? []),
+    mutedByUsers: List<String>.from(data['mutedByUsers'] ?? []),
+    mutedUntil: mutedUntil,
+    deletedForUsers: List<String>.from(data['deletedForUsers'] ?? []),
+    clearedAt: clearedAt,
+    isSharingRestricted: data['isSharingRestricted'] == true,
+  );
+}
+
 final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value([]);
 
   final query = FirebaseFirestore.instance
       .collection('chat_rooms')
-      .where('participantIds', arrayContains: user.id);
+      .where('participantIds', arrayContains: userId)
+      .limit(100);
 
   return query
       .snapshots()
@@ -42,87 +100,20 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
       })
       .map((snapshot) {
         final rooms = snapshot.docs
-            .map((doc) {
-              final data = doc.data();
-              final deletedFor = List<String>.from(
-                data['deletedForUsers'] ?? [],
-              );
-
-              final clearedAtRaw = data['clearedAt'] as Map? ?? {};
-              final clearedAt = clearedAtRaw.map(
-                (key, value) => MapEntry(
-                  key.toString(),
-                  (value as Timestamp?)?.toDate() ??
-                      DateTime.fromMillisecondsSinceEpoch(0),
-                ),
-              );
-
-              final mutedUntilRaw = data['mutedUntil'] as Map? ?? {};
-              final mutedUntil = mutedUntilRaw.map(
-                (key, value) => MapEntry(
-                  key.toString(),
-                  (value as Timestamp?)?.toDate() ??
-                      DateTime.fromMillisecondsSinceEpoch(0),
-                ),
-              );
-
-              return ChatRoom(
-                id: doc.id,
-                participantIds: List<String>.from(data['participantIds'] ?? []),
-                participantNames: Map<String, String>.from(
-                  data['participantNames'] ?? {},
-                ),
-                lastMessage: data['lastMessage'],
-                lastMessageTime: (data['lastMessageTime'] as Timestamp?)
-                    ?.toDate(),
-                lastMessageSenderId: data['lastMessageSenderId'],
-                lastMessageSenderName: data['lastMessageSenderName'],
-                lastMessageStatus: data['lastMessageStatus'],
-                isHouseholdRoom: data['isHouseholdRoom'] == true,
-                unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
-                  (key, value) => MapEntry(
-                    key.toString(),
-                    value is num ? value.toInt() : 0,
-                  ),
-                ),
-                isGroup: data['isGroup'] == true,
-                groupName: data['groupName'],
-                groupAvatarUrl: data['groupAvatarUrl'],
-                groupDescription: data['groupDescription'],
-                createdBy: data['createdBy'],
-                activeCallId: data['activeCallId'],
-                adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
-                pinnedMessageId: data['pinnedMessageId'],
-                pinnedMessageIds: List<String>.from(
-                  data['pinnedMessageIds'] ??
-                      (data['pinnedMessageId'] != null
-                          ? [data['pinnedMessageId']]
-                          : []),
-                ),
-                pinnedMessageText: data['pinnedMessageText'],
-                pinnedMessageSenderName: data['pinnedMessageSenderName'],
-                typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
-                pinnedByUsers: List<String>.from(data['pinnedByUsers'] ?? []),
-                mutedByUsers: List<String>.from(data['mutedByUsers'] ?? []),
-                mutedUntil: mutedUntil,
-                deletedForUsers: deletedFor,
-                clearedAt: clearedAt,
-                isSharingRestricted: data['isSharingRestricted'] == true,
-              );
-            })
+            .map(_chatRoomFromDoc)
             .whereType<ChatRoom>()
-            .where((room) => !room.deletedForUsers.contains(user.id))
+            .where((room) => !room.deletedForUsers.contains(userId))
             .toList();
 
         // Sort in memory: Pinned rooms first, then by lastMessageTime descending
         rooms.sort((a, b) {
-          final aPinned = a.pinnedByUsers.contains(user.id);
-          final bPinned = b.pinnedByUsers.contains(user.id);
+          final aPinned = a.pinnedByUsers.contains(userId);
+          final bPinned = b.pinnedByUsers.contains(userId);
           if (aPinned && !bPinned) return -1;
           if (!aPinned && bPinned) return 1;
 
-          final aTime = a.lastMessageTimeFor(user.id);
-          final bTime = b.lastMessageTimeFor(user.id);
+          final aTime = a.lastMessageTimeFor(userId);
+          final bTime = b.lastMessageTimeFor(userId);
 
           if (aTime == null && bTime == null) return 0;
           if (aTime == null) return 1;
@@ -136,78 +127,14 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
 
 final singleChatRoomStreamProvider = StreamProvider.autoDispose
     .family<ChatRoom?, String>((ref, roomId) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value(null);
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream.value(null);
 
       return FirebaseFirestore.instance
           .collection('chat_rooms')
           .doc(roomId)
           .snapshots()
-          .map((doc) {
-            if (!doc.exists) return null;
-            final data = doc.data();
-            if (data == null) return null;
-
-            final clearedAtRaw = data['clearedAt'] as Map? ?? {};
-            final clearedAt = clearedAtRaw.map(
-              (key, value) => MapEntry(
-                key.toString(),
-                (value as Timestamp?)?.toDate() ??
-                    DateTime.fromMillisecondsSinceEpoch(0),
-              ),
-            );
-
-            final mutedUntilRaw = data['mutedUntil'] as Map? ?? {};
-            final mutedUntil = mutedUntilRaw.map(
-              (key, value) => MapEntry(
-                key.toString(),
-                (value as Timestamp?)?.toDate() ??
-                    DateTime.fromMillisecondsSinceEpoch(0),
-              ),
-            );
-
-            return ChatRoom(
-              id: doc.id,
-              participantIds: List<String>.from(data['participantIds'] ?? []),
-              participantNames: Map<String, String>.from(
-                data['participantNames'] ?? {},
-              ),
-              lastMessage: data['lastMessage'],
-              lastMessageTime: (data['lastMessageTime'] as Timestamp?)
-                  ?.toDate(),
-              lastMessageSenderId: data['lastMessageSenderId'],
-              lastMessageSenderName: data['lastMessageSenderName'],
-              lastMessageStatus: data['lastMessageStatus'],
-              isHouseholdRoom: data['isHouseholdRoom'] == true,
-              unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
-                (key, value) =>
-                    MapEntry(key.toString(), value is num ? value.toInt() : 0),
-              ),
-              isGroup: data['isGroup'] == true,
-              groupName: data['groupName'],
-              groupAvatarUrl: data['groupAvatarUrl'],
-              groupDescription: data['groupDescription'],
-              createdBy: data['createdBy'],
-              activeCallId: data['activeCallId'],
-              adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
-              pinnedMessageId: data['pinnedMessageId'],
-              pinnedMessageIds: List<String>.from(
-                data['pinnedMessageIds'] ??
-                    (data['pinnedMessageId'] != null
-                        ? [data['pinnedMessageId']]
-                        : []),
-              ),
-              pinnedMessageText: data['pinnedMessageText'],
-              pinnedMessageSenderName: data['pinnedMessageSenderName'],
-              typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
-              pinnedByUsers: List<String>.from(data['pinnedByUsers'] ?? []),
-              mutedByUsers: List<String>.from(data['mutedByUsers'] ?? []),
-              mutedUntil: mutedUntil,
-              deletedForUsers: List<String>.from(data['deletedForUsers'] ?? []),
-              clearedAt: clearedAt,
-              isSharingRestricted: data['isSharingRestricted'] == true,
-            );
-          });
+          .map((doc) => doc.exists ? _chatRoomFromDoc(doc) : null);
     });
 
 final optimisticMessagesProvider =
@@ -392,19 +319,19 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
 
 final chatMessagesProvider = Provider.autoDispose
     .family<AsyncValue<List<ChatMessage>>, String>((ref, roomId) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return const AsyncValue.data([]);
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return const AsyncValue.data([]);
 
       final rawAsync = ref.watch(rawChatMessagesStreamProvider(roomId));
       final optimisticList = ref.watch(optimisticMessagesProvider(roomId));
       final roomAsync = ref.watch(singleChatRoomStreamProvider(roomId));
-      final userClearedAt = roomAsync.value?.clearedAt[user.id];
+      final userClearedAt = roomAsync.value?.clearedAt[userId];
       final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
       return rawAsync.whenData((allRemoteMessages) {
         final remoteMessages = allRemoteMessages.where((msg) {
           if (blockedUsers.contains(msg.senderId)) return false;
-          if (msg.deletedForUserIds.contains(user.id)) return false;
+          if (msg.deletedForUserIds.contains(userId)) return false;
           if (userClearedAt != null && !msg.timestamp.isAfter(userClearedAt)) {
             return false;
           }
@@ -433,19 +360,19 @@ final chatMessagesProvider = Provider.autoDispose
 final activeCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
   ref,
 ) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(null);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value(null);
 
   // Listen to active calling sessions for current user (either caller or receiver)
   final callerStream = FirebaseFirestore.instance
       .collection('call_sessions')
-      .where('callerId', isEqualTo: user.id)
+      .where('callerId', isEqualTo: userId)
       .where('status', whereIn: ['calling', 'ringing', 'connected'])
       .snapshots();
 
   final receiverStream = FirebaseFirestore.instance
       .collection('call_sessions')
-      .where('receiverId', isEqualTo: user.id)
+      .where('receiverId', isEqualTo: userId)
       .where('status', whereIn: ['calling', 'ringing', 'connected'])
       .snapshots();
 
@@ -574,14 +501,14 @@ final callSessionDocStreamProvider = StreamProvider.autoDispose
 final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
   ref,
 ) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(null);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value(null);
 
   final controller = StreamController<QuerySnapshot<Map<String, dynamic>>>();
 
   final directSub = FirebaseFirestore.instance
       .collection('call_sessions')
-      .where('receiverId', isEqualTo: user.id)
+      .where('receiverId', isEqualTo: userId)
       .where('status', isEqualTo: 'calling')
       .limit(1)
       .snapshots()
@@ -600,7 +527,7 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
 
   final groupSub = FirebaseFirestore.instance
       .collection('call_sessions')
-      .where('participantIds', arrayContains: user.id)
+      .where('participantIds', arrayContains: userId)
       .where('status', isEqualTo: 'calling')
       .snapshots()
       .listen(
@@ -625,7 +552,7 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
   return controller.stream.map((snap) {
     if (snap.docs.isEmpty) return null;
     final candidateDocs = snap.docs
-        .where((d) => d.data()['callerId'] != user.id)
+        .where((d) => d.data()['callerId'] != userId)
         .toList();
     if (candidateDocs.isEmpty) return null;
 
@@ -661,13 +588,13 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
 
 final chatSearchResultsProvider = FutureProvider.autoDispose
     .family<List<ChatSearchResult>, String>((ref, query) async {
-      final user = ref.watch(authStateProvider).value;
+      final userId = ref.watch(currentUserIdProvider);
       final normalizedQuery = query.trim().toLowerCase();
-      if (user == null || normalizedQuery.isEmpty) return [];
+      if (userId == null || normalizedQuery.isEmpty) return [];
 
       final rooms = await FirebaseFirestore.instance
           .collection('chat_rooms')
-          .where('participantIds', arrayContains: user.id)
+          .where('participantIds', arrayContains: userId)
           .orderBy('lastMessageTime', descending: true)
           .limit(_chatSearchRoomLimit)
           .get();
@@ -682,14 +609,14 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
           roomData['participantNames'] ?? {},
         );
         final otherParticipantId = participantIds.firstWhere(
-          (id) => id != user.id,
+          (id) => id != userId,
           orElse: () => '',
         );
         final otherParticipantName =
             participantNames[otherParticipantId] ?? 'Unknown';
 
         final clearedAtRaw = roomData['clearedAt'] as Map? ?? {};
-        final userClearedAt = (clearedAtRaw[user.id] as Timestamp?)?.toDate();
+        final userClearedAt = (clearedAtRaw[userId] as Timestamp?)?.toDate();
 
         final messages = await roomDoc.reference
             .collection('messages')
@@ -700,7 +627,7 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
         for (final messageDoc in messages.docs) {
           final data = messageDoc.data();
           final deletedFor = List<String>.from(data['deletedForUserIds'] ?? []);
-          if (deletedFor.contains(user.id)) continue;
+          if (deletedFor.contains(userId)) continue;
 
           final msgTime = (data['timestamp'] as Timestamp?)?.toDate();
           if (userClearedAt != null &&
@@ -2325,25 +2252,57 @@ class ChatController {
 
   /// Unpin all pinned messages in the room
   Future<void> unpinMessage({required String roomId}) async {
-    final roomRef = FirebaseFirestore.instance
-        .collection('chat_rooms')
-        .doc(roomId);
+    final db = FirebaseFirestore.instance;
+    final roomRef = db.collection('chat_rooms').doc(roomId);
     final snapshot = await roomRef.get();
     final data = snapshot.data() ?? {};
     final pinnedIds = List<String>.from(data['pinnedMessageIds'] ?? []);
     final oldPinnedId = data['pinnedMessageId'] as String?;
 
-    await roomRef.update({
+    final allIds = {...pinnedIds, ?oldPinnedId}
+        .where((id) => id.trim().isNotEmpty)
+        .toList();
+
+    final roomPayload = <String, dynamic>{
       'pinnedMessageId': null,
       'pinnedMessageIds': <String>[],
       'pinnedMessageText': null,
       'pinnedMessageSenderName': null,
-    });
+    };
 
-    final allIds = {...pinnedIds, ?oldPinnedId};
-    for (final id in allIds) {
-      await roomRef.collection('messages').doc(id).update({'isPinned': false});
+    if (allIds.length <= 449) {
+      final batch = db.batch();
+      batch.update(roomRef, roomPayload);
+      for (final id in allIds) {
+        batch.update(
+          roomRef.collection('messages').doc(id),
+          const <String, Object?>{'isPinned': false},
+        );
+      }
+      await batch.commit();
+      return;
     }
+
+    final batches = <Future<void>>[];
+    var batch = db.batch();
+    batch.update(roomRef, roomPayload);
+    var opCount = 1;
+    for (final id in allIds) {
+      batch.update(
+        roomRef.collection('messages').doc(id),
+        const <String, Object?>{'isPinned': false},
+      );
+      opCount++;
+      if (opCount >= 450) {
+        batches.add(batch.commit());
+        batch = db.batch();
+        opCount = 0;
+      }
+    }
+    if (opCount > 0) {
+      batches.add(batch.commit());
+    }
+    await Future.wait(batches);
   }
 
   /// Soft-delete message for current user (hide for me).
@@ -3067,11 +3026,13 @@ class ChatController {
             'Error committing batch delete in deleteMessagesForEveryone: $e',
           );
         }
-        for (final id in chunk) {
-          try {
-            await roomRef.collection('messages').doc(id).delete();
-          } catch (_) {}
-        }
+        await Future.wait(
+          chunk.map((id) async {
+            try {
+              await roomRef.collection('messages').doc(id).delete();
+            } catch (_) {}
+          }),
+        );
       }
     }
 

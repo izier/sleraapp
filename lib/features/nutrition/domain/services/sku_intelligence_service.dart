@@ -11,6 +11,13 @@ import '../entities/open_food_facts_product.dart';
 import '../entities/product_sku.dart';
 import '../entities/sku_match_result.dart';
 
+final RegExp _skuSlugNonAlnumRegex = RegExp(r'[^a-z0-9]+');
+final RegExp _skuSlugEdgeUnderscoreRegex = RegExp(r'^_+|_+$');
+final RegExp _skuKgQuantityRegex = RegExp(r'([\d\.,]+)\s*kg');
+final RegExp _skuGQuantityRegex = RegExp(r'([\d\.,]+)\s*g');
+final RegExp _skuLQuantityRegex = RegExp(r'([\d\.,]+)\s*l');
+final RegExp _skuMlQuantityRegex = RegExp(r'([\d\.,]+)\s*ml');
+
 /// Service responsible for managing Slera's proprietary SKU catalog,
 /// dual-intake ingestion (Barcode + OpenFoodFacts vs Receipt OCR + Store POS aliases),
 /// and geographic price telemetry.
@@ -308,8 +315,8 @@ class SkuIntelligenceService {
     final displayName = off.displayName;
     final normalizedName = displayName.toLowerCase().trim();
     final slug = normalizedName
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
+        .replaceAll(_skuSlugNonAlnumRegex, '_')
+        .replaceAll(_skuSlugEdgeUnderscoreRegex, '');
 
     final ingredientId =
         await _pantryIngredientService.resolveBrandToIngredient(displayName) ??
@@ -338,24 +345,24 @@ class SkuIntelligenceService {
     if (quantity == null || quantity.isEmpty) return null;
     final q = quantity.toLowerCase().trim();
 
-    final kgMatch = RegExp(r'([\d\.,]+)\s*kg').firstMatch(q);
+    final kgMatch = _skuKgQuantityRegex.firstMatch(q);
     if (kgMatch != null) {
       final val = double.tryParse(kgMatch.group(1)!.replaceAll(',', '.'));
       if (val != null) return val * 1000.0;
     }
 
-    final gMatch = RegExp(r'([\d\.,]+)\s*g').firstMatch(q);
+    final gMatch = _skuGQuantityRegex.firstMatch(q);
     if (gMatch != null) {
       return double.tryParse(gMatch.group(1)!.replaceAll(',', '.'));
     }
 
-    final lMatch = RegExp(r'([\d\.,]+)\s*l').firstMatch(q);
+    final lMatch = _skuLQuantityRegex.firstMatch(q);
     if (lMatch != null) {
       final val = double.tryParse(lMatch.group(1)!.replaceAll(',', '.'));
       if (val != null) return val * 1000.0; // Approximation 1L = 1000g
     }
 
-    final mlMatch = RegExp(r'([\d\.,]+)\s*ml').firstMatch(q);
+    final mlMatch = _skuMlQuantityRegex.firstMatch(q);
     if (mlMatch != null) {
       return double.tryParse(mlMatch.group(1)!.replaceAll(',', '.'));
     }

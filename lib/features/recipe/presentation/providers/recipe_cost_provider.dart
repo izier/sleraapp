@@ -1,8 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'dart:convert';
 
 import '../../../../core/utils/logger.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
@@ -110,7 +111,7 @@ class RecipeCostRequest {
         : (recipe.sourceUrl?.trim().isNotEmpty == true
               ? recipe.sourceUrl!.trim()
               : recipe.title.trim());
-    final raw = [
+    return [
       recipeIdentity,
       recipe.sourceType,
       recipe.servings,
@@ -118,7 +119,6 @@ class RecipeCostRequest {
       currency.toUpperCase(),
       ingredientRevision,
     ].join('|');
-    return sha256.convert(utf8.encode(raw)).toString();
   }
 
   @override
@@ -223,12 +223,24 @@ class RecipeCostState {
   }
 }
 
-final recipeCostProvider =
-    StateNotifierProvider.family<
-      RecipeCostController,
-      RecipeCostState,
-      RecipeCostRequest
-    >((ref, request) {
+final recipeCostProvider = StateNotifierProvider.autoDispose
+    .family<RecipeCostController, RecipeCostState, RecipeCostRequest>((
+      ref,
+      request,
+    ) {
+      final link = ref.keepAlive();
+      Timer? keepAliveTimer;
+      ref.onCancel(() {
+        keepAliveTimer = Timer(const Duration(minutes: 2), link.close);
+      });
+      ref.onResume(() {
+        keepAliveTimer?.cancel();
+        keepAliveTimer = null;
+      });
+      ref.onDispose(() {
+        keepAliveTimer?.cancel();
+      });
+
       return RecipeCostController(
         ref,
         request.recipe,
@@ -263,6 +275,9 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
 
     try {
       final pantryLines = await ref.read(pantryLinesProvider.future);
+      final pantryById = <String, PantryLine>{
+        for (final line in pantryLines) line.id: line,
+      };
       double total = 0;
       int count = 0;
       String currency = initialCurrency.isNotEmpty ? initialCurrency : 'IDR';
@@ -280,10 +295,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           ingredientId: ing.ingredientId,
           name: ing.name,
         );
-        final line = pantryLines.cast<PantryLine?>().firstWhere(
-          (l) => l?.id == ingredientId,
-          orElse: () => null,
-        );
+        final line = pantryById[ingredientId];
 
         if (line != null &&
             line.lastPurchasePrice != null &&
@@ -408,25 +420,43 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     final legacyColl = FirebaseFirestore.instance.collection(
       'ingredient_prices',
     );
-    final sidecar = user == null
-        ? null
-        : await ref
-              .read(recipeCostSidecarServiceProvider)
-              .getFreshSidecar(
-                userId: user.id,
-                recipe: recipe,
-                region: location,
-                currency: currency,
-              );
-    final publicGeneratedSidecar = await ref
-        .read(recipeCostSidecarServiceProvider)
-        .getFreshPublicGeneratedSidecar(
-          recipe: recipe,
-          region: location,
-          currency: currency,
-        );
+    final sidecarService = ref.read(recipeCostSidecarServiceProvider);
+    final sidecarFutures = await Future.wait([
+      user == null
+          ? Future.value(null)
+          : sidecarService.getFreshSidecar(
+              userId: user.id,
+              recipe: recipe,
+              region: location,
+              currency: currency,
+            ),
+      sidecarService.getFreshPublicGeneratedSidecar(
+        recipe: recipe,
+        region: location,
+        currency: currency,
+      ),
+    ]);
+    final sidecar = sidecarFutures[0];
+    final publicGeneratedSidecar = sidecarFutures[1];
 
-    ingredientLoop:
+    final legacyRegion = RegionalPriceIndexService.normalizeIdPart(location);
+    final legacyCity = RegionalPriceIndexService.normalizeIdPart(city ?? '');
+
+    final preparedIngredients = <
+      ({
+        Ingredient ingredient,
+        String name,
+        String ingredientId,
+        double requestedQuantity,
+        String requestedUnit,
+        List<String> indexDocIds,
+        List<String> legacyDocIds,
+        CommodityProxy? proxy,
+        List<String> proxyDocIds,
+      })
+    >[];
+
+    final allIndexDocIds = <String>{};
     for (final ingredient in ingredients) {
       final name = ingredient.name;
       final ingredientId = PantryIngredientIds.canonicalize(
@@ -439,7 +469,6 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       final requestedUnit = ingredient.unit.trim().isNotEmpty
           ? ingredient.unit.trim()
           : (ingredient.quantity <= 0 ? 'secukupnya' : 'pcs');
-      final checkedDocIds = <String>[];
 
       final indexDocIds = RegionalPriceIndexService.candidateDocIds(
         ingredientId: ingredientId,
@@ -448,139 +477,212 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         venueId: venueId,
         storeType: storeType,
       );
-      checkedDocIds.addAll(indexDocIds);
+      allIndexDocIds.addAll(indexDocIds);
 
-      final legacyRegion = RegionalPriceIndexService.normalizeIdPart(location);
-      final legacyCity = RegionalPriceIndexService.normalizeIdPart(city ?? '');
       final legacyDocIds = <String>[
         if (legacyRegion.isNotEmpty && legacyCity.isNotEmpty)
           '${ingredientId}_${legacyRegion}_$legacyCity',
         if (legacyRegion.isNotEmpty) '${ingredientId}_$legacyRegion',
       ];
-      checkedDocIds.addAll(legacyDocIds);
 
+      final proxy = CommodityProxyRegistry.findProxy(ingredientId);
+      final proxyDocIds = proxy != null
+          ? RegionalPriceIndexService.candidateDocIds(
+              ingredientId: proxy.targetIngredientId,
+              region: location,
+              city: city,
+              venueId: venueId,
+              storeType: storeType,
+            )
+          : const <String>[];
+      allIndexDocIds.addAll(proxyDocIds);
+
+      preparedIngredients.add((
+        ingredient: ingredient,
+        name: name,
+        ingredientId: ingredientId,
+        requestedQuantity: requestedQuantity,
+        requestedUnit: requestedUnit,
+        indexDocIds: indexDocIds,
+        legacyDocIds: legacyDocIds,
+        proxy: proxy,
+        proxyDocIds: proxyDocIds,
+      ));
+    }
+
+    final indexById = <String, RegionalPriceIndex>{};
+    if (allIndexDocIds.isNotEmpty) {
       try {
-        for (final docId in indexDocIds) {
-          final doc = await indexColl.doc(docId).get();
-          if (!doc.exists) continue;
-
-          final index = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
-          if (index.averagePrice <= 0 || !_isFreshIndexEntry(index)) {
-            continue;
+        final chunks = _chunkIds(allIndexDocIds.toList(growable: false), 30);
+        final snapshots = await Future.wait(
+          chunks.map(
+            (chunk) =>
+                indexColl.where(FieldPath.documentId, whereIn: chunk).get(),
+          ),
+        );
+        for (final snapshot in snapshots) {
+          for (final doc in snapshot.docs) {
+            indexById[doc.id] = RegionalPriceIndex.fromMap(doc.id, doc.data());
           }
+        }
+      } catch (e) {
+        Logger.error('Recipe cost batch index lookup failed', e, null, {
+          'checkedDocIds': allIndexDocIds.join(', '),
+        });
+      }
+    }
 
-          final resolution = IngredientCostResolver.fromRegionalIndex(
+    final legacyIdsToFetch = <String>{};
+    final directResolutionsByItemId = <String, IngredientCostResolution>{};
+    for (final prep in preparedIngredients) {
+      var matchedDirectIndex = false;
+      for (final docId in prep.indexDocIds) {
+        final index = indexById[docId];
+        if (index == null ||
+            index.averagePrice <= 0 ||
+            !_isFreshIndexEntry(index)) {
+          continue;
+        }
+        final resolution = IngredientCostResolver.fromRegionalIndex(
+          itemId: prep.ingredient.id,
+          itemName: prep.name,
+          quantity: prep.requestedQuantity,
+          unit: prep.requestedUnit,
+          index: index,
+        );
+        if (resolution != null) {
+          directResolutionsByItemId[prep.ingredient.id] = resolution;
+          matchedDirectIndex = true;
+          break;
+        }
+      }
+      if (!matchedDirectIndex) {
+        legacyIdsToFetch.addAll(prep.legacyDocIds);
+      }
+    }
+
+    final legacyById = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    if (legacyIdsToFetch.isNotEmpty) {
+      try {
+        final chunks = _chunkIds(legacyIdsToFetch.toList(growable: false), 30);
+        final snapshots = await Future.wait(
+          chunks.map(
+            (chunk) =>
+                legacyColl.where(FieldPath.documentId, whereIn: chunk).get(),
+          ),
+        );
+        for (final snapshot in snapshots) {
+          for (final doc in snapshot.docs) {
+            legacyById[doc.id] = doc;
+          }
+        }
+      } catch (e) {
+        Logger.error('Recipe cost batch legacy lookup failed', e, null, {
+          'checkedDocIds': legacyIdsToFetch.join(', '),
+        });
+      }
+    }
+
+    final pendingCacheCheck = <
+      ({
+        Ingredient ingredient,
+        String name,
+        String ingredientId,
+        double requestedQuantity,
+        String requestedUnit,
+      })
+    >[];
+
+    ingredientLoop:
+    for (final prep in preparedIngredients) {
+      final ingredient = prep.ingredient;
+      final name = prep.name;
+      final ingredientId = prep.ingredientId;
+      final requestedQuantity = prep.requestedQuantity;
+      final requestedUnit = prep.requestedUnit;
+
+      final directResolution = directResolutionsByItemId[ingredient.id];
+      if (directResolution != null) {
+        results.add(directResolution);
+        continue ingredientLoop;
+      }
+
+      QueryDocumentSnapshot<Map<String, dynamic>>? legacyDoc;
+      for (final docId in prep.legacyDocIds) {
+        final candidate = legacyById[docId];
+        if (candidate != null) {
+          legacyDoc = candidate;
+          break;
+        }
+      }
+
+      if (legacyDoc != null) {
+        final data = legacyDoc.data();
+        final updatedAtVal = data['updatedAt'];
+        final priceVal = data['price'];
+
+        DateTime? updatedAt;
+        if (updatedAtVal is Timestamp) {
+          updatedAt = updatedAtVal.toDate();
+        } else if (updatedAtVal is String) {
+          updatedAt = DateTime.tryParse(updatedAtVal);
+        }
+
+        final double? price = priceVal is num
+            ? priceVal.toDouble()
+            : (priceVal is String ? double.tryParse(priceVal) : null);
+
+        if (price != null && _isFreshPrice(updatedAt, maxAgeDays: 30)) {
+          final unit = data['unit']?.toString();
+          final source = (city != null && city.isNotEmpty)
+              ? IngredientCostSource.localIndex
+              : IngredientCostSource.regionalIndex;
+          final resolution = IngredientCostResolver.fromPricedQuantity(
             itemId: ingredient.id,
             itemName: name,
             quantity: requestedQuantity,
             unit: requestedUnit,
-            index: index,
+            pricedQuantity: _cacheUnitQuantity(unit),
+            pricedUnit: _cacheUnitName(unit),
+            estimatedPrice: price,
+            minPrice: price,
+            maxPrice: price,
+            currency: data['currency']?.toString() ?? 'IDR',
+            source: source,
+            confidence: 0.45,
+            sourceId: legacyDoc.id,
+            pricedAt: updatedAt,
           );
           if (resolution != null) {
             results.add(resolution);
             continue ingredientLoop;
           }
         }
+      }
 
-        DocumentSnapshot<Map<String, dynamic>>? doc;
-        for (final docId in legacyDocIds) {
-          doc = await legacyColl.doc(docId).get();
-          if (doc.exists) break;
-        }
-
-        if (doc != null && doc.exists) {
-          final data = doc.data()!;
-          final updatedAtVal = data['updatedAt'];
-          final priceVal = data['price'];
-
-          DateTime? updatedAt;
-          if (updatedAtVal is Timestamp) {
-            updatedAt = updatedAtVal.toDate();
-          } else if (updatedAtVal is String) {
-            updatedAt = DateTime.tryParse(updatedAtVal);
+      final proxy = prep.proxy;
+      if (proxy != null) {
+        for (final docId in prep.proxyDocIds) {
+          final parentIndex = indexById[docId];
+          if (parentIndex == null ||
+              parentIndex.averagePrice <= 0 ||
+              !_isFreshIndexEntry(parentIndex)) {
+            continue;
           }
 
-          final double? price = priceVal is num
-              ? priceVal.toDouble()
-              : (priceVal is String ? double.tryParse(priceVal) : null);
-
-          if (price != null) {
-            if (_isFreshPrice(updatedAt, maxAgeDays: 30)) {
-              final unit = data['unit']?.toString();
-              final source = (city != null && city.isNotEmpty)
-                  ? IngredientCostSource.localIndex
-                  : IngredientCostSource.regionalIndex;
-              final resolution = IngredientCostResolver.fromPricedQuantity(
+          final proxyResolution =
+              IngredientCostResolver.fromProxyCommodityIndex(
                 itemId: ingredient.id,
                 itemName: name,
                 quantity: requestedQuantity,
                 unit: requestedUnit,
-                pricedQuantity: _cacheUnitQuantity(unit),
-                pricedUnit: _cacheUnitName(unit),
-                estimatedPrice: price,
-                minPrice: price,
-                maxPrice: price,
-                currency: data['currency']?.toString() ?? 'IDR',
-                source: source,
-                confidence: 0.45,
-                sourceId: doc.id,
-                pricedAt: updatedAt,
+                parentIndex: parentIndex,
+                priceMultiplier: proxy.priceMultiplier,
+                confidenceDiscount: proxy.confidenceDiscount,
               );
-              if (resolution != null) {
-                results.add(resolution);
-                continue ingredientLoop;
-              }
-            }
-          }
-        }
-      } catch (e) {
-        Logger.error('Recipe cost cache lookup failed', e, null, {
-          'checkedDocIds': checkedDocIds.join(', '),
-        });
-      }
-
-      // Check for parent commodity proxy fallback (e.g. beef_shank -> beef)
-      final proxy = CommodityProxyRegistry.findProxy(ingredientId);
-      if (proxy != null) {
-        final proxyDocIds = RegionalPriceIndexService.candidateDocIds(
-          ingredientId: proxy.targetIngredientId,
-          region: location,
-          city: city,
-          venueId: venueId,
-          storeType: storeType,
-        );
-
-        for (final docId in proxyDocIds) {
-          try {
-            final doc = await indexColl.doc(docId).get();
-            if (!doc.exists) continue;
-
-            final parentIndex = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
-            if (parentIndex.averagePrice <= 0 ||
-                !_isFreshIndexEntry(parentIndex)) {
-              continue;
-            }
-
-            final proxyResolution =
-                IngredientCostResolver.fromProxyCommodityIndex(
-                  itemId: ingredient.id,
-                  itemName: name,
-                  quantity: requestedQuantity,
-                  unit: requestedUnit,
-                  parentIndex: parentIndex,
-                  priceMultiplier: proxy.priceMultiplier,
-                  confidenceDiscount: proxy.confidenceDiscount,
-                );
-            if (proxyResolution != null) {
-              results.add(proxyResolution);
-              continue ingredientLoop;
-            }
-          } catch (e, st) {
-            Logger.warn(
-              'Proxy commodity resolution failed for ${proxy.targetIngredientId}',
-              e,
-              st,
-            );
+          if (proxyResolution != null) {
+            results.add(proxyResolution);
+            continue ingredientLoop;
           }
         }
       }
@@ -603,44 +705,76 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         continue ingredientLoop;
       }
 
+      pendingCacheCheck.add((
+        ingredient: ingredient,
+        name: name,
+        ingredientId: ingredientId,
+        requestedQuantity: requestedQuantity,
+        requestedUnit: requestedUnit,
+      ));
+    }
+
+    if (pendingCacheCheck.isNotEmpty) {
       if (user != null) {
-        final cache = await ref
-            .read(generatedIngredientPriceCacheServiceProvider)
-            .getFreshEstimate(
+        final cacheService = ref.read(
+          generatedIngredientPriceCacheServiceProvider,
+        );
+        final cachedEstimates = await Future.wait(
+          pendingCacheCheck.map(
+            (item) => cacheService.getFreshEstimate(
               userId: user.id,
-              ingredientId: ingredientId,
-              ingredient: name,
+              ingredientId: item.ingredientId,
+              ingredient: item.name,
               region: location,
               currency: currency,
-              quantity: requestedQuantity,
-              unit: requestedUnit,
+              quantity: item.requestedQuantity,
+              unit: item.requestedUnit,
+            ),
+          ),
+        );
+        for (var i = 0; i < pendingCacheCheck.length; i++) {
+          final item = pendingCacheCheck[i];
+          final cache = cachedEstimates[i];
+          if (cache != null) {
+            final resolution = IngredientCostResolver.fromGeneratedEstimate(
+              itemId: item.ingredient.id,
+              itemName: item.name,
+              quantity: item.requestedQuantity,
+              unit: item.requestedUnit,
+              estimate: cache,
             );
-        if (cache != null) {
-          final resolution = IngredientCostResolver.fromGeneratedEstimate(
-            itemId: ingredient.id,
-            itemName: name,
-            quantity: requestedQuantity,
-            unit: requestedUnit,
-            estimate: cache,
-          );
-          if (resolution != null) {
-            results.add(resolution);
-            continue ingredientLoop;
+            if (resolution != null) {
+              results.add(resolution);
+              continue;
+            }
           }
+          toFetchFromAi.add(
+            _PricingRequest(
+              ingredient: item.ingredient,
+              ingredientId: item.ingredientId,
+              request: IngredientPriceRequest(
+                name: item.name,
+                quantity: item.requestedQuantity,
+                unit: item.requestedUnit,
+              ),
+            ),
+          );
+        }
+      } else {
+        for (final item in pendingCacheCheck) {
+          toFetchFromAi.add(
+            _PricingRequest(
+              ingredient: item.ingredient,
+              ingredientId: item.ingredientId,
+              request: IngredientPriceRequest(
+                name: item.name,
+                quantity: item.requestedQuantity,
+                unit: item.requestedUnit,
+              ),
+            ),
+          );
         }
       }
-
-      toFetchFromAi.add(
-        _PricingRequest(
-          ingredient: ingredient,
-          ingredientId: ingredientId,
-          request: IngredientPriceRequest(
-            name: name,
-            quantity: requestedQuantity,
-            unit: requestedUnit,
-          ),
-        ),
-      );
     }
 
     if (toFetchFromAi.isEmpty) {
@@ -776,16 +910,29 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     return DateTime.now().difference(updatedAt).inDays < maxAgeDays;
   }
 
+  static final RegExp _cacheUnitRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)$',
+  );
+
+  static List<List<String>> _chunkIds(List<String> ids, int size) {
+    final chunks = <List<String>>[];
+    for (var i = 0; i < ids.length; i += size) {
+      final end = (i + size) < ids.length ? (i + size) : ids.length;
+      chunks.add(ids.sublist(i, end));
+    }
+    return chunks;
+  }
+
   double _cacheUnitQuantity(String? rawUnit) {
     final raw = rawUnit?.trim() ?? '';
-    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)$').firstMatch(raw);
+    final match = _cacheUnitRegex.firstMatch(raw);
     if (match == null) return 1;
     return double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 1;
   }
 
   String _cacheUnitName(String? rawUnit) {
     final raw = rawUnit?.trim() ?? '';
-    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)$').firstMatch(raw);
+    final match = _cacheUnitRegex.firstMatch(raw);
     if (match == null) return raw.isEmpty ? 'pcs' : raw;
     return match.group(2) ?? 'pcs';
   }
@@ -919,10 +1066,12 @@ GeneratedIngredientPriceEstimate _generatedCacheFromAiEstimate(
   );
 }
 
+final RegExp _nonAlnumPriceNameRegex = RegExp(r'[^a-z0-9]+');
+
 String _normalizedName(String value) {
   return value
       .trim()
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .replaceAll(_nonAlnumPriceNameRegex, ' ')
       .trim();
 }

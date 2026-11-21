@@ -64,6 +64,7 @@ class BiteBubble extends StatelessWidget {
                     height: 150,
                     width: double.infinity,
                     fit: BoxFit.cover,
+                    memCacheWidth: 600,
                     placeholder: (context, url) => Container(
                       height: 150,
                       color: ext.surfaceAltColor,

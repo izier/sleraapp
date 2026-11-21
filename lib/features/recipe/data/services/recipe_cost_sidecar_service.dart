@@ -323,11 +323,13 @@ class RecipeCostSidecarService {
     };
   }
 
+  static final RegExp _nonAlnumSpaceRegex = RegExp(r'[^a-z0-9]+');
+
   static String _normalizedName(String value) {
     return value
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(_nonAlnumSpaceRegex, ' ')
         .trim();
   }
 }

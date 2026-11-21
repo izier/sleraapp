@@ -7,13 +7,13 @@ final latestRecipeNoteProvider = FutureProvider.family<String?, String>((
   ref,
   recipeId,
 ) async {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || recipeId.trim().isEmpty) return null;
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null || recipeId.trim().isEmpty) return null;
 
   final snapshot = await FirebaseFirestore.instance
       .collection('recipe_ratings')
       .where('recipeId', isEqualTo: recipeId)
-      .where('userId', isEqualTo: user.id)
+      .where('userId', isEqualTo: userId)
       .orderBy('createdAt', descending: true)
       .limit(1)
       .get();

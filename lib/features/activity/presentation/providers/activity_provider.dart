@@ -61,12 +61,12 @@ Stream<List<Map<String, dynamic>>> _historyStreamForUser({
   required String collection,
 }) {
   final uid = verifiedAuthenticatedUid(ref);
-  final user = ref.watch(authStateProvider).value;
-  if (uid == null || user == null) {
+  final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+  if (uid == null || householdKey == null) {
     return Stream.value(const <Map<String, dynamic>>[]);
   }
 
-  final householdId = user.currentHouseholdId?.trim();
+  final householdId = householdKey.currentHouseholdId?.trim();
   final useSharedHousehold =
       householdId != null &&
       householdId.isNotEmpty &&

@@ -177,8 +177,15 @@ class UserPersonalization {
   final bool wasSkipped;
   final bool wasSeen;
 
+  static final Map<String, List<String>> _staplesCache = {};
+  static final Map<String, NumberFormat> _currencyFormatCache = {};
+
   /// Returns a list of computed staple ingredients based on region and cuisines.
   List<String> get computedStaples {
+    final cacheKey = '$region|${cuisinePreferences.join(',')}';
+    final cached = _staplesCache[cacheKey];
+    if (cached != null) return cached;
+
     final list = <String>{};
     final r = region.toLowerCase();
 
@@ -210,20 +217,30 @@ class UserPersonalization {
       if (cuisine == 'Japanese') list.addAll(['Rice', 'Soy Sauce', 'Miso']);
       if (cuisine == 'Mexican') list.addAll(['Tortillas', 'Beans', 'Avocado']);
     }
-    return list.toList();
+    final result = List<String>.unmodifiable(list);
+    if (_staplesCache.length > 64) _staplesCache.clear();
+    _staplesCache[cacheKey] = result;
+    return result;
   }
 
   bool get needsOnboarding => !isComplete && !wasSkipped && !wasSeen;
 
   NumberFormat get currencyFormat {
+    final cacheKey = '$currency|$region';
+    final cached = _currencyFormatCache[cacheKey];
+    if (cached != null) return cached;
+
     final symbol = currency == 'IDR'
         ? 'Rp'
         : (currency == 'USD' ? '\$' : currency);
-    return NumberFormat.currency(
+    final fmt = NumberFormat.currency(
       symbol: symbol,
       decimalDigits: 0,
       locale: region == 'Indonesia' ? 'id_ID' : 'en_US',
     );
+    if (_currencyFormatCache.length > 32) _currencyFormatCache.clear();
+    _currencyFormatCache[cacheKey] = fmt;
+    return fmt;
   }
 
   bool get isMetric => unitSystem == 'Metric';

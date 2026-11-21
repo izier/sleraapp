@@ -7,6 +7,8 @@ class UsernamePolicy {
   static final RegExp _allowedPattern = RegExp(r'^[a-z0-9._]+$');
   static final RegExp _unsafePattern = RegExp(r'[^a-z0-9._]+');
   static final RegExp _edgeSeparatorsPattern = RegExp(r'^[._]+|[._]+$');
+  static final RegExp _multiDotPattern = RegExp(r'\.+');
+  static final RegExp _nonAlnumPattern = RegExp(r'[^a-z0-9]+');
 
   static String normalize(String value) => value.trim().toLowerCase();
 
@@ -20,10 +22,10 @@ class UsernamePolicy {
   static String fallbackFromSeed({required String seed, required String uid}) {
     final base = normalize(seed)
         .replaceAll(_unsafePattern, '.')
-        .replaceAll(RegExp(r'\.+'), '.')
+        .replaceAll(_multiDotPattern, '.')
         .replaceAll(_edgeSeparatorsPattern, '');
     final safeBase = base.length >= minLength ? base : 'user';
-    final uidPart = normalize(uid).replaceAll(RegExp(r'[^a-z0-9]+'), '');
+    final uidPart = normalize(uid).replaceAll(_nonAlnumPattern, '');
     final suffix = uidPart.length <= 8 ? uidPart : uidPart.substring(0, 8);
     final safeSuffix = suffix.isEmpty ? 'user' : suffix;
     final maxBaseLength = maxLength - safeSuffix.length - 1;

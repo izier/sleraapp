@@ -1,5 +1,12 @@
 import 'package:equatable/equatable.dart';
 
+final RegExp _skuNonAlnumRegex = RegExp(r'[^a-z0-9]+');
+final RegExp _skuEdgeUnderscoreRegex = RegExp(r'^_+|_+$');
+final RegExp _skuPosLineBreakRegex = RegExp(r'[\r\n\t]+');
+final RegExp _skuPosPunctRegex = RegExp(r'[^\w\s\.\,\-]');
+final RegExp _skuPosMultiDotRegex = RegExp(r'\.{2,}');
+final RegExp _skuMultiWhitespaceRegex = RegExp(r'\s+');
+
 /// Price observation for a specific retail chain within a geographical region.
 class SkuPriceObservation extends Equatable {
   const SkuPriceObservation({
@@ -258,18 +265,18 @@ class ProductSku extends Equatable {
     }
     // Fallback: replace non-alphanumeric with underscore
     return s
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
+        .replaceAll(_skuNonAlnumRegex, '_')
+        .replaceAll(_skuEdgeUnderscoreRegex, '');
   }
 
   /// Normalizes POS receipt text: removes erratic punctuation, collapses spaces, converts to uppercase.
   static String normalizePosText(String text) {
     return text
         .toUpperCase()
-        .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-        .replaceAll(RegExp(r'[^\w\s\.\,\-]'), '')
-        .replaceAll(RegExp(r'\.{2,}'), '.')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_skuPosLineBreakRegex, ' ')
+        .replaceAll(_skuPosPunctRegex, '')
+        .replaceAll(_skuPosMultiDotRegex, '.')
+        .replaceAll(_skuMultiWhitespaceRegex, ' ')
         .trim();
   }
 

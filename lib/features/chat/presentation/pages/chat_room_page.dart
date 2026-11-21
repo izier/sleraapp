@@ -184,6 +184,10 @@ Widget _buildChatMediaImage({
     } catch (_) {}
   }
 
+  final decodeWidth = (width != null && width.isFinite)
+      ? (width * 2.5).round().clamp(160, 1080)
+      : 720;
+
   final isWebOrBlob = kIsWeb || imageUrl.startsWith('blob:');
   final isLocalFile =
       !kIsWeb &&
@@ -200,6 +204,7 @@ Widget _buildChatMediaImage({
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: decodeWidth,
         errorBuilder: (context, error, stackTrace) =>
             _buildMediaError(width: width, height: height, theme: theme),
       ),
@@ -214,6 +219,7 @@ Widget _buildChatMediaImage({
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: decodeWidth,
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
           return _buildMediaPlaceholder(
@@ -235,6 +241,7 @@ Widget _buildChatMediaImage({
       width: width,
       height: height,
       fit: fit,
+      memCacheWidth: decodeWidth,
       placeholder: (context, url) =>
           _buildMediaPlaceholder(width: width, height: height, theme: theme),
       errorWidget: (context, url, error) =>
@@ -282,6 +289,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   Timer? _typingTimer;
   late final ChatController _chatController;
   late final dynamic _activeRoomNotifier;
+  List<ChatMessage> _cachedGroupedSource = const [];
+  String? _cachedGroupedLocale;
+  int? _cachedGroupedDayKey;
+  List<dynamic> _cachedGroupedMessages = const [];
 
   @override
   void initState() {
@@ -1140,16 +1151,25 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final roomStreamAsync = ref.watch(
       singleChatRoomStreamProvider(widget.roomId),
     );
-    final rooms = ref.watch(chatRoomsProvider).value ?? [];
+    final fallbackRoom = roomStreamAsync.value != null
+        ? null
+        : ref.watch(
+            chatRoomsProvider.select((roomsAsync) {
+              final list = roomsAsync.value;
+              if (list == null) return null;
+              for (final room in list) {
+                if (room.id == widget.roomId) return room;
+              }
+              return null;
+            }),
+          );
     final currentRoom =
         roomStreamAsync.value ??
-        rooms.firstWhere(
-          (r) => r.id == widget.roomId,
-          orElse: () => ChatRoom(
-            id: widget.roomId,
-            participantIds: const [],
-            participantNames: const {},
-          ),
+        fallbackRoom ??
+        ChatRoom(
+          id: widget.roomId,
+          participantIds: const [],
+          participantNames: const {},
         );
 
     // Listen for incoming messages to play receive sound
@@ -1210,10 +1230,6 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final isOtherTyping = currentRoom.typingUserIds.any(
       (id) => id != currentUser?.id,
     );
-
-    final callOverlay = ref.watch(callOverlayProvider);
-    final isRelatedCall =
-        callOverlay.hasActiveCall && callOverlay.roomId == widget.roomId;
 
     return Scaffold(
       appBar: AppBar(
@@ -1321,103 +1337,82 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     },
                   ),
                   if (FeatureFlags.enableChatCalls &&
-                      !currentRoom.isGroup &&
-                      widget.otherParticipantId != null) ...[
-                    if (ref.watch(
-                      isFeatureGloballyEnabledProvider(
-                        AppFeature.liveAudioCalling,
-                      ),
-                    )) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildCallActionButton(
-                        isVideo: false,
-                        isOngoing: isRelatedCall,
-                        isMatchingType: isRelatedCall && !callOverlay.isVideo,
-                        callState: callOverlay,
-                        defaultTooltip: t.chatAudioCall,
-                        onPressed: () {
-                          if (isRelatedCall) {
-                            ref
-                                .read(callOverlayProvider.notifier)
-                                .expand(context);
-                          } else {
-                            _startCall(isVideo: false);
-                          }
-                        },
-                      ),
-                    ],
-                    if (ref.watch(
-                      isFeatureGloballyEnabledProvider(
-                        AppFeature.liveVideoCalling,
-                      ),
-                    )) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildCallActionButton(
-                        isVideo: true,
-                        isOngoing: isRelatedCall,
-                        isMatchingType: isRelatedCall && callOverlay.isVideo,
-                        callState: callOverlay,
-                        defaultTooltip: t.chatVideoCall,
-                        onPressed: () {
-                          if (isRelatedCall) {
-                            ref
-                                .read(callOverlayProvider.notifier)
-                                .expand(context);
-                          } else {
-                            _startCall(isVideo: true);
-                          }
-                        },
-                      ),
-                    ],
-                  ] else if (FeatureFlags.enableChatCalls &&
-                      currentRoom.isGroup) ...[
-                    if (ref.watch(
-                      isFeatureGloballyEnabledProvider(
-                        AppFeature.liveAudioCalling,
-                      ),
-                    )) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildCallActionButton(
-                        isVideo: false,
-                        isOngoing: isRelatedCall,
-                        isMatchingType: isRelatedCall && !callOverlay.isVideo,
-                        callState: callOverlay,
-                        defaultTooltip: t.chatAudioCall,
-                        onPressed: () {
-                          if (isRelatedCall) {
-                            ref
-                                .read(callOverlayProvider.notifier)
-                                .expand(context);
-                          } else {
-                            _startGroupCall(isVideo: false);
-                          }
-                        },
-                      ),
-                    ],
-                    if (ref.watch(
-                      isFeatureGloballyEnabledProvider(
-                        AppFeature.liveVideoCalling,
-                      ),
-                    )) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildCallActionButton(
-                        isVideo: true,
-                        isOngoing: isRelatedCall,
-                        isMatchingType: isRelatedCall && callOverlay.isVideo,
-                        callState: callOverlay,
-                        defaultTooltip: t.chatVideoCall,
-                        onPressed: () {
-                          if (isRelatedCall) {
-                            ref
-                                .read(callOverlayProvider.notifier)
-                                .expand(context);
-                          } else {
-                            _startGroupCall(isVideo: true);
-                          }
-                        },
-                      ),
-                    ],
-                  ],
+                      ((!currentRoom.isGroup &&
+                              widget.otherParticipantId != null) ||
+                          currentRoom.isGroup))
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final isRelatedCall = ref.watch(
+                          callOverlayProvider.select(
+                            (s) =>
+                                s.hasActiveCall && s.roomId == widget.roomId,
+                          ),
+                        );
+                        final callOverlay = isRelatedCall
+                            ? ref.watch(callOverlayProvider)
+                            : ref.read(callOverlayProvider);
+                        final showAudio = ref.watch(
+                          isFeatureGloballyEnabledProvider(
+                            AppFeature.liveAudioCalling,
+                          ),
+                        );
+                        final showVideo = ref.watch(
+                          isFeatureGloballyEnabledProvider(
+                            AppFeature.liveVideoCalling,
+                          ),
+                        );
+
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showAudio) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              _buildCallActionButton(
+                                isVideo: false,
+                                isOngoing: isRelatedCall,
+                                isMatchingType:
+                                    isRelatedCall && !callOverlay.isVideo,
+                                callState: callOverlay,
+                                defaultTooltip: t.chatAudioCall,
+                                onPressed: () {
+                                  if (isRelatedCall) {
+                                    ref
+                                        .read(callOverlayProvider.notifier)
+                                        .expand(context);
+                                  } else if (currentRoom.isGroup) {
+                                    _startGroupCall(isVideo: false);
+                                  } else {
+                                    _startCall(isVideo: false);
+                                  }
+                                },
+                              ),
+                            ],
+                            if (showVideo) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              _buildCallActionButton(
+                                isVideo: true,
+                                isOngoing: isRelatedCall,
+                                isMatchingType:
+                                    isRelatedCall && callOverlay.isVideo,
+                                callState: callOverlay,
+                                defaultTooltip: t.chatVideoCall,
+                                onPressed: () {
+                                  if (isRelatedCall) {
+                                    ref
+                                        .read(callOverlayProvider.notifier)
+                                        .expand(context);
+                                  } else if (currentRoom.isGroup) {
+                                    _startGroupCall(isVideo: true);
+                                  } else {
+                                    _startCall(isVideo: true);
+                                  }
+                                },
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                   const SizedBox(width: AppSpacing.sm),
                   SleraHeaderPopupButton<String>(
                     appIcon: AppIcons.ellipsisVertical,
@@ -2122,8 +2117,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                     message.senderId == currentUser?.id;
                                 final showAvatar =
                                     !isMe &&
-                                    _shouldShowAvatar(
-                                      filteredMessages,
+                                    _shouldShowAvatarAtGroupedIndex(
+                                      grouped,
+                                      index,
                                       message,
                                     );
                                 return RepaintBoundary(
@@ -2404,23 +2400,26 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     return _messageKeys.putIfAbsent(messageId, GlobalKey.new);
   }
 
-  bool _shouldShowAvatar(List<ChatMessage> messages, ChatMessage message) {
-    final index = messages.indexWhere((m) => m.id == message.id);
+  bool _shouldShowAvatarAtGroupedIndex(
+    List<dynamic> grouped,
+    int index,
+    ChatMessage message,
+  ) {
     if (index <= 0) return true;
+    final newerItem = grouped[index - 1];
+    if (newerItem is! ChatMessage) return true;
 
-    final newerMessage = messages[index - 1];
     final messageDate = DateTime(
       message.timestamp.year,
       message.timestamp.month,
       message.timestamp.day,
     );
     final newerDate = DateTime(
-      newerMessage.timestamp.year,
-      newerMessage.timestamp.month,
-      newerMessage.timestamp.day,
+      newerItem.timestamp.year,
+      newerItem.timestamp.month,
+      newerItem.timestamp.day,
     );
-    return newerMessage.senderId != message.senderId ||
-        newerDate != messageDate;
+    return newerItem.senderId != message.senderId || newerDate != messageDate;
   }
 
   void _scheduleTargetReveal(List<ChatMessage> messages) {
@@ -2514,8 +2513,39 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   }
 
   List<dynamic> _groupMessages(List<ChatMessage> messages) {
+    if (messages.isEmpty) return const [];
+
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dayKey = now.year * 10000 + now.month * 100 + now.day;
+
+    var canReuse =
+        _cachedGroupedLocale == locale &&
+        _cachedGroupedDayKey == dayKey &&
+        _cachedGroupedSource.length == messages.length;
+    if (canReuse && !identical(_cachedGroupedSource, messages)) {
+      for (int i = 0; i < messages.length; i++) {
+        if (!identical(_cachedGroupedSource[i], messages[i])) {
+          canReuse = false;
+          break;
+        }
+      }
+    }
+    if (canReuse) {
+      return _cachedGroupedMessages;
+    }
+
+    final t = AppLocalizations.of(context)!;
+    final yesterday = today.subtract(const Duration(days: 1));
+    final dateFormat = DateFormat.yMMMMd();
     final List<dynamic> grouped = [];
-    if (messages.isEmpty) return grouped;
+
+    String formatDate(DateTime date) {
+      if (date == today) return t.today;
+      if (date == yesterday) return t.yesterday;
+      return dateFormat.format(date);
+    }
 
     for (int i = 0; i < messages.length; i++) {
       final message = messages[i];
@@ -2528,7 +2558,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       );
 
       if (i == messages.length - 1) {
-        grouped.add(_formatDateLabel(currentMsgDate));
+        grouped.add(formatDate(currentMsgDate));
       } else {
         final nextMsg = messages[i + 1];
         final nextMsgDate = DateTime(
@@ -2538,22 +2568,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         );
 
         if (currentMsgDate != nextMsgDate) {
-          grouped.add(_formatDateLabel(currentMsgDate));
+          grouped.add(formatDate(currentMsgDate));
         }
       }
     }
+
+    _cachedGroupedSource = messages;
+    _cachedGroupedLocale = locale;
+    _cachedGroupedDayKey = dayKey;
+    _cachedGroupedMessages = grouped;
     return grouped;
-  }
-
-  String _formatDateLabel(DateTime date) {
-    final t = AppLocalizations.of(context)!;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-
-    if (date == today) return t.today;
-    if (date == yesterday) return t.yesterday;
-    return DateFormat.yMMMMd().format(date);
   }
 
   void _showRecipePicker() {
@@ -2566,10 +2590,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         height: MediaQuery.sizeOf(context).height * 0.65,
         child: Consumer(
           builder: (context, ref, child) {
-            final user = ref.watch(authStateProvider).value;
-            if (user == null) return const SizedBox.shrink();
+            final userId = ref.watch(currentUserIdProvider);
+            if (userId == null) return const SizedBox.shrink();
 
-            final recipesAsync = ref.watch(userRecipesProvider(user.id));
+            final recipesAsync = ref.watch(userRecipesProvider(userId));
 
             return recipesAsync.when(
               data: (recipes) {
@@ -3374,7 +3398,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
     if (widget.message.reactions.isEmpty) return const SizedBox.shrink();
 
     final ext = AppThemeExtension.of(context);
-    final currentUserId = ref.watch(authStateProvider).value?.id;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -4250,7 +4274,7 @@ class _MessageBody extends ConsumerWidget {
     final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final currentUserId = ref.watch(authStateProvider).value?.id;
+    final currentUserId = ref.watch(currentUserIdProvider);
     final isMe = message.senderId == currentUserId;
     final imageUrl = message.imageUrl;
 
@@ -4319,6 +4343,7 @@ class _MessageBody extends ConsumerWidget {
                 ? CachedNetworkImage(
                     imageUrl: assetPath,
                     fit: BoxFit.contain,
+                    memCacheWidth: 360,
                     placeholder: (_, _) => _buildMediaPlaceholder(
                       width: 150,
                       height: 150,
@@ -4332,7 +4357,11 @@ class _MessageBody extends ConsumerWidget {
                     ),
                   )
                 : (File(assetPath).existsSync()
-                      ? Image.file(File(assetPath), fit: BoxFit.contain)
+                      ? Image.file(
+                          File(assetPath),
+                          fit: BoxFit.contain,
+                          cacheWidth: 360,
+                        )
                       : Image.asset(
                           assetPath,
                           fit: BoxFit.contain,
@@ -4813,7 +4842,7 @@ class _VideoBubbleContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final currentUserId = ref.watch(authStateProvider).value?.id;
+    final currentUserId = ref.watch(currentUserIdProvider);
     final videoUrl = message.videoUrl ?? message.imageUrl;
     final thumbUrl = message.videoThumbnailUrl ?? message.imageUrl;
     final hasLocal =
@@ -4953,6 +4982,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                     CachedNetworkImage(
                       imageUrl: thumbUrl,
                       fit: BoxFit.cover,
+                      memCacheWidth: 720,
                       placeholder: (context, url) => const Center(
                         child: AppleLoadingIndicator(
                           size: 18,
@@ -4972,6 +5002,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                     Image.file(
                       File(message.localMediaFilePath!),
                       fit: BoxFit.cover,
+                      cacheWidth: 720,
                       errorBuilder: (context, error, stackTrace) =>
                           const Center(
                             child: AppIcon(
@@ -5623,6 +5654,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                               Image.memory(
                                                 item.bytes!,
                                                 fit: BoxFit.cover,
+                                                cacheWidth: 240,
                                                 errorBuilder: (_, _, _) =>
                                                     Center(
                                                       child: AppIcon(
@@ -5635,6 +5667,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                               Image.file(
                                                 item.file!,
                                                 fit: BoxFit.cover,
+                                                cacheWidth: 240,
                                                 errorBuilder: (_, _, _) =>
                                                     Center(
                                                       child: AppIcon(
@@ -6600,6 +6633,7 @@ class _ForwardingPreview extends StatelessWidget {
                 width: 38,
                 height: 38,
                 fit: BoxFit.cover,
+                cacheWidth: 114,
                 errorBuilder: (context, error, stackTrace) =>
                     const SizedBox.shrink(),
               ),
@@ -6717,6 +6751,7 @@ class QuoteBlock extends StatelessWidget {
                         width: 32,
                         height: 32,
                         fit: BoxFit.cover,
+                        memCacheWidth: 96,
                         errorWidget: (context, error, stackTrace) =>
                             const SizedBox.shrink(),
                       )
@@ -6725,6 +6760,7 @@ class QuoteBlock extends StatelessWidget {
                         width: 32,
                         height: 32,
                         fit: BoxFit.cover,
+                        cacheWidth: 96,
                         errorBuilder: (context, error, stackTrace) =>
                             const SizedBox.shrink(),
                       ),
@@ -6825,6 +6861,7 @@ class ReplyingPreview extends StatelessWidget {
                       width: 38,
                       height: 38,
                       fit: BoxFit.cover,
+                      memCacheWidth: 114,
                       errorWidget: (context, error, stackTrace) =>
                           const SizedBox.shrink(),
                     )
@@ -6833,6 +6870,7 @@ class ReplyingPreview extends StatelessWidget {
                       width: 38,
                       height: 38,
                       fit: BoxFit.cover,
+                      cacheWidth: 114,
                       errorBuilder: (context, error, stackTrace) =>
                           const SizedBox.shrink(),
                     ),

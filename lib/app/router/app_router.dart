@@ -612,20 +612,66 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+typedef _RouterRedirectSignal = ({
+  bool authIsLoading,
+  String? userId,
+  bool emailVerified,
+  bool hasUsername,
+  bool isGuestMode,
+  String? personalizationUserId,
+  bool personalizationHasValue,
+  bool personalizationHasError,
+  bool personalizationComplete,
+  bool personalizationSkipped,
+  bool personalizationSeen,
+  String? dismissedUserId,
+});
+
 class _AuthRouterNotifier extends ChangeNotifier {
-  _AuthRouterNotifier(Ref ref) {
-    ref.listen(authStateProvider, (_, next) {
-      if (next.value != null && ref.read(guestModeProvider)) {
-        ref.read(guestModeProvider.notifier).exitGuestMode();
+  _AuthRouterNotifier(this._ref) : _lastSignal = _readSignal(_ref) {
+    _ref.listen(authStateProvider, (_, next) {
+      if (next.value != null && _ref.read(guestModeProvider)) {
+        _ref.read(guestModeProvider.notifier).exitGuestMode();
       }
-      notifyListeners();
+      _notifyIfSignalChanged();
     });
-    ref.listen(guestModeProvider, (_, _) => notifyListeners());
-    ref.listen(personalizationProvider, (_, _) => notifyListeners());
-    ref.listen(
+    _ref.listen(guestModeProvider, (_, _) => _notifyIfSignalChanged());
+    _ref.listen(personalizationProvider, (_, _) => _notifyIfSignalChanged());
+    _ref.listen(
       personalizationDismissedUserProvider,
-      (_, _) => notifyListeners(),
+      (_, _) => _notifyIfSignalChanged(),
     );
+  }
+
+  final Ref _ref;
+  _RouterRedirectSignal _lastSignal;
+
+  static _RouterRedirectSignal _readSignal(Ref ref) {
+    final auth = ref.read(authStateProvider);
+    final user = auth.asData?.value;
+    final personalizationAsync = ref.read(personalizationProvider);
+    final personalization = personalizationAsync.asData?.value;
+    return (
+      authIsLoading: auth.isLoading,
+      userId: user?.id,
+      emailVerified: user?.emailVerified ?? false,
+      hasUsername: user?.username.trim().isNotEmpty == true,
+      isGuestMode: ref.read(guestModeProvider),
+      personalizationUserId: personalization?.userId,
+      personalizationHasValue: personalizationAsync.hasValue,
+      personalizationHasError: personalizationAsync.hasError,
+      personalizationComplete: personalization?.isComplete ?? false,
+      personalizationSkipped: personalization?.wasSkipped ?? false,
+      personalizationSeen: personalization?.wasSeen ?? false,
+      dismissedUserId: ref.read(personalizationDismissedUserProvider),
+    );
+  }
+
+  void _notifyIfSignalChanged() {
+    final nextSignal = _readSignal(_ref);
+    if (nextSignal == _lastSignal) return;
+    _lastSignal = nextSignal;
+    notifyListeners();
   }
 }
 
@@ -660,7 +706,8 @@ class _CookingRoutePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeRecipe =
-        recipe ?? ref.watch(cookingProvider).activeSession?.recipe;
+        recipe ??
+        ref.watch(cookingProvider.select((s) => s.activeSession?.recipe));
     if (activeRecipe == null) {
       return const ActivityPage();
     }

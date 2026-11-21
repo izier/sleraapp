@@ -19,6 +19,8 @@ import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../shopping/presentation/providers/market_trends_provider.dart';
 import '../../../../shared/utils/unit_converter.dart';
 
+final Map<String, NumberFormat> _priceContributionCurrencyFormatCache = {};
+
 class PriceContributionSheet extends ConsumerStatefulWidget {
   const PriceContributionSheet({
     super.key,
@@ -74,11 +76,19 @@ class _PriceContributionSheetState
     final symbol = currency == 'IDR'
         ? 'Rp '
         : (currency == 'USD' ? '\$ ' : '$currency ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: currency == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
+    final decimalDigits = amount % 1 == 0 ? 0 : 2;
+    final locale = currency == 'IDR' ? 'id_ID' : 'en_US';
+    final cacheKey = '$locale|$symbol|$decimalDigits';
+    return _priceContributionCurrencyFormatCache
+        .putIfAbsent(
+          cacheKey,
+          () => NumberFormat.currency(
+            symbol: symbol,
+            decimalDigits: decimalDigits,
+            locale: locale,
+          ),
+        )
+        .format(amount);
   }
 
   @override

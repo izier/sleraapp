@@ -34,12 +34,16 @@ class RecipeSearchIndex {
     return tokensForText(query, includePrefixes: false, maxTokens: 10);
   }
 
+  static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
+  static final RegExp _edgeHyphensRegex = RegExp(r'^-+|-+$');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+
   static String slug(String value) {
     return value
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
+        .replaceAll(_nonAlnumRegex, '-')
+        .replaceAll(_edgeHyphensRegex, '');
   }
 
   static List<String> tokensForText(
@@ -48,13 +52,13 @@ class RecipeSearchIndex {
     int maxTokens = 80,
   }) {
     final normalized = text.trim().toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9]+'),
+      _nonAlnumRegex,
       ' ',
     );
     if (normalized.isEmpty) return const [];
 
     final tokens = <String>{};
-    for (final word in normalized.split(RegExp(r'\s+'))) {
+    for (final word in normalized.split(_whitespaceRegex)) {
       if (word.length < 2) continue;
       tokens.add(word);
 

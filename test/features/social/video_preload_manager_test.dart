@@ -104,5 +104,38 @@ void main() {
         expect(testManager.cachedCount, equals(1));
       },
     );
+
+    test(
+      'getOrCreateController promotes hit entries for true LRU eviction',
+      () async {
+        final created = <String, _FakeVideoPlayerController>{};
+        final testManager = VideoPreloadManager(
+          maxCacheSize: 2,
+          controllerBuilder: (url) {
+            final completer = Completer<void>()..complete();
+            final controller = _FakeVideoPlayerController(
+              initCompleter: completer,
+            );
+            created[url] = controller;
+            return controller;
+          },
+        );
+        addTearDown(testManager.disposeAll);
+
+        await testManager.getOrCreateController('https://example.com/v1.mp4');
+        await testManager.getOrCreateController('https://example.com/v2.mp4');
+
+        // Touch v1 so v2 becomes the least-recently-used entry.
+        await testManager.getOrCreateController('https://example.com/v1.mp4');
+
+        // Inserting v3 should evict v2, keeping v1 and v3 initialized.
+        await testManager.getOrCreateController('https://example.com/v3.mp4');
+
+        expect(testManager.cachedCount, equals(2));
+        expect(created['https://example.com/v1.mp4']!.disposed, isFalse);
+        expect(created['https://example.com/v2.mp4']!.disposed, isTrue);
+        expect(created['https://example.com/v3.mp4']!.disposed, isFalse);
+      },
+    );
   });
 }

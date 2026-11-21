@@ -41,13 +41,15 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
   StreamSubscription? _durationSub;
   StreamSubscription? _playerStateSub;
 
-  int _seconds = 0;
+  final ValueNotifier<int> _secondsNotifier = ValueNotifier<int>(0);
+  DateTime? _lastStreamAmplitudeAt;
   bool _isInitializing = true;
   String? _errorMessage;
   bool _isPermanentlyDenied = false;
 
   // Active waveform amplitudes (sliding window of 16 normalized floats)
-  final List<double> _liveAmplitudes = List.filled(16, 0.2, growable: true);
+  final ValueNotifier<List<double>> _liveAmplitudesNotifier =
+      ValueNotifier<List<double>>(List.filled(16, 0.2));
   final List<double> _fullRecordedAmplitudes = [];
 
   // Preview Mode State
@@ -183,7 +185,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
-        setState(() => _seconds++);
+        _secondsNotifier.value++;
       }
     });
 
@@ -191,6 +193,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     _amplitudeSub = _recordingService
         .onAmplitudeChanged(const Duration(milliseconds: 80))
         .listen((amp) {
+          _lastStreamAmplitudeAt = DateTime.now();
           _updateAmplitude(amp.current);
         });
 
@@ -199,6 +202,11 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
       _,
     ) async {
       if (!mounted || _isPreviewMode) return;
+      final lastStreamAt = _lastStreamAmplitudeAt;
+      if (lastStreamAt != null &&
+          DateTime.now().difference(lastStreamAt).inMilliseconds < 150) {
+        return;
+      }
       final amp = await _recordingService.getAmplitude();
       _updateAmplitude(amp.current);
     });
@@ -207,11 +215,13 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
   void _updateAmplitude(double db) {
     if (!mounted || _isPreviewMode) return;
     final norm = _normalizeAmplitude(db);
-    setState(() {
-      _liveAmplitudes.removeAt(0);
-      _liveAmplitudes.add(norm);
-      _fullRecordedAmplitudes.add(norm);
-    });
+    final next = List<double>.of(_liveAmplitudesNotifier.value);
+    if (next.isNotEmpty) {
+      next.removeAt(0);
+    }
+    next.add(norm);
+    _liveAmplitudesNotifier.value = next;
+    _fullRecordedAmplitudes.add(norm);
   }
 
   @override
@@ -223,6 +233,8 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     _durationSub?.cancel();
     _playerStateSub?.cancel();
     _pulseAnimController.dispose();
+    _secondsNotifier.dispose();
+    _liveAmplitudesNotifier.dispose();
     _audioPlayer.dispose();
     _recordingService.deleteFile(_recordingResult?.path);
     _recordingService.dispose();
@@ -611,32 +623,38 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
           const SizedBox(width: AppSpacing.sm),
 
           // Duration Timer
-          Text(
-            _formatDuration(_seconds),
-            style: AppTypography.subheadlineEmphasized
-                .copyWith(color: ext.textPrimary)
-                .tabularFigures(),
+          ValueListenableBuilder<int>(
+            valueListenable: _secondsNotifier,
+            builder: (context, seconds, _) => Text(
+              _formatDuration(seconds),
+              style: AppTypography.subheadlineEmphasized
+                  .copyWith(color: ext.textPrimary)
+                  .tabularFigures(),
+            ),
           ),
           const SizedBox(width: AppSpacing.base),
 
           // Live Amplitude Soundwave Visualizer Bars
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: _liveAmplitudes.map((amp) {
-                final barHeight = 4.0 + 20.0 * amp;
-                return Container(
-                  width: 3,
-                  height: barHeight,
-                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  decoration: BoxDecoration(
-                    color: ext.primaryText.withValues(
-                      alpha: (0.4 + 0.6 * amp).clamp(0.4, 1.0),
+            child: ValueListenableBuilder<List<double>>(
+              valueListenable: _liveAmplitudesNotifier,
+              builder: (context, amplitudes, _) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: amplitudes.map((amp) {
+                  final barHeight = 4.0 + 20.0 * amp;
+                  return Container(
+                    width: 3,
+                    height: barHeight,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(
+                      color: ext.primaryText.withValues(
+                        alpha: (0.4 + 0.6 * amp).clamp(0.4, 1.0),
+                      ),
+                      borderRadius: AppRadius.pillRadius,
                     ),
-                    borderRadius: AppRadius.pillRadius,
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
 

@@ -22,9 +22,7 @@ class IntegratedIngredient {
 
     // Heuristic: if name starts with quantity/unit that matches the parsed fields, strip it.
     // Or if name contains quantity and fields are empty, extract them.
-    final match = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$',
-    ).firstMatch(name);
+    final match = _leadingQuantityUnitRegex.firstMatch(name);
     if (match != null) {
       final qtyStr = match.group(1);
       if (qtyStr != null) {
@@ -78,6 +76,13 @@ class IntegratedIngredient {
     );
   }
 
+  static final RegExp _leadingQuantityUnitRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$',
+  );
+  static final RegExp _nonAlnumSpaceRegex = RegExp(r'[^a-z0-9\s]');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static final Map<String, String> _normalizeNameCache = {};
+
   final String name;
   final String normalizedName;
   final double quantity;
@@ -115,11 +120,17 @@ class IntegratedIngredient {
   }
 
   static String normalizeName(String value) {
-    return value
+    final cached = _normalizeNameCache[value];
+    if (cached != null) return cached;
+    final normalized = value
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_nonAlnumSpaceRegex, ' ')
+        .replaceAll(_whitespaceRegex, ' ')
         .trim();
+    if (_normalizeNameCache.length >= 2048) {
+      _normalizeNameCache.clear();
+    }
+    return _normalizeNameCache[value] = normalized;
   }
 
   static ({double quantity, String unit}) parseQuantity(String value) {

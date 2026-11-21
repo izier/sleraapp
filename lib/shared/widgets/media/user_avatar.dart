@@ -57,6 +57,8 @@ class UserAvatar extends StatelessWidget {
 
     Widget content;
     if (hasImage(url)) {
+      final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120)
+          .clamp(60, 400);
       Widget image;
       if (!kIsWeb && _isLocal) {
         image = Image.file(
@@ -64,6 +66,7 @@ class UserAvatar extends StatelessWidget {
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
+          cacheWidth: avatarMemSize,
           errorBuilder: (context, error, stackTrace) {
             if (kDebugMode) print('[UserAvatar] File Error: $error');
             return placeholder;
@@ -77,13 +80,12 @@ class UserAvatar extends StatelessWidget {
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
+          cacheWidth: avatarMemSize,
           errorBuilder: (context, error, stackTrace) {
             return web_avatar.WebAvatarView(url: url!, radius: radius);
           },
         );
       } else {
-        final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120)
-            .clamp(60, 400);
         image = CachedNetworkImage(
           imageUrl: url!,
           width: radius * 2,

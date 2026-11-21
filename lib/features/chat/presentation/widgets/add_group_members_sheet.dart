@@ -89,7 +89,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -188,9 +188,9 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           constraints: const BoxConstraints(maxHeight: 250),
           child: Consumer(
             builder: (context, ref, child) {
-              if (currentUser == null) return const SizedBox.shrink();
+              if (currentUserId == null) return const SizedBox.shrink();
               final followersAsync = ref.watch(
-                followersProvider(currentUser.id),
+                followersProvider(currentUserId),
               );
 
               return followersAsync.when(

@@ -11,16 +11,19 @@ class PasswordPolicy {
   PasswordPolicy._();
 
   static const int minLength = 8;
+  static final RegExp _uppercasePattern = RegExp(r'[A-Z]');
+  static final RegExp _numberPattern = RegExp(r'[0-9]');
+  static final RegExp _specialCharPattern = RegExp(r'[^a-zA-Z0-9]');
 
   static bool hasMinLength(String password) => password.length >= minLength;
 
   static bool hasUppercase(String password) =>
-      RegExp(r'[A-Z]').hasMatch(password);
+      _uppercasePattern.hasMatch(password);
 
-  static bool hasNumber(String password) => RegExp(r'[0-9]').hasMatch(password);
+  static bool hasNumber(String password) => _numberPattern.hasMatch(password);
 
   static bool hasSpecialChar(String password) =>
-      RegExp(r'[^a-zA-Z0-9]').hasMatch(password);
+      _specialCharPattern.hasMatch(password);
 
   static bool isValid(String password) {
     return hasMinLength(password) &&

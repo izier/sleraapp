@@ -10,28 +10,45 @@ import '../../domain/entities/household.dart';
 
 /// Live stream of all households that the current signed-in user is a member of.
 final userHouseholdsProvider = StreamProvider<List<Household>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) {
+  final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+  if (householdKey == null) {
     return Stream.value(const <Household>[]);
   }
 
   return FirebaseFirestore.instance
       .collection('households')
-      .where('memberIds', arrayContains: user.id)
+      .where('memberIds', arrayContains: householdKey.userId)
       .snapshots()
       .map((snapshot) {
         final list = snapshot.docs.map(Household.fromDoc).toList();
         list.sort((a, b) {
-          if (a.id == user.currentHouseholdId) return -1;
-          if (b.id == user.currentHouseholdId) return 1;
+          if (a.id == householdKey.currentHouseholdId) return -1;
+          if (b.id == householdKey.currentHouseholdId) return 1;
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
         return list;
       });
 });
 
+/// Live stream of a single household document by [householdId].
+final householdDocProvider =
+    StreamProvider.autoDispose.family<Map<String, dynamic>?, String>((
+      ref,
+      householdId,
+    ) {
+      if (householdId.isEmpty) return Stream.value(null);
+
+      return FirebaseFirestore.instance
+          .collection('households')
+          .doc(householdId)
+          .snapshots()
+          .map((snapshot) => snapshot.data());
+    });
+
 class HouseholdService {
   const HouseholdService();
+
+  static final Dio _dio = Dio();
 
   Future<Map<String, dynamic>> createHousehold(String name) async {
     final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
@@ -40,7 +57,7 @@ class HouseholdService {
       throw StateError('unauthenticated');
     }
 
-    final response = await Dio().post<Map<String, dynamic>>(
+    final response = await _dio.post<Map<String, dynamic>>(
       CloudFunctionsConfig.endpoint('createhousehold'),
       data: {'name': name},
       options: Options(
@@ -63,7 +80,7 @@ class HouseholdService {
       throw StateError('unauthenticated');
     }
 
-    await Dio().post<Map<String, dynamic>>(
+    await _dio.post<Map<String, dynamic>>(
       CloudFunctionsConfig.endpoint('switchhousehold'),
       data: {'householdId': householdId},
       options: Options(
@@ -84,7 +101,7 @@ class HouseholdService {
       throw StateError('unauthenticated');
     }
 
-    await Dio().post<Map<String, dynamic>>(
+    await _dio.post<Map<String, dynamic>>(
       CloudFunctionsConfig.endpoint('deletehousehold'),
       data: {'householdId': householdId},
       options: Options(

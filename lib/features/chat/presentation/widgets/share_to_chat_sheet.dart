@@ -280,7 +280,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
     final roomsAsync = ref.watch(chatRoomsProvider);
 
     final rooms = roomsAsync.value ?? [];
@@ -289,7 +289,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
           ? (r.groupName ?? 'Group')
           : (r.participantNames.entries
                   .firstWhere(
-                    (e) => e.key != currentUser?.id,
+                    (e) => e.key != currentUserId,
                     orElse: () => const MapEntry('', 'Chat'),
                   )
                   .value);
@@ -396,14 +396,14 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                     final otherUserId = room.isGroup
                         ? null
                         : room.participantIds.firstWhere(
-                            (id) => id != currentUser?.id,
+                            (id) => id != currentUserId,
                             orElse: () => '',
                           );
                     final otherName = room.isGroup
                         ? (room.groupName ?? 'Group')
                         : (room.participantNames.entries
                                 .firstWhere(
-                                  (e) => e.key != currentUser?.id,
+                                  (e) => e.key != currentUserId,
                                   orElse: () => const MapEntry('', 'Chat'),
                                 )
                                 .value);

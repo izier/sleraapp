@@ -338,11 +338,14 @@ class VariationGoalCatalog {
     return templateGoalKeys.contains(key) ? key : null;
   }
 
+  static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
+  static final RegExp _edgeUnderscoreRegex = RegExp(r'^_+|_+$');
+
   static String _normalize(String value) {
     return value
         .toLowerCase()
         .replaceAll('&', ' and ')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
+        .replaceAll(_nonAlnumRegex, '_')
+        .replaceAll(_edgeUnderscoreRegex, '');
   }
 }

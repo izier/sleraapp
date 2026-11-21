@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -16,7 +17,6 @@ import 'package:slera/shared/utils/allergen_dictionary.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/profile/domain/entities/user_profile.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,6 +77,7 @@ import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_rating.dart';
 import '../../domain/entities/step.dart';
 import '../../domain/services/recipe_pantry_matcher.dart';
+import '../providers/pantry_recipe_matcher_provider.dart';
 import '../../domain/services/variation_goal_catalog.dart';
 import '../../data/services/public_variation_service.dart';
 import '../providers/recipe_provider.dart';
@@ -184,7 +185,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       return;
     }
     _probedHeroUrls.add(trimmed);
-    final provider = NetworkImage(trimmed);
+    final provider = CachedNetworkImageProvider(trimmed);
     final stream = provider.resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
@@ -224,19 +225,22 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         children: [
           ColoredBox(color: theme.scaffoldBackgroundColor),
           if (thumbnailUrl != null && thumbnailUrl.trim().isNotEmpty)
-            AnimatedOpacity(
-              duration: AppAnimations.medium,
-              opacity: isEngaged ? (isDark ? 0.72 : 0.62) : 0.45,
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                child: Transform.scale(
-                  scale: 1.25,
-                  child: RecipeImage(
-                    url: thumbnailUrl,
-                    width: double.infinity,
-                    height: double.infinity,
-                    fit: BoxFit.cover,
-                    borderRadius: BorderRadius.zero,
+            RepaintBoundary(
+              child: AnimatedOpacity(
+                duration: AppAnimations.medium,
+                opacity: isEngaged ? (isDark ? 0.72 : 0.62) : 0.45,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
+                  child: Transform.scale(
+                    scale: 1.25,
+                    child: RecipeImage(
+                      url: thumbnailUrl,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                      borderRadius: BorderRadius.zero,
+                      memCacheWidthOverride: 120,
+                    ),
                   ),
                 ),
               ),
@@ -637,6 +641,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       _flightFromRect = null;
       _lastPaintedRect = null;
       _videoFlightController.value = 1.0;
+      _probedHeroUrls.clear();
+      _heroAspectRatios.clear();
       _loadRecipe();
     }
   }
@@ -698,21 +704,23 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 recipe.inspiredByRecipeId!.isNotEmpty) ||
             recipe.variationKind != null;
 
-        final List<String> matchedAllergens = [];
-        final List<String> matchedProhibitions = [];
-
-        final haystack =
-            '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
-                .toLowerCase();
-        for (final allergy in personalization.allergies) {
-          if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
-            matchedAllergens.add(allergy);
-          }
-        }
-        for (final prohibition in personalization.foodProhibitions) {
-          if (AllergenDictionary.matchesProhibition(prohibition, haystack)) {
-            matchedProhibitions.add(prohibition);
-          }
+        final List<String> matchedAllergens;
+        final List<String> matchedProhibitions;
+        if (personalization.allergies.isNotEmpty ||
+            personalization.foodProhibitions.isNotEmpty) {
+          final haystack =
+              '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
+                  .toLowerCase();
+          final risks = AllergenDictionary.matchDietaryRisks(
+            haystack: haystack,
+            allergies: personalization.allergies,
+            prohibitions: personalization.foodProhibitions,
+          );
+          matchedAllergens = risks.allergies;
+          matchedProhibitions = risks.prohibitions;
+        } else {
+          matchedAllergens = const [];
+          matchedProhibitions = const [];
         }
 
         final locale = Localizations.localeOf(context).languageCode;
@@ -834,7 +842,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                   ? (mobileHeroExpandedHeight + safeTop)
                   : 0.0);
 
-        final cookingPipRect = ref.watch(cookingPipRectProvider);
         final mountSharedVideo = sharedVideoUrl != null && _videoEngaged;
 
         if (mountSharedVideo) {
@@ -1259,19 +1266,19 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                               ),
                       ],
                       const SizedBox(height: AppSpacing.xs),
-                      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance
-                            .collection('recipe_ratings')
-                            .where('recipeId', isEqualTo: recipe.id)
-                            .snapshots(),
-                        builder: (context, snapshot) {
+                      Builder(
+                        builder: (context) {
                           final ext = AppThemeExtension.of(context);
-                          final docs = snapshot.data?.docs ?? [];
-                          final count = docs.length;
-                          final total = docs.fold<double>(
+                          final ratings =
+                              ref
+                                  .watch(recipeRatingsProvider(recipe.id))
+                                  .asData
+                                  ?.value ??
+                              const <RecipeRating>[];
+                          final count = ratings.length;
+                          final total = ratings.fold<double>(
                             0,
-                            (double sum, doc) =>
-                                sum + (doc.data()['rating'] ?? 0.0),
+                            (acc, r) => acc + r.rating,
                           );
                           final avg = count > 0 ? total / count : 0.0;
 
@@ -1466,7 +1473,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 sharedVideoUrl: sharedVideoUrl,
                 fallbackSourceUrl: displayRecipe.sourceUrl,
                 useTwoPane: useTwoPane,
-                cookingPipRect: cookingPipRect,
                 theme: theme,
                 t: t,
               ),
@@ -1486,7 +1492,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required String sharedVideoUrl,
     required String? fallbackSourceUrl,
     required bool useTwoPane,
-    required Rect? cookingPipRect,
     required ThemeData theme,
     required AppLocalizations t,
   }) {
@@ -1504,16 +1509,19 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
             isPortraitSocialVideoUrl(fallbackSourceUrl));
 
     return Positioned.fill(
-      child: ValueListenableBuilder<
-          ({
-            Rect? heroRect,
-            double heroFullHeight,
-            Rect? viewport,
-            double? tabBarBottom,
-            int tabIndex,
-          })>(
-        valueListenable: _videoGeometryNotifier,
-        builder: (context, geo, _) {
+      child: Consumer(
+        builder: (context, ref, _) {
+          final cookingPipRect = ref.watch(cookingPipRectProvider);
+          return ValueListenableBuilder<
+              ({
+                Rect? heroRect,
+                double heroFullHeight,
+                Rect? viewport,
+                double? tabBarBottom,
+                int tabIndex,
+              })>(
+            valueListenable: _videoGeometryNotifier,
+            builder: (context, geo, _) {
           return AnimatedBuilder(
             animation: _videoFlightController,
             builder: (context, _) {
@@ -1971,6 +1979,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
             },
           );
         },
+          );
+        },
       ),
     );
   }
@@ -1986,16 +1996,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required ThemeData theme,
     required AppLocalizations t,
   }) {
-    final missingIngredientCount = ref
-        .watch(pantryLinesProvider)
-        .maybeWhen<int>(
-          data: (lines) => const RecipePantryMatcher().countMissing(
-            displayRecipe,
-            lines,
-            assumeImplicitStaples: true,
-          ),
-          orElse: () => displayRecipe.ingredients.length,
-        );
+    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
+    final missingIngredientCount = const RecipePantryMatcher()
+        .countMissingWithIndex(displayRecipe, pantryIndex);
     return SingleChildScrollView(
       key: const PageStorageKey<String>('ingredientsTab'),
       physics: const BouncingScrollPhysics(
@@ -2065,7 +2068,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               );
             },
           ),
-          _RecipeCostSummary(recipe: activeRecipe, scale: finalScale),
+          _RecipeCostSummary(
+            recipe: activeRecipe,
+            scale: finalScale,
+            costState: costState,
+            personalization: personalization,
+          ),
           const SizedBox(height: AppSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2596,18 +2604,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                   ),
                           ],
                           const SizedBox(height: AppSpacing.md),
-                          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                            stream: FirebaseFirestore.instance
-                                .collection('recipe_ratings')
-                                .where('recipeId', isEqualTo: recipe.id)
-                                .snapshots(),
-                            builder: (context, snapshot) {
-                              final docs = snapshot.data?.docs ?? [];
-                              final count = docs.length;
-                              final total = docs.fold<double>(
+                          Builder(
+                            builder: (context) {
+                              final ratings =
+                                  ref
+                                      .watch(recipeRatingsProvider(recipe.id))
+                                      .asData
+                                      ?.value ??
+                                  const <RecipeRating>[];
+                              final count = ratings.length;
+                              final total = ratings.fold<double>(
                                 0,
-                                (double sum, doc) =>
-                                    sum + (doc.data()['rating'] ?? 0.0),
+                                (acc, r) => acc + r.rating,
                               );
                               final avg = count > 0 ? total / count : 0.0;
 
@@ -2992,6 +3000,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         _RecipeCostSummary(
                           recipe: activeRecipe,
                           scale: finalScale,
+                          costState: costState,
+                          personalization: personalization,
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
@@ -3829,92 +3839,108 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               statusMap[name] = (status: status, label: label);
             }
 
+            final originalById = <String, Ingredient>{
+              for (final x in recipe.ingredients) x.id: x,
+            };
+
             return Column(
-              children: displayRecipe.ingredients.map((ing) {
-                final name = ing.name.toLowerCase();
-                String? itemStatus;
-                String? statusLabel;
+              children: [
+                for (
+                  var idx = 0;
+                  idx < displayRecipe.ingredients.length;
+                  idx++
+                )
+                  Builder(
+                    builder: (context) {
+                      final ing = displayRecipe.ingredients[idx];
+                      final name = ing.name.toLowerCase();
+                      String? itemStatus;
+                      String? statusLabel;
 
-                for (final entry in statusMap.entries) {
-                  if (entry.key.contains(name) || name.contains(entry.key)) {
-                    if (itemStatus == null ||
-                        (entry.value.status == 'in_stock') ||
-                        (entry.value.status == 'unsure' &&
-                            itemStatus == 'empty')) {
-                      itemStatus = entry.value.status;
-                      statusLabel = entry.value.label;
-                    }
-                  }
-                }
-
-                bool isSwitched = false;
-                String? originalName;
-                final originalIng = recipe.ingredients
-                    .cast<Ingredient>()
-                    .firstWhere(
-                      (x) => x.id == ing.id,
-                      orElse: () {
-                        final idx = displayRecipe.ingredients.indexOf(ing);
-                        if (idx >= 0 && idx < recipe.ingredients.length) {
-                          return recipe.ingredients[idx];
+                      for (final entry in statusMap.entries) {
+                        if (entry.key.contains(name) ||
+                            name.contains(entry.key)) {
+                          if (itemStatus == null ||
+                              (entry.value.status == 'in_stock') ||
+                              (entry.value.status == 'unsure' &&
+                                  itemStatus == 'empty')) {
+                            itemStatus = entry.value.status;
+                            statusLabel = entry.value.label;
+                          }
                         }
-                        return ing;
-                      },
-                    );
+                      }
 
-                if (originalIng.name.toLowerCase() != ing.name.toLowerCase()) {
-                  isSwitched = true;
-                  originalName = originalIng.name;
-                }
+                      bool isSwitched = false;
+                      String? originalName;
+                      final originalIng =
+                          originalById[ing.id] ??
+                          (idx < recipe.ingredients.length
+                              ? recipe.ingredients[idx]
+                              : ing);
 
-                final List<String> ingViolations = [];
-                if (!isSwitched) {
-                  for (final allergy in personalization.allergies) {
-                    if (AllergenDictionary.matchesAllergy(allergy, ing.name)) {
-                      ingViolations.add(allergy);
-                    }
-                  }
-                  for (final prohibition in personalization.foodProhibitions) {
-                    if (AllergenDictionary.matchesProhibition(
-                      prohibition,
-                      ing.name,
-                    )) {
-                      ingViolations.add(prohibition);
-                    }
-                  }
-                }
+                      if (originalIng.name.toLowerCase() != name) {
+                        isSwitched = true;
+                        originalName = originalIng.name;
+                      }
 
-                final resolution = costState.ingredientResolutions[ing.id];
-                final rawCost =
-                    resolution?.estimatedPrice ??
-                    costState.ingredientCosts[ing.id];
-                final scaledCost = rawCost != null
-                    ? rawCost * finalScale
-                    : null;
-                final priceLabel = scaledCost != null && scaledCost > 0
-                    ? _formatRecipeCurrency(
-                        scaledCost,
-                        resolution?.currency ?? costState.currency,
-                        personalization,
-                      )
-                    : null;
-                final priceSourceLabel = resolution != null
-                    ? _recipeCostSourceLabel(t, resolution.source)
-                    : null;
+                      final List<String> ingViolations = [];
+                      if (!isSwitched) {
+                        for (final allergy in personalization.allergies) {
+                          if (AllergenDictionary.matchesAllergy(
+                            allergy,
+                            ing.name,
+                          )) {
+                            ingViolations.add(allergy);
+                          }
+                        }
+                        for (final prohibition
+                            in personalization.foodProhibitions) {
+                          if (AllergenDictionary.matchesProhibition(
+                            prohibition,
+                            ing.name,
+                          )) {
+                            ingViolations.add(prohibition);
+                          }
+                        }
+                      }
 
-                return _IngredientListItem(
-                  ingredient: ing,
-                  status: itemStatus,
-                  statusLabel: statusLabel,
-                  isSwitched: isSwitched,
-                  originalName: originalName,
-                  violations: ingViolations,
-                  priceLabel: priceLabel,
-                  priceSourceLabel: priceSourceLabel,
-                  onTap: () =>
-                      _showIngredientAlternatives(ing, ingViolations, recipe),
-                );
-              }).toList(),
+                      final resolution =
+                          costState.ingredientResolutions[ing.id];
+                      final rawCost =
+                          resolution?.estimatedPrice ??
+                          costState.ingredientCosts[ing.id];
+                      final scaledCost = rawCost != null
+                          ? rawCost * finalScale
+                          : null;
+                      final priceLabel = scaledCost != null && scaledCost > 0
+                          ? _formatRecipeCurrency(
+                              scaledCost,
+                              resolution?.currency ?? costState.currency,
+                              personalization,
+                            )
+                          : null;
+                      final priceSourceLabel = resolution != null
+                          ? _recipeCostSourceLabel(t, resolution.source)
+                          : null;
+
+                      return _IngredientListItem(
+                        ingredient: ing,
+                        status: itemStatus,
+                        statusLabel: statusLabel,
+                        isSwitched: isSwitched,
+                        originalName: originalName,
+                        violations: ingViolations,
+                        priceLabel: priceLabel,
+                        priceSourceLabel: priceSourceLabel,
+                        onTap: () => _showIngredientAlternatives(
+                          ing,
+                          ingViolations,
+                          recipe,
+                        ),
+                      );
+                    },
+                  ),
+              ],
             );
           },
           loading: () => const AppleSmallLoadingIndicator(),
@@ -4464,17 +4490,21 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
     final t = AppLocalizations.of(context)!;
     final social = ref.read(socialActionsProvider.notifier);
     final parentId = RecipeSocialOverridesNotifier.parentId(recipe.id);
-    final override = ref.watch(recipeSocialOverridesProvider)[parentId];
-    final savedIds = ref.watch(userSavedRecipeIdsProvider).value;
+    final override = ref.watch(
+      recipeSocialOverridesProvider.select((map) => map[parentId]),
+    );
+    final savedInSet = ref.watch(
+      userSavedRecipeIdsProvider.select(
+        (asyncIds) => asyncIds.value?.contains(parentId),
+      ),
+    );
 
     final isLiked = override?.isLiked ?? recipe.isLikedByMe;
     final likesCount = math.max(
       0,
       recipe.likesCount + (override?.likesDelta ?? 0),
     );
-    final isSaved =
-        override?.isSaved ??
-        (savedIds != null ? savedIds.contains(parentId) : recipe.isSavedByMe);
+    final isSaved = override?.isSaved ?? savedInSet ?? recipe.isSavedByMe;
     final isPlanned = override?.isPlanned ?? recipe.isPlanned;
     final isReposted =
         ref.watch(isItemRepostedProvider(recipe.id)).value ?? false;
@@ -4914,32 +4944,40 @@ class _CommentSheetBodyState extends State<_CommentSheetBody> {
                           ),
                         ),
                       )
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        itemCount: comments.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 1,
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.3,
+                    : (() {
+                        final useBoundedViewport = comments.length > 6;
+                        final listView = ListView.separated(
+                          shrinkWrap: !useBoundedViewport,
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          itemCount: comments.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.3,
+                            ),
                           ),
-                        ),
-                        itemBuilder: (context, index) {
-                          final c = comments[index];
-                          return _CommentItem(
-                            comment: c,
-                            recipeId: widget.recipe.id,
-                            onReply: (id, name, userId) {
-                              setState(() {
-                                replyingToId = id;
-                                replyingToName = name;
-                                replyingToUserId = userId;
-                              });
-                              _focusNode.requestFocus();
-                            },
-                          );
-                        },
-                      ),
+                          itemBuilder: (context, index) {
+                            final c = comments[index];
+                            return _CommentItem(
+                              comment: c,
+                              recipeId: widget.recipe.id,
+                              onReply: (id, name, userId) {
+                                setState(() {
+                                  replyingToId = id;
+                                  replyingToName = name;
+                                  replyingToUserId = userId;
+                                });
+                                _focusNode.requestFocus();
+                              },
+                            );
+                          },
+                        );
+                        if (!useBoundedViewport) return listView;
+                        return SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.55,
+                          child: listView,
+                        );
+                      })(),
                 loading: () => const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
                   child: Center(child: AppleLoadingIndicator()),
@@ -5366,8 +5404,8 @@ class _CommentMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
-    final isOwner = currentUser?.id == comment.userId;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isOwner = currentUserId == comment.userId;
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
@@ -5611,61 +5649,48 @@ class _CookRatingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
+    final ratings =
+        ref.watch(recipeRatingsProvider(recipeId)).asData?.value ??
+        const <RecipeRating>[];
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('recipe_ratings')
-          .where('recipeId', isEqualTo: recipeId)
-          .orderBy('createdAt', descending: true)
-          .limit(3)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return const SizedBox.shrink();
-        }
+    if (ratings.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-        final docs = snapshot.data!.docs;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final topRatings = ratings.length > 3 ? ratings.sublist(0, 3) : ratings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  t.cookRatings,
-                  style: AppTypography.headline.copyWith(
-                    color: ext.primaryText,
-                  ),
-                ),
-                SleraButton.ghost(
-                  size: SleraButtonSize.small,
-                  onPressed: () => RatingListSheet.show(context, recipeId),
-                  label: t.viewAll,
-                ),
-              ],
+            Text(
+              t.cookRatings,
+              style: AppTypography.headline.copyWith(color: ext.primaryText),
             ),
-            SizedBox(
-              height: 120,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: EdgeInsets.zero,
-                itemCount: docs.length,
-                itemBuilder: (context, index) {
-                  final rating = RecipeRating.fromMap(
-                    docs[index].id,
-                    docs[index].data(),
-                  );
-                  return _CookRatingCard(rating: rating);
-                },
-              ),
+            SleraButton.ghost(
+              size: SleraButtonSize.small,
+              onPressed: () => RatingListSheet.show(context, recipeId),
+              label: t.viewAll,
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Divider(color: ext.dividerColor),
-            const SizedBox(height: AppSpacing.lg),
           ],
-        );
-      },
+        ),
+        SizedBox(
+          height: 120,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.zero,
+            itemCount: topRatings.length,
+            itemBuilder: (context, index) {
+              return _CookRatingCard(rating: topRatings[index]);
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Divider(color: ext.dividerColor),
+        const SizedBox(height: AppSpacing.lg),
+      ],
     );
   }
 }
@@ -5799,29 +5824,42 @@ class _PersonalizationWarning extends StatelessWidget {
 }
 
 class _RecipeCostSummary extends ConsumerWidget {
-  const _RecipeCostSummary({required this.recipe, required this.scale});
+  const _RecipeCostSummary({
+    required this.recipe,
+    required this.scale,
+    this.costState,
+    this.personalization,
+  });
   final Recipe recipe;
   final double scale;
+  final RecipeCostState? costState;
+  final UserPersonalization? personalization;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final personalization =
+    final resolvedPersonalization =
+        personalization ??
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
-    final costRequest = RecipeCostRequest.forRecipe(
-      recipe,
-      region: personalization.region,
-      currency: personalization.currency,
-    );
-    final costState = ref.watch(recipeCostProvider(costRequest));
+    final RecipeCostState resolvedCostState =
+        costState ??
+        ref.watch(
+          recipeCostProvider(
+            RecipeCostRequest.forRecipe(
+              recipe,
+              region: resolvedPersonalization.region,
+              currency: resolvedPersonalization.currency,
+            ),
+          ),
+        );
 
-    if (costState.isLoading) {
+    if (resolvedCostState.isLoading) {
       return const Center(child: AppleSmallLoadingIndicator());
     }
 
-    if (costState.error != null) {
+    if (resolvedCostState.error != null) {
       return Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -5850,37 +5888,38 @@ class _RecipeCostSummary extends ConsumerWidget {
       );
     }
 
-    if (costState.priceCount == 0 && costState.missingPriceCount == 0) {
+    if (resolvedCostState.priceCount == 0 &&
+        resolvedCostState.missingPriceCount == 0) {
       return const SizedBox.shrink();
     }
 
-    final hasPrices = costState.priceCount > 0;
-    final totalCost = costState.totalCost * scale;
+    final hasPrices = resolvedCostState.priceCount > 0;
+    final totalCost = resolvedCostState.totalCost * scale;
     final scaledServings = (recipe.servings * scale).round().clamp(1, 1000);
     final pricePerServing = totalCost / scaledServings;
-    final sourceLabel = _recipeCostSummaryLabel(t, costState);
+    final sourceLabel = _recipeCostSummaryLabel(t, resolvedCostState);
     final trustSummary = PriceTrustSummary.fromRecipeResolutions(
-      resolutions: costState.ingredientResolutions.values,
-      missingCount: costState.missingPriceCount,
+      resolutions: resolvedCostState.ingredientResolutions.values,
+      missingCount: resolvedCostState.missingPriceCount,
     );
     final pricedCount = trustSummary.pricedCount > 0
         ? trustSummary.pricedCount
-        : costState.priceCount;
+        : resolvedCostState.priceCount;
     final trustLine = t.recipeCostTrustLine(
       trustSummary.confidencePercent,
       trustSummary.missingCount,
       pricedCount,
-      _recipeCostTrustScope(personalization, costState.currency),
+      _recipeCostTrustScope(resolvedPersonalization, resolvedCostState.currency),
     );
     final totalCostLabel = _formatRecipeCurrency(
       totalCost,
-      costState.currency,
-      personalization,
+      resolvedCostState.currency,
+      resolvedPersonalization,
     );
     final perServingLabel = _formatRecipeCurrency(
       pricePerServing,
-      costState.currency,
-      personalization,
+      resolvedCostState.currency,
+      resolvedPersonalization,
     );
 
     return SleraCard.tonal(
@@ -5947,12 +5986,15 @@ class _RecipeCostSummary extends ConsumerWidget {
                 ),
               ],
             ),
-          if (costState.missingPriceCount > 0) ...[
+          if (resolvedCostState.missingPriceCount > 0) ...[
             if (hasPrices) ...[
               const SizedBox(height: AppSpacing.sm),
               Divider(height: AppSpacing.md, color: ext.dividerColor),
             ],
-            _RecipeCostMissingPriceAction(recipe: recipe, state: costState),
+            _RecipeCostMissingPriceAction(
+              recipe: recipe,
+              state: resolvedCostState,
+            ),
           ],
         ],
       ),
@@ -6139,6 +6181,8 @@ String _recipeCostTrustScope(
   return parts.isEmpty ? 'local kitchen' : parts.join(' · ');
 }
 
+final Map<String, NumberFormat> _recipeDetailCurrencyFormatCache = {};
+
 String _formatRecipeCurrency(
   num amount,
   String currency,
@@ -6151,18 +6195,36 @@ String _formatRecipeCurrency(
   if (resolvedCurrency.isEmpty || resolvedCurrency == userCurrency) {
     return personalization.currencyFormat.format(amount);
   }
-  final symbol = resolvedCurrency == 'IDR'
+  final rawSymbol = resolvedCurrency == 'IDR'
       ? 'Rp'
       : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
+  final symbol = rawSymbol == resolvedCurrency ? '$rawSymbol ' : rawSymbol;
   final zeroDecimal = const {'IDR', 'JPY', 'KRW', 'VND'}.contains(
     resolvedCurrency,
   );
-  return NumberFormat.currency(
-    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
-    decimalDigits: (zeroDecimal || amount % 1 == 0) ? 0 : 2,
-    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
-  ).format(amount);
+  final decimalDigits = (zeroDecimal || amount % 1 == 0) ? 0 : 2;
+  final locale = resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US';
+  final cacheKey = '$locale|$symbol|$decimalDigits';
+  return _recipeDetailCurrencyFormatCache
+      .putIfAbsent(
+        cacheKey,
+        () => NumberFormat.currency(
+          symbol: symbol,
+          decimalDigits: decimalDigits,
+          locale: locale,
+        ),
+      )
+      .format(amount);
 }
+
+final RegExp _ytImageIdRegex = RegExp(
+  r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)',
+);
+final RegExp _croppedImageSuffixRegex = RegExp(
+  r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)',
+);
+final RegExp _dimensionSuffixRegex = RegExp(r'-\d+x\d+(?=\.[a-z]{3,4}$)');
+final RegExp _dimensionInlineRegex = RegExp(r'\d+x\d+');
 
 List<String> _deduplicateImageUrls(List<String> urls) {
   final result = <String>[];
@@ -6174,9 +6236,7 @@ List<String> _deduplicateImageUrls(List<String> urls) {
     var normalized = url.toLowerCase().trim();
 
     // 1. YouTube specific deduplication (extract video ID)
-    final ytMatch = RegExp(
-      r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)',
-    ).firstMatch(normalized);
+    final ytMatch = _ytImageIdRegex.firstMatch(normalized);
     if (ytMatch != null) {
       final videoId = ytMatch.group(1);
       if (seenNormalized.contains('yt_$videoId')) {
@@ -6197,22 +6257,19 @@ List<String> _deduplicateImageUrls(List<String> urls) {
     if (baseUri != null) {
       var cleanPath = baseUri.replace(queryParameters: {}).toString();
       cleanPath = cleanPath
-          .replaceAll(
-            RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'),
-            '',
-          )
-          .replaceAll(RegExp(r'-\d+x\d+(?=\.[a-z]{3,4}$)'), '');
+          .replaceAll(_croppedImageSuffixRegex, '')
+          .replaceAll(_dimensionSuffixRegex, '');
 
       if (seenNormalized.contains(cleanPath)) {
         final isCropped =
             url.toLowerCase().contains('crop') ||
-            RegExp(r'\d+x\d+').hasMatch(url);
+            _dimensionInlineRegex.hasMatch(url);
         if (!isCropped) {
           result.removeWhere(
             (r) =>
                 r.toLowerCase().contains(cleanPath) ||
                 r.toLowerCase().contains('crop') ||
-                RegExp(r'\d+x\d+').hasMatch(r),
+                _dimensionInlineRegex.hasMatch(r),
           );
           result.add(url);
         }

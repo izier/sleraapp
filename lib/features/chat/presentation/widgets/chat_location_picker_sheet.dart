@@ -492,6 +492,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                   return Image.network(
                                     url,
                                     fit: BoxFit.cover,
+                                    cacheWidth: 720,
                                     headers: kIsWeb
                                         ? null
                                         : const {

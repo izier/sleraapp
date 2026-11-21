@@ -13,6 +13,8 @@ import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'recipe_cost_tier_breakdown_sheet.dart';
 
+final Map<String, NumberFormat> _cateringCurrencyFormatCache = {};
+
 class CateringQuotationSheet extends StatelessWidget {
   const CateringQuotationSheet({
     super.key,
@@ -75,11 +77,19 @@ class CateringQuotationSheet extends StatelessWidget {
     if (amount <= 0) {
       return symbol == 'Rp' ? 'Rp 0' : '$symbol 0';
     }
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
+    final decimalDigits = amount % 1 == 0 ? 0 : 2;
+    final locale = resolved == 'IDR' ? 'id_ID' : 'en_US';
+    final cacheKey = '$locale|$symbol|$decimalDigits';
+    return _cateringCurrencyFormatCache
+        .putIfAbsent(
+          cacheKey,
+          () => NumberFormat.currency(
+            symbol: symbol,
+            decimalDigits: decimalDigits,
+            locale: locale,
+          ),
+        )
+        .format(amount);
   }
 
   String _buildFormattedQuotationText(AppLocalizations t) {

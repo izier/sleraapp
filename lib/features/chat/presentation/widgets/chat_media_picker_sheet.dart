@@ -1166,6 +1166,7 @@ class _AssetThumbnailView extends StatelessWidget {
       return Image.memory(
         cachedData,
         fit: BoxFit.cover,
+        cacheWidth: 250,
       );
     }
 
@@ -1175,10 +1176,14 @@ class _AssetThumbnailView extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             snapshot.data != null) {
+          if (cache.length >= 150 && !cache.containsKey(asset.id)) {
+            cache.remove(cache.keys.first);
+          }
           cache[asset.id] = snapshot.data!;
           return Image.memory(
             snapshot.data!,
             fit: BoxFit.cover,
+            cacheWidth: 250,
           );
         }
         return Container(

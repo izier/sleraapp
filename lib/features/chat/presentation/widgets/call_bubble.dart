@@ -29,6 +29,8 @@ class CallBubble extends ConsumerWidget {
   final String roomId;
   final bool isCurrentUser;
 
+  static final DateFormat _callTimeFormat = DateFormat('HH:mm');
+
   String _formatDuration(int sec) {
     final m = (sec ~/ 60).toString().padLeft(2, '0');
     final s = (sec % 60).toString().padLeft(2, '0');
@@ -133,7 +135,7 @@ class CallBubble extends ConsumerWidget {
       title = isVideo ? t.chatVideoCall : t.chatAudioCall;
     }
 
-    final timeStr = DateFormat('HH:mm').format(message.timestamp);
+    final timeStr = _callTimeFormat.format(message.timestamp);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),

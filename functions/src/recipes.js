@@ -366,14 +366,16 @@ async function writeGeneratedRecipeCostSidecar(params) {
  */
 async function writeGeneratedRecipeCostSidecars(params) {
   const groups = generatedEstimateGroups(params.estimates || []);
-  for (const group of groups) {
-    await writeGeneratedRecipeCostSidecar({
-      ...params,
-      region: group.region,
-      currency: group.currency,
-      estimates: group.estimates,
-    });
-  }
+  await Promise.all(
+      groups.map((group) =>
+        writeGeneratedRecipeCostSidecar({
+          ...params,
+          region: group.region,
+          currency: group.currency,
+          estimates: group.estimates,
+        }),
+      ),
+  );
 }
 
 const RELATIONSHIP_GRADES = new Set([

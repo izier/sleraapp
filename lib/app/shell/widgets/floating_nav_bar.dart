@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -49,21 +48,20 @@ class FloatingNavBar extends StatelessWidget {
           right: horizontalPadding,
           bottom: bottomPadding,
         ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.pillRadius,
-            boxShadow: isDark
-                ? AppShadows.floatingNavDark
-                : AppShadows.floatingNav,
-          ),
-          child: ClipRRect(
-            borderRadius: AppRadius.pillRadius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.pillRadius,
+              boxShadow: isDark
+                  ? AppShadows.floatingNavDark
+                  : AppShadows.floatingNav,
+            ),
+            child: ClipRRect(
+              borderRadius: AppRadius.pillRadius,
               child: Container(
                 decoration: BoxDecoration(
                   color: ext.surfaceElevatedColor.withValues(
-                    alpha: isDark ? 0.94 : 0.96,
+                    alpha: isDark ? 0.96 : 0.98,
                   ),
                   borderRadius: AppRadius.pillRadius,
                   border: Border.all(color: ext.borderHairline, width: 0.6),

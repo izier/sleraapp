@@ -50,7 +50,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _rippleController;
   Timer? _durationTimer;
-  int _callSeconds = 0;
+  final ValueNotifier<int> _callSecondsNotifier = ValueNotifier<int>(0);
 
   bool _isMuted = false;
   bool _isSpeakerOn = true;
@@ -89,7 +89,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       _isVideoEnabled = overlayState.isVideoEnabled;
       _isFrontCamera = overlayState.isFrontCamera;
       _status = overlayState.status;
-      _callSeconds = overlayState.callSeconds;
+      _callSecondsNotifier.value = overlayState.callSeconds;
       if (_status == CallStatus.connected) {
         _startDurationTimer();
       }
@@ -130,7 +130,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
-        setState(() => _callSeconds++);
+        _callSecondsNotifier.value++;
       }
     });
   }
@@ -173,6 +173,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       _soundService.stopLoop();
     }
     _durationTimer?.cancel();
+    _callSecondsNotifier.dispose();
     _rippleController.dispose();
     super.dispose();
   }
@@ -229,8 +230,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.watch(currentUserIdProvider) ?? '';
 
     // Watch overlay state (including mediaRevision) so WebRTC track updates rebuild UI
     final overlayState = ref.watch(callOverlayProvider);
@@ -376,13 +376,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                                     color: AppColors.dividerDark,
                                   ),
                                 ),
-                                child: Text(
-                                  _formatDuration(_callSeconds),
-                                  style: AppTypography.subheadlineEmphasized
-                                      .copyWith(
-                                        color: AppColors.successTextDark,
-                                      )
-                                      .tabularFigures(),
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: _callSecondsNotifier,
+                                  builder: (context, callSeconds, _) => Text(
+                                    _formatDuration(callSeconds),
+                                    style: AppTypography.subheadlineEmphasized
+                                        .copyWith(
+                                          color: AppColors.successTextDark,
+                                        )
+                                        .tabularFigures(),
+                                  ),
                                 ),
                               ),
                           ],

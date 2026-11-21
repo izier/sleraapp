@@ -70,17 +70,23 @@ Future<void> runKitchenVoiceAddFlow(
 
   if (isShopping) {
     final shoppingCtrl = ref.read(shoppingListControllerProvider);
-    var added = 0;
-    for (final item in reviewedItems) {
-      if (item.name.trim().isEmpty) continue;
-      await shoppingCtrl.addItem(
-        name: item.name.toLowerCase(),
-        quantity: item.unit.isNotEmpty
-            ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}'
-            : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity}',
-      );
-      added++;
-    }
+    final inputs = [
+      for (final item in reviewedItems)
+        if (item.name.trim().isNotEmpty)
+          (
+            name: item.name.toLowerCase(),
+            quantity: item.unit.isNotEmpty
+                ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}'
+                : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity}',
+            category: null,
+            storageType: null,
+            price: null,
+            currency: null,
+            ingredientId: null,
+            needsMapping: null,
+          ),
+    ];
+    final added = await shoppingCtrl.addItems(inputs);
     if (context.mounted && added > 0) {
       SleraToast.success(
         context,
@@ -98,22 +104,32 @@ Future<void> runKitchenVoiceAddFlow(
   try {
     final householdId = await resolvePantryHouseholdId(user);
     final pantryRepo = ref.read(pantryRepositoryProvider);
-    var added = 0;
-    for (final item in reviewedItems) {
-      if (item.name.trim().isEmpty) continue;
-      await pantryRepo.appendSmartParseAdd(
-        userId: user.id,
-        householdId: householdId,
-        actorUserId: user.id,
-        draft: (
-          name: item.name.toLowerCase(),
-          amount: item.quantity,
-          unit: item.unit,
-          confidence: ConfidenceLevel.high,
+    final itemsToAdd = reviewedItems
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList(growable: false);
+    const batchSize = 6;
+    for (var i = 0; i < itemsToAdd.length; i += batchSize) {
+      final chunk = itemsToAdd.sublist(
+        i,
+        (i + batchSize) < itemsToAdd.length ? (i + batchSize) : itemsToAdd.length,
+      );
+      await Future.wait(
+        chunk.map(
+          (item) => pantryRepo.appendSmartParseAdd(
+            userId: user.id,
+            householdId: householdId,
+            actorUserId: user.id,
+            draft: (
+              name: item.name.toLowerCase(),
+              amount: item.quantity,
+              unit: item.unit,
+              confidence: ConfidenceLevel.high,
+            ),
+          ),
         ),
       );
-      added++;
     }
+    final added = itemsToAdd.length;
     if (context.mounted && added > 0) {
       SleraToast.success(
         context,

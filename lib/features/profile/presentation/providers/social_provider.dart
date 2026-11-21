@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/users_public_sync.dart';
@@ -9,8 +10,8 @@ const _firestoreWhereInLimit = 30;
 
 /// Searchable public profiles (`users_public`). Private data stays in `users`.
 final userProfilesProvider = FutureProvider<List<UserProfile>>((ref) async {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return const [];
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return const [];
 
   final snapshot = await FirebaseFirestore.instance
       .collection(UsersPublicSync.collection)
@@ -25,24 +26,63 @@ final userProfileProvider = FutureProvider.family<UserProfile?, String>((
   ref,
   userId,
 ) async {
-  final doc = await FirebaseFirestore.instance
-      .collection(UsersPublicSync.collection)
-      .doc(userId)
-      .get();
-  if (!doc.exists) return null;
-  return UserProfile.fromMap(doc.id, doc.data()!);
+  final cleanId = userId.trim();
+  if (cleanId.isEmpty) return null;
+  final profiles = await ref
+      .read(socialServiceProvider)
+      .fetchUserProfilesByIds([cleanId]);
+  return profiles[cleanId];
 });
 
 String followDocId({required String followerId, required String followingId}) {
   return '${followerId}_$followingId';
 }
 
+typedef _CachedUserProfile = ({UserProfile profile, DateTime fetchedAt});
+
 class SocialService {
   const SocialService();
 
+  static const Duration _profileCacheTtl = Duration(minutes: 2);
+  static const int _maxProfileCacheEntries = 200;
+  static final Map<String, _CachedUserProfile> _profileCache = {};
+  static DateTime Function() _clock = DateTime.now;
+
+  /// Clears cached public user profiles (used on sign-out and in tests).
+  @visibleForTesting
+  static void clearProfileCache([String? userId]) {
+    if (userId != null) {
+      _profileCache.remove(userId);
+    } else {
+      _profileCache.clear();
+    }
+  }
+
+  /// Overrides the wall clock for profile cache TTL unit tests.
+  @visibleForTesting
+  static void setClockForTesting(DateTime Function()? clock) {
+    _clock = clock ?? DateTime.now;
+  }
+
+  static void _putCachedProfile(UserProfile profile, DateTime now) {
+    if (_profileCache.length >= _maxProfileCacheEntries &&
+        !_profileCache.containsKey(profile.id)) {
+      _profileCache.removeWhere(
+        (_, entry) => now.difference(entry.fetchedAt) >= _profileCacheTtl,
+      );
+      if (_profileCache.length >= _maxProfileCacheEntries &&
+          _profileCache.isNotEmpty) {
+        _profileCache.remove(_profileCache.keys.first);
+      }
+    }
+    _profileCache[profile.id] = (profile: profile, fetchedAt: now);
+  }
+
   Future<Map<String, UserProfile>> fetchUserProfilesByIds(
-    Iterable<String> ids,
-  ) async {
+    Iterable<String> ids, {
+    FirebaseFirestore? firestore,
+    bool bypassCache = false,
+  }) async {
     final uniqueIds = ids
         .map((id) => id.trim())
         .where((id) => id.isNotEmpty)
@@ -50,15 +90,40 @@ class SocialService {
         .toList();
     if (uniqueIds.isEmpty) return const {};
 
+    final now = _clock();
     final profiles = <String, UserProfile>{};
-    for (var i = 0; i < uniqueIds.length; i += _firestoreWhereInLimit) {
-      final chunk = uniqueIds.skip(i).take(_firestoreWhereInLimit).toList();
-      final snapshot = await FirebaseFirestore.instance
-          .collection(UsersPublicSync.collection)
-          .where(FieldPath.documentId, whereIn: chunk)
-          .get();
+    final misses = <String>[];
+
+    for (final id in uniqueIds) {
+      final cached = bypassCache ? null : _profileCache[id];
+      if (cached != null && now.difference(cached.fetchedAt) < _profileCacheTtl) {
+        profiles[id] = cached.profile;
+      } else {
+        misses.add(id);
+      }
+    }
+
+    if (misses.isEmpty) return profiles;
+
+    final db = firestore ?? FirebaseFirestore.instance;
+    final chunks = <List<String>>[
+      for (var i = 0; i < misses.length; i += _firestoreWhereInLimit)
+        misses.skip(i).take(_firestoreWhereInLimit).toList(),
+    ];
+    final snapshots = await Future.wait(
+      chunks.map(
+        (chunk) => db
+            .collection(UsersPublicSync.collection)
+            .where(FieldPath.documentId, whereIn: chunk)
+            .get(),
+      ),
+    );
+    final fetchedAt = _clock();
+    for (final snapshot in snapshots) {
       for (final doc in snapshot.docs) {
-        profiles[doc.id] = UserProfile.fromMap(doc.id, doc.data());
+        final profile = UserProfile.fromMap(doc.id, doc.data());
+        profiles[doc.id] = profile;
+        _putCachedProfile(profile, fetchedAt);
       }
     }
 
@@ -102,6 +167,7 @@ class SocialService {
         .collection('follows')
         .where('followingId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
+        .limit(100)
         .get();
 
     if (snapshot.docs.isEmpty) return [];
@@ -122,6 +188,7 @@ class SocialService {
         .collection('follows')
         .where('followerId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
+        .limit(100)
         .get();
 
     if (snapshot.docs.isEmpty) return [];
@@ -141,10 +208,10 @@ class SocialService {
 final socialServiceProvider = Provider((ref) => const SocialService());
 
 final isFollowingProvider =
-    StreamProvider.family<bool, ({String followerId, String followingId})>((
-      ref,
-      arg,
-    ) {
+    StreamProvider.autoDispose.family<
+      bool,
+      ({String followerId, String followingId})
+    >((ref, arg) {
       return ref
           .watch(socialServiceProvider)
           .isFollowing(
@@ -153,7 +220,7 @@ final isFollowingProvider =
           );
     });
 
-final followersCountProvider = StreamProvider.family<int, String>((
+final followersCountProvider = StreamProvider.autoDispose.family<int, String>((
   ref,
   userId,
 ) {
@@ -164,7 +231,7 @@ final followersCountProvider = StreamProvider.family<int, String>((
       .map((s) => s.docs.length);
 });
 
-final followingCountProvider = StreamProvider.family<int, String>((
+final followingCountProvider = StreamProvider.autoDispose.family<int, String>((
   ref,
   userId,
 ) {
@@ -176,10 +243,10 @@ final followingCountProvider = StreamProvider.family<int, String>((
 });
 
 final userStatsProvider =
-    Provider.family<AsyncValue<({int followers, int following})>, String>((
-      ref,
-      userId,
-    ) {
+    Provider.autoDispose.family<
+      AsyncValue<({int followers, int following})>,
+      String
+    >((ref, userId) {
       final followers = ref.watch(followersCountProvider(userId));
       final following = ref.watch(followingCountProvider(userId));
 
@@ -194,40 +261,38 @@ final userStatsProvider =
       );
     });
 
-final followersProvider = StreamProvider.family<List<UserProfile>, String>((
-  ref,
-  userId,
-) {
-  final socialService = ref.watch(socialServiceProvider);
-  return FirebaseFirestore.instance
-      .collection('follows')
-      .where('followingId', isEqualTo: userId)
-      .snapshots()
-      .asyncMap((snapshot) async {
-        if (snapshot.docs.isEmpty) return [];
+final followersProvider =
+    StreamProvider.autoDispose.family<List<UserProfile>, String>((ref, userId) {
+      final socialService = ref.watch(socialServiceProvider);
+      return FirebaseFirestore.instance
+          .collection('follows')
+          .where('followingId', isEqualTo: userId)
+          .limit(100)
+          .snapshots()
+          .asyncMap((snapshot) async {
+            if (snapshot.docs.isEmpty) return [];
 
-        final userIds = snapshot.docs
-            .map((doc) => doc.get('followerId') as String)
-            .toList();
+            final userIds = snapshot.docs
+                .map((doc) => doc.get('followerId') as String)
+                .toList();
 
-        final profilesById = await socialService.fetchUserProfilesByIds(
-          userIds,
-        );
-        return userIds
-            .map((id) => profilesById[id])
-            .whereType<UserProfile>()
-            .toList();
-      });
-});
+            final profilesById = await socialService.fetchUserProfilesByIds(
+              userIds,
+            );
+            return userIds
+                .map((id) => profilesById[id])
+                .whereType<UserProfile>()
+                .toList();
+          });
+    });
 
-final followingProvider = StreamProvider.family<List<UserProfile>, String>((
-  ref,
-  userId,
-) {
+final followingProvider =
+    StreamProvider.autoDispose.family<List<UserProfile>, String>((ref, userId) {
   final socialService = ref.watch(socialServiceProvider);
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followerId', isEqualTo: userId)
+      .limit(100)
       .snapshots()
       .asyncMap((snapshot) async {
         if (snapshot.docs.isEmpty) return [];

@@ -41,8 +41,6 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final notificationCount = ref.watch(notificationCountProvider);
-    final chatCount = ref.watch(unreadChatsCountProvider);
 
     // Listen for shared links
     ref.listen(sharedIntentProvider, (previous, next) {
@@ -171,21 +169,14 @@ class AppShell extends ConsumerWidget {
       if (currentUser == null) return;
 
       final activeRoomId = ref.read(activeChatRoomIdProvider);
+      final prevById = {for (final r in prevRooms) r.id: r};
 
       for (final nextRoom in nextRooms) {
         if (nextRoom.id == activeRoomId) continue;
         if (nextRoom.isMutedFor(currentUser.id)) continue;
 
-        final prevRoom = prevRooms.firstWhere(
-          (r) => r.id == nextRoom.id,
-          orElse: () => ChatRoom(
-            id: nextRoom.id,
-            participantIds: const [],
-            participantNames: const {},
-          ),
-        );
-
-        final prevUnread = prevRoom.unreadCountFor(currentUser.id);
+        final prevRoom = prevById[nextRoom.id];
+        final prevUnread = prevRoom?.unreadCountFor(currentUser.id) ?? 0;
         final nextUnread = nextRoom.unreadCountFor(currentUser.id);
 
         if (nextUnread > prevUnread) {
@@ -197,15 +188,40 @@ class AppShell extends ConsumerWidget {
       }
     });
 
-    return AppShellNavigationFrame(
+    return _AppShellNavContainer(
       currentIndex: navigationShell.currentIndex,
       onTap: _onTap,
+      body: navigationShell,
+    );
+  }
+}
+
+class _AppShellNavContainer extends ConsumerWidget {
+  const _AppShellNavContainer({
+    required this.currentIndex,
+    required this.onTap,
+    required this.body,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final notificationCount = ref.watch(notificationCountProvider);
+    final chatCount = ref.watch(unreadChatsCountProvider);
+
+    return AppShellNavigationFrame(
+      currentIndex: currentIndex,
+      onTap: onTap,
       items: appShellNavigationItems(
         t: t,
         notificationCount: notificationCount,
         chatCount: chatCount,
       ),
-      body: navigationShell,
+      body: body,
     );
   }
 }

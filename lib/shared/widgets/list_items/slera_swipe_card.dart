@@ -73,28 +73,30 @@ class SleraSwipeCard extends StatelessWidget {
 
     return Padding(
       padding: margin,
-      child: ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
-        child: Dismissible(
-          key: dismissKey,
-          direction: direction,
-          confirmDismiss: confirmDismiss,
-          onDismissed: onDismissed,
-          background: startToEndAction != null
-              ? _buildTrack(
-                  action: startToEndAction!,
-                  shape: shape,
-                  isStartToEnd: true,
-                )
-              : const SizedBox.shrink(),
-          secondaryBackground: endToStartAction != null
-              ? _buildTrack(
-                  action: endToStartAction!,
-                  shape: shape,
-                  isStartToEnd: false,
-                )
-              : null,
-          child: child,
+      child: RepaintBoundary(
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: shape),
+          child: Dismissible(
+            key: dismissKey,
+            direction: direction,
+            confirmDismiss: confirmDismiss,
+            onDismissed: onDismissed,
+            background: startToEndAction != null
+                ? _buildTrack(
+                    action: startToEndAction!,
+                    shape: shape,
+                    isStartToEnd: true,
+                  )
+                : const SizedBox.shrink(),
+            secondaryBackground: endToStartAction != null
+                ? _buildTrack(
+                    action: endToStartAction!,
+                    shape: shape,
+                    isStartToEnd: false,
+                  )
+                : null,
+            child: child,
+          ),
         ),
       ),
     );

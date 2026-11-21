@@ -258,14 +258,17 @@ class CulinaryQuantityFormatter {
         CulinaryQuantityTerms.containsAsNeededPhrase(text);
   }
 
+  static final RegExp _trailingZerosRegex = RegExp(r'0+$');
+  static final RegExp _trailingDotRegex = RegExp(r'\.$');
+
   static String _formatDecimal(double value) {
     if ((value - value.roundToDouble()).abs() < 0.005) {
       return value.round().toString();
     }
     return value
         .toStringAsFixed(2)
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+        .replaceAll(_trailingZerosRegex, '')
+        .replaceAll(_trailingDotRegex, '');
   }
 
   static String _formatFraction(double value) {

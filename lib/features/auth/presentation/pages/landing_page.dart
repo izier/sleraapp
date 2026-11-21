@@ -27,6 +27,8 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
+final Map<String, NumberFormat> _landingCurrencyFormatCache = {};
+
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
@@ -123,11 +125,17 @@ class _LandingMockPricing {
   final int decimalDigits;
 
   String format(double amount) {
-    return NumberFormat.currency(
-      locale: locale,
-      symbol: symbol,
-      decimalDigits: decimalDigits,
-    ).format(amount);
+    final cacheKey = '$locale|$symbol|$decimalDigits';
+    return _landingCurrencyFormatCache
+        .putIfAbsent(
+          cacheKey,
+          () => NumberFormat.currency(
+            locale: locale,
+            symbol: symbol,
+            decimalDigits: decimalDigits,
+          ),
+        )
+        .format(amount);
   }
 }
 
@@ -143,9 +151,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   int _currentPage = 0;
 
   // --- STAGE 1 (Capture) Mock State ---
-  bool _isImporting = false;
-  bool _isImported = false;
-  double _importProgress = 0.0;
+  final ValueNotifier<({bool isImporting, bool isImported, double progress})>
+      _importStateNotifier = ValueNotifier((
+        isImporting: false,
+        isImported: false,
+        progress: 0.0,
+      ));
   Timer? _importTimer;
 
   // --- STAGE 2 (Pantry) Mock State ---
@@ -160,7 +171,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   // --- STAGE 4 (Cooking) Mock State ---
   int _activeStep = 1;
   Timer? _pulseTimer;
-  double _pulseScale = 1.0;
+  final ValueNotifier<double> _pulseScaleNotifier = ValueNotifier<double>(1.0);
 
   @override
   void initState() {
@@ -168,9 +179,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     _pageController = PageController();
     _pulseTimer = Timer.periodic(const Duration(milliseconds: 800), (timer) {
       if (mounted) {
-        setState(() {
-          _pulseScale = _pulseScale == 1.0 ? 1.25 : 1.0;
-        });
+        _pulseScaleNotifier.value =
+            _pulseScaleNotifier.value == 1.0 ? 1.25 : 1.0;
       }
     });
   }
@@ -179,40 +189,51 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   void dispose() {
     _pageController.dispose();
     _importTimer?.cancel();
+    _importStateNotifier.dispose();
     _pulseTimer?.cancel();
+    _pulseScaleNotifier.dispose();
     super.dispose();
   }
 
   void _runMockImport() {
-    if (_isImporting || _isImported) return;
-    setState(() {
-      _isImporting = true;
-      _importProgress = 0.0;
-    });
+    final current = _importStateNotifier.value;
+    if (current.isImporting || current.isImported) return;
+    _importStateNotifier.value = (
+      isImporting: true,
+      isImported: false,
+      progress: 0.0,
+    );
 
     _importTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      setState(() {
-        _importProgress += 0.15;
-        if (_importProgress >= 1.0) {
-          _importProgress = 1.0;
-          _isImporting = false;
-          _isImported = true;
-          timer.cancel();
-        }
-      });
+      final nextProgress = _importStateNotifier.value.progress + 0.15;
+      if (nextProgress >= 1.0) {
+        _importStateNotifier.value = (
+          isImporting: false,
+          isImported: true,
+          progress: 1.0,
+        );
+        timer.cancel();
+      } else {
+        _importStateNotifier.value = (
+          isImporting: true,
+          isImported: false,
+          progress: nextProgress,
+        );
+      }
     });
   }
 
   void _resetMockImport() {
-    setState(() {
-      _isImporting = false;
-      _isImported = false;
-      _importProgress = 0.0;
-    });
+    _importTimer?.cancel();
+    _importStateNotifier.value = (
+      isImporting: false,
+      isImported: false,
+      progress: 0.0,
+    );
   }
 
   Widget _buildLanguageSwitcher(
@@ -814,220 +835,243 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // URL input mock
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ext.surfaceAltColor,
-                          borderRadius: AppRadius.smRadius,
-                          border: Border.all(color: ext.borderHairline),
-                        ),
-                        child: Row(
-                          children: [
-                            AppIcon(
-                              AppIcons.link,
-                              size: AppIconSize.xs,
-                              color: ext.textTertiary,
-                            ),
-                            const SizedBox(width: AppSpacing.xs6),
-                            Expanded(
-                              child: Text(
-                                t.landingMockUrlPlaceholder,
-                                style: AppTypography.caption2.copyWith(
-                                  color: ext.textSecondary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                // URL input mock + Animated Parser Progress / Result Card
+                ValueListenableBuilder<
+                  ({bool isImporting, bool isImported, double progress})
+                >(
+                  valueListenable: _importStateNotifier,
+                  builder: (context, importState, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ext.surfaceAltColor,
+                                borderRadius: AppRadius.smRadius,
+                                border: Border.all(color: ext.borderHairline),
+                              ),
+                              child: Row(
+                                children: [
+                                  AppIcon(
+                                    AppIcons.link,
+                                    size: AppIconSize.xs,
+                                    color: ext.textTertiary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs6),
+                                  Expanded(
+                                    child: Text(
+                                      t.landingMockUrlPlaceholder,
+                                      style: AppTypography.caption2.copyWith(
+                                        color: ext.textSecondary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          SleraButton.filled(
+                            size: SleraButtonSize.small,
+                            backgroundColor: importState.isImported
+                                ? AppColors.success
+                                : AppColors.primary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.base,
+                            ),
+                            onPressed: _runMockImport,
+                            label: importState.isImported
+                                ? '✓'
+                                : t.landingTryImportBtn,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    SleraButton.filled(
-                      size: SleraButtonSize.small,
-                      backgroundColor: _isImported
-                          ? AppColors.success
-                          : AppColors.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.base,
-                      ),
-                      onPressed: _runMockImport,
-                      label: _isImported ? '✓' : t.landingTryImportBtn,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.md),
 
-                // Animated Parser Progress or Imported Result Card
-                if (_isImporting) ...[
-                  Text(
-                    t.loading,
-                    style: AppTypography.caption1.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.xs6),
-                  ClipRRect(
-                    borderRadius: AppRadius.pillRadius,
-                    child: LinearProgressIndicator(
-                      value: _importProgress,
-                      backgroundColor: ext.surfaceAltColor,
-                      color: AppColors.primary,
-                      minHeight: 4,
-                    ),
-                  ),
-                ] else if (_isImported) ...[
-                  // Parsed Card Result (mimicking RecipeCard design)
-                  SleraCard.outlined(
-                    padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Recipe Image mockup
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: ext.tonalBg,
-                            borderRadius: AppRadius.mdRadius,
+                      // Animated Parser Progress or Imported Result Card
+                      if (importState.isImporting) ...[
+                        Text(
+                          t.loading,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
                           ),
-                          child: AppIcon(
-                            AppIcons.recipes,
-                            color: ext.primaryText,
-                            size: AppIconSize.feature,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.xs6),
+                        ClipRRect(
+                          borderRadius: AppRadius.pillRadius,
+                          child: LinearProgressIndicator(
+                            value: importState.progress,
+                            backgroundColor: ext.surfaceAltColor,
+                            color: AppColors.primary,
+                            minHeight: 4,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.base),
-                        Expanded(
-                          child: SizedBox(
-                            height: 80,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        t.landingParsedResultTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTypography
-                                            .subheadlineEmphasized
-                                            .copyWith(color: ext.textPrimary),
-                                      ),
-                                    ),
-                                    // Rating mockup
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const AppIcon(
-                                          AppIcons.star,
-                                          selected: true,
-                                          color: AppColors.star,
-                                          size: AppIconSize.micro,
-                                        ),
-                                        const SizedBox(width: AppSpacing.xxs),
-                                        Text(
-                                          '4.8',
-                                          style: AppTypography
-                                              .caption2Emphasized
-                                              .copyWith(color: ext.textPrimary),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                      ] else if (importState.isImported) ...[
+                        // Parsed Card Result (mimicking RecipeCard design)
+                        SleraCard.outlined(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Recipe Image mockup
+                              Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  color: ext.tonalBg,
+                                  borderRadius: AppRadius.mdRadius,
                                 ),
-                                const SizedBox(height: AppSpacing.xxs),
-                                Text(
-                                  t.landingMockAiEstimate(
-                                    mockPricing.format(mockPricing.ramenPrice),
+                                child: AppIcon(
+                                  AppIcons.recipes,
+                                  color: ext.primaryText,
+                                  size: AppIconSize.feature,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.base),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 80,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              t.landingParsedResultTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTypography
+                                                  .subheadlineEmphasized
+                                                  .copyWith(
+                                                    color: ext.textPrimary,
+                                                  ),
+                                            ),
+                                          ),
+                                          // Rating mockup
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const AppIcon(
+                                                AppIcons.star,
+                                                selected: true,
+                                                color: AppColors.star,
+                                                size: AppIconSize.micro,
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.xxs,
+                                              ),
+                                              Text(
+                                                '4.8',
+                                                style: AppTypography
+                                                    .caption2Emphasized
+                                                    .copyWith(
+                                                      color: ext.textPrimary,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: AppSpacing.xxs),
+                                      Text(
+                                        t.landingMockAiEstimate(
+                                          mockPricing.format(
+                                            mockPricing.ramenPrice,
+                                          ),
+                                        ),
+                                        style: AppTypography.caption2Emphasized
+                                            .copyWith(color: ext.priceColor),
+                                      ),
+                                      const Spacer(),
+                                      Row(
+                                        children: [
+                                          AppIcon(
+                                            AppIcons.timer,
+                                            size: AppIconSize.micro,
+                                            color: ext.primaryText,
+                                          ),
+                                          const SizedBox(width: AppSpacing.xs),
+                                          Text(
+                                            t.minuteCountOther(15),
+                                            style: AppTypography.caption2
+                                                .copyWith(
+                                                  color: ext.textSecondary,
+                                                ),
+                                          ),
+                                          const SizedBox(width: AppSpacing.md),
+                                          AppIcon(
+                                            AppIcons.people,
+                                            size: AppIconSize.micro,
+                                            color: ext.primaryText,
+                                          ),
+                                          const SizedBox(width: AppSpacing.xs),
+                                          Text(
+                                            t.servingCountOther(2),
+                                            style: AppTypography.caption2
+                                                .copyWith(
+                                                  color: ext.textSecondary,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                  style: AppTypography.caption2Emphasized
-                                      .copyWith(color: ext.priceColor),
                                 ),
-                                const Spacer(),
-                                Row(
-                                  children: [
-                                    AppIcon(
-                                      AppIcons.timer,
-                                      size: AppIconSize.micro,
-                                      color: ext.primaryText,
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Text(
-                                      t.minuteCountOther(15),
-                                      style: AppTypography.caption2.copyWith(
-                                        color: ext.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    AppIcon(
-                                      AppIcons.people,
-                                      size: AppIconSize.micro,
-                                      color: ext.primaryText,
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Text(
-                                      t.servingCountOther(2),
-                                      style: AppTypography.caption2.copyWith(
-                                        color: ext.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              AppIcon(
+                                AppIcons.ellipsisVertical,
+                                color: ext.textTertiary,
+                                size: AppIconSize.control,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Center(
+                          child: SleraButton.ghost(
+                            label: t.cancel,
+                            size: SleraButtonSize.small,
+                            foregroundColor: ext.textSecondary,
+                            onPressed: _resetMockImport,
+                          ),
+                        ),
+                      ] else ...[
+                        // Initial prompt card
+                        Container(
+                          height: 90,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: ext.surfaceAltColor,
+                            borderRadius: AppRadius.smRadius,
+                            border: Border.all(
+                              color: ext.borderHairline,
+                              width: 0.6,
+                            ),
+                          ),
+                          child: Text(
+                            t.landingMockScraperPreview,
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textTertiary,
+                              fontStyle: FontStyle.italic,
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        AppIcon(
-                          AppIcons.ellipsisVertical,
-                          color: ext.textTertiary,
-                          size: AppIconSize.control,
-                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Center(
-                    child: SleraButton.ghost(
-                      label: t.cancel,
-                      size: SleraButtonSize.small,
-                      foregroundColor: ext.textSecondary,
-                      onPressed: _resetMockImport,
-                    ),
-                  ),
-                ] else ...[
-                  // Initial prompt card
-                  Container(
-                    height: 90,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: ext.surfaceAltColor,
-                      borderRadius: AppRadius.smRadius,
-                      border: Border.all(
-                        color: ext.borderHairline,
-                        width: 0.6,
-                      ),
-                    ),
-                    child: Text(
-                      t.landingMockScraperPreview,
-                      style: AppTypography.caption1.copyWith(
-                        color: ext.textTertiary,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ],
             ),
           ),
@@ -1286,9 +1330,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 // Voice controller status bar
                 Row(
                   children: [
-                    AnimatedScale(
-                      scale: _pulseScale,
-                      duration: AppAnimations.tooltipWait,
+                    ValueListenableBuilder<double>(
+                      valueListenable: _pulseScaleNotifier,
+                      builder: (context, pulseScale, child) => AnimatedScale(
+                        scale: pulseScale,
+                        duration: AppAnimations.tooltipWait,
+                        child: child,
+                      ),
                       child: Container(
                         width: AppSpacing.sm,
                         height: AppSpacing.sm,

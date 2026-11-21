@@ -19,7 +19,10 @@ final publicVariationServiceProvider = Provider((ref) {
 });
 
 final publicRecipeVariationsProvider =
-    StreamProvider.family<List<Recipe>, String>((ref, parentRecipeId) {
+    StreamProvider.autoDispose.family<List<Recipe>, String>((
+      ref,
+      parentRecipeId,
+    ) {
       if (parentRecipeId.trim().isEmpty) {
         return Stream.value(const <Recipe>[]);
       }

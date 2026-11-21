@@ -41,6 +41,8 @@ import '../widgets/media_gallery_viewer.dart';
 import '../widgets/voice_note_bubble.dart';
 import 'profile_picture_viewer_page.dart';
 
+final RegExp _groupInfoUrlRegex = RegExp(r'https?://[^\s]+');
+
 class GroupInfoPage extends ConsumerStatefulWidget {
   const GroupInfoPage({
     super.key,
@@ -440,8 +442,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.watch(currentUserIdProvider) ?? '';
 
     final roomStreamAsync = ref.watch(
       singleChatRoomStreamProvider(widget.roomId),
@@ -671,6 +672,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               ? CachedNetworkImage(
                                   imageUrl: room.groupAvatarUrl!,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: 320,
                                   placeholder: (context, url) =>
                                       const AppleLoadingIndicator(size: 24),
                                   errorWidget: (context, url, error) => AppIcon(
@@ -913,6 +915,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 CachedNetworkImage(
                                   imageUrl: item.url,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: 320,
                                   placeholder: (context, url) => Container(
                                     color: ext.surfaceAltColor,
                                   ),
@@ -986,9 +989,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             title: m.text,
                             showChevron: true,
                             onTap: () {
-                              final match = RegExp(
-                                r'https?://[^\s]+',
-                              ).firstMatch(m.text);
+                              final match = _groupInfoUrlRegex.firstMatch(
+                                m.text,
+                              );
                               if (match != null) {
                                 launchUrl(Uri.parse(match.group(0)!));
                               }

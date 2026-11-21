@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/firestore_permission_logger.dart';
@@ -17,24 +18,44 @@ import 'shopping_list_provider.dart';
 final shoppingTripPriceEstimateProvider =
     FutureProvider.autoDispose<ShoppingTripPriceEstimate>((ref) async {
       final items = await ref.watch(shoppingListProvider.future);
-      final personalization =
-          ref.watch(personalizationProvider).value ??
-          UserPersonalization.empty();
+      final pricingConfig = ref.watch(
+        personalizationProvider.select((asyncVal) {
+          final p = asyncVal.value ?? UserPersonalization.empty();
+          final preferredStore = p.preferredStores.isEmpty
+              ? ''
+              : p.preferredStores.first;
+          return (
+            region: p.region.trim(),
+            city: p.city?.trim(),
+            venueId: p.preferredVenueId?.trim(),
+            preferredStore: preferredStore,
+            currency: p.currency,
+            budgetFocused: RegionalPriceIndexService.isBudgetFocused(
+              primaryGoals: p.primaryGoals,
+              shoppingHabits: p.shoppingHabits,
+            ),
+          );
+        }),
+      );
       final remaining = items.where((item) => !item.isChecked).toList();
       final manualEstimates = <ShoppingItemPriceEstimate>[];
-      final indexedCandidates = <ShoppingListItem, List<String>>{};
+      final indexedCandidates = <
+        ({
+          ShoppingListItem item,
+          String ingredientId,
+          CommodityProxy? proxy,
+          List<String> candidates,
+        })
+      >[];
       final generatedCandidates = <ShoppingListItem>[];
       final docIds = <String>[];
-      final user = ref.watch(authStateProvider).value;
+      final userId = ref.watch(currentUserIdProvider);
 
-      final region = personalization.region.trim();
-      final city = personalization.city?.trim();
-      final venueId = personalization.preferredVenueId?.trim();
-      final preferredStore = personalization.preferredStores.isEmpty
-          ? ''
-          : personalization.preferredStores.first;
+      final region = pricingConfig.region;
+      final city = pricingConfig.city;
+      final venueId = pricingConfig.venueId;
       final storeType = RegionalPriceIndexService.storeTypeFromPreference(
-        preferredStore,
+        pricingConfig.preferredStore,
       );
 
       for (final item in remaining) {
@@ -76,7 +97,12 @@ final shoppingTripPriceEstimateProvider =
         final allCandidates = [...candidates, ...proxyCandidates];
         if (allCandidates.isEmpty) continue;
 
-        indexedCandidates[item] = allCandidates;
+        indexedCandidates.add((
+          item: item,
+          ingredientId: ingredientId,
+          proxy: proxy,
+          candidates: allCandidates,
+        ));
         docIds.addAll(allCandidates);
       }
 
@@ -84,22 +110,19 @@ final shoppingTripPriceEstimateProvider =
       final estimates = [...manualEstimates];
       var missing = remaining.length - manualEstimates.length;
 
-      for (final entry in indexedCandidates.entries) {
+      for (final candidate in indexedCandidates) {
+        final item = candidate.item;
         RegionalPriceIndex? index;
-        for (final id in entry.value) {
+        for (final id in candidate.candidates) {
           index = indexes[id];
           if (index != null) break;
         }
         if (index == null) {
-          generatedCandidates.add(entry.key);
+          generatedCandidates.add(item);
           continue;
         }
-        final quantity = _priceQuantity(entry.key);
-
-        final rawId = (entry.key.ingredientId?.isNotEmpty ?? false)
-            ? entry.key.ingredientId!
-            : PantryIngredientIds.localFromDisplayName(entry.key.name);
-        final proxy = CommodityProxyRegistry.findProxy(rawId);
+        final quantity = _priceQuantity(item);
+        final proxy = candidate.proxy;
 
         final resolvedUnit = quantity.unit.isNotEmpty
             ? quantity.unit
@@ -107,8 +130,8 @@ final shoppingTripPriceEstimateProvider =
         final estimate =
             (proxy != null && index.ingredientId == proxy.targetIngredientId)
             ? IngredientCostResolver.fromProxyCommodityIndex(
-                itemId: entry.key.id,
-                itemName: entry.key.name,
+                itemId: item.id,
+                itemName: item.name,
                 quantity: quantity.quantity,
                 unit: resolvedUnit,
                 parentIndex: index,
@@ -116,14 +139,14 @@ final shoppingTripPriceEstimateProvider =
                 confidenceDiscount: proxy.confidenceDiscount,
               )?.toShoppingEstimate()
             : RegionalPriceIndexService.estimateFromQuantity(
-                itemId: entry.key.id,
-                itemName: entry.key.name,
+                itemId: item.id,
+                itemName: item.name,
                 quantity: quantity.quantity,
                 unit: resolvedUnit,
                 index: index,
               );
         if (estimate == null) {
-          generatedCandidates.add(entry.key);
+          generatedCandidates.add(item);
           continue;
         }
 
@@ -131,31 +154,36 @@ final shoppingTripPriceEstimateProvider =
         missing--;
       }
 
-      if (user != null && region.isNotEmpty) {
-        for (final item in generatedCandidates) {
-          final quantity = _priceQuantity(item);
-          final ingredientId = (item.ingredientId?.isNotEmpty ?? false)
-              ? item.ingredientId!
-              : PantryIngredientIds.localFromDisplayName(item.name);
-          final cache = await ref
-              .read(generatedIngredientPriceCacheServiceProvider)
-              .getFreshEstimate(
-                userId: user.id,
-                ingredientId: ingredientId,
-                ingredient: item.name,
-                region: region,
-                currency: personalization.currency,
-                quantity: quantity.quantity,
-                unit: quantity.unit,
-              );
-          if (cache == null) continue;
-          final resolution = IngredientCostResolver.fromGeneratedEstimate(
-            itemId: item.id,
-            itemName: item.name,
-            quantity: quantity.quantity,
-            unit: quantity.unit,
-            estimate: cache,
-          );
+      if (userId != null && region.isNotEmpty && generatedCandidates.isNotEmpty) {
+        final cacheService = ref.read(
+          generatedIngredientPriceCacheServiceProvider,
+        );
+        final generatedResolutions = await Future.wait(
+          generatedCandidates.map((item) async {
+            final quantity = _priceQuantity(item);
+            final ingredientId = (item.ingredientId?.isNotEmpty ?? false)
+                ? item.ingredientId!
+                : PantryIngredientIds.localFromDisplayName(item.name);
+            final cache = await cacheService.getFreshEstimate(
+              userId: userId,
+              ingredientId: ingredientId,
+              ingredient: item.name,
+              region: region,
+              currency: pricingConfig.currency,
+              quantity: quantity.quantity,
+              unit: quantity.unit,
+            );
+            if (cache == null) return null;
+            return IngredientCostResolver.fromGeneratedEstimate(
+              itemId: item.id,
+              itemName: item.name,
+              quantity: quantity.quantity,
+              unit: quantity.unit,
+              estimate: cache,
+            );
+          }),
+        );
+        for (final resolution in generatedResolutions) {
           if (resolution == null) continue;
           estimates.add(resolution.toShoppingEstimate());
           missing--;
@@ -167,14 +195,11 @@ final shoppingTripPriceEstimateProvider =
         region: region,
         city: city,
         storeType: storeType,
-        currency: personalization.currency.isEmpty
+        currency: pricingConfig.currency.isEmpty
             ? 'IDR'
-            : personalization.currency,
+            : pricingConfig.currency,
         missingItemCount: _clampInt(missing, 0, remaining.length),
-        budgetFocused: RegionalPriceIndexService.isBudgetFocused(
-          primaryGoals: personalization.primaryGoals,
-          shoppingHabits: personalization.shoppingHabits,
-        ),
+        budgetFocused: pricingConfig.budgetFocused,
       );
     });
 
@@ -197,24 +222,100 @@ final shoppingTripPriceEstimateProvider =
   return (quantity: qty, unit: unit);
 }
 
+const Duration _regionalIndexCacheTtl = Duration(minutes: 3);
+const int _maxRegionalIndexCacheEntries = 300;
+final Map<String, ({RegionalPriceIndex? index, DateTime fetchedAt})>
+    _regionalIndexCache = {};
+DateTime Function() _regionalIndexClock = DateTime.now;
+
+/// Clears the in-memory regional index cache (for unit tests).
+@visibleForTesting
+void clearRegionalIndexCache() {
+  _regionalIndexCache.clear();
+}
+
+/// Overrides the clock used for regional index TTL eviction (for unit tests).
+@visibleForTesting
+void setRegionalIndexCacheClockForTesting(DateTime Function()? clock) {
+  _regionalIndexClock = clock ?? DateTime.now;
+}
+
+/// Exposed entry point for testing regional price index caching behavior.
+@visibleForTesting
+Future<Map<String, RegionalPriceIndex>> fetchRegionalIndexesForTesting(
+  Iterable<String> docIds, {
+  FirebaseFirestore? firestore,
+}) {
+  return _fetchRegionalIndexes(docIds, firestore: firestore);
+}
+
+void _putRegionalIndexCache(
+  String id,
+  RegionalPriceIndex? index,
+  DateTime now,
+) {
+  if (_regionalIndexCache.length >= _maxRegionalIndexCacheEntries &&
+      !_regionalIndexCache.containsKey(id)) {
+    _regionalIndexCache.removeWhere(
+      (_, entry) => now.difference(entry.fetchedAt) >= _regionalIndexCacheTtl,
+    );
+    if (_regionalIndexCache.length >= _maxRegionalIndexCacheEntries &&
+        _regionalIndexCache.isNotEmpty) {
+      _regionalIndexCache.remove(_regionalIndexCache.keys.first);
+    }
+  }
+  _regionalIndexCache[id] = (index: index, fetchedAt: now);
+}
+
 Future<Map<String, RegionalPriceIndex>> _fetchRegionalIndexes(
-  Iterable<String> docIds,
-) async {
+  Iterable<String> docIds, {
+  FirebaseFirestore? firestore,
+}) async {
   final uniqueIds = docIds.toSet().where((id) => id.isNotEmpty).toList();
   if (uniqueIds.isEmpty) return const {};
 
+  final now = _regionalIndexClock();
   final indexes = <String, RegionalPriceIndex>{};
-  final collection = FirebaseFirestore.instance.collection(
-    'ingredient_price_index',
-  );
+  final misses = <String>[];
+
+  for (final id in uniqueIds) {
+    final cached = _regionalIndexCache[id];
+    if (cached != null &&
+        now.difference(cached.fetchedAt) < _regionalIndexCacheTtl) {
+      final value = cached.index;
+      if (value != null) {
+        indexes[id] = value;
+      }
+    } else {
+      misses.add(id);
+    }
+  }
+
+  if (misses.isEmpty) return indexes;
+
+  final db = firestore ?? FirebaseFirestore.instance;
+  final collection = db.collection('ingredient_price_index');
 
   try {
-    for (final chunk in _chunks(uniqueIds, 10)) {
-      final snapshot = await collection
-          .where(FieldPath.documentId, whereIn: chunk)
-          .get();
+    final chunks = _chunks(misses, 30);
+    final snapshots = await Future.wait(
+      chunks.map(
+        (chunk) => collection.where(FieldPath.documentId, whereIn: chunk).get(),
+      ),
+    );
+    final fetchedIds = <String>{};
+    final fetchedAt = _regionalIndexClock();
+    for (final snapshot in snapshots) {
       for (final doc in snapshot.docs) {
-        indexes[doc.id] = RegionalPriceIndex.fromMap(doc.id, doc.data());
+        final index = RegionalPriceIndex.fromMap(doc.id, doc.data());
+        indexes[doc.id] = index;
+        fetchedIds.add(doc.id);
+        _putRegionalIndexCache(doc.id, index, fetchedAt);
+      }
+    }
+    for (final id in misses) {
+      if (!fetchedIds.contains(id)) {
+        _putRegionalIndexCache(id, null, fetchedAt);
       }
     }
   } catch (e) {

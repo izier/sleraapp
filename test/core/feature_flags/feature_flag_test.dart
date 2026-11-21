@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 
 import 'package:slera/core/feature_flags/app_features.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
 import 'package:slera/core/monetization/feature_entitlement_policy.dart';
 import 'package:slera/services/feature_flags/feature_flag_service.dart';
@@ -23,6 +26,16 @@ class FakeFirebaseRemoteConfig implements FirebaseRemoteConfig {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    with Fake
+    implements AuthNotifier {
+  _FakeAuthNotifier(super.initialState);
+
+  void emit(AppUser? user) {
+    state = AsyncData(user);
+  }
 }
 
 void main() {
@@ -251,5 +264,115 @@ void main() {
         isTrue,
       );
     });
+
+    test(
+      'Provider decoupling ignores non-tier AppUser updates while tracking tier and Remote Config',
+      () async {
+        final mockRemoteConfig = FakeFirebaseRemoteConfig()
+          ..setBool(AppFeature.liveVideoCalling.remoteConfigKey, true);
+        final remoteConfigService = RemoteConfigService(mockRemoteConfig);
+        final authNotifier = _FakeAuthNotifier(
+          const AsyncData(
+            AppUser(
+              id: 'u1',
+              email: 'chef@slera.app',
+              subscriptionTier: SubscriptionTier.free,
+              points: 10,
+            ),
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            remoteConfigServiceProvider.overrideWithValue(remoteConfigService),
+            authStateProvider.overrideWith((ref) => authNotifier),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        var globalUpdates = 0;
+        var accessUpdates = 0;
+        container.listen<bool>(
+          isFeatureGloballyEnabledProvider(AppFeature.liveVideoCalling),
+          (previous, next) {
+            if (previous != null) globalUpdates++;
+          },
+          fireImmediately: true,
+        );
+        container.listen<FeatureAccessStatus>(
+          featureAccessStatusProvider(AppFeature.liveVideoCalling),
+          (previous, next) {
+            if (previous != null) accessUpdates++;
+          },
+          fireImmediately: true,
+        );
+
+        expect(
+          container.read(
+            isFeatureGloballyEnabledProvider(AppFeature.liveVideoCalling),
+          ),
+          isTrue,
+        );
+        expect(
+          container.read(
+            featureAccessStatusProvider(AppFeature.liveVideoCalling),
+          ),
+          FeatureAccessStatus.tierLocked,
+        );
+
+        // Non-tier AppUser updates (e.g. points) must not notify either provider.
+        authNotifier.emit(
+          const AppUser(
+            id: 'u1',
+            email: 'chef@slera.app',
+            subscriptionTier: SubscriptionTier.free,
+            points: 250,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(globalUpdates, 0);
+        expect(accessUpdates, 0);
+
+        // Tier change updates access status without notifying global-enabled provider.
+        authNotifier.emit(
+          const AppUser(
+            id: 'u1',
+            email: 'chef@slera.app',
+            subscriptionTier: SubscriptionTier.pro,
+            points: 250,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(globalUpdates, 0);
+        expect(accessUpdates, 1);
+        expect(
+          container.read(
+            featureAccessStatusProvider(AppFeature.liveVideoCalling),
+          ),
+          FeatureAccessStatus.available,
+        );
+
+        // Remote Config toggle updates both global and access providers.
+        remoteConfigService.setFeatureOverride(
+          AppFeature.liveVideoCalling,
+          false,
+        );
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        expect(globalUpdates, 1);
+        expect(accessUpdates, 2);
+        expect(
+          container.read(
+            isFeatureGloballyEnabledProvider(AppFeature.liveVideoCalling),
+          ),
+          isFalse,
+        );
+        expect(
+          container.read(
+            featureAccessStatusProvider(AppFeature.liveVideoCalling),
+          ),
+          FeatureAccessStatus.globallyDisabled,
+        );
+      },
+    );
   });
 }

@@ -50,7 +50,12 @@ class _ReceiptForwarderPairingSheetState
     }
 
     try {
-      final householdId = await ref.read(pantryHouseholdIdProvider(user).future);
+      final householdId = await ref.read(
+        pantryHouseholdIdProvider((
+          userId: user.id,
+          currentHouseholdId: user.currentHouseholdId,
+        )).future,
+      );
       final code = await ref
           .read(receiptInboxControllerProvider)
           .generatePairingCode(householdId: householdId, userId: user.id);

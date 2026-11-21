@@ -1356,13 +1356,15 @@ abstract final class SleraIcons {
   static const String textformat = '$basePath/outline/textformat.svg';
   static const String textformatFill = '$basePath/fill/textformat_fill.svg';
 
+  static final RegExp _svgSuffixPattern = RegExp(r'\.svg$');
+
   /// Resolves an outline or fill SVG path based on [selected] state.
   static String resolve(String svgPath, {bool selected = false}) {
     if (!selected) return svgPath;
     if (svgPath.contains('/outline/') && svgPath.endsWith('.svg')) {
       return svgPath
           .replaceFirst('/outline/', '/fill/')
-          .replaceFirst(RegExp(r'\.svg$'), '_fill.svg');
+          .replaceFirst(_svgSuffixPattern, '_fill.svg');
     }
     return svgPath;
   }

@@ -181,8 +181,7 @@ class _ForwardChatPickerSheetState
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.watch(currentUserIdProvider) ?? '';
 
     final roomsAsync = ref.watch(chatRoomsProvider);
     final followingAsync = currentUserId.isNotEmpty

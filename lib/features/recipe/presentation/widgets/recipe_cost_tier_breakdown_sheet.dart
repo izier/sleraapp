@@ -19,6 +19,7 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
+import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../shopping/domain/entities/regional_price_index.dart';
 import '../../../shopping/domain/services/regional_price_index_service.dart';
@@ -63,8 +64,8 @@ class IngredientTierBreakdown {
   }
 }
 
-final recipeCostTiersProvider =
-    FutureProvider.family<List<IngredientTierBreakdown>, RecipeCostRequest>((
+final recipeCostTiersProvider = FutureProvider.autoDispose
+    .family<List<IngredientTierBreakdown>, RecipeCostRequest>((
       ref,
       request,
     ) async {
@@ -72,8 +73,12 @@ final recipeCostTiersProvider =
       final recipe = request.recipe;
       final region = request.region;
 
-      // 1. Get pantry lines
+      // 1. Get pantry lines and pre-index by canonical ingredient ID
       final pantryLines = await ref.read(pantryLinesProvider.future);
+      final pantryById = <String, PantryLine>{};
+      for (final line in pantryLines) {
+        pantryById.putIfAbsent(line.id, () => line);
+      }
       final personalization =
           ref.read(personalizationProvider).asData?.value ??
           UserPersonalization.empty();
@@ -81,23 +86,78 @@ final recipeCostTiersProvider =
       // Get active cost resolutions
       final activeCost = ref.read(recipeCostProvider(request));
 
-      final result = <IngredientTierBreakdown>[];
+      // 2. Prepare per-ingredient metadata and batch-fetch unique price index docs
+      final prepared = <({
+        Ingredient ing,
+        String ingredientId,
+        List<String> indexDocIds,
+      })>[];
+      final uniqueIndexDocIds = <String>{};
 
       for (final ing in recipe.ingredients) {
         final ingredientId = PantryIngredientIds.canonicalize(
           ingredientId: ing.ingredientId,
           name: ing.name,
         );
+        final indexDocIds = RegionalPriceIndexService.candidateDocIds(
+          ingredientId: ingredientId,
+          region: region,
+          city: personalization.city,
+        );
+        prepared.add((
+          ing: ing,
+          ingredientId: ingredientId,
+          indexDocIds: indexDocIds,
+        ));
+        for (final docId in indexDocIds) {
+          if (docId.trim().isNotEmpty) {
+            uniqueIndexDocIds.add(docId);
+          }
+        }
+      }
+
+      final indexDocsById = <String, Map<String, dynamic>>{};
+      if (uniqueIndexDocIds.isNotEmpty) {
+        final indexColl = firestore.collection('ingredient_price_index');
+        final allDocIds = uniqueIndexDocIds.toList(growable: false);
+        final chunks = <List<String>>[
+          for (var i = 0; i < allDocIds.length; i += 30)
+            allDocIds.sublist(
+              i,
+              (i + 30) < allDocIds.length ? (i + 30) : allDocIds.length,
+            ),
+        ];
+        try {
+          final snapshots = await Future.wait(
+            chunks.map(
+              (chunk) => indexColl
+                  .where(FieldPath.documentId, whereIn: chunk)
+                  .get(),
+            ),
+          );
+          for (final snapshot in snapshots) {
+            for (final doc in snapshot.docs) {
+              indexDocsById[doc.id] = doc.data();
+            }
+          }
+        } catch (e) {
+          debugPrint('[RecipeCostTierBreakdown] Index resolution error: $e');
+        }
+      }
+
+      final result = <IngredientTierBreakdown>[];
+
+      for (final entry in prepared) {
+        final ing = entry.ing;
+        final ingredientId = entry.ingredientId;
+        final indexDocIds = entry.indexDocIds;
 
         final activeRes = activeCost.ingredientResolutions[ing.id];
         final activeSource = activeRes?.source;
         final currency = activeRes?.currency ?? activeCost.currency;
 
         // Look up Local (Pantry)
-        final pantryLine = pantryLines.cast<PantryLine?>().firstWhere(
-          (l) => l?.id == ingredientId,
-          orElse: () => null,
-        );
+        final pantryLine = pantryById[ingredientId];
         double? localPrice =
             pantryLine != null &&
                 pantryLine.lastPurchasePrice != null &&
@@ -120,23 +180,16 @@ final recipeCostTiersProvider =
         }
 
         // Look up Local/Domestic Index
-        final indexColl = firestore.collection('ingredient_price_index');
-        final indexDocIds = RegionalPriceIndexService.candidateDocIds(
-          ingredientId: ingredientId,
-          region: region,
-          city: personalization.city,
-        );
-
         double? localIndexPrice;
         double? domesticPrice;
         List<PlaceRecommendation> placeRecommendations = const [];
 
         try {
           for (final docId in indexDocIds) {
-            final doc = await indexColl.doc(docId).get();
-            if (!doc.exists) continue;
+            final data = indexDocsById[docId];
+            if (data == null) continue;
 
-            final index = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
+            final index = RegionalPriceIndex.fromMap(docId, data);
             if (index.averagePrice <= 0) continue;
 
             if (index.placeRecommendations.isNotEmpty &&
@@ -546,18 +599,35 @@ class _RecipeCostTierBreakdownSheetState
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    if (amount <= 0) return 'Rp 0';
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatTierCurrency(amount, currency, p);
+}
+
+final Map<String, NumberFormat> _tierCurrencyFormatCache = {};
+
+String _formatTierCurrency(
+  double amount,
+  String currency,
+  UserPersonalization p, {
+  bool zeroFallback = true,
+}) {
+  if (zeroFallback && amount <= 0) return 'Rp 0';
+  final resolved = currency.isEmpty ? p.currency : currency;
+  final symbol = resolved == 'IDR'
+      ? 'Rp'
+      : (resolved == 'USD' ? '\$' : '$resolved ');
+  final decimalDigits = amount % 1 == 0 ? 0 : 2;
+  final locale = resolved == 'IDR' ? 'id_ID' : 'en_US';
+  final key = '$locale|$symbol|$decimalDigits';
+  return _tierCurrencyFormatCache
+      .putIfAbsent(
+        key,
+        () => NumberFormat.currency(
+          symbol: symbol,
+          decimalDigits: decimalDigits,
+          locale: locale,
+        ),
+      )
+      .format(amount);
 }
 
 class _CogsMarginSimulatorView extends StatelessWidget {
@@ -978,18 +1048,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    if (amount <= 0) return 'Rp 0';
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatTierCurrency(amount, currency, p);
 }
 
 class _MetricCard extends StatelessWidget {
@@ -1134,17 +1193,7 @@ class _SummaryCard extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatTierCurrency(amount, currency, p, zeroFallback: false);
 }
 
 class _TierRow extends StatelessWidget {
@@ -1238,15 +1287,5 @@ class _TierRow extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatTierCurrency(amount, currency, p, zeroFallback: false);
 }

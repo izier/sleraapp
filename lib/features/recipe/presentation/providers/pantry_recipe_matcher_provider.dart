@@ -29,6 +29,27 @@ final pantryRecipeMatcherProvider = Provider((ref) {
   return const RecipePantryMatcher();
 });
 
+/// Shared precomputed [PantryMatchIndex] (without implicit staples) so cards and
+/// pages do not rebuild the index per widget during scrolling.
+final pantryMatchIndexProvider = Provider<PantryMatchIndex>((ref) {
+  final pantryLines =
+      ref.watch(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
+  return PantryMatchIndex.fromPantry(
+    pantryLines,
+    assumeImplicitStaples: false,
+  );
+});
+
+/// Shared precomputed [PantryMatchIndex] assuming implicit household staples.
+final pantryMatchIndexWithStaplesProvider = Provider<PantryMatchIndex>((ref) {
+  final pantryLines =
+      ref.watch(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
+  return PantryMatchIndex.fromPantry(
+    pantryLines,
+    assumeImplicitStaples: true,
+  );
+});
+
 /// Automatically scores and ranks recipes against the household's current pantry stock.
 /// Prioritizes 100% matches and recipes that rescue decaying or perishable items (Zero-Waste).
 final pantryMatchedRecipesProvider = Provider<List<PantryRecipeMatch>>((ref) {
@@ -43,10 +64,7 @@ final pantryMatchedRecipesProvider = Provider<List<PantryRecipeMatch>>((ref) {
   }
 
   final matcher = ref.watch(pantryRecipeMatcherProvider);
-  final index = PantryMatchIndex.fromPantry(
-    pantryLines,
-    assumeImplicitStaples: true,
-  );
+  final index = ref.watch(pantryMatchIndexWithStaplesProvider);
 
   final matches = <PantryRecipeMatch>[];
 
@@ -54,20 +72,21 @@ final pantryMatchedRecipesProvider = Provider<List<PantryRecipeMatch>>((ref) {
     // Skip empty ingredient recipes
     if (recipe.ingredients.isEmpty) continue;
 
-    final missing = matcher.getMissingIngredientsWithIndex(recipe, index);
+    final evaluation = matcher.evaluateRecipeWithIndex(
+      recipe,
+      index,
+      maxMissingForRescue: 2,
+    );
 
     // Only include recipes where missing count is at most 2
-    if (missing.length > 2) continue;
-
-    final matchPct = matcher.calculateMatchPercentageWithIndex(recipe, index);
-    final rescued = matcher.getRescuedPantryLines(recipe, pantryLines);
+    if (evaluation.missingIngredients.length > 2) continue;
 
     matches.add(
       PantryRecipeMatch(
         recipe: recipe,
-        matchPercentage: matchPct,
-        missingIngredients: missing,
-        rescuedIngredients: rescued,
+        matchPercentage: evaluation.matchPercentage,
+        missingIngredients: evaluation.missingIngredients,
+        rescuedIngredients: evaluation.rescuedIngredients,
       ),
     );
   }

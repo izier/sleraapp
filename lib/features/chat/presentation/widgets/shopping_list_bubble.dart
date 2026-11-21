@@ -152,9 +152,19 @@ class ShoppingListBubble extends ConsumerWidget {
               label: t.chatAddToShopping,
               onPressed: () async {
                 final controller = ref.read(shoppingListControllerProvider);
-                for (final item in items) {
-                  await controller.addItem(name: item);
-                }
+                await controller.addItems([
+                  for (final item in items)
+                    (
+                      name: item,
+                      quantity: '',
+                      category: null,
+                      storageType: null,
+                      price: null,
+                      currency: null,
+                      ingredientId: null,
+                      needsMapping: null,
+                    ),
+                ]);
                 if (context.mounted) {
                   SleraToast.success(
                     context,

@@ -4,18 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 final rewardSummaryProvider = StreamProvider.autoDispose<RewardSummary>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(RewardSummary.empty());
+  final key = ref.watch(
+    authStateProvider.select((s) {
+      final user = s.asData?.value;
+      if (user == null) return null;
+      return (id: user.id, points: user.points);
+    }),
+  );
+  if (key == null) return Stream.value(RewardSummary.empty());
 
   return FirebaseFirestore.instance
       .collection('reward_events')
-      .where('userId', isEqualTo: user.id)
+      .where('userId', isEqualTo: key.id)
       .limit(80)
       .snapshots()
       .map(
         (snapshot) => RewardSummary.fromDocs(
           snapshot.docs,
-          acceptedPointsFallback: user.points,
+          acceptedPointsFallback: key.points,
         ),
       );
 });

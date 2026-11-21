@@ -96,6 +96,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
   );
   var _isCookingVideoExpanded = false;
   var _cookingSyncScheduled = false;
+  var _isFinishing = false;
   final _voiceGuide = const CookingVoiceGuideService();
   String? _lastVoiceResponse;
 
@@ -864,9 +865,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               backgroundColor: isAlarmActive ? AppColors.error : null,
               foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              onPressed: session.currentStepIndex < steps.length - 1
-                  ? () => _goNextStep(widget.recipe.id)
-                  : () => _finishCooking(session, steps),
+              isLoading: _isFinishing,
+              onPressed: _isFinishing
+                  ? null
+                  : (session.currentStepIndex < steps.length - 1
+                        ? () => _goNextStep(widget.recipe.id)
+                        : () => _finishCooking(session, steps)),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -911,132 +915,149 @@ class _CookingPageState extends ConsumerState<CookingPage>
     RecipeCookingState session,
     List<dynamic> steps,
   ) async {
-    final router = GoRouter.of(context);
-    final t = AppLocalizations.of(context)!;
-    final recipeId = widget.recipe.id;
-    final recipeTitle = widget.recipe.title;
+    if (_isFinishing) return;
+    setState(() => _isFinishing = true);
 
-    final reviewResult = await DeductionReviewSheet.show(
-      context,
-      session.recipe,
-      {...session.checkedIngredients, ...session.adjustedQuantities.keys},
-      session.adjustedQuantities,
-    );
+    try {
+      final router = GoRouter.of(context);
+      final t = AppLocalizations.of(context)!;
+      final recipeId = widget.recipe.id;
+      final recipeTitle = widget.recipe.title;
 
-    if (reviewResult == null) return;
-
-    final completion = await ref
-        .read(cookingProvider.notifier)
-        .finishCooking(
-          recipeId,
-          adjustments: reviewResult.adjustments,
-          depletionStates: reviewResult.depletionStates,
-        );
-
-    final completionResult = completion;
-
-    if (completionResult == null) {
-      if (mounted) {
-        SleraToast.error(context, t.cookingFinishFailed);
-      }
-      return;
-    }
-
-    ref.read(soundServiceProvider).play(
-          SleraSound.cookingCompleted,
-          haptic: SleraHaptic.heavy,
-        );
-
-    if (mounted) {
-      final leftoverServings = await _showLeftoverServingsDialog(
+      final reviewResult = await DeductionReviewSheet.show(
         context,
-        session.recipe.servings,
+        session.recipe,
+        {...session.checkedIngredients, ...session.adjustedQuantities.keys},
+        session.adjustedQuantities,
       );
-      if (leftoverServings != null && leftoverServings > 0) {
-        try {
-          await ref
-              .read(cookingProvider.notifier)
-              .recordLeftovers(
-                historyId: completionResult.historyId,
-                recipeId: recipeId,
-                recipeTitle: recipeTitle,
-                servings: leftoverServings.toDouble(),
-              );
-        } catch (_) {
-          if (mounted) {
-            SleraToast.error(context, t.leftoversSaveFailed);
+
+      if (reviewResult == null) return;
+
+      final completion = await ref
+          .read(cookingProvider.notifier)
+          .finishCooking(
+            recipeId,
+            adjustments: reviewResult.adjustments,
+            depletionStates: reviewResult.depletionStates,
+          );
+
+      final completionResult = completion;
+
+      if (completionResult == null) {
+        if (mounted) {
+          SleraToast.error(context, t.cookingFinishFailed);
+        }
+        return;
+      }
+
+      ref.read(soundServiceProvider).play(
+            SleraSound.cookingCompleted,
+            haptic: SleraHaptic.heavy,
+          );
+
+      if (mounted) {
+        final leftoverServings = await _showLeftoverServingsDialog(
+          context,
+          session.recipe.servings,
+        );
+        if (leftoverServings != null && leftoverServings > 0) {
+          try {
+            await ref
+                .read(cookingProvider.notifier)
+                .recordLeftovers(
+                  historyId: completionResult.historyId,
+                  recipeId: recipeId,
+                  recipeTitle: recipeTitle,
+                  servings: leftoverServings.toDouble(),
+                );
+          } catch (_) {
+            if (mounted) {
+              SleraToast.error(context, t.leftoversSaveFailed);
+            }
           }
         }
       }
-    }
 
-    if (mounted) {
-      router.pop();
-      SleraToast.dismiss();
+      if (mounted) {
+        router.pop();
+        SleraToast.dismiss();
 
-      if (completionResult.depletedIngredientNames.isNotEmpty) {
-        final depletedList =
-            completionResult.depletedIngredientNames.join(', ');
-        SleraToast.info(
-          context,
-          t.depletionCalibratedToast(depletedList, t.depletionStatusEmpty),
-          duration: const Duration(seconds: 4),
-          actionLabel: t.shoppingAddItem,
-          onAction: () async {
-            for (final name in completionResult.depletedIngredientNames) {
+        if (completionResult.depletedIngredientNames.isNotEmpty) {
+          final depletedList =
+              completionResult.depletedIngredientNames.join(', ');
+          SleraToast.info(
+            context,
+            t.depletionCalibratedToast(depletedList, t.depletionStatusEmpty),
+            duration: const Duration(seconds: 4),
+            actionLabel: t.shoppingAddItem,
+            onAction: () async {
               try {
-                await ref.read(shoppingListControllerProvider).addItem(
+                await ref.read(shoppingListControllerProvider).addItems([
+                  for (final name in completionResult.depletedIngredientNames)
+                    (
                       name: name,
                       quantity: '1',
-                    );
+                      category: null,
+                      storageType: null,
+                      price: null,
+                      currency: null,
+                      ingredientId: null,
+                      needsMapping: null,
+                    ),
+                ]);
               } catch (_) {}
-            }
-            final navContext = router.configuration.navigatorKey.currentContext;
-            if (navContext != null && navContext.mounted) {
-              SleraToast.success(
-                navContext,
-                t.shoppingItemAdded,
-                actionLabel: t.tapToView,
-                openRoute: '${RouteNames.kitchen}?tab=shopping',
-              );
-            }
-          },
-        );
-      } else {
-        SleraToast.success(
-          context,
-          t.cookingFinished,
-          actionLabel: completionResult.pantryChanged ? t.undo : t.tapToView,
-          onAction: completionResult.pantryChanged
-              ? () async {
-                  final restored = await ref
-                      .read(cookingProvider.notifier)
-                      .undoPantryDeductions(completionResult.historyId);
-                  if (!restored) return;
-                  final navContext =
-                      router.configuration.navigatorKey.currentContext;
-                  if (navContext != null && navContext.mounted) {
-                    SleraToast.info(
-                      navContext,
-                      t.pantryChangesRestored,
-                      actionLabel: t.tapToView,
-                      openRoute: '${RouteNames.kitchen}?tab=pantry',
-                    );
+              final navContext =
+                  router.configuration.navigatorKey.currentContext;
+              if (navContext != null && navContext.mounted) {
+                SleraToast.success(
+                  navContext,
+                  t.shoppingItemAdded,
+                  actionLabel: t.tapToView,
+                  openRoute: '${RouteNames.kitchen}?tab=shopping',
+                );
+              }
+            },
+          );
+        } else {
+          SleraToast.success(
+            context,
+            t.cookingFinished,
+            actionLabel: completionResult.pantryChanged ? t.undo : t.tapToView,
+            onAction: completionResult.pantryChanged
+                ? () async {
+                    final restored = await ref
+                        .read(cookingProvider.notifier)
+                        .undoPantryDeductions(completionResult.historyId);
+                    if (!restored) return;
+                    final navContext =
+                        router.configuration.navigatorKey.currentContext;
+                    if (navContext != null && navContext.mounted) {
+                      SleraToast.info(
+                        navContext,
+                        t.pantryChangesRestored,
+                        actionLabel: t.tapToView,
+                        openRoute: '${RouteNames.kitchen}?tab=pantry',
+                      );
+                    }
                   }
-                }
-              : () => router.go(RouteNames.activity),
-        );
-      }
-      // Show rating sheet after a small delay
-      Future.delayed(AppAnimations.slow, () {
-        if (router.configuration.navigatorKey.currentContext != null) {
-          RatingSheet.show(
-            router.configuration.navigatorKey.currentContext!,
-            recipeId,
-            recipeTitle,
+                : () => router.go(RouteNames.activity),
           );
         }
-      });
+        // Show rating sheet after a small delay
+        Future.delayed(AppAnimations.slow, () {
+          if (router.configuration.navigatorKey.currentContext != null) {
+            RatingSheet.show(
+              router.configuration.navigatorKey.currentContext!,
+              recipeId,
+              recipeTitle,
+            );
+          }
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isFinishing = false);
+      }
     }
   }
 
@@ -1059,8 +1080,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(cookingProvider);
-    final session = state.sessions[widget.recipe.id];
+    final session = ref.watch(
+      cookingProvider.select((s) => s.sessions[widget.recipe.id]),
+    );
     final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
@@ -1191,8 +1213,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
             ],
             Consumer(
               builder: (context, ref, _) {
-                final user = ref.watch(authStateProvider).value;
-                final householdId = user?.currentHouseholdId;
+                final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+                final householdId = householdKey?.currentHouseholdId;
                 if (!isSharedHouseholdId(householdId)) {
                   return const SizedBox.shrink();
                 }
@@ -1283,8 +1305,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       ),
                       Consumer(
                         builder: (context, ref, _) {
-                          final user = ref.watch(authStateProvider).value;
-                          final householdId = user?.currentHouseholdId;
+                          final householdKey = ref.watch(
+                            currentUserHouseholdKeyProvider,
+                          );
+                          final householdId = householdKey?.currentHouseholdId;
                           if (!isSharedHouseholdId(householdId)) {
                             return const SizedBox.shrink();
                           }
@@ -1303,7 +1327,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
                               return CoChefHeaderBanner(
                                 session: activeGroupCook,
-                                currentUserId: user?.id ?? '',
+                                currentUserId: householdKey?.userId ?? '',
                                 onAssignStep: () {
                                   ref
                                       .read(groupCookControllerProvider)
@@ -1624,19 +1648,21 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     if (hasStepMedia) ...[
-                                      StepVideoSync(
-                                        key: isCurrentStep
-                                            ? _stepMediaKey
-                                            : null,
-                                        imageUrls: step.imageUrls,
-                                        videoUrls: stepSpecificVideos,
-                                        fallbackSourceUrl:
-                                            session.recipe.sourceUrl,
-                                        videoTimestamp: step.videoTimestamp,
-                                        videoEndTimestamp:
-                                            step.videoEndTimestamp,
-                                        enforceClipEnd: false,
-                                        compactPortrait: !useWideStation,
+                                      RepaintBoundary(
+                                        child: StepVideoSync(
+                                          key: isCurrentStep
+                                              ? _stepMediaKey
+                                              : null,
+                                          imageUrls: step.imageUrls,
+                                          videoUrls: stepSpecificVideos,
+                                          fallbackSourceUrl:
+                                              session.recipe.sourceUrl,
+                                          videoTimestamp: step.videoTimestamp,
+                                          videoEndTimestamp:
+                                              step.videoEndTimestamp,
+                                          enforceClipEnd: false,
+                                          compactPortrait: !useWideStation,
+                                        ),
                                       ),
                                       const SizedBox(height: AppSpacing.md),
                                     ],

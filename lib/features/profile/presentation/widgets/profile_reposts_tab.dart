@@ -51,8 +51,8 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider).value;
-    final isSelf = currentUser?.id == widget.userId;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isSelf = currentUserId == widget.userId;
     final repostsAsync = ref.watch(userRepostsProvider(widget.userId));
 
     return repostsAsync.when(

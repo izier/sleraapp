@@ -634,63 +634,143 @@ class AllergenDictionary {
     ],
   };
 
-  /// Returns true if the [haystack] (e.g. recipe text or ingredient name) matches the given [allergy].
-  static bool matchesAllergy(String allergy, String haystack) {
+  /// Normalizes freeform recipe text once for matching against multiple terms.
+  static String normalizeHaystack(String value) => _normalizeForMatch(value);
+
+  /// Evaluates [allergies] and [prohibitions] against [haystack] with a single
+  /// text normalization pass.
+  static ({List<String> allergies, List<String> prohibitions})
+      matchDietaryRisks({
+    required String haystack,
+    required Iterable<String> allergies,
+    required Iterable<String> prohibitions,
+  }) {
+    final allergyList = allergies is List<String> ? allergies : allergies.toList();
+    final prohibitionList =
+        prohibitions is List<String> ? prohibitions : prohibitions.toList();
+    if (haystack.isEmpty || (allergyList.isEmpty && prohibitionList.isEmpty)) {
+      return (allergies: const [], prohibitions: const []);
+    }
+
+    final normalizedHaystack = _normalizeForMatch(haystack);
+    if (normalizedHaystack.isEmpty) {
+      return (allergies: const [], prohibitions: const []);
+    }
+
+    final matchedAllergies = <String>[];
+    for (final allergy in allergyList) {
+      if (matchesAllergyNormalized(allergy, normalizedHaystack)) {
+        matchedAllergies.add(allergy);
+      }
+    }
+
+    final matchedProhibitions = <String>[];
+    for (final prohibition in prohibitionList) {
+      if (matchesProhibitionNormalized(prohibition, normalizedHaystack)) {
+        matchedProhibitions.add(prohibition);
+      }
+    }
+
+    return (allergies: matchedAllergies, prohibitions: matchedProhibitions);
+  }
+
+  /// Returns true if the pre-normalized [normalizedHaystack] matches [allergy].
+  static bool matchesAllergyNormalized(
+    String allergy,
+    String normalizedHaystack,
+  ) {
     final lowerAllergy = allergy.toLowerCase().trim();
+    if (lowerAllergy.isEmpty || normalizedHaystack.isEmpty) return false;
 
-    // Check direct match
-    if (_containsKeyword(haystack, lowerAllergy)) return true;
+    if (_containsNormalizedKeyword(normalizedHaystack, lowerAllergy)) {
+      return true;
+    }
 
-    // Check dictionary keywords
     final keywords = _allergenMap[lowerAllergy];
     if (keywords != null) {
       for (final keyword in keywords) {
-        if (_containsKeyword(haystack, keyword)) return true;
+        if (_containsNormalizedKeyword(normalizedHaystack, keyword)) {
+          return true;
+        }
       }
     }
     return false;
+  }
+
+  /// Returns true if the pre-normalized [normalizedHaystack] matches [prohibition].
+  static bool matchesProhibitionNormalized(
+    String prohibition,
+    String normalizedHaystack,
+  ) {
+    final lowerProhibition = prohibition.toLowerCase().trim();
+    if (lowerProhibition.isEmpty || normalizedHaystack.isEmpty) return false;
+
+    if (_containsNormalizedKeyword(normalizedHaystack, lowerProhibition)) {
+      return true;
+    }
+
+    final keywords = _prohibitionMap[lowerProhibition];
+    if (keywords != null) {
+      for (final keyword in keywords) {
+        if (_containsNormalizedKeyword(normalizedHaystack, keyword)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Returns true if the [haystack] (e.g. recipe text or ingredient name) matches the given [allergy].
+  static bool matchesAllergy(String allergy, String haystack) {
+    if (haystack.isEmpty || allergy.trim().isEmpty) return false;
+    final normalizedHaystack = _normalizeForMatch(haystack);
+    return matchesAllergyNormalized(allergy, normalizedHaystack);
   }
 
   /// Returns true if the [haystack] matches the given [prohibition].
   static bool matchesProhibition(String prohibition, String haystack) {
-    final lowerProhibition = prohibition.toLowerCase().trim();
-
-    // Check direct match
-    if (_containsKeyword(haystack, lowerProhibition)) return true;
-
-    // Check dictionary keywords
-    final keywords = _prohibitionMap[lowerProhibition];
-    if (keywords != null) {
-      for (final keyword in keywords) {
-        if (_containsKeyword(haystack, keyword)) return true;
-      }
-    }
-    return false;
+    if (haystack.isEmpty || prohibition.trim().isEmpty) return false;
+    final normalizedHaystack = _normalizeForMatch(haystack);
+    return matchesProhibitionNormalized(prohibition, normalizedHaystack);
   }
 
-  static bool _containsKeyword(String haystack, String keyword) {
-    final normalizedHaystack = _normalizeForMatch(haystack);
-    final normalizedKeyword = _normalizeForMatch(keyword);
-    if (normalizedHaystack.isEmpty || normalizedKeyword.isEmpty) return false;
+  static final RegExp _nonAlphanumericRegExp = RegExp(r'[^a-z0-9]+');
+  static final RegExp _multiSpaceRegExp = RegExp(r'\s+');
+  static final Map<String, ({String normalized, RegExp match, RegExp negated})>
+      _keywordPatternCache = {};
 
-    final escaped = RegExp.escape(normalizedKeyword);
-    final negatedPattern = RegExp(
-      r'(^| )(?:no|without|free from) ' +
-          escaped +
-          r'( |$)|(^| )' +
-          escaped +
-          r' free( |$)',
-    );
-    if (negatedPattern.hasMatch(normalizedHaystack)) return false;
+  static bool _containsNormalizedKeyword(
+    String normalizedHaystack,
+    String keyword,
+  ) {
+    var cached = _keywordPatternCache[keyword];
+    if (cached == null) {
+      final normalizedKeyword = _normalizeForMatch(keyword);
+      if (normalizedKeyword.isEmpty) return false;
+      final escaped = RegExp.escape(normalizedKeyword);
+      cached = (
+        normalized: normalizedKeyword,
+        match: RegExp('(^| )$escaped( |\$)'),
+        negated: RegExp(
+          '(^| )(?:no|without|free from) $escaped( |\$)|(^| )$escaped free( |\$)',
+        ),
+      );
+      if (_keywordPatternCache.length > 512) {
+        _keywordPatternCache.clear();
+      }
+      _keywordPatternCache[keyword] = cached;
+    }
 
-    return RegExp(r'(^| )' + escaped + r'( |$)').hasMatch(normalizedHaystack);
+    if (!normalizedHaystack.contains(cached.normalized)) return false;
+    if (cached.negated.hasMatch(normalizedHaystack)) return false;
+    return cached.match.hasMatch(normalizedHaystack);
   }
 
   static String _normalizeForMatch(String value) {
     return value
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_nonAlphanumericRegExp, ' ')
+        .replaceAll(_multiSpaceRegExp, ' ')
         .trim();
   }
 }

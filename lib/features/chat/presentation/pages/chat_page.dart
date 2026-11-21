@@ -82,8 +82,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _batchPin(List<ChatRoom> allRooms) async {
     final controller = ref.read(chatControllerProvider);
-    final currentUser = ref.read(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.read(currentUserIdProvider) ?? '';
     final selectedRooms = allRooms
         .where((r) => _selectedRoomIds.contains(r.id))
         .toList();
@@ -91,38 +90,44 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       (r) => !r.pinnedByUsers.contains(currentUserId),
     );
 
-    for (final room in selectedRooms) {
-      await controller.togglePinChat(roomId: room.id, isPinned: anyUnpinned);
-    }
+    await Future.wait(
+      selectedRooms.map(
+        (room) =>
+            controller.togglePinChat(roomId: room.id, isPinned: anyUnpinned),
+      ),
+    );
     _exitSelectionMode();
   }
 
   Future<void> _batchMute(List<ChatRoom> allRooms) async {
     final controller = ref.read(chatControllerProvider);
-    final currentUser = ref.read(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.read(currentUserIdProvider) ?? '';
     final selectedRooms = allRooms
         .where((r) => _selectedRoomIds.contains(r.id))
         .toList();
     final anyUnmuted = selectedRooms.any((r) => !r.isMutedFor(currentUserId));
 
     if (!anyUnmuted) {
-      for (final room in selectedRooms) {
-        await controller.toggleMuteChat(roomId: room.id, isMuted: false);
-      }
+      await Future.wait(
+        selectedRooms.map(
+          (room) => controller.toggleMuteChat(roomId: room.id, isMuted: false),
+        ),
+      );
       _exitSelectionMode();
     } else {
       if (!mounted) return;
       ChatMuteModal.show(
         context,
         onMute: (duration) async {
-          for (final room in selectedRooms) {
-            await controller.toggleMuteChat(
-              roomId: room.id,
-              isMuted: true,
-              duration: duration,
-            );
-          }
+          await Future.wait(
+            selectedRooms.map(
+              (room) => controller.toggleMuteChat(
+                roomId: room.id,
+                isMuted: true,
+                duration: duration,
+              ),
+            ),
+          );
           _exitSelectionMode();
         },
       );
@@ -141,13 +146,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       (r) => r.unreadCountFor(currentUserId) > 0,
     );
 
-    for (final room in selectedRooms) {
-      if (anyUnread) {
-        await controller.markAsRead(room.id);
-      } else {
-        await controller.markAsUnread(room.id);
-      }
-    }
+    await Future.wait(
+      selectedRooms.map(
+        (room) => anyUnread
+            ? controller.markAsRead(room.id)
+            : controller.markAsUnread(room.id),
+      ),
+    );
     _exitSelectionMode();
   }
 
@@ -169,9 +174,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
     if (confirm == true && mounted) {
       final controller = ref.read(chatControllerProvider);
-      for (final room in selectedRooms) {
-        await controller.clearChatHistory(roomId: room.id);
-      }
+      await Future.wait(
+        selectedRooms.map(
+          (room) => controller.clearChatHistory(roomId: room.id),
+        ),
+      );
       if (mounted) {
         SleraToast.info(context, t.clearedHistoryForCount(selectedRooms.length));
         _exitSelectionMode();
@@ -190,9 +197,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       onDeleteForEveryone: () async {
         try {
           final controller = ref.read(chatControllerProvider);
-          for (final room in selectedRooms) {
-            await controller.deleteChatForBoth(roomId: room.id);
-          }
+          await Future.wait(
+            selectedRooms.map(
+              (room) => controller.deleteChatForBoth(roomId: room.id),
+            ),
+          );
           if (mounted) {
             SleraToast.info(context, t.chatDeleteForEveryone);
           }
@@ -206,9 +215,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       onDeleteForMe: () async {
         try {
           final controller = ref.read(chatControllerProvider);
-          for (final room in selectedRooms) {
-            await controller.deleteChatForMe(roomId: room.id);
-          }
+          await Future.wait(
+            selectedRooms.map(
+              (room) => controller.deleteChatForMe(roomId: room.id),
+            ),
+          );
           if (mounted) {
             SleraToast.info(context, t.chatDeleteForMe);
           }
@@ -227,8 +238,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final roomsAsync = ref.watch(chatRoomsProvider);
-    final currentUser = ref.watch(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.watch(currentUserIdProvider) ?? '';
     final width = MediaQuery.sizeOf(context).width;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
     final allRooms = roomsAsync.value ?? const <ChatRoom>[];
@@ -375,7 +385,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         final isGroup = room.isGroup;
                         final otherParticipantId = room.participantIds
                             .firstWhere(
-                              (id) => id != currentUser?.id,
+                              (id) => id != currentUserId,
                               orElse: () => '',
                             );
                         final displayTitle = isGroup
@@ -409,9 +419,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                       0);
 
                         final isPinned = room.pinnedByUsers.contains(
-                          currentUser?.id,
+                          currentUserId,
                         );
-                        final isMuted = room.isMutedFor(currentUser?.id ?? '');
+                        final isMuted = room.isMutedFor(currentUserId);
                         final isSelected = _selectedRoomIds.contains(room.id);
 
                         return _ChatListContentWidth(
@@ -670,6 +680,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     return formatted;
   }
 
+  static final DateFormat _shortWeekdayFormat = DateFormat('E');
+  static final DateFormat _dateFormat = DateFormat('dd/MM/yyyy');
+
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -680,17 +693,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
     }
     if (date == yesterday) {
-      return DateFormat('E').format(dt);
+      return _shortWeekdayFormat.format(dt);
     }
 
     // Check if it's within the same week
     final diff = now.difference(dt).inDays;
     if (diff < 7) {
-      return DateFormat('E').format(dt); // Short day name (e.g. "Wed")
+      return _shortWeekdayFormat.format(dt); // Short day name (e.g. "Wed")
     }
 
     // Older than a week
-    return DateFormat('dd/MM/yyyy').format(dt);
+    return _dateFormat.format(dt);
   }
 
   void _showRoomContextMenu(
@@ -1096,13 +1109,15 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
     );
   }
 
+  static final DateFormat _dayMonthFormat = DateFormat('dd/MM');
+
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
     if (DateTime(dt.year, dt.month, dt.day) ==
         DateTime(now.year, now.month, now.day)) {
       return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
     }
-    return DateFormat('dd/MM').format(dt);
+    return _dayMonthFormat.format(dt);
   }
 }
 
@@ -1220,7 +1235,7 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final profilesAsync = ref.watch(userProfilesProvider);
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1244,7 +1259,7 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
           child: profilesAsync.when(
             data: (profiles) {
               final filtered = profiles.where((p) {
-                if (p.id == currentUser?.id) return false;
+                if (p.id == currentUserId) return false;
                 final match = '${p.username} ${p.displayName}'
                     .toLowerCase()
                     .contains(_query.toLowerCase());

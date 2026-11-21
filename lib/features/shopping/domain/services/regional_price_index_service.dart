@@ -5,12 +5,15 @@ import 'ingredient_cost_resolver.dart';
 class RegionalPriceIndexService {
   const RegionalPriceIndexService();
 
+  static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
+  static final RegExp _edgeUnderscoresRegex = RegExp(r'^_+|_+$');
+
   static String normalizeIdPart(String value) {
     return value
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
+        .replaceAll(_nonAlnumRegex, '_')
+        .replaceAll(_edgeUnderscoresRegex, '');
   }
 
   static String storeTypeFromPreference(String value) {

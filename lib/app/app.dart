@@ -22,6 +22,13 @@ import '../services/home_widget/kitchen_home_widget_service.dart';
 import '../services/home_widget/kitchen_home_widget_sync_listener.dart';
 import 'package:home_widget/home_widget.dart';
 
+final ThemeData _resolvedLightTheme = appLightTheme.copyWith(
+  extensions: [AppThemeExtension.light],
+);
+final ThemeData _resolvedDarkTheme = appDarkTheme.copyWith(
+  extensions: [AppThemeExtension.dark],
+);
+
 class SleraApp extends ConsumerStatefulWidget {
   const SleraApp({super.key});
 
@@ -87,8 +94,6 @@ class _SleraAppState extends ConsumerState<SleraApp> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(kitchenHomeWidgetSyncProvider);
-
     ref.listen(pantryLinesProvider, (previous, next) {
       next.whenData((lines) {
         _pantryExpiryScheduler.schedule(lines);
@@ -100,8 +105,8 @@ class _SleraAppState extends ConsumerState<SleraApp> {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appName,
-      theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
-      darkTheme: appDarkTheme.copyWith(extensions: [AppThemeExtension.dark]),
+      theme: _resolvedLightTheme,
+      darkTheme: _resolvedDarkTheme,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
       localizationsDelegates: const [
@@ -122,6 +127,7 @@ class _SleraAppState extends ConsumerState<SleraApp> {
           data: mediaQuery.copyWith(textScaler: clampedScaler),
           child: Stack(
             children: [
+              const _KitchenHomeWidgetSyncMount(),
               _SharedRecipeIntentListener(child: child ?? const SizedBox()),
               const CookingPipOverlay(),
               const CallPipOverlay(),
@@ -130,6 +136,16 @@ class _SleraAppState extends ConsumerState<SleraApp> {
         );
       },
     );
+  }
+}
+
+class _KitchenHomeWidgetSyncMount extends ConsumerWidget {
+  const _KitchenHomeWidgetSyncMount();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(kitchenHomeWidgetSyncProvider);
+    return const SizedBox.shrink();
   }
 }
 

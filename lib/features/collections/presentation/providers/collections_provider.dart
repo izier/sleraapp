@@ -9,20 +9,23 @@ import '../../domain/entities/slera_collection.dart';
 export '../../../lists/presentation/providers/lists_provider.dart'
     show savedBitesProvider;
 
+final _collectionsEpochFallback = DateTime(2000);
+
 /// Stream of all public collections for discovery and search.
 final allPublicCollectionsProvider =
     StreamProvider<List<SleraCollection>>((ref) {
   return FirebaseFirestore.instance
       .collection('collections')
       .where('visibility', isEqualTo: 'public')
+      .limit(60)
       .snapshots()
       .map((snap) {
     final list = snap.docs
         .map((doc) => SleraCollection.fromMap(doc.id, doc.data()))
         .toList();
     list.sort((a, b) {
-      final aDate = a.updatedAt ?? a.createdAt ?? DateTime(2000);
-      final bDate = b.updatedAt ?? b.createdAt ?? DateTime(2000);
+      final aDate = a.updatedAt ?? a.createdAt ?? _collectionsEpochFallback;
+      final bDate = b.updatedAt ?? b.createdAt ?? _collectionsEpochFallback;
       return bDate.compareTo(aDate);
     });
     return list;
@@ -31,8 +34,8 @@ final allPublicCollectionsProvider =
 
 /// Stream of all collections the current user owns or collaborates on.
 final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
     return Stream.value([]);
   }
 
@@ -40,12 +43,14 @@ final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
 
   return firestore
       .collection('collections')
-      .where('collaboratorIds', arrayContains: user.id)
+      .where('collaboratorIds', arrayContains: userId)
+      .limit(100)
       .snapshots()
       .asyncMap((collabSnap) async {
         final ownedSnap = await firestore
             .collection('collections')
-            .where('userId', isEqualTo: user.id)
+            .where('userId', isEqualTo: userId)
+            .limit(100)
             .get();
 
         final map = <String, SleraCollection>{};
@@ -60,8 +65,8 @@ final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
 
         final list = map.values.toList();
         list.sort((a, b) {
-          final aDate = a.updatedAt ?? a.createdAt ?? DateTime(2000);
-          final bDate = b.updatedAt ?? b.createdAt ?? DateTime(2000);
+          final aDate = a.updatedAt ?? a.createdAt ?? _collectionsEpochFallback;
+          final bDate = b.updatedAt ?? b.createdAt ?? _collectionsEpochFallback;
           return bDate.compareTo(aDate);
         });
 
@@ -71,7 +76,10 @@ final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
 
 /// Stream of a specific collection by its document ID.
 final collectionDetailProvider =
-    StreamProvider.family<SleraCollection?, String>((ref, collectionId) {
+    StreamProvider.autoDispose.family<SleraCollection?, String>((
+      ref,
+      collectionId,
+    ) {
   if (collectionId.isEmpty) return Stream.value(null);
 
   return FirebaseFirestore.instance

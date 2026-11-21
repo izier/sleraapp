@@ -53,6 +53,16 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final user = ref.read(authStateProvider).value;
+    final householdId = user?.currentHouseholdId;
+    final householdFuture =
+        (householdId != null &&
+            householdId.isNotEmpty &&
+            list.isOwner(currentUserId))
+        ? FirebaseFirestore.instance
+              .collection('households')
+              .doc(householdId)
+              .get()
+        : null;
 
     AppBottomSheet.show(
       context: context,
@@ -131,9 +141,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           ),
 
           // Add from household if available
-          if (user?.currentHouseholdId != null &&
-              user!.currentHouseholdId!.isNotEmpty &&
-              list.isOwner(currentUserId)) ...[
+          if (householdFuture != null) ...[
             const SizedBox(height: AppSpacing.md),
             Divider(height: 0.5, thickness: 0.5, color: ext.dividerColor),
             const SizedBox(height: AppSpacing.sm),
@@ -145,10 +153,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             ),
             const SizedBox(height: AppSpacing.xs),
             FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              future: FirebaseFirestore.instance
-                  .collection('households')
-                  .doc(user.currentHouseholdId)
-                  .get(),
+              future: householdFuture,
               builder: (context, snapshot) {
                 if (!snapshot.hasData || snapshot.data?.data() == null) {
                   return const SizedBox.shrink();
@@ -200,8 +205,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final listAsync = ref.watch(listDetailProvider(widget.listId));
-    final currentUser = ref.watch(authStateProvider).value;
-    final currentUserId = currentUser?.id ?? '';
+    final currentUserId = ref.watch(currentUserIdProvider) ?? '';
 
     return Scaffold(
       body: listAsync.when(

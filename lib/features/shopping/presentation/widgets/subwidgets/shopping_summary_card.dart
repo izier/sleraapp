@@ -346,6 +346,8 @@ class _SummaryVerticalDivider extends StatelessWidget {
   }
 }
 
+final Map<String, NumberFormat> _shoppingCurrencyFormatCache = {};
+
 String formatShoppingCurrency(
   num amount,
   String currency,
@@ -358,14 +360,21 @@ String formatShoppingCurrency(
   if (resolvedCurrency.isEmpty || resolvedCurrency == userCurrency) {
     return personalization.currencyFormat.format(amount);
   }
-  final symbol = resolvedCurrency == 'IDR'
+  final symbolKey = resolvedCurrency == 'IDR'
       ? 'Rp'
-      : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
-  return NumberFormat.currency(
-    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
-    decimalDigits: amount % 1 == 0 ? 0 : 2,
-    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
-  ).format(amount);
+      : (resolvedCurrency == 'USD' ? '\$' : '$resolvedCurrency ');
+  final decimalDigits = amount % 1 == 0 ? 0 : 2;
+  final locale = resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US';
+  final cacheKey = '$locale|$symbolKey|$decimalDigits';
+  final formatter = _shoppingCurrencyFormatCache.putIfAbsent(
+    cacheKey,
+    () => NumberFormat.currency(
+      symbol: symbolKey,
+      decimalDigits: decimalDigits,
+      locale: locale,
+    ),
+  );
+  return formatter.format(amount);
 }
 
 String shoppingPriceTrustScope(ShoppingTripPriceEstimate estimate) {

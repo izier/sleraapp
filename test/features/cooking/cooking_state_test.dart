@@ -1,8 +1,48 @@
+// ignore_for_file: subtype_of_sealed_class
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/services/firebase/notification_service.dart';
+
+class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    with Fake
+    implements AuthNotifier {
+  _FakeAuthNotifier() : super(const AsyncData(null));
+}
+
+class _FakeNotificationService extends Fake implements NotificationService {
+  @override
+  Future<void> scheduleCookingTimerAlarm({
+    required int id,
+    required String recipeId,
+    required String recipeTitle,
+    required String timerId,
+    required int seconds,
+  }) async {}
+
+  @override
+  Future<void> cancelCookingTimerAlarm(int id) async {}
+
+  @override
+  Future<void> showOngoingCookingNotification({
+    required String recipeId,
+    required String recipeTitle,
+    required int stepIndex,
+    required int totalSteps,
+    required String stepInstruction,
+    String? timerText,
+  }) async {}
+
+  @override
+  Future<void> cancelOngoingCookingNotification() async {}
+}
 
 void main() {
   test('StepTimer.copyWith can clear nullable timer fields', () {
@@ -255,6 +295,47 @@ void main() {
       expect(restored!.timers, hasLength(1));
       expect(restored.timers.single.id, '42');
       expect(restored.timers.single.remaining, 30);
+    },
+  );
+
+  test(
+    'CookingNotifier activates its 1-second ticker only while a timer is running',
+    () {
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+          notificationServiceProvider.overrideWithValue(
+            _FakeNotificationService(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(cookingProvider.notifier);
+      expect(notifier.hasActiveTicker, isFalse);
+
+      final recipe = _recipe();
+      notifier.startCooking(recipe);
+      expect(notifier.hasActiveTicker, isFalse);
+
+      final timerId = container
+          .read(cookingProvider)
+          .sessions[recipe.id]!
+          .timers
+          .single
+          .id;
+
+      notifier.toggleTimer(recipe.id, timerId);
+      expect(notifier.hasActiveTicker, isTrue);
+
+      notifier.toggleTimer(recipe.id, timerId);
+      expect(notifier.hasActiveTicker, isFalse);
+
+      notifier.toggleTimer(recipe.id, timerId);
+      expect(notifier.hasActiveTicker, isTrue);
+
+      notifier.resetTimer(recipe.id, timerId);
+      expect(notifier.hasActiveTicker, isFalse);
     },
   );
 }

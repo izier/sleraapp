@@ -21,6 +21,10 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../providers/activity_provider.dart';
 import 'activity_page.dart';
 
+final Map<String, DateFormat> _statsMonthFormatCache = {};
+final Map<String, DateFormat> _statsMonthDayFormatCache = {};
+final Map<String, NumberFormat> _statsCurrencyFormatCache = {};
+
 class ActivityStatsPage extends ConsumerStatefulWidget {
   const ActivityStatsPage({super.key});
 
@@ -76,28 +80,27 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
     final locale = Localizations.localeOf(context).languageCode;
     final shoppingAsync = ref.watch(shoppingHistoryProvider);
     final cookingAsync = ref.watch(cookingHistoryProvider);
-    final personalization =
-        ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final fallbackCurrency = ref.watch(
+      personalizationProvider.select(
+        (s) => (s.value ?? UserPersonalization.empty()).currency,
+      ),
+    );
 
+    final now = DateTime.now();
     final isCurrentMonth =
-        _selectedMonth.year == DateTime.now().year &&
-        _selectedMonth.month == DateTime.now().month;
+        _selectedMonth.year == now.year && _selectedMonth.month == now.month;
 
-    return Scaffold(
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar.large(
-            leading: const SleraBackButton(),
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
-            title: Text(t.activityStatsTitle),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-          ),
-        ],
-        body: shoppingAsync.when(
-          loading: () => const Center(child: AppleSmallLoadingIndicator()),
-          error: (e, _) => Center(
+    final bodySlivers = shoppingAsync.when<List<Widget>>(
+      loading: () => const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: AppleSmallLoadingIndicator()),
+        ),
+      ],
+      error: (e, _) => [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               child: AppEmptyState.error(
@@ -106,9 +109,19 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
               ),
             ),
           ),
-          data: (shopping) => cookingAsync.when(
-            loading: () => const Center(child: AppleSmallLoadingIndicator()),
-            error: (e, _) => Center(
+        ),
+      ],
+      data: (shopping) => cookingAsync.when<List<Widget>>(
+        loading: () => const [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: AppleSmallLoadingIndicator()),
+          ),
+        ],
+        error: (e, _) => [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.screenPadding),
                 child: AppEmptyState.error(
@@ -117,67 +130,50 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                 ),
               ),
             ),
-            data: (cooking) {
-              final stats = ActivityMonthlyStatsData.fromHistory(
-                month: _selectedMonth,
-                shopping: shopping,
-                cooking: cooking,
-                fallbackCurrency: personalization.currency,
-              );
+          ),
+        ],
+        data: (cooking) {
+          final stats = ActivityMonthlyStatsData.fromHistory(
+            month: _selectedMonth,
+            shopping: shopping,
+            cooking: cooking,
+            fallbackCurrency: fallbackCurrency,
+          );
 
-              // Filter history items for the current selected month
-              final monthRange = ActivityMonthRange.forMonth(_selectedMonth);
-              final monthlyCooking = cooking.where((item) {
-                final rawDate = item['completedAt'];
-                DateTime? date;
-                if (rawDate is DateTime) {
-                  date = rawDate;
-                } else if (rawDate is String) {
-                  date = DateTime.tryParse(rawDate);
-                }
-                return date != null && monthRange.contains(date);
-              }).toList();
+          // Filter history items for the current selected month
+          final monthRange = ActivityMonthRange.forMonth(_selectedMonth);
+          final monthlyCooking = _filterHistoryByMonth(cooking, monthRange);
+          final monthlyShopping = _filterHistoryByMonth(shopping, monthRange);
 
-              final monthlyShopping = shopping.where((item) {
-                final rawDate = item['completedAt'];
-                DateTime? date;
-                if (rawDate is DateTime) {
-                  date = rawDate;
-                } else if (rawDate is String) {
-                  date = DateTime.tryParse(rawDate);
-                }
-                return date != null && monthRange.contains(date);
-              }).toList();
+          final hasAnyActivity =
+              stats.shoppingSpend > 0 ||
+              stats.cookingCost > 0 ||
+              stats.cookingCount > 0;
 
-              final hasAnyActivity =
-                  stats.shoppingSpend > 0 ||
-                  stats.cookingCost > 0 ||
-                  stats.cookingCount > 0;
+          final totalSpent = stats.shoppingSpend + stats.cookingCost;
+          final shoppingPercentage = totalSpent > 0
+              ? (stats.shoppingSpend / totalSpent)
+              : 0.0;
+          final cookingPercentage = totalSpent > 0
+              ? (stats.cookingCost / totalSpent)
+              : 0.0;
 
-              final totalSpent = stats.shoppingSpend + stats.cookingCost;
-              final shoppingPercentage = totalSpent > 0
-                  ? (stats.shoppingSpend / totalSpent)
-                  : 0.0;
-              final cookingPercentage = totalSpent > 0
-                  ? (stats.cookingCost / totalSpent)
-                  : 0.0;
+          final resolvedMinYear = now.year - 3 < _selectedMonth.year
+              ? now.year - 3
+              : _selectedMonth.year;
+          final resolvedMaxYear = now.year + 1 > _selectedMonth.year
+              ? now.year + 1
+              : _selectedMonth.year;
 
-              final now = DateTime.now();
-              final resolvedMinYear = now.year - 3 < _selectedMonth.year
-                  ? now.year - 3
-                  : _selectedMonth.year;
-              final resolvedMaxYear = now.year + 1 > _selectedMonth.year
-                  ? now.year + 1
-                  : _selectedMonth.year;
-
-              return ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
-                  AppSpacing.md,
-                  AppSpacing.screenPadding,
-                  AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
-                ),
+          return [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.md,
+                AppSpacing.screenPadding,
+                AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+              ),
+              sliver: SliverList.list(
                 children: [
                   // ───────── MONTH SELECTOR ─────────
                   SleraCard.filled(
@@ -199,9 +195,14 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                   DropdownMenuItem(
                                     value: m,
                                     child: Text(
-                                      DateFormat.MMMM(locale).format(
-                                        DateTime(_selectedMonth.year, m, 1),
-                                      ),
+                                      _statsMonthFormatCache
+                                          .putIfAbsent(
+                                            locale,
+                                            () => DateFormat.MMMM(locale),
+                                          )
+                                          .format(
+                                            DateTime(_selectedMonth.year, m, 1),
+                                          ),
                                       style: AppTypography.subheadlineEmphasized
                                           .copyWith(color: ext.textPrimary),
                                     ),
@@ -486,7 +487,12 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                           : null);
                                 final subtitleParts = [
                                   if (date != null)
-                                    DateFormat.MMMd(locale).format(date),
+                                    _statsMonthDayFormatCache
+                                        .putIfAbsent(
+                                          locale,
+                                          () => DateFormat.MMMd(locale),
+                                        )
+                                        .format(date),
                                   if (servings > 0) '$servings servings',
                                 ];
                                 return SleraListTile(
@@ -536,7 +542,12 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                           : null);
                                 final subtitleParts = [
                                   if (date != null)
-                                    DateFormat.MMMd(locale).format(date),
+                                    _statsMonthDayFormatCache
+                                        .putIfAbsent(
+                                          locale,
+                                          () => DateFormat.MMMd(locale),
+                                        )
+                                        .format(date),
                                   if (itemCount > 0) '$itemCount items',
                                 ];
                                 return SleraListTile(
@@ -562,10 +573,27 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     ],
                   ],
                 ],
-              );
-            },
+              ),
+            ),
+          ];
+        },
+      ),
+    );
+
+    return Scaffold(
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverAppBar.large(
+            leading: const SleraBackButton(),
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            title: Text(t.activityStatsTitle),
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
           ),
-        ),
+          ...bodySlivers,
+        ],
       ),
     );
   }
@@ -626,11 +654,32 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+List<Map<String, dynamic>> _filterHistoryByMonth(
+  List<Map<String, dynamic>> items,
+  ActivityMonthRange monthRange,
+) {
+  return [
+    for (final item in items)
+      if (_completedAtDate(item) case final date? when monthRange.contains(date))
+        item,
+  ];
+}
+
+DateTime? _completedAtDate(Map<String, dynamic> item) {
+  final rawDate = item['completedAt'];
+  if (rawDate is DateTime) return rawDate;
+  if (rawDate is String) return DateTime.tryParse(rawDate);
+  return null;
+}
+
 String _formatCurrency(double amount, String currency) {
   if (amount <= 0) return '0 $currency';
-  final formatter = NumberFormat.currency(
-    symbol: currency == 'IDR' ? 'Rp ' : '$currency ',
-    decimalDigits: 0,
+  final formatter = _statsCurrencyFormatCache.putIfAbsent(
+    currency,
+    () => NumberFormat.currency(
+      symbol: currency == 'IDR' ? 'Rp ' : '$currency ',
+      decimalDigits: 0,
+    ),
   );
   return formatter.format(amount).trim();
 }

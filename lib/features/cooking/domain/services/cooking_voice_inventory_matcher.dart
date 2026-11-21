@@ -41,11 +41,20 @@ Ingredient? matchingCookingVoiceIngredient({
   );
 }
 
+final RegExp _voiceStopWordsRegex = RegExp(
+  r'\b(the|a|an|ini|itu)\b',
+  caseSensitive: false,
+);
+final RegExp _voicePunctuationRegex = RegExp(r'[?.!,;:]+');
+final RegExp _voiceWhitespaceRegex = RegExp(r'\s+');
+final RegExp _voiceNonWordMatchRegex = RegExp(r'[^a-z0-9\u00c0-\u024f]+');
+final RegExp _voiceLowerStopWordsRegex = RegExp(r'\b(the|a|an|ini|itu)\b');
+
 String? cookingVoiceSubject(String? rawSubject) {
   final subject = rawSubject
-      ?.replaceAll(RegExp(r'\b(the|a|an|ini|itu)\b', caseSensitive: false), ' ')
-      .replaceAll(RegExp(r'[?.!,;:]+'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
+      ?.replaceAll(_voiceStopWordsRegex, ' ')
+      .replaceAll(_voicePunctuationRegex, ' ')
+      .replaceAll(_voiceWhitespaceRegex, ' ')
       .trim();
   if (subject == null || subject.isEmpty) return null;
   return subject;
@@ -54,9 +63,9 @@ String? cookingVoiceSubject(String? rawSubject) {
 String normalizeCookingVoiceIngredientMatch(String value) {
   return value
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9\u00c0-\u024f]+'), ' ')
-      .replaceAll(RegExp(r'\b(the|a|an|ini|itu)\b'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(_voiceNonWordMatchRegex, ' ')
+      .replaceAll(_voiceLowerStopWordsRegex, ' ')
+      .replaceAll(_voiceWhitespaceRegex, ' ')
       .trim();
 }
 

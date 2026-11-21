@@ -198,6 +198,7 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                                       width: 48,
                                       height: 48,
                                       fit: BoxFit.contain,
+                                      memCacheWidth: 144,
                                     ),
                                   )
                                 : Container(

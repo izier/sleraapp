@@ -278,5 +278,55 @@ void main() {
       expect(rescued.length, 1);
       expect(rescued.first.displayName, 'Bayam');
     });
+
+    test('evaluateRecipeWithIndex matches individual matcher APIs in one pass', () {
+      final recipe = mockRecipe([
+        mockIngredient(id: '1', name: 'Bayam Segar', ingredientId: 'spinach'),
+        mockIngredient(id: '2', name: 'Beras', ingredientId: 'rice'),
+        mockIngredient(id: '3', name: 'Wortel', ingredientId: 'carrot'),
+      ]);
+      final pantry = [
+        mockPantryLine(
+          id: 'p1',
+          ingredientId: 'spinach',
+          displayName: 'Bayam',
+          effectiveConfidence: 0.6,
+        ),
+        mockPantryLine(
+          id: 'p2',
+          ingredientId: 'rice',
+          displayName: 'Beras',
+          effectiveConfidence: 1.0,
+        ),
+      ];
+      final index = PantryMatchIndex.fromPantry(pantry);
+
+      final evaluation = matcher.evaluateRecipeWithIndex(
+        recipe,
+        index,
+        maxMissingForRescue: 2,
+      );
+
+      expect(
+        evaluation.missingIngredients.length,
+        matcher.countMissingWithIndex(recipe, index),
+      );
+      expect(
+        evaluation.matchPercentage,
+        closeTo(matcher.calculateMatchPercentageWithIndex(recipe, index), 0.001),
+      );
+      expect(
+        evaluation.rescuedIngredients.map((l) => l.id).toList(),
+        matcher.getRescuedPantryLinesWithIndex(recipe, index).map((l) => l.id).toList(),
+      );
+
+      final blockedRescue = matcher.evaluateRecipeWithIndex(
+        recipe,
+        index,
+        maxMissingForRescue: 0,
+      );
+      expect(blockedRescue.missingIngredients.length, 1);
+      expect(blockedRescue.rescuedIngredients, isEmpty);
+    });
   });
 }

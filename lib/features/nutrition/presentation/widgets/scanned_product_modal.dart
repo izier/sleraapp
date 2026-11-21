@@ -161,6 +161,7 @@ class ScannedProductModal extends ConsumerWidget {
                   width: 64,
                   height: 64,
                   fit: BoxFit.contain,
+                  memCacheWidth: 192,
                 ),
               )
             else

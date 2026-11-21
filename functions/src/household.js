@@ -39,8 +39,15 @@ const invitehouseholdmember = onRequest(
       const inviteRef = db.collection("household_invitations").doc(inviteId);
 
       const result = await db.runTransaction(async (transaction) => {
-        const householdSnapshot = await transaction.get(householdRef);
-        const invitedSnapshot = await transaction.get(invitedUserRef);
+        const [
+          householdSnapshot,
+          invitedSnapshot,
+          callerUserSnapshot,
+        ] = await transaction.getAll(
+            householdRef,
+            invitedUserRef,
+            db.collection("users").doc(decoded.uid),
+        );
         if (!householdSnapshot.exists || !invitedSnapshot.exists) {
           return {status: 404, body: {error: "not-found"}};
         }
@@ -59,9 +66,7 @@ const invitehouseholdmember = onRequest(
           return {status: 409, body: {error: "already-member"}};
         }
 
-        const ownerSnapshot = await transaction.get(
-            db.collection("users").doc(ownerId),
-        );
+        const ownerSnapshot = callerUserSnapshot;
         const ownerData = ownerSnapshot.data() || {};
         const entitlement = entitlementForUserData(ownerData);
 
@@ -149,8 +154,10 @@ const removehouseholdmember = onRequest(
       const memberRef = db.collection("users").doc(memberId);
 
       const result = await db.runTransaction(async (transaction) => {
-        const householdSnapshot = await transaction.get(householdRef);
-        const memberSnapshot = await transaction.get(memberRef);
+        const [
+          householdSnapshot,
+          memberSnapshot,
+        ] = await transaction.getAll(householdRef, memberRef);
         if (!householdSnapshot.exists || !memberSnapshot.exists) {
           return {status: 404, body: {error: "not-found"}};
         }
@@ -223,8 +230,10 @@ const joinhousehold = onRequest(
       const userRef = db.collection("users").doc(decoded.uid);
 
       const result = await db.runTransaction(async (transaction) => {
-        const householdSnapshot = await transaction.get(householdRef);
-        const userSnapshot = await transaction.get(userRef);
+        const [
+          householdSnapshot,
+          userSnapshot,
+        ] = await transaction.getAll(householdRef, userRef);
         if (!householdSnapshot.exists || !userSnapshot.exists) {
           return {status: 404, body: {error: "household-not-found"}};
         }
@@ -312,8 +321,10 @@ const accepthouseholdinvite = onRequest(
       const userRef = db.collection("users").doc(decoded.uid);
 
       const result = await db.runTransaction(async (transaction) => {
-        const inviteSnapshot = await transaction.get(inviteRef);
-        const userSnapshot = await transaction.get(userRef);
+        const [
+          inviteSnapshot,
+          userSnapshot,
+        ] = await transaction.getAll(inviteRef, userRef);
         if (!inviteSnapshot.exists || !userSnapshot.exists) {
           return {status: 404, body: {error: "invite-not-found"}};
         }
@@ -493,7 +504,13 @@ const createhousehold = onRequest(
       const name = rawName.trim() || "Secondary Kitchen";
 
       const userRef = db.collection("users").doc(decoded.uid);
-      const userSnapshot = await userRef.get();
+      const ownedQuery = db
+          .collection("households")
+          .where("ownerId", "==", decoded.uid);
+      const [userSnapshot, ownedCountSnapshot] = await Promise.all([
+        userRef.get(),
+        ownedQuery.count().get(),
+      ]);
       if (!userSnapshot.exists) {
         return res.status(404).json({error: "user-not-found"});
       }
@@ -501,12 +518,7 @@ const createhousehold = onRequest(
       const userData = userSnapshot.data() || {};
       const entitlement = entitlementForUserData(userData);
 
-      const ownedSnapshot = await db
-          .collection("households")
-          .where("ownerId", "==", decoded.uid)
-          .get();
-
-      if (ownedSnapshot.size >= entitlement.maxKitchens) {
+      if (ownedCountSnapshot.data().count >= entitlement.maxKitchens) {
         return res.status(409).json({
           error: "kitchen-limit",
           maxKitchens: entitlement.maxKitchens,
@@ -623,10 +635,15 @@ const deletehousehold = onRequest(
         return res.status(403).json({error: "forbidden"});
       }
 
-      const ownedSnapshot = await db
-          .collection("households")
-          .where("ownerId", "==", decoded.uid)
-          .get();
+      const userRef = db.collection("users").doc(decoded.uid);
+      const [ownedSnapshot, userDoc] = await Promise.all([
+        db
+            .collection("households")
+            .where("ownerId", "==", decoded.uid)
+            .select()
+            .get(),
+        userRef.get(),
+      ]);
 
       if (ownedSnapshot.size <= 1) {
         return res.status(400).json({error: "cannot-delete-sole-kitchen"});
@@ -638,9 +655,6 @@ const deletehousehold = onRequest(
       const fallbackHouseholdId = remainingOwned.length > 0 ?
           remainingOwned[0] :
           `household_${decoded.uid}`;
-
-      const userRef = db.collection("users").doc(decoded.uid);
-      const userDoc = await userRef.get();
       const currentActive = (userDoc.data() || {}).currentHouseholdId;
 
       const batch = db.batch();

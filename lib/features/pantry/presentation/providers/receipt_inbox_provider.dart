@@ -9,19 +9,20 @@ import '../../domain/entities/receipt_intake_item.dart';
 import 'pantry_providers.dart';
 
 final receiptInboxProvider = StreamProvider<List<ReceiptIntakeBatch>>((ref) {
-  final auth = ref.watch(authStateProvider);
-  if (auth.isLoading) {
+  final isLoading = ref.watch(authIsLoadingProvider);
+  if (isLoading) {
     return const Stream.empty();
   }
   final uid = verifiedAuthenticatedUid(ref);
-  final user = auth.value;
-  if (uid == null || user == null) {
+  final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+  if (uid == null || householdKey == null) {
     return Stream.value(const <ReceiptIntakeBatch>[]);
   }
   return resilientFirestoreStream(
-    ref.watch(pantryHouseholdIdProvider(user).future).asStream().asyncExpand((
-      householdId,
-    ) {
+    ref
+        .watch(pantryHouseholdIdProvider(householdKey).future)
+        .asStream()
+        .asyncExpand((householdId) {
       return FirebaseFirestore.instance
           .collection('households')
           .doc(householdId)
@@ -59,16 +60,20 @@ class ReceiptInboxController {
   Future<void> applyBatchToShopping(ReceiptIntakeBatch batch) async {
     final shoppingController = _ref.read(shoppingListControllerProvider);
 
-    for (final item in batch.items) {
-      await shoppingController.addItem(
-        name: item.name,
-        quantity: '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}',
-        category: item.category,
-        price: item.price > 0 ? item.price : null,
-        currency: batch.currency,
-        storeName: batch.storeName,
-      );
-    }
+    await shoppingController.addItems([
+      for (final item in batch.items)
+        (
+          name: item.name,
+          quantity:
+              '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}',
+          category: item.category,
+          storageType: null,
+          price: item.price > 0 ? item.price : null,
+          currency: batch.currency,
+          ingredientId: null,
+          needsMapping: null,
+        ),
+    ], storeName: batch.storeName);
 
     // Mark as processed
     await FirebaseFirestore.instance

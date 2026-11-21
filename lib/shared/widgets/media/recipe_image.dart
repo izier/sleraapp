@@ -22,6 +22,7 @@ class RecipeImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.enableFullscreen = false,
     this.galleryUrls,
+    this.memCacheWidthOverride,
   });
 
   final String? url;
@@ -31,18 +32,17 @@ class RecipeImage extends StatelessWidget {
   final BoxFit fit;
   final bool enableFullscreen;
   final List<String>? galleryUrls;
+  final int? memCacheWidthOverride;
 
   bool _isLocalUrl(String value) =>
       !value.startsWith('http') && !value.startsWith('blob:');
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final radius = borderRadius ?? AppRadius.cardRadius;
-    final cleanUrl = url?.trim();
-    final hasUrl = cleanUrl != null && cleanUrl.isNotEmpty;
-
-    Widget placeholder = Container(
+  Widget _buildPlaceholder(
+    ThemeData theme,
+    BorderRadius radius, {
+    required bool showSpinner,
+  }) {
+    return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
@@ -62,26 +62,52 @@ class RecipeImage extends StatelessWidget {
                     : AppIconSize.hero) *
                 0.4,
           ),
-          if (hasUrl) const AppleLoadingIndicator(size: AppIconSize.control),
+          if (showSpinner) const AppleLoadingIndicator(size: AppIconSize.control),
         ],
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = borderRadius ?? AppRadius.cardRadius;
+    final cleanUrl = url?.trim();
+    final hasUrl = cleanUrl != null && cleanUrl.isNotEmpty;
 
     if (!hasUrl) {
-      return placeholder;
+      return _buildPlaceholder(theme, radius, showSpinner: false);
     }
 
     final imageUrl = cleanUrl;
     Widget content;
     if (!kIsWeb && _isLocalUrl(imageUrl)) {
+      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+      final int? fileCacheWidth;
+      final int? fileCacheHeight;
+      if (memCacheWidthOverride != null) {
+        fileCacheWidth = memCacheWidthOverride;
+        fileCacheHeight = null;
+      } else if (width != null && width!.isFinite) {
+        fileCacheWidth = (width! * dpr).round().clamp(100, 1080);
+        fileCacheHeight = null;
+      } else if (height != null && height!.isFinite) {
+        fileCacheWidth = null;
+        fileCacheHeight = (height! * dpr).round().clamp(100, 1080);
+      } else {
+        fileCacheWidth = 600;
+        fileCacheHeight = null;
+      }
       content = Image.file(
         File(imageUrl),
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: fileCacheWidth,
+        cacheHeight: fileCacheHeight,
         errorBuilder: (context, error, stackTrace) {
           if (kDebugMode) print('[RecipeImage] File Error: $error');
-          return placeholder;
+          return _buildPlaceholder(theme, radius, showSpinner: false);
         },
       );
     } else if (kIsWeb && imageUrl.startsWith('http')) {
@@ -92,12 +118,17 @@ class RecipeImage extends StatelessWidget {
         fit: fit,
       );
     } else {
-      final memWidth = (width != null && width!.isFinite)
-          ? (width! * 2.5).round().clamp(100, 1080)
-          : 600;
-      final memHeight = (height != null && height!.isFinite)
-          ? (height! * 2.5).round().clamp(100, 1080)
-          : null;
+      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+      final memWidth =
+          memCacheWidthOverride ??
+          ((width != null && width!.isFinite)
+              ? (width! * dpr).round().clamp(100, 1080)
+              : 600);
+      final memHeight = memCacheWidthOverride != null
+          ? null
+          : ((height != null && height!.isFinite)
+                ? (height! * dpr).round().clamp(100, 1080)
+                : null);
 
       content = CachedNetworkImage(
         imageUrl: imageUrl,
@@ -106,17 +137,20 @@ class RecipeImage extends StatelessWidget {
         fit: fit,
         memCacheWidth: memWidth,
         memCacheHeight: memHeight,
-        placeholder: (context, url) => placeholder,
+        placeholder: (context, url) =>
+            _buildPlaceholder(theme, radius, showSpinner: true),
         errorWidget: (context, url, error) {
           if (kDebugMode) {
             print('[RecipeImage] Loading Error for URL: $url');
           }
-          return placeholder;
+          return _buildPlaceholder(theme, radius, showSpinner: false);
         },
       );
     }
 
-    Widget wrapped = ClipRRect(borderRadius: radius, child: content);
+    final wrapped = radius == BorderRadius.zero
+        ? content
+        : ClipRRect(borderRadius: radius, child: content);
 
     if (enableFullscreen) {
       return GestureDetector(

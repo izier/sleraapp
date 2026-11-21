@@ -4,6 +4,18 @@ import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../entities/ingredient.dart';
 import '../entities/recipe.dart';
 
+class RecipePantryEvaluation {
+  const RecipePantryEvaluation({
+    required this.missingIngredients,
+    required this.matchPercentage,
+    required this.rescuedIngredients,
+  });
+
+  final List<Ingredient> missingIngredients;
+  final double matchPercentage;
+  final List<PantryLine> rescuedIngredients;
+}
+
 /// Precomputed in-memory index of in-stock pantry items for high-performance $O(1)$ matching.
 class PantryMatchIndex {
   PantryMatchIndex._({
@@ -11,6 +23,9 @@ class PantryMatchIndex {
     required this.localAliasIds,
     required this.explicitEmptyStaples,
     required this.normalizedNames,
+    required this.perishableByCanonicalId,
+    required this.perishableByLocalAliasId,
+    required this.perishableEntries,
     required this.isEmpty,
     this.assumeImplicitStaples = false,
   });
@@ -25,6 +40,9 @@ class PantryMatchIndex {
         localAliasIds: const {},
         explicitEmptyStaples: const {},
         normalizedNames: const [],
+        perishableByCanonicalId: const {},
+        perishableByLocalAliasId: const {},
+        perishableEntries: const [],
         isEmpty: !assumeImplicitStaples,
         assumeImplicitStaples: assumeImplicitStaples,
       );
@@ -34,6 +52,9 @@ class PantryMatchIndex {
     final localAliases = <String>{};
     final explicitEmpty = <String>{};
     final normalized = <String>[];
+    final perishableCanonical = <String, List<PantryLine>>{};
+    final perishableLocalAlias = <String, List<PantryLine>>{};
+    final perishableList = <({PantryLine line, String lowerName})>[];
 
     for (final item in pantry) {
       final pId = item.ingredientId.trim().toLowerCase();
@@ -41,6 +62,27 @@ class PantryMatchIndex {
       final localId = displayName.isNotEmpty
           ? PantryIngredientIds.localFromDisplayName(displayName)
           : 'unknown_ingredient';
+
+      final isDecaying =
+          item.effectiveConfidence < 0.75 || item.quantityConfidence < 0.75;
+      if (isDecaying ||
+          RecipePantryMatcher._isPerishableCategory(
+            item.ingredientId,
+            item.displayName,
+          )) {
+        if (pId.isNotEmpty) {
+          perishableCanonical.putIfAbsent(pId, () => <PantryLine>[]).add(item);
+        }
+        if (localId != 'unknown_ingredient') {
+          perishableLocalAlias
+              .putIfAbsent(localId, () => <PantryLine>[])
+              .add(item);
+        }
+        perishableList.add((
+          line: item,
+          lowerName: displayName.toLowerCase(),
+        ));
+      }
 
       if (item.status == 'empty' || item.effectiveConfidence <= 0.2) {
         if (pId.isNotEmpty) explicitEmpty.add(pId);
@@ -70,7 +112,14 @@ class PantryMatchIndex {
       localAliasIds: localAliases,
       explicitEmptyStaples: explicitEmpty,
       normalizedNames: normalized,
-      isEmpty: canonical.isEmpty && localAliases.isEmpty && normalized.isEmpty && !assumeImplicitStaples,
+      perishableByCanonicalId: perishableCanonical,
+      perishableByLocalAliasId: perishableLocalAlias,
+      perishableEntries: perishableList,
+      isEmpty:
+          canonical.isEmpty &&
+          localAliases.isEmpty &&
+          normalized.isEmpty &&
+          !assumeImplicitStaples,
       assumeImplicitStaples: assumeImplicitStaples,
     );
   }
@@ -89,6 +138,9 @@ class PantryMatchIndex {
   final Set<String> localAliasIds;
   final Set<String> explicitEmptyStaples;
   final List<String> normalizedNames;
+  final Map<String, List<PantryLine>> perishableByCanonicalId;
+  final Map<String, List<PantryLine>> perishableByLocalAliasId;
+  final List<({PantryLine line, String lowerName})> perishableEntries;
   final bool isEmpty;
   final bool assumeImplicitStaples;
 
@@ -96,21 +148,25 @@ class PantryMatchIndex {
   bool containsIngredient({
     required String name,
     String? ingredientId,
+    String? precomputedLocalId,
   }) {
     final ingId = ingredientId?.trim().toLowerCase();
     final trimmedName = name.trim();
+    final localId = precomputedLocalId ??
+        (trimmedName.isNotEmpty
+            ? PantryIngredientIds.localFromDisplayName(trimmedName)
+            : 'unknown_ingredient');
 
     // 0. Check implicit staples if enabled
     if (assumeImplicitStaples) {
-      final localId = trimmedName.isNotEmpty
-          ? PantryIngredientIds.localFromDisplayName(trimmedName)
-          : 'unknown_ingredient';
-      final isImplicit = (ingId != null && implicitPantryStaples.contains(ingId)) ||
+      final isImplicit =
+          (ingId != null && implicitPantryStaples.contains(ingId)) ||
           implicitPantryStaples.contains(localId) ||
           implicitPantryStaples.contains(trimmedName.toLowerCase());
 
       if (isImplicit) {
-        final isMarkedEmpty = (ingId != null && explicitEmptyStaples.contains(ingId)) ||
+        final isMarkedEmpty =
+            (ingId != null && explicitEmptyStaples.contains(ingId)) ||
             explicitEmptyStaples.contains(localId);
         if (!isMarkedEmpty) return true;
       }
@@ -126,8 +182,7 @@ class PantryMatchIndex {
     if (trimmedName.isEmpty) return false;
 
     // 2. Fast O(1) check by resolved local alias ID
-    final localIngId = PantryIngredientIds.localFromDisplayName(trimmedName);
-    if (localIngId != 'unknown_ingredient' && localAliasIds.contains(localIngId)) {
+    if (localId != 'unknown_ingredient' && localAliasIds.contains(localId)) {
       return true;
     }
 
@@ -135,7 +190,8 @@ class PantryMatchIndex {
     final normalizedIng = IntegratedIngredient.normalizeName(trimmedName);
     if (normalizedIng.isNotEmpty) {
       for (final normPantry in normalizedNames) {
-        if (normPantry.contains(normalizedIng) || normalizedIng.contains(normPantry)) {
+        if (normPantry.contains(normalizedIng) ||
+            normalizedIng.contains(normPantry)) {
           return true;
         }
       }
@@ -259,41 +315,136 @@ class RecipePantryMatcher {
     return getMissingIngredientsWithIndex(recipe, index);
   }
 
+  /// Single-pass evaluation returning missing ingredients, match percentage,
+  /// and rescued perishable pantry items using a precomputed [PantryMatchIndex].
+  RecipePantryEvaluation evaluateRecipeWithIndex(
+    Recipe recipe,
+    PantryMatchIndex index, {
+    int? maxMissingForRescue,
+  }) {
+    if (recipe.ingredients.isEmpty) {
+      return const RecipePantryEvaluation(
+        missingIngredients: [],
+        matchPercentage: 100.0,
+        rescuedIngredients: [],
+      );
+    }
+
+    final missing = <Ingredient>[];
+    final rescuedSet = <PantryLine>{};
+    final checkMissingOnly = index.isEmpty && !index.assumeImplicitStaples;
+    final hasPerishables = index.perishableEntries.isNotEmpty;
+
+    for (final ing in recipe.ingredients) {
+      final trimmedName = ing.name.trim();
+      final ingLocalId = trimmedName.isNotEmpty
+          ? PantryIngredientIds.localFromDisplayName(trimmedName)
+          : 'unknown_ingredient';
+
+      final found = checkMissingOnly
+          ? false
+          : index.containsIngredient(
+              name: ing.name,
+              ingredientId: ing.ingredientId,
+              precomputedLocalId: ingLocalId,
+            );
+      if (!found) {
+        missing.add(ing);
+      }
+
+      if (hasPerishables &&
+          (maxMissingForRescue == null ||
+              missing.length <= maxMissingForRescue)) {
+        _collectRescuedForIngredient(
+          ing: ing,
+          ingLocalId: ingLocalId,
+          ingLowerName: trimmedName.toLowerCase(),
+          index: index,
+          rescuedOut: rescuedSet,
+        );
+      }
+    }
+
+    final matched = recipe.ingredients.length - missing.length;
+    final matchPct = ((matched / recipe.ingredients.length) * 100.0).clamp(
+      0.0,
+      100.0,
+    );
+    final rescued =
+        (maxMissingForRescue != null && missing.length > maxMissingForRescue)
+        ? const <PantryLine>[]
+        : rescuedSet.toList(growable: false);
+
+    return RecipePantryEvaluation(
+      missingIngredients: missing,
+      matchPercentage: matchPct,
+      rescuedIngredients: rescued,
+    );
+  }
+
+  /// Identifies pantry items consumed by this recipe that are perishable or decaying
+  /// using a precomputed [PantryMatchIndex].
+  List<PantryLine> getRescuedPantryLinesWithIndex(
+    Recipe recipe,
+    PantryMatchIndex index,
+  ) {
+    if (recipe.ingredients.isEmpty || index.perishableEntries.isEmpty) {
+      return const [];
+    }
+    final rescued = <PantryLine>{};
+    for (final ing in recipe.ingredients) {
+      final trimmedName = ing.name.trim();
+      final ingLocalId = trimmedName.isNotEmpty
+          ? PantryIngredientIds.localFromDisplayName(trimmedName)
+          : 'unknown_ingredient';
+      _collectRescuedForIngredient(
+        ing: ing,
+        ingLocalId: ingLocalId,
+        ingLowerName: trimmedName.toLowerCase(),
+        index: index,
+        rescuedOut: rescued,
+      );
+    }
+    return rescued.toList(growable: false);
+  }
+
+  void _collectRescuedForIngredient({
+    required Ingredient ing,
+    required String ingLocalId,
+    required String ingLowerName,
+    required PantryMatchIndex index,
+    required Set<PantryLine> rescuedOut,
+  }) {
+    final ingId = ing.ingredientId?.trim().toLowerCase();
+    if (ingId != null && ingId.isNotEmpty) {
+      final canonicalHits = index.perishableByCanonicalId[ingId];
+      if (canonicalHits != null) rescuedOut.addAll(canonicalHits);
+      final aliasHits = index.perishableByLocalAliasId[ingId];
+      if (aliasHits != null) rescuedOut.addAll(aliasHits);
+    }
+    if (ingLocalId != 'unknown_ingredient') {
+      final canonicalHits = index.perishableByCanonicalId[ingLocalId];
+      if (canonicalHits != null) rescuedOut.addAll(canonicalHits);
+      final aliasHits = index.perishableByLocalAliasId[ingLocalId];
+      if (aliasHits != null) rescuedOut.addAll(aliasHits);
+    }
+    for (final entry in index.perishableEntries) {
+      if (rescuedOut.contains(entry.line)) continue;
+      if (ingLowerName.contains(entry.lowerName) ||
+          entry.lowerName.contains(ingLowerName)) {
+        rescuedOut.add(entry.line);
+      }
+    }
+  }
+
   /// Identifies pantry items consumed by this recipe that are perishable or decaying.
   List<PantryLine> getRescuedPantryLines(
     Recipe recipe,
     List<PantryLine> pantry,
   ) {
     if (recipe.ingredients.isEmpty || pantry.isEmpty) return const [];
-    final rescued = <PantryLine>[];
-
-    for (final line in pantry) {
-      final isDecaying = line.effectiveConfidence < 0.75 || line.quantityConfidence < 0.75;
-      final isPerishable = _isPerishableCategory(line.ingredientId, line.displayName);
-      if (!isDecaying && !isPerishable) continue;
-
-      final pId = line.ingredientId.trim().toLowerCase();
-      final dName = line.displayName.trim().toLowerCase();
-      final localId = PantryIngredientIds.localFromDisplayName(line.displayName);
-
-      final isUsed = recipe.ingredients.any((ing) {
-        final ingId = ing.ingredientId?.trim().toLowerCase();
-        final ingName = ing.name.trim().toLowerCase();
-        if (ingId != null && ingId.isNotEmpty && (ingId == pId || ingId == localId)) {
-          return true;
-        }
-        final ingLocalId = PantryIngredientIds.localFromDisplayName(ing.name);
-        if (ingLocalId != 'unknown_ingredient' && (ingLocalId == pId || ingLocalId == localId)) {
-          return true;
-        }
-        return ingName.contains(dName) || dName.contains(ingName);
-      });
-
-      if (isUsed && !rescued.contains(line)) {
-        rescued.add(line);
-      }
-    }
-    return rescued;
+    final index = PantryMatchIndex.fromPantry(pantry);
+    return getRescuedPantryLinesWithIndex(recipe, index);
   }
 
   static const Set<String> _perishableSlugs = {

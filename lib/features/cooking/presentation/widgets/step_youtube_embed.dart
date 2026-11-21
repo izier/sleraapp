@@ -3,6 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import 'step_youtube_embed_stub.dart'
     if (dart.library.js_interop) 'step_youtube_embed_web.dart' as impl;
 
+final RegExp _youtubeIdRegex = RegExp(r'^[A-Za-z0-9_-]{6,20}$');
+final RegExp _youtubeUrlIdRegex = RegExp(
+  r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+  caseSensitive: false,
+);
+final RegExp _youtubeShortsRegex = RegExp(
+  r'youtube\.com\/shorts\/',
+  caseSensitive: false,
+);
+final RegExp _portraitSocialVideoRegex = RegExp(
+  r'(?:tiktok\.com|tikwm\.com|instagram\.com\/(?:reel|reels|share\/reel)|facebook\.com\/(?:reel|share\/r)|xiaohongshu\.com|xhslink\.com|lemon8-app\.com|snackvideo\.com|likee\.video)',
+  caseSensitive: false,
+);
+
 /// Extracts a YouTube video ID from watch, share, shorts, live, or embed URLs.
 String? extractYouTubeVideoId(String url) {
   final trimmed = url.trim();
@@ -11,31 +25,25 @@ String? extractYouTubeVideoId(String url) {
     final host = uri.host.toLowerCase();
     if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
       final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
-      if (seg != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(seg)) {
+      if (seg != null && _youtubeIdRegex.hasMatch(seg)) {
         return seg;
       }
     }
     if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
       final vParam = uri.queryParameters['v'];
-      if (vParam != null && RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(vParam)) {
+      if (vParam != null && _youtubeIdRegex.hasMatch(vParam)) {
         return vParam;
       }
     }
   }
-  final match = RegExp(
-    r'(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
-    caseSensitive: false,
-  ).firstMatch(trimmed);
+  final match = _youtubeUrlIdRegex.firstMatch(trimmed);
   final id = match?.group(1);
   return (id == null || id.isEmpty) ? null : id;
 }
 
 /// Returns true when [url] targets a vertical YouTube Shorts format.
 bool isPortraitYouTubeUrl(String url) {
-  return RegExp(
-    r'youtube\.com\/shorts\/',
-    caseSensitive: false,
-  ).hasMatch(url.trim());
+  return _youtubeShortsRegex.hasMatch(url.trim());
 }
 
 /// Returns true when [url] targets a vertical short-form video platform or
@@ -43,10 +51,7 @@ bool isPortraitYouTubeUrl(String url) {
 bool isPortraitSocialVideoUrl(String url) {
   final trimmed = url.trim();
   if (isPortraitYouTubeUrl(trimmed)) return true;
-  return RegExp(
-    r'(?:tiktok\.com|tikwm\.com|instagram\.com\/(?:reel|reels|share\/reel)|facebook\.com\/(?:reel|share\/r)|xiaohongshu\.com|xhslink\.com|lemon8-app\.com|snackvideo\.com|likee\.video)',
-    caseSensitive: false,
-  ).hasMatch(trimmed);
+  return _portraitSocialVideoRegex.hasMatch(trimmed);
 }
 
 /// Returns the canonical YouTube thumbnail URL when [url] references a YouTube

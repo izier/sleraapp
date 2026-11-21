@@ -24,6 +24,33 @@ import '../../../../search/presentation/widgets/search_suggestions_view.dart';
 import '../../../../../services/audio/sound_service.dart';
 import '../../../../recipe/presentation/widgets/price_contribution_sheet.dart';
 
+final Map<String, NumberFormat> _radarCurrencyCache = {};
+
+String _formatRadarCurrency(
+  double amount,
+  String currency,
+  UserPersonalization p,
+) {
+  if (amount <= 0) return 'Rp 0';
+  final resolved = currency.isEmpty ? p.currency : currency;
+  final symbol = resolved == 'IDR'
+      ? 'Rp'
+      : (resolved == 'USD' ? '\$' : '$resolved ');
+  final decimalDigits = amount % 1 == 0 ? 0 : 2;
+  final locale = resolved == 'IDR' ? 'id_ID' : 'en_US';
+  final key = '$locale|$symbol|$decimalDigits';
+  return _radarCurrencyCache
+      .putIfAbsent(
+        key,
+        () => NumberFormat.currency(
+          symbol: symbol,
+          decimalDigits: decimalDigits,
+          locale: locale,
+        ),
+      )
+      .format(amount);
+}
+
 class SleraMarketRadarSheet extends ConsumerStatefulWidget {
   const SleraMarketRadarSheet({super.key});
 
@@ -649,18 +676,7 @@ class _RegionalPriceIndexCard extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    if (amount <= 0) return 'Rp 0';
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatRadarCurrency(amount, currency, p);
 }
 
 class _StoreBasketCard extends StatelessWidget {
@@ -730,18 +746,7 @@ class _StoreBasketCard extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    if (amount <= 0) return 'Rp 0';
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatRadarCurrency(amount, currency, p);
 }
 
 class _CommodityCard extends StatelessWidget {
@@ -834,18 +839,7 @@ class _CommodityCard extends StatelessWidget {
     double amount,
     String currency,
     UserPersonalization p,
-  ) {
-    if (amount <= 0) return 'Rp 0';
-    final resolved = currency.isEmpty ? p.currency : currency;
-    final symbol = resolved == 'IDR'
-        ? 'Rp'
-        : (resolved == 'USD' ? '\$' : '$resolved ');
-    return NumberFormat.currency(
-      symbol: symbol,
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
-      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
-    ).format(amount);
-  }
+  ) => _formatRadarCurrency(amount, currency, p);
 }
 
 class _MarketPriceTrendRow extends StatelessWidget {

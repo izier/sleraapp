@@ -36,7 +36,7 @@ class EphemeralMediaViewerPage extends ConsumerStatefulWidget {
 class _EphemeralMediaViewerPageState
     extends ConsumerState<EphemeralMediaViewerPage> {
   Timer? _countdownTimer;
-  int _remainingMs = 0;
+  final ValueNotifier<int> _remainingMsNotifier = ValueNotifier<int>(0);
   int _totalMs = 0;
   bool _isSender = false;
 
@@ -59,7 +59,7 @@ class _EphemeralMediaViewerPageState
       if (widget.message.ephemeralSeconds != null &&
           widget.message.ephemeralSeconds! > 0) {
         _totalMs = widget.message.ephemeralSeconds! * 1000;
-        _remainingMs = _totalMs;
+        _remainingMsNotifier.value = _totalMs;
         _startCountdown();
       }
     }
@@ -68,19 +68,19 @@ class _EphemeralMediaViewerPageState
   void _startCountdown() {
     _countdownTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
       if (!mounted) return;
-      setState(() {
-        _remainingMs -= 50;
-        if (_remainingMs <= 0) {
-          _countdownTimer?.cancel();
-          Navigator.of(context).pop();
-        }
-      });
+      final nextRemaining = _remainingMsNotifier.value - 50;
+      _remainingMsNotifier.value = nextRemaining;
+      if (nextRemaining <= 0) {
+        _countdownTimer?.cancel();
+        Navigator.of(context).pop();
+      }
     });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _remainingMsNotifier.dispose();
     // Disable secure screen when leaving the ephemeral media viewer
     ScreenSecurityService.disableSecureScreen();
     super.dispose();
@@ -90,8 +90,6 @@ class _EphemeralMediaViewerPageState
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final mediaUrl = widget.message.imageUrl;
-
-    final progress = _totalMs > 0 ? (_remainingMs / _totalMs).clamp(0.0, 1.0) : 1.0;
 
     return PopScope(
       canPop: true,
@@ -138,13 +136,26 @@ class _EphemeralMediaViewerPageState
                 child: Column(
                   children: [
                     if (_totalMs > 0)
-                      LinearProgressIndicator(
-                        value: progress,
-                        backgroundColor: AppColors.textOnDark.withValues(alpha: 0.24),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          progress < 0.25 ? AppColors.error : AppColors.primary,
-                        ),
-                        minHeight: 4,
+                      ValueListenableBuilder<int>(
+                        valueListenable: _remainingMsNotifier,
+                        builder: (context, remainingMs, _) {
+                          final progress = (remainingMs / _totalMs).clamp(
+                            0.0,
+                            1.0,
+                          );
+                          return LinearProgressIndicator(
+                            value: progress,
+                            backgroundColor: AppColors.textOnDark.withValues(
+                              alpha: 0.24,
+                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              progress < 0.25
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            ),
+                            minHeight: 4,
+                          );
+                        },
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -190,18 +201,27 @@ class _EphemeralMediaViewerPageState
                                     color: AppColors.primaryTextDark,
                                   ),
                                 const SizedBox(width: AppSpacing.xs),
-                                Text(
-                                  _isSender
-                                      ? (widget.message.isViewOnce
-                                            ? 'Sent: View Once'
-                                            : 'Sent: ${widget.message.ephemeralSeconds}s')
-                                      : (widget.message.isViewOnce
-                                            ? t.viewOnce
-                                            : '${(_remainingMs / 1000).ceil()}s'),
-                                  style: AppTypography.caption1Emphasized
-                                      .copyWith(color: AppColors.textOnDark)
-                                      .tabularFigures(),
-                                ),
+                                if (_isSender || widget.message.isViewOnce)
+                                  Text(
+                                    _isSender
+                                        ? (widget.message.isViewOnce
+                                              ? 'Sent: View Once'
+                                              : 'Sent: ${widget.message.ephemeralSeconds}s')
+                                        : t.viewOnce,
+                                    style: AppTypography.caption1Emphasized
+                                        .copyWith(color: AppColors.textOnDark)
+                                        .tabularFigures(),
+                                  )
+                                else
+                                  ValueListenableBuilder<int>(
+                                    valueListenable: _remainingMsNotifier,
+                                    builder: (context, remainingMs, _) => Text(
+                                      '${(remainingMs / 1000).ceil()}s',
+                                      style: AppTypography.caption1Emphasized
+                                          .copyWith(color: AppColors.textOnDark)
+                                          .tabularFigures(),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),

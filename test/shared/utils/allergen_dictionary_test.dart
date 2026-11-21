@@ -108,5 +108,31 @@ void main() {
       expect(AllergenDictionary.matchesAllergy('molluscs', 'Cumi saus tiram'), isTrue);
       expect(AllergenDictionary.matchesAllergy('moluska', 'Kerang hijau rebus'), isTrue);
     });
+
+    test('matchDietaryRisks matches single-argument calls with one normalization pass', () {
+      const haystack = 'Sup udang cream dengan smoked bacon dan peanut free snack';
+      const allergies = ['crustaceans', 'milk', 'peanuts', 'sesame'];
+      const prohibitions = ['Pork', 'vegan'];
+
+      final risks = AllergenDictionary.matchDietaryRisks(
+        haystack: haystack,
+        allergies: allergies,
+        prohibitions: prohibitions,
+      );
+
+      expect(
+        risks.allergies,
+        allergies.where((a) => AllergenDictionary.matchesAllergy(a, haystack)).toList(),
+      );
+      expect(
+        risks.prohibitions,
+        prohibitions
+            .where((p) => AllergenDictionary.matchesProhibition(p, haystack))
+            .toList(),
+      );
+      expect(risks.allergies, containsAll(['crustaceans', 'milk']));
+      expect(risks.allergies, isNot(contains('peanuts')));
+      expect(risks.prohibitions, contains('Pork'));
+    });
   });
 }

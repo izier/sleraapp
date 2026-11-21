@@ -49,6 +49,8 @@ Future<void> bootstrap() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      PaintingBinding.instance.imageCache.maximumSize = 150;
+      PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20;
 
       _registerGlobalErrorHandlers();
 

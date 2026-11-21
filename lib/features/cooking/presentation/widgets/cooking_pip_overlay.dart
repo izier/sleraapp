@@ -30,9 +30,14 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   late final AnimationController _alarmController;
   final _cardKey = GlobalKey();
   Rect? _lastReportedRect;
+  String? _lastPipGeometrySignature;
 
-  void _syncReportedPipRect({required bool visible}) {
+  void _syncReportedPipRect({
+    required bool visible,
+    String? geometrySignature,
+  }) {
     if (!visible) {
+      _lastPipGeometrySignature = null;
       if (_lastReportedRect != null) {
         _lastReportedRect = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -43,6 +48,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       }
       return;
     }
+
+    if (geometrySignature != null &&
+        _lastReportedRect != null &&
+        _lastPipGeometrySignature == geometrySignature) {
+      return;
+    }
+    _lastPipGeometrySignature = geometrySignature;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -126,23 +138,30 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final state = ref.watch(cookingProvider);
     final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isVisible = ref.watch(cookingPipVisibleProvider);
     final isCookingPageActive = ref.watch(isCookingPageActiveProvider);
-    final isExpanded = ref.watch(cookingPipExpandedProvider);
+    final hasSessions = ref.watch(
+      cookingProvider.select((s) => s.sessions.isNotEmpty),
+    );
 
-    if (state.sessions.isEmpty || !isVisible || isCookingPageActive) {
+    if (!hasSessions || !isVisible || isCookingPageActive) {
       _syncAlarmState(false);
       _syncReportedPipRect(visible: false);
       return const SizedBox.shrink();
     }
 
-    _syncReportedPipRect(visible: true);
-
-    final session = state.activeSession ?? state.sessions.values.first;
+    final isExpanded = ref.watch(cookingPipExpandedProvider);
+    final session = ref.watch(
+      cookingProvider.select(
+        (s) => s.activeSession ?? s.sessions.values.first,
+      ),
+    );
+    final sessionIds = ref.watch(
+      cookingProvider.select((s) => s.sessions.keys.toList(growable: false)),
+    );
     final recipe = session.recipe;
     final isAlarmActive = session.alarmActive;
     _syncAlarmState(isAlarmActive);
@@ -194,6 +213,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         (session.timers.isNotEmpty ? session.timers.first : null);
 
     final stepIndex = session.currentStepIndex;
+    final geometrySignature =
+        '${isExpanded}_${clampedOffset.dx.toStringAsFixed(1)}_'
+        '${clampedOffset.dy.toStringAsFixed(1)}_${recipe.id}_$stepIndex'
+        '_${displayTimer != null}_${screenSize.width.toStringAsFixed(1)}_'
+        '${screenSize.height.toStringAsFixed(1)}';
+    _syncReportedPipRect(visible: true, geometrySignature: geometrySignature);
+
     final totalSteps = recipe.steps.length;
     final currentInstruction = stepIndex < totalSteps
         ? recipe.steps[stepIndex].instruction
@@ -407,7 +433,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                               ),
 
                               // Multi-session indicator
-                              if (state.sessions.length > 1)
+                              if (sessionIds.length > 1)
                                 Padding(
                                   padding: const EdgeInsets.only(
                                     bottom: AppSpacing.xs6,
@@ -419,7 +445,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap: () {
-                                          final ids = state.sessions.keys
+                                          final ids = ref
+                                              .read(cookingProvider)
+                                              .sessions
+                                              .keys
                                               .toList();
                                           final currentIndex = ids.indexOf(
                                             recipe.id,
@@ -443,14 +472,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                           ),
                                         ),
                                       ),
-                                      ...List.generate(state.sessions.length, (
+                                      ...List.generate(sessionIds.length, (
                                         index,
                                       ) {
                                         final isMe =
-                                            state.sessions.keys.elementAt(
-                                              index,
-                                            ) ==
-                                            recipe.id;
+                                            sessionIds[index] == recipe.id;
                                         return Container(
                                           width: isMe ? 8 : 4,
                                           height: 4,
@@ -470,7 +496,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap: () {
-                                          final ids = state.sessions.keys
+                                          final ids = ref
+                                              .read(cookingProvider)
+                                              .sessions
+                                              .keys
                                               .toList();
                                           final currentIndex = ids.indexOf(
                                             recipe.id,

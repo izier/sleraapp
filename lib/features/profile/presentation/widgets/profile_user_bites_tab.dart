@@ -41,8 +41,8 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
   Widget build(BuildContext context) {
     final bitesAsync = ref.watch(userBitesProvider(widget.userId));
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider).value;
-    final isMe = currentUser?.id == widget.userId;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isMe = currentUserId == widget.userId;
 
     return bitesAsync.when(
       data: (bites) {

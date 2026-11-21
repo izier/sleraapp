@@ -80,6 +80,7 @@ class LocationBubble extends StatelessWidget {
                         child: Image.network(
                           'https://tile.openstreetmap.org/15/${tile.x}/${tile.y}.png',
                           fit: BoxFit.cover,
+                          cacheWidth: 720,
                           headers: kIsWeb
                               ? null
                               : const {

@@ -54,10 +54,10 @@ final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
   @override
   Future<RecipeImportJob?> build() async {
-    final user = ref.watch(authStateProvider).value;
-    if (user == null) return null;
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return null;
 
-    final latestJobProvider = latestRecipeImportJobProvider(user.id);
+    final latestJobProvider = latestRecipeImportJobProvider(userId);
     ref.listen<AsyncValue<RecipeImportJob?>>(latestJobProvider, (
       previous,
       next,

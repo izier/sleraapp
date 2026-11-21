@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import 'social_actions_provider.dart';
 
@@ -124,7 +124,7 @@ void _sortPostsNewestFirst(List<VideoPost> list) {
 final videoPostsProvider = StreamProvider<List<VideoPost>>((ref) {
   final collection = FirebaseFirestore.instance.collection('video_posts');
   final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
-  final currentUserId = ref.watch(authStateProvider).value?.id;
+  final currentUserId = ref.watch(currentUserIdProvider);
 
   final controller = StreamController<List<VideoPost>>();
   final approvedMap = <String, VideoPost>{};
@@ -146,6 +146,7 @@ final videoPostsProvider = StreamProvider<List<VideoPost>>((ref) {
 
   final approvedSub = collection
       .where('status', isEqualTo: 'approved')
+      .limit(80)
       .snapshots()
       .listen(
     (snapshot) {
@@ -199,9 +200,9 @@ final videoPostsProvider = StreamProvider<List<VideoPost>>((ref) {
 
 /// Stream of bites authored by a specific user.
 final userBitesProvider =
-    StreamProvider.family<List<VideoPost>, String>((ref, userId) {
+    StreamProvider.autoDispose.family<List<VideoPost>, String>((ref, userId) {
   if (userId.isEmpty) return Stream.value([]);
-  final currentUserId = ref.watch(authStateProvider).value?.id;
+  final currentUserId = ref.watch(currentUserIdProvider);
   final isOwner = currentUserId == userId;
   final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
@@ -214,7 +215,7 @@ final userBitesProvider =
     query = query.where('status', isEqualTo: 'approved');
   }
 
-  return query.snapshots().map((snapshot) {
+  return query.limit(60).snapshots().map((snapshot) {
     final list = snapshot.docs
         .map((doc) => VideoPost.fromMap(doc.id, doc.data()))
         .where((post) {
@@ -230,7 +231,7 @@ final userBitesProvider =
 
 /// Fetches a single Bite document by ID (used when deep-linking into the feed).
 final biteByIdProvider =
-    StreamProvider.family<VideoPost?, String>((ref, biteId) {
+    StreamProvider.autoDispose.family<VideoPost?, String>((ref, biteId) {
   final cleanId = biteId.trim();
   if (cleanId.isEmpty) return Stream.value(null);
 
@@ -256,11 +257,10 @@ final filteredVideoPostsProvider = Provider<AsyncValue<List<VideoPost>>>((ref) {
   final filter = ref.watch(videoFeedFilterProvider);
 
   final recipesAsync = ref.watch(allSearchableRecipesProvider);
-  final pantryAsync = ref.watch(pantryLinesProvider);
+  final pantryIndex = ref.watch(pantryMatchIndexProvider);
 
   return reelsAsync.whenData((reels) {
     final recipes = recipesAsync.asData?.value ?? [];
-    final pantry = pantryAsync.asData?.value ?? [];
     final recipeMap = {for (final r in recipes) r.id: r};
     const matcher = RecipePantryMatcher();
 
@@ -271,7 +271,7 @@ final filteredVideoPostsProvider = Provider<AsyncValue<List<VideoPost>>>((ref) {
         if (post.recipeId == null) return false;
         final recipe = recipeMap[post.recipeId];
         if (recipe == null) return false;
-        return matcher.countMissing(recipe, pantry) == 0;
+        return matcher.countMissingWithIndex(recipe, pantryIndex) == 0;
       }).toList();
     }
 
@@ -279,9 +279,14 @@ final filteredVideoPostsProvider = Provider<AsyncValue<List<VideoPost>>>((ref) {
     final now = DateTime.now();
     final scoredReels = candidateReels.map((post) {
       double pantryMatchScore = 0.0;
-      if (post.recipeId != null && recipeMap.containsKey(post.recipeId)) {
+      if (filter == VideoFeedFilter.cookableNow) {
+        pantryMatchScore = 100.0;
+      } else if (post.recipeId != null && recipeMap.containsKey(post.recipeId)) {
         final recipe = recipeMap[post.recipeId]!;
-        pantryMatchScore = matcher.calculateMatchPercentage(recipe, pantry);
+        pantryMatchScore = matcher.calculateMatchPercentageWithIndex(
+          recipe,
+          pantryIndex,
+        );
       }
 
       final cookedScore = (post.cookedCount * 10.0).clamp(0.0, 100.0);
@@ -384,15 +389,26 @@ final deleteVideoPostProvider = Provider((ref) {
       unawaited(storage.deleteFiles(storageUrls));
     }
 
-    // 2. Delete subcollections (comments, likes)
+    // 2. Delete subcollections (comments, likes) in batched writes
     try {
-      final comments = await docRef.collection('comments').get();
-      for (final c in comments.docs) {
-        await c.reference.delete();
-      }
-      final likes = await docRef.collection('likes').get();
-      for (final l in likes.docs) {
-        await l.reference.delete();
+      final subSnapshots = await Future.wait([
+        docRef.collection('comments').get(),
+        docRef.collection('likes').get(),
+      ]);
+      final refsToDelete = <DocumentReference<Map<String, dynamic>>>[
+        for (final snap in subSnapshots)
+          for (final doc in snap.docs) doc.reference,
+      ];
+      const batchLimit = 450;
+      for (var i = 0; i < refsToDelete.length; i += batchLimit) {
+        final end = (i + batchLimit) < refsToDelete.length
+            ? (i + batchLimit)
+            : refsToDelete.length;
+        final batch = FirebaseFirestore.instance.batch();
+        for (final refToDelete in refsToDelete.sublist(i, end)) {
+          batch.delete(refToDelete);
+        }
+        await batch.commit();
       }
     } catch (_) {}
 

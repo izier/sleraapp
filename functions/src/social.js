@@ -134,7 +134,10 @@ const onChatMessageCreated = onDocumentCreated(
       const senderId = safeString(data.senderId, 128);
       if (!senderId) return;
 
-      const roomDoc = await db.collection("chat_rooms").doc(roomId).get();
+      const [roomDoc, senderDoc] = await Promise.all([
+        db.collection("chat_rooms").doc(roomId).get(),
+        db.collection("users_public").doc(senderId).get(),
+      ]);
       const room = roomDoc.data() || {};
       const participants = Array.isArray(room.participantIds) ?
         room.participantIds.map((id) => safeString(id, 128)) :
@@ -142,11 +145,6 @@ const onChatMessageCreated = onDocumentCreated(
 
       const recipients = participants.filter((id) => id && id !== senderId);
       if (recipients.length === 0) return;
-
-      const senderDoc = await db
-          .collection("users_public")
-          .doc(senderId)
-          .get();
       const sender = senderDoc.data() || {};
       const senderName =
         safeString(sender.displayName, 80) ||

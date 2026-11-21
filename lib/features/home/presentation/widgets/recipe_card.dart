@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../../app/router/route_names.dart';
@@ -26,7 +27,6 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -37,6 +37,8 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+
+final RegExp _firstDigitsRegex = RegExp(r'\d+');
 
 class RecipeCard extends ConsumerWidget {
   const RecipeCard({
@@ -60,41 +62,66 @@ class RecipeCard extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final duration = recipeTotalDurationLabel(t, recipe);
-    final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
-    final personalization =
-        ref.watch(personalizationProvider).asData?.value ??
-        UserPersonalization.empty();
+    final pantryIndex = ref.watch(pantryMatchIndexProvider);
+    final cardPrefs = ref.watch(
+      personalizationProvider.select((s) {
+        final p = s.asData?.value;
+        if (p == null) {
+          return (
+            allergies: const <String>[],
+            foodProhibitions: const <String>[],
+            customTags: const <String>[],
+            cuisinePreferences: const <String>[],
+          );
+        }
+        return (
+          allergies: p.allergies,
+          foodProhibitions: p.foodProhibitions,
+          customTags: p.customTags,
+          cuisinePreferences: p.cuisinePreferences,
+        );
+      }),
+    );
 
-    final missingCount = const RecipePantryMatcher().countMissing(
+    final missingCount = const RecipePantryMatcher().countMissingWithIndex(
       recipe,
-      pantryLines,
+      pantryIndex,
     );
     final locale = Localizations.localeOf(context).languageCode;
 
     final matchedAllergens = <String>[];
     final matchedProhibitions = <String>[];
     final matchedCustom = <String>[];
-    final haystack =
-        '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
-            .toLowerCase();
+    final hasDietaryChecks =
+        cardPrefs.allergies.isNotEmpty ||
+        cardPrefs.foodProhibitions.isNotEmpty ||
+        cardPrefs.customTags.isNotEmpty;
+    if (hasDietaryChecks) {
+      final haystack =
+          '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
+              .toLowerCase();
 
-    for (final allergy in personalization.allergies) {
-      if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
-        matchedAllergens.add(allergy);
+      if (cardPrefs.allergies.isNotEmpty ||
+          cardPrefs.foodProhibitions.isNotEmpty) {
+        final risks = AllergenDictionary.matchDietaryRisks(
+          haystack: haystack,
+          allergies: cardPrefs.allergies,
+          prohibitions: cardPrefs.foodProhibitions,
+        );
+        matchedAllergens.addAll(risks.allergies);
+        matchedProhibitions.addAll(risks.prohibitions);
       }
-    }
-    for (final prohibition in personalization.foodProhibitions) {
-      if (AllergenDictionary.matchesProhibition(prohibition, haystack)) {
-        matchedProhibitions.add(prohibition);
-      }
-    }
-    for (final tag in personalization.customTags) {
-      if (haystack.contains(tag.toLowerCase())) {
-        matchedCustom.add(tag);
+      for (final tag in cardPrefs.customTags) {
+        if (haystack.contains(tag.toLowerCase())) {
+          matchedCustom.add(tag);
+        }
       }
     }
 
-    final sortedTags = _sortTags(recipe.tags, personalization).map((t) {
+    final sortedTags = _sortTags(
+      recipe.tags,
+      cardPrefs.cuisinePreferences,
+    ).map((t) {
       final translated = TagTranslator.translate(t, locale);
       return translated.isEmpty
           ? translated
@@ -288,7 +315,7 @@ class RecipeCard extends ConsumerWidget {
                       if (missingCount > 0)
                         _TagBadge(
                           label:
-                              '${t.servingCountOther(missingCount).toString().replaceFirst(RegExp(r'\d+'), missingCount.toString()).split(' ').first} ${t.missingIngredients.toLowerCase()}',
+                              '${t.servingCountOther(missingCount).toString().replaceFirst(_firstDigitsRegex, missingCount.toString()).split(' ').first} ${t.missingIngredients.toLowerCase()}',
                           tone: SleraBadgeTone.error,
                         )
                       else if (recipe.ingredients.isNotEmpty)
@@ -506,11 +533,15 @@ class RecipeCard extends ConsumerWidget {
     return RepaintBoundary(child: standardCard);
   }
 
-  List<String> _sortTags(List<String> tags, UserPersonalization prefs) {
+  List<String> _sortTags(
+    List<String> tags,
+    List<String> cuisinePreferences,
+  ) {
+    if (cuisinePreferences.isEmpty || tags.length < 2) return tags;
     final sorted = List<String>.from(tags);
     sorted.sort((a, b) {
-      final aMatch = prefs.cuisinePreferences.contains(a);
-      final bMatch = prefs.cuisinePreferences.contains(b);
+      final aMatch = cuisinePreferences.contains(a);
+      final bMatch = cuisinePreferences.contains(b);
       if (aMatch && !bMatch) return -1;
       if (!aMatch && bMatch) return 1;
       return 0;
@@ -563,11 +594,15 @@ class _StandardRecipeMenu extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
     final parentId = RecipeSocialOverridesNotifier.parentId(recipe.id);
-    final override = ref.watch(recipeSocialOverridesProvider)[parentId];
-    final savedIds = ref.watch(userSavedRecipeIdsProvider).value;
-    final isSaved =
-        override?.isSaved ??
-        (savedIds != null ? savedIds.contains(parentId) : recipe.isSavedByMe);
+    final overrideIsSaved = ref.watch(
+      recipeSocialOverridesProvider.select((map) => map[parentId]?.isSaved),
+    );
+    final savedInSet = ref.watch(
+      userSavedRecipeIdsProvider.select(
+        (asyncIds) => asyncIds.value?.contains(parentId),
+      ),
+    );
+    final isSaved = overrideIsSaved ?? savedInSet ?? recipe.isSavedByMe;
 
     return PopupMenuButton<String>(
       icon: AppIcon(

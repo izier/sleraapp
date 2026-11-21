@@ -19,27 +19,53 @@ abstract final class PantryIngredientIds {
     return localFromDisplayName(name);
   }
 
+  static final RegExp _nonAlphanumericOrUnderscoreRegExp =
+      RegExp(r'[^a-z0-9\s_]');
+  static final RegExp _multiSpaceRegExp = RegExp(r'\s+');
+  static final RegExp _noiseWordsRegExp = RegExp(
+    r'\b(?:to taste|as needed|secukupnya|fresh|segar|organik|organic|mentah|raw|beku|frozen|kupas|kupasan|lokal|local|impor|import|curah|pack|kemasan)\b',
+    caseSensitive: false,
+  );
+  static final Map<String, String> _localIdCache = {};
+  static final Map<String, bool> _canonicalAliasCache = {};
+
   static bool _hasCanonicalAlias(String value) {
     final raw = value.toLowerCase().trim();
     if (raw.isEmpty) return false;
-    if (_aliases.containsKey(raw)) return true;
+    final cached = _canonicalAliasCache[raw];
+    if (cached != null) return cached;
 
-    final cleaned = raw
-        .replaceAll('&', ' and ')
-        .replaceAll(RegExp(r'[^a-z0-9\s_]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (cleaned.isEmpty) return false;
-    if (_aliases.containsKey(cleaned)) return true;
+    bool result = false;
+    if (_aliases.containsKey(raw)) {
+      result = true;
+    } else {
+      final cleaned = raw
+          .replaceAll('&', ' and ')
+          .replaceAll(_nonAlphanumericOrUnderscoreRegExp, ' ')
+          .replaceAll(_multiSpaceRegExp, ' ')
+          .trim();
+      if (cleaned.isNotEmpty) {
+        if (_aliases.containsKey(cleaned)) {
+          result = true;
+        } else {
+          final spaceNormalized = cleaned
+              .replaceAll('_', ' ')
+              .replaceAll(_multiSpaceRegExp, ' ')
+              .trim();
+          if (_aliases.containsKey(spaceNormalized)) {
+            result = true;
+          } else {
+            final withoutNoise = _stripDescriptors(spaceNormalized);
+            result =
+                withoutNoise.isNotEmpty && _aliases.containsKey(withoutNoise);
+          }
+        }
+      }
+    }
 
-    final spaceNormalized = cleaned
-        .replaceAll('_', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (_aliases.containsKey(spaceNormalized)) return true;
-
-    final withoutNoise = _stripDescriptors(spaceNormalized);
-    return withoutNoise.isNotEmpty && _aliases.containsKey(withoutNoise);
+    if (_canonicalAliasCache.length > 2048) _canonicalAliasCache.clear();
+    _canonicalAliasCache[raw] = result;
+    return result;
   }
 
   /// Deterministic ID per normalized display name (one line per logical ingredient).
@@ -47,73 +73,58 @@ abstract final class PantryIngredientIds {
     final raw = displayName.toLowerCase().trim();
     if (raw.isEmpty) return 'unknown_ingredient';
 
-    // 1. Direct dictionary match
-    final direct = _aliases[raw];
-    if (direct != null) return direct;
+    final cached = _localIdCache[raw];
+    if (cached != null) return cached;
 
-    // 2. Normalized without special characters (converting & to and)
-    final cleaned = raw
-        .replaceAll('&', ' and ')
-        .replaceAll(RegExp(r'[^a-z0-9\s_]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (cleaned.isEmpty) return 'unknown_ingredient';
+    String resolve() {
+      // 1. Direct dictionary match
+      final direct = _aliases[raw];
+      if (direct != null) return direct;
 
-    final cleanedMatch = _aliases[cleaned];
-    if (cleanedMatch != null) return cleanedMatch;
+      // 2. Normalized without special characters (converting & to and)
+      final cleaned = raw
+          .replaceAll('&', ' and ')
+          .replaceAll(_nonAlphanumericOrUnderscoreRegExp, ' ')
+          .replaceAll(_multiSpaceRegExp, ' ')
+          .trim();
+      if (cleaned.isEmpty) return 'unknown_ingredient';
 
-    // 3. Normalize underscores to spaces (e.g. 'green_beans' -> 'green beans', 'filet_mignon' -> 'filet mignon')
-    final spaceNormalized = cleaned
-        .replaceAll('_', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (spaceNormalized.isNotEmpty && spaceNormalized != cleaned) {
-      final spaceMatch = _aliases[spaceNormalized];
-      if (spaceMatch != null) return spaceMatch;
+      final cleanedMatch = _aliases[cleaned];
+      if (cleanedMatch != null) return cleanedMatch;
+
+      // 3. Normalize underscores to spaces (e.g. 'green_beans' -> 'green beans', 'filet_mignon' -> 'filet mignon')
+      final spaceNormalized = cleaned
+          .replaceAll('_', ' ')
+          .replaceAll(_multiSpaceRegExp, ' ')
+          .trim();
+      if (spaceNormalized.isNotEmpty && spaceNormalized != cleaned) {
+        final spaceMatch = _aliases[spaceNormalized];
+        if (spaceMatch != null) return spaceMatch;
+      }
+
+      // 4. Strip common noise words / descriptors (e.g. "fresh", "segar", "organik", "to taste", "secukupnya")
+      final withoutNoise = _stripDescriptors(spaceNormalized);
+      if (withoutNoise.isNotEmpty && withoutNoise != spaceNormalized) {
+        final noiseMatch = _aliases[withoutNoise];
+        if (noiseMatch != null) return noiseMatch;
+      }
+
+      // 5. Standard slugify fallback
+      final slug = spaceNormalized.replaceAll(_multiSpaceRegExp, '_');
+      return slug.isEmpty ? 'unknown_ingredient' : slug;
     }
 
-    // 4. Strip common noise words / descriptors (e.g. "fresh", "segar", "organik", "to taste", "secukupnya")
-    final withoutNoise = _stripDescriptors(spaceNormalized);
-    if (withoutNoise.isNotEmpty && withoutNoise != spaceNormalized) {
-      final noiseMatch = _aliases[withoutNoise];
-      if (noiseMatch != null) return noiseMatch;
-    }
-
-    // 5. Standard slugify fallback
-    final slug = spaceNormalized.replaceAll(RegExp(r'\s+'), '_');
-    return slug.isEmpty ? 'unknown_ingredient' : slug;
+    final resolved = resolve();
+    if (_localIdCache.length > 2048) _localIdCache.clear();
+    _localIdCache[raw] = resolved;
+    return resolved;
   }
 
   static String _stripDescriptors(String input) {
-    var text = input;
-    // Strip leading/trailing qualifiers and culinary adverbs
-    const noiseWords = [
-      'to taste',
-      'as needed',
-      'secukupnya',
-      'fresh',
-      'segar',
-      'organik',
-      'organic',
-      'mentah',
-      'raw',
-      'beku',
-      'frozen',
-      'kupas',
-      'kupasan',
-      'lokal',
-      'local',
-      'impor',
-      'import',
-      'curah',
-      'pack',
-      'kemasan',
-    ];
-
-    for (final word in noiseWords) {
-      text = text.replaceAll(RegExp('\\b$word\\b', caseSensitive: false), ' ');
-    }
-    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return input
+        .replaceAll(_noiseWordsRegExp, ' ')
+        .replaceAll(_multiSpaceRegExp, ' ')
+        .trim();
   }
 
   static const Map<String, String> _aliases = {

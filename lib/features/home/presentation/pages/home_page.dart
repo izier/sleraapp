@@ -22,7 +22,6 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -57,6 +56,16 @@ class _HomePageState extends ConsumerState<HomePage> {
   var _isLoading = false;
   var _hasMore = true;
   var _usingRecipeFallback = false;
+  var _recipesVersion = 0;
+
+  int? _cachedRecipesVersion;
+  PantryMatchIndex? _cachedPantryIndex;
+  List<PantryRecipeMatch>? _cachedPantryMatches;
+  HomeFilter? _cachedFilter;
+  bool? _cachedNeedsOven;
+  bool? _cachedNeedsAirFryer;
+  ({int readyCount, int matchCount, List<Recipe> filteredRecipes})?
+      _cachedFeedMetrics;
 
   @override
   void initState() {
@@ -120,26 +129,29 @@ class _HomePageState extends ConsumerState<HomePage> {
             .get();
         usedFallback = true;
       }
-      final user = ref.read(authStateProvider).value;
+      final userId = ref.read(currentUserIdProvider);
+      final blockedUsers =
+          ref.read(blockedUsersProvider).value ?? const <String>{};
       final parsedRecipes = snapshot.docs
           .map(
             (doc) => RecipeModel.fromMap(
               doc.id,
               doc.data(),
-              currentUserId: user?.id,
+              currentUserId: userId,
             ),
           )
-          .where((r) {
-            final blockedUsers = ref.read(blockedUsersProvider).value ?? {};
-            return !blockedUsers.contains(r.authorId);
-          })
+          .where((r) => !blockedUsers.contains(r.authorId))
           .toList();
       parsedRecipes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final recipes = await RecipeSocialStateHydrator.hydrateAll(
-        recipes: parsedRecipes,
-        userId: user?.id,
-      );
-      final authorProfiles = await _fetchMissingAuthorProfilesSafely(recipes);
+      final results = await Future.wait<Object>([
+        RecipeSocialStateHydrator.hydrateAll(
+          recipes: parsedRecipes,
+          userId: userId,
+        ),
+        _fetchMissingAuthorProfilesSafely(parsedRecipes),
+      ]);
+      final recipes = results[0] as List<Recipe>;
+      final authorProfiles = results[1] as Map<String, UserProfile>;
 
       if (!mounted) return;
       setState(() {
@@ -151,6 +163,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         _recipes
           ..clear()
           ..addAll(mergedRecipes);
+        _recipesVersion++;
         _lastDocument = snapshot.docs.isEmpty
             ? _lastDocument
             : snapshot.docs.last;
@@ -172,6 +185,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() {
       _recipes.clear();
       _authorProfiles.clear();
+      _recipesVersion++;
       _lastDocument = null;
       _hasMore = true;
       _usingRecipeFallback = false;
@@ -179,65 +193,123 @@ class _HomePageState extends ConsumerState<HomePage> {
     await _loadMore();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final parserState = ref.watch(recipeParserControllerProvider);
-    final filter = ref.watch(homeFilterProvider);
-    final pantry = ref.watch(pantryLinesProvider).asData?.value ?? [];
-    final personalization =
-        ref.watch(personalizationProvider).asData?.value ??
-        UserPersonalization.empty();
+  static bool _recipeMissingAppliances(
+    Recipe recipe, {
+    required bool needsOvenCheck,
+    required bool needsAirFryerCheck,
+  }) {
+    if (!needsOvenCheck && !needsAirFryerCheck) return false;
+    for (final s in recipe.steps) {
+      final lower = s.instruction.toLowerCase();
+      if (needsOvenCheck && lower.contains('oven')) return true;
+      if (needsAirFryerCheck && lower.contains('air fryer')) return true;
+    }
+    return false;
+  }
+
+  ({int readyCount, int matchCount, List<Recipe> filteredRecipes})
+      _computeFeedMetrics({
+    required HomeFilter filter,
+    required PantryMatchIndex pantryIndex,
+    required List<PantryRecipeMatch> pantryMatches,
+    required bool needsOvenCheck,
+    required bool needsAirFryerCheck,
+  }) {
+    final cached = _cachedFeedMetrics;
+    if (cached != null &&
+        _cachedRecipesVersion == _recipesVersion &&
+        identical(_cachedPantryIndex, pantryIndex) &&
+        identical(_cachedPantryMatches, pantryMatches) &&
+        _cachedFilter == filter &&
+        _cachedNeedsOven == needsOvenCheck &&
+        _cachedNeedsAirFryer == needsAirFryerCheck) {
+      return cached;
+    }
+
     const matcher = RecipePantryMatcher();
-    final pantryIndex = PantryMatchIndex.fromPantry(
-      pantry,
-      assumeImplicitStaples: true,
-    );
-    final pantryMatches = ref.watch(pantryMatchedRecipesProvider);
     final candidateById = <String, Recipe>{
       for (final r in _recipes) r.id: r,
       for (final match in pantryMatches) match.recipe.id: match.recipe,
     };
-    final candidateRecipes = candidateById.values.toList(growable: false);
 
-    bool hasMissingAppliances(Recipe r) => r.steps.any((s) {
-          final lower = s.instruction.toLowerCase();
-          if (!personalization.appliances.contains('Oven') &&
-              lower.contains('oven')) {
-            return true;
-          }
-          if (!personalization.appliances.contains('Air Fryer') &&
-              lower.contains('air fryer')) {
-            return true;
-          }
-          return false;
-        });
+    var readyCount = 0;
+    var matchCount = 0;
+    final ineligibleIds = <String>{};
+    final filteredCandidates = <Recipe>[];
 
-    final eligibleCandidates =
-        candidateRecipes.where((r) => !hasMissingAppliances(r)).toList();
-
-    final readyCount = eligibleCandidates
-        .where((r) => matcher.isReadyToCookWithIndex(r, pantryIndex))
-        .length;
-    final matchCount = eligibleCandidates
-        .where((r) => matcher.countMissingWithIndex(r, pantryIndex) <= 2)
-        .length;
-
-    final filteredRecipes = (filter == HomeFilter.all
-            ? _recipes
-            : eligibleCandidates)
-        .where((r) {
-      if (hasMissingAppliances(r)) return false;
-
-      if (filter == HomeFilter.pantryOnly) {
-        return matcher.countMissingWithIndex(r, pantryIndex) <= 2;
+    for (final r in candidateById.values) {
+      if (_recipeMissingAppliances(
+        r,
+        needsOvenCheck: needsOvenCheck,
+        needsAirFryerCheck: needsAirFryerCheck,
+      )) {
+        ineligibleIds.add(r.id);
+        continue;
       }
-      if (filter == HomeFilter.zeroSpend) {
-        return matcher.isReadyToCookWithIndex(r, pantryIndex);
+
+      final missing = matcher.countMissingWithIndex(r, pantryIndex);
+      if (missing == 0) {
+        readyCount++;
+        matchCount++;
+        if (filter == HomeFilter.zeroSpend || filter == HomeFilter.pantryOnly) {
+          filteredCandidates.add(r);
+        }
+      } else if (missing <= 2) {
+        matchCount++;
+        if (filter == HomeFilter.pantryOnly) {
+          filteredCandidates.add(r);
+        }
       }
-      return true;
-    }).toList();
+    }
+
+    final filteredRecipes = filter == HomeFilter.all
+        ? (ineligibleIds.isEmpty
+              ? List<Recipe>.unmodifiable(_recipes)
+              : _recipes
+                    .where((r) => !ineligibleIds.contains(r.id))
+                    .toList(growable: false))
+        : List<Recipe>.unmodifiable(filteredCandidates);
+
+    final computed = (
+      readyCount: readyCount,
+      matchCount: matchCount,
+      filteredRecipes: filteredRecipes,
+    );
+    _cachedRecipesVersion = _recipesVersion;
+    _cachedPantryIndex = pantryIndex;
+    _cachedPantryMatches = pantryMatches;
+    _cachedFilter = filter;
+    _cachedNeedsOven = needsOvenCheck;
+    _cachedNeedsAirFryer = needsAirFryerCheck;
+    _cachedFeedMetrics = computed;
+    return computed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final filter = ref.watch(homeFilterProvider);
+    final appliances = ref.watch(
+      personalizationProvider.select(
+        (s) => s.asData?.value.appliances ?? const <String>[],
+      ),
+    );
+    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
+    final pantryMatches = ref.watch(pantryMatchedRecipesProvider);
+
+    final needsOvenCheck = !appliances.contains('Oven');
+    final needsAirFryerCheck = !appliances.contains('Air Fryer');
+    final metrics = _computeFeedMetrics(
+      filter: filter,
+      pantryIndex: pantryIndex,
+      pantryMatches: pantryMatches,
+      needsOvenCheck: needsOvenCheck,
+      needsAirFryerCheck: needsAirFryerCheck,
+    );
+    final readyCount = metrics.readyCount;
+    final matchCount = metrics.matchCount;
+    final filteredRecipes = metrics.filteredRecipes;
 
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
       MediaQuery.sizeOf(context).width,
@@ -245,8 +317,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
 
     final now = DateTime.now();
-    final user = ref.watch(authStateProvider).value;
-    final rawName = user?.displayName.trim();
+    final rawName = ref
+        .watch(authStateProvider.select((s) => s.asData?.value?.displayName))
+        ?.trim();
     final name = (rawName != null && rawName.isNotEmpty)
         ? rawName.split(' ').first
         : t.homeGreetingChef;
@@ -275,45 +348,52 @@ class _HomePageState extends ConsumerState<HomePage> {
               scrolledUnderElevation: 0,
               title: Text(greetingTitle),
               actions: [
-                parserState.when(
-                  data: (job) => job != null && job.isBusy
-                      ? Tooltip(
-                          message: t.parsingInBackground,
-                          child: InkResponse(
-                            radius: 22,
-                            onTap: () => RecipeImportSheet.show(context),
-                            child: const SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: Center(
-                                child: AppleLoadingIndicator(
-                                  size: AppIconSize.control,
-                                  strokeWidth: 2,
+                Consumer(
+                  builder: (context, ref, _) {
+                    final parserState = ref.watch(
+                      recipeParserControllerProvider,
+                    );
+                    return parserState.when(
+                      data: (job) => job != null && job.isBusy
+                          ? Tooltip(
+                              message: t.parsingInBackground,
+                              child: InkResponse(
+                                radius: 22,
+                                onTap: () => RecipeImportSheet.show(context),
+                                child: const SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Center(
+                                    child: AppleLoadingIndicator(
+                                      size: AppIconSize.control,
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
                                 ),
                               ),
+                            )
+                          : SleraIconButton.tonal(
+                              appIcon: AppIcons.aiSparkles,
+                              tooltip: t.magicAiParser,
+                              onPressed: () => RecipeImportSheet.show(context),
                             ),
+                      loading: () => const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: AppleLoadingIndicator(
+                            size: AppIconSize.control,
+                            strokeWidth: 2,
                           ),
-                        )
-                      : SleraIconButton.tonal(
-                          appIcon: AppIcons.aiSparkles,
-                          tooltip: t.magicAiParser,
-                          onPressed: () => RecipeImportSheet.show(context),
                         ),
-                  loading: () => const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: AppleLoadingIndicator(
-                        size: AppIconSize.control,
-                        strokeWidth: 2,
                       ),
-                    ),
-                  ),
-                  error: (_, _) => SleraIconButton.tonal(
-                    appIcon: AppIcons.aiSparkles,
-                    tooltip: t.magicAiParser,
-                    onPressed: () => RecipeImportSheet.show(context),
-                  ),
+                      error: (_, _) => SleraIconButton.tonal(
+                        appIcon: AppIcons.aiSparkles,
+                        tooltip: t.magicAiParser,
+                        onPressed: () => RecipeImportSheet.show(context),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Consumer(
@@ -392,14 +472,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   0,
                   FloatingNavBar.totalHeight(context),
                 ),
-                sliver: SliverToBoxAdapter(
-                  child: AdaptiveContentWidth(
-                    child: ShortRecipeRecommendationWidget(
-                      recipes: filteredRecipes,
-                      authorProfiles: _authorProfiles,
-                      sidePadding: sidePadding,
-                    ),
-                  ),
+                sliver: SliverShortRecipeRecommendationWidget(
+                  recipes: filteredRecipes,
+                  authorProfiles: _authorProfiles,
+                  sidePadding: sidePadding,
                 ),
               )
             else if (_isLoading)

@@ -7,7 +7,6 @@ import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
@@ -21,6 +20,7 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../domain/entities/recipe_rating.dart';
+import '../providers/recipe_provider.dart';
 import 'rating_sheet.dart';
 
 class RatingListSheet extends ConsumerWidget {
@@ -43,35 +43,15 @@ class RatingListSheet extends ConsumerWidget {
         ? recipeId.split('_var_').first
         : recipeId;
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('recipe_ratings')
-          .where('recipeId', isEqualTo: parentRecipeId)
-          .orderBy('createdAt', descending: true)
-          .snapshots()
-          .handleError((error) {
-            if (error is FirebaseException &&
-                error.code == 'failed-precondition') {
-              debugPrint('\n\n[Firestore Index Required]\n$error\n\n');
-            }
-          }),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: AppEmptyState.error(title: t.unableToLoadReviews),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: AppleLoadingIndicator());
-        }
+    final ratingsAsync = ref.watch(recipeRatingsProvider(parentRecipeId));
 
-        final ratings =
-            snapshot.data?.docs
-                .map((doc) => RecipeRating.fromMap(doc.id, doc.data()))
-                .toList() ??
-            [];
-
+    return ratingsAsync.when(
+      error: (_, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: AppEmptyState.error(title: t.unableToLoadReviews),
+      ),
+      loading: () => const Center(child: AppleLoadingIndicator()),
+      data: (ratings) {
         if (ratings.isEmpty) {
           return Center(
             child: AppEmptyState(
@@ -109,7 +89,7 @@ class RatingListSheet extends ConsumerWidget {
           if (aFollowed && !bFollowed) return -1;
           if (bFollowed && !aFollowed) return 1;
 
-          // 3. Then by date (already sorted by query, but sort is stable)
+          // 3. Then by date (already sorted by provider, and sort is stable)
           return 0;
         });
 
@@ -322,8 +302,8 @@ class _RatingMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
-    final isOwner = currentUser?.id == rating.userId;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isOwner = currentUserId == rating.userId;
 
     return PopupMenuButton<String>(
       icon: AppIcon(

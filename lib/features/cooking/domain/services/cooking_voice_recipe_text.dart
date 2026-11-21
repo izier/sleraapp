@@ -2,11 +2,13 @@ import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/step.dart';
 
+final RegExp _languageSeparatorRegex = RegExp('[-_]');
+
 Recipe cookingVoiceRecipeForLanguage(Recipe recipe, String languageCode) {
   final targetLanguage = languageCode
       .trim()
       .toLowerCase()
-      .split(RegExp('[-_]'))
+      .split(_languageSeparatorRegex)
       .first;
   if (targetLanguage.isEmpty ||
       targetLanguage == recipe.originalLanguage.trim().toLowerCase()) {

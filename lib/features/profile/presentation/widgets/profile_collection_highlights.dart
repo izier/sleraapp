@@ -17,13 +17,14 @@ import '../../../lists/presentation/widgets/create_list_dialog.dart';
 
 /// Stream of public lists for any given user.
 final userPublicCollectionsProvider =
-    StreamProvider.family<List<SleraList>, String>((ref, userId) {
+    StreamProvider.autoDispose.family<List<SleraList>, String>((ref, userId) {
       if (userId.isEmpty) return Stream.value([]);
 
       return FirebaseFirestore.instance
           .collection('lists')
           .where('userId', isEqualTo: userId)
           .where('visibility', isEqualTo: 'public')
+          .limit(50)
           .snapshots()
           .map((snap) {
             final list = snap.docs
@@ -171,6 +172,8 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                           ? CachedNetworkImage(
                               imageUrl: collection.coverImageUrl!,
                               fit: BoxFit.cover,
+                              memCacheWidth: 160,
+                              memCacheHeight: 160,
                               placeholder: (_, _) =>
                                   Container(color: ext.surfaceAltColor),
                               errorWidget: (_, _, _) => _fallbackCover(ext),

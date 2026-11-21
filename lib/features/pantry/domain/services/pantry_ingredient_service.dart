@@ -6,11 +6,51 @@ class PantryIngredientService {
   PantryIngredientService(this._firestore);
   final FirebaseFirestore _firestore;
 
+  final Map<String, String?> _brandResolutionCache = {};
+  final Map<String, bool> _ingredientDocExistsCache = {};
+  final Map<String, bool> _ingredientAliasExistsCache = {};
+
+  /// Checks whether a canonical ingredient document exists by slug, using a
+  /// bounded in-memory cache to avoid repeat Firestore reads on common items.
+  Future<bool> ingredientDocExists(String cleanSlug) async {
+    if (cleanSlug.isEmpty || cleanSlug == 'unknown_ingredient') return false;
+    final cached = _ingredientDocExistsCache[cleanSlug];
+    if (cached != null) return cached;
+
+    final doc = await _firestore.collection('ingredients').doc(cleanSlug).get();
+    if (_ingredientDocExistsCache.length >= 512) {
+      _ingredientDocExistsCache.clear();
+    }
+    return _ingredientDocExistsCache[cleanSlug] = doc.exists;
+  }
+
+  /// Checks whether any canonical ingredient lists [normalizedName] in `aliases`.
+  Future<bool> ingredientAliasExists(String normalizedName) async {
+    final normalized = normalizedName.toLowerCase().trim();
+    if (normalized.isEmpty) return false;
+    final cached = _ingredientAliasExistsCache[normalized];
+    if (cached != null) return cached;
+
+    final snapshot = await _firestore
+        .collection('ingredients')
+        .where('aliases', arrayContains: normalized)
+        .limit(1)
+        .get();
+    if (_ingredientAliasExistsCache.length >= 512) {
+      _ingredientAliasExistsCache.clear();
+    }
+    return _ingredientAliasExistsCache[normalized] = snapshot.docs.isNotEmpty;
+  }
+
   /// Resolves a branded product name to its generic ingredient ID.
   ///
   /// Example: "Mi Sedaap Goreng" -> "instant_noodles"
   Future<String?> resolveBrandToIngredient(String brandName) async {
     final normalized = brandName.toLowerCase().trim();
+    if (normalized.isEmpty) return null;
+    if (_brandResolutionCache.containsKey(normalized)) {
+      return _brandResolutionCache[normalized];
+    }
 
     // Check products collection (replaces products_canonical)
     final snapshot = await _firestore
@@ -19,17 +59,20 @@ class PantryIngredientService {
         .limit(1)
         .get();
 
+    String? resolved;
     if (snapshot.docs.isNotEmpty) {
       final data = snapshot.docs.first.data();
       final moderationStatus = data['moderationStatus']?.toString();
-      if (moderationStatus != null && moderationStatus != 'accepted') {
-        return null;
+      if ((moderationStatus == null || moderationStatus == 'accepted') &&
+          data['generated'] != true) {
+        resolved = data['ingredientId'] as String?;
       }
-      if (data['generated'] == true) return null;
-      return data['ingredientId'] as String?;
     }
 
-    return null;
+    if (_brandResolutionCache.length >= 512) {
+      _brandResolutionCache.clear();
+    }
+    return _brandResolutionCache[normalized] = resolved;
   }
 
   /// Resolves any raw ingredient string to a generic ingredient ID.
@@ -38,8 +81,7 @@ class PantryIngredientService {
     final cleanSlug = PantryIngredientIds.localFromDisplayName(name);
 
     // 1. Check if direct slug document exists in ingredients collection
-    final doc = await _firestore.collection('ingredients').doc(cleanSlug).get();
-    if (doc.exists) return cleanSlug;
+    if (await ingredientDocExists(cleanSlug)) return cleanSlug;
 
     // 2. Query ingredients collection for alias matching
     final normalized = name.toLowerCase().trim();
@@ -69,6 +111,7 @@ class PantryIngredientService {
   }) async {
     final normalized = brandName.toLowerCase().trim();
     final docId = normalized.replaceAll(' ', '_');
+    _brandResolutionCache[normalized] = ingredientId;
 
     await _firestore.collection('product_mapping_contributions').add({
       'productId': docId,

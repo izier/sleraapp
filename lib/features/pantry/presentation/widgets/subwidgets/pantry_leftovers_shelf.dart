@@ -100,6 +100,11 @@ class _LeftoverCard extends StatelessWidget {
   final VoidCallback onFinishAll;
   final VoidCallback onDiscard;
 
+  static final RegExp _leftoversSuffixRegex = RegExp(
+    r'\s+leftovers',
+    caseSensitive: false,
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -107,7 +112,7 @@ class _LeftoverCard extends StatelessWidget {
 
     // Clean dish name from "leftovers" suffix
     final cleanTitle = item.displayName
-        .replaceAll(RegExp(r'\s+leftovers', caseSensitive: false), '')
+        .replaceAll(_leftoversSuffixRegex, '')
         .trim();
 
     final now = DateTime.now();

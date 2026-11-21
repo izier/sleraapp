@@ -17,6 +17,16 @@ class CulinaryQuantityTerms {
     'cubit',
   ];
 
+  static final List<RegExp> _asNeededPhraseRegexes = [
+    for (final phrase in _asNeededPhrases)
+      RegExp(r'(^|\s)' + RegExp.escape(phrase) + r'($|\s)'),
+  ];
+  static final RegExp _connectorWordsRegex = RegExp(
+    r'\b(with|dengan|for|untuk)\b',
+  );
+  static final RegExp _punctuationRegex = RegExp(r'[,.()]+');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+
   static bool isAsNeededUnit(String unit) {
     final normalized = unit.trim().toLowerCase();
     return normalized == asNeededUnit ||
@@ -29,32 +39,28 @@ class CulinaryQuantityTerms {
   static bool containsAsNeededPhrase(String value) {
     final normalized = _normalize(value);
     if (normalized.isEmpty) return false;
-    return _asNeededPhrases.any((phrase) {
-      return RegExp(
-        r'(^|\s)' + RegExp.escape(phrase) + r'($|\s)',
-      ).hasMatch(normalized);
-    });
+    for (final regex in _asNeededPhraseRegexes) {
+      if (regex.hasMatch(normalized)) return true;
+    }
+    return false;
   }
 
   static String stripAsNeededPhrases(String value) {
     var result = _normalize(value);
-    for (final phrase in _asNeededPhrases) {
-      result = result.replaceAll(
-        RegExp(r'(^|\s)' + RegExp.escape(phrase) + r'($|\s)'),
-        ' ',
-      );
+    for (final regex in _asNeededPhraseRegexes) {
+      result = result.replaceAll(regex, ' ');
     }
     return result
-        .replaceAll(RegExp(r'\b(with|dengan|for|untuk)\b'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_connectorWordsRegex, ' ')
+        .replaceAll(_whitespaceRegex, ' ')
         .trim();
   }
 
   static String _normalize(String value) {
     return value
         .toLowerCase()
-        .replaceAll(RegExp(r'[,.()]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_punctuationRegex, ' ')
+        .replaceAll(_whitespaceRegex, ' ')
         .trim();
   }
 }

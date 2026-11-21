@@ -308,14 +308,21 @@ const getRegionalMarketBasket = onCall(async (request) => {
   const uniqueIds = [...new Set(docIdsToFetch)].slice(0, 100);
   const fetchedDocs = [];
 
-  for (const id of uniqueIds) {
+  if (uniqueIds.length > 0) {
     try {
-      const snap = await db.collection("ingredient_price_index").doc(id).get();
-      if (snap.exists) {
-        fetchedDocs.push(snap.data());
+      const indexCol = db.collection("ingredient_price_index");
+      const refs = uniqueIds.map((id) => indexCol.doc(id));
+      const snapshots = await db.getAll(...refs);
+      for (const snap of snapshots) {
+        if (snap.exists) {
+          fetchedDocs.push(snap.data());
+        }
       }
     } catch (err) {
-      logger.warn("Failed fetching index doc", {id, err: err.message});
+      logger.warn("Failed fetching index docs batch", {
+        count: uniqueIds.length,
+        err: err.message,
+      });
     }
   }
 

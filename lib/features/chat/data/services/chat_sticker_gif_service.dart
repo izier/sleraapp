@@ -1014,7 +1014,7 @@ class ChatStickerGifService {
             category.toLowerCase(),
             ...title
                 .toLowerCase()
-                .split(RegExp(r'\s+'))
+                .split(_whitespaceRegex)
                 .where((w) => w.length > 2),
           ],
         ),
@@ -1022,6 +1022,8 @@ class ChatStickerGifService {
     }
     return gifs;
   }
+
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
 
   /// Parses Tenor V1 Sticker API JSON payload (`searchfilter=sticker`) into [ChatSticker] entities.
   static List<ChatSticker> parseTenorStickerResponse(
@@ -1069,7 +1071,7 @@ class ChatStickerGifService {
           imageUrl: stickerUrl,
           tags: name
               .toLowerCase()
-              .split(RegExp(r'\s+'))
+              .split(_whitespaceRegex)
               .where((w) => w.length > 2)
               .toList(),
         ),

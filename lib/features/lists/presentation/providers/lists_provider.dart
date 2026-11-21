@@ -6,19 +6,22 @@ import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/slera_list_item.dart';
 import '../../domain/entities/slera_list.dart';
 
+final _listsEpochFallback = DateTime(2000);
+
 /// Stream of all public lists for discovery and search.
 final allPublicListsProvider = StreamProvider<List<SleraList>>((ref) {
   return FirebaseFirestore.instance
       .collection('lists')
       .where('visibility', isEqualTo: 'public')
+      .limit(60)
       .snapshots()
       .map((snap) {
     final list = snap.docs
         .map((doc) => SleraList.fromMap(doc.id, doc.data()))
         .toList();
     list.sort((a, b) {
-      final aDate = a.updatedAt ?? a.createdAt ?? DateTime(2000);
-      final bDate = b.updatedAt ?? b.createdAt ?? DateTime(2000);
+      final aDate = a.updatedAt ?? a.createdAt ?? _listsEpochFallback;
+      final bDate = b.updatedAt ?? b.createdAt ?? _listsEpochFallback;
       return bDate.compareTo(aDate);
     });
     return list;
@@ -27,8 +30,8 @@ final allPublicListsProvider = StreamProvider<List<SleraList>>((ref) {
 
 /// Stream of all lists the current user owns or collaborates on.
 final userListsProvider = StreamProvider<List<SleraList>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
     return Stream.value([]);
   }
 
@@ -37,12 +40,14 @@ final userListsProvider = StreamProvider<List<SleraList>>((ref) {
   // Stream lists where user is the creator or a collaborator
   return firestore
       .collection('lists')
-      .where('collaboratorIds', arrayContains: user.id)
+      .where('collaboratorIds', arrayContains: userId)
+      .limit(100)
       .snapshots()
       .asyncMap((collabSnap) async {
         final ownedSnap = await firestore
             .collection('lists')
-            .where('userId', isEqualTo: user.id)
+            .where('userId', isEqualTo: userId)
+            .limit(100)
             .get();
 
         final map = <String, SleraList>{};
@@ -57,8 +62,8 @@ final userListsProvider = StreamProvider<List<SleraList>>((ref) {
 
         final list = map.values.toList();
         list.sort((a, b) {
-          final aDate = a.updatedAt ?? a.createdAt ?? DateTime(2000);
-          final bDate = b.updatedAt ?? b.createdAt ?? DateTime(2000);
+          final aDate = a.updatedAt ?? a.createdAt ?? _listsEpochFallback;
+          final bDate = b.updatedAt ?? b.createdAt ?? _listsEpochFallback;
           return bDate.compareTo(aDate);
         });
 
@@ -68,7 +73,7 @@ final userListsProvider = StreamProvider<List<SleraList>>((ref) {
 
 /// Stream of a specific list by its document ID.
 final listDetailProvider =
-    StreamProvider.family<SleraList?, String>((ref, listId) {
+    StreamProvider.autoDispose.family<SleraList?, String>((ref, listId) {
   if (listId.isEmpty) return Stream.value(null);
 
   return FirebaseFirestore.instance
@@ -83,34 +88,57 @@ final listDetailProvider =
 
 /// Stream of saved video bites for the current user.
 final savedBitesProvider = StreamProvider<List<VideoPost>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value([]);
 
   final firestore = FirebaseFirestore.instance;
 
   return firestore
       .collection('users')
-      .doc(user.id)
+      .doc(userId)
       .collection('saved_bites')
       .orderBy('savedAt', descending: true)
+      .limit(100)
       .snapshots()
       .asyncMap((snapshot) async {
         if (snapshot.docs.isEmpty) return <VideoPost>[];
 
         final biteIds = snapshot.docs.map((d) => d.id).toList();
-        final posts = <VideoPost>[];
+        final uniqueIds = biteIds
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .toList(growable: false);
+        if (uniqueIds.isEmpty) return <VideoPost>[];
 
-        for (final biteId in biteIds) {
-          try {
-            final postDoc =
-                await firestore.collection('video_posts').doc(biteId).get();
-            if (postDoc.exists && postDoc.data() != null) {
-              posts.add(VideoPost.fromMap(postDoc.id, postDoc.data()!));
+        final postsById = <String, VideoPost>{};
+        final chunks = <List<String>>[
+          for (var i = 0; i < uniqueIds.length; i += 30)
+            uniqueIds.sublist(
+              i,
+              (i + 30) < uniqueIds.length ? (i + 30) : uniqueIds.length,
+            ),
+        ];
+
+        try {
+          final snapshots = await Future.wait(
+            chunks.map(
+              (chunk) => firestore
+                  .collection('video_posts')
+                  .where(FieldPath.documentId, whereIn: chunk)
+                  .get(),
+            ),
+          );
+          for (final snap in snapshots) {
+            for (final doc in snap.docs) {
+              postsById[doc.id] = VideoPost.fromMap(doc.id, doc.data());
             }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
 
-        return posts;
+        return [
+          for (final biteId in biteIds)
+            if (postsById[biteId] != null) postsById[biteId]!,
+        ];
       });
 });
 

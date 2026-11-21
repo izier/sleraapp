@@ -33,6 +33,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../kitchen/presentation/widgets/kitchen_switcher_sheet.dart';
 import '../../domain/entities/household_invitation.dart';
 import '../providers/household_invitation_provider.dart';
+import '../providers/social_provider.dart';
 import '../providers/household_provider.dart';
 import 'settings_detail_pages.dart';
 
@@ -75,7 +76,17 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authStateProvider).value;
+    final user = ref.watch(
+      authStateProvider.select((s) {
+        final u = s.asData?.value;
+        if (u == null) return null;
+        return (
+          id: u.id,
+          currentHouseholdId: u.currentHouseholdId,
+          subscriptionTier: u.subscriptionTier,
+        );
+      }),
+    );
     final t = AppLocalizations.of(context)!;
     final isEmbedded = SettingsDetailPaneScope.isEmbedded(context);
 
@@ -128,21 +139,19 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       );
     }
 
+    final householdAsync = ref.watch(
+      householdDocProvider(user.currentHouseholdId!),
+    );
+
     return _HouseholdSettingsShell(
       title: t.householdSettings,
       embedded: isEmbedded,
       standaloneAppBar: false,
-      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('households')
-            .doc(user.currentHouseholdId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: AppleLoadingIndicator());
-          }
-
-          final data = snapshot.data!.data() ?? {};
+      child: householdAsync.when(
+        loading: () => const Center(child: AppleLoadingIndicator()),
+        error: (_, _) => const Center(child: AppleLoadingIndicator()),
+        data: (rawData) {
+          final data = rawData ?? const <String, dynamic>{};
           final memberIds = List<String>.from(data['memberIds'] ?? []);
           final householdName = data['name']?.toString() ?? t.storageOther;
           final ownerId = data['ownerId']?.toString();
@@ -728,7 +737,7 @@ class _HouseholdSettingsShell extends StatelessWidget {
   }
 }
 
-class _MemberTile extends StatelessWidget {
+class _MemberTile extends ConsumerWidget {
   const _MemberTile({
     required this.memberId,
     required this.isOwner,
@@ -744,25 +753,23 @@ class _MemberTile extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
+    final profileAsync = ref.watch(userProfileProvider(memberId));
 
-    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      future: FirebaseFirestore.instance
-          .collection('users_public')
-          .doc(memberId)
-          .get(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox(height: 56);
-        final data = snapshot.data!.data() ?? {};
-        final displayName =
-            data['displayName']?.toString() ??
-            data['username']?.toString() ??
-            t.unknownUser;
+    return profileAsync.when(
+      loading: () => const SizedBox(height: 56),
+      error: (_, _) => const SizedBox(height: 56),
+      data: (profile) {
+        final displayName = (profile?.displayName.isNotEmpty ?? false)
+            ? profile!.displayName
+            : ((profile?.username.isNotEmpty ?? false)
+                  ? profile!.username
+                  : t.unknownUser);
 
         return SleraListTile(
-          leading: UserAvatar(url: data['avatarUrl']?.toString(), radius: 18),
+          leading: UserAvatar(url: profile?.avatarUrl, radius: 18),
           title: displayName,
           subtitle: isOwner ? t.owner : null,
           trailing: canRemove

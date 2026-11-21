@@ -219,14 +219,16 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
 
                   try {
                     final storage = ref.read(storageServiceProvider);
-                    final List<String> imageUrls = [];
-                    for (final path in _localImagePaths) {
-                      final url = await storage.uploadRecipeImage(
-                        userId: user.id,
-                        filePath: path,
-                      );
-                      imageUrls.add(url);
-                    }
+                    final imageUrls = _localImagePaths.isEmpty
+                        ? const <String>[]
+                        : await Future.wait(
+                            _localImagePaths.map(
+                              (path) => storage.uploadRecipeImage(
+                                userId: user.id,
+                                filePath: path,
+                              ),
+                            ),
+                          );
 
                     final cookCount = cookCountAsync.asData?.value ?? 0;
                     final parentRecipeId = widget.recipeId.contains('_var_')

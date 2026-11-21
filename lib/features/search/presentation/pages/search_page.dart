@@ -42,7 +42,7 @@ import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
@@ -133,7 +133,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
   bool _showBitesTab = true;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
-  final _recipeScrollController = ScrollController();
   var _isSearchFocused = false;
 
   final List<Recipe> _recipes = [];
@@ -145,7 +144,21 @@ class _SearchPageState extends ConsumerState<SearchPage>
   var _recipeLoading = false;
   var _recipeHasMore = true;
   var _usingRecipeFallback = false;
+  var _recipesVersion = 0;
   Object? _recipeError;
+
+  int? _cachedFilterRecipesVersion;
+  String? _cachedFilterQuery;
+  String? _cachedTagsKey;
+  String? _cachedDifficulty;
+  String? _cachedTime;
+  String? _cachedPantryMatch;
+  String? _cachedDietary;
+  bool? _cachedAllergens;
+  String? _cachedSortBy;
+  PantryMatchIndex? _cachedSearchPantryIndex;
+  UserPersonalization? _cachedSearchPersonalization;
+  List<Recipe>? _cachedFilteredRecipes;
 
   // Sorting and Filtering
   String _sortBy = 'newest'; // newest, popular, quickest, rating, pantry
@@ -168,7 +181,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
       length: _showBitesTab ? 4 : 3,
       vsync: this,
     );
-    _recipeScrollController.addListener(_onRecipeScroll);
     _searchFocusNode.addListener(_onSearchFocusChange);
 
     // Task 2: Handle initial tag from query params
@@ -194,7 +206,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _searchFocusNode.removeListener(_onSearchFocusChange);
     _searchFocusNode.dispose();
     _searchController.dispose();
-    _recipeScrollController.dispose();
     super.dispose();
   }
 
@@ -204,18 +215,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
     }
   }
 
-  void _onRecipeScroll() {
-    if (_tabController.index != 0) return;
-    if (_recipeScrollController.position.extentAfter > 360) return;
-    _loadMoreRecipes();
-  }
-
   Future<void> _loadMoreRecipes({bool clear = false}) async {
     if (_recipeLoading || (!_recipeHasMore && !clear)) return;
     setState(() {
       if (clear) {
         _recipes.clear();
         _authorProfiles.clear();
+        _recipesVersion++;
         _lastRecipeDoc = null;
         _recipeHasMore = true;
         _usingRecipeFallback = false;
@@ -246,22 +252,26 @@ class _SearchPageState extends ConsumerState<SearchPage>
             .limit(_recipePageSize)
             .get();
       }
-      final user = ref.read(authStateProvider).value;
+      final userId = ref.read(currentUserIdProvider);
       final parsedBatch = snapshot.docs
           .map(
             (doc) => RecipeModel.fromMap(
               doc.id,
               doc.data(),
-              currentUserId: user?.id,
+              currentUserId: userId,
             ),
           )
           .toList();
       parsedBatch.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final batch = await RecipeSocialStateHydrator.hydrateAll(
-        recipes: parsedBatch,
-        userId: user?.id,
-      );
-      final authorProfiles = await _fetchMissingAuthorProfilesSafely(batch);
+      final results = await Future.wait<Object>([
+        RecipeSocialStateHydrator.hydrateAll(
+          recipes: parsedBatch,
+          userId: userId,
+        ),
+        _fetchMissingAuthorProfilesSafely(parsedBatch),
+      ]);
+      final batch = results[0] as List<Recipe>;
+      final authorProfiles = results[1] as Map<String, UserProfile>;
 
       if (!mounted) return;
       setState(() {
@@ -273,6 +283,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
         _recipes
           ..clear()
           ..addAll(mergedRecipes);
+        _recipesVersion++;
         _lastRecipeDoc = snapshot.docs.isEmpty
             ? _lastRecipeDoc
             : snapshot.docs.last;
@@ -373,13 +384,48 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return q.orderBy('createdAt', descending: true);
   }
 
-  List<Recipe> _filteredRecipes(UserPersonalization personalization) {
+  List<Recipe> _filteredRecipes(
+    UserPersonalization personalization,
+    PantryMatchIndex pantryIndex,
+  ) {
     final q = _query.trim().toLowerCase();
-    final pantry = ref.read(pantryLinesProvider).asData?.value ?? [];
-    const matcher = RecipePantryMatcher();
-    final pantryIndex = PantryMatchIndex.fromPantry(pantry);
+    final tagsKey = _selectedTags.isEmpty
+        ? ''
+        : (_selectedTags.toList()..sort()).join('\u0000');
 
-    var filtered = _recipes.where((recipe) {
+    final cached = _cachedFilteredRecipes;
+    if (cached != null &&
+        _cachedFilterRecipesVersion == _recipesVersion &&
+        _cachedFilterQuery == q &&
+        _cachedTagsKey == tagsKey &&
+        _cachedDifficulty == _filterDifficulty &&
+        _cachedTime == _filterTime &&
+        _cachedPantryMatch == _filterPantryMatch &&
+        _cachedDietary == _filterDietary &&
+        _cachedAllergens == _filterAllergens &&
+        _cachedSortBy == _sortBy &&
+        identical(_cachedSearchPantryIndex, pantryIndex) &&
+        identical(_cachedSearchPersonalization, personalization)) {
+      return cached;
+    }
+
+    const matcher = RecipePantryMatcher();
+    final diff = _filterDifficulty != 'All' ? _filterDifficulty.toLowerCase() : '';
+    final maxMinutes = _filterTime != 'Any' ? (int.tryParse(_filterTime) ?? 999) : -1;
+    final diet = _filterDietary != 'All' ? _filterDietary.toLowerCase() : '';
+    final needTimerPrecompute = _sortBy == 'quickest';
+    final needPantryMissingPrecompute = _sortBy == 'pantry';
+    final needScorePrecompute = _sortBy == 'newest' &&
+        (q.isNotEmpty ||
+            personalization.cuisinePreferences.isNotEmpty ||
+            personalization.dietaryPreferences.isNotEmpty);
+
+    final timerSecondsById = needTimerPrecompute ? <String, int>{} : null;
+    final missingById = needPantryMissingPrecompute ? <String, int>{} : null;
+    final scoreById = needScorePrecompute ? <String, double>{} : null;
+
+    var filtered = <Recipe>[];
+    for (final recipe in _recipes) {
       final title = recipe.title.toLowerCase();
       final desc = recipe.description.toLowerCase();
       final tags = recipe.tags.join(' ').toLowerCase();
@@ -391,103 +437,101 @@ class _SearchPageState extends ConsumerState<SearchPage>
           desc.contains(q) ||
           tags.contains(q) ||
           author.contains(q);
+      if (!matchesQuery) continue;
 
-      if (!matchesQuery) return false;
-
-      final matchesTags =
-          _selectedTags.isEmpty ||
-          _selectedTags.every(
-            (t) => recipe.tags.any(
-              (rt) => rt.toLowerCase().contains(t.toLowerCase()),
-            ),
-          );
-      if (!matchesTags) return false;
-
-      // 3. Difficulty Filter (derived from tags and content)
-      if (_filterDifficulty != 'All') {
-        final diff = _filterDifficulty.toLowerCase();
-        final matchesDifficulty =
-            recipe.tags.any((t) => t.toLowerCase() == diff) ||
-            recipe.title.toLowerCase().contains(diff) ||
-            recipe.description.toLowerCase().contains(diff);
-        if (!matchesDifficulty) return false;
+      if (_selectedTags.isNotEmpty) {
+        final matchesTags = _selectedTags.every(
+          (t) => recipe.tags.any(
+            (rt) => rt.toLowerCase().contains(t.toLowerCase()),
+          ),
+        );
+        if (!matchesTags) continue;
       }
 
-      // 4. Time Filter (derived from step timers)
-      if (_filterTime != 'Any') {
-        final seconds = recipe.steps.fold<int>(
+      if (diff.isNotEmpty) {
+        final matchesDifficulty =
+            recipe.tags.any((t) => t.toLowerCase() == diff) ||
+            title.contains(diff) ||
+            desc.contains(diff);
+        if (!matchesDifficulty) continue;
+      }
+
+      int? computedTimerSeconds;
+      if (maxMinutes >= 0 || needTimerPrecompute) {
+        computedTimerSeconds = recipe.steps.fold<int>(
           0,
           (total, step) => total + step.timers.fold(0, (s, t) => s + t),
         );
-        final totalMinutes = seconds / 60;
-        final maxMinutes = int.tryParse(_filterTime) ?? 999;
-        if (totalMinutes > maxMinutes) return false;
-      }
-
-      // 5. Pantry Match Filter (Fast O(1) indexed matching)
-      if (_filterPantryMatch != 'All') {
-        if (_filterPantryMatch == 'Ready') {
-          if (!matcher.isReadyToCookWithIndex(recipe, pantryIndex)) return false;
-        } else if (_filterPantryMatch == 'Max2') {
-          if (matcher.countMissingWithIndex(recipe, pantryIndex) > 2) return false;
+        if (maxMinutes >= 0 && (computedTimerSeconds / 60) > maxMinutes) {
+          continue;
         }
       }
 
-      // 6. Dietary Filter
-      if (_filterDietary != 'All') {
-        final diet = _filterDietary.toLowerCase();
-        final matchesDiet = recipe.tags.any((t) => t.toLowerCase() == diet) ||
-            recipe.title.toLowerCase().contains(diet) ||
-            recipe.description.toLowerCase().contains(diet);
-        if (!matchesDiet) return false;
+      int? computedMissing;
+      if (_filterPantryMatch != 'All' || needPantryMissingPrecompute) {
+        computedMissing = matcher.countMissingWithIndex(recipe, pantryIndex);
+        if (_filterPantryMatch == 'Ready' && computedMissing != 0) continue;
+        if (_filterPantryMatch == 'Max2' && computedMissing > 2) continue;
       }
 
-      // 7. Allergen Filter
-      if (_filterAllergens) {
+      if (diet.isNotEmpty) {
+        final matchesDiet = recipe.tags.any((t) => t.toLowerCase() == diet) ||
+            title.contains(diet) ||
+            desc.contains(diet);
+        if (!matchesDiet) continue;
+      }
+
+      if (_filterAllergens && personalization.allergies.isNotEmpty) {
         final haystack =
             '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
                 .toLowerCase();
+        final normalizedHaystack = AllergenDictionary.normalizeHaystack(
+          haystack,
+        );
+        var hasAllergen = false;
         for (final allergy in personalization.allergies) {
-          if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
-            return false;
+          if (AllergenDictionary.matchesAllergyNormalized(
+            allergy,
+            normalizedHaystack,
+          )) {
+            hasAllergen = true;
+            break;
           }
         }
+        if (hasAllergen) continue;
       }
 
-      return true;
-    }).toList();
+      filtered.add(recipe);
+      if (timerSecondsById != null && computedTimerSeconds != null) {
+        timerSecondsById[recipe.id] = computedTimerSeconds;
+      }
+      if (missingById != null && computedMissing != null) {
+        missingById[recipe.id] = computedMissing;
+      }
+      if (scoreById != null) {
+        scoreById[recipe.id] = _recipeScore(recipe, q, personalization);
+      }
+    }
 
     if (_sortBy == 'popular') {
       filtered.sort((a, b) => b.likesCount.compareTo(a.likesCount));
-    } else if (_sortBy == 'quickest') {
-      filtered.sort((a, b) {
-        final aTime = a.steps.fold<int>(
-          0,
-          (tot, s) => tot + s.timers.fold(0, (x, y) => x + y),
-        );
-        final bTime = b.steps.fold<int>(
-          0,
-          (tot, s) => tot + s.timers.fold(0, (x, y) => x + y),
-        );
-        return aTime.compareTo(bTime);
-      });
+    } else if (timerSecondsById != null) {
+      filtered.sort(
+        (a, b) => (timerSecondsById[a.id] ?? 0).compareTo(
+          timerSecondsById[b.id] ?? 0,
+        ),
+      );
     } else if (_sortBy == 'rating') {
       filtered.sort((a, b) => b.ratingAverage.compareTo(a.ratingAverage));
-    } else if (_sortBy == 'pantry') {
+    } else if (missingById != null) {
+      filtered.sort(
+        (a, b) => (missingById[a.id] ?? 0).compareTo(missingById[b.id] ?? 0),
+      );
+    } else if (scoreById != null) {
       filtered.sort((a, b) {
-        final aMissing = matcher.countMissingWithIndex(a, pantryIndex);
-        final bMissing = matcher.countMissingWithIndex(b, pantryIndex);
-        return aMissing.compareTo(bMissing);
-      });
-    } else if (q.isNotEmpty ||
-        personalization.cuisinePreferences.isNotEmpty ||
-        personalization.dietaryPreferences.isNotEmpty) {
-      filtered.sort((a, b) {
-        final score = _recipeScore(
-          b,
-          q,
-          personalization,
-        ).compareTo(_recipeScore(a, q, personalization));
+        final score = (scoreById[b.id] ?? 0.0).compareTo(
+          scoreById[a.id] ?? 0.0,
+        );
         if (score != 0) return score;
         return b.createdAt.compareTo(a.createdAt);
       });
@@ -495,6 +539,18 @@ class _SearchPageState extends ConsumerState<SearchPage>
       filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     }
 
+    _cachedFilterRecipesVersion = _recipesVersion;
+    _cachedFilterQuery = q;
+    _cachedTagsKey = tagsKey;
+    _cachedDifficulty = _filterDifficulty;
+    _cachedTime = _filterTime;
+    _cachedPantryMatch = _filterPantryMatch;
+    _cachedDietary = _filterDietary;
+    _cachedAllergens = _filterAllergens;
+    _cachedSortBy = _sortBy;
+    _cachedSearchPantryIndex = pantryIndex;
+    _cachedSearchPersonalization = personalization;
+    _cachedFilteredRecipes = filtered;
     return filtered;
   }
 
@@ -788,8 +844,12 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
-    final user = ref.watch(authStateProvider).value;
-    final tier = user?.subscriptionTier ?? SubscriptionTier.free;
+    final pantryIndex = ref.watch(pantryMatchIndexProvider);
+    final tier = ref.watch(
+      authStateProvider.select(
+        (s) => s.asData?.value?.subscriptionTier ?? SubscriptionTier.free,
+      ),
+    );
     final searchSidePadding = SleraBreakpoints.contentSidePaddingForWidth(
       MediaQuery.sizeOf(context).width,
       compactPadding: AppSpacing.screenPadding,
@@ -1044,28 +1104,38 @@ class _SearchPageState extends ConsumerState<SearchPage>
         body: TabBarView(
           controller: _tabController,
           children: [
-            _RecipesTabBody(
-              query: _query,
-              recipes: _filteredRecipes(personalization),
-              authorProfiles: _authorProfiles,
-              isLoading: _recipeLoading,
-              error: _recipeError,
-              errorMessage: _recipeErrorMessage(t, _recipeError),
-              hasBaseList: _recipes.isNotEmpty,
-              onRetry: _loadMoreRecipes,
-              scrollController: _recipeScrollController,
-              onTagTap: (tag) {
-                _searchController.text = tag;
-                ref
-                    .read(
-                      searchHistoryProvider(SearchScope.explore).notifier,
-                    )
-                    .addQuery(tag);
-                setState(() => _query = tag);
-                _loadMoreRecipes(clear: true);
+            NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollUpdateNotification &&
+                    notification.depth == 0 &&
+                    notification.metrics.axis == Axis.vertical &&
+                    notification.metrics.extentAfter <= 360) {
+                  _loadMoreRecipes();
+                }
+                return false;
               },
-              t: t,
-              tier: tier,
+              child: _RecipesTabBody(
+                query: _query,
+                recipes: _filteredRecipes(personalization, pantryIndex),
+                authorProfiles: _authorProfiles,
+                isLoading: _recipeLoading,
+                error: _recipeError,
+                errorMessage: _recipeErrorMessage(t, _recipeError),
+                hasBaseList: _recipes.isNotEmpty,
+                onRetry: _loadMoreRecipes,
+                onTagTap: (tag) {
+                  _searchController.text = tag;
+                  ref
+                      .read(
+                        searchHistoryProvider(SearchScope.explore).notifier,
+                      )
+                      .addQuery(tag);
+                  setState(() => _query = tag);
+                  _loadMoreRecipes(clear: true);
+                },
+                t: t,
+                tier: tier,
+              ),
             ),
             if (showBites) _BitesTabBody(query: _query, t: t),
             _CollectionsTabBody(query: _query, t: t),
@@ -1140,11 +1210,13 @@ class _AccountsTabBody extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, i) => AdaptiveContentWidth(
             padding: EdgeInsets.zero,
-            child: _SearchUserTile(
-              profile: users[i],
-              onTap: () => context.push(
-                '${RouteNames.search}/user-profile',
-                extra: users[i],
+            child: RepaintBoundary(
+              child: _SearchUserTile(
+                profile: users[i],
+                onTap: () => context.push(
+                  '${RouteNames.search}/user-profile',
+                  extra: users[i],
+                ),
               ),
             ),
           ),
@@ -1164,7 +1236,6 @@ class _RecipesTabBody extends StatelessWidget {
     required this.errorMessage,
     required this.hasBaseList,
     required this.onRetry,
-    required this.scrollController,
     required this.onTagTap,
     required this.t,
     required this.tier,
@@ -1178,7 +1249,6 @@ class _RecipesTabBody extends StatelessWidget {
   final String? errorMessage;
   final bool hasBaseList;
   final VoidCallback onRetry;
-  final ScrollController scrollController;
   final ValueChanged<String> onTagTap;
   final AppLocalizations t;
   final SubscriptionTier tier;
@@ -1232,7 +1302,6 @@ class _RecipesTabBody extends StatelessWidget {
 
         if (columns <= 1) {
           return ListView.separated(
-            controller: scrollController,
             physics: const BouncingScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: _searchContentPadding(context),
@@ -1247,7 +1316,6 @@ class _RecipesTabBody extends StatelessWidget {
         }
 
         return GridView.builder(
-          controller: scrollController,
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: _searchContentPadding(context),
@@ -1320,11 +1388,15 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
     final parentId = RecipeSocialOverridesNotifier.parentId(recipe.id);
-    final override = ref.watch(recipeSocialOverridesProvider)[parentId];
-    final savedIds = ref.watch(userSavedRecipeIdsProvider).value;
-    final isSaved =
-        override?.isSaved ??
-        (savedIds != null ? savedIds.contains(parentId) : recipe.isSavedByMe);
+    final overrideIsSaved = ref.watch(
+      recipeSocialOverridesProvider.select((map) => map[parentId]?.isSaved),
+    );
+    final savedInSet = ref.watch(
+      userSavedRecipeIdsProvider.select(
+        (asyncIds) => asyncIds.value?.contains(parentId),
+      ),
+    );
+    final isSaved = overrideIsSaved ?? savedInSet ?? recipe.isSavedByMe;
 
     return PopupMenuButton<String>(
       icon: AppIcon(
@@ -1505,14 +1577,16 @@ class _BitesTabBody extends ConsumerWidget {
     return bitesAsync.when(
       data: (bites) {
         final q = query.trim().toLowerCase();
-        final filtered = bites.where((b) {
-          return q.isEmpty ||
-              b.title.toLowerCase().contains(q) ||
-              b.caption.toLowerCase().contains(q) ||
-              b.creatorName.toLowerCase().contains(q) ||
-              b.category.toLowerCase().contains(q) ||
-              (b.recipeTitle?.toLowerCase().contains(q) ?? false);
-        }).toList();
+        final filtered = <({VideoPost bite, int originalIndex})>[
+          for (var i = 0; i < bites.length; i++)
+            if (q.isEmpty ||
+                bites[i].title.toLowerCase().contains(q) ||
+                bites[i].caption.toLowerCase().contains(q) ||
+                bites[i].creatorName.toLowerCase().contains(q) ||
+                bites[i].category.toLowerCase().contains(q) ||
+                (bites[i].recipeTitle?.toLowerCase().contains(q) ?? false))
+              (bite: bites[i], originalIndex: i),
+        ];
 
         if (filtered.isEmpty) {
           if (q.isEmpty) {
@@ -1562,8 +1636,8 @@ class _BitesTabBody extends ConsumerWidget {
           ),
           itemCount: filtered.length,
           itemBuilder: (context, index) {
-            final bite = filtered[index];
-            final originalIndex = bites.indexOf(bite);
+            final entry = filtered[index];
+            final bite = entry.bite;
 
             return BiteCard(
               bite: bite,
@@ -1573,7 +1647,7 @@ class _BitesTabBody extends ConsumerWidget {
                   RouteNames.videoFeed,
                   extra: {
                     'biteId': bite.id,
-                    'initialIndex': originalIndex,
+                    'initialIndex': entry.originalIndex,
                   },
                 );
               },
@@ -1672,60 +1746,62 @@ class _CollectionsTabBody extends ConsumerWidget {
                 collection.coverImageUrl != null &&
                 collection.coverImageUrl!.trim().isNotEmpty;
 
-            return SleraCard.elevated(
-              borderRadius: AppRadius.card,
-              padding: EdgeInsets.zero,
-              onTap: () {
-                context.push(RouteNames.collectionDetailPath(collection.id));
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      color: ext.surfaceAltColor,
-                      child: hasCover
-                          ? RecipeImage(
-                              url: collection.coverImageUrl,
-                              width: double.infinity,
-                              height: double.infinity,
-                              borderRadius: BorderRadius.zero,
-                              fit: BoxFit.cover,
-                            )
-                          : Center(
-                              child: AppIcon(
-                                AppIcons.bookmark,
-                                size: AppIconSize.hero,
-                                color: ext.primaryText,
+            return RepaintBoundary(
+              child: SleraCard.elevated(
+                borderRadius: AppRadius.card,
+                padding: EdgeInsets.zero,
+                onTap: () {
+                  context.push(RouteNames.collectionDetailPath(collection.id));
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        color: ext.surfaceAltColor,
+                        child: hasCover
+                            ? RecipeImage(
+                                url: collection.coverImageUrl,
+                                width: double.infinity,
+                                height: double.infinity,
+                                borderRadius: BorderRadius.zero,
+                                fit: BoxFit.cover,
+                              )
+                            : Center(
+                                child: AppIcon(
+                                  AppIcons.bookmark,
+                                  size: AppIconSize.hero,
+                                  color: ext.primaryText,
+                                ),
                               ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            collection.title,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: ext.textPrimary,
                             ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          collection.title,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: ext.textPrimary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          '${collection.recipeCount} ${t.tabRecipes}',
-                          style: AppTypography.caption1.copyWith(
-                            color: ext.textSecondary,
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            '${collection.recipeCount} ${t.tabRecipes}',
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

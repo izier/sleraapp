@@ -128,9 +128,11 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
-    final user = ref.watch(authStateProvider).value;
-    final hasHousehold = user?.currentHouseholdId != null &&
-        user!.currentHouseholdId!.isNotEmpty;
+    final hasHousehold = ref.watch(
+      currentUserHouseholdKeyProvider.select(
+        (key) => key?.currentHouseholdId?.isNotEmpty ?? false,
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

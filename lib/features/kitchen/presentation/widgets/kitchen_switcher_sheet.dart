@@ -104,7 +104,17 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final appTheme = AppThemeExtension.of(context);
-    final user = ref.watch(authStateProvider).value;
+    final user = ref.watch(
+      authStateProvider.select((s) {
+        final u = s.asData?.value;
+        if (u == null) return null;
+        return (
+          id: u.id,
+          currentHouseholdId: u.currentHouseholdId,
+          subscriptionTier: u.subscriptionTier,
+        );
+      }),
+    );
 
     if (user == null) {
       return const Center(child: AppleLoadingIndicator());

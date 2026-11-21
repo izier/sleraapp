@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:slera/core/base/entity.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
 
@@ -71,4 +72,46 @@ class AppUser extends Entity {
   }
 
   AppUser copyWithPoints(int points) => copyWith(points: points);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppUser &&
+        other.id == id &&
+        other.email == email &&
+        other.username == username &&
+        other.displayName == displayName &&
+        other.avatarUrl == avatarUrl &&
+        other.bio == bio &&
+        other.location == location &&
+        other.website == website &&
+        mapEquals(other.socialLinks, socialLinks) &&
+        other.dailyAiUsage == dailyAiUsage &&
+        other.lastQuotaReset == lastQuotaReset &&
+        other.emailVerified == emailVerified &&
+        other.currentHouseholdId == currentHouseholdId &&
+        other.points == points &&
+        other.subscriptionTier == subscriptionTier;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    email,
+    username,
+    displayName,
+    avatarUrl,
+    bio,
+    location,
+    website,
+    Object.hashAllUnordered(
+      socialLinks.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    dailyAiUsage,
+    lastQuotaReset,
+    emailVerified,
+    currentHouseholdId,
+    points,
+    subscriptionTier,
+  );
 }

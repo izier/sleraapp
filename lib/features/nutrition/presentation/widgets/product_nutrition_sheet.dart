@@ -45,6 +45,7 @@ class ProductNutritionSheet extends StatelessWidget {
                     width: 80,
                     height: 80,
                     fit: BoxFit.contain,
+                    memCacheWidth: 240,
                     placeholder: (_, _) => Container(
                       width: 80,
                       height: 80,

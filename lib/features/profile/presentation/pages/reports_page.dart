@@ -53,14 +53,14 @@ class UserReport {
 }
 
 final userReportsProvider = StreamProvider<List<UserReport>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
     return Stream.value([]);
   }
 
   return FirebaseFirestore.instance
       .collection('reports')
-      .where('reporterId', isEqualTo: user.id)
+      .where('reporterId', isEqualTo: userId)
       .snapshots()
       .map((snapshot) {
         final reports = snapshot.docs

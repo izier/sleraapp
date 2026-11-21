@@ -26,6 +26,8 @@ class VideoPreloadManager {
     final existing = _cache[cleanUrl];
     if (existing != null) {
       if (existing.value.isInitialized) {
+        _cache.remove(cleanUrl);
+        _cache[cleanUrl] = existing;
         return existing;
       }
       _cache.remove(cleanUrl);

@@ -17,18 +17,18 @@ final autoReplenishRepositoryProvider = Provider<AutoReplenishRepository>((ref) 
 
 final autoReplenishRulesProvider =
     StreamProvider<List<AutoReplenishRule>>((ref) {
-  final auth = ref.watch(authStateProvider);
-  if (auth.isLoading) {
+  final isLoading = ref.watch(authIsLoadingProvider);
+  if (isLoading) {
     return const Stream.empty();
   }
   final uid = verifiedAuthenticatedUid(ref);
-  final user = auth.value;
-  if (uid == null || user == null) {
+  final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+  if (uid == null || householdKey == null) {
     return Stream.value(const <AutoReplenishRule>[]);
   }
   return resilientFirestoreStream(
     ref
-        .watch(pantryHouseholdIdProvider(user).future)
+        .watch(pantryHouseholdIdProvider(householdKey).future)
         .asStream()
         .asyncExpand(
           (householdId) => ref

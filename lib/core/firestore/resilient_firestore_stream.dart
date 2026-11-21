@@ -12,20 +12,20 @@ String? verifiedAuthenticatedUid(
   Ref ref, {
   bool checkFirebaseAuth = true,
 }) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || user.id.isEmpty) return null;
+  final uid = ref.watch(authStateProvider.select((s) => s.asData?.value?.id));
+  if (uid == null || uid.isEmpty) return null;
 
   if (checkFirebaseAuth && Firebase.apps.isNotEmpty) {
     try {
       final authUid = FirebaseAuth.instance.currentUser?.uid;
-      if (authUid == null || authUid != user.id) {
+      if (authUid == null || authUid != uid) {
         return null;
       }
     } catch (_) {
       return null;
     }
   }
-  return user.id;
+  return uid;
 }
 
 /// Wraps a Firestore-backed [source] stream so recoverable [FirebaseException]s

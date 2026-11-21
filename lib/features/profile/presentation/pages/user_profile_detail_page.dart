@@ -56,8 +56,8 @@ class UserProfileDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
-    final isMe = currentUser?.id == userId;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isMe = currentUserId == userId;
 
     if (profile != null) {
       return _ProfileDetailContent(profile: profile!, isMe: isMe, t: t);
@@ -257,15 +257,15 @@ class _PublicProfileHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     final statsAsync = ref.watch(userStatsProvider(profile.id));
 
     AsyncValue<bool>? isFollowingAsync;
-    if (!isMe && currentUser != null) {
+    if (!isMe && currentUserId != null) {
       isFollowingAsync = ref.watch(
         isFollowingProvider((
-          followerId: currentUser.id,
+          followerId: currentUserId,
           followingId: profile.id,
         )),
       );
@@ -359,7 +359,7 @@ class _PublicProfileHeader extends ConsumerWidget {
         _PublicProfileDetails(profile: profile),
 
         // ── ACTIONS ROW: Follow / Following + Chat + Share ───────────────────
-        if (!isMe && currentUser != null && isFollowingAsync != null) ...[
+        if (!isMe && currentUserId != null && isFollowingAsync != null) ...[
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
@@ -373,7 +373,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                           onPressed: () => ref
                               .read(socialServiceProvider)
                               .toggleFollow(
-                                followerId: currentUser.id,
+                                followerId: currentUserId,
                                 followingId: profile.id,
                                 currentlyFollowing: isFollowing,
                               ),
@@ -385,7 +385,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                           onPressed: () => ref
                               .read(socialServiceProvider)
                               .toggleFollow(
-                                followerId: currentUser.id,
+                                followerId: currentUserId,
                                 followingId: profile.id,
                                 currentlyFollowing: isFollowing,
                               ),

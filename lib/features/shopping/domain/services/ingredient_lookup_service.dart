@@ -84,40 +84,43 @@ class IngredientLookupService {
       return merged.values.toList();
     }
 
-    final aliasSnapshot = await _db
-        .collection('ingredients')
-        .where('aliases', arrayContains: normalized)
-        .limit(limit)
-        .get();
-    for (final doc in aliasSnapshot.docs) {
-      merged[doc.id] = IngredientLookupResult.fromDoc(doc);
-    }
-
-    for (final prefix in ingredientLookupPrefixes(query)) {
-      if (merged.length >= limit) break;
-      final snapshot = await _db
+    final prefixes = ingredientLookupPrefixes(query);
+    final snapshots = await Future.wait([
+      _db
           .collection('ingredients')
-          .orderBy('names.en')
-          .startAt([prefix])
-          .endAt(['$prefix\uf8ff'])
+          .where('aliases', arrayContains: normalized)
           .limit(limit)
-          .get();
+          .get(),
+      for (final prefix in prefixes)
+        _db
+            .collection('ingredients')
+            .orderBy('names.en')
+            .startAt([prefix])
+            .endAt(['$prefix\uf8ff'])
+            .limit(limit)
+            .get(),
+    ]);
+
+    for (final snapshot in snapshots) {
       for (final doc in snapshot.docs) {
         merged[doc.id] = IngredientLookupResult.fromDoc(doc);
         if (merged.length >= limit) break;
       }
+      if (merged.length >= limit) break;
     }
 
     return merged.values.take(limit).toList();
   }
 }
 
+final RegExp _whitespaceRegex = RegExp(r'\s+');
+
 String normalizeIngredientLookupQuery(String value) {
-  return value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return value.trim().toLowerCase().replaceAll(_whitespaceRegex, ' ');
 }
 
 List<String> ingredientLookupPrefixes(String query) {
-  final trimmed = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final trimmed = query.trim().replaceAll(_whitespaceRegex, ' ');
   if (trimmed.isEmpty) return const [];
 
   final lower = trimmed.toLowerCase();

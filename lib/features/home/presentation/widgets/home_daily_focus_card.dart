@@ -14,7 +14,6 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
@@ -33,7 +32,7 @@ class HomeDailyFocusCard extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final plansAsync = ref.watch(cookingPlansProvider);
-    final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
+    final pantryIndex = ref.watch(pantryMatchIndexProvider);
     final readyMatches = ref.watch(pantryMatchedRecipesProvider);
 
     return plansAsync.maybeWhen(
@@ -49,10 +48,11 @@ class HomeDailyFocusCard extends ConsumerWidget {
 
         if (todayPlans.isNotEmpty) {
           final planned = todayPlans.first;
-          final missingCount = const RecipePantryMatcher().countMissing(
-            planned.recipe,
-            pantryLines,
-          );
+          final missingCount =
+              const RecipePantryMatcher().countMissingWithIndex(
+                planned.recipe,
+                pantryIndex,
+              );
           return _buildPlannedHero(
             context: context,
             ref: ref,
