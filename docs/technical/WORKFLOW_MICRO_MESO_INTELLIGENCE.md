@@ -33,16 +33,16 @@ flowchart LR
 ## Current Developmental Phases (Micro Consumer Engine)
 
 ### Phase 1: Core Consumer Kitchen Loop `[Status: Implemented]`
-- **Objective**: Deliver immediate home-cook utility with zero data-entry burden and Guest Browse access.
+- **Objective**: Deliver immediate international home-cook utility with zero receipt lock-in and Guest Browse access.
 - **Verified Capabilities**:
   - Guest discovery across public `recipes` + Guided Cook Mode (`guestModeProvider`, `LandingPage`).
-  - Recipe import (`recipe_import_service.dart`), free recipe translation (`recipe_translation: 0`), pantry matching (`RecipePantryMatcher`), shopping gap consolidation, and Hive-persisted cooking timers (`cooking_provider.dart`).
-  - Edge OCR + deterministic Indonesian retail regex (`OnDeviceOcrService`) reducing unnecessary vision LLM calls.
+  - Recipe import (`recipe_import_service.dart`, official YouTube/TikTok/IG step embeds, guided fallback), free recipe translation (`recipe_translation: 0`), pantry matching (`RecipePantryMatcher`), inline Metric/Imperial toggle, shopping gap consolidation (`platformsForRegion`), and Hive-persisted cooking timers (`cooking_provider.dart`).
+  - Multi-input pantry (onboarding staples, free voice capture, paste/text batch add, barcode, manual) plus Edge OCR + 3-tier global receipt OCR (`OnDeviceOcrService` -> text LLM -> Vision fallback).
 
 ### Phase 2: Household Retention & Local Baseline Enrichment `[Status: Planned / Partial]`
 - **Current Repo State**:
-  - `exports/retail_market_prices.json` holds `43` static reference SKUs; `tools/scrapers/retail_dataset_builder.js` is currently empty (`0` bytes).
-  - Controlled Market Radar (`feature_market_radar_trends`), Store Price Spread (`feature_store_price_comparison`), and Multi-Store Basket Optimization (`feature_basket_optimization`) are implemented in UI/services but **disabled by default** in `remote_config.json` (`false`) until SKU coverage and neighborhood density are validated against public Indonesian price benchmarks (Bank Indonesia PIHPS / Bapanas).
+  - `exports/retail_market_prices.json` holds initial reference SKUs (dead 0-byte scraper stubs removed from `tools/scrapers/`).
+  - Controlled Market Radar (`feature_market_radar_trends`), Store Price Spread (`feature_store_price_comparison`), and Multi-Store Basket Optimization (`feature_basket_optimization`) are implemented in UI/services but **disabled by default** in `remote_config.json` (`false`) until SKU coverage and neighborhood density are validated against public international/local price benchmarks.
 
 ---
 

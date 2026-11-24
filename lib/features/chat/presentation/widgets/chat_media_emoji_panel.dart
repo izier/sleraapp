@@ -742,9 +742,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         const SizedBox(height: AppSpacing.xs),
         Expanded(
           child: (mediaAssets.isLoadingStickers && stickers.isEmpty)
-              ? const Center(
-                  child: AppleLoadingIndicator(size: AppIconSize.control),
-                )
+              ? const Center(child: AppleLoadingIndicator.medium())
               : (stickers.isEmpty && !showAddCard)
               ? AppEmptyState(
                   svgAsset: _stickerCategory == 'fav'
@@ -901,9 +899,8 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
         imageUrl: path,
         fit: BoxFit.contain,
         memCacheWidth: 240,
-        placeholder: (_, _) => const Center(
-          child: AppleLoadingIndicator(size: AppIconSize.inline),
-        ),
+        placeholder: (_, _) =>
+            const Center(child: AppleLoadingIndicator.small()),
         errorWidget: (_, _, _) => _buildMediaFallback(SleraIcons.photo, ext),
       );
     }
@@ -979,9 +976,7 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
               (mediaAssets.isLoadingGifs &&
                   _gifCategory != 'fav' &&
                   _gifCategory != 'recent')
-              ? const Center(
-                  child: AppleLoadingIndicator(size: AppIconSize.control),
-                )
+              ? const Center(child: AppleLoadingIndicator.medium())
               : gifs.isEmpty
               ? AppEmptyState(
                   svgAsset: _gifCategory == 'fav'

@@ -61,5 +61,26 @@ void main() {
         isFalse,
       );
     });
+
+    test('parses history dates and computes shopping totals safely', () {
+      expect(parseActivityHistoryDate(DateTime(2026, 6, 5)), DateTime(2026, 6, 5));
+      expect(
+        parseActivityHistoryDate('2026-06-05T12:30:00.000Z'),
+        DateTime.utc(2026, 6, 5, 12, 30),
+      );
+      expect(parseActivityHistoryDate(12345), isNull);
+
+      expect(activityShoppingHistoryTotal(const {'costTotal': 42000}), 42000);
+      expect(
+        activityShoppingHistoryTotal(const {
+          'items': [
+            {'price': 10000},
+            {'price': 15500},
+            'invalid',
+          ],
+        }),
+        25500,
+      );
+    });
   });
 }

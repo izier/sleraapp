@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/feature_flags/app_features.dart';
 import '../../core/monetization/ai_credit_policy.dart';
+import '../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../core/monetization/feature_entitlement_policy.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../remote_config_service.dart';
@@ -84,11 +85,21 @@ final featureAccessStatusProvider =
 
   SubscriptionTier tier = SubscriptionTier.free;
   try {
-    tier = ref.watch(
+    final personalTier = ref.watch(
       authStateProvider.select(
-        (s) => s.asData?.value?.subscriptionTier ?? SubscriptionTier.free,
+        (s) =>
+            s.asData?.value?.effectiveSubscriptionTier() ??
+            SubscriptionTier.free,
       ),
     );
+    final effectiveHouseholdTier = ref.watch(
+      effectiveSubscriptionTierProvider.select(
+        (s) => s.asData?.value ?? SubscriptionTier.free,
+      ),
+    );
+    tier = effectiveHouseholdTier.index > personalTier.index
+        ? effectiveHouseholdTier
+        : personalTier;
   } catch (_) {
     tier = SubscriptionTier.free;
   }

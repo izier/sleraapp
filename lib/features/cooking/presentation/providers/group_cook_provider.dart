@@ -113,27 +113,30 @@ class GroupCookController {
 
     final docRef = FirebaseFirestore.instance.collection('group_cook_sessions').doc(sessionId);
     try {
-      final snapshot = await docRef.get();
-      if (!snapshot.exists) return;
+      await FirebaseFirestore.instance.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(docRef);
+        final data = snapshot.data();
+        if (!snapshot.exists || data == null) return;
 
-      final session = GroupCookSession.fromMap(snapshot.id, snapshot.data()!);
-      final existingIndex = session.coChefs.indexWhere((c) => c.userId == user.id);
+        final session = GroupCookSession.fromMap(snapshot.id, data);
+        final existingIndex = session.coChefs.indexWhere((c) => c.userId == user.id);
 
-      if (existingIndex < 0) {
-        final newChef = GroupCookChef(
-          userId: user.id,
-          displayName: user.displayName.isNotEmpty ? user.displayName : 'Chef',
-          avatarUrl: user.avatarUrl,
-          assignedStepIndex: session.currentStepIndex,
-          joinedAt: DateTime.now(),
-        );
+        if (existingIndex < 0) {
+          final newChef = GroupCookChef(
+            userId: user.id,
+            displayName: user.displayName.isNotEmpty ? user.displayName : 'Chef',
+            avatarUrl: user.avatarUrl,
+            assignedStepIndex: session.currentStepIndex,
+            joinedAt: DateTime.now(),
+          );
 
-        final updatedChefs = [...session.coChefs, newChef];
-        await docRef.update({
-          'coChefs': updatedChefs.map((c) => c.toMap()).toList(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
+          final updatedChefs = [...session.coChefs, newChef];
+          transaction.update(docRef, {
+            'coChefs': updatedChefs.map((c) => c.toMap()).toList(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
     } catch (e, st) {
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'GroupCookSessions',
@@ -171,20 +174,23 @@ class GroupCookController {
 
     final docRef = FirebaseFirestore.instance.collection('group_cook_sessions').doc(sessionId);
     try {
-      final snapshot = await docRef.get();
-      if (!snapshot.exists) return;
+      await FirebaseFirestore.instance.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(docRef);
+        final data = snapshot.data();
+        if (!snapshot.exists || data == null) return;
 
-      final session = GroupCookSession.fromMap(snapshot.id, snapshot.data()!);
-      final updatedChefs = session.coChefs.map((chef) {
-        if (chef.userId == user.id) {
-          return chef.copyWith(assignedStepIndex: stepIndex);
-        }
-        return chef;
-      }).toList();
+        final session = GroupCookSession.fromMap(snapshot.id, data);
+        final updatedChefs = session.coChefs.map((chef) {
+          if (chef.userId == user.id) {
+            return chef.copyWith(assignedStepIndex: stepIndex);
+          }
+          return chef;
+        }).toList();
 
-      await docRef.update({
-        'coChefs': updatedChefs.map((c) => c.toMap()).toList(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        transaction.update(docRef, {
+          'coChefs': updatedChefs.map((c) => c.toMap()).toList(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
     } catch (e, st) {
       FirestorePermissionLogger.logIfPermissionDenied(

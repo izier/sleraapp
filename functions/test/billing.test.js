@@ -6,7 +6,71 @@ const {
   verifyStorePurchase,
   verifyAppleReceipt,
   verifyAndroidSubscription,
+  verifyRevenueCatAuthHeader,
+  resolveTierFromRevenueCatEvent,
+  resolveRevenueCatAppUserId,
+  processRevenueCatEvent,
 } = require("../src/billing");
+const {AI_TIERS} = require("../src/config");
+
+/**
+ * Creates an in-memory Firestore mock supporting doc(), collection(), and transactions.
+ * @param {Object=} initialDocs Map of document path to initial data.
+ * @return {Object}
+ */
+function createMockFirestore(initialDocs = {}) {
+  const store = new Map(Object.entries(initialDocs));
+
+  /**
+   * Builds a mock Firestore DocumentReference.
+   * @param {string} path Document path.
+   * @return {Object}
+   */
+  function makeRef(path) {
+    return {
+      path,
+      id: path.split("/").pop(),
+      collection(name) {
+        return {
+          doc(id) {
+            return makeRef(`${path}/${name}/${id}`);
+          },
+        };
+      },
+    };
+  }
+
+  return {
+    store,
+    collection(name) {
+      return {
+        doc(id) {
+          return makeRef(`${name}/${id}`);
+        },
+      };
+    },
+    async runTransaction(fn) {
+      const tx = {
+        async get(ref) {
+          const exists = store.has(ref.path);
+          const value = exists ? store.get(ref.path) : undefined;
+          return {
+            exists,
+            data: () => (value ? {...value} : undefined),
+          };
+        },
+        set(ref, data, opts = {}) {
+          if (opts && opts.merge && store.has(ref.path)) {
+            store.set(ref.path, {...store.get(ref.path), ...data});
+          } else {
+            store.set(ref.path, {...data});
+          }
+        },
+      };
+      return fn(tx);
+    },
+  };
+}
 
 describe("Billing Verification & Tier Resolution Tests", () => {
   describe("resolveTierFromProductId", () => {
@@ -121,6 +185,191 @@ describe("Billing Verification & Tier Resolution Tests", () => {
       assert.equal(res.orderId, "1000000999");
       assert.equal(urls.length, 2);
       assert.ok(urls[1].includes("sandbox.itunes.apple.com"));
+    });
+  });
+
+  describe("RevenueCat Webhook & Lifecycle Sync", () => {
+    it("verifies webhook authorization headers in constant time", () => {
+      assert.equal(verifyRevenueCatAuthHeader("Bearer rc_secret_123", "rc_secret_123"), true);
+      assert.equal(verifyRevenueCatAuthHeader("rc_secret_123", "Bearer rc_secret_123"), true);
+      assert.equal(verifyRevenueCatAuthHeader("Bearer wrong_secret", "rc_secret_123"), false);
+      assert.equal(verifyRevenueCatAuthHeader("", "rc_secret_123"), false);
+      assert.equal(verifyRevenueCatAuthHeader("Bearer rc_secret_123", ""), false);
+    });
+
+    it("resolves tiers from entitlements first and falls back to SKUs", () => {
+      assert.equal(
+          resolveTierFromRevenueCatEvent({
+            entitlement_ids: ["plus", "pro"],
+            product_id: "slera_plus_monthly",
+          }),
+          "pro",
+      );
+      assert.equal(
+          resolveTierFromRevenueCatEvent({
+            entitlement_id: "plus",
+            product_id: "unknown",
+          }),
+          "plus",
+      );
+      assert.equal(
+          resolveTierFromRevenueCatEvent({
+            product_id: "slera_pro_annual",
+          }),
+          "pro",
+      );
+    });
+
+    it("ignores anonymous RevenueCat IDs when no Firebase UID alias is present", () => {
+      assert.equal(
+          resolveRevenueCatAppUserId({
+            app_user_id: "$RCAnonymousID:abc123",
+            original_app_user_id: "$RCAnonymousID:abc123",
+          }),
+          "",
+      );
+      assert.equal(
+          resolveRevenueCatAppUserId({
+            app_user_id: "$RCAnonymousID:abc123",
+            aliases: ["$RCAnonymousID:abc123", "firebase_uid_42"],
+          }),
+          "firebase_uid_42",
+      );
+    });
+
+    it("processes INITIAL_PURCHASE, CANCELLATION, BILLING_ISSUE, EXPIRATION idempotently", async () => {
+      const mockDb = createMockFirestore({
+        "users/uid_1": {username: "chef1", subscriptionTier: "free"},
+        "users_public/uid_1": {username: "chef1", subscriptionTier: "free"},
+      });
+      const fakeTs = () => "SERVER_TS";
+      const futureExp = Date.now() + 30 * 86400000;
+
+      const initRes = await processRevenueCatEvent(
+          {
+            id: "evt_init_1",
+            type: "INITIAL_PURCHASE",
+            app_user_id: "uid_1",
+            entitlement_ids: ["plus"],
+            product_id: "slera_plus_annual",
+            store: "PLAY_STORE",
+            transaction_id: "GPA.111",
+            expiration_at_ms: futureExp,
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs},
+      );
+      assert.equal(initRes.ok, true);
+      assert.equal(initRes.subscriptionTier, "plus");
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionTier, "plus");
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionStatus, "active");
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionProvider, "revenuecat");
+      assert.equal(mockDb.store.get("users_public/uid_1").subscriptionTier, "plus");
+
+      // Duplicate event must be ignored idempotently
+      const dupRes = await processRevenueCatEvent(
+          {
+            id: "evt_init_1",
+            type: "INITIAL_PURCHASE",
+            app_user_id: "uid_1",
+            entitlement_ids: ["pro"],
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs},
+      );
+      assert.equal(dupRes.duplicate, true);
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionTier, "plus");
+
+      // Cancellation keeps access until expiration_at_ms
+      const cancelRes = await processRevenueCatEvent(
+          {
+            id: "evt_cancel_1",
+            type: "CANCELLATION",
+            app_user_id: "uid_1",
+            entitlement_ids: ["plus"],
+            expiration_at_ms: futureExp,
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs},
+      );
+      assert.equal(cancelRes.subscriptionStatus, "canceled");
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionTier, "plus");
+
+      // Billing issue moves to grace_period
+      const issueRes = await processRevenueCatEvent(
+          {
+            id: "evt_issue_1",
+            type: "BILLING_ISSUE",
+            app_user_id: "uid_1",
+            expiration_at_ms: futureExp,
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs},
+      );
+      assert.equal(issueRes.subscriptionStatus, "grace_period");
+
+      // Expiration downgrades user & public profile back to free
+      const expRes = await processRevenueCatEvent(
+          {
+            id: "evt_exp_1",
+            type: "EXPIRATION",
+            app_user_id: "uid_1",
+            expiration_at_ms: Date.now() - 1000,
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs},
+      );
+      assert.equal(expRes.subscriptionTier, "free");
+      assert.equal(expRes.subscriptionStatus, "expired");
+      assert.equal(mockDb.store.get("users/uid_1").subscriptionTier, "free");
+      assert.equal(mockDb.store.get("users_public/uid_1").subscriptionTier, "free");
+    });
+
+    it("grants consumable NON_RENEWING_PURCHASE credit packs exactly once", async () => {
+      const mockDb = createMockFirestore({
+        "ai_credit_accounts/user_uid_2": {
+          ownerType: "user",
+          ownerId: "uid_2",
+          tier: "free",
+          bonusCredits: 5,
+        },
+      });
+      const fakeTs = () => "SERVER_TS";
+      const resolveCreditAccount = async (uid) => ({
+        accountId: `user_${uid}`,
+        ownerType: "user",
+        ownerId: uid,
+        tier: "free",
+        entitlement: AI_TIERS.free,
+      });
+
+      const first = await processRevenueCatEvent(
+          {
+            id: "evt_pack_1",
+            type: "NON_RENEWING_PURCHASE",
+            app_user_id: "uid_2",
+            product_id: "slera_credits_25",
+            store: "APP_STORE",
+            transaction_id: "tx_pack_1",
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs, resolveCreditAccount},
+      );
+      assert.equal(first.ok, true);
+      assert.equal(first.creditsGranted, 25);
+      assert.equal(first.bonusCredits, 30);
+      assert.equal(mockDb.store.get("ai_credit_accounts/user_uid_2").bonusCredits, 30);
+      assert.equal(
+          mockDb.store.get("ai_credit_accounts/user_uid_2/grants/evt_pack_1").creditsGranted,
+          25,
+      );
+
+      // Duplicate webhook retry must NOT grant another 25 credits
+      const retry = await processRevenueCatEvent(
+          {
+            id: "evt_pack_1",
+            type: "NON_RENEWING_PURCHASE",
+            app_user_id: "uid_2",
+            product_id: "slera_credits_25",
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs, resolveCreditAccount},
+      );
+      assert.equal(retry.duplicate, true);
+      assert.equal(mockDb.store.get("ai_credit_accounts/user_uid_2").bonusCredits, 30);
     });
   });
 });

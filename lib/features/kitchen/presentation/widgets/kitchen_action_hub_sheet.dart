@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
@@ -9,6 +10,7 @@ enum KitchenActionType {
   scanReceipt,
   scanBarcode,
   voiceAdd,
+  textBatchAdd,
   manualAdd,
 }
 
@@ -24,6 +26,7 @@ class KitchenActionHubSheet extends StatelessWidget {
     required BuildContext context,
     required ValueChanged<KitchenActionType> onActionSelected,
   }) {
+    if (!requireSignedInContext(context)) return Future.value();
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
@@ -82,6 +85,18 @@ class KitchenActionHubSheet extends StatelessWidget {
           onTap: () {
             Navigator.pop(context);
             onActionSelected(KitchenActionType.voiceAdd);
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _ActionTile(
+          icon: AppIcons.docText,
+          iconColor: theme.colorScheme.primary,
+          iconBg: theme.colorScheme.primary.withValues(alpha: 0.14),
+          title: t.textBatchAddTitle,
+          subtitle: t.textBatchAddSubtitle,
+          onTap: () {
+            Navigator.pop(context);
+            onActionSelected(KitchenActionType.textBatchAdd);
           },
         ),
         const SizedBox(height: AppSpacing.sm),

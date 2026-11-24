@@ -5,6 +5,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -27,6 +28,7 @@ class ReportSheet extends ConsumerStatefulWidget {
     required String contentId,
     required String contentType,
   }) {
+    if (!requireSignedInContext(context)) return;
     final t = AppLocalizations.of(context)!;
     AppBottomSheet.show(
       context: context,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/inputs/app_dropdown.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -43,6 +44,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
   final _descController = TextEditingController();
   bool _isCollaborative = false;
   bool _includeHousehold = true;
+  String _visibility = 'private';
   bool _isSubmitting = false;
   String? _titleError;
 
@@ -99,6 +101,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
             ? _descController.text.trim()
             : null,
         isCollaborative: _isCollaborative,
+        visibility: _visibility,
         householdId: householdId,
         collaboratorIds: collaboratorIds,
         collaborators: collaborators,
@@ -162,6 +165,37 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
         ),
         const SizedBox(height: AppSpacing.md),
 
+        // Visibility selector
+        AppDropdown<String>(
+          key: ValueKey(_visibility),
+          value: _visibility,
+          labelText: t.visibilityLabel,
+          items: [
+            DropdownMenuItem(
+              value: 'private',
+              child: Text(t.visibilityPrivate),
+            ),
+            DropdownMenuItem(
+              value: 'shared',
+              child: Text(t.visibilityShared),
+            ),
+            DropdownMenuItem(
+              value: 'public',
+              child: Text(t.visibilityPublic),
+            ),
+          ],
+          onChanged: (val) {
+            if (val == null) return;
+            setState(() {
+              _visibility = val;
+              if (val == 'shared') {
+                _isCollaborative = true;
+              }
+            });
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+
         // Collaboration & Household Sharing Options
         SleraGroupedSection(
           children: [
@@ -170,10 +204,24 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
               leadingTone: _isCollaborative ? ext.primaryText : null,
               title: t.collaborativeCollectionTitle,
               subtitle: t.collabListSubtitle,
-              onTap: () => setState(() => _isCollaborative = !_isCollaborative),
+              onTap: () => setState(() {
+                _isCollaborative = !_isCollaborative;
+                if (_isCollaborative && _visibility == 'private') {
+                  _visibility = 'shared';
+                } else if (!_isCollaborative && _visibility == 'shared') {
+                  _visibility = 'private';
+                }
+              }),
               trailing: Switch.adaptive(
                 value: _isCollaborative,
-                onChanged: (val) => setState(() => _isCollaborative = val),
+                onChanged: (val) => setState(() {
+                  _isCollaborative = val;
+                  if (val && _visibility == 'private') {
+                    _visibility = 'shared';
+                  } else if (!val && _visibility == 'shared') {
+                    _visibility = 'private';
+                  }
+                }),
               ),
             ),
             if (_isCollaborative && hasHousehold)

@@ -19,9 +19,9 @@ import '../loading/apple_loading_indicator.dart';
 import '../navigation/slera_back_button.dart';
 
 class BarcodeScannerView extends StatefulWidget {
-  const BarcodeScannerView({super.key, required this.onBarcodeDetected});
+  const BarcodeScannerView({super.key, this.onBarcodeDetected});
 
-  final Function(String barcode) onBarcodeDetected;
+  final ValueChanged<String>? onBarcodeDetected;
 
   @override
   State<BarcodeScannerView> createState() => _BarcodeScannerViewState();
@@ -31,8 +31,11 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     with SingleTickerProviderStateMixin {
   CameraController? _controller;
   final BarcodeScanner _barcodeScanner = BarcodeScanner();
+  final TextEditingController _noCameraController = TextEditingController();
+  final TextEditingController _desktopSimController = TextEditingController();
   bool _isProcessing = false;
   bool _canScan = true;
+  bool _hasPoppedResult = false;
 
   // Permission & Error states
   PermissionStatus _permissionStatus = PermissionStatus.denied;
@@ -145,11 +148,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
       final barcodes = await _barcodeScanner.processImage(inputImage);
       if (barcodes.isNotEmpty && _canScan) {
         final code = barcodes.first.displayValue;
-        if (code != null) {
+        if (code != null && code.trim().isNotEmpty) {
           _canScan = false;
           HapticFeedback.mediumImpact();
-          widget.onBarcodeDetected(code);
-          if (mounted) Navigator.of(context).pop();
+          _emitBarcodeAndPop(code.trim());
         }
       }
     } catch (e) {
@@ -204,10 +206,20 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     }
   }
 
+  void _emitBarcodeAndPop(String code) {
+    if (_hasPoppedResult || !mounted) return;
+    _hasPoppedResult = true;
+    _canScan = false;
+    widget.onBarcodeDetected?.call(code);
+    Navigator.of(context).pop(code);
+  }
+
   @override
   void dispose() {
     _canScan = false;
     _animationController.dispose();
+    _noCameraController.dispose();
+    _desktopSimController.dispose();
     _controller?.stopImageStream();
     _controller?.dispose();
     _barcodeScanner.close();
@@ -217,6 +229,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   Widget _buildPermissionDeniedView(AppLocalizations t) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
+      appBar: AppBar(
+        backgroundColor: AppColors.transparent,
+        elevation: 0,
+        leadingWidth: SleraBackButton.appBarLeadingWidth,
+        leading: const SleraBackButton(color: AppColors.textOnDark),
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -289,7 +307,6 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   }
 
   Widget _buildNoCameraView(AppLocalizations t) {
-    final TextEditingController simController = TextEditingController();
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: SafeArea(
@@ -324,7 +341,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               ),
               const SizedBox(height: AppSpacing.xl),
               TextField(
-                controller: simController,
+                controller: _noCameraController,
                 style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
                   filled: true,
@@ -352,11 +369,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 label: t.simulateScan,
                 width: double.infinity,
                 onPressed: () {
-                  final code = simController.text.trim();
+                  final code = _noCameraController.text.trim();
                   if (code.isNotEmpty) {
-                    _canScan = false;
-                    widget.onBarcodeDetected(code);
-                    Navigator.of(context).pop();
+                    _emitBarcodeAndPop(code);
                   }
                 },
               ),
@@ -440,7 +455,6 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   }
 
   Widget _buildDesktopSimulationView(AppLocalizations t) {
-    final TextEditingController simController = TextEditingController();
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
@@ -496,7 +510,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               ),
               const SizedBox(height: AppSpacing.xl),
               TextField(
-                controller: simController,
+                controller: _desktopSimController,
                 style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                 decoration: InputDecoration(
                   filled: true,
@@ -524,11 +538,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 label: t.simulateScannedProduct,
                 width: double.infinity,
                 onPressed: () {
-                  final code = simController.text.trim();
+                  final code = _desktopSimController.text.trim();
                   if (code.isNotEmpty) {
-                    _canScan = false;
-                    widget.onBarcodeDetected(code);
-                    Navigator.of(context).pop();
+                    _emitBarcodeAndPop(code);
                   }
                 },
               ),

@@ -63,6 +63,7 @@ class _VoiceControlState extends State<VoiceControl> {
   bool _speechEnabled = false;
   bool _permissionDenied = false;
   bool _isListening = false;
+  bool _suppressAutoRestart = false;
   String _lastWords = '';
   String? _lastCommandWords;
   VoiceCommandAction? _lastCommandAction;
@@ -94,9 +95,12 @@ class _VoiceControlState extends State<VoiceControl> {
           if (value == 'listening') {
             _restartAttempts = 0;
           }
-          if (value == 'notListening' && _isListening && mounted) {
+          if (value == 'notListening' &&
+              _isListening &&
+              !_suppressAutoRestart &&
+              mounted) {
             Future.delayed(const Duration(milliseconds: 300), () {
-              if (mounted && _isListening) {
+              if (mounted && _isListening && !_suppressAutoRestart) {
                 _startListening(resetRestartAttempts: false);
               }
             });
@@ -104,15 +108,17 @@ class _VoiceControlState extends State<VoiceControl> {
         },
         onError: (value) {
           Logger.error('STT Error', value);
-          if (_isListening &&
-              mounted &&
-              _restartAttempts < _maxRestartAttempts) {
-            _restartAttempts += 1;
-            Future.delayed(const Duration(milliseconds: 300), () {
-              if (mounted && _isListening) {
-                _startListening(resetRestartAttempts: false);
-              }
-            });
+          if (_isListening && mounted) {
+            if (_restartAttempts < _maxRestartAttempts) {
+              _restartAttempts += 1;
+              Future.delayed(const Duration(milliseconds: 300), () {
+                if (mounted && _isListening && !_suppressAutoRestart) {
+                  _startListening(resetRestartAttempts: false);
+                }
+              });
+            } else {
+              setState(() => _isListening = false);
+            }
           }
         },
       );
@@ -245,6 +251,7 @@ class _VoiceControlState extends State<VoiceControl> {
   }
 
   void _stopListening() {
+    _suppressAutoRestart = false;
     _restartTimer?.cancel();
     _isListening = false;
     unawaited(_speech.stop());
@@ -257,8 +264,10 @@ class _VoiceControlState extends State<VoiceControl> {
     callback();
     _restartAttempts = 0;
     _restartTimer?.cancel();
+    _suppressAutoRestart = true;
     unawaited(_speech.stop());
     _restartTimer = Timer(const Duration(milliseconds: 1500), () {
+      _suppressAutoRestart = false;
       if (mounted && _speechEnabled && _isListening && !_speech.isListening) {
         unawaited(_startListening());
       }
@@ -268,13 +277,18 @@ class _VoiceControlState extends State<VoiceControl> {
   Future<void> _handleTap() async {
     if (_permissionDenied) {
       await openAppSettings();
+      if (mounted) {
+        await _initSpeech();
+      }
       return;
     }
     if (!_speechEnabled) {
       await _initSpeech();
       return;
     }
-    if (!_speech.isListening) {
+    if (_speech.isListening) {
+      _stopListening();
+    } else {
       await _startListening();
     }
   }

@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
-import 'package:slera/core/feature_flags/app_features.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
-import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/plates/presentation/providers/plate_providers.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_header.dart';
@@ -19,7 +19,6 @@ import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
 import 'package:slera/features/social/presentation/providers/cooking_plans_provider.dart';
 import 'package:slera/features/social/presentation/providers/repost_provider.dart';
-import 'package:slera/features/social/presentation/providers/video_post_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
@@ -95,22 +94,17 @@ void main() {
   Widget createTestWidget({required AsyncValue<AppUser?> authState}) {
     return ProviderScope(
       overrides: [
-        isFeatureGloballyEnabledProvider(
-          AppFeature.bitesVideoFeed,
-        ).overrideWithValue(true),
-        isFeatureGloballyEnabledProvider(
-          AppFeature.bitesUpload,
-        ).overrideWithValue(true),
         appSettingsProvider.overrideWith(() => MockAppSettingsNotifier()),
         authStateProvider.overrideWith((ref) => MockAuthNotifier(authState)),
         userRecipesProvider(
           'user-1',
         ).overrideWith((ref) => Stream.value(sampleRecipes)),
-        userBitesProvider('user-1').overrideWith((ref) => Stream.value([])),
+        userPlatesProvider(
+          (userId: 'user-1', includePrivate: true),
+        ).overrideWith((ref) => Stream.value(const [])),
         savedRecipesProvider.overrideWith(
           (ref) => Stream.value([sampleRecipes.first]),
         ),
-        savedBitesProvider.overrideWith((ref) => Stream.value([])),
         userCollectionsProvider.overrideWith((ref) => Stream.value([])),
         userRepostsProvider('user-1').overrideWith((ref) => Stream.value([])),
         followersCountProvider(
@@ -181,7 +175,7 @@ void main() {
         expect(find.text('42'), findsOneWidget);
 
         expect(find.text('Recipes'), findsAtLeast(1));
-        expect(find.text('Bites'), findsAtLeast(1));
+        expect(find.text('Posts'), findsAtLeast(1));
         expect(find.text('Reposts'), findsAtLeast(1));
         expect(find.byTooltip('Saved'), findsOneWidget);
 
@@ -212,5 +206,34 @@ void main() {
 
       expect(find.byType(ProfileRepostsTab), findsOneWidget);
     });
+
+    testWidgets(
+      'authenticated Profile AppBar shows create add button opening New Post / Import Recipe / Create Recipe sheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          createTestWidget(authState: const AsyncValue.data(sampleUser)),
+        );
+        await tester.pumpAndSettle();
+
+        final addIcon = find.byWidgetPredicate(
+          (w) => w is AppIcon && w.iconPair == AppIcons.add,
+        );
+        expect(addIcon, findsOneWidget);
+
+        await tester.tap(addIcon);
+        await tester.pumpAndSettle();
+
+        expect(find.text('New Post'), findsOneWidget);
+        expect(find.text('Import Recipe'), findsOneWidget);
+        expect(find.text('Create Recipe'), findsOneWidget);
+      },
+    );
   });
 }

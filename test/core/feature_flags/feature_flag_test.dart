@@ -111,6 +111,7 @@ void main() {
         AppFeature.aiMealSuggestions,
         AppFeature.aiRecipeTranslation,
         AppFeature.voiceNotes,
+        AppFeature.voiceItemCapture,
         AppFeature.barcodeScanner,
         AppFeature.bitesVideoFeed,
         AppFeature.bitesUpload,

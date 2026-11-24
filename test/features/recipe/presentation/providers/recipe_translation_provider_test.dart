@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart' as recipe_step;
@@ -29,11 +30,62 @@ void main() {
   });
 
   group('RecipeTranslationService', () {
-    test('normalizes locale codes for GoogleTranslator', () {
+    test('normalizes locale codes and maps supported ML Kit languages', () {
       expect(RecipeTranslationService.normalizeLanguageCode('id_ID'), 'id');
       expect(RecipeTranslationService.normalizeLanguageCode('in'), 'id');
       expect(RecipeTranslationService.normalizeLanguageCode('en-US'), 'en');
       expect(RecipeTranslationService.normalizeLanguageCode(''), 'en');
+      expect(
+        RecipeTranslationService.mlKitLanguageForCode('id_ID'),
+        TranslateLanguage.indonesian,
+      );
+      expect(
+        RecipeTranslationService.mlKitLanguageForCode('ja-JP'),
+        TranslateLanguage.japanese,
+      );
+      expect(RecipeTranslationService.mlKitLanguageForCode('xx-UNKNOWN'), isNull);
+    });
+
+    test('uses primary ML Kit batch callback when available', () async {
+      var mlKitCalls = 0;
+      final service = RecipeTranslationService(
+        mlKitTranslateBatch: (texts, {required String? from, required String to}) async {
+          mlKitCalls++;
+          return {for (final text in texts) text: '$text [$from->$to]'};
+        },
+      );
+
+      final recipe = Recipe(
+        id: 'recipe-mlkit-1',
+        title: 'Nasi Uduk',
+        description: 'Savory coconut rice',
+        ingredients: const [
+          Ingredient(
+            id: 'ing-1',
+            name: 'rice',
+            displayName: 'Rice',
+            quantity: 300,
+            unit: 'g',
+            ingredientId: 'rice',
+          ),
+        ],
+        steps: const [
+          recipe_step.Step(index: 0, instruction: 'Steam with coconut milk.'),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 2,
+        sourceType: 'user',
+        tags: const ['breakfast'],
+        originalLanguage: 'id',
+        visibility: 'public',
+      );
+
+      final translated = await service.translateRecipe(recipe, 'en_US');
+      expect(mlKitCalls, 1);
+      expect(translated.title, 'Nasi Uduk [id->en]');
+      expect(translated.ingredients.first.quantity, 300);
+      expect(translated.ingredients.first.unit, 'g');
     });
 
     test('translates text fields while preserving quantities, units, timers, and media', () async {
@@ -105,6 +157,86 @@ void main() {
       expect(translated.steps.first.videoTimestamp, 12);
       expect(translated.steps.first.videoEndTimestamp, 45);
       expect(translated.tags, ['sarapan']);
+    });
+
+    test('hides recipe translation when original language matches target locale', () {
+      final indonesianRecipe = Recipe(
+        id: 'rec_id_1',
+        title: 'Nasi Goreng Kampung',
+        description: 'Nasi goreng gurih dengan bawang merah dan cabai rawit.',
+        ingredients: const [],
+        steps: const [],
+        authorId: 'u1',
+        createdAt: DateTime(2026, 11, 20),
+        servings: 2,
+        sourceType: 'manual',
+        originalLanguage: 'id',
+      );
+
+      expect(
+        RecipeTranslationService.shouldOfferRecipeTranslation(
+          recipe: indonesianRecipe,
+          targetLanguage: 'id',
+        ),
+        isFalse,
+      );
+      expect(
+        RecipeTranslationService.shouldOfferRecipeTranslation(
+          recipe: indonesianRecipe,
+          targetLanguage: 'en',
+        ),
+        isTrue,
+      );
+
+      final undeclaredEnglish = Recipe(
+        id: 'rec_en_und',
+        title: 'Crispy Garlic Chicken',
+        description: 'Golden fried chicken with garlic and herbs for dinner.',
+        ingredients: const [],
+        steps: const [],
+        authorId: 'u1',
+        createdAt: DateTime(2026, 11, 20),
+        servings: 2,
+        sourceType: 'manual',
+        originalLanguage: '',
+      );
+      expect(
+        RecipeTranslationService.shouldOfferRecipeTranslation(
+          recipe: undeclaredEnglish,
+          targetLanguage: 'en',
+        ),
+        isFalse,
+      );
+      expect(
+        RecipeTranslationService.shouldOfferRecipeTranslation(
+          recipe: undeclaredEnglish,
+          targetLanguage: 'id',
+        ),
+        isTrue,
+      );
+    });
+
+    test('translateText translates and caches short social text on demand', () async {
+      var calls = 0;
+      final service = RecipeTranslationService(
+        translateText: (text, {required String to}) async {
+          calls++;
+          return 'Terjemahan ($to): $text';
+        },
+      );
+
+      final first = await service.translateText(
+        'Delicious and super crispy!',
+        targetLanguage: 'id',
+      );
+      final second = await service.translateText(
+        'Delicious and super crispy!',
+        targetLanguage: 'id',
+      );
+
+      expect(first, 'Terjemahan (id): Delicious and super crispy!');
+      expect(second, first);
+      expect(calls, 1);
     });
   });
 }

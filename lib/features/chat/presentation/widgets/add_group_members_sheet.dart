@@ -270,7 +270,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                 loading: () => const Center(
                   child: Padding(
                     padding: EdgeInsets.all(AppSpacing.lg),
-                    child: AppleLoadingIndicator(size: 24),
+                    child: AppleLoadingIndicator.medium(),
                   ),
                 ),
                 error: (_, _) => const SizedBox.shrink(),

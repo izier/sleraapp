@@ -1,5 +1,8 @@
 // ignore_for_file: subtype_of_sealed_class
 
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,7 +80,12 @@ void main() {
           ],
           child: MaterialApp(
             theme: appLightTheme,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
             // Mount in builder Stack exactly like SleraApp (above Navigator/Overlay)
@@ -152,7 +160,12 @@ void main() {
           ],
           child: MaterialApp(
             theme: appLightTheme,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('id'),
             builder: (context, child) {
@@ -242,7 +255,12 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: appLightTheme,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
             builder: (context, child) {
@@ -304,6 +322,167 @@ void main() {
         find.byType(AnimatedPositioned),
       );
       expect(leftDocked.left!, equals(16.0));
+    },
+  );
+
+  testWidgets(
+    'CookingPipOverlay handles Size.zero web boot frame and recovers on real viewport size',
+    (tester) async {
+      final recipe = Recipe(
+        id: 'recipe-pip-zero',
+        title: 'Web Boot Toast',
+        description: 'Fast meal',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(index: 0, instruction: 'Toast bread.', timers: [60]),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 1,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+        visibility: 'public',
+      );
+
+      final initialState = CookingState(
+        activeRecipeId: recipe.id,
+        sessions: {
+          recipe.id: RecipeCookingState(
+            recipe: recipe,
+            currentStepIndex: 0,
+            timers: const [
+              StepTimer(id: 'timer-1', duration: 60, remaining: 60),
+            ],
+            updatedAt: DateTime(2026, 1, 1),
+          ),
+        },
+      );
+
+      Widget buildAppWithViewport(Size size) {
+        return ProviderScope(
+          overrides: [
+            cookingProvider.overrideWith(
+              (ref) => _FakeCookingNotifier(initialState),
+            ),
+            cookingPipVisibleProvider.overrideWith((ref) => true),
+            isCookingPageActiveProvider.overrideWith((ref) => false),
+          ],
+          child: MaterialApp(
+            theme: appLightTheme,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) {
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: size),
+                child: Stack(
+                  children: [
+                    child ?? const SizedBox(),
+                    const CookingPipOverlay(),
+                  ],
+                ),
+              );
+            },
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(buildAppWithViewport(Size.zero));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Web Boot Toast'), findsNothing);
+
+      await tester.pumpWidget(buildAppWithViewport(const Size(400, 800)));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Web Boot Toast'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'CookingPipOverlay does not throw on tiny viewport smaller than margin bounds',
+    (tester) async {
+      final recipe = Recipe(
+        id: 'recipe-pip-tiny',
+        title: 'Tiny Frame Eggs',
+        description: 'Fast meal',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(index: 0, instruction: 'Cook eggs.', timers: [60]),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 1,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+        visibility: 'public',
+      );
+
+      final initialState = CookingState(
+        activeRecipeId: recipe.id,
+        sessions: {
+          recipe.id: RecipeCookingState(
+            recipe: recipe,
+            currentStepIndex: 0,
+            timers: const [
+              StepTimer(id: 'timer-1', duration: 60, remaining: 60),
+            ],
+            updatedAt: DateTime(2026, 1, 1),
+          ),
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cookingProvider.overrideWith(
+              (ref) => _FakeCookingNotifier(initialState),
+            ),
+            cookingPipVisibleProvider.overrideWith((ref) => true),
+            isCookingPageActiveProvider.overrideWith((ref) => false),
+          ],
+          child: MaterialApp(
+            theme: appLightTheme,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) {
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: const Size(10, 10)),
+                child: Stack(
+                  children: [
+                    child ?? const SizedBox(),
+                    const CookingPipOverlay(),
+                  ],
+                ),
+              );
+            },
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Tiny Frame Eggs'), findsOneWidget);
+
+      final expandIcon = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.semanticLabel == 'Expand',
+      );
+      await tester.tap(expandIcon);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     },
   );
 }

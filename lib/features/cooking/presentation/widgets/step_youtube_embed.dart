@@ -13,7 +13,7 @@ final RegExp _youtubeShortsRegex = RegExp(
   caseSensitive: false,
 );
 final RegExp _portraitSocialVideoRegex = RegExp(
-  r'(?:tiktok\.com|tikwm\.com|instagram\.com\/(?:reel|reels|share\/reel)|facebook\.com\/(?:reel|share\/r)|xiaohongshu\.com|xhslink\.com|lemon8-app\.com|snackvideo\.com|likee\.video)',
+  r'(?:tiktok\.com|instagram\.com\/(?:reel|reels|share\/reel)|facebook\.com\/(?:reel|share\/r)|xiaohongshu\.com|xhslink\.com|lemon8-app\.com|snackvideo\.com|likee\.video)',
   caseSensitive: false,
 );
 
@@ -129,6 +129,7 @@ class StepYouTubeEmbed extends StatelessWidget {
     this.endSeconds,
     this.autoplay = false,
     this.replayToken = 0,
+    this.pauseToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
     this.fullscreenMode = false,
@@ -143,6 +144,7 @@ class StepYouTubeEmbed extends StatelessWidget {
   final int? endSeconds;
   final bool autoplay;
   final int replayToken;
+  final int pauseToken;
   final bool enforceClipEnd;
   final bool autoActivate;
   final bool fullscreenMode;
@@ -159,6 +161,7 @@ class StepYouTubeEmbed extends StatelessWidget {
       endSeconds: endSeconds,
       autoplay: autoplay,
       replayToken: replayToken,
+      pauseToken: pauseToken,
       enforceClipEnd: enforceClipEnd,
       autoActivate: autoActivate,
       fullscreenMode: fullscreenMode,

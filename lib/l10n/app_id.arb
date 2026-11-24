@@ -168,7 +168,7 @@
   "settingsDataBoundaries": "Batas data",
   "settingsPublicProfileBoundary": "Profil publik: username, nama tampilan, avatar, bio, resep publik, dan jumlah sosial.",
   "settingsPrivateKitchenBoundary": "Dapur pribadi: stok dapur, belanja, struk, memasak, dan preferensi.",
-  "settingsHouseholdBoundary": "Data rumah tangga: stok bersama, belanja, rencana, akses anggota, dan kredit bersama.",
+  "settingsHouseholdBoundary": "Data rumah tangga: stok bersama, belanja, rencana, akses anggota, dan Sparks bersama.",
   "settingsOpenAccountControls": "Buka kontrol akun",
   "settingsOpenPublicProfile": "Buka profil publik",
   "language": "Bahasa",
@@ -366,7 +366,7 @@
   "voiceItemListening": "Mendengarkan item...",
   "voiceItemTapToStart": "Ketuk mikrofon dan ucapkan satu item stok atau belanja.",
   "voiceItemTranscriptLabel": "Terdengar",
-  "voiceItemEmptyTranscript": "Ucapkan seperti \"tambah dua telur\" atau \"500 gram ayam\".",
+  "voiceItemEmptyTranscript": "Ucapkan seperti \"dua telur\" atau \"500 gram ayam\".",
   "voiceItemReview": "Tinjau item",
   "voiceItemTryAgain": "Coba lagi",
   "voiceItemPermissionDenied": "Mikrofon diblokir. Aktifkan di Pengaturan untuk menambah item dengan suara.",
@@ -598,12 +598,12 @@
   "authLoginSubtitle": "Masukkan detail akunmu dan kembali ke dapurmu.",
   "authRegisterSubtitle": "Buat profil Slera dan mulai memasak dengan AI.",
   "planOptionsTitle": "Opsi paket tersedia",
-  "planOptionCredits": "{monthly} kredit bulanan",
+  "planOptionCredits": "{monthly} Sparks bulanan",
   "planOptionDaily": "{daily} batas harian",
   "planOptionAccounts": "{count} akun",
   "planOptionKitchens": "{count} dapur",
-  "planOptionPooled": "Kredit dapur bersama",
-  "planOptionSolo": "Kredit untuk satu akun",
+  "planOptionPooled": "Sparks dapur bersama",
+  "planOptionSolo": "Sparks untuk satu akun",
   "recipeParser": "Impor Resep",
   "magicAiParser": "Impor dengan AI",
   "pasteLinkOrText": "Tempel link resep...",
@@ -1140,7 +1140,7 @@
   "lookingUpProduct": "Mencari produk: {barcode}...",
   "analyzingReceiptWithAi": "Menganalisis struk dengan AI...",
   "receiptStageOptimizing": "Menyiapkan foto struk...",
-  "receiptStageCharging": "Memeriksa kredit AI...",
+  "receiptStageCharging": "Memeriksa Slera Sparks...",
   "receiptStageReading": "Membaca baris struk yang terlihat...",
   "receiptStageReviewing": "Meninjau item yang terbaca...",
   "receiptStageAdding": "Menambahkan item dari struk...",
@@ -1162,16 +1162,16 @@
   "notificationTimersSubtitle": "Dapatkan peringatan saat langkah memasak atau timer selesai.",
   "receiptNoItemsFound": "Item belanja tidak bisa dibaca dari struk ini. Coba foto yang lebih jelas atau tambahkan manual.",
   "receiptProcessingError": "Pemindaian struk gagal: {error}",
-  "aiCreditsInsufficient": "Kredit AI tidak cukup untuk aksi ini.",
-  "aiCreditsDailyGuardrail": "Batas aman AI hari ini sudah tercapai. Coba lagi besok.",
-  "aiCreditsUnavailable": "Kredit AI sementara tidak tersedia. Coba lagi nanti.",
-  "aiCreditConfirmTitle": "Gunakan kredit AI?",
-  "aiCreditConfirmSummary": "Slera memeriksa hasil tersimpan terlebih dahulu. Jika AI dibutuhkan untuk {action}, aksi ini memakai {cost} kredit.",
-  "aiCreditConfirmTrustTitle": "Sebelum Slera memakai kredit",
+  "aiCreditsInsufficient": "Slera Sparks tidak cukup untuk aksi ini.",
+  "aiCreditsDailyGuardrail": "Batas Spark harian hari ini sudah tercapai. Coba lagi besok.",
+  "aiCreditsUnavailable": "Slera Sparks sementara tidak tersedia. Coba lagi nanti.",
+  "aiCreditConfirmTitle": "Gunakan Slera Sparks?",
+  "aiCreditConfirmSummary": "Slera memeriksa hasil tersimpan terlebih dahulu. Jika AI dibutuhkan untuk {action}, aksi ini memakai {cost} Spark.",
+  "aiCreditConfirmTrustTitle": "Sebelum Slera memakai Spark",
   "aiCreditConfirmCacheNote": "Hasil cache atau tersimpan dipakai lebih dulu.",
   "aiCreditConfirmRefundNote": "Generasi yang gagal otomatis dikembalikan.",
-  "aiCreditConfirmCostLabel": "{cost} kredit",
-  "aiCreditConfirmUse": "Gunakan {cost} kredit",
+  "aiCreditConfirmCostLabel": "{cost} Spark",
+  "aiCreditConfirmUse": "Gunakan {cost} Spark",
   "itemsAddedFromReceipt": "Barang ditambahkan dari struk!",
   "resolveMappingTitle": "Selesaikan Pemetaan",
   "productMappingTitle": "Pemetaan Produk",
@@ -1220,7 +1220,7 @@
   "recipeCostSourceMixed": "Sumber harga campuran",
   "recipeCostTrustLine": "{pricedCount} punya harga · {missingCount} belum ada · {scope} · keyakinan {confidencePercent}%",
   "recipeCostMissingPrices": "{count} harga bahan belum ada",
-  "recipeCostGenerateCreditHint": "Memakai {cost} kredit AI untuk estimasi nasional",
+  "recipeCostGenerateCreditHint": "Memakai {cost} Spark untuk estimasi nasional",
   "recipeCostGenerateMissing": "Estimasi harga yang belum ada",
   "recipeCostGeneratingMissing": "Sedang mengestimasi harga...",
   "recipeCostGeneratedMissing": "{count} harga bahan berhasil diestimasi",
@@ -1324,8 +1324,8 @@
   "deleteCommentConfirmation": "Apakah Anda yakin ingin menghapus komentar Anda?",
   "deleteRating": "Hapus Rating",
   "deleteRatingConfirmation": "Apakah Anda yakin ingin menghapus rating Anda?",
-  "aiCreditMeterTitle": "Kredit AI",
-  "aiCreditMeterSubtitle": "Kredit bulanan, batas aman harian, dan pemakaian dapur bersama.",
+  "aiCreditMeterTitle": "Slera Sparks",
+  "aiCreditMeterSubtitle": "Sparks bulanan, batas harian, dan pemakaian dapur bersama.",
   "subscriptionFree": "Free",
   "subscriptionPlus": "Plus",
   "subscriptionPro": "Pro",
@@ -1333,16 +1333,16 @@
   "userTierBadgePro": "Pro terverifikasi",
   "subscriptionTierLabel": "Paket {tier}",
   "aiCreditEstimated": "Perkiraan",
-  "aiCreditMonthlyRemaining": "{remaining} dari {total} kredit bulanan tersisa",
+  "aiCreditMonthlyRemaining": "{remaining} dari {total} Sparks bulanan tersisa",
   "aiCreditDailyRemaining": "{remaining} dari {total} batas harian tersisa",
-  "aiCreditResetDate": "Kredit bulanan reset pada {date}.",
+  "aiCreditResetDate": "Sparks bulanan reset pada {date}.",
   "aiCreditResetUtcNote": "Slera mengikuti waktu reset backend UTC; waktu di atas ditampilkan sesuai zona waktumu.",
-  "aiCreditPooled": "Kredit Plus dan Pro dipakai bersama dalam dapur bersama.",
-  "aiCreditSolo": "Kredit hanya untuk akun ini.",
-  "aiCreditCostsTitle": "Biaya umum",
-  "aiCreditCostSummary": "Impor teks, web, struk, adaptasi, dan estimasi harga memakai {basicCost} kredit. Impor video dan sosial memakai {videoCost} kredit.",
+  "aiCreditPooled": "Sparks Plus dan Pro dipakai bersama dalam dapur bersama.",
+  "aiCreditSolo": "Sparks hanya untuk akun ini.",
+  "aiCreditCostsTitle": "Pemakaian Spark umum",
+  "aiCreditCostSummary": "Impor teks, web, struk, adaptasi, dan estimasi harga memakai {basicCost} Spark. Impor video dan sosial memakai {videoCost} Spark.",
   "aiCreditUpgradeCta": "Lihat opsi paket",
-  "aiCreditUsageUnavailable": "Pemakaian kredit belum bisa dimuat saat ini.",
+  "aiCreditUsageUnavailable": "Pemakaian Spark belum bisa dimuat saat ini.",
   "billingProviderNotConfigured": "Harga lokal akan tampil setelah produk App Store dan Play Store tersambung.",
   "rewardsTitle": "Slera Points",
   "rewardsSubtitle": "Poin kontribusi tetap pending sampai kiriman divalidasi.",
@@ -1354,7 +1354,7 @@
   "rewardTrustGrowing": "Kontributor berkembang",
   "rewardTrustTrusted": "Kontributor tepercaya",
   "rewardRedemptionTitle": "Penukaran",
-  "rewardRedemptionBody": "Poin diterima bisa ditukar menjadi kredit AI bonus setelah validasi dan anti-abuse aktif.",
+  "rewardRedemptionBody": "Poin diterima bisa ditukar menjadi bonus Slera Sparks setelah validasi dan anti-abuse aktif.",
   "rewardMonthlyCap": "{used} dari {cap} poin reward bulanan dihitung",
   "rewardNoEventsYet": "Kirim kontribusi harga atau pemetaan produk untuk mulai mendapat poin pending.",
   "rewardLoadError": "Aktivitas reward belum bisa dimuat saat ini.",
@@ -1865,11 +1865,11 @@
     }
   },
   "billedMonthly": "Ditagih bulanan",
-  "planHighlightPlusCredits": "180 Kuota Kredit AI / bln",
+  "planHighlightPlusCredits": "60 Sparks Bersama / bln",
   "planHighlightPlusAccounts": "2 Akun Anggota Keluarga",
   "planHighlightAdFree": "100% Bebas Iklan",
   "planHighlightRecipeAdapt": "Adaptasi Resep & OCR Struk",
-  "planHighlightProCredits": "600 Kuota Kredit AI / bln",
+  "planHighlightProCredits": "180 Sparks Bersama / bln",
   "planHighlightProAccounts": "6 Akun Anggota & 2 Dapur",
   "planHighlightPrioritySupport": "Dukungan Prioritas & Riwayat Lengkap",
   "storeBillingNotAvailable": "Pembayaran toko aplikasi tidak tersedia di perangkat ini.",
@@ -1883,7 +1883,7 @@
   "barcodeNumberFieldLabel": "Nomor Barcode (cth. 3017620422003)",
   "desktopWebBarcodeSimulation": "Simulasi Desktop / Web",
   "cameraSupportedPhysicalDevicesOnly": "Pemindaian kamera hanya didukung pada perangkat fisik Android & iOS. Masukkan barcode secara manual untuk simulasi:",
-  "earnedBonusCredits": "Mendapatkan +{amount} Bonus Kredit AI!",
+  "earnedBonusCredits": "Mendapatkan +{amount} Bonus Sparks!",
   "@earnedBonusCredits": {
     "placeholders": {
       "amount": {
@@ -1891,7 +1891,7 @@
       }
     }
   },
-  "watchAdForBonusCredits": "Tonton Iklan untuk +5 Bonus Kredit",
+  "watchAdForBonusCredits": "Tonton Iklan untuk Bonus Sparks",
   "timerFinishedTitle": "Timer Selesai!",
   "timerFinishedBody": "{recipeTitle}: Langkah masakan telah siap.",
   "@timerFinishedBody": {
@@ -2449,16 +2449,6 @@
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "homeSponsoredBadge": "SPONSOR",
-  "homeSponsoredTitle": "Resep Bersponsor",
-  "homeSponsoredMessage": "Resep ini disponsori oleh mitra kuliner kami, {partner}.\n\nUpgrade ke Slera Plus atau Pro untuk memasak bebas iklan dan buka fitur kecerdasan dapur!",
-  "@homeSponsoredMessage": {
-    "placeholders": {
-      "partner": {
-        "type": "String"
       }
     }
   },
@@ -3361,11 +3351,12 @@
   "highQualityActive": "Kualitas Tinggi (Aktif)",
   "enableSharing": "Aktifkan berbagi",
   "disableSharing": "Nonaktifkan berbagi",
-  "paywallFeatureAiCredits": "⚡ Anggaran Kredit AI Generatif Bulanan",
+  "paywallFeatureAiCredits": "⚡ Slera Sparks Bulanan untuk Impor & Chef AI",
   "paywallFeatureAdFree": "🚫 100% Bebas Iklan & Panduan Memasak",
-  "paywallFeatureHousehold": "👨‍👩‍👧 Dapur Bersama & Penggabungan Kredit",
+  "paywallFeatureHousehold": "👨‍👩‍👧 Dapur Bersama & Penggabungan Sparks",
   "paywallFeaturePriceRadar": "📊 Radar Harga Keranjang Belanja Real-Time",
-  "paywallFeatureVoicePantry": "🎙️ Smart Pantry AI Offline & Asisten Suara",
+  "paywallFeatureVoicePantry": "🎙️ Asisten Suara Stok Dapur & Belanja",
+  "paywallFeatureOfflineCache": "📥 Simpan Resep Offline Tanpa Batas",
   "attachSelectedItems": "Lampirkan {count} item",
   "@attachSelectedItems": {
     "placeholders": {
@@ -3558,7 +3549,7 @@
   "pantryChefReplyToTweakHint": "Balas untuk ubah resep (mis. ganti bahan, atur porsi)...",
   "pantryChefEmptyPantryStrictHint": "Stok dapur kosong. Tambah bahan atau pindah ke mode Fleksibel.",
   "pantryChefExpiringTag": "Segera Habis",
-  "recipeImportCreditHint": "Memakai {cost} kredit AI untuk menyusun bahan dan langkah",
+  "recipeImportCreditHint": "Memakai {cost} Spark untuk menyusun bahan dan langkah",
   "@recipeImportCreditHint": {
     "placeholders": {
       "cost": {
@@ -3570,8 +3561,8 @@
   "subscriptionVerifyFailed": "Gagal memverifikasi pembelian Anda. Silakan coba lagi.",
   "browseAsGuest": "Jelajahi sebagai Tamu",
   "guestSignInAction": "Masuk / Buat Akun",
-  "guestProfileDescription": "Masuk gratis untuk menyimpan resep, menyinkronkan dapur & daftar belanja, serta mendapatkan kredit AI bulanan.",
-  "guestActionRequiresSignIn": "Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan kredit AI.",
+  "guestProfileDescription": "Masuk gratis untuk menyimpan resep, menyinkronkan dapur & daftar belanja, serta mendapatkan Slera Sparks bulanan.",
+  "guestActionRequiresSignIn": "Masuk gratis untuk menyimpan resep, pindai struk, atau gunakan Slera Sparks.",
   "recipeTabIngredients": "Bahan",
   "recipeTabSteps": "Langkah",
   "videoPlayTooltip": "Putar",
@@ -3619,5 +3610,331 @@
         "type": "int"
       }
     }
-  }
+  },
+  "discardChangesTitle": "Buang perubahan?",
+  "discardChangesMessage": "Perubahan yang belum disimpan akan hilang.",
+  "discardChangesAction": "Buang",
+  "clearDraftConfirmation": "Hapus draf resep yang tersimpan?",
+  "visibilityLabel": "Visibilitas",
+  "visibilityPublic": "Publik",
+  "visibilityPublicSubtitle": "Dapat dilihat semua orang di Slera",
+  "visibilityPrivate": "Pribadi",
+  "visibilityPrivateSubtitle": "Hanya dapat dilihat oleh Anda",
+  "visibilityDraft": "Draf",
+  "visibilityDraftSubtitle": "Disimpan sebagai draf sementara",
+  "visibilityShared": "Dibagikan",
+  "visibilitySharedSubtitle": "Dapat dilihat oleh Anda dan kolaborator",
+  "changeVisibility": "Ubah visibilitas",
+  "visibilityUpdated": "Visibilitas diperbarui",
+  "importedRecipeVisibilityHint": "Resep impor tetap pribadi atau draf untuk menghormati pembuat aslinya.",
+  "publicList": "Daftar Publik",
+  "viewRepliesCount": "Lihat {count} balasan",
+  "@viewRepliesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textBatchAddTitle": "Tambah Banyak via Teks",
+  "textBatchAddSubtitle": "Ketik atau tempel banyak bahan sekaligus",
+  "textBatchInputLabel": "Daftar bahan",
+  "textBatchInputHint": "Satu bahan per baris atau pisahkan dengan koma\ncth. 2 kg beras, 12 butir telur\n500g dada ayam",
+  "textBatchPasteClipboard": "Tempel",
+  "textBatchParsedCount": "{count} bahan terdeteksi",
+  "@textBatchParsedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchReviewSourceText": "Teks",
+  "guestKitchenDescription": "Masuk gratis untuk mencatat dapur, sinkronisasi daftar belanja, dan membuka fitur dapur AI.",
+  "guestActivityDescription": "Masuk gratis untuk melihat riwayat masak, rencana makan, dan statistik dapur bulanan.",
+  "guestChatDescription": "Masuk gratis untuk mengirim pesan, berbagi resep, dan membuat obrolan grup.",
+  "paywallCurrentlySubscribed": "Paket Aktif Saat Ini",
+  "paywallSubscribeNow": "Berlangganan Sekarang",
+  "paywallStartFreeTrial": "Mulai Uji Coba Gratis {period}",
+  "@paywallStartFreeTrial": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallPerMonthEquivalent": "{price}/bln",
+  "@paywallPerMonthEquivalent": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallStorePricingUnavailable": "Harga resmi toko aplikasi belum tersedia di perangkat ini. Coba muat ulang atau periksa akun toko Anda.",
+  "paywallDebugPreviewPricesNotice": "Menampilkan harga pratinjau debug karena produk toko belum dimuat.",
+  "paywallCreditPacksTitle": "Butuh Slera Sparks Tambahan?",
+  "paywallCreditPacksSubtitle": "Paket Spark sekali beli tidak kedaluwarsa dan dapat dipakai di paket mana pun.",
+  "paywallPopularPayAsYouGoBadge": "Bayar sesuai pakai",
+  "paywallCreditPackTitle": "+{credits} Slera Sparks",
+  "@paywallCreditPackTitle": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallCreditPackPurchased": "+{credits} Slera Sparks tambahan berhasil masuk!",
+  "@paywallCreditPackPurchased": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallBuyPackAction": "Beli",
+  "paywallAutoRenewDisclosure": "Langganan diperpanjang otomatis kecuali dibatalkan minimal 24 jam sebelum periode berakhir di pengaturan App Store atau Google Play.",
+  "aiCreditBonusRemaining": "{bonus} bonus Sparks akumulasi",
+  "@aiCreditBonusRemaining": {
+    "placeholders": {
+      "bonus": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionStatusActive": "Aktif",
+  "subscriptionStatusCanceled": "Dibatalkan • aktif hingga {date}",
+  "@subscriptionStatusCanceled": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionStatusGracePeriod": "Masalah pembayaran • perbarui metode bayar agar akses tetap aktif",
+  "subscriptionStatusExpired": "Kedaluwarsa",
+  "subscriptionStatusRevoked": "Dicabut / Dikembalikan",
+  "billingBuyCreditPacksCta": "Beli Paket Slera Sparks",
+  "recipeImportSocialFallbackTitle": "Kreator membagikan resep di dalam video",
+  "recipeImportSocialFallbackBody": "Lampirkan video tersimpan atau screenshot resep — Slera mengekstrak bahan & langkah secara privat lalu langsung menghapus medianya (Sparks tidak dipotong).",
+  "recipeImportUploadVideoAction": "Unggah Video",
+  "recipeImportUploadScreenshotsAction": "Unggah Screenshot",
+  "recipeImportPasteCaptionAction": "Tempel Caption",
+  "rewardedAdEarnCreditsCta": "Tonton iklan (+{credits} Spark)",
+  "@rewardedAdEarnCreditsCta": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdRemainingToday": "Sisa {remaining} dari {cap} iklan bonus hari ini",
+  "@rewardedAdRemainingToday": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdDailyCapReached": "Batas iklan bonus harian tercapai ({cap}/hari). Reset 00:00 UTC.",
+  "@rewardedAdDailyCapReached": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdMonthlyCapReached": "Batas iklan bonus bulanan tercapai ({cap}/bulan). Reset bulan depan.",
+  "@rewardedAdMonthlyCapReached": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdVerifyingReward": "Iklan selesai! Memverifikasi +{credits} Spark...",
+  "@rewardedAdVerifyingReward": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdUnavailable": "Iklan berhadiah belum siap. Coba beberapa saat lagi.",
+  "rewardedAdOptInHint": "Iklan berhadiah opsional tidak pernah mengganggu proses memasak dan menambah bonus Sparks akumulasi.",
+  "watchOnTikTok": "Tonton di TikTok",
+  "watchOnInstagram": "Tonton di Instagram",
+  "openOriginalVideo": "Asli",
+  "socialEmbedFallbackHint": "Postingan ini tidak dapat disematkan langsung di sini. Buka di platform aslinya untuk mengikuti langkahnya.",
+  "copyFullShoppingList": "Salin semua daftar",
+  "groceryStoreRegionalHint": "Toko ditampilkan sesuai wilayahmu. Kamu selalu bisa menyalin seluruh daftar.",
+  "measurementSystemAuto": "Otomatis",
+  "measurementSystemMetric": "Metrik",
+  "measurementSystemImperial": "Imperial (US)",
+  "onboardingKitchenStaplesTitle": "Isi bahan dasar dapurmu",
+  "onboardingKitchenStaplesSubtitle": "Pilih bahan pokok yang biasa ada di rumahmu — langsung kami tambahkan ke Pantri.",
+  "onboardingShareTipTitle": "Tips cepat: Bagikan resep dari mana saja",
+  "onboardingShareTipBody": "Ketuk Bagikan di TikTok, Instagram, atau YouTube lalu pilih Slera untuk mengimpor bahan dan langkah memasak dengan rapi.",
+  "onboardingQuickSetupTitle": "Sesuaikan Slera untukmu",
+  "onboardingQuickSetupSubtitle": "Pilih wilayah dan preferensi makananmu. Kamu bisa mengatur detail lainnya kapan saja di Pengaturan.",
+  "onboardingQuickRegionLabel": "Negara / Wilayah",
+  "onboardingQuickDietaryLabel": "Diet & Alergi (opsional)",
+  "homeImportCta": "Impor",
+  "homePantryRescueTitle": "Pakai segera",
+  "homePantryRescueReadyTitle": "Siap dimasak",
+  "homePantryRescueExpiringHint": "{ingredient} segera kedaluwarsa",
+  "@homePantryRescueExpiringHint": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "homePantryRescueAddMissing": "Tambah {count} kurang",
+  "@homePantryRescueAddMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homePantryRescueCookNow": "Masak sekarang",
+  "ingredientMarkedInStock": "{ingredient} ditandai ada di pantri",
+  "@ingredientMarkedInStock": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientMarkedOutOfStock": "{ingredient} ditandai habis",
+  "@ingredientMarkedOutOfStock": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientTogglePantryTooltip": "Ketuk untuk ubah stok pantri",
+  "receiptSourceSheetTitle": "Pindai struk",
+  "receiptSourceCameraTitle": "Ambil foto",
+  "receiptSourceCameraSubtitle": "Foto struk belanja kertas",
+  "receiptSourceGalleryTitle": "Pilih dari galeri",
+  "receiptSourceGallerySubtitle": "Impor tangkapan layar e-struk (Astro, Tokopedia, GrabMart, dll.)",
+  "guestKitchenHeroTitle": "Dapurmu, berjalan otomatis",
+  "guestKitchenFeaturePantryTitle": "Pantri tanpa ribet",
+  "guestKitchenFeaturePantryDesc": "Pantau stok bahan dan dapatkan pengingat sebelum bahan segar kedaluwarsa.",
+  "guestKitchenFeatureShoppingTitle": "Daftar Belanja 1-ketuk",
+  "guestKitchenFeatureShoppingDesc": "Kirim bahan resep yang kurang langsung ke daftar belanja bersama.",
+  "guestKitchenFeatureReceiptTitle": "Pemindai Struk & E-Struk",
+  "guestKitchenFeatureReceiptDesc": "Foto struk atau e-struk untuk mencatat stok dan harga pribadimu.",
+  "recipeImportVideoTooLarge": "Ukuran video terlalu besar (maks {maxMb} MB). Pilih klip yang lebih singkat.",
+  "@recipeImportVideoTooLarge": {
+    "placeholders": {
+      "maxMb": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeCostPersonalPriceHint": "Harga diambil dari struk & pantrimu. Pindai struk atau buat estimasi dalam {currency} di bawah.",
+  "@recipeCostPersonalPriceHint": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "storeTescoDesc": "Belanja supermarket Inggris",
+  "storeAmazonUkDesc": "Belanja Amazon Fresh UK",
+  "storeCarrefourDesc": "Belanja supermarket Eropa",
+  "storeAmazonEuDesc": "Belanja bahan makanan Amazon",
+  "storeWoolworthsDesc": "Belanja supermarket Australia",
+  "storeColesDesc": "Belanja supermarket Australia",
+  "plates": "Postingan",
+  "plateSingular": "Postingan",
+  "shareYourPlateTitle": "Postingan Baru",
+  "shareYourPlateSubtitle": "Tanya resep, bagikan foto masakan, atau beri rating hasil masakmu.",
+  "plateCaptionHint": "Gimana hasil masakannya?",
+  "plateTweakNoteLabel": "Penyesuaianku (opsional)",
+  "plateTweakNoteHint": "cth. Kurangi gula, tambah cabai, pakai air fryer",
+  "plateVisibilityPublic": "Publik",
+  "plateVisibilityPrivate": "Hanya saya",
+  "plateAddPhoto": "Tambah foto masakan",
+  "platePostAction": "Posting",
+  "platePostedSuccess": "Postingan dibagikan!",
+  "plateDeletedSuccess": "Postingan dihapus",
+  "plateCookedRecipeLabel": "Memasak {recipeTitle}",
+  "@plateCookedRecipeLabel": {
+    "placeholders": {
+      "recipeTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCookThisAction": "Masak ini",
+  "plateTweakPrefix": "Modifikasi",
+  "plateEmptySelfTitle": "Belum ada postingan",
+  "plateEmptySelfSubtitle": "Bagikan masakanmu, tanya resep, atau tulis tips dapur.",
+  "plateEmptyOtherSubtitle": "Belum ada postingan publik.",
+  "homeFeedForYou": "Untukmu",
+  "homeFeedFollowing": "Mengikuti",
+  "homeFollowingEmptyTitle": "Feed Mengikuti masih sepi",
+  "homeFollowingEmptySubtitle": "Ikuti koki rumahan dan kreator untuk melihat resep dan postingan mereka di sini.",
+  "homeFollowingGuestSubtitle": "Masuk untuk mengikuti kreator dan teman serta melihat apa yang mereka masak.",
+  "homeFollowingDiscoverAction": "Jelajahi Untukmu",
+  "homePlatesSectionTitle": "Postingan terbaru dari komunitas",
+  "showMore": "Selengkapnya",
+  "showLess": "Lebih sedikit",
+  "seeTranslation": "Lihat terjemahan",
+  "seeOriginal": "Lihat asli",
+  "translatingText": "Menerjemahkan...",
+  "importFromPhoto": "Dari foto",
+  "repostRecipeAction": "Repost",
+  "quoteWithPlateAction": "Kutip dalam Postingan",
+  "sharePlateAction": "Bagikan postingan",
+  "plateAddPhotos": "Tambah foto (opsional)",
+  "plateEditTitle": "Edit Postingan",
+  "plateRatingsAndPlates": "Postingan & Ulasan",
+  "noPlatesYet": "Belum ada postingan atau ulasan",
+  "beFirstToPostPlate": "Jadilah yang pertama membagikan postingan atau ulasan untuk resep ini.",
+  "homeFilterRecipes": "Resep",
+  "homeFilterPosts": "Postingan",
+  "createNewPost": "Postingan Baru",
+  "postComposerHint": "Tanya resep, bagikan hasil masakmu, atau tulis tips...",
+  "postAttachRecipe": "Lampirkan resep",
+  "postAddRating": "Tambah rating bintang",
+  "commentAttachRecipe": "Lampirkan resep",
+  "commentAttachPhoto": "Lampirkan foto",
+  "repostPostSuccess": "Postingan direpost",
+  "savedPostsEmptyTitle": "Belum ada postingan tersimpan",
+  "savedPostsEmptySubtitle": "Simpan postingan dan diskusi agar mudah ditemukan lagi.",
+  "homeNudgeTodayPlan": "Rencana hari ini: {title}",
+  "@homeNudgeTodayPlan": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeNudgeExpiring": "{item} segera kedaluwarsa — masak hari ini",
+  "@homeNudgeExpiring": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientCountLabel": "{count} bahan",
+  "@ingredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeFromSaved": "Hapus dari simpanan",
+  "saveToPhotos": "Simpan ke Galeri Foto"
 }

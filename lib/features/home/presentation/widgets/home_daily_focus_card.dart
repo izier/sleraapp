@@ -33,7 +33,10 @@ class HomeDailyFocusCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final plansAsync = ref.watch(cookingPlansProvider);
     final pantryIndex = ref.watch(pantryMatchIndexProvider);
-    final readyMatches = ref.watch(pantryMatchedRecipesProvider);
+    final readyMatches = ref
+        .watch(pantryMatchedRecipesProvider)
+        .where((m) => m.missingCount == 0)
+        .toList(growable: false);
 
     return plansAsync.maybeWhen(
       data: (plans) {

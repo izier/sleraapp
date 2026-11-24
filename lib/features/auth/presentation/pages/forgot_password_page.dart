@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -36,7 +37,20 @@ class ForgotPasswordPage extends ConsumerStatefulWidget {
 class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   final _emailController = TextEditingController();
   String? _emailError;
+  String? _serverError;
+  bool _isSubmitting = false;
   bool _sent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final signedInEmail = ref.read(authStateProvider).asData?.value?.email;
+    if (signedInEmail != null &&
+        signedInEmail.isNotEmpty &&
+        _emailController.text.isEmpty) {
+      _emailController.text = signedInEmail;
+    }
+  }
 
   @override
   void dispose() {
@@ -49,19 +63,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = forgotPasswordUsesBoundedFormForWidth(width);
     final t = AppLocalizations.of(context)!;
-    final state = ref.watch(signInStateProvider);
-    final isLoading = state.isLoading;
+    final isLoading = _isSubmitting;
+    final serverError = _serverError;
     final ext = AppThemeExtension.of(context);
-
-    String? serverError;
-    if (state.hasError) {
-      final error = state.error;
-      if (error is AuthException) {
-        serverError = localizeAuthError(error, t);
-      } else {
-        serverError = t.errorUnknown;
-      }
-    }
 
     return Scaffold(
       backgroundColor: ext.bgColor,
@@ -166,8 +170,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             onChanged: (_) {
-              if (_emailError != null) {
-                setState(() => _emailError = null);
+              if (_emailError != null || _serverError != null) {
+                setState(() {
+                  _emailError = null;
+                  _serverError = null;
+                });
               }
             },
             prefixAppIcon: AppIcons.mail,
@@ -281,7 +288,12 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             label: t.backToLogin,
             onPressed: () {
               HapticFeedback.lightImpact();
-              context.pop();
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                final isSignedIn = ref.read(authStateProvider).value != null;
+                context.go(isSignedIn ? RouteNames.home : RouteNames.auth);
+              }
             },
           ),
         ],
@@ -290,20 +302,34 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   }
 
   Future<void> _submit() async {
+    final t = AppLocalizations.of(context)!;
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      setState(
-        () => _emailError = AppLocalizations.of(context)!.errorInvalidEmail,
-      );
+      setState(() => _emailError = t.errorInvalidEmail);
       return;
     }
-    setState(() => _emailError = null);
+    setState(() {
+      _emailError = null;
+      _serverError = null;
+      _isSubmitting = true;
+    });
 
-    await ref.read(signInStateProvider.notifier).sendPasswordResetEmail(email);
-    if (!mounted) return;
-
-    if (!ref.read(signInStateProvider).hasError) {
+    try {
+      await ref
+          .read(signInStateProvider.notifier)
+          .sendPasswordResetEmailDirect(email);
+      if (!mounted) return;
       setState(() => _sent = true);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _serverError = localizeAuthError(e, t));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _serverError = t.errorUnknown);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 }

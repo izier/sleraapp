@@ -16,6 +16,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.endSeconds,
     this.autoplay = false,
     this.replayToken = 0,
+    this.pauseToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
     this.fullscreenMode = false,
@@ -30,6 +31,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final int? endSeconds;
   final bool autoplay;
   final int replayToken;
+  final int pauseToken;
   final bool enforceClipEnd;
   final bool autoActivate;
   final bool fullscreenMode;
@@ -67,6 +69,7 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
   bool _pageLoaded = false;
   int? _pendingSeekSeconds;
   bool _pendingAutoPlay = false;
+  bool _pendingPause = false;
 
   @override
   void initState() {
@@ -75,6 +78,20 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
     if (_activated) {
       _initWebView(autoplay: widget.autoplay);
     }
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) {
+      try {
+        controller.loadRequest(Uri.parse('about:blank'));
+      } on Object {
+        // Ignore teardown errors when platform WebView is already detached.
+      }
+    }
+    super.dispose();
   }
 
   @override
@@ -92,6 +109,7 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
 
     final startChanged = oldWidget.startSeconds != widget.startSeconds;
     final replayChanged = oldWidget.replayToken != widget.replayToken;
+    final pauseChanged = oldWidget.pauseToken != widget.pauseToken;
     if (replayChanged && !_activated) {
       _activateInlinePlayer(autoplay: true, notify: false);
       return;
@@ -99,6 +117,11 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
 
     if (widget.autoActivate && !_activated) {
       _activateInlinePlayer(autoplay: widget.autoplay, notify: false);
+      return;
+    }
+
+    if (_activated && _controller != null && pauseChanged && !replayChanged) {
+      _pauseInPlayer();
       return;
     }
 
@@ -115,10 +138,34 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
     }
   }
 
+  void _pauseInPlayer() {
+    final controller = _controller;
+    if (controller == null) return;
+    if (!_pageLoaded) {
+      _pendingAutoPlay = false;
+      _pendingPause = true;
+      return;
+    }
+    controller.runJavaScript('''
+      (function() {
+        var player = document.getElementById('movie_player');
+        var video = document.querySelector('video');
+        if (player && typeof player.pauseVideo === 'function') {
+          player.pauseVideo();
+        } else if (video && typeof video.pause === 'function') {
+          video.pause();
+        }
+      })();
+    ''');
+  }
+
   void _seekInPlayer(int seconds, {bool play = false}) {
     final controller = _controller;
     if (controller == null) return;
     final safeSeconds = seconds < 0 ? 0 : seconds;
+    if (play) {
+      _pendingPause = false;
+    }
     if (!_pageLoaded) {
       _pendingSeekSeconds = safeSeconds;
       _pendingAutoPlay = _pendingAutoPlay || play;
@@ -147,6 +194,7 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
       _pageLoaded = false;
       _pendingSeekSeconds = null;
       _pendingAutoPlay = false;
+      _pendingPause = false;
 
       final controller = _controller ?? WebViewController();
       if (_controller == null) {
@@ -179,9 +227,17 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
                 final pending = _pendingSeekSeconds;
                 if (pending != null) {
                   final shouldPlay = _pendingAutoPlay;
+                  final shouldPause = _pendingPause && !shouldPlay;
                   _pendingSeekSeconds = null;
                   _pendingAutoPlay = false;
+                  _pendingPause = false;
                   _seekInPlayer(pending, play: shouldPlay);
+                  if (shouldPause) {
+                    _pauseInPlayer();
+                  }
+                } else if (_pendingPause) {
+                  _pendingPause = false;
+                  _pauseInPlayer();
                 }
               },
             ),
@@ -225,25 +281,14 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
           : (widget.allowHorizontalDragGestures
                 ? _inlineWithHorizontalRecognizers
                 : _inlineNoHorizontalRecognizers);
-      final platformController = _controller!.platform;
       final webViewKey = ValueKey<Object>(_controller!);
-      final webViewWidget = platformController is AndroidWebViewController
-          ? WebViewWidget.fromPlatformCreationParams(
-              key: webViewKey,
-              params:
-                  AndroidWebViewWidgetCreationParams.fromPlatformWebViewWidgetCreationParams(
-                    PlatformWebViewWidgetCreationParams(
-                      controller: platformController,
-                      gestureRecognizers: gestureRecognizers,
-                    ),
-                    displayWithHybridComposition: true,
-                  ),
-            )
-          : WebViewWidget(
-              key: webViewKey,
-              controller: _controller!,
-              gestureRecognizers: gestureRecognizers,
-            );
+      final webViewWidget = RepaintBoundary(
+        child: WebViewWidget(
+          key: webViewKey,
+          controller: _controller!,
+          gestureRecognizers: gestureRecognizers,
+        ),
+      );
 
       final effectiveRadius =
           widget.borderRadius ??
@@ -252,6 +297,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
               : BorderRadius.circular(AppRadius.xl));
 
       return ClipRRect(
+        clipBehavior: effectiveRadius != BorderRadius.zero
+            ? Clip.antiAlias
+            : Clip.none,
         borderRadius: effectiveRadius,
         child: Stack(
           fit: StackFit.expand,

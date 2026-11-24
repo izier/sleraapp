@@ -1,6 +1,8 @@
 # Slera Master Documentation Index
 
-> **Status:** Active Documentation Portal (Last Aligned: November 2026 — Customer-First Phase 0/1)
+> **Status:** Active Documentation Portal (Last Aligned: November 2026 — **Pre-Release B2C International Beta**)
+>
+> **Reality Check:** Slera is in **pre-release B2C development** targeting international home cooks. B2B catering, DaaS, government analytics, Bites feeds, and live chat calls are **disabled / future phases** in [`remote_config.json`](../remote_config.json) and [`feature_flags.dart`](../lib/app/config/feature_flags.dart).
 >
 > **Quick Navigation:** Always keep this index as your starting point before modifying product code or writing new docs.
 
@@ -10,9 +12,9 @@
 
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
-| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Consumer-first kitchen loop, personas (with Guest browse), core app surfaces, AI credit policy, and future-horizon exclusions | `[Status: Active — Customer-First]` |
+| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Consumer-first international kitchen loop, personas (with Guest browse), core app surfaces, Slera Sparks monetization, and future-horizon exclusions | `[Status: Active — Pre-Release B2C]` |
 | **[MASTER_ROADMAP.md](./master/MASTER_ROADMAP.md)** | Honest separation of Current Phases (Phase 0–2 Consumer Kitchen) vs. Future Goals (Phase 3–4 B2B, Bites, DaaS) | `[Status: Active]` |
-| **[MASTER_RIGHTS_RISK.md](./master/MASTER_RIGHTS_RISK.md)** | Copyright risk assessment, `video.js` external URL policy, DMCA gap, and Bites Phase 2/3 remote gating | `[Status: Active]` |
+| **[MASTER_RIGHTS_RISK.md](./master/MASTER_RIGHTS_RISK.md)** | Copyright policy, scraper removal, official YouTube/TikTok/Instagram embeds, guided fallback, and planned DMCA intake | `[Status: Active]` |
 
 ---
 
@@ -32,9 +34,17 @@
 
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
-| **[slera_description.md](./technical/slera_description.md)** | Brand, B2C kitchen loop, Free/Plus/Pro tier boundaries, and future commercial notes | `[Status: Active]` |
-| **[slera_food_intelligence_blueprint.md](./technical/slera_food_intelligence_blueprint.md)** | Horizon 1 (Consumer-First) vs. Horizon 2 (Future DaaS hypothesis) strategic evaluation & validation gates | `[Status: Reference — Exploratory]` |
-| **[CHAT_COMPETITIVE_ANALYSIS.md](./technical/CHAT_COMPETITIVE_ANALYSIS.md)** | Messaging benchmark analysis (Horizon 2+ collaboration parity) | `[Status: Reference]` |
+| **[slera_description.md](./technical/slera_description.md)** | Brand, international B2C kitchen loop, Free/Plus/Pro tier boundaries (Slera Sparks), and multi-input pantry flows | `[Status: Active]` |
+
+---
+
+## Archived / Historical Memos
+
+| Document | Scope & Purpose | Status |
+| :--- | :--- | :--- |
+| **[slera_food_intelligence_blueprint.md](./archive/slera_food_intelligence_blueprint.md)** | Early speculative Horizon 2 B2B/Gov DaaS essay — superseded by `MASTER_PRODUCT.md` | `[Status: Archived — Not Active Strategy]` |
+| **[CHAT_COMPETITIVE_ANALYSIS.md](./archive/CHAT_COMPETITIVE_ANALYSIS.md)** | Historical messaging benchmark vs WhatsApp/Telegram — chat is scoped strictly to in-app recipe sharing | `[Status: Archived — Scoped Out]` |
+| **[slera_context.md](./archive/slera_context.md)** | Historical 2026-07-05 audit log — superseded by `AI_CONTEXT.md` & `MASTER_ROADMAP.md` | `[Status: Archived — Historical]` |
 
 ---
 

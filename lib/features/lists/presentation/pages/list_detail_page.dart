@@ -11,6 +11,8 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/inputs/app_dropdown.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -20,7 +22,6 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
@@ -191,12 +192,16 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     );
   }
 
-  void _showEditSheet(BuildContext context, SleraList list) {
+  void _showEditSheet(
+    BuildContext context,
+    SleraList list, {
+    required bool isOwner,
+  }) {
     final t = AppLocalizations.of(context)!;
     AppBottomSheet.show(
       context: context,
       title: t.editDetailsAction,
-      child: _EditListDetailsSheet(list: list),
+      child: _EditListDetailsSheet(list: list, isOwner: isOwner),
     );
   }
 
@@ -220,12 +225,11 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   surfaceTintColor: AppColors.transparent,
                   scrolledUnderElevation: 0,
                 ),
-                SliverFillRemaining(
-                  child: AppEmptyState.empty(
-                    iconPair: AppIcons.list,
-                    title: t.collectionNotFoundTitle,
-                    message: 'This list may have been deleted.',
-                  ),
+                AppEmptyState.empty(
+                  useSliver: true,
+                  iconPair: AppIcons.list,
+                  title: t.collectionNotFoundTitle,
+                  message: 'This list may have been deleted.',
                 ),
               ],
             );
@@ -275,58 +279,57 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                   ],
-                  SleraHeaderPopupButton<String>(
-                    appIcon: AppIcons.ellipsisVertical,
-                    onSelected: (val) async {
-                      if (val == 'edit') {
-                        _showEditSheet(context, list);
-                      } else if (val == 'collaborators') {
-                        _showCollaboratorsSheet(
-                          context,
-                          list,
-                          currentUserId,
-                        );
-                      } else if (val == 'delete') {
-                        final confirmed = await AdaptiveDialog.showConfirmation(
-                          context: context,
-                          title: t.deleteCollectionPrompt,
-                          message:
-                              'Are you sure you want to delete "${list.title}"? This cannot be undone.',
-                          confirmText: t.delete,
-                          isDestructive: true,
-                        );
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.more,
+                    tooltip: t.menu,
+                    onPressed: () => AppBottomSheet.showActionMenu(
+                      context: context,
+                      items: [
+                        if (isOwner || isCollaborator)
+                          SleraActionSheetItem(
+                            title: t.editDetailsAction,
+                            appIcon: AppIcons.edit,
+                            onTap: () =>
+                                _showEditSheet(context, list, isOwner: isOwner),
+                          ),
+                        if (list.isCollaborative)
+                          SleraActionSheetItem(
+                            title: t.manageCollaboratorsAction,
+                            appIcon: AppIcons.people,
+                            onTap: () => _showCollaboratorsSheet(
+                              context,
+                              list,
+                              currentUserId,
+                            ),
+                          ),
+                        if (isOwner)
+                          SleraActionSheetItem(
+                            title: t.delete,
+                            appIcon: AppIcons.delete,
+                            destructive: true,
+                            onTap: () async {
+                              final confirmed =
+                                  await AdaptiveDialog.showConfirmation(
+                                    context: context,
+                                    title: t.deleteCollectionPrompt,
+                                    message:
+                                        'Are you sure you want to delete "${list.title}"? This cannot be undone.',
+                                    confirmText: t.delete,
+                                    isDestructive: true,
+                                  );
 
-                        if (confirmed == true && context.mounted) {
-                          await ref
-                              .read(listsControllerProvider)
-                              .deleteList(list.id);
-                          if (context.mounted) {
-                            context.pop();
-                          }
-                        }
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      if (isOwner || isCollaborator)
-                        SleraPopupMenuItem<String>(
-                          value: 'edit',
-                          appIcon: AppIcons.edit,
-                          text: t.editDetailsAction,
-                        ),
-                      if (list.isCollaborative)
-                        SleraPopupMenuItem<String>(
-                          value: 'collaborators',
-                          appIcon: AppIcons.people,
-                          text: t.manageCollaboratorsAction,
-                        ),
-                      if (isOwner)
-                        SleraPopupMenuItem<String>(
-                          value: 'delete',
-                          appIcon: AppIcons.delete,
-                          text: t.delete,
-                          isDestructive: true,
-                        ),
-                    ],
+                              if (confirmed == true && context.mounted) {
+                                await ref
+                                    .read(listsControllerProvider)
+                                    .deleteList(list.id);
+                                if (context.mounted) {
+                                  context.pop();
+                                }
+                              }
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -427,17 +430,35 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                             ),
                           ] else ...[
                             AppIcon(
-                              AppIcons.lock,
+                              list.visibility == 'public'
+                                  ? AppIcons.globe
+                                  : (list.visibility == 'shared'
+                                        ? AppIcons.people
+                                        : AppIcons.lock),
                               selected: true,
                               size: AppIconSize.xs,
                               color: ext.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             Text(
-                              t.privateList,
+                              list.visibility == 'public'
+                                  ? t.publicList
+                                  : (list.visibility == 'shared'
+                                        ? t.visibilityShared
+                                        : t.privateList),
                               style: AppTypography.caption1.copyWith(
                                 color: ext.textSecondary,
                               ),
+                            ),
+                          ],
+                          if (list.isCollaborative &&
+                              list.visibility == 'public') ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            SleraBadge(
+                              label: t.visibilityPublic,
+                              icon: AppIcons.globe,
+                              tone: SleraBadgeTone.primary,
+                              compact: true,
                             ),
                           ],
                           const Spacer(),
@@ -528,12 +549,21 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           isCollaborative: list.isCollaborative,
                           onRemove: isOwner || isCollaborator
                               ? () async {
-                                  await ref
-                                      .read(listsControllerProvider)
-                                      .removeItemFromList(
-                                        listId: list.id,
-                                        itemId: item.id,
+                                  try {
+                                    await ref
+                                        .read(listsControllerProvider)
+                                        .removeItemFromList(
+                                          listId: list.id,
+                                          itemId: item.id,
+                                        );
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      SleraToast.error(
+                                        context,
+                                        t.errorSomethingWentWrong,
                                       );
+                                    }
+                                  }
                                 }
                               : null,
                         );
@@ -555,16 +585,10 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
             ),
-            SliverFillRemaining(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
-                  child: AppEmptyState.error(
-                    title: t.errorSomethingWentWrong,
-                    message: t.errorWithDetails(e.toString()),
-                  ),
-                ),
-              ),
+            AppEmptyState.error(
+              useSliver: true,
+              title: t.errorSomethingWentWrong,
+              message: t.errorWithDetails(e.toString()),
             ),
           ],
         ),
@@ -574,9 +598,13 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
 }
 
 class _EditListDetailsSheet extends ConsumerStatefulWidget {
-  const _EditListDetailsSheet({required this.list});
+  const _EditListDetailsSheet({
+    required this.list,
+    required this.isOwner,
+  });
 
   final SleraList list;
+  final bool isOwner;
 
   @override
   ConsumerState<_EditListDetailsSheet> createState() =>
@@ -586,6 +614,7 @@ class _EditListDetailsSheet extends ConsumerStatefulWidget {
 class _EditListDetailsSheetState extends ConsumerState<_EditListDetailsSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _descCtrl;
+  late String _visibility;
   bool _isSaving = false;
   String? _titleError;
 
@@ -594,6 +623,10 @@ class _EditListDetailsSheetState extends ConsumerState<_EditListDetailsSheet> {
     super.initState();
     _titleCtrl = TextEditingController(text: widget.list.title);
     _descCtrl = TextEditingController(text: widget.list.description ?? '');
+    final rawVis = widget.list.visibility;
+    _visibility = (rawVis == 'public' || rawVis == 'shared' || rawVis == 'private')
+        ? rawVis
+        : 'private';
   }
 
   @override
@@ -616,8 +649,16 @@ class _EditListDetailsSheetState extends ConsumerState<_EditListDetailsSheet> {
         listId: widget.list.id,
         title: title,
         description: _descCtrl.text.trim(),
+        visibility: widget.isOwner ? _visibility : null,
       );
       if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.errorSomethingWentWrong,
+        );
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -644,6 +685,33 @@ class _EditListDetailsSheetState extends ConsumerState<_EditListDetailsSheet> {
           labelText: t.collectionDescriptionLabel,
           maxLines: 2,
         ),
+        if (widget.isOwner) ...[
+          const SizedBox(height: AppSpacing.md),
+          AppDropdown<String>(
+            key: ValueKey(_visibility),
+            value: _visibility,
+            labelText: t.visibilityLabel,
+            items: [
+              DropdownMenuItem(
+                value: 'private',
+                child: Text(t.visibilityPrivate),
+              ),
+              DropdownMenuItem(
+                value: 'shared',
+                child: Text(t.visibilityShared),
+              ),
+              DropdownMenuItem(
+                value: 'public',
+                child: Text(t.visibilityPublic),
+              ),
+            ],
+            onChanged: _isSaving
+                ? null
+                : (val) {
+                    if (val != null) setState(() => _visibility = val);
+                  },
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         SleraButton.filled(
           onPressed: _isSaving ? null : _save,

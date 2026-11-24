@@ -20,7 +20,6 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -634,48 +633,45 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                   ),
                   const Spacer(),
 
-                  // More Menu Popup
-                  PopupMenuButton<String>(
-                    color: ext.surfaceElevatedColor,
-                    shape: SleraShapes.card(
-                      radius: AppRadius.md,
-                      side: BorderSide(color: ext.borderHairline, width: 0.5),
-                    ),
-                    icon: AppIcon(
-                      AppIcons.ellipsisVertical,
-                      size: AppIconSize.control,
-                      color: ext.textPrimary,
-                    ),
-                    onSelected: (val) {
-                      if (val == 'system') {
-                        _pickWithSystemAppChooser();
-                      } else if (val == 'quality') {
-                        setState(() => _sendInHighQuality = !_sendInHighQuality);
-                        SleraToast.info(
-                          context,
-                          _sendInHighQuality
-                              ? t.highQualitySendingEnabled
-                              : t.standardCompressionEnabled,
-                        );
-                      }
+                  // More Menu Sheet
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.more,
+                    tooltip: t.moreOptionsTooltip,
+                    onPressed: () {
+                      AppBottomSheet.showActionMenu(
+                        context: context,
+                        items: [
+                          SleraActionSheetItem(
+                            title: t.chooseAppToOpen,
+                            appIcon: AppIcons.folder,
+                            onTap: _pickWithSystemAppChooser,
+                          ),
+                          SleraActionSheetItem(
+                            title: _sendInHighQuality
+                                ? t.highQualityActive
+                                : t.sendInHighQuality,
+                            appIcon: _sendInHighQuality
+                                ? AppIcons.verifiedSeal
+                                : AppIcons.aiSparkles,
+                            selected: _sendInHighQuality,
+                            iconColor: _sendInHighQuality
+                                ? ext.primaryText
+                                : null,
+                            onTap: () {
+                              setState(
+                                () => _sendInHighQuality = !_sendInHighQuality,
+                              );
+                              SleraToast.info(
+                                context,
+                                _sendInHighQuality
+                                    ? t.highQualitySendingEnabled
+                                    : t.standardCompressionEnabled,
+                              );
+                            },
+                          ),
+                        ],
+                      );
                     },
-                    itemBuilder: (context) => [
-                      SleraPopupMenuItem(
-                        value: 'system',
-                        appIcon: AppIcons.folder,
-                        text: t.chooseAppToOpen,
-                      ),
-                      SleraPopupMenuItem(
-                        value: 'quality',
-                        appIcon: _sendInHighQuality
-                            ? AppIcons.verifiedSeal
-                            : AppIcons.aiSparkles,
-                        text: _sendInHighQuality
-                            ? t.highQualityActive
-                            : t.sendInHighQuality,
-                        color: _sendInHighQuality ? ext.primaryText : null,
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -684,7 +680,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
             // In-App Device Media Area: GridView for Gallery, ListView for Files, or other in-sheet tools
             Expanded(
               child: _isLoading
-                  ? const Center(child: AppleLoadingIndicator(size: 32))
+                  ? const Center(child: AppleLoadingIndicator.large())
                   : ((_selectedCategoryIndex <= 1 && (!_hasPermission || kIsWeb))
                       ? Center(
                           child: Padding(

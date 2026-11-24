@@ -53,6 +53,11 @@ class PantryRemoteDataSource {
     required String householdId,
     required String actorUserId,
     required PantryQuickDraft draft,
+    double? status,
+    String? category,
+    String? storageType,
+    int? shelfLifeDays,
+    String? locationLabel,
     double? price,
     String? currency,
     String? city,
@@ -168,6 +173,31 @@ class PantryRemoteDataSource {
 
       if (barcode != null && barcode.isNotEmpty) {
         line = line.copyWith(barcode: barcode);
+      }
+
+      if (category != null && category.trim().isNotEmpty) {
+        line = line.copyWith(category: category.trim());
+      }
+      if (storageType != null && storageType.trim().isNotEmpty) {
+        line = line.copyWith(storageType: storageType.trim());
+      }
+      if (shelfLifeDays != null && shelfLifeDays > 0) {
+        line = line.copyWith(shelfLifeDays: shelfLifeDays);
+      }
+      if (locationLabel != null && locationLabel.trim().isNotEmpty) {
+        line = line.copyWith(locationLabel: locationLabel.trim());
+      }
+      if (status != null) {
+        final normalizedStatus = status.clamp(0.0, 1.0).toDouble();
+        line = line.copyWith(
+          quantityConfidence: normalizedStatus,
+          identityConfidence: normalizedStatus >= 0.9
+              ? 0.95
+              : (normalizedStatus >= 0.4 ? 0.6 : 0.2),
+          status: normalizedStatus <= 0.0
+              ? 'empty'
+              : (normalizedStatus < 0.8 ? 'unsure' : 'in_stock'),
+        );
       }
 
       transaction.set(eventRef, {

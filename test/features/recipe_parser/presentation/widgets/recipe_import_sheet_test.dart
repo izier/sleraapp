@@ -21,11 +21,32 @@ class _FakeRecipeParserController extends RecipeParserController {
   Future<RecipeImportJob?> build() async => null;
 }
 
+class _NeedsMoreContentRecipeParserController extends RecipeParserController {
+  @override
+  Future<RecipeImportJob?> build() async => RecipeImportJob(
+    id: 'job_social_fallback',
+    userId: 'user_free',
+    input: 'https://www.instagram.com/reel/C888XYZ/',
+    sourceUrl: 'https://www.instagram.com/reel/C888XYZ/',
+    status: RecipeImportStatus.needsMoreContent,
+    error: 'Slera could not read enough recipe details from this link.',
+    createdAt: DateTime.utc(2026, 11, 20),
+  );
+}
+
 void main() {
-  Widget buildSheetApp(AiCreditSnapshot snapshot, {Locale locale = const Locale('en')}) {
+  Widget buildSheetApp(
+    AiCreditSnapshot snapshot, {
+    Locale locale = const Locale('en'),
+    bool needsMoreContent = false,
+  }) {
     return ProviderScope(
       overrides: [
-        recipeParserControllerProvider.overrideWith(_FakeRecipeParserController.new),
+        recipeParserControllerProvider.overrideWith(
+          needsMoreContent
+              ? _NeedsMoreContentRecipeParserController.new
+              : _FakeRecipeParserController.new,
+        ),
         aiCreditSnapshotProvider.overrideWith((ref) => Stream.value(snapshot)),
       ],
       child: MaterialApp(
@@ -65,9 +86,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SleraBadge), findsOneWidget);
-      expect(find.text('8 of 10 monthly credits left'), findsOneWidget);
-      expect(find.text('Video'), findsOneWidget);
-      expect(find.text('Photo'), findsOneWidget);
+      expect(find.text('8 of 10 monthly Sparks left'), findsOneWidget);
+      expect(find.text('Paste link'), findsOneWidget);
+      expect(find.text('From photo'), findsOneWidget);
+      expect(find.text('Video'), findsNothing);
     });
 
     testWidgets('shows localized remaining AI credits SleraBadge in Indonesian', (
@@ -79,9 +101,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SleraBadge), findsOneWidget);
-      expect(find.text('8 dari 10 kredit bulanan tersisa'), findsOneWidget);
-      expect(find.text('Video'), findsOneWidget);
-      expect(find.text('Foto'), findsOneWidget);
+      expect(find.text('8 dari 10 Sparks bulanan tersisa'), findsOneWidget);
+      expect(find.text('Tempel tautan'), findsOneWidget);
+      expect(find.text('Dari foto'), findsOneWidget);
+      expect(find.text('Video'), findsNothing);
     });
 
     test('gates Horizon-2+ non-core entry points and aligns EnvConfig base URL', () {
@@ -92,5 +115,45 @@ void main() {
       expect(EnvConfig.dev().apiBaseUrl, CloudFunctionsConfig.baseUrl);
       expect(EnvConfig.prod().apiBaseUrl, CloudFunctionsConfig.baseUrl);
     });
+
+    testWidgets(
+      'shows Guided Fallback card with Upload Video, Upload Screenshots, and Paste Caption on needsMoreContent (EN)',
+      (tester) async {
+        await tester.pumpWidget(
+          buildSheetApp(freeSnapshot, needsMoreContent: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('This creator shared the recipe inside the video'),
+          findsOneWidget,
+        );
+        expect(find.text('Upload Video'), findsOneWidget);
+        expect(find.text('Upload Screenshots'), findsOneWidget);
+        expect(find.text('Paste Caption'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'shows Guided Fallback card with localized Indonesian actions on needsMoreContent (ID)',
+      (tester) async {
+        await tester.pumpWidget(
+          buildSheetApp(
+            freeSnapshot,
+            locale: const Locale('id'),
+            needsMoreContent: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Kreator membagikan resep di dalam video'),
+          findsOneWidget,
+        );
+        expect(find.text('Unggah Video'), findsOneWidget);
+        expect(find.text('Unggah Screenshot'), findsOneWidget);
+        expect(find.text('Tempel Caption'), findsOneWidget);
+      },
+    );
   });
 }

@@ -19,6 +19,9 @@ class AppUser extends Entity {
     this.currentHouseholdId,
     this.points = 0,
     this.subscriptionTier = SubscriptionTier.free,
+    this.subscriptionStatus = SubscriptionStatus.none,
+    this.subscriptionExpiresAtMillis,
+    this.subscriptionProductId,
   });
   final String id;
   final String email;
@@ -35,6 +38,23 @@ class AppUser extends Entity {
   final String? currentHouseholdId;
   final int points;
   final SubscriptionTier subscriptionTier;
+  final SubscriptionStatus subscriptionStatus;
+  final int? subscriptionExpiresAtMillis;
+  final String? subscriptionProductId;
+
+  SubscriptionTier effectiveSubscriptionTier({DateTime? now}) {
+    return AiCreditPolicy.resolveEffectiveTier(
+      rawTier: subscriptionTier,
+      status: subscriptionStatus,
+      expiresAtMillis: subscriptionExpiresAtMillis,
+      now: now,
+    );
+  }
+
+  DateTime? get subscriptionExpiresAt => subscriptionExpiresAtMillis != null &&
+          subscriptionExpiresAtMillis! > 0
+      ? DateTime.fromMillisecondsSinceEpoch(subscriptionExpiresAtMillis!)
+      : null;
 
   AppUser copyWith({
     String? email,
@@ -51,6 +71,9 @@ class AppUser extends Entity {
     String? currentHouseholdId,
     int? points,
     SubscriptionTier? subscriptionTier,
+    SubscriptionStatus? subscriptionStatus,
+    int? subscriptionExpiresAtMillis,
+    String? subscriptionProductId,
   }) {
     return AppUser(
       id: id,
@@ -68,6 +91,11 @@ class AppUser extends Entity {
       currentHouseholdId: currentHouseholdId ?? this.currentHouseholdId,
       points: points ?? this.points,
       subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
+      subscriptionExpiresAtMillis:
+          subscriptionExpiresAtMillis ?? this.subscriptionExpiresAtMillis,
+      subscriptionProductId:
+          subscriptionProductId ?? this.subscriptionProductId,
     );
   }
 
@@ -91,7 +119,10 @@ class AppUser extends Entity {
         other.emailVerified == emailVerified &&
         other.currentHouseholdId == currentHouseholdId &&
         other.points == points &&
-        other.subscriptionTier == subscriptionTier;
+        other.subscriptionTier == subscriptionTier &&
+        other.subscriptionStatus == subscriptionStatus &&
+        other.subscriptionExpiresAtMillis == subscriptionExpiresAtMillis &&
+        other.subscriptionProductId == subscriptionProductId;
   }
 
   @override
@@ -113,5 +144,8 @@ class AppUser extends Entity {
     currentHouseholdId,
     points,
     subscriptionTier,
+    subscriptionStatus,
+    subscriptionExpiresAtMillis,
+    subscriptionProductId,
   );
 }

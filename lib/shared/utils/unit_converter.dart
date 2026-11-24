@@ -1132,4 +1132,72 @@ class UnitConverter {
     final detailed = convertForUserDetailed(quantity, unit, isMetric);
     return (quantity: detailed.convertedQuantity, unit: detailed.convertedUnit);
   }
+
+  /// Converts a quantity/unit pair according to an explicit measurement system
+  /// override (`'metric'`, `'imperial'`, or `'auto'`).
+  ///
+  /// When [measurementSystem] is `'auto'`, respects [fallbackIsMetric].
+  static ({
+    double quantity,
+    String unit,
+    bool isMetric,
+    bool isConverted,
+  }) convertForMeasurementSystem(
+    double quantity,
+    String unit, {
+    required String measurementSystem,
+    required bool fallbackIsMetric,
+  }) {
+    final normalized = measurementSystem.trim().toLowerCase();
+    final targetMetric = switch (normalized) {
+      'metric' => true,
+      'imperial' => false,
+      _ => fallbackIsMetric,
+    };
+    final detailed = convertForUserDetailed(quantity, unit, targetMetric);
+    return (
+      quantity: detailed.convertedQuantity,
+      unit: detailed.convertedUnit,
+      isMetric: targetMetric,
+      isConverted: detailed.isConverted,
+    );
+  }
+
+  /// Converts inline oven / cooking temperatures in step text between °C and °F
+  /// when [measurementSystem] is explicitly `'metric'` or `'imperial'`.
+  ///
+  /// Leaves text untouched when [measurementSystem] is `'auto'`.
+  static String convertTemperaturesInText(
+    String text, {
+    required String measurementSystem,
+  }) {
+    final normalized = measurementSystem.trim().toLowerCase();
+    if (normalized != 'metric' && normalized != 'imperial') {
+      return text;
+    }
+
+    if (normalized == 'metric') {
+      final fPattern = RegExp(
+        r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)?F\b',
+        caseSensitive: false,
+      );
+      return text.replaceAllMapped(fPattern, (match) {
+        final raw = double.tryParse(match.group(1) ?? '');
+        if (raw == null) return match.group(0)!;
+        final celsius = ((raw - 32.0) * 5.0 / 9.0 / 5.0).round() * 5;
+        return '$celsius°C';
+      });
+    }
+
+    final cPattern = RegExp(
+      r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)?C\b',
+      caseSensitive: false,
+    );
+    return text.replaceAllMapped(cPattern, (match) {
+      final raw = double.tryParse(match.group(1) ?? '');
+      if (raw == null) return match.group(0)!;
+      final fahrenheit = ((raw * 9.0 / 5.0 + 32.0) / 5.0).round() * 5;
+      return '$fahrenheit°F';
+    });
+  }
 }

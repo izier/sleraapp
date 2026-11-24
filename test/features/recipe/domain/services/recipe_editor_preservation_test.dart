@@ -71,6 +71,52 @@ void main() {
         expect(edited.videoUrl, 'https://video.example.com/watch');
         expect(edited.title, 'Edited title');
         expect(edited.servings, 6);
+        expect(edited.steps.single.videoEndTimestamp, 95);
+      },
+    );
+
+    test(
+      'applies explicit visibility override while defaulting to existing visibility',
+      () {
+        final existing = _recipe();
+
+        final withExplicit = buildRecipeEditorSnapshot(
+          existing: existing,
+          id: existing.id,
+          authorId: existing.authorId,
+          title: existing.title,
+          description: existing.description,
+          notes: '',
+          portionSize: '',
+          videoUrl: '',
+          ingredients: existing.ingredients,
+          steps: existing.steps,
+          servings: existing.servings,
+          editorImageUrls: const [],
+          tags: const [],
+          languageCode: 'en',
+          visibility: 'private',
+        );
+        expect(withExplicit.visibility, 'private');
+
+        final draftNew = buildRecipeEditorSnapshot(
+          existing: null,
+          id: '',
+          authorId: 'user-1',
+          title: 'Draft Recipe',
+          description: 'Desc',
+          notes: '',
+          portionSize: '',
+          videoUrl: '',
+          ingredients: existing.ingredients,
+          steps: existing.steps,
+          servings: 2,
+          editorImageUrls: const [],
+          tags: const [],
+          languageCode: 'en',
+          visibility: 'draft',
+        );
+        expect(draftNew.visibility, 'draft');
       },
     );
   });
@@ -98,6 +144,7 @@ Recipe _recipe({String? mainImageUrl, List<String> imageUrls = const []}) {
         imageUrls: ['https://cdn.example.com/step-image.jpg'],
         videoUrls: ['https://video.example.com/step'],
         videoTimestamp: 42,
+        videoEndTimestamp: 95,
       ),
     ],
     authorId: 'original-author',

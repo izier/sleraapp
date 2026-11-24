@@ -133,7 +133,7 @@ class _PendingHouseholdInviteBannerState
               if (_isProcessing)
                 const Padding(
                   padding: EdgeInsets.only(left: AppSpacing.xs),
-                  child: AppleLoadingIndicator(size: 16),
+                  child: AppleLoadingIndicator.small(),
                 ),
             ],
           ),

@@ -5,6 +5,7 @@ const {
 } = require("firebase-functions/v2/firestore");
 const axios = require("axios");
 const {GoogleGenerativeAI} = require("@google/generative-ai");
+const {runWithModelFallback} = require("./ai_models");
 const {
   db,
   FieldValue,
@@ -500,12 +501,17 @@ async function moderateBiteWithGemini({
 
   try {
     const client = genAI || new GoogleGenerativeAI(key);
-    const modelName = safeString(process.env.GEMINI_MODERATION_MODEL, 80) || "gemini-3.8-flash";
-    const model = client.getGenerativeModel({
-      model: modelName,
-      generationConfig: {responseMimeType: "application/json"},
-    });
-    const result = await model.generateContent(parts);
+    const {result} = await runWithModelFallback(
+        "moderation",
+        (modelName) => {
+          const model = client.getGenerativeModel({
+            model: modelName,
+            generationConfig: {responseMimeType: "application/json"},
+          });
+          return model.generateContent(parts);
+        },
+        {explicitModel: process.env.GEMINI_MODERATION_MODEL},
+    );
     const rawText = result && result.response && typeof result.response.text === "function" ?
       result.response.text() :
       "";
@@ -726,12 +732,326 @@ const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async
   await Promise.all(writes);
 });
 
+/**
+ * Resolves the target collection and document ID for a user repost document.
+ * @param {string} repostId Document ID from users/{userId}/reposts/{repostId}.
+ * @param {Object} data Raw repost document data.
+ * @return {{collectionName: string, docId: string}|null} Target reference parts.
+ */
+function resolveRepostTarget(repostId, data) {
+  const payload = data || {};
+  const rawTargetId = safeString(payload.targetId || repostId, 180);
+  if (!rawTargetId) return null;
+
+  const targetType = safeString(payload.targetType, 40).toLowerCase();
+  let collectionName = "recipes";
+  if (targetType === "post") {
+    collectionName = "posts";
+  } else if (targetType === "bite") {
+    collectionName = "video_posts";
+  }
+  const docId =
+    collectionName === "recipes" && rawTargetId.includes("_var_") ?
+      rawTargetId.split("_var_")[0] :
+      rawTargetId;
+  if (!docId) return null;
+  return {collectionName, docId};
+}
+
+// REPOSTS
+const onUserRepostCreated = onDocumentCreated(
+    "users/{userId}/reposts/{repostId}",
+    async (event) => {
+      if (!event.data) return;
+      const target = resolveRepostTarget(
+          event.params.repostId,
+          event.data.data(),
+      );
+      if (!target) return;
+
+      const targetRef = db.collection(target.collectionName).doc(target.docId);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(targetRef);
+        if (!snap.exists) {
+          logger.info("Skipping repost increment for missing target", target);
+          return;
+        }
+        tx.update(targetRef, {
+          repostsCount: FieldValue.increment(1),
+        });
+      });
+    },
+);
+
+const onUserRepostDeleted = onDocumentDeleted(
+    "users/{userId}/reposts/{repostId}",
+    async (event) => {
+      if (!event.data) return;
+      const target = resolveRepostTarget(
+          event.params.repostId,
+          event.data.data(),
+      );
+      if (!target) return;
+
+      const targetRef = db.collection(target.collectionName).doc(target.docId);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(targetRef);
+        if (!snap.exists) {
+          logger.info("Skipping repost decrement for missing target", target);
+          return;
+        }
+        const current = Number((snap.data() || {}).repostsCount || 0);
+        const next = Number.isFinite(current) && current > 0 ? current - 1 : 0;
+        tx.update(targetRef, {repostsCount: next});
+      });
+    },
+);
+
+// POSTS SOCIAL COUNTERS & NOTIFICATIONS
+const onPostLikeCreated = onDocumentCreated(
+    "posts/{postId}/likes/{userId}",
+    async (event) => {
+      const {postId, userId} = event.params;
+      const postRef = db.collection("posts").doc(postId);
+
+      const [, postDoc] = await Promise.all([
+        postRef.update({likeCount: FieldValue.increment(1)}),
+        postRef.get(),
+      ]);
+
+      const post = postDoc.data() || {};
+      const authorId = post.userId;
+
+      if (authorId && authorId !== userId) {
+        const userDoc = await db.collection("users_public").doc(userId).get();
+        const user = userDoc.data() || {};
+        const userName = user.displayName || user.username || "Someone";
+        const avatarUrl = safeString(user.avatarUrl, 1000);
+
+        await createNotification({
+          userId: authorId,
+          title: "New Like!",
+          body: `${userName} liked your post`,
+          type: NOTIFICATION_TYPE.SYSTEM,
+          metadata: {
+            postId,
+            recipeId: post.recipeId || "",
+            userId,
+            likerId: userId,
+            actorName: userName,
+            avatarUrl,
+          },
+        });
+      }
+    },
+);
+
+const onPostLikeDeleted = onDocumentDeleted(
+    "posts/{postId}/likes/{userId}",
+    async (event) => {
+      const {postId} = event.params;
+      const postRef = db.collection("posts").doc(postId);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(postRef);
+        if (!snap.exists) return;
+        const current = Number((snap.data() || {}).likeCount || 0);
+        const next = Number.isFinite(current) && current > 0 ? current - 1 : 0;
+        tx.update(postRef, {likeCount: next});
+      });
+    },
+);
+
+const onPostCommentCreated = onDocumentCreated(
+    "posts/{postId}/comments/{commentId}",
+    async (event) => {
+      const {postId, commentId} = event.params;
+      const {userId} = event.data.data() || {};
+      const postRef = db.collection("posts").doc(postId);
+
+      const [, postDoc] = await Promise.all([
+        postRef.update({commentsCount: FieldValue.increment(1)}),
+        postRef.get(),
+      ]);
+
+      const post = postDoc.data() || {};
+      const authorId = post.userId;
+
+      if (authorId && userId && authorId !== userId) {
+        const userDoc = await db.collection("users_public").doc(userId).get();
+        const user = userDoc.data() || {};
+        const userName = user.displayName || user.username || "Someone";
+        const avatarUrl = safeString(user.avatarUrl, 1000);
+
+        await createNotification({
+          userId: authorId,
+          title: "New Comment!",
+          body: `${userName} commented on your post`,
+          type: NOTIFICATION_TYPE.SYSTEM,
+          metadata: {
+            postId,
+            recipeId: post.recipeId || "",
+            commentId,
+            userId,
+            actorName: userName,
+            avatarUrl,
+          },
+        });
+      }
+    },
+);
+
+const onPostCommentDeleted = onDocumentDeleted(
+    "posts/{postId}/comments/{commentId}",
+    async (event) => {
+      const {postId} = event.params;
+      const postRef = db.collection("posts").doc(postId);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(postRef);
+        if (!snap.exists) return;
+        const current = Number((snap.data() || {}).commentsCount || 0);
+        const next = Number.isFinite(current) && current > 0 ? current - 1 : 0;
+        tx.update(postRef, {commentsCount: next});
+      });
+    },
+);
+
+const onPostReplyCreated = onDocumentCreated(
+    "posts/{postId}/comments/{commentId}/replies/{replyId}",
+    async (event) => {
+      const {postId, commentId, replyId} = event.params;
+      const {userId} = event.data.data() || {};
+      const commentRef = db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId);
+
+      const [, commentDoc] = await Promise.all([
+        commentRef.update({replyCount: FieldValue.increment(1)}),
+        commentRef.get(),
+      ]);
+
+      const comment = commentDoc.data() || {};
+      const recipientId = comment.userId;
+
+      if (recipientId && userId && recipientId !== userId) {
+        const userDoc = await db.collection("users_public").doc(userId).get();
+        const user = userDoc.data() || {};
+        const userName = user.displayName || user.username || "Someone";
+        const avatarUrl = safeString(user.avatarUrl, 1000);
+
+        await createNotification({
+          userId: recipientId,
+          title: "New Reply!",
+          body: `${userName} replied to your comment`,
+          type: NOTIFICATION_TYPE.SYSTEM,
+          metadata: {
+            postId,
+            commentId,
+            replyId,
+            userId,
+            actorName: userName,
+            avatarUrl,
+          },
+        });
+      }
+    },
+);
+
+const onPostReplyDeleted = onDocumentDeleted(
+    "posts/{postId}/comments/{commentId}/replies/{replyId}",
+    async (event) => {
+      const {postId, commentId} = event.params;
+      const commentRef = db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(commentRef);
+        if (!snap.exists) return;
+        const current = Number((snap.data() || {}).replyCount || 0);
+        const next = Number.isFinite(current) && current > 0 ? current - 1 : 0;
+        tx.update(commentRef, {replyCount: next});
+      });
+    },
+);
+
+const onPostCommentLikeCreated = onDocumentCreated(
+    "posts/{postId}/comments/{commentId}/likes/{userId}",
+    async (event) => {
+      const {postId, commentId, userId} = event.params;
+      await db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId)
+          .update({
+            likesCount: FieldValue.increment(1),
+            [`likes.${userId}`]: true,
+          });
+    },
+);
+
+const onPostCommentLikeDeleted = onDocumentDeleted(
+    "posts/{postId}/comments/{commentId}/likes/{userId}",
+    async (event) => {
+      const {postId, commentId, userId} = event.params;
+      await db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId)
+          .update({
+            likesCount: FieldValue.increment(-1),
+            [`likes.${userId}`]: FieldValue.delete(),
+          });
+    },
+);
+
+const onPostReplyLikeCreated = onDocumentCreated(
+    "posts/{postId}/comments/{commentId}/replies/{replyId}/likes/{userId}",
+    async (event) => {
+      const {postId, commentId, replyId, userId} = event.params;
+      await db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId)
+          .collection("replies")
+          .doc(replyId)
+          .update({
+            likesCount: FieldValue.increment(1),
+            [`likes.${userId}`]: true,
+          });
+    },
+);
+
+const onPostReplyLikeDeleted = onDocumentDeleted(
+    "posts/{postId}/comments/{commentId}/replies/{replyId}/likes/{userId}",
+    async (event) => {
+      const {postId, commentId, replyId, userId} = event.params;
+      await db
+          .collection("posts")
+          .doc(postId)
+          .collection("comments")
+          .doc(commentId)
+          .collection("replies")
+          .doc(replyId)
+          .update({
+            likesCount: FieldValue.increment(-1),
+            [`likes.${userId}`]: FieldValue.delete(),
+          });
+    },
+);
+
 module.exports = {
   isTrustedBiteMediaHost,
   evaluateBiteModeration,
   parseGeminiModerationVerdict,
   moderateBiteWithGemini,
   runBiteModerationPipeline,
+  resolveRepostTarget,
   onRecipeRatingWritten,
   onRecipeLikeCreated,
   onRecipeLikeDeleted,
@@ -753,4 +1073,16 @@ module.exports = {
   onVideoSaveCreated,
   onVideoSaveDeleted,
   onVideoReportCreated,
+  onUserRepostCreated,
+  onUserRepostDeleted,
+  onPostLikeCreated,
+  onPostLikeDeleted,
+  onPostCommentCreated,
+  onPostCommentDeleted,
+  onPostReplyCreated,
+  onPostReplyDeleted,
+  onPostCommentLikeCreated,
+  onPostCommentLikeDeleted,
+  onPostReplyLikeCreated,
+  onPostReplyLikeDeleted,
 };

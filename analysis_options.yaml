@@ -14,6 +14,7 @@ analyzer:
     - ios/**
     - web/**
     - assets/**
+    - deferred_features/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

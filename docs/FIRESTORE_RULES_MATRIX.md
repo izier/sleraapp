@@ -20,8 +20,10 @@
 
 ## Required Allow Cases
 
-- User reads and updates their own `users/{uid}` and `users_public/{uid}` documents with valid schema.
+- User reads and updates their own `users/{uid}` (including user-mutable `allowChatFrom` restricted to `'anyone' | 'followed' | null`, without creating or mutating server-managed billing/subscription metadata) and `users_public/{uid}` documents with valid schema.
 - Public profile reads `users_public/{uid}` without private user fields.
+- Owner and household members read their own `ai_credit_accounts/{accountId}` documents (`periods`, `ledger`, `grants`).
+- Signed-in user creates sanitized `parsed_cache/{sha256}` entries including optional multi-recipe `recipes` (<= 20 items), `canonicalUrl` (<= 1500 chars), and `cachedAt` timestamp.
 - Signed-in user lists public recipes with `visibility == public`.
 - Recipe author creates and updates a valid recipe without changing backend-owned aggregate fields.
 - User creates/deletes their own recipe action docs: likes, saves, cooking plans.
@@ -45,6 +47,12 @@
 - Client creates oversized strings, negative counts/prices, or unsupported enum values.
 - Client updates ownership fields (`userId`, `authorId`, `householdId`, participant ids) to hijack access.
 - Client writes canonical food graph updates/deletes directly.
+- Client reads or writes `billing_events/{eventId}`.
+- Client reads or writes `ad_reward_events/{transactionId}` (AdMob SSV server-only replay log).
+- Client creates or mutates server-owned subscription/billing metadata (`subscriptionTier`, `subscriptionStatus`, `subscriptionExpiresAtMillis`, `subscriptionProductId`, `subscriptionPlatform`, `subscriptionProvider`, `subscriptionOrderId`, `subscriptionVerifiedAt`, `revenueCatAppUserId`) on `users/{uid}`.
+- Client writes `ai_credit_accounts/{accountId}` (`bonusCredits`, `periods`, `ledger`, `grants`).
+- Expired paid owner bypasses free-tier household member limits (`maxAccounts == 1`).
+- Client updates/deletes `parsed_cache/{hash}` entries or creates `parsed_cache` payloads with > 20 `recipes`, invalid `canonicalUrl` / `cachedAt`, or disallowed relationship keys.
 
 ---
 
@@ -62,7 +70,8 @@
 
 - **H2 Harness** (`test/firestore_rules/h2_price_rules.test.cjs`): Price estimates & recipe cost sidecars (Passed on 2026-06-03).
 - **H4 Harness** (`test/firestore_rules/h4_variation_rules.test.cjs`): Public variation & inspired recipe rules (Passed on 2026-06-03).
-- **H5 Harness** (`test/firestore_rules/h5_data_mismatch_rules.test.cjs`): Atomic chat replies & imported recipe rules (Passed on 2026-06-04).
+- **H5 Harness** (`test/firestore_rules/h5_data_mismatch_rules.test.cjs`): Atomic chat replies, imported recipe rules, and multi-recipe `parsed_cache` validation (`recipes`, `canonicalUrl`, `cachedAt`).
+- **Security Audit Hardening** (`test/firestore_rules/security_audit_hardening.test.cjs`): Household squatting, chat/message hardening, RevenueCat billing field isolation, `billing_events` / `ad_reward_events` / `ai_credit_accounts` grants protection, server-side subscription expiration enforcement, and `allowChatFrom` enum/ownership validation.
 
 ---
 **[ ⬆ Back to top ](#firestore-security-rules-test-matrix)**

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
-const {evaluateRecipeClaim} = require("../src/recipes");
+const {evaluateRecipeClaim, cleanParsedRecipeImport} = require("../src/recipes");
 
 describe("Creator Recipe Claim Validation Tests", () => {
   it("rejects claiming a recipe not authored by external_source", () => {
@@ -89,5 +89,24 @@ describe("Creator Recipe Claim Validation Tests", () => {
     assert.equal(res.updateData.authorId, "uid_budi");
     assert.equal(res.updateData.isVerifiedCreator, true);
     assert.equal(res.updateData.claimedFromAuthorId, "external_source");
+  });
+
+  it("cleanParsedRecipeImport binds authorId and defaults imported visibility to private", () => {
+    const cleaned = cleanParsedRecipeImport(
+        {
+          title: "Garlic Chili Noodles",
+          ingredients: [{name: "noodles", quantity: 200, unit: "g"}],
+          steps: [{stepNumber: 1, instruction: "Boil noodles cleanly"}],
+          sourceUrl: "https://example.com/noodles?utm_source=tiktok",
+          visibility: "public",
+        },
+        {authorId: "uid_importer", visibility: "private"},
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.ok(cleaned.recipe);
+    assert.equal(cleaned.recipe.authorId, "uid_importer");
+    assert.equal(cleaned.recipe.visibility, "private");
+    assert.equal(cleaned.recipe.sourceUrl, "https://example.com/noodles");
   });
 });

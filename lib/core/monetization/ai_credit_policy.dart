@@ -22,6 +22,45 @@ enum SubscriptionTier {
   }
 }
 
+enum SubscriptionStatus {
+  none,
+  active,
+  canceled,
+  gracePeriod,
+  billingRetry,
+  expired,
+  revoked;
+
+  String get id {
+    return switch (this) {
+      SubscriptionStatus.none => 'none',
+      SubscriptionStatus.active => 'active',
+      SubscriptionStatus.canceled => 'canceled',
+      SubscriptionStatus.gracePeriod => 'grace_period',
+      SubscriptionStatus.billingRetry => 'billing_retry',
+      SubscriptionStatus.expired => 'expired',
+      SubscriptionStatus.revoked => 'revoked',
+    };
+  }
+
+  bool get isInGrace =>
+      this == SubscriptionStatus.gracePeriod ||
+      this == SubscriptionStatus.billingRetry;
+
+  static SubscriptionStatus fromId(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    return switch (normalized) {
+      'active' => SubscriptionStatus.active,
+      'canceled' || 'cancelled' => SubscriptionStatus.canceled,
+      'grace_period' => SubscriptionStatus.gracePeriod,
+      'billing_retry' => SubscriptionStatus.billingRetry,
+      'expired' => SubscriptionStatus.expired,
+      'revoked' => SubscriptionStatus.revoked,
+      _ => SubscriptionStatus.none,
+    };
+  }
+}
+
 enum AiCreditAction {
   recipeTextImport,
   recipeWebImport,
@@ -30,7 +69,9 @@ enum AiCreditAction {
   recipeAdaptation,
   recipeTranslation,
   recipePriceEstimate,
-  pantryMealSuggestion;
+  pantryMealSuggestion,
+  cookingVoiceHelp,
+  tasteRescueAi;
 
   String get id {
     return switch (this) {
@@ -42,6 +83,8 @@ enum AiCreditAction {
       AiCreditAction.recipeTranslation => 'recipe_translation',
       AiCreditAction.recipePriceEstimate => 'recipe_price_estimate',
       AiCreditAction.pantryMealSuggestion => 'pantry_meal_suggestion',
+      AiCreditAction.cookingVoiceHelp => 'cooking_voice_help',
+      AiCreditAction.tasteRescueAi => 'taste_rescue_ai',
     };
   }
 
@@ -52,6 +95,16 @@ enum AiCreditAction {
     }
     return null;
   }
+}
+
+class AiCreditPack {
+  const AiCreditPack({
+    required this.id,
+    required this.credits,
+  });
+
+  final String id;
+  final int credits;
 }
 
 class AiTierEntitlement {
@@ -75,6 +128,17 @@ class AiTierEntitlement {
 class AiCreditPolicy {
   const AiCreditPolicy._();
 
+  static const Duration gracePeriodWindow = Duration(days: 3);
+
+  /// Bonus Slera Sparks granted server-side after each verified Rewarded Ad.
+  static const int rewardedAdCreditGrant = 1;
+
+  /// Maximum verified Rewarded Ad grants allowed per UTC day.
+  static const int rewardedAdDailyCap = 2;
+
+  /// Maximum verified Rewarded Ad grants allowed per UTC month.
+  static const int rewardedAdMonthlyCap = 15;
+
   static const entitlements = {
     SubscriptionTier.free: AiTierEntitlement(
       tier: SubscriptionTier.free,
@@ -86,16 +150,16 @@ class AiCreditPolicy {
     ),
     SubscriptionTier.plus: AiTierEntitlement(
       tier: SubscriptionTier.plus,
-      monthlyCredits: 180,
-      dailyGuardrail: 20,
+      monthlyCredits: 60,
+      dailyGuardrail: 15,
       maxAccounts: 2,
       maxKitchens: 1,
       isPooled: true,
     ),
     SubscriptionTier.pro: AiTierEntitlement(
       tier: SubscriptionTier.pro,
-      monthlyCredits: 600,
-      dailyGuardrail: 50,
+      monthlyCredits: 180,
+      dailyGuardrail: 35,
       maxAccounts: 6,
       maxKitchens: 2,
       isPooled: true,
@@ -111,7 +175,14 @@ class AiCreditPolicy {
     AiCreditAction.recipeTranslation: 0,
     AiCreditAction.recipePriceEstimate: 1,
     AiCreditAction.pantryMealSuggestion: 1,
+    AiCreditAction.cookingVoiceHelp: 1,
+    AiCreditAction.tasteRescueAi: 1,
   };
+
+  static const creditPacks = [
+    AiCreditPack(id: 'slera_credits_25', credits: 25),
+    AiCreditPack(id: 'slera_credits_75', credits: 75),
+  ];
 
   static AiTierEntitlement entitlementFor(SubscriptionTier tier) {
     return entitlements[tier] ?? entitlements[SubscriptionTier.free]!;
@@ -119,6 +190,39 @@ class AiCreditPolicy {
 
   static int costFor(AiCreditAction action) {
     return actionCosts[action] ?? 1;
+  }
+
+  static int creditsForPackId(String productId) {
+    final normalized = productId.trim();
+    for (final pack in creditPacks) {
+      if (pack.id == normalized) return pack.credits;
+    }
+    return 0;
+  }
+
+  /// Resolves the effective subscription tier after applying expiration and
+  /// revocation rules matching backend `effectiveSubscriptionTier`.
+  static SubscriptionTier resolveEffectiveTier({
+    required SubscriptionTier rawTier,
+    SubscriptionStatus status = SubscriptionStatus.none,
+    int? expiresAtMillis,
+    DateTime? now,
+  }) {
+    if (rawTier == SubscriptionTier.free) {
+      return SubscriptionTier.free;
+    }
+    if (status == SubscriptionStatus.expired ||
+        status == SubscriptionStatus.revoked) {
+      return SubscriptionTier.free;
+    }
+    if (expiresAtMillis != null && expiresAtMillis > 0) {
+      final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+      final graceMs = status.isInGrace ? gracePeriodWindow.inMilliseconds : 0;
+      if (expiresAtMillis + graceMs <= nowMs) {
+        return SubscriptionTier.free;
+      }
+    }
+    return rawTier;
   }
 
   static String periodId(DateTime value) {

@@ -32,7 +32,7 @@ Slera follows a layered, domain-driven client architecture connected to Firebase
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        GEMINI AI INGESTION ENGINE                      │ [Status: Implemented]
-│    GoogleGenerativeAI (gemini-3.8-flash) │ GoogleAIFileManager        │
+│  AiModelRouter / ai_models.js (Remote Config) │ GoogleAIFileManager    │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,17 +48,20 @@ lib/
 ├── core/                       # Core utilities, monetization policies, errors
 ├── features/                   # Feature modules (Domain-driven design)
 │   ├── auth/                   # Authentication & user profile
-│   ├── chat/                   # Household chat & AI assistance
-│   ├── cooking/                # Guided cooking mode, timers, recovery
+│   ├── chat/                   # Top-bar household chat for in-app recipe sharing
+│   ├── cooking/                # Guided cooking mode, official step embeds, timers, recovery
 │   ├── household/              # Shared kitchen state & permissions
 │   ├── pantry/                 # Pantry inventory & shelf-life tracking
+│   ├── plates/                 # Post-cook Plates (Sajian) social check-ins & feed cards
 │   ├── recipe/                 # Recipe domain, scaling, translation
 │   ├── recipe_parser/          # AI link import & structured parsing
 │   ├── shopping/               # Shopping list consolidation & receipts
-│   └── social/                 # Video feed, creator bites, engagement
+│   └── social/                 # Social activity, cooking plans & reposts
 ├── services/                   # Firebase, AI, Ads, Sharing services
 └── shared/                     # Shared widgets, dialogs, navigation
 ```
+
+> Dormant Horizon 2/3 prototypes (`chat_calls`, `chat_ephemeral`, `bites_video_feed`, `b2b_catering`, `market_radar`, `messaging_receipt_bot`) live outside `lib/` and `functions/src/` in [`../../deferred_features/README.md`](../../deferred_features/README.md) (excluded via `analysis_options.yaml`).
 
 ---
 
@@ -66,66 +69,48 @@ lib/
 
 [Status: Implemented]
 
-The repository configures the backend recipe ingestion pipeline as a Cloud Functions v2 workload in `us-central1`; deployment is verified in production.
+The repository configures the backend recipe ingestion pipeline as a Cloud Functions v2 workload in `us-central1` (**pre-release B2C development stage**; legacy third-party social downloaders/proxies removed).
 
-### Gemini Engine Configuration (`functions/src/video.js`)
+### Gemini Engine Configuration (`functions/src/ai_models.js`, `functions/src/video.js`, `lib/services/ai/ai_model_router.dart`)
 
 | Parameter | Authoritative Source Code Value | Description | Status |
 | --- | --- | --- | --- |
-| **Model Name** | `"gemini-3.8-flash"` | Multi-modal vision and text extraction model (`video.js:14`). | `[Status: Implemented]` |
-| **Region** | `"us-central1"` | Region configured in repository source (`video.js:777`). | `[Status: Implemented]` |
-| **Function Timeout** | `540 seconds` | Maximum execution window for multi-modal processing (`video.js:775`). | `[Status: Implemented]` |
-| **Memory Limit** | `2 GiB` | Allocated RAM for video/transcript evidence building (`video.js:776`). | `[Status: Implemented]` |
+| **Model Routing** | Remote Config (`ai_model_fast`, `ai_model_balanced`, `ai_model_multimodal`, `ai_model_moderation`, `ai_model_fallback_chain`) | Dynamic model selection defaulting to `gemini-flash-lite-latest` / `gemini-flash-latest` with fallback chain & sticky 404 demotion. | `[Status: Implemented]` |
+| **Region** | `"us-central1"` | Region configured in repository source (`functions/src/video.js`). | `[Status: Implemented]` |
+| **Function Timeout** | `540 seconds` | Maximum execution window for multi-modal processing (`functions/src/video.js`). | `[Status: Implemented]` |
+| **Memory Limit** | `2 GiB` | Allocated RAM for video/transcript evidence building (`functions/src/video.js`). | `[Status: Implemented]` |
 | **Secret Manager** | `geminiApiKey` | Encrypted API key resolution via `defineSecret("GEMINI_API_KEY")`. | `[Status: Implemented]` |
 
-### Universal Multi-Source Recipe Extraction Pipeline
+### Universal Multi-Source Recipe Extraction & Translation Pipeline
 
 `[Status: Implemented]`
 
 ```javascript
+// Cache & Deduplication: canonicalizeRecipeUrl() / canonical_url.js
+//   -> Deterministic SHA-256 canonical keys (YouTube, TikTok, IG, X, FB, Reddit, Pinterest, Vimeo, blogs)
+//   -> Pre-scrape & post-redirect parsed_cache lookup (free cacheHit credit refund) + public sourceUrl dedupe
 // Path 1: Direct Media URLs (video/*, audio/*, image/*, application/pdf)
 //   -> Streamed with Referer + size/MIME guards to GoogleAIFileManager or Gemini Vision
 // Path 2: YouTube (watch, shorts, live, youtu.be, arbitrary query params)
-//   -> Captions + HTML playerResponse + oEmbed + native Gemini YouTube fileUri
-// Path 3: Social & Video Platforms (TikTok video & photo carousels + subtitles,
-//   Instagram Reels/Posts/Carousels + login redirect unwrapping, Facebook Reels/Watch,
-//   X/Twitter video/photos/quotes, Reddit v.redd.it video + DASH audio + outbound links,
-//   Pinterest __PWS_DATA__ video/rich pins/outbound links, Vimeo config + VTT, Dailymotion,
-//   Streamable, Threads, Xiaohongshu, Bilibili)
-//   -> Dedicated extractors first -> Gemini File API video/audio OR carousel Vision
-//   -> Automatic multimodal escalation if text-only pass returns needsMoreContent
-// Path 4: Web Pages & Blogs (cleaned DOM, Schema.org JSON-LD, Microdata, Jina Reader,
-//   embedded YouTube iframes / HTML5 <video> / VideoObject escalation)
+//   -> Captions + HTML playerResponse + official YouTube oEmbed + native Gemini YouTube fileUri
+// Path 3: ToS-Safe Social & Video Platforms (TikTok official oEmbed + public HTML, official X publish oEmbed,
+//   optional official Meta oEmbed via META_OEMBED_ACCESS_TOKEN, Reddit JSON + outbound links, Pinterest,
+//   Vimeo oEmbed + VTT, Dailymotion oEmbed, Streamable API, plus user-supplied sharedText)
+//   -> Unofficial third-party downloaders/CORS proxies removed; gated/unreadable posts return
+//      fallbackMode: "social_media_upload" -> RecipeImportSheet 1-tap Guided Fallback (Video / Screenshots / Caption)
+// Path 4: Web Pages & Blogs (honest UA HTML, Schema.org JSON-LD, Microdata, OpenGraph, embedded media)
 // Path 5: Local Device Media (RecipeImportSheet Video/Photo/Camera & OS Share Intent)
 //   -> <=18 MB inline Gemini multimodal; 18-95 MB private temp upload -> Cloud Function -> cleanup
+// Translation: google_mlkit_translation (on-device $0.00 primary on Android/iOS) + firebase_ai fast-tier fallback
 ```
 
 ---
 
-## 4. Frontend State & Controller Lifecycle Fixes
+## 4. Parked Reel Controller Lifecycle Fixes (`deferred_features/bites_video_feed/`)
 
-`[Status: Implemented]`
+`[Status: Parked Pre-Release — See ../../deferred_features/README.md]`
 
-### 1. Reel Page Controller Bug Fix
-
-- **Problem**: In `lib/features/social/presentation/pages/video_feed_page.dart:41`, `_pageController` is declared as `late final PageController _pageController;` and mutated when index changes, triggering compile/runtime exceptions.
-- **Specification Fix**: Remove `final` modifier; manage initialization and disposal cleanly inside state lifecycle:
-```dart
-// Corrected Declaration
-late PageController _pageController;
-
-@override
-void initState() {
-  super.initState();
-  _currentIndex = widget.initialIndex;
-  _pageController = PageController(initialPage: widget.initialIndex);
-}
-```
-
-### 2. Video Preload Controller Ownership Fix
-
-- **Problem**: Conflicting ownership of `VideoPlayerController` between `VideoPreloadManager` (`lib/features/social/domain/services/video_preload_manager.dart`) and individual reel item widgets leading to double-disposal.
-- **Specification Fix**: Establish `VideoPreloadManager` as the **sole owner** of controller instantiation and disposal. Reel widgets consume cached controllers as `UnmodifiableView` and must never call `.dispose()` directly.
+Prior fixes to `video_feed_page.dart` (removing `final` on `PageController _pageController`) and `VideoPreloadManager` (single controller ownership & disposal) are preserved inside [`../../deferred_features/bites_video_feed/`](../../deferred_features/README.md) while Bites remains parked outside the active pre-release build.
 
 ---
 
@@ -152,34 +137,43 @@ Slera's Food Intelligence engine bridges personal household pantry management wi
 - **Ontology-Synchronized Auto-Replenishment**: Cross-language deduplication and replenishment candidate evaluation when inventory decays below 0.4.
 
 ### Domain 4: Ecosystem & Aggregation Readiness
-- **Commodity Basket Engine**: Computes weighted basket totals (e.g. *Sembako*, Protein Staples) and store-type price spreads (`traditional_market` vs `supermarket` vs `wholesale`) inside `functions/src/market_trends.js`.
-- **Privacy & K-Anonymity**: Current aggregation prototype uses `MIN_K_ANONYMITY = 3` in `market_trends.js` (`k >= 50` target and formal DP/anonymization gates are deferred to future commercial release).
-- **Phase 1 Remote Gate**: Consumer-facing Market Radar, Basket Optimization, and Store Price Comparison UI surfaces default to **disabled** via Remote Config (`feature_market_radar_trends`, `feature_basket_optimization`, `feature_store_price_comparison` = `false`) during Phase 1 Customer-First rollout.
+`[Status: Parked Pre-Release]`
+- **Commodity Basket Engine**: `market_trends.js` (`getregionalmarketbasket`, `MIN_K_ANONYMITY = 3`) and `slera_market_radar_sheet.dart` are parked in [`../../deferred_features/market_radar/`](../../deferred_features/README.md) and unexported from `functions/index.js`.
+- **Phase 1 Gate**: Market Radar, Basket Optimization, and Store Price Comparison remain disabled via Remote Config (`feature_market_radar_trends`, `feature_basket_optimization`, `feature_store_price_comparison` = `false`).
 
 ### Domain 5: Edge Pre-Filtering & Token Shield (On-Device OCR)
 `[Status: Implemented]`
-- **Edge Text Recognition**: On-device `google_mlkit_text_recognition` (`OnDeviceOcrService`) extracting line blocks before network transmission.
-- **Deterministic Retail Regex**: Instant $0 token parser for high-frequency Indonesian modern trade (Indomaret, Alfamart, Super Indo, Hypermart).
-- **3-Tier Hybrid Ingestion Routing**: Deterministic Regex ($0 cost) $\to$ Text-Only LLM Fast-Path $\to$ Multi-modal Gemini Vision Fallback.
+- **Edge Text Recognition**: On-device `google_mlkit_text_recognition` (`OnDeviceOcrService`) extracting line blocks before network transmission (`!kIsWeb`).
+- **Deterministic Retail Regex**: Instant `0`-Spark parser for high-frequency Indonesian modern trade (`Indomaret`, `Alfamart`, `Super Indo`, `Hypermart`) via `ShoppingListController.prepareReceiptImage`.
+- **3-Tier Hybrid Ingestion Routing**: Deterministic Regex (`0` Sparks) $\to$ Fast Text-Only LLM Parse (`1` Spark, global multi-currency) $\to$ Multi-modal Gemini Vision Fallback (`1` Spark), supporting both Camera and Gallery image inputs.
 
 ### Domain 6: Zero-Friction Messaging Ingestion (WhatsApp & Telegram Webhooks)
-`[Status: Planned — Future Goal]`
-- **Current State**: `functions/src/receipt_webhook.js` (`receiptwebhook`) creates placeholder `receipt_inbox` records (`items: []`, `total: 0`, `sourceMediaUrl: "whatsapp_media://..."`) and pairing short codes (`SLR-xxxx`), without downloading WhatsApp/Telegram binary media, running webhook OCR, or replying via bot APIs.
-- **Phase 1 Gate**: Hidden behind `FeatureFlags.enableMessagingReceiptForwarder = false` until full media ingestion and consumer retention are validated.
+`[Status: Parked Pre-Release — Future Goal]`
+- **Current State**: `receipt_webhook.js` and pairing UI widgets (`receipt_inbox_*`) are parked in [`../../deferred_features/messaging_receipt_bot/`](../../deferred_features/README.md) and unexported from `functions/index.js`, gated off behind `FeatureFlags.enableMessagingReceiptForwarder = false`.
 
 ### Domain 7: Commercial Kitchen & Catering Intelligence
-`[Status: Implemented — Feature-Gated Off in Phase 1]`
-- **Current State**: `CateringQuotationSheet` provides portion presets (25–500 portions), target margin slider, and packaging/overhead inputs.
-- **Phase 1 Gate**: Gated behind `FeatureFlags.enableB2BCatering = false` as a **Future Goal** while core focus remains on B2C home cooks, pending validation against entrenched Indonesian F&B POS/HPP incumbents (Moka, Majoo, ESB).
+`[Status: Parked Pre-Release — Future Goal]`
+- **Current State**: `CateringQuotationSheet` and its unit tests are parked in [`../../deferred_features/b2b_catering/`](../../deferred_features/README.md), gated behind `FeatureFlags.enableB2BCatering = false`.
 
 ### Domain 8: Offline Market Data Exporter & Future BigQuery Lakehouse
-`[Status: Planned — Future Goal]`
-- **Current State**: No `bigquery_export.js` Cloud Function CDC trigger or Uber H3 spatial indexer exists in `functions/src/`. An offline utility (`scripts/export_market_basket_bigquery.js`) transforms static seed JSON files into sample `functions/schemas/*.ndjson` exports, and `exports/retail_market_prices.json` holds 43 static SKUs while `tools/scrapers/retail_dataset_builder.js` is empty (0 bytes).
+`[Status: Parked Pre-Release — Future Goal]`
+- **Current State**: No `bigquery_export.js` Cloud Function CDC trigger or Uber H3 spatial indexer exists in `functions/src/`. The offline `export_market_basket_bigquery.js` script is parked in [`../../deferred_features/market_radar/`](../../deferred_features/README.md), while `exports/retail_market_prices.json` retains initial sample SKUs.
 - **Future Horizon Requirements**: Live BigQuery streaming, institutional $k \ge 50$ enforcement, UU PDP consent/privacy updates, and ToS amendments are deferred until verified B2C consumer density and legal review are completed.
 
 ---
 
-## 6. Document Navigation
+## 6. Non-Disruptive Ad & Self-Funding Slera Sparks Architecture
+
+`[Status: Implemented — Ads Default Off Pre-Release]`
+
+- **Pre-Release Ad Switch**: `feature_ads_enabled` defaults to `"false"` in [`../../remote_config.json`](../../remote_config.json) pre-launch until Google Play / App Store / AdMob production IDs are provisioned.
+- **Ad-Free Cooking Execution**: Post-cooking interstitials (`showInterstitialAd`, startup `preloadInterstitialAd`) have been removed (`ad_service.dart`, `cooking_mode_page.dart`, `app.dart`) so Cooking Mode and step timers remain 100% uninterrupted.
+- **Native Feed Ads (`SleraNativeAdCard`)**: Editorial theme-matched `NativeAd` + `NativeTemplateStyle` cards render only for eligible Free-tier users when `AppFeature.ads` is enabled, starting after the 3rd recipe (`recipeCount >= 4`) and every 6 recipes thereafter (capped at 3 ads per feed: indices `2, 8, 14`), plus a compact card below the recipe detail ingredients section (`recipe_detail_page.dart`). Plus/Pro and disabled states collapse cleanly to zero space.
+- **Server-Side Verified Rewarded Slera Sparks (`admobssvcallback`)**: Signed-in Free-tier users can opt in via `EarnAiCreditsAdButton` (`RecipeImportSheet`, `AiCreditMeterCard`, Billing settings, `AppPaywallSheet`, `PantryChefSheet`, `TasteRescueSheet`). `functions/src/ad_rewards.js` verifies Google AdMob ECDSA P-256 SHA-256 SSV signatures against Google's verifier keys (`24h` cache + cache-miss refresh), enforces idempotency on server-only `ad_reward_events/{transaction_id}`, enforces `2`/day UTC and `15`/month UTC caps, and atomically increments `+1` rollover `bonusCredits` on backend collection `ai_credit_accounts/{accountId}` (database field names kept for backwards compatibility; user-facing UI calls them **Slera Sparks**).
+
+---
+
+## 7. Document Navigation
 
 - [Technical Security Rules](./TECH_SECURITY_RULES.md)
 - [Technical Feed Engine & Moderation](./TECH_FEED_MODERATION.md)

@@ -17,6 +17,7 @@ import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
+import '../../../../core/utils/canonical_recipe_url.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
@@ -81,7 +82,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final currentJob = state.value;
+    final currentJob = state.asData?.value;
     if (currentJob != null && currentJob.isBusy) return;
     if (state is AsyncLoading) return;
 
@@ -108,7 +109,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       const requiredFeature = AppFeature.aiRecipeParserWeb;
       final accessStatus = ref
           .read(featureFlagServiceProvider)
-          .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+          .checkAccess(
+            requiredFeature,
+            userTier: user.effectiveSubscriptionTier(),
+          );
       if (!accessStatus.isAvailable) {
         final message = accessStatus.isGloballyDisabled
             ? '${requiredFeature.displayName} is temporarily unavailable.'
@@ -145,10 +149,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
-      state = const AsyncLoading();
-      final jobId = await ref
-          .read(recipeImportServiceProvider)
-          .createJob(userId: user.id, input: trimmed, sourceUrl: null);
+      final jobId = await _createJobAfterSpend(
+        userId: user.id,
+        input: trimmed,
+        sourceUrl: null,
+        creditSpend: creditResult.spend,
+      );
+      if (jobId == null) return;
 
       unawaited(
         _runTextParsingJob(
@@ -230,22 +237,37 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    final inputHash = sha256
-        .convert(
-          utf8.encode(
-            sourceUrl.toLowerCase().substring(
-              0,
-              sourceUrl.length > 500 ? 500 : sourceUrl.length,
-            ),
-          ),
-        )
-        .toString();
+    final canonical = canonicalizeRecipeUrl(sourceUrl);
+    final inputHash =
+        canonical?.cacheHash ??
+        sha256
+            .convert(
+              utf8.encode(
+                sourceUrl.toLowerCase().substring(
+                  0,
+                  sourceUrl.length > 500 ? 500 : sourceUrl.length,
+                ),
+              ),
+            )
+            .toString();
+    final legacyHash = canonical?.legacyHash;
     DocumentSnapshot<Map<String, dynamic>>? cachedDoc;
     try {
       cachedDoc = await FirebaseFirestore.instance
           .collection('parsed_cache')
           .doc(inputHash)
           .get();
+      if (!cachedDoc.exists &&
+          legacyHash != null &&
+          legacyHash != inputHash) {
+        final legacyDoc = await FirebaseFirestore.instance
+            .collection('parsed_cache')
+            .doc(legacyHash)
+            .get();
+        if (legacyDoc.exists) {
+          cachedDoc = legacyDoc;
+        }
+      }
     } catch (e) {
       Logger.warn('Parser cache read skipped: $e');
     }
@@ -263,10 +285,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                   (entry) => RecipeModel.fromMap(
                     '',
                     Map<String, dynamic>.from(entry),
-                  ).copyWith(authorId: 'external_source'),
+                  ).copyWith(authorId: user.id),
                 )
                 .toList()
-          : [RecipeModel.fromMap('', data).copyWith(authorId: 'external_source')];
+          : [RecipeModel.fromMap('', data).copyWith(authorId: user.id)];
       await _completeParsedRecipesImport(
         userId: user.id,
         jobId: jobId,
@@ -281,7 +303,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         : AppFeature.aiRecipeParserWeb;
     final accessStatus = ref
         .read(featureFlagServiceProvider)
-        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+        .checkAccess(
+          requiredFeature,
+          userTier: user.effectiveSubscriptionTier(),
+        );
     if (!accessStatus.isAvailable) {
       final message = accessStatus.isGloballyDisabled
           ? '${requiredFeature.displayName} is temporarily unavailable.'
@@ -315,11 +340,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    state = const AsyncLoading();
-
-    final jobId = await ref
-        .read(recipeImportServiceProvider)
-        .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+    final jobId = await _createJobAfterSpend(
+      userId: user.id,
+      input: trimmed,
+      sourceUrl: sourceUrl,
+      creditSpend: creditResult.spend,
+    );
+    if (jobId == null) return;
 
     unawaited(
       _runParsingJob(
@@ -334,7 +361,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     );
   }
 
-  static const int maxLocalVideoBytes = 95 * 1024 * 1024;
+  static const int maxLocalVideoBytes = 30 * 1024 * 1024;
 
   /// Parses a recipe directly from a local device video or image file path
   /// (e.g. from OS Share Intent or Gallery/Camera pickers).
@@ -398,7 +425,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final currentJob = state.value;
+    final currentJob = state.asData?.value;
     if (currentJob != null && currentJob.isBusy) return;
     if (state is AsyncLoading) return;
 
@@ -421,7 +448,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         user.id,
         label,
         null,
-        'Video file is too large to parse (max 95 MB). Try trimming the clip.',
+        'Video file is too large to parse (max 30 MB). Try trimming the clip.',
         status: RecipeImportStatus.error,
       );
       return;
@@ -430,7 +457,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     const requiredFeature = AppFeature.aiRecipeParserVideo;
     final accessStatus = ref
         .read(featureFlagServiceProvider)
-        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+        .checkAccess(
+          requiredFeature,
+          userTier: user.effectiveSubscriptionTier(),
+        );
     if (!accessStatus.isAvailable) {
       final message = accessStatus.isGloballyDisabled
           ? '${requiredFeature.displayName} is temporarily unavailable.'
@@ -467,10 +497,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    state = const AsyncLoading();
-    final jobId = await ref
-        .read(recipeImportServiceProvider)
-        .createJob(userId: user.id, input: label, sourceUrl: null);
+    final jobId = await _createJobAfterSpend(
+      userId: user.id,
+      input: label,
+      sourceUrl: null,
+      creditSpend: creditResult.spend,
+    );
+    if (jobId == null) return;
 
     unawaited(
       _runLocalVideoParsingJob(
@@ -496,7 +529,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final currentJob = state.value;
+    final currentJob = state.asData?.value;
     if (currentJob != null && currentJob.isBusy) return;
     if (state is AsyncLoading) return;
 
@@ -513,7 +546,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     const requiredFeature = AppFeature.aiRecipeParserWeb;
     final accessStatus = ref
         .read(featureFlagServiceProvider)
-        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+        .checkAccess(
+          requiredFeature,
+          userTier: user.effectiveSubscriptionTier(),
+        );
     if (!accessStatus.isAvailable) {
       final message = accessStatus.isGloballyDisabled
           ? '${requiredFeature.displayName} is temporarily unavailable.'
@@ -553,10 +589,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    state = const AsyncLoading();
-    final jobId = await ref
-        .read(recipeImportServiceProvider)
-        .createJob(userId: user.id, input: label, sourceUrl: null);
+    final jobId = await _createJobAfterSpend(
+      userId: user.id,
+      input: label,
+      sourceUrl: null,
+      creditSpend: creditResult.spend,
+    );
+    if (jobId == null) return;
 
     unawaited(
       _runLocalImagesParsingJob(
@@ -659,11 +698,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     } catch (e, st) {
       Logger.error('Local video recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
-      await service.updateJobStatus(
-        userId,
-        jobId,
-        RecipeImportStatus.error,
-        error: _localizationsFor(locale).failedToParse,
+      await _markJobErrorSafely(
+        service: service,
+        userId: userId,
+        jobId: jobId,
+        message: _localizationsFor(locale).failedToParse,
+        originalError: e,
+        originalStackTrace: st,
       );
     } finally {
       if (tempUploadedUrl != null) {
@@ -750,11 +791,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     } catch (e, st) {
       Logger.error('Local image recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
-      await service.updateJobStatus(
-        userId,
-        jobId,
-        RecipeImportStatus.error,
-        error: _localizationsFor(locale).failedToParse,
+      await _markJobErrorSafely(
+        service: service,
+        userId: userId,
+        jobId: jobId,
+        message: _localizationsFor(locale).failedToParse,
+        originalError: e,
+        originalStackTrace: st,
       );
     }
   }
@@ -831,11 +874,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     } catch (e, st) {
       Logger.error('Text recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
-      await service.updateJobStatus(
-        userId,
-        jobId,
-        RecipeImportStatus.error,
-        error: _localizationsFor(locale).errorNoRecipeContent,
+      await _markJobErrorSafely(
+        service: service,
+        userId: userId,
+        jobId: jobId,
+        message: _localizationsFor(locale).errorNoRecipeContent,
+        originalError: e,
+        originalStackTrace: st,
       );
     }
   }
@@ -946,17 +991,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                   locale: locale,
                 );
 
-                unawaited(
-                  FirebaseFirestore.instance
-                      .collection('parsed_cache')
-                      .doc(inputHash)
-                      .set(parsedRecipesCachePayload(recipes))
-                      .catchError((e) {
-                        Logger.error('Parser cache write failed', e, null, {
-                          'sourceUrl': sourceUrl,
-                          'cacheHashPrefix': inputHash.substring(0, 8),
-                        });
-                      }),
+                _persistParsedCacheEntries(
+                  inputHash: inputHash,
+                  sourceUrl: sourceUrl,
+                  recipes: recipes,
                 );
                 return;
               }
@@ -972,11 +1010,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           RecipeImportStatus.processing,
         );
         Map<String, dynamic> result;
+        var backendCacheHit = false;
         try {
           result = await service.scrapeVideoMetadata(
             sourceUrl,
             sharedText: sharedText,
           );
+          backendCacheHit = result['cacheHit'] == true;
         } catch (e, st) {
           Logger.warn('PARSER: Video backend scraper fallback error: $e\n$st');
           result = {
@@ -1027,10 +1067,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
 
+        final resolvedCanonicalSourceUrl =
+            result['canonicalUrl']?.toString().trim();
+        final effectiveSourceUrl =
+            (resolvedCanonicalSourceUrl != null &&
+                resolvedCanonicalSourceUrl.isNotEmpty &&
+                _isHttpUrl(resolvedCanonicalSourceUrl))
+            ? resolvedCanonicalSourceUrl
+            : sourceUrl;
+
         final recipes = _recipesFromResult(
           result,
           input: trimmed,
-          detectedSourceUrl: sourceUrl,
+          detectedSourceUrl: effectiveSourceUrl,
           fallbackVideoUrl: extraction?.videoUrl,
           fallbackLanguage: locale ?? 'en',
           fallbackAuthor: extraction?.author,
@@ -1050,6 +1099,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
 
+        if (backendCacheHit) {
+          await _refundCredit(creditSpend);
+        }
+
         await _completeParsedRecipesImport(
           userId: userId,
           jobId: jobId,
@@ -1057,17 +1110,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           locale: locale,
         );
 
-        unawaited(
-          FirebaseFirestore.instance
-              .collection('parsed_cache')
-              .doc(inputHash)
-              .set(parsedRecipesCachePayload(recipes))
-              .catchError((e) {
-                Logger.error('Parser cache write failed', e, null, {
-                  'sourceUrl': sourceUrl,
-                  'cacheHashPrefix': inputHash.substring(0, 8),
-                });
-              }),
+        _persistParsedCacheEntries(
+          inputHash: inputHash,
+          sourceUrl: sourceUrl,
+          resolvedCanonicalUrl: result['canonicalUrl']?.toString(),
+          recipes: recipes,
+          skipWrite: backendCacheHit,
         );
         return;
       }
@@ -1284,6 +1332,14 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         return;
       }
 
+      final backendCacheHit =
+          backendResult != null &&
+          backendResult['needsMoreContent'] != true &&
+          backendResult['cacheHit'] == true;
+      if (backendCacheHit) {
+        await _refundCredit(creditSpend);
+      }
+
       await _completeParsedRecipesImport(
         userId: userId,
         jobId: jobId,
@@ -1291,17 +1347,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         locale: locale,
       );
 
-      unawaited(
-        FirebaseFirestore.instance
-            .collection('parsed_cache')
-            .doc(inputHash)
-            .set(parsedRecipesCachePayload(recipes))
-            .catchError((e) {
-              Logger.error('Parser cache write failed', e, null, {
-                'sourceUrl': sourceUrl,
-                'cacheHashPrefix': inputHash.substring(0, 8),
-              });
-            }),
+      _persistParsedCacheEntries(
+        inputHash: inputHash,
+        sourceUrl: sourceUrl,
+        resolvedCanonicalUrl: backendResult?['canonicalUrl']?.toString(),
+        recipes: recipes,
+        skipWrite: backendCacheHit,
       );
     } catch (e, st) {
       Logger.error('Recipe parser job failed', e, st);
@@ -1327,7 +1378,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           errorMessage.contains('PERMISSION_DENIED')) {
         // If we have a parsed recipe, it means the main operation succeeded but a background task failed.
         // We should only show this error if we don't have a result yet.
-        final currentJob = state.value;
+        final currentJob = state.asData?.value;
         if (currentJob?.parsedRecipe == null) {
           errorMessage = loc.errorAiQuotaPermissionDenied;
         } else {
@@ -1347,13 +1398,68 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           RecipeImportStatus.error,
           error: errorMessage,
         );
-      } catch (firestoreError) {
+      } catch (firestoreError, firestoreSt) {
         if (kDebugMode) {
           print('CRITICAL PARSING ERROR: $errorMessage');
           print('FIRESTORE UPDATE FAILED: $firestoreError');
         }
+        state = AsyncError(firestoreError, firestoreSt);
       }
     }
+  }
+
+  Future<String?> _createJobAfterSpend({
+    required String userId,
+    required String input,
+    required String? sourceUrl,
+    required AiCreditSpend? creditSpend,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      return await ref
+          .read(recipeImportServiceProvider)
+          .createJob(userId: userId, input: input, sourceUrl: sourceUrl);
+    } catch (e, st) {
+      Logger.error(
+        'RecipeParserController: createJob failed after credit spend',
+        e,
+        st,
+      );
+      await _refundCredit(creditSpend);
+      state = AsyncError(e, st);
+      return null;
+    }
+  }
+
+  Future<void> _markJobErrorSafely({
+    required RecipeImportService service,
+    required String userId,
+    required String jobId,
+    required String message,
+    required Object originalError,
+    required StackTrace originalStackTrace,
+  }) async {
+    try {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.error,
+        error: message,
+      );
+    } catch (_) {
+      state = AsyncError(originalError, originalStackTrace);
+    }
+  }
+
+  void _persistParsedCacheEntries({
+    required String inputHash,
+    required String sourceUrl,
+    required List<RecipeModel> recipes,
+    String? resolvedCanonicalUrl,
+    bool skipWrite = false,
+  }) {
+    // Client parsed_cache writes are intentionally omitted because parsed_cache
+    // is server-write-only (managed by Cloud Functions video.js).
   }
 
   Future<void> _refundCredit(AiCreditSpend? creditSpend) async {
@@ -1479,7 +1585,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final currentJob = state.value;
+    final currentJob = state.asData?.value;
     if (currentJob != null) {
       try {
         await ref
@@ -1496,7 +1602,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final currentJob = state.value;
+    final currentJob = state.asData?.value;
     if (currentJob != null && currentJob.isBusy) {
       await ref
           .read(recipeImportServiceProvider)
@@ -1575,7 +1681,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       sourceUrl: recipe.sourceUrl,
       sourceAuthor: recipe.sourceAuthor ?? fallbackAuthor,
       originalLanguage: recipe.originalLanguage,
-      visibility: 'public',
+      visibility: 'private',
       tags: recipe.tags,
       imageUrls: recipe.imageUrls,
       videoUrl: recipe.videoUrl,
@@ -1814,7 +1920,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           : rawDescription,
       ingredients: ingredients,
       steps: resolvedSteps,
-      authorId: 'external_source',
+      authorId: ref.read(authStateProvider).asData?.value?.id ?? '',
       createdAt: DateTime.now(),
       servings: _safeToInt(result['servings'], fallback: 1).clamp(1, 100),
       sourceType: 'imported',
@@ -1825,7 +1931,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           ? rawSourceAuthor.substring(0, 160)
           : rawSourceAuthor,
       originalLanguage: originalLanguage,
-      visibility: 'public',
+      visibility: 'private',
       tags: tags,
       imageUrls: finalImageUrls,
       videoUrl: effectiveVideoUrl.isEmpty
@@ -2028,13 +2134,20 @@ Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
   return payload;
 }
 
-Map<String, dynamic> parsedRecipesCachePayload(List<RecipeModel> recipes) {
+Map<String, dynamic> parsedRecipesCachePayload(
+  List<RecipeModel> recipes, {
+  String? canonicalUrl,
+  bool includeTimestamp = false,
+}) {
   if (recipes.isEmpty) return const {};
   final primary = parsedRecipeCachePayload(recipes.first);
-  if (recipes.length <= 1) return primary;
   return {
     ...primary,
-    'recipes': recipes.map(parsedRecipeCachePayload).toList(),
+    if (recipes.length > 1)
+      'recipes': recipes.map(parsedRecipeCachePayload).toList(),
+    if (canonicalUrl != null && canonicalUrl.trim().isNotEmpty)
+      'canonicalUrl': canonicalUrl.trim(),
+    if (includeTimestamp) 'cachedAt': FieldValue.serverTimestamp(),
   };
 }
 
@@ -2155,8 +2268,6 @@ bool isPlayableRecipeVideoUrl(String? url) {
   if (lowerHost.contains('video.twimg.com') ||
       lowerHost.contains('googlevideo.com') ||
       lowerHost.contains('tiktokcdn') ||
-      (lowerHost.contains('tikwm.com') &&
-          (lowerPath.contains('/video/') || lowerPath.contains('/play'))) ||
       (lowerHost.contains('cdninstagram.com') &&
           (lowerUrl.contains('.mp4') || lowerPath.contains('/v/t'))) ||
       (lowerHost.contains('fbcdn.net') &&

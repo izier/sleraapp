@@ -1,3 +1,4 @@
+import 'package:slera/app/theme/tokens/app_radius.dart';
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:slera/l10n/app_localizations.dart';
@@ -122,6 +123,43 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.text('Replying to You'), findsOneWidget);
+    });
+
+    testWidgets(
+      'handles very long sender names in ReplyingPreview without horizontal overflow',
+      (tester) async {
+        final longName = 'Chef ' * 20;
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            SizedBox(
+              width: 320,
+              child: ReplyingPreview(
+                replyingTo: testMsg,
+                onCancel: () {},
+                otherParticipantName: longName,
+                currentUserId: 'user-1',
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Replying to Chef'), findsOneWidget);
+      },
+    );
+  });
+
+  group('chatInputBorderRadius', () {
+    test('uses bounded radii and softens corners when header or media is active', () {
+      final compact = chatInputBorderRadius(hasExpandedHeader: false);
+      final expanded = chatInputBorderRadius(hasExpandedHeader: true);
+
+      expect(compact, AppRadius.xlRadius);
+      expect(expanded, AppRadius.cardRadius);
+      expect(compact.topLeft.x, lessThan(AppRadius.full));
+      expect(expanded.topLeft.x, lessThan(compact.topLeft.x));
     });
   });
 }

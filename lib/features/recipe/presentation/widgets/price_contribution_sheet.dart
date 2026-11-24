@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -32,6 +33,7 @@ class PriceContributionSheet extends ConsumerStatefulWidget {
   final String defaultUnit;
 
   static Future<void> show(BuildContext context, String name, String unit) {
+    if (!requireSignedInContext(context)) return Future.value();
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
@@ -298,16 +300,22 @@ class _PriceContributionSheetState
   }
 
   Future<void> _submit() async {
-    final price = double.tryParse(_priceController.text.replaceAll(',', '.'));
-    if (price == null || price <= 0) return;
     final t = AppLocalizations.of(context)!;
+    final price = double.tryParse(_priceController.text.replaceAll(',', '.'));
+    if (price == null || price <= 0) {
+      SleraToast.warning(context, t.errorInvalidQuantity);
+      return;
+    }
+    if (!requireSignedInUser(context, ref, popCurrentSheet: true)) return;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
 
     setState(() => _isSubmitting = true);
 
     try {
-      final user = ref.read(authStateProvider).value;
-      final personalization = ref.read(personalizationProvider).asData?.value;
-      if (user == null || personalization == null) return;
+      final personalization =
+          ref.read(personalizationProvider).asData?.value ??
+          UserPersonalization.empty(userId: user.id);
 
       final ingredientId = PantryIngredientIds.localFromDisplayName(
         widget.ingredientName,
@@ -320,24 +328,7 @@ class _PriceContributionSheetState
           : price;
       final unitFam = UnitConverter.unitFamily(rawUnit) ?? 'count';
 
-      // 1. Immediately record in local state for instantaneous real-time UI calculation
-      final observation = UserPriceObservation(
-        ingredientId: ingredientId,
-        price: price,
-        unit: rawUnit,
-        timestamp: DateTime.now(),
-        storeName: _storeController.text.trim().isNotEmpty ? _storeController.text.trim() : null,
-        storeType: _storeType,
-      );
-      ref.read(localPriceObservationsProvider.notifier).recordObservation(observation);
-
-      // 2. Play sound & haptic confirmation
-      ref.read(soundServiceProvider).play(
-        SleraSound.actionPop,
-        haptic: SleraHaptic.light,
-      );
-
-      // 3. Write securely to Firestore with user UID and bounded payload
+      // 1. Write securely to Firestore with user UID and bounded payload first
       await FirebaseFirestore.instance
           .collection('ingredient_price_contributions')
           .add({
@@ -363,6 +354,25 @@ class _PriceContributionSheetState
             'userId': user.id,
             'createdAt': FieldValue.serverTimestamp(),
           });
+
+      // 2. Record locally and play tactile feedback only after Firestore write succeeds
+      final observation = UserPriceObservation(
+        ingredientId: ingredientId,
+        price: price,
+        unit: rawUnit,
+        timestamp: DateTime.now(),
+        storeName: _storeController.text.trim().isNotEmpty
+            ? _storeController.text.trim()
+            : null,
+        storeType: _storeType,
+      );
+      ref
+          .read(localPriceObservationsProvider.notifier)
+          .recordObservation(observation);
+      ref.read(soundServiceProvider).play(
+        SleraSound.actionPop,
+        haptic: SleraHaptic.light,
+      );
 
       if (mounted) {
         Navigator.pop(context);

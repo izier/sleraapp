@@ -338,6 +338,45 @@ void main() {
       expect(notifier.hasActiveTicker, isFalse);
     },
   );
+
+  test(
+    'guest finishCooking and cancelCooking clear local session cleanly',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+          notificationServiceProvider.overrideWithValue(
+            _FakeNotificationService(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(cookingProvider.notifier);
+      final recipe = _recipe();
+      notifier.startCooking(recipe);
+      final timerId = container
+          .read(cookingProvider)
+          .sessions[recipe.id]!
+          .timers
+          .single
+          .id;
+      notifier.toggleTimer(recipe.id, timerId);
+      expect(notifier.hasActiveTicker, isTrue);
+
+      final finishResult = await notifier.finishCooking(recipe.id);
+      expect(finishResult, isNotNull);
+      expect(finishResult!.historyId, isEmpty);
+      expect(finishResult.pantryChanged, isFalse);
+      expect(container.read(cookingProvider).sessions, isEmpty);
+      expect(notifier.hasActiveTicker, isFalse);
+
+      notifier.startCooking(recipe);
+      expect(container.read(cookingProvider).sessions, contains(recipe.id));
+      await notifier.cancelCooking(recipe.id);
+      expect(container.read(cookingProvider).sessions, isEmpty);
+    },
+  );
 }
 
 Recipe _recipe({String id = 'recipe-1'}) {

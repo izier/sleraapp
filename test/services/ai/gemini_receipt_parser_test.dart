@@ -127,5 +127,44 @@ void main() {
         );
       },
     );
+
+    test('uses custom fallbackCurrency when omitted and normalizes case', () {
+      final usdData = GeminiReceiptParser.parseJsonForTesting(
+        jsonEncode({
+          'storeName': 'Trader Joe\'s',
+          'total': 14.50,
+          'items': [
+            {
+              'name': 'Whole Milk',
+              'quantity': 1,
+              'unit': 'gal',
+              'price': 4.50,
+            },
+          ],
+        }),
+        fallbackCurrency: 'usd',
+      );
+      expect(usdData, isNotNull);
+      expect(usdData!.currency, equals('USD'));
+
+      final explicitGbpData = GeminiReceiptParser.parseJsonForTesting(
+        jsonEncode({
+          'storeName': 'Tesco',
+          'currency': 'gbp',
+          'total': 8.20,
+          'items': [
+            {
+              'name': 'Eggs',
+              'quantity': 6,
+              'unit': 'pcs',
+              'price': 2.20,
+            },
+          ],
+        }),
+        fallbackCurrency: 'USD',
+      );
+      expect(explicitGbpData, isNotNull);
+      expect(explicitGbpData!.currency, equals('GBP'));
+    });
   });
 }

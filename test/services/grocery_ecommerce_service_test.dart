@@ -60,6 +60,99 @@ void main() {
         'Eggs',
       );
       expect(tokopediaUrl, contains('tokopedia.com/search?st=product&q=Eggs'));
+
+      final walmartUrl = service.generatePlatformSearchUrl(
+        GroceryEcommercePlatform.walmart,
+        'Eggs',
+      );
+      expect(walmartUrl, contains('walmart.com/search?q=Eggs'));
+
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.tesco, 'Eggs'),
+        'https://www.tesco.com/groceries/en-GB/search?query=Eggs',
+      );
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.amazonUk, 'Eggs'),
+        'https://www.amazon.co.uk/s?k=Eggs&i=amazonfresh',
+      );
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.carrefour, 'Eggs'),
+        'https://www.carrefour.fr/s?q=Eggs',
+      );
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.amazonEu, 'Eggs'),
+        'https://www.amazon.de/s?k=Eggs&i=grocery',
+      );
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.woolworths, 'Eggs'),
+        'https://www.woolworths.com.au/shop/search/products?searchTerm=Eggs',
+      );
+      expect(
+        service.generatePlatformSearchUrl(GroceryEcommercePlatform.coles, 'Eggs'),
+        'https://www.coles.com.au/search/products?q=Eggs',
+      );
+    });
+
+    test('platformsForRegion returns localized storefronts by region', () {
+      expect(
+        GroceryEcommerceService.platformsForRegion(region: 'Indonesia'),
+        containsAllInOrder([
+          GroceryEcommercePlatform.sayurbox,
+          GroceryEcommercePlatform.astro,
+          GroceryEcommercePlatform.tokopedia,
+          GroceryEcommercePlatform.shopee,
+          GroceryEcommercePlatform.whatsapp,
+        ]),
+      );
+
+      final usPlatforms = GroceryEcommerceService.platformsForRegion(
+        region: 'USA',
+      );
+      expect(
+        usPlatforms,
+        containsAllInOrder([
+          GroceryEcommercePlatform.instacart,
+          GroceryEcommercePlatform.amazonFresh,
+          GroceryEcommercePlatform.walmart,
+          GroceryEcommercePlatform.whatsapp,
+        ]),
+      );
+      expect(usPlatforms, isNot(contains(GroceryEcommercePlatform.sayurbox)));
+
+      expect(
+        GroceryEcommerceService.platformsForRegion(region: 'UK'),
+        [
+          GroceryEcommercePlatform.tesco,
+          GroceryEcommercePlatform.amazonUk,
+          GroceryEcommercePlatform.whatsapp,
+        ],
+      );
+
+      expect(
+        GroceryEcommerceService.platformsForRegion(region: 'Europe'),
+        [
+          GroceryEcommercePlatform.carrefour,
+          GroceryEcommercePlatform.amazonEu,
+          GroceryEcommercePlatform.whatsapp,
+        ],
+      );
+
+      expect(
+        GroceryEcommerceService.platformsForRegion(region: 'Australia'),
+        [
+          GroceryEcommercePlatform.woolworths,
+          GroceryEcommercePlatform.coles,
+          GroceryEcommercePlatform.whatsapp,
+        ],
+      );
+
+      expect(
+        GroceryEcommerceService.platformsForRegion(region: 'Japan'),
+        [
+          GroceryEcommercePlatform.amazonFresh,
+          GroceryEcommercePlatform.whatsapp,
+        ],
+      );
     });
   });
 }

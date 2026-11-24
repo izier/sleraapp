@@ -5,18 +5,27 @@ import 'package:image_picker/image_picker.dart';
 import '../../../profile/presentation/providers/household_provider.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
+import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
@@ -49,6 +58,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   final _scrollController = ScrollController();
   bool _isProcessingReceipt = false;
   String? _receiptStageMessage;
+  String? _lastSyncedTabParam;
 
   @override
   void initState() {
@@ -57,35 +67,35 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     _tabController.addListener(_handleTabChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !context.mounted) return;
-      final uri = GoRouterState.of(context).uri;
-      final tab = uri.queryParameters['tab'];
-      if (tab == 'shopping') {
-        _tabController.animateTo(1);
-      } else if (tab == 'pantry') {
-        _tabController.animateTo(0);
-      }
+      _syncTabFromRoute();
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
-    if (tab == 'shopping' && _tabController.index != 1) {
-      _tabController.animateTo(1);
-    } else if (tab == 'pantry' && _tabController.index != 0) {
-      _tabController.animateTo(0);
-    }
+    _syncTabFromRoute();
   }
 
   @override
   void didUpdateWidget(KitchenPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
-    if (tab == 'shopping') {
+    _syncTabFromRoute();
+  }
+
+  void _syncTabFromRoute() {
+    if (!mounted || !context.mounted) return;
+    final String? tab;
+    try {
+      tab = GoRouterState.of(context).uri.queryParameters['tab'];
+    } catch (_) {
+      return;
+    }
+    if (tab == _lastSyncedTabParam) return;
+    _lastSyncedTabParam = tab;
+    if (tab == 'shopping' && _tabController.index != 1) {
       _tabController.animateTo(1);
-    } else if (tab == 'pantry') {
+    } else if (tab == 'pantry' && _tabController.index != 0) {
       _tabController.animateTo(0);
     }
   }
@@ -103,11 +113,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }
 
   bool _requireSignedInUser(BuildContext context) {
-    if (ref.read(authStateProvider).value != null) return true;
-    final t = AppLocalizations.of(context)!;
-    SleraToast.info(context, t.guestActionRequiresSignIn);
-    context.push(RouteNames.auth);
-    return false;
+    return requireSignedInUser(context, ref);
   }
 
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
@@ -118,18 +124,49 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     }
 
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final selectedSource = await AppBottomSheet.show<ImageSource>(
+      context: context,
+      title: t.receiptSourceSheetTitle,
+      scrollable: false,
+      child: SleraGroupedSection(
+        children: [
+          SleraListTile(
+            leadingIcon: AppIcons.camera,
+            leadingTone: ext.primaryText,
+            title: t.receiptSourceCameraTitle,
+            subtitle: t.receiptSourceCameraSubtitle,
+            showChevron: true,
+            onTap: () => Navigator.of(context).pop(ImageSource.camera),
+          ),
+          SleraListTile(
+            leadingIcon: AppIcons.gallery,
+            leadingTone: ext.primaryText,
+            title: t.receiptSourceGalleryTitle,
+            subtitle: t.receiptSourceGallerySubtitle,
+            showChevron: true,
+            onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+          ),
+        ],
+      ),
+    );
+    if (selectedSource == null || !mounted) return;
+
+    final picker = ImagePicker();
+    final image = await picker.pickImage(source: selectedSource);
+    if (image == null || !context.mounted) return;
+
     final shoppingController = ref.read(shoppingListControllerProvider);
+    final creditSnapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.scanReceipt,
       cost: AiCreditPolicy.costFor(AiCreditAction.receiptOcr),
+      currentTier: creditSnapshot?.tier,
+      remainingSparks: creditSnapshot?.totalAvailableCredits,
     );
-    if (!confirmed || !mounted) return;
-
-    final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.camera);
-    if (image == null) return;
+    if (!confirmed || !context.mounted) return;
 
     if (!mounted) return;
     setState(() {
@@ -212,6 +249,130 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final authState = ref.watch(authStateProvider);
+    if (authState.value == null) {
+      if (authState.isLoading) {
+        return const Scaffold(body: AppleLoadingView());
+      }
+      final ext = AppThemeExtension.of(context);
+      final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+        MediaQuery.sizeOf(context).width,
+        compactPadding: AppSpacing.screenPadding,
+      );
+      return Scaffold(
+        body: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverAppBar.large(
+              title: Text(t.kitchen),
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+            ),
+            SliverToBoxAdapter(
+              child: AdaptiveContentWidth(
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  AppSpacing.sm,
+                  sidePadding,
+                  FloatingNavBar.totalHeight(context),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SleraCard.tonal(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppIcon(
+                            AppIcons.kitchen,
+                            selected: true,
+                            size: AppIconSize.feature,
+                            color: ext.primaryText,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            t.guestKitchenHeroTitle,
+                            style: AppTypography.title3Emphasized.copyWith(
+                              color: ext.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            t.guestKitchenDescription,
+                            style: AppTypography.subheadline.copyWith(
+                              color: ext.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              SleraBadge(
+                                label: t.pantry,
+                                tone: SleraBadgeTone.primary,
+                                icon: AppIcons.pantry,
+                                compact: true,
+                              ),
+                              SleraBadge(
+                                label: t.shopping,
+                                tone: SleraBadgeTone.success,
+                                icon: AppIcons.shopping,
+                                compact: true,
+                              ),
+                              SleraBadge(
+                                label: t.scanReceipt,
+                                tone: SleraBadgeTone.info,
+                                icon: AppIcons.camera,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          SleraButton.filled(
+                            label: t.guestSignInAction,
+                            width: double.infinity,
+                            onPressed: () => context.push(RouteNames.auth),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    SleraGroupedSection(
+                      children: [
+                        SleraListTile(
+                          leadingIcon: AppIcons.pantry,
+                          leadingTone: ext.primaryText,
+                          title: t.guestKitchenFeaturePantryTitle,
+                          subtitle: t.guestKitchenFeaturePantryDesc,
+                        ),
+                        SleraListTile(
+                          leadingIcon: AppIcons.shopping,
+                          leadingTone: ext.successText,
+                          title: t.guestKitchenFeatureShoppingTitle,
+                          subtitle: t.guestKitchenFeatureShoppingDesc,
+                        ),
+                        SleraListTile(
+                          leadingIcon: AppIcons.camera,
+                          leadingTone: ext.infoText,
+                          title: t.guestKitchenFeatureReceiptTitle,
+                          subtitle: t.guestKitchenFeatureReceiptDesc,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = kitchenUsesSplitWorkspaceForWidth(width);
     final householdKey = ref.watch(currentUserHouseholdKeyProvider);
@@ -299,6 +460,9 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           case KitchenActionType.voiceAdd:
             _startVoiceAdd(context);
             break;
+          case KitchenActionType.textBatchAdd:
+            _startTextBatchAdd(context);
+            break;
           case KitchenActionType.manualAdd:
             if (!context.mounted) return;
             if (!_requireSignedInUser(context)) return;
@@ -317,6 +481,17 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     if (!_requireSignedInUser(context)) return;
     final isShopping = _tabController.index == 1;
     await runKitchenVoiceAddFlow(
+      context,
+      ref,
+      isShopping: isShopping,
+      onViewList: () => _tabController.animateTo(isShopping ? 1 : 0),
+    );
+  }
+
+  Future<void> _startTextBatchAdd(BuildContext context) async {
+    if (!_requireSignedInUser(context)) return;
+    final isShopping = _tabController.index == 1;
+    await runKitchenTextBatchAddFlow(
       context,
       ref,
       isShopping: isShopping,
@@ -343,7 +518,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           child: Center(
             child: Tooltip(
               message: _receiptStageMessage ?? t.receiptStageOptimizing,
-              child: const AppleLoadingIndicator(size: 18),
+              child: const AppleLoadingIndicator.small(),
             ),
           ),
         )

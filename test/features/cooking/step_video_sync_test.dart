@@ -1,11 +1,17 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
+import 'package:slera/features/cooking/presentation/widgets/step_social_video_embed.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_video_sync.dart';
 import 'package:slera/features/cooking/presentation/widgets/step_youtube_embed.dart';
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
 
 Finder _findAppIcon(AppIconPair pair, {bool selected = false}) =>
@@ -109,9 +115,102 @@ void main() {
       );
       expect(defaultParsed.queryParameters.containsKey('origin'), isFalse);
     });
+
+    test('extracts TikTok and Instagram embed refs and builds official embed URLs', () {
+      final tt = extractSocialVideoRef(
+        'https://www.tiktok.com/@chef/video/7429102938475610291',
+      );
+      expect(tt, isNotNull);
+      expect(tt!.platform, SocialVideoPlatform.tiktok);
+      expect(tt.id, '7429102938475610291');
+      expect(tt.supportsJsTimestampSeek, isTrue);
+      expect(
+        buildTikTokPlayerEmbedUrl(tt.id, autoplay: true),
+        'https://www.tiktok.com/player/v1/7429102938475610291?controls=1&rel=0&music_info=0&description=0&autoplay=1',
+      );
+
+      final igReel = extractSocialVideoRef(
+        'https://www.instagram.com/reel/C8abcXYZ123/?igsh=abc',
+      );
+      expect(igReel, isNotNull);
+      expect(igReel!.platform, SocialVideoPlatform.instagram);
+      expect(igReel.id, 'C8abcXYZ123');
+      expect(igReel.isInstagramReel, isTrue);
+      expect(igReel.supportsJsTimestampSeek, isFalse);
+      expect(
+        buildInstagramEmbedUrl(igReel.id, isReel: igReel.isInstagramReel),
+        'https://www.instagram.com/reel/C8abcXYZ123/embed/captioned/',
+      );
+
+      final igPost = extractSocialVideoRef('https://www.instagram.com/p/C9post123/');
+      expect(igPost, isNotNull);
+      expect(igPost!.isInstagramReel, isFalse);
+      expect(
+        buildInstagramEmbedUrl(igPost.id, isReel: igPost.isInstagramReel),
+        'https://www.instagram.com/p/C9post123/embed/captioned/',
+      );
+
+      expect(extractSocialVideoRef('https://vt.tiktok.com/ZS12345/'), isNull);
+    });
   });
 
   group('StepVideoSync widget', () {
+    testWidgets(
+      'renders StepSocialVideoEmbed for TikTok and Instagram fallbackSourceUrl',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: const Scaffold(
+              body: StepVideoSync(
+                imageUrls: [],
+                videoUrls: [],
+                videoTimestamp: 12,
+                videoEndTimestamp: 28,
+                fallbackSourceUrl:
+                    'https://www.tiktok.com/@chef/video/7429102938475610291',
+                height: 360,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(StepSocialVideoEmbed), findsOneWidget);
+        expect(find.text('Watch on TikTok'), findsOneWidget);
+        expect(find.text('00:12 – 00:28'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: const Scaffold(
+              body: StepVideoSync(
+                imageUrls: [],
+                videoUrls: [],
+                fallbackSourceUrl: 'https://www.instagram.com/reel/C8abcXYZ123/',
+                height: 360,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(StepSocialVideoEmbed), findsOneWidget);
+        expect(find.text('Watch on Instagram'), findsOneWidget);
+      },
+    );
     testWidgets(
       'suppresses un-timestamped fallback video when requireStepClipForFallback is true',
       (tester) async {
@@ -622,6 +721,47 @@ void main() {
           find.byType(StepYouTubeEmbed),
         );
         expect(embed.borderRadius, BorderRadius.zero);
+      },
+    );
+
+    testWidgets(
+      'pauseVideo increments StepYouTubeEmbed pauseToken without remounting element',
+      (tester) async {
+        final playerKey = GlobalKey<StepVideoSyncState>();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: Scaffold(
+              body: StepVideoSync(
+                key: playerKey,
+                imageUrls: const [],
+                videoUrls: const ['https://www.youtube.com/shorts/Pap9qlLcweI'],
+                videoTimestamp: 19,
+                enforceClipEnd: false,
+                height: 300,
+              ),
+            ),
+          ),
+        );
+
+        final initialElement = tester.element(find.byType(StepYouTubeEmbed));
+        final initialEmbed = tester.widget<StepYouTubeEmbed>(
+          find.byType(StepYouTubeEmbed),
+        );
+        expect(initialEmbed.pauseToken, 0);
+
+        playerKey.currentState!.pauseVideo();
+        await tester.pump();
+
+        expect(
+          tester.element(find.byType(StepYouTubeEmbed)),
+          same(initialElement),
+        );
+        final updatedEmbed = tester.widget<StepYouTubeEmbed>(
+          find.byType(StepYouTubeEmbed),
+        );
+        expect(updatedEmbed.pauseToken, 1);
       },
     );
   });

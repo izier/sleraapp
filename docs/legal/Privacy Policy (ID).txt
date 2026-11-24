@@ -3,7 +3,7 @@
 **Tanggal Berlaku:** 19 Mei 2026  
 **Nama Aplikasi:** Slera  
 **Pengembang:** Faiz Irfanudin  
-**Email Kontak:** supportslera@gmail.com  
+**Email Kontak:** support@slera.app  
 
 Slera adalah aplikasi manajemen resep, memasak, dan dapur pintar. Kebijakan Privasi ini menjelaskan bagaimana Slera mengumpulkan, menggunakan, menyimpan, membagikan, dan melindungi informasi pengguna saat Anda mengakses atau menggunakan aplikasi seluler, situs web, dan layanan terkait Slera.
 
@@ -88,8 +88,8 @@ Slera bekerja sama dengan penyedia layanan pihak ketiga yang terpercaya:
 - **Firebase / Google Cloud**: Autentikasi, basis data Cloud Firestore, Cloud Storage, App Check, dan Crashlytics. (https://firebase.google.com/support/privacy)
 - **Google Sign-In & Apple Sign-In**: Layanan masuk pihak ketiga yang aman.
 - **Google Gemini AI**: Pemrosesan multimodal resep, OCR struk, dan saran kuliner.
-- **Google Mobile Ads (AdMob)**: Penayangan iklan yang tidak mengganggu untuk pengguna paket Gratis.
-- **In-App Billing (Google Play / Apple App Store)**: Pemrosesan transaksi langganan. Detail kartu pembayaran diproses langsung oleh platform toko aplikasi dan tidak pernah disimpan di server Slera.
+- **Google Mobile Ads (AdMob)**: Penayangan iklan opsional untuk pengguna paket Gratis saat diaktifkan pada rilis produksi.
+- **In-App Billing (Google Play / Apple App Store) & RevenueCat**: Pemrosesan dan verifikasi transaksi langganan serta paket Slera Sparks. Detail kartu pembayaran diproses langsung oleh platform toko aplikasi dan tidak pernah disimpan di server Slera.
 
 ---
 
@@ -116,8 +116,8 @@ Data Anda disimpan selama akun Anda aktif. Saat akun dihapus, data pribadi, rese
 
 Anda berhak menghapus akun dan seluruh data terkait kapan saja:
 1. **Di Dalam Aplikasi**: Buka menu **Pengaturan > Pengaturan Akun > Hapus Akun**.
-2. **Melalui Email**: Kirim email ke **supportslera@gmail.com** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
-3. **Portal Web**: Kunjungi **https://slera.app/account-deletion** (bila tersedia).
+2. **Melalui Email**: Kirim email ke **support@slera.app** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
+3. **Portal Web**: Kunjungi **https://slera.app/account-deletion**.
 
 ---
 
@@ -127,4 +127,4 @@ Jika Anda memiliki pertanyaan, keluhan, atau permintaan terkait Kebijakan Privas
 
 **Slera Support**  
 **Pengembang:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  

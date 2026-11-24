@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
@@ -28,6 +29,7 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/text/markdown_content_view.dart';
+import '../../domain/entities/app_user.dart';
 import '../../domain/services/password_policy.dart';
 import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
@@ -61,11 +63,21 @@ class _AuthPageState extends ConsumerState<AuthPage>
   bool _isObscured = true;
   bool _agreeToTerms = false;
   bool _isGoogleLoading = false;
+  String? _lastAppliedModeParam;
+
+  bool _didNavigateOnAuth = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final mode = GoRouterState.of(context).uri.queryParameters['mode'];
+    final String? mode;
+    try {
+      mode = GoRouterState.of(context).uri.queryParameters['mode'];
+    } catch (_) {
+      return;
+    }
+    if (mode == _lastAppliedModeParam) return;
+    _lastAppliedModeParam = mode;
     if (mode == 'register') _isLogin = false;
     if (mode == 'login') _isLogin = true;
   }
@@ -102,6 +114,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
         serverError = t.errorUnknown;
       }
     }
+
+    ref.listen<AsyncValue<AppUser?>>(authStateProvider, (prev, next) {
+      if (!_didNavigateOnAuth && next.value != null && mounted) {
+        _didNavigateOnAuth = true;
+        if (ref.read(guestModeProvider)) {
+          ref.read(guestModeProvider.notifier).exitGuestMode();
+        }
+        context.go(RouteNames.home);
+      }
+    });
 
     ref.listen(signInStateProvider, (prev, next) {
       if (next.hasError && !next.isLoading) {
@@ -632,36 +654,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
             ),
 
             // LOADING OVERLAY
-            if (isLoading) ...[
+            if (isLoading)
               Positioned.fill(
-                child: ColoredBox(
-                  color: AppColors.overlayLight,
-                  child: Center(
-                    child: SleraCard.elevated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.lg,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AppleLoadingIndicator(
-                            size: AppIconSize.feature,
-                          ),
-                          const SizedBox(height: AppSpacing.base),
-                          Text(
-                            t.loading,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: ext.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                child: AppleLoadingOverlay(message: t.loading),
               ),
-            ],
           ],
         ),
       ),

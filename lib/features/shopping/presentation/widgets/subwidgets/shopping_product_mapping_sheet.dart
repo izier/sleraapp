@@ -128,28 +128,26 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                 ),
               )
             else
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: ingredients.length,
-                  itemBuilder: (context, idx) {
-                    final ingredient = ingredients[idx];
-                    final category = ingredient.category;
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: ingredients.length,
+                itemBuilder: (context, idx) {
+                  final ingredient = ingredients[idx];
+                  final category = ingredient.category;
 
-                    return SleraListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leadingIcon: category == 'Protein'
-                          ? AppIcons.aiSparkles
-                          : AppIcons.tag,
-                      leadingTone: ext.primaryText,
-                      title: ingredient.displayName,
-                      subtitle: category,
-                      enabled: !_isSubmitting,
-                      onTap: () => _mapItem(ingredient.id),
-                    );
-                  },
-                ),
+                  return SleraListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leadingIcon: category == 'Protein'
+                        ? AppIcons.aiSparkles
+                        : AppIcons.tag,
+                    leadingTone: ext.primaryText,
+                    title: ingredient.displayName,
+                    subtitle: category,
+                    enabled: !_isSubmitting,
+                    onTap: () => _mapItem(ingredient.id),
+                  );
+                },
               ),
           ],
         );

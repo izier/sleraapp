@@ -14,6 +14,7 @@ class RemoteConfigService {
   final FirebaseRemoteConfig _remoteConfig;
 
   final Map<AppFeature, bool> _localDebugOverrides = {};
+  final Map<String, String> _localStringOverrides = {};
   final StreamController<int> _revisionController =
       StreamController<int>.broadcast();
   StreamSubscription<RemoteConfigUpdate>? _configUpdateSubscription;
@@ -38,6 +39,11 @@ class RemoteConfigService {
   static const _receiptParserId = 'prompt_receipt_parser';
   static const _recipePriceEstimatorId = 'prompt_recipe_price_estimator';
 
+  static const aiModelFastKey = 'ai_model_fast';
+  static const aiModelBalancedKey = 'ai_model_balanced';
+  static const aiModelMultimodalKey = 'ai_model_multimodal';
+  static const aiModelFallbackChainKey = 'ai_model_fallback_chain';
+
   /// Features deferred beyond the Phase 1 Customer-First kitchen loop.
   static const Set<AppFeature> deferredHorizonFeatures = {
     AppFeature.liveVideoCalling,
@@ -47,6 +53,7 @@ class RemoteConfigService {
     AppFeature.marketRadarTrends,
     AppFeature.basketOptimization,
     AppFeature.storePriceComparison,
+    AppFeature.ads,
   };
 
   /// Default local Remote Config flag state before server activation.
@@ -62,6 +69,10 @@ class RemoteConfigService {
         _recipeAdapterId: 'recipe-adapter',
         _receiptParserId: 'receipt-parser',
         _recipePriceEstimatorId: 'recipe-price-estimator',
+        aiModelFastKey: 'gemini-flash-lite-latest',
+        aiModelBalancedKey: 'gemini-flash-latest',
+        aiModelMultimodalKey: 'gemini-flash-latest',
+        aiModelFallbackChainKey: 'gemini-2.5-flash-lite,gemini-2.5-flash',
       };
 
       // Register feature flag defaults aligned with Phase 1 Customer-First rollout.
@@ -138,12 +149,47 @@ class RemoteConfigService {
     _notifyRevisionChanged();
   }
 
+  /// Allows developers / testing to override a string parameter in memory.
+  @visibleForTesting
+  void setStringOverride(String key, String value) {
+    _localStringOverrides[key] = value;
+    _notifyRevisionChanged();
+  }
+
   /// Clears in-memory testing overrides.
   @visibleForTesting
   void clearFeatureOverrides() {
     _localDebugOverrides.clear();
+    _localStringOverrides.clear();
     _notifyRevisionChanged();
   }
+
+  String _readString(String key, String fallback) {
+    if (_localStringOverrides.containsKey(key)) {
+      final overridden = _localStringOverrides[key]!.trim();
+      if (overridden.isNotEmpty) return overridden;
+    }
+    try {
+      final v = _remoteConfig.getString(key).trim();
+      return v.isNotEmpty ? v : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  String get aiModelFast =>
+      _readString(aiModelFastKey, 'gemini-flash-lite-latest');
+
+  String get aiModelBalanced =>
+      _readString(aiModelBalancedKey, 'gemini-flash-latest');
+
+  String get aiModelMultimodal =>
+      _readString(aiModelMultimodalKey, 'gemini-flash-latest');
+
+  String get aiModelFallbackChain => _readString(
+    aiModelFallbackChainKey,
+    'gemini-2.5-flash-lite,gemini-2.5-flash',
+  );
 
   String get recipeParserTemplateId {
     final v = _remoteConfig.getString(_recipeParserId);

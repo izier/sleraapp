@@ -332,7 +332,7 @@ class _KitchenTile extends StatelessWidget {
             ),
           ),
           if (isSwitching)
-            const AppleLoadingIndicator(size: AppIconSize.control)
+            const AppleLoadingIndicator.small()
           else if (isActive)
             AppIcon(
               AppIcons.checkCircle,

@@ -2,9 +2,9 @@
 
 > See it. Cook it. (Lihat. Masak.)
 
-SLERA is a consumer kitchen companion for planning, shopping, cooking, and learning from everyday food decisions. It connects recipes, pantry inventory, shopping lists, guided cooking, household collaboration, regional prices, and AI assistance into one continuous kitchen loop.
+SLERA is a **pre-release, international-first consumer kitchen companion** for planning, shopping, cooking, and organizing everyday food decisions. It connects recipes, pantry inventory, shopping lists, guided cooking, scoped household recipe-sharing chat, and AI assistance into one continuous kitchen loop.
 
-This file describes SLERA as a brand, an app, a service, and a company. Active engineering status, audits, and implementation plans live separately in `slera_context.md`.
+This file describes SLERA as a brand, an app, a service, and a company. Active roadmaps and engineering rules live in [`MASTER_ROADMAP.md`](../master/MASTER_ROADMAP.md) and [`AI_CONTEXT.md`](../AI_CONTEXT.md).
 
 ## At A Glance
 
@@ -80,7 +80,7 @@ SLERA as an app is the daily kitchen surface. It should answer the questions peo
 | How do I cook this? | Guided cooking mode with steps, timers, checklists, and recovery. |
 | What changed after cooking? | Pantry deduction review, leftovers, history, and future recommendations. |
 | Is this safe for me? | Allergy, dietary, food prohibition, and personalization warnings. |
-| Can my household share this? | Shared pantry, shared shopping, shared plans, and pooled AI credits. |
+| Can my household share this? | Shared pantry, shared shopping, scoped Home top-bar chat for recipe sharing, and pooled Slera Sparks. |
 
 ### App Experience
 
@@ -97,17 +97,17 @@ flowchart LR
 
 ### Main App Surfaces
 
-> **Phase 1 Customer-First Rollout:** Landing includes **Guest Mode** (`Browse as Guest`) so new visitors can explore public recipes and Cook Mode before creating an account. Experimental social video (`Bites`), live calls, Market Radar, WhatsApp forwarder pairing, and B2B catering quotes stay behind feature flags (`false`) until core consumer kitchen retention is proven.
+> **Pre-Release B2C Navigation & Scope:** Bottom navigation uses a clean 4-tab `FloatingNavBar` (**Home**, **Kitchen**, **Activity**, **Profile**) with an iOS-style floating **Search** button beside it and **Household Chat** in the Home top bar (scoped strictly to sharing in-app recipes and lists). Landing includes **Guest Mode** (`Browse as Guest`). Experimental `Bites` feeds, live WebRTC calls, Market Radar, WhatsApp forwarder pairing, and B2B catering quotes stay disabled behind `false` feature flags until B2C retention is proven.
 
 | Surface | Purpose |
-| --- | --- |
-| Home | Shows what to cook next, with reasons. |
-| Recipes | Create, import, save, adapt, translate, and browse recipes. |
-| Pantry | Track household ingredients, quantity, freshness, and uncertainty. |
-| Shopping | Convert recipe gaps into grocery actions and pantry updates. |
-| Cooking Mode | Guide cooking with timers, steps, checklists, and deduction review. |
-| Profile | Identity, credits, rewards, personalization, household settings, and social identity. |
-| Social | Shared recipes, follows, comments, ratings, messages, and activity. |
+| :--- | :--- |
+| Home | Shows what to cook next, with pantry readiness reasons and top-bar Household Chat. |
+| Recipes & Search | Create, capture (TikTok/IG/YouTube official embeds & guided fallback), adapt, translate (`0` Sparks), and browse recipes. |
+| Pantry (Multi-Input) | Fill inventory effortlessly via onboarding starter staples, free voice capture, quick paste/text batch, barcode scan, manual entry, or optional 3-tier receipt OCR. |
+| Shopping | Convert recipe gaps into region-aware store searches or 1-tap full clipboard copy. |
+| Cooking Mode | Ad-free guided cooking with step video embeds, Metric/Imperial toggle, timers, checklists, and deduction review. |
+| Profile | Identity, Slera Sparks ledger, rewards, personalization, household settings, and subscription paywall. |
+| Activity & Chat | Shared meal planning calendar and scoped top-bar chat for in-app recipe/list sharing. |
 
 ### App UX Principles
 
@@ -117,7 +117,7 @@ flowchart LR
 - Never silently change pantry state when confidence is low.
 - Keep cooking controls large, readable, and recoverable.
 - Make partial failure visible without blocking the whole task.
-- Explain AI credit costs before spending.
+- Explain Slera Sparks costs before spending.
 - Keep the user in control of household, pantry, and safety decisions.
 
 ## Service
@@ -385,11 +385,11 @@ The user tier system should be easy to understand:
 
 The app currently models three consumer tiers: Free, Plus, and Pro.
 
-| Tier | Primary User | Household Scope | AI Budget Direction | Core Promise |
+| Tier | Primary User | Household Scope | Slera Sparks Budget | Core Promise |
 | --- | --- | --- | --- | --- |
-| Free | Curious solo cook, student, new user, light planner. | One private kitchen account. | Small monthly allowance with a low daily guardrail. Current implementation: 10 monthly credits, 3 daily guardrail, 1 account, 1 kitchen, not pooled. | Try the complete kitchen loop: save recipes, track pantry basics, build shopping lists, cook with guidance, translate recipes for free, and spend a few AI credits when it matters. |
-| Plus | Regular home cook, couple, budget-conscious household starter. | Shared kitchen for up to two accounts. | Much larger pooled monthly allowance with a higher daily guardrail. Current implementation: 180 monthly credits, 20 daily guardrail, 2 accounts, 1 kitchen, pooled. | Make SLERA a weekly habit: more recipe imports, receipt OCR, recipe adaptation, price estimates, pantry suggestions, and shared kitchen credit usage. |
-| Pro | Family, housemates, multi-cook household, power user. | Larger household sharing and multiple kitchen contexts. | Highest pooled consumer allowance and guardrail. Current implementation: 600 monthly credits, 50 daily guardrail, 6 accounts, 2 kitchens, pooled. | Coordinate the whole household: shared pantry responsibility, more planning depth, more automation, richer history, and enough AI capacity for frequent cooking workflows. |
+| Free | Curious solo cook, student, new user, light planner. | One private kitchen account. | Starter monthly allowance with daily limit: `10` monthly Slera Sparks, `3`/day limit, 1 account, 1 kitchen, not pooled (+ opt-in rewarded ads `+1` Spark, max `2`/day & `15`/month). | Try the complete kitchen loop: save recipes, track pantry basics (including free voice capture & onboarding staples), build shopping lists, cook ad-free with guidance, translate recipes for free, and spend Sparks when it matters. |
+| Plus | Regular home cook, couple, budget-conscious household starter. | Shared kitchen for up to two accounts. | Pooled monthly allowance: `60` monthly Slera Sparks, `15`/day limit, 2 accounts, 1 kitchen, pooled, ad-free. | Make SLERA a weekly habit: more recipe imports, receipt OCR, recipe adaptation, price estimates, pantry suggestions, unlimited offline cache, and shared kitchen Spark usage. |
+| Pro | Family, housemates, multi-cook household, power user. | Larger household sharing and multiple kitchen contexts. | Highest pooled consumer allowance: `180` monthly Slera Sparks, `35`/day limit, 6 accounts, 2 kitchens, pooled, ad-free. | Coordinate the whole household: shared pantry responsibility, more planning depth, more automation, richer history, and enough Sparks capacity for frequent cooking workflows. |
 
 ### Tier Boundary
 
@@ -434,26 +434,26 @@ Free should remain a real product, not only a trial:
 
 This matters because SLERA needs kitchen trust before subscription pressure. A user who trusts Free is more likely to upgrade when household sharing, receipt OCR, price estimates, or frequent AI imports become part of daily life.
 
-### AI Credits
+### Slera Sparks (AI Allowance)
 
-AI credits are a monthly usage budget for costly AI actions. They should be visible, explainable, and reversible when possible. Recipe translation is intentionally free in the current product model because understanding a recipe should be part of the kitchen companion baseline, not an upgrade wall.
+Slera Sparks are a monthly usage budget for costly AI actions (backed by the `ai_credit_accounts` Firestore ledger). They should be visible, explainable, and reversible when possible. Recipe translation and voice pantry entry are intentionally free in the current product model because understanding a recipe or logging ingredients by voice should not feel held hostage behind an upgrade wall.
 
 - Recipe import.
-- Receipt OCR.
+- Receipt OCR (3-tier universal fallback when on-device regex doesn't apply).
 - Recipe adaptation.
 - Price estimation.
 - Pantry-based meal suggestions.
 
-Daily guardrails protect cost and abuse. Paid tiers can pool credits across household members so a shared kitchen feels like one account of cooking context instead of separate silos.
+Daily limits (`3` Free / `15` Plus / `35` Pro) protect cost and abuse. Paid tiers pool Slera Sparks across household members so a shared kitchen feels like one account of cooking context instead of separate silos.
 
-Credit design principles:
+Sparks design principles:
 
-- Show the credit cost before spending.
+- Show the Spark cost before spending (auto-confirm 1-Spark actions on paid tiers or balance `> 3`).
 - Check saved or cached results before charging.
-- Refund when generation returns no usable result.
-- Keep translation free unless future costs force a transparent policy change.
-- Never spend credits silently for safety-critical warnings.
-- Let Slera Points or promotions grant bonus credits without changing subscription tier.
+- Refund automatically when generation returns no usable result.
+- Keep translation (`0` Sparks) and on-device receipt regex (`0` Sparks) free.
+- Never spend Sparks silently for safety-critical warnings.
+- Let rollover Spark packs (`+25` / `+75`) and opt-in rewarded ads grant bonus Sparks without changing subscription tier.
 
 ### Slera Points
 

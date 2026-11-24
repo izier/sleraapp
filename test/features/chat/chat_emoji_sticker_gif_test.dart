@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/chat/data/services/chat_sticker_gif_service.dart';
 import 'package:slera/features/chat/domain/entities/chat_gif.dart';
@@ -5,6 +9,34 @@ import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/features/chat/domain/entities/chat_sticker.dart';
 import 'package:slera/features/chat/domain/services/chat_emoji_dataset.dart';
 import 'package:slera/features/chat/presentation/providers/chat_media_assets_provider.dart';
+
+class _RecordingHttpAdapter implements HttpClientAdapter {
+  _RecordingHttpAdapter(this._statusCode, this._bodyJson);
+
+  final int _statusCode;
+  final Map<String, dynamic> _bodyJson;
+  final List<Uri> requestedUris = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requestedUris.add(options.uri);
+    final payload = utf8.encode(jsonEncode(_bodyJson));
+    return ResponseBody.fromBytes(
+      payload,
+      _statusCode,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   group('Chat Emoji Dataset & Search Tests', () {
@@ -371,6 +403,127 @@ void main() {
       expect(parsedStickers.length, 1);
       expect(parsedStickers.first.id, 'giphy_stk_xUPGcl3ijl0vAEyIDK');
       expect(parsedStickers.first.name, 'Pizza Time GIF');
+    });
+
+    test('Parses Tenor V2 media_formats GIF and Sticker JSON payloads', () {
+      final sampleTenorV2Payload = <String, dynamic>{
+        'results': [
+          {
+            'id': 'v2_556677',
+            'content_description': 'Sizzling Wok Noodles',
+            'media_formats': {
+              'gif': {
+                'url': 'https://media.tenor.com/v2/wok.gif',
+              },
+              'tinygif': {
+                'url': 'https://media.tenor.com/v2/wok_tiny.gif',
+              },
+              'tinygif_transparent': {
+                'url': 'https://media.tenor.com/v2/wok_stk.gif',
+              },
+            },
+          },
+        ],
+      };
+
+      final parsedGifs = ChatStickerGifService.parseTenorGifResponse(
+        sampleTenorV2Payload,
+        category: 'Cooking',
+      );
+      expect(parsedGifs.length, 1);
+      expect(parsedGifs.first.id, 'tenor_v2_556677');
+      expect(parsedGifs.first.title, 'Sizzling Wok Noodles');
+      expect(parsedGifs.first.url, 'https://media.tenor.com/v2/wok.gif');
+      expect(
+        parsedGifs.first.previewUrl,
+        'https://media.tenor.com/v2/wok_tiny.gif',
+      );
+      expect(parsedGifs.first.category, 'Cooking');
+
+      final parsedStickers = ChatStickerGifService.parseTenorStickerResponse(
+        sampleTenorV2Payload,
+      );
+      expect(parsedStickers.length, 1);
+      expect(parsedStickers.first.id, 'tenor_stk_v2_556677');
+      expect(
+        parsedStickers.first.imageUrl,
+        'https://media.tenor.com/v2/wok_stk.gif',
+      );
+    });
+
+    test(
+      'Skips remote HTTP requests completely when no GIF API keys are configured',
+      () async {
+        final adapter = _RecordingHttpAdapter(403, const {'error': 'blocked'});
+        final dio = Dio()..httpClientAdapter = adapter;
+        final service = ChatStickerGifService(
+          dio: dio,
+          giphyApiKey: '',
+          tenorApiKey: '',
+        );
+
+        expect(service.hasLiveGifProvider, isFalse);
+
+        final trending = await service.fetchTrendingGifs();
+        final searchResults = await service.searchGifs('coffee');
+        final stickerResults = await service.searchStickers('pizza');
+
+        expect(trending, ChatStickerGifService.fallbackGifs);
+        expect(searchResults.any((g) => g.id == 'gif_coffee_pour'), isTrue);
+        expect(stickerResults, isNotEmpty);
+        expect(adapter.requestedUris, isEmpty);
+      },
+    );
+
+    test(
+      'Disables live provider after HTTP 403 and avoids repeated failed calls',
+      () async {
+        final adapter = _RecordingHttpAdapter(
+          403,
+          const {'error': 'forbidden'},
+        );
+        final dio = Dio()..httpClientAdapter = adapter;
+        final service = ChatStickerGifService(
+          dio: dio,
+          giphyApiKey: '',
+          tenorApiKey: 'test-key-403',
+        );
+
+        expect(service.hasLiveGifProvider, isTrue);
+
+        final first = await service.fetchTrendingGifs();
+        expect(first, ChatStickerGifService.fallbackGifs);
+        expect(adapter.requestedUris.length, 1);
+        expect(
+          adapter.requestedUris.first.toString(),
+          startsWith('https://tenor.googleapis.com/v2/featured'),
+        );
+        expect(service.hasLiveGifProvider, isFalse);
+
+        final second = await service.fetchTrendingGifs();
+        final search = await service.searchGifs('cooking');
+        expect(second, ChatStickerGifService.fallbackGifs);
+        expect(search, isNotEmpty);
+        expect(adapter.requestedUris.length, 1);
+      },
+    );
+
+    test('filterFallbackGifs matches categories, multi-word queries, and tokens', () {
+      final cookingByCategory = ChatStickerGifService.filterFallbackGifs(
+        'cooking chef kitchen',
+        category: 'Cooking',
+      );
+      expect(cookingByCategory, isNotEmpty);
+      expect(
+        cookingByCategory.every((g) => g.category == 'Cooking' || g.tags.contains('chef') || g.tags.contains('cook') || g.tags.contains('cooking') || g.title.toLowerCase().contains('cook')),
+        isTrue,
+      );
+
+      final coffeeMatches = ChatStickerGifService.filterFallbackGifs('coffee');
+      expect(coffeeMatches.map((g) => g.id), contains('gif_coffee_pour'));
+
+      final noMatch = ChatStickerGifService.filterFallbackGifs('zzzznotarealgif123');
+      expect(noMatch, isEmpty);
     });
   });
 }

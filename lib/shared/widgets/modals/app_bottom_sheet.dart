@@ -84,33 +84,117 @@ class AppBottomSheet extends StatelessWidget {
       context: context,
       title: title,
       scrollable: false,
-      child: SleraGroupedSection(
-        children: [
-          SleraListTile(
-            title: includeVideo ? recordVideoLabel : takePhotoLabel,
-            leadingIcon: includeVideo ? AppIcons.videocam : AppIcons.camera,
-            leadingTone: ext.primaryText,
-            showChevron: true,
-            onTap: () => Navigator.of(context).pop(ImageSource.camera),
-          ),
-          SleraListTile(
-            title: chooseGalleryLabel,
-            leadingIcon: AppIcons.gallery,
-            leadingTone: ext.primaryText,
-            showChevron: true,
-            onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-          ),
-          if (onRemove != null)
+      child: Builder(
+        builder: (sheetContext) => SleraGroupedSection(
+          children: [
             SleraListTile(
-              title: removePhotoLabel,
-              leadingIcon: AppIcons.delete,
-              destructive: true,
-              onTap: () {
-                Navigator.of(context).pop();
-                onRemove();
-              },
+              title: includeVideo ? recordVideoLabel : takePhotoLabel,
+              leadingIcon: includeVideo ? AppIcons.videocam : AppIcons.camera,
+              leadingTone: ext.primaryText,
+              showChevron: true,
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
             ),
-        ],
+            SleraListTile(
+              title: chooseGalleryLabel,
+              leadingIcon: AppIcons.gallery,
+              leadingTone: ext.primaryText,
+              showChevron: true,
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+            ),
+            if (onRemove != null)
+              SleraListTile(
+                title: removePhotoLabel,
+                leadingIcon: AppIcons.delete,
+                destructive: true,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onRemove();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Standardized Pantry-style options action sheet built with [SleraListTile]
+  /// rows inside [AppBottomSheet.show], always dismissing via the sheet's own
+  /// [BuildContext] before invoking [SleraActionSheetItem.onTap].
+  static Future<void> showActionMenu({
+    required BuildContext context,
+    String? title,
+    required List<SleraActionSheetItem> items,
+    bool useNavbarPadding = true,
+  }) {
+    if (items.isEmpty) return Future<void>.value();
+    final t = AppLocalizations.of(context);
+
+    return show<void>(
+      context: context,
+      title: title ?? t?.menu ?? 'Menu',
+      useNavbarPadding: useNavbarPadding,
+      child: Builder(
+        builder: (menuContext) {
+          final ext = AppThemeExtension.of(menuContext);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0 && items[i].showDividerBefore)
+                  Divider(
+                    height: AppSpacing.md,
+                    thickness: 0.5,
+                    color: ext.dividerColor,
+                  ),
+                Builder(
+                  builder: (_) {
+                    final item = items[i];
+                    final effectiveColor =
+                        item.iconColor ??
+                        (item.destructive ? ext.errorText : ext.textPrimary);
+                    Widget? leading;
+                    if (item.appIcon != null) {
+                      leading = AppIcon(
+                        item.appIcon!,
+                        selected: item.selected,
+                        size: AppIconSize.control,
+                        color: effectiveColor,
+                      );
+                    } else if (item.svgAsset != null) {
+                      leading = AppIcon.svg(
+                        item.svgAsset!,
+                        size: AppIconSize.control,
+                        color: effectiveColor,
+                      );
+                    } else if (item.iconData != null) {
+                      leading = Icon(
+                        item.iconData,
+                        size: AppIconSize.control,
+                        color: effectiveColor,
+                      );
+                    }
+
+                    return SleraListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: item.title,
+                      subtitle: item.subtitle,
+                      leading: leading,
+                      trailing: item.trailing,
+                      destructive: item.destructive,
+                      enabled: item.enabled,
+                      onTap: !item.enabled
+                          ? null
+                          : () {
+                              Navigator.of(menuContext).pop();
+                              item.onTap?.call();
+                            },
+                    );
+                  },
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -203,4 +287,35 @@ class AppBottomSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Option descriptor for [AppBottomSheet.showActionMenu].
+class SleraActionSheetItem {
+  const SleraActionSheetItem({
+    required this.title,
+    this.subtitle,
+    this.appIcon,
+    this.selected = false,
+    this.svgAsset,
+    this.iconData,
+    this.iconColor,
+    this.trailing,
+    this.destructive = false,
+    this.enabled = true,
+    this.showDividerBefore = false,
+    this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final AppIconPair? appIcon;
+  final bool selected;
+  final String? svgAsset;
+  final IconData? iconData;
+  final Color? iconColor;
+  final Widget? trailing;
+  final bool destructive;
+  final bool enabled;
+  final bool showDividerBefore;
+  final VoidCallback? onTap;
 }

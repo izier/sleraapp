@@ -560,7 +560,7 @@ void main() {
         isTrue,
       );
       expect(
-        isPlayableRecipeVideoUrl('https://www.tikwm.com/video/media/play/12345.mp4'),
+        isPlayableRecipeVideoUrl('https://v16.tiktokcdn.com/video/tos/12345.mp4'),
         isTrue,
       );
       expect(
@@ -617,7 +617,6 @@ void main() {
         recipeImportMimeTypeForPath(image.path, kind: image.kind),
         'image/png',
       );
-
       expect(
         recipeImportLocalMediaFromInput('https://example.com/clip.mp4'),
         isNull,
@@ -626,6 +625,23 @@ void main() {
         recipeImportLocalMediaFromInput('2 eggs, 1 cup flour'),
         isNull,
       );
+    });
+
+    test('parsedRecipesCachePayload includes canonicalUrl and multi-recipe entries', () {
+      final first = _recipeModel().copyWith(id: 'rec-1', title: 'First Dish');
+      final second = _recipeModel().copyWith(id: 'rec-2', title: 'Second Dish');
+      final payload = parsedRecipesCachePayload(
+        [first, second],
+        canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+
+      expect(payload['title'], 'First Dish');
+      expect(
+        payload['canonicalUrl'],
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(payload['recipes'], isA<List>());
+      expect((payload['recipes'] as List).length, 2);
     });
 
     test('parseLocalVideo rejects empty video before spending credits and routes valid clip to processMedia', () async {

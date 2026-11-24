@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,7 +85,12 @@ void _registerGlobalErrorHandlers() {
       error: details.exception,
       stackTrace: details.stack,
     );
-    _logError('Uncaught Flutter error', details.exception, details.stack);
+    if (!kIsWeb && !kDebugMode && Firebase.apps.isNotEmpty) {
+      try {
+        unawaited(FirebaseCrashlytics.instance.recordFlutterFatalError(details));
+      } catch (_) {}
+    }
+    _logError('Uncaught Flutter error', details.exception, details.stack, recordCrashlytics: false);
   };
 
   ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -142,9 +148,10 @@ Future<ProviderContainer> _initializeServices() async {
     cacheSizeBytes: 104857600, // 100 MB
   );
 
-  // 2. Parallelize AppCheck activation and Hive settings box opening
+  // 2. Parallelize AppCheck activation and Hive box opening
   await Future.wait([
     Hive.openBox('settings'),
+    Hive.openBox('slera_feed_affinity'),
     FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode
           ? const AndroidDebugProvider()
@@ -161,17 +168,43 @@ Future<ProviderContainer> _initializeServices() async {
   final container = ProviderContainer(
     observers: const [_FirestoreProviderPermissionObserver()],
   );
+  if (!kIsWeb) {
+    try {
+      await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+        !kDebugMode,
+      );
+    } catch (_) {
+      // Desktop and test bindings may not implement Crashlytics channel.
+    }
+  }
   await container.read(remoteConfigServiceProvider).initialize();
 
   return container;
 }
 
-void _logError(String message, Object error, StackTrace? stack) {
+void _logError(
+  String message,
+  Object error,
+  StackTrace? stack, {
+  bool recordCrashlytics = true,
+}) {
   FirestorePermissionLogger.logIfPermissionDenied(
     feature: message,
     error: error,
     stackTrace: stack,
   );
+  if (recordCrashlytics && !kIsWeb && !kDebugMode && Firebase.apps.isNotEmpty) {
+    try {
+      unawaited(
+        FirebaseCrashlytics.instance.recordError(
+          error,
+          stack,
+          reason: message,
+          fatal: false,
+        ),
+      );
+    } catch (_) {}
+  }
   final sanitizedError = kIsWeb ? error.toString() : error;
   Logger.error(message, sanitizedError, stack);
 }

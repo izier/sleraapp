@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 
+import 'ai_model_router.dart';
+
 import '../../core/utils/logger.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/personalization/presentation/providers/personalization_provider.dart';
@@ -21,13 +23,11 @@ class PantryChefResponse {
 }
 
 class PantryChefService {
-  PantryChefService(this._ai);
+  PantryChefService(this._ai, {AiModelRouter? modelRouter})
+      : _modelRouter = modelRouter ?? AiModelRouter();
 
   final FirebaseAI _ai;
-
-  static const _candidateModels = <String>[
-    'gemini-3.8-flash',
-  ];
+  final AiModelRouter _modelRouter;
 
   static const Duration modelAttemptTimeout = Duration(seconds: 24);
 
@@ -51,7 +51,7 @@ class PantryChefService {
     );
 
     Object? lastError;
-    for (final modelName in _candidateModels) {
+    for (final modelName in _modelRouter.resolveModels(AiModelTask.balanced)) {
       try {
         final model = _ai.generativeModel(
           model: modelName,
@@ -74,6 +74,9 @@ class PantryChefService {
         return parseResponse(text, locale: locale);
       } catch (e, st) {
         lastError = e;
+        if (AiModelRouter.isUnsupportedModelError(e)) {
+          _modelRouter.markModelUnsupported(modelName);
+        }
         Logger.log(
           'PantryChefService ($modelName) failed: $e\n$st',
         );

@@ -1,5 +1,7 @@
 import 'package:firebase_ai/firebase_ai.dart';
 
+import 'ai_model_router.dart';
+
 class TasteRescueAiRequest {
   const TasteRescueAiRequest({
     required this.problemDescription,
@@ -28,6 +30,7 @@ class TasteRescueAiResponse {
     required this.actionSteps,
     required this.pantryRemedyUsed,
     required this.culinaryReasoning,
+    this.isFallback = false,
   });
 
   factory TasteRescueAiResponse.fallback({bool isIndonesian = false}) {
@@ -41,6 +44,7 @@ class TasteRescueAiResponse {
         ],
         pantryRemedyUsed: null,
         culinaryReasoning: 'Menurunkan konsentrasi bumbu yang berlebih dan menyeimbangkan reseptor rasa di lidah.',
+        isFallback: true,
       );
     }
     return const TasteRescueAiResponse(
@@ -52,6 +56,7 @@ class TasteRescueAiResponse {
       ],
       pantryRemedyUsed: null,
       culinaryReasoning: 'Dilution and acid directly cut excess flavor compounds without muddying the dish.',
+      isFallback: true,
     );
   }
 
@@ -59,32 +64,37 @@ class TasteRescueAiResponse {
   final List<String> actionSteps;
   final String? pantryRemedyUsed;
   final String culinaryReasoning;
+  final bool isFallback;
 }
 
 class TasteRescueAiService {
-  const TasteRescueAiService(this._ai);
+  TasteRescueAiService(this._ai, {AiModelRouter? modelRouter})
+      : _modelRouter = modelRouter ?? AiModelRouter();
 
   final FirebaseAI _ai;
+  final AiModelRouter _modelRouter;
 
   static const responseTimeout = Duration(seconds: 15);
 
   Future<TasteRescueAiResponse> diagnoseAndRescue(TasteRescueAiRequest request) async {
     try {
-      final model = _ai.generativeModel(model: 'gemini-3.8-flash');
       final prompt = _buildPrompt(request);
-
-      final response = await model
-          .generateContent([
-            Content.multi([TextPart(prompt)]),
-          ])
-          .timeout(responseTimeout);
-
-      final text = response.text;
-      if (text == null || text.trim().isEmpty) {
-        return TasteRescueAiResponse.fallback(
-          isIndonesian: request.languageCode.toLowerCase().startsWith('id'),
-        );
-      }
+      final text = await _modelRouter.runWithFallback<String>(
+        AiModelTask.fast,
+        (modelName) async {
+          final model = _ai.generativeModel(model: modelName);
+          final response = await model
+              .generateContent([
+                Content.multi([TextPart(prompt)]),
+              ])
+              .timeout(responseTimeout);
+          final raw = response.text;
+          if (raw == null || raw.trim().isEmpty) {
+            throw const FormatException('Empty response from TasteRescueAiService');
+          }
+          return raw;
+        },
+      );
 
       return _parseResponse(text, request.languageCode.toLowerCase().startsWith('id'));
     } catch (_) {

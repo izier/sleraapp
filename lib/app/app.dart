@@ -5,15 +5,19 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../core/feature_flags/app_features.dart';
 import '../core/utils/logger.dart';
 import '../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../l10n/app_localizations.dart';
 import '../features/pantry/presentation/providers/pantry_providers.dart';
+import '../services/ads/ad_service.dart';
+import '../services/billing/in_app_billing_service.dart';
+import '../services/feature_flags/feature_flag_service.dart';
 import '../services/firebase/notification_service.dart';
+import '../features/auth/presentation/providers/auth_provider.dart';
 import '../shared/providers/app_settings_provider.dart';
 import '../services/sharing/shared_recipe_intent_provider.dart';
 import '../features/cooking/presentation/widgets/cooking_pip_overlay.dart';
-import '../features/chat/presentation/widgets/call_pip_overlay.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
@@ -50,6 +54,26 @@ class _SleraAppState extends ConsumerState<SleraApp> {
     );
     unawaited(_initNotifications());
     unawaited(_initHomeWidgetDeepLinks());
+    unawaited(_initAds());
+    unawaited(
+      ref
+          .read(inAppBillingServiceProvider)
+          .syncAuthUser(ref.read(currentUserIdProvider)),
+    );
+  }
+
+  Future<void> _initAds() async {
+    try {
+      if (!ref.read(isFeatureGloballyEnabledProvider(AppFeature.ads))) return;
+      final adService = ref.read(adServiceProvider);
+      if (!adService.isSupportedPlatform) return;
+      await adService.initialize();
+      if (mounted && ref.read(isFeatureEnabledProvider(AppFeature.ads))) {
+        unawaited(adService.preloadRewardedAd());
+      }
+    } catch (e, st) {
+      Logger.error('Ad initialization failed', e, st);
+    }
   }
 
   Future<void> _initNotifications() async {
@@ -94,6 +118,12 @@ class _SleraAppState extends ConsumerState<SleraApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(currentUserIdProvider, (previous, next) {
+      if (previous != next) {
+        unawaited(ref.read(inAppBillingServiceProvider).syncAuthUser(next));
+      }
+    });
+
     ref.listen(pantryLinesProvider, (previous, next) {
       next.whenData((lines) {
         _pantryExpiryScheduler.schedule(lines);
@@ -130,7 +160,6 @@ class _SleraAppState extends ConsumerState<SleraApp> {
               const _KitchenHomeWidgetSyncMount(),
               _SharedRecipeIntentListener(child: child ?? const SizedBox()),
               const CookingPipOverlay(),
-              const CallPipOverlay(),
             ],
           ),
         );

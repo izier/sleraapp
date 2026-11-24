@@ -140,7 +140,7 @@ enum AppFeature {
   ),
 
   // --- Monetization & Advertising ---
-  /// AdMob interstitials and banners for free users.
+  /// AdMob native feed ads and opt-in rewarded AI credits for free users.
   ads(
     remoteConfigKey: 'feature_ads_enabled',
     displayName: 'In-App Advertisements',

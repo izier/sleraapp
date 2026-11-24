@@ -8,7 +8,6 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../shopping/presentation/widgets/subwidgets/shopping_summary_card.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -21,13 +20,12 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
+import '../../../../shared/widgets/ads/slera_native_ad_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
-import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/feature_flags/app_features.dart';
-import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
@@ -38,7 +36,6 @@ import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
-import '../../../social/presentation/providers/video_post_provider.dart';
 
 import 'recipe_card.dart';
 
@@ -840,153 +837,7 @@ class CookingPlanWidget extends ConsumerWidget {
   }
 }
 
-// ───────── FOOD REELS CAROUSEL WIDGET ─────────
-
-class FoodReelsCarouselWidget extends ConsumerWidget {
-  const FoodReelsCarouselWidget({super.key, this.sidePadding = AppSpacing.md});
-
-  final double sidePadding;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
-    )) {
-      return const SizedBox.shrink();
-    }
-    final t = AppLocalizations.of(context)!;
-    final appTheme = AppThemeExtension.of(context);
-    final reelsAsync = ref.watch(videoPostsProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: sidePadding),
-          child: SleraSectionHeader(
-            title: t.foodReels,
-            actionLabel: t.seeMore,
-            onAction: () {
-              context.push(RouteNames.videoFeed, extra: {'initialIndex': 0});
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        SizedBox(
-          height: 180,
-          child: reelsAsync.when(
-            data: (reels) {
-              if (reels.isEmpty) {
-                return Center(
-                  child: Text(
-                    t.homeNoReelsFound,
-                    style: AppTypography.caption1.copyWith(
-                      color: appTheme.textTertiary,
-                    ),
-                  ),
-                );
-              }
-              return ListView.builder(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                itemCount: reels.length,
-                itemBuilder: (context, index) {
-                  final reel = reels[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: SizedBox(
-                      width: 112,
-                      child: SleraCard.elevated(
-                        padding: EdgeInsets.zero,
-                        onTap: () {
-                          context.push(
-                            RouteNames.videoFeed,
-                            extra: {'biteId': reel.id, 'initialIndex': index},
-                          );
-                        },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (reel.thumbnail.trim().isNotEmpty)
-                              RecipeImage(
-                                url: reel.thumbnail.trim(),
-                                borderRadius: BorderRadius.zero,
-                              ),
-                            const DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    AppColors.transparent,
-                                    AppColors.overlayDark,
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                ),
-                              ),
-                            ),
-                            const Center(
-                              child: AppIcon(
-                                AppIcons.play,
-                                selected: true,
-                                color: AppColors.textOnDark,
-                                size: AppIconSize.hero,
-                              ),
-                            ),
-                            Positioned(
-                              left: AppSpacing.sm,
-                              bottom: AppSpacing.sm,
-                              right: AppSpacing.sm,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    '@${reel.creatorName}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption2Emphasized
-                                        .copyWith(color: AppColors.textOnDark),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xxs),
-                                  Text(
-                                    reel.caption,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption2.copyWith(
-                                      color: AppColors.textSecondaryDark,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-            loading: () => const Center(child: AppleLoadingIndicator(size: 24)),
-            error: (error, _) => Center(
-              child: Text(
-                t.errorSomethingWentWrong,
-                style: AppTypography.caption2.copyWith(
-                  color: appTheme.errorText,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 // ───────── SHORT RECOMMENDED RECIPE LIST WIDGET ─────────
-
-final DateTime _sponsoredHomeRecipeCreatedAt = DateTime(2026, 1, 1);
 
 Widget _buildRecommendedRecipeCard({
   required BuildContext context,
@@ -1002,6 +853,7 @@ Widget _buildRecommendedRecipeCard({
     ),
     child: RecipeCard(
       recipe: recipe,
+      expanded: true,
       authorProfile: author is UserProfile ? author : null,
       onTap: () {
         context.push(RouteNames.recipeDetailPath(recipe.id));
@@ -1010,80 +862,30 @@ Widget _buildRecommendedRecipeCard({
   );
 }
 
-Widget _buildSponsoredRecipeCard({
-  required BuildContext context,
-  required AppLocalizations t,
-  required double sidePadding,
-}) {
-  final sponsoredRecipe = Recipe(
-    id: 'sponsored_recipe_home_1',
-    title: 'Kecap Bango Chicken Wings',
-    description: 'Cita rasa manis gurih meresap dengan kedelai hitam pilihan.',
-    authorId: 'bango_official',
-    servings: 4,
-    ingredients: const [],
-    steps: const [],
-    mainImageUrl: '',
-    sourceType: 'sponsored',
-    originalLanguage: 'en',
-    createdAt: _sponsoredHomeRecipeCreatedAt,
-  );
-
-  const sponsoredAuthor = UserProfile(
-    id: 'bango_official',
-    username: 'bango_official',
-    displayName: 'Kecap Bango',
-    avatarUrl: '',
-    subscriptionTier: SubscriptionTier.pro,
-  );
-
-  return Padding(
-    padding: EdgeInsets.symmetric(
-      horizontal: sidePadding,
-      vertical: AppSpacing.xs,
-    ),
-    child: RecipeCard(
-      recipe: sponsoredRecipe,
-      authorProfile: sponsoredAuthor,
-      onTap: () {
-        AdaptiveDialog.show(
-          context,
-          title: t.homeSponsoredTitle,
-          content: t.homeSponsoredMessage(sponsoredAuthor.displayName),
-          actions: [
-            AdaptiveDialogAction(
-              onPressed: () => Navigator.pop(context),
-              child: Text(t.cancel),
-            ),
-            AdaptiveDialogAction(
-              isDefault: true,
-              onPressed: () {
-                Navigator.pop(context);
-                context.push(RouteNames.billingPlansSettings);
-              },
-              child: Text(t.homeUpgradeNow),
-            ),
-          ],
-        );
-      },
-      trailing: SleraBadge(
-        label: t.homeSponsoredBadge,
-        tone: SleraBadgeTone.primary,
-        compact: true,
-        showBorder: true,
-      ),
-    ),
-  );
+/// Computes zero-based recipe indices after which a native feed ad is inserted.
+///
+/// Keeps above-the-fold feeds ad-free (`recipeCount < 4` -> none), then inserts
+/// the first ad after the 3rd recipe (`index == 2`) and at most every 6 recipes
+/// thereafter, capped at 3 native ads per feed session (indices `2, 8, 14`).
+List<int> nativeFeedAdInsertAfterRecipeIndices(int recipeCount) {
+  if (recipeCount < 4) return const <int>[];
+  final indices = <int>[];
+  for (int idx = 2; idx < recipeCount && indices.length < 3; idx += 6) {
+    indices.add(idx);
+  }
+  return indices;
 }
 
 List<Widget> _buildShortRecipeRecommendationCards({
   required BuildContext context,
-  required AppLocalizations t,
   required List<Recipe> recipes,
   required Map<String, dynamic> authorProfiles,
   required double sidePadding,
   required bool showAds,
 }) {
+  final adAfter = showAds
+      ? nativeFeedAdInsertAfterRecipeIndices(recipes.length).toSet()
+      : const <int>{};
   final cards = <Widget>[];
   for (int i = 0; i < recipes.length; i++) {
     cards.add(
@@ -1095,13 +897,13 @@ List<Widget> _buildShortRecipeRecommendationCards({
       ),
     );
 
-    // Intersperse sponsored recipe at index 1 for free tier users when ads are enabled
-    if (showAds && i == 0 && recipes.length > 1) {
+    if (adAfter.contains(i)) {
       cards.add(
-        _buildSponsoredRecipeCard(
-          context: context,
-          t: t,
-          sidePadding: sidePadding,
+        SleraNativeAdCard(
+          margin: EdgeInsets.symmetric(
+            horizontal: sidePadding,
+            vertical: AppSpacing.xs,
+          ),
         ),
       );
     }
@@ -1125,8 +927,14 @@ class SliverShortRecipeRecommendationWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
-    final hasSponsored = showAds && recipes.length > 1;
-    final totalCards = recipes.length + (hasSponsored ? 1 : 0);
+    final adAfterIndices = showAds
+        ? nativeFeedAdInsertAfterRecipeIndices(recipes.length)
+        : const <int>[];
+    final adFeedPositions = {
+      for (int k = 0; k < adAfterIndices.length; k++)
+        adAfterIndices[k] + k + 1,
+    };
+    final totalCards = recipes.length + adFeedPositions.length;
 
     return SliverList.builder(
       itemCount: totalCards + 1,
@@ -1150,17 +958,21 @@ class SliverShortRecipeRecommendationWidget extends ConsumerWidget {
           );
         }
 
-        if (hasSponsored && index == 2) {
+        final feedIndex = index - 1;
+        if (adFeedPositions.contains(feedIndex)) {
           return AdaptiveContentWidth(
-            child: _buildSponsoredRecipeCard(
-              context: context,
-              t: t,
-              sidePadding: sidePadding,
+            child: SleraNativeAdCard(
+              margin: EdgeInsets.symmetric(
+                horizontal: sidePadding,
+                vertical: AppSpacing.xs,
+              ),
             ),
           );
         }
 
-        final recipeIndex = (hasSponsored && index > 2) ? index - 2 : index - 1;
+        final adsBefore =
+            adFeedPositions.where((pos) => pos < feedIndex).length;
+        final recipeIndex = feedIndex - adsBefore;
         return AdaptiveContentWidth(
           child: _buildRecommendedRecipeCard(
             context: context,
@@ -1192,7 +1004,6 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
     final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
     final cards = _buildShortRecipeRecommendationCards(
       context: context,
-      t: t,
       recipes: recipes,
       authorProfiles: authorProfiles,
       sidePadding: sidePadding,

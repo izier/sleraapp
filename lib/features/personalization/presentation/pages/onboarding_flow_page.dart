@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/utils/logger.dart';
@@ -23,6 +22,9 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../pantry/domain/entities/confidence_level.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../widgets/custom_option_input.dart';
 import '../widgets/personalization_option_tile.dart';
 
@@ -38,9 +40,10 @@ class OnboardingFlowPage extends ConsumerStatefulWidget {
 }
 
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
-  static const _totalSteps = 11;
+  static int _totalStepsFor(bool isFromSettings) => isFromSettings ? 10 : 2;
 
   final PageController _pageController = PageController();
+  final Set<String> _selectedStaples = {};
   int _currentStep = 0;
   bool _isSaving = false;
   late UserPersonalization _data;
@@ -52,9 +55,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     super.dispose();
   }
 
-  void _next() {
+  void _next(int totalSteps) {
     HapticFeedback.mediumImpact();
-    if (_currentStep < _totalSteps - 1) {
+    if (_currentStep < totalSteps - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOutCubic,
@@ -82,6 +85,30 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
     try {
       await ref.read(personalizationControllerProvider).save(_data);
+      final user = ref.read(authStateProvider).value;
+      if (user != null && _selectedStaples.isNotEmpty) {
+        try {
+          final householdId = await resolvePantryHouseholdId(user);
+          final pantryRepo = ref.read(pantryRepositoryProvider);
+          await Future.wait(
+            _selectedStaples.map(
+              (stapleName) => pantryRepo.appendSmartParseAdd(
+                userId: user.id,
+                householdId: householdId,
+                actorUserId: user.id,
+                draft: (
+                  name: stapleName.toLowerCase(),
+                  amount: 1.0,
+                  unit: 'pack',
+                  confidence: ConfidenceLevel.high,
+                ),
+              ),
+            ),
+          );
+        } catch (_) {
+          // Best-effort pantry seeding should never block onboarding completion.
+        }
+      }
       if (mounted) {
         if (isFromSettings) {
           context.pop();
@@ -92,11 +119,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     } catch (e) {
       if (mounted) {
         SleraToast.error(context, t.personalizationSaveFailed(e.toString()));
-        if (isFromSettings) {
-          context.pop();
-        } else {
-          context.go(RouteNames.home);
-        }
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -130,8 +152,18 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     final theme = Theme.of(context);
     final isFromSettings =
         GoRouterState.of(context).uri.queryParameters['source'] == 'settings';
+    final totalSteps = _totalStepsFor(isFromSettings);
+    final safeStep = _currentStep.clamp(0, totalSteps - 1);
 
-    return Scaffold(
+    return PopScope(
+      canPop: safeStep == 0 || isFromSettings,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (safeStep > 0 && !_isSaving) {
+          _back();
+        }
+      },
+      child: Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: personalization.when(
         loading: () => const Center(child: AppleLoadingIndicator()),
@@ -172,8 +204,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         children: [
                           Text(
                             t.onboardingStepProgress(
-                              _currentStep + 1,
-                              _totalSteps,
+                              safeStep + 1,
+                              totalSteps,
                             ),
                             style: AppTypography.caption2Emphasized.copyWith(
                               color: theme.colorScheme.primary,
@@ -200,17 +232,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        child: LinearProgressIndicator(
-                          value: (_currentStep + 1) / _totalSteps,
-                          minHeight: 6,
-                          backgroundColor:
-                              theme.colorScheme.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation(
-                            theme.colorScheme.primary,
-                          ),
-                        ),
+                      AppleLinearProgressIndicator(
+                        value: (safeStep + 1) / totalSteps,
+                        height: 6,
+                        color: theme.colorScheme.primary,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
                       ),
                     ],
                   ),
@@ -221,95 +248,162 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     controller: _pageController,
                     physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (i) => setState(() => _currentStep = i),
-                    children: [
-                      _RegionStep(
-                        region: _data.region,
-                        city: _data.city ?? '',
-                        district: _data.district ?? '',
-                        subdistrict: _data.subdistrict ?? '',
-                        address: _data.address ?? '',
-                        onRegionChanged: (v) =>
-                            setState(() => _data = _data.copyWith(region: v)),
-                        onCityChanged: (c) =>
-                            setState(() => _data = _data.copyWith(city: c)),
-                        onDistrictChanged: (d) =>
-                            setState(() => _data = _data.copyWith(district: d)),
-                        onSubdistrictChanged: (s) => setState(
-                          () => _data = _data.copyWith(subdistrict: s),
-                        ),
-                        onAddressChanged: (a) =>
-                            setState(() => _data = _data.copyWith(address: a)),
-                      ),
-                      _QuantityDisplayStep(
-                        style: _data.quantityDisplayStyle,
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(quantityDisplayStyle: v),
-                        ),
-                      ),
-                      _HouseholdStep(
-                        size: _data.householdSize,
-                        onSizeChanged: (v) => setState(
-                          () => _data = _data.copyWith(householdSize: v),
-                        ),
-                      ),
-                      _HardwareStep(
-                        selected: _data.appliances.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(appliances: v.toList()),
-                        ),
-                      ),
-                      _HabitStep(
-                        selected: _data.shoppingHabits.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(
-                            shoppingHabits: v.toList(),
-                          ),
-                        ),
-                      ),
-                      _DietaryStep(
-                        selected: _data.dietaryPreferences.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(
-                            dietaryPreferences: v.toList(),
-                          ),
-                        ),
-                      ),
-                      _FoodProhibitionsStep(
-                        prohibitions: _data.foodProhibitions.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(
-                            foodProhibitions: v.toList(),
-                          ),
-                        ),
-                      ),
-                      _AllergiesStep(
-                        allergies: _data.allergies.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(allergies: v.toList()),
-                        ),
-                      ),
-                      _CuisineStep(
-                        cuisines: _data.cuisinePreferences.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(
-                            cuisinePreferences: v.toList(),
-                          ),
-                        ),
-                      ),
-                      _GoalStep(
-                        goals: _data.primaryGoals.toSet(),
-                        onChanged: (v) => setState(
-                          () =>
-                              _data = _data.copyWith(primaryGoals: v.toList()),
-                        ),
-                      ),
-                      _MealFocusStep(
-                        focus: _data.mealFocus.toSet(),
-                        onChanged: (v) => setState(
-                          () => _data = _data.copyWith(mealFocus: v.toList()),
-                        ),
-                      ),
-                    ],
+                    children: isFromSettings
+                        ? [
+                            _RegionStep(
+                              region: _data.region,
+                              city: _data.city ?? '',
+                              district: _data.district ?? '',
+                              subdistrict: _data.subdistrict ?? '',
+                              address: _data.address ?? '',
+                              quantityDisplayStyle: _data.quantityDisplayStyle,
+                              onRegionChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  region: v,
+                                  unitSystem:
+                                      UserPersonalization.inferUnitsForRegion(
+                                        v,
+                                      ),
+                                  currency:
+                                      UserPersonalization.inferCurrencyForRegion(
+                                        v,
+                                      ),
+                                ),
+                              ),
+                              onCityChanged: (c) => setState(
+                                () => _data = _data.copyWith(city: c),
+                              ),
+                              onDistrictChanged: (d) => setState(
+                                () => _data = _data.copyWith(district: d),
+                              ),
+                              onSubdistrictChanged: (s) => setState(
+                                () => _data = _data.copyWith(subdistrict: s),
+                              ),
+                              onAddressChanged: (a) => setState(
+                                () => _data = _data.copyWith(address: a),
+                              ),
+                              onQuantityDisplayStyleChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  quantityDisplayStyle: v,
+                                ),
+                              ),
+                            ),
+                            _HouseholdStep(
+                              size: _data.householdSize,
+                              onSizeChanged: (v) => setState(
+                                () => _data = _data.copyWith(householdSize: v),
+                              ),
+                            ),
+                            _HardwareStep(
+                              selected: _data.appliances.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  appliances: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _HabitStep(
+                              selected: _data.shoppingHabits.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  shoppingHabits: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _DietaryStep(
+                              selected: _data.dietaryPreferences.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  dietaryPreferences: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _FoodProhibitionsStep(
+                              prohibitions: _data.foodProhibitions.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  foodProhibitions: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _AllergiesStep(
+                              allergies: _data.allergies.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  allergies: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _CuisineStep(
+                              cuisines: _data.cuisinePreferences.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  cuisinePreferences: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _GoalStep(
+                              goals: _data.primaryGoals.toSet(),
+                              onChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  primaryGoals: v.toList(),
+                                ),
+                              ),
+                              mealFocus: _data.mealFocus.toSet(),
+                              onMealFocusChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  mealFocus: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _KitchenStaplesStep(
+                              selectedStaples: _selectedStaples,
+                              onChanged: (v) => setState(() {
+                                _selectedStaples
+                                  ..clear()
+                                  ..addAll(v);
+                              }),
+                            ),
+                          ]
+                        : [
+                            _QuickSetupStep(
+                              region: _data.region,
+                              dietaryPreferences:
+                                  _data.dietaryPreferences.toSet(),
+                              allergies: _data.allergies.toSet(),
+                              onRegionChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  region: v,
+                                  unitSystem:
+                                      UserPersonalization.inferUnitsForRegion(
+                                        v,
+                                      ),
+                                  currency:
+                                      UserPersonalization.inferCurrencyForRegion(
+                                        v,
+                                      ),
+                                ),
+                              ),
+                              onDietaryChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  dietaryPreferences: v.toList(),
+                                ),
+                              ),
+                              onAllergiesChanged: (v) => setState(
+                                () => _data = _data.copyWith(
+                                  allergies: v.toList(),
+                                ),
+                              ),
+                            ),
+                            _KitchenStaplesStep(
+                              selectedStaples: _selectedStaples,
+                              onChanged: (v) => setState(() {
+                                _selectedStaples
+                                  ..clear()
+                                  ..addAll(v);
+                              }),
+                            ),
+                          ],
                   ),
                 ),
 
@@ -336,7 +430,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     ),
                     child: Row(
                       children: [
-                        if (_currentStep > 0) ...[
+                        if (safeStep > 0) ...[
                           Expanded(
                             child: SleraButton.outlined(
                               label: t.back,
@@ -349,12 +443,14 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         Expanded(
                           flex: 2,
                           child: SleraButton.filled(
-                            label: _currentStep == _totalSteps - 1
+                            label: safeStep == totalSteps - 1
                                 ? t.complete
                                 : t.continueAction,
                             size: SleraButtonSize.large,
                             isLoading: _isSaving,
-                            onPressed: _isSaving ? null : _next,
+                            onPressed: _isSaving
+                                ? null
+                                : () => _next(totalSteps),
                           ),
                         ),
                       ],
@@ -366,6 +462,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           );
         },
       ),
+    ),
     );
   }
 }
@@ -432,6 +529,111 @@ class _StepContainer extends StatelessWidget {
   }
 }
 
+class _QuickSetupStep extends StatelessWidget {
+  const _QuickSetupStep({
+    required this.region,
+    required this.dietaryPreferences,
+    required this.allergies,
+    required this.onRegionChanged,
+    required this.onDietaryChanged,
+    required this.onAllergiesChanged,
+  });
+
+  final String region;
+  final Set<String> dietaryPreferences;
+  final Set<String> allergies;
+  final ValueChanged<String> onRegionChanged;
+  final ValueChanged<Set<String>> onDietaryChanged;
+  final ValueChanged<Set<String>> onAllergiesChanged;
+
+  static const _quickDietary = [
+    'Halal',
+    'Vegetarian',
+    'Vegan',
+    'Gluten-Free',
+    'Dairy-Free',
+    'High Protein',
+    'Low Carb',
+  ];
+
+  static const _quickAllergies = [
+    'Peanuts',
+    'Tree Nuts',
+    'Seafood',
+    'Soy',
+    'Egg',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+
+    return _StepContainer(
+      title: t.onboardingQuickSetupTitle,
+      subtitle: t.onboardingQuickSetupSubtitle,
+      useCenter: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t.onboardingQuickRegionLabel,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: _RegionStep._regions.map((r) {
+              return SleraFilterChip(
+                label: _regionLabel(t, r),
+                selected: region == r,
+                onSelected: () => onRegionChanged(r),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            t.onboardingQuickDietaryLabel,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final d in _quickDietary)
+                SleraFilterChip(
+                  label: _dietaryLabel(t, d),
+                  selected: dietaryPreferences.contains(d),
+                  onSelected: () {
+                    final next = Set<String>.from(dietaryPreferences);
+                    next.contains(d) ? next.remove(d) : next.add(d);
+                    onDietaryChanged(next);
+                  },
+                ),
+              for (final a in _quickAllergies)
+                SleraFilterChip(
+                  label: _allergyLabel(t, a),
+                  selected: allergies.contains(a),
+                  onSelected: () {
+                    final next = Set<String>.from(allergies);
+                    next.contains(a) ? next.remove(a) : next.add(a);
+                    onAllergiesChanged(next);
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RegionStep extends StatefulWidget {
   const _RegionStep({
     required this.region,
@@ -439,11 +641,13 @@ class _RegionStep extends StatefulWidget {
     this.district = '',
     this.subdistrict = '',
     this.address = '',
+    required this.quantityDisplayStyle,
     required this.onRegionChanged,
     required this.onCityChanged,
     this.onDistrictChanged,
     this.onSubdistrictChanged,
     this.onAddressChanged,
+    required this.onQuantityDisplayStyleChanged,
   });
 
   final String region;
@@ -451,11 +655,13 @@ class _RegionStep extends StatefulWidget {
   final String district;
   final String subdistrict;
   final String address;
+  final QuantityDisplayStyle quantityDisplayStyle;
   final ValueChanged<String> onRegionChanged;
   final ValueChanged<String> onCityChanged;
   final ValueChanged<String>? onDistrictChanged;
   final ValueChanged<String>? onSubdistrictChanged;
   final ValueChanged<String>? onAddressChanged;
+  final ValueChanged<QuantityDisplayStyle> onQuantityDisplayStyleChanged;
 
   static const _regions = [
     'Indonesia',
@@ -722,6 +928,39 @@ class _RegionStepState extends State<_RegionStep> {
               ),
             ),
           ],
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            t.quantityDisplayTitle,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            t.quantityDisplaySubtitle,
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          PersonalizationOptionTile(
+            label: t.quantityDisplayFraction,
+            svgAsset: SleraIcons.quantity_fractions,
+            isSelected:
+                widget.quantityDisplayStyle == QuantityDisplayStyle.fraction,
+            onTap: () => widget.onQuantityDisplayStyleChanged(
+              QuantityDisplayStyle.fraction,
+            ),
+            type: SelectionType.radio,
+          ),
+          PersonalizationOptionTile(
+            label: t.quantityDisplayDecimal,
+            svgAsset: SleraIcons.quantity_decimals,
+            isSelected:
+                widget.quantityDisplayStyle == QuantityDisplayStyle.decimal,
+            onTap: () => widget.onQuantityDisplayStyleChanged(
+              QuantityDisplayStyle.decimal,
+            ),
+            type: SelectionType.radio,
+          ),
         ],
       ),
     );
@@ -776,41 +1015,6 @@ class _LocationInputField extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _QuantityDisplayStep extends StatelessWidget {
-  const _QuantityDisplayStep({required this.style, required this.onChanged});
-
-  final QuantityDisplayStyle style;
-  final ValueChanged<QuantityDisplayStyle> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    return _StepContainer(
-      title: t.quantityDisplayTitle,
-      subtitle: t.quantityDisplaySubtitle,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PersonalizationOptionTile(
-            label: t.quantityDisplayFraction,
-            svgAsset: SleraIcons.quantity_fractions,
-            isSelected: style == QuantityDisplayStyle.fraction,
-            onTap: () => onChanged(QuantityDisplayStyle.fraction),
-            type: SelectionType.radio,
-          ),
-          PersonalizationOptionTile(
-            label: t.quantityDisplayDecimal,
-            svgAsset: SleraIcons.quantity_decimals,
-            isSelected: style == QuantityDisplayStyle.decimal,
-            onTap: () => onChanged(QuantityDisplayStyle.decimal),
-            type: SelectionType.radio,
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1313,10 +1517,17 @@ class _CuisineStep extends StatelessWidget {
 }
 
 class _GoalStep extends StatelessWidget {
-  const _GoalStep({required this.goals, required this.onChanged});
+  const _GoalStep({
+    required this.goals,
+    required this.onChanged,
+    required this.mealFocus,
+    required this.onMealFocusChanged,
+  });
 
   final Set<String> goals;
   final ValueChanged<Set<String>> onChanged;
+  final Set<String> mealFocus;
+  final ValueChanged<Set<String>> onMealFocusChanged;
 
   static const _options = [
     'Save Money',
@@ -1333,9 +1544,25 @@ class _GoalStep extends StatelessWidget {
     'Master Techniques',
   ];
 
+  static const _mealOptions = [
+    'Breakfast',
+    'Brunch',
+    'Lunch',
+    'Dinner',
+    'Snacks',
+    'Desserts',
+    'Appetizers',
+    'Drinks',
+    'Baking',
+    'Midnight Snack',
+    'Pre-Workout',
+    'Post-Workout',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     return _StepContainer(
       title: t.primaryGoals,
       subtitle: t.primaryGoalsSubtitle,
@@ -1356,53 +1583,128 @@ class _GoalStep extends StatelessWidget {
               },
             );
           }),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            t.mealFocusTitle,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            t.mealFocusSubtitle,
+            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ..._mealOptions.map((m) {
+            final isSelected = mealFocus.contains(m);
+            return PersonalizationOptionTile(
+              label: _mealLabel(t, m),
+              svgAsset: _mealSvg(m),
+              isSelected: isSelected,
+              onTap: () {
+                final next = Set<String>.from(mealFocus);
+                isSelected ? next.remove(m) : next.add(m);
+                onMealFocusChanged(next);
+              },
+            );
+          }),
         ],
       ),
     );
   }
 }
 
-class _MealFocusStep extends StatelessWidget {
-  const _MealFocusStep({required this.focus, required this.onChanged});
-  final Set<String> focus;
+class _KitchenStaplesStep extends StatelessWidget {
+  const _KitchenStaplesStep({
+    required this.selectedStaples,
+    required this.onChanged,
+  });
+
+  final Set<String> selectedStaples;
   final ValueChanged<Set<String>> onChanged;
 
-  static const _options = [
-    'Breakfast',
-    'Brunch',
-    'Lunch',
-    'Dinner',
-    'Snacks',
-    'Desserts',
-    'Appetizers',
-    'Drinks',
-    'Baking',
-    'Midnight Snack',
-    'Pre-Workout',
-    'Post-Workout',
+  static const _staples = <(String en, String idLabel)>[
+    ('Salt', 'Garam'),
+    ('Black Pepper', 'Merica'),
+    ('Cooking Oil', 'Minyak Goreng'),
+    ('Garlic', 'Bawang Putih'),
+    ('Onion', 'Bawang Merah'),
+    ('Rice', 'Beras'),
+    ('Eggs', 'Telur'),
+    ('Sugar', 'Gula'),
+    ('Soy Sauce', 'Kecap Asin'),
+    ('Butter', 'Mentega'),
+    ('Flour', 'Tepung Terigu'),
+    ('Milk', 'Susu'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final isIndonesian = Localizations.localeOf(context).languageCode == 'id';
+
     return _StepContainer(
-      title: t.mealFocusTitle,
-      subtitle: t.mealFocusSubtitle,
+      title: t.onboardingKitchenStaplesTitle,
+      subtitle: t.onboardingKitchenStaplesSubtitle,
       useCenter: false,
       child: Column(
-        children: _options.map((m) {
-          final isSelected = focus.contains(m);
-          return PersonalizationOptionTile(
-            label: _mealLabel(t, m),
-            svgAsset: _mealSvg(m),
-            isSelected: isSelected,
-            onTap: () {
-              final next = Set<String>.from(focus);
-              isSelected ? next.remove(m) : next.add(m);
-              onChanged(next);
-            },
-          );
-        }).toList(),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: _staples.map((staple) {
+              final label = isIndonesian ? staple.$2 : staple.$1;
+              final isSelected = selectedStaples.contains(label);
+              return SleraFilterChip(
+                label: label,
+                selected: isSelected,
+                onSelected: () {
+                  final next = Set<String>.from(selectedStaples);
+                  isSelected ? next.remove(label) : next.add(label);
+                  onChanged(next);
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SleraCard.tonal(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppIcon(
+                  AppIcons.share,
+                  size: AppIconSize.control,
+                  color: ext.primaryText,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.onboardingShareTipTitle,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        t.onboardingShareTipBody,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -15,7 +15,7 @@ import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
 
 typedef VariationGenerationCallback =
-    void Function(String goal, {String? goalKey});
+    void Function(String goal, {String? goalKey, String? visibility});
 
 class VariationSelectionSheet extends ConsumerStatefulWidget {
   const VariationSelectionSheet({
@@ -65,6 +65,15 @@ class _VariationSelectionSheetState
   final _searchController = TextEditingController();
   final _customGoalController = TextEditingController();
   String _query = '';
+  late String _variationVisibility;
+
+  @override
+  void initState() {
+    super.initState();
+    _variationVisibility = widget.originalRecipe.visibility == 'public'
+        ? 'public'
+        : 'private';
+  }
 
   @override
   void dispose() {
@@ -112,6 +121,32 @@ class _VariationSelectionSheetState
           t.generateNewWithAi,
           style: AppTypography.headline.copyWith(color: ext.primaryText),
         ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Text(
+              '${t.visibilityLabel}:',
+              style: AppTypography.footnoteEmphasized.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            SleraFilterChip(
+              label: t.visibilityPublic,
+              appIcon: AppIcons.globe,
+              selected: _variationVisibility == 'public',
+              onSelected: () => setState(() => _variationVisibility = 'public'),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            SleraFilterChip(
+              label: t.visibilityPrivate,
+              appIcon: AppIcons.lock,
+              selected: _variationVisibility == 'private',
+              onSelected: () =>
+                  setState(() => _variationVisibility = 'private'),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
@@ -124,6 +159,7 @@ class _VariationSelectionSheetState
               onSelected: () => widget.onGenerate?.call(
                 _suggestionPrompt(t, suggestion),
                 goalKey: suggestion.key,
+                visibility: _variationVisibility,
               ),
             );
           }).toList(),
@@ -136,14 +172,17 @@ class _VariationSelectionSheetState
             size: SleraIconButtonSize.small,
             onPressed: () {
               if (_customGoalController.text.isNotEmpty) {
-                widget.onGenerate?.call(_customGoalController.text);
+                widget.onGenerate?.call(
+                  _customGoalController.text,
+                  visibility: _variationVisibility,
+                );
               }
             },
             appIcon: AppIcons.arrowRight,
           ),
           onSubmitted: (val) {
             if (val.isNotEmpty) {
-              widget.onGenerate?.call(val);
+              widget.onGenerate?.call(val, visibility: _variationVisibility);
             }
           },
         ),

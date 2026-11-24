@@ -1,5 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
@@ -7,6 +7,7 @@ import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../loading/loading_widgets.dart';
 
 /// Style variants for [SleraButton].
 enum SleraButtonVariant {
@@ -235,10 +236,7 @@ class _SleraButtonState extends State<SleraButton> {
       content = SizedBox(
         height: metrics.visualHeight,
         child: Center(
-          child: CupertinoActivityIndicator(
-            radius: widget.size == SleraButtonSize.small ? 7 : 9,
-            color: colors.foreground,
-          ),
+          child: AppleLoadingIndicator.small(color: colors.foreground),
         ),
       );
     } else if (widget.icon != null) {

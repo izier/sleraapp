@@ -22,6 +22,8 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/latest_recipe_note_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -36,7 +38,6 @@ import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.d
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
 final Map<String, DateFormat> _activityMonthFormatCache = {};
@@ -61,6 +62,37 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
+    final authState = ref.watch(authStateProvider);
+    final user = authState.value;
+    if (user == null) {
+      if (authState.isLoading) {
+        return const Scaffold(body: AppleLoadingView());
+      }
+      return Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              title: Text(t.activity),
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+            ),
+            AppEmptyState.empty(
+              useSliver: true,
+              isFullPage: true,
+              iconPair: AppIcons.activity,
+              title: t.browseAsGuest,
+              message: t.guestActivityDescription,
+              action: SleraButton.filled(
+                label: t.guestSignInAction,
+                onPressed: () => context.push(RouteNames.auth),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = activityUsesSplitWorkspaceForWidth(width);
 
@@ -75,7 +107,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           actions: [
             SleraIconButton.tonal(
               appIcon: AppIcons.chartBar,
-              selected: true,
               tooltip: t.activityStatsTitle,
               onPressed: () => context.push(RouteNames.activityStats),
             ),
@@ -227,16 +258,12 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
             actions: [
               SleraIconButton.tonal(
                 appIcon: AppIcons.chartBar,
-                selected: true,
                 tooltip: t.activityStatsTitle,
                 onPressed: () => context.push(RouteNames.activityStats),
               ),
             ],
           ),
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: AppleLoadingIndicator()),
-          ),
+          const AppleLoadingView(useSliver: true),
         ],
       );
     }
@@ -315,7 +342,6 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
             actions: [
               SleraIconButton.tonal(
                 appIcon: AppIcons.chartBar,
-                selected: true,
                 tooltip: t.activityStatsTitle,
                 onPressed: () => context.push(RouteNames.activityStats),
               ),
@@ -432,7 +458,7 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
                         );
                       },
                       trailing: SleraIconButton.ghost(
-                        appIcon: AppIcons.ellipsisVertical,
+                        appIcon: AppIcons.more,
                         onPressed: () =>
                             _showUnscheduledPlanActions(context, ref, plan),
                       ),
@@ -647,82 +673,104 @@ class _CalendarMonthHeader extends StatelessWidget {
     final resolvedMaxYear = maxYear > month.year ? maxYear : month.year;
     final t = AppLocalizations.of(context)!;
 
+    final monthFormatter = _activityMonthFormatCache.putIfAbsent(
+      locale,
+      () => DateFormat.MMMM(locale),
+    );
+    final selectedMonthLabel = monthFormatter.format(
+      DateTime(month.year, month.month, 1),
+    );
+
     return SleraCard.filled(
       borderRadius: AppRadius.md,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _DropdownPill<int>(
-                value: month.month,
-                items: [
-                  for (int m = 1; m <= 12; m++)
-                    DropdownMenuItem(
-                      value: m,
-                      child: Text(
-                        _activityMonthFormatCache
-                            .putIfAbsent(locale, () => DateFormat.MMMM(locale))
-                            .format(DateTime(month.year, m, 1)),
-                        style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: ext.textPrimary,
+      child: SizedBox(
+        height: 36,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: _DropdownPill<int>(
+                      value: month.month,
+                      selectedLabel: selectedMonthLabel,
+                      options: [
+                        for (int m = 1; m <= 12; m++)
+                          (
+                            value: m,
+                            label: monthFormatter.format(
+                              DateTime(month.year, m, 1),
+                            ),
+                          ),
+                      ],
+                      onChanged: onMonthChanged,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _DropdownPill<int>(
+                    value: month.year,
+                    selectedLabel: '${month.year}',
+                    options: [
+                      for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
+                        (value: y, label: '$y'),
+                    ],
+                    onChanged: onYearChanged,
+                  ),
+                ],
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isCurrentMonth && onToday != null) ...[
+                  Material(
+                    color: AppColors.transparent,
+                    borderRadius: AppRadius.smRadius,
+                    child: InkWell(
+                      onTap: onToday,
+                      borderRadius: AppRadius.smRadius,
+                      child: SizedBox(
+                        height: 36,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          child: Center(
+                            child: Text(
+                              t.todayAction,
+                              style: AppTypography.subheadlineEmphasized
+                                  .copyWith(color: ext.primaryText),
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
                 ],
-                onChanged: onMonthChanged,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              _DropdownPill<int>(
-                value: month.year,
-                items: [
-                  for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
-                    DropdownMenuItem(
-                      value: y,
-                      child: Text(
-                        '$y',
-                        style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: ext.textPrimary,
-                        ),
-                      ),
-                    ),
-                ],
-                onChanged: onYearChanged,
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!isCurrentMonth && onToday != null) ...[
-                SleraButton.ghost(
-                  label: t.todayAction,
-                  size: SleraButtonSize.small,
-                  onPressed: onToday,
+                SleraIconButton.ghost(
+                  onPressed: onPrevious,
+                  appIcon: AppIcons.back,
+                  tooltip: t.prevMonthTooltip,
+                  size: SleraIconButtonSize.small,
                 ),
                 const SizedBox(width: AppSpacing.xs),
+                SleraIconButton.ghost(
+                  onPressed: onNext,
+                  appIcon: AppIcons.forward,
+                  tooltip: t.nextMonthTooltip,
+                  size: SleraIconButtonSize.small,
+                ),
               ],
-              SleraIconButton.ghost(
-                onPressed: onPrevious,
-                appIcon: AppIcons.back,
-                tooltip: t.prevMonthTooltip,
-                size: SleraIconButtonSize.small,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              SleraIconButton.ghost(
-                onPressed: onNext,
-                appIcon: AppIcons.forward,
-                tooltip: t.nextMonthTooltip,
-                size: SleraIconButtonSize.small,
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -731,37 +779,59 @@ class _CalendarMonthHeader extends StatelessWidget {
 class _DropdownPill<T> extends StatelessWidget {
   const _DropdownPill({
     required this.value,
-    required this.items,
+    required this.selectedLabel,
+    required this.options,
     required this.onChanged,
   });
 
   final T value;
-  final List<DropdownMenuItem<T>> items;
+  final String selectedLabel;
+  final List<({T value, String label})> options;
   final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<T>(
-        value: value,
-        items: items,
-        onChanged: (val) {
-          if (val != null) onChanged(val);
-        },
-        isDense: true,
-        icon: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.xs),
-          child: AppIcon(
-            AppIcons.chevronDown,
-            size: AppIconSize.inline,
-            color: ext.primaryText,
+    return InkWell(
+      borderRadius: AppRadius.smRadius,
+      onTap: () => AppBottomSheet.showActionMenu(
+        context: context,
+        items: [
+          for (final option in options)
+            SleraActionSheetItem(
+              title: option.label,
+              appIcon: option.value == value ? AppIcons.checkCircle : null,
+              selected: option.value == value,
+              iconColor: option.value == value ? ext.primaryText : null,
+              onTap: () => onChanged(option.value),
+            ),
+        ],
+      ),
+      child: SizedBox(
+        height: 36,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  selectedLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppIcon(
+                AppIcons.chevronDown,
+                size: AppIconSize.inline,
+                color: ext.primaryText,
+              ),
+            ],
           ),
-        ),
-        dropdownColor: ext.surfaceElevatedColor,
-        borderRadius: AppRadius.mdRadius,
-        style: AppTypography.subheadlineEmphasized.copyWith(
-          color: ext.textPrimary,
         ),
       ),
     );
@@ -1281,17 +1351,20 @@ bool activityDateFallsInMonth(DateTime? value, DateTime month) {
   return ActivityMonthRange.forMonth(month).contains(value);
 }
 
-DateTime? _historyDate(Object? value) {
+DateTime? parseActivityHistoryDate(Object? value) {
   if (value is Timestamp) return value.toDate();
   if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
   return null;
 }
+
+DateTime? _historyDate(Object? value) => parseActivityHistoryDate(value);
 
 double _activityBottomPadding(BuildContext context) {
   return FloatingNavBar.totalHeight(context) + AppSpacing.md;
 }
 
-double _shoppingHistoryTotal(Map<String, dynamic> item) {
+double activityShoppingHistoryTotal(Map<String, dynamic> item) {
   final snapshotTotal = (item['costTotal'] as num?)?.toDouble();
   if (snapshotTotal != null) return snapshotTotal;
 
@@ -1305,6 +1378,9 @@ double _shoppingHistoryTotal(Map<String, dynamic> item) {
   }
   return total;
 }
+
+double _shoppingHistoryTotal(Map<String, dynamic> item) =>
+    activityShoppingHistoryTotal(item);
 
 class _ShoppingHistoryCard extends ConsumerWidget {
   const _ShoppingHistoryCard({required this.item});
@@ -1956,7 +2032,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                     context.push(RouteNames.recipeDetailPath(p.recipe.id));
                   },
                   trailing: SleraIconButton.ghost(
-                    appIcon: AppIcons.ellipsisVertical,
+                    appIcon: AppIcons.more,
                     onPressed: () =>
                         _showUnscheduledPlanActions(context, ref, p),
                   ),

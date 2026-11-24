@@ -7,12 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/core/feature_flags/app_features.dart';
-import 'package:slera/l10n/app_localizations.dart';
-import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/home/presentation/widgets/home_dashboard_widgets.dart';
 import 'package:slera/features/pantry/presentation/providers/pantry_providers.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/profile/domain/entities/user_profile.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/shopping/presentation/providers/shopping_list_provider.dart';
-import 'package:slera/features/social/presentation/providers/video_post_provider.dart';
+import 'package:slera/features/social/presentation/providers/social_actions_provider.dart';
+import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
+import 'package:slera/shared/widgets/ads/slera_banner_ad.dart';
+import 'package:slera/shared/widgets/ads/slera_native_ad_card.dart';
+
+class _FakePersonalizationNotifier extends PersonalizationNotifier {
+  @override
+  Future<UserPersonalization> build() async => UserPersonalization.empty();
+}
 
 void main() {
   setUpAll(() {
@@ -47,77 +57,125 @@ void main() {
     expect(find.text('To Buy'), findsOneWidget);
   });
 
-  testWidgets('FoodReelsCarouselWidget renders correctly', (tester) async {
-    final mockPost = VideoPost(
-      id: 'post_1',
-      creatorId: 'mock_creator',
-      creatorName: 'Chef Michael',
-      creatorAvatar: 'avatar',
-      videoUrl: 'video',
-      caption: 'Secrets for Carbonara 🍳',
-      category: 'cooking_hacks',
-      thumbnail: 'thumb',
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          videoPostsProvider.overrideWith((ref) => Stream.value([mockPost])),
-          isFeatureGloballyEnabledProvider(
-            AppFeature.bitesVideoFeed,
-          ).overrideWithValue(true),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [Locale('en')],
-          home: Scaffold(
-            body: SingleChildScrollView(child: FoodReelsCarouselWidget()),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Slera Bites'), findsOneWidget);
-    expect(find.text('See More'), findsOneWidget);
-    expect(find.text('@Chef Michael'), findsOneWidget);
+  test('nativeFeedAdInsertAfterRecipeIndices follows non-disruptive cadence', () {
+    expect(nativeFeedAdInsertAfterRecipeIndices(0), isEmpty);
+    expect(nativeFeedAdInsertAfterRecipeIndices(2), isEmpty);
+    expect(nativeFeedAdInsertAfterRecipeIndices(3), isEmpty);
+    expect(nativeFeedAdInsertAfterRecipeIndices(4), [2]);
+    expect(nativeFeedAdInsertAfterRecipeIndices(9), [2, 8]);
+    expect(nativeFeedAdInsertAfterRecipeIndices(20), [2, 8, 14]);
   });
 
-  testWidgets('FoodReelsCarouselWidget hides completely when globally disabled', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          videoPostsProvider.overrideWith((ref) => Stream.value(const [])),
-          isFeatureGloballyEnabledProvider(
-            AppFeature.bitesVideoFeed,
-          ).overrideWithValue(false),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [Locale('en')],
-          home: Scaffold(
-            body: SingleChildScrollView(child: FoodReelsCarouselWidget()),
+  testWidgets(
+    'ShortRecipeRecommendationWidget keeps <4 recipe feeds ad-free and inserts SleraNativeAdCard after 3rd recipe on 4+ recipes when ads enabled',
+    (tester) async {
+      List<Recipe> makeRecipes(int count) {
+        return List<Recipe>.generate(
+          count,
+          (i) => Recipe(
+            id: 'r${i + 1}',
+            title: 'Recipe ${i + 1}',
+            description: 'Home cooked dish ${i + 1}',
+            ingredients: const [],
+            steps: const [],
+            authorId: 'chef_1',
+            createdAt: DateTime(2026, 1, i + 1),
+            servings: 2,
+            sourceType: 'manual',
+            originalLanguage: 'en',
           ),
+        );
+      }
+      const authorProfiles = {
+        'chef_1': UserProfile(
+          id: 'chef_1',
+          username: 'chef1',
+          displayName: 'Chef One',
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      };
 
-    expect(find.text('Slera Bites'), findsNothing);
-    expect(find.byType(SizedBox), findsWidgets);
-  });
+      Future<void> pumpFeed({
+        required List<Recipe> recipes,
+        required bool adsEnabled,
+        required bool sliver,
+      }) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              isFeatureEnabledProvider(
+                AppFeature.ads,
+              ).overrideWithValue(adsEnabled),
+              pantryLinesProvider.overrideWith((ref) => Stream.value(const [])),
+              personalizationProvider.overrideWith(
+                _FakePersonalizationNotifier.new,
+              ),
+              userSavedRecipeIdsProvider.overrideWith(
+                (ref) => Stream.value(const <String>{}),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('en')],
+              home: Scaffold(
+                body: sliver
+                    ? CustomScrollView(
+                        slivers: [
+                          SliverShortRecipeRecommendationWidget(
+                            recipes: recipes,
+                            authorProfiles: authorProfiles,
+                          ),
+                        ],
+                      )
+                    : SingleChildScrollView(
+                        child: ShortRecipeRecommendationWidget(
+                          recipes: recipes,
+                          authorProfiles: authorProfiles,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // Fewer than 4 recipes: zero above-the-fold native or banner ads
+      final shortList = makeRecipes(2);
+      await pumpFeed(recipes: shortList, adsEnabled: true, sliver: false);
+      expect(find.text('Kecap Bango Chicken Wings'), findsNothing);
+      expect(find.text('SPONSORED'), findsNothing);
+      expect(find.byType(SleraBannerAd), findsNothing);
+      expect(find.byType(SleraNativeAdCard), findsNothing);
+
+      // 5 recipes: 1 native ad inserted after 3rd recipe when Free ads enabled
+      final fullList = makeRecipes(5);
+      await pumpFeed(recipes: fullList, adsEnabled: true, sliver: false);
+      expect(find.byType(SleraBannerAd), findsNothing);
+      expect(find.byType(SleraNativeAdCard), findsOneWidget);
+
+      await pumpFeed(recipes: fullList, adsEnabled: false, sliver: false);
+      expect(find.byType(SleraNativeAdCard), findsNothing);
+
+      // Verify Sliver feed cadence matches (scroll down slightly since expanded social cards are tall)
+      final fourList = makeRecipes(4);
+      await pumpFeed(recipes: fourList, adsEnabled: true, sliver: true);
+      await tester.scrollUntilVisible(
+        find.byType(SleraNativeAdCard),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(SleraBannerAd), findsNothing);
+      expect(find.byType(SleraNativeAdCard), findsOneWidget);
+
+      await pumpFeed(recipes: fourList, adsEnabled: false, sliver: true);
+      expect(find.byType(SleraNativeAdCard), findsNothing);
+    },
+  );
 }
 
 // ───────── HTTP OVERRIDES MOCK ─────────

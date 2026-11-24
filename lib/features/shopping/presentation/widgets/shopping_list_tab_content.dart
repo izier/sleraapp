@@ -10,6 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/culinary_quantity_terms.dart';
 import '../../../../shared/utils/unit_converter.dart';
@@ -62,8 +63,12 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
   /// controller. Useful when multiple kitchen lists share one screen.
   final bool? primary;
 
-  static void showAddSheet(BuildContext context, WidgetRef ref) async {
+  static Future<void> showAddSheet(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
+    if (!requireSignedInUser(context, ref)) {
+      return;
+    }
+
     final data = await UnifiedItemSheet.show(
       context,
       title: t.shoppingQuickAddTitle,
@@ -72,23 +77,33 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       unitOptions: UnitConverter.allKitchenUnits,
     );
 
-    if (data == null) return;
+    if (data == null || !context.mounted) return;
 
-    await ref
-        .read(shoppingListControllerProvider)
-        .addItem(
-          name: data.name.toLowerCase(),
-          quantity: data.unit.isNotEmpty
-              ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
-              : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
-          category: data.category,
-          storageType: data.storageType,
-          price: data.price,
-          currency: data.currency,
-          city: data.city,
-          district: data.district,
-          subdistrict: data.subdistrict,
-        );
+    final qtyLabel = data.unit.isNotEmpty
+        ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
+        : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}';
+    try {
+      await ref
+          .read(shoppingListControllerProvider)
+          .addItem(
+            name: data.name.toLowerCase(),
+            quantity: qtyLabel,
+            category: data.category,
+            storageType: data.storageType,
+            price: data.price,
+            currency: data.currency,
+            city: data.city,
+            district: data.district,
+            subdistrict: data.subdistrict,
+          );
+      if (context.mounted) {
+        SleraToast.success(context, t.shoppingItemAdded);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        SleraToast.error(context, _shoppingErrorMessage(e, t));
+      }
+    }
   }
 
   @override
@@ -157,6 +172,20 @@ class _ShoppingListTabContentState
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    ref.listen<AsyncValue<List<ShoppingListItem>>>(shoppingListProvider, (
+      _,
+      next,
+    ) {
+      final listItems = next.asData?.value;
+      if (listItems == null) return;
+      final selected = ref.read(selectedShoppingItemIdsProvider);
+      if (selected.isEmpty) return;
+      final validIds = listItems.map((i) => i.id).toSet();
+      final pruned = selected.where(validIds.contains).toSet();
+      if (pruned.length != selected.length) {
+        ref.read(selectedShoppingItemIdsProvider.notifier).state = pruned;
+      }
+    });
     final itemsAsync = ref.watch(shoppingListProvider);
     final isSelectionMode = ref.watch(shoppingSelectionModeProvider);
     final selectedIds = ref.watch(selectedShoppingItemIdsProvider);
@@ -332,6 +361,16 @@ class _ShoppingListTabContentState
                           appIcon: AppIcons.mic,
                           tooltip: t.voiceItemTitle,
                           onPressed: () => runKitchenVoiceAddFlow(
+                            context,
+                            ref,
+                            isShopping: true,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs6),
+                        SleraIconButton.tonal(
+                          appIcon: AppIcons.docText,
+                          tooltip: t.textBatchAddTitle,
+                          onPressed: () => runKitchenTextBatchAddFlow(
                             context,
                             ref,
                             isShopping: true,
@@ -525,8 +564,20 @@ class _ShoppingListTabContentState
                   message: t.shoppingEmptyMessage,
                   isFullPage: true,
                   action: SleraButton.filled(
-                    onPressed: () =>
-                        ref.read(shoppingListControllerProvider).seedEssentials(),
+                    onPressed: () async {
+                      if (!requireSignedInUser(context, ref)) {
+                        return;
+                      }
+                      try {
+                        await ref
+                            .read(shoppingListControllerProvider)
+                            .seedEssentials();
+                      } catch (e) {
+                        if (context.mounted) {
+                          SleraToast.error(context, _shoppingErrorMessage(e, t));
+                        }
+                      }
+                    },
                     icon: const AppIcon(
                       AppIcons.aiSparkles,
                       size: AppIconSize.inline,

@@ -1,38 +1,90 @@
-import 'package:slera/app/theme/app_theme.dart';
-import 'package:slera/shared/widgets/layout/slera_card.dart';
-import 'package:slera/shared/widgets/media/recipe_image.dart';
-import 'package:slera/shared/widgets/layout/app_empty_state.dart';
-import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
-import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:material_ui/material_ui.dart';
-import '../../../../l10n/app_localizations.dart';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
+import 'package:slera/shared/widgets/media/recipe_image.dart';
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../services/sharing/share_card_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../shared/widgets/social/threaded_comments_sheet.dart';
+import '../../../../shared/widgets/text/translatable_text_block.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../plates/domain/entities/plate_post.dart';
+import '../../../plates/presentation/providers/plate_providers.dart';
+import '../../../plates/presentation/widgets/share_plate_sheet.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
-import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../domain/entities/recipe_rating.dart';
 import '../providers/recipe_provider.dart';
-import 'rating_sheet.dart';
+
+class _CookReviewEntry {
+  const _CookReviewEntry({
+    required this.id,
+    required this.recipeId,
+    required this.recipeTitle,
+    required this.userId,
+    required this.username,
+    this.avatarUrl,
+    this.rating,
+    required this.caption,
+    this.tweakNote,
+    required this.imageUrls,
+    required this.createdAt,
+    this.cookCountAtTime = 0,
+    this.plate,
+    this.legacyRating,
+  });
+
+  final String id;
+  final String recipeId;
+  final String recipeTitle;
+  final String userId;
+  final String username;
+  final String? avatarUrl;
+  final double? rating;
+  final String caption;
+  final String? tweakNote;
+  final List<String> imageUrls;
+  final DateTime createdAt;
+  final int cookCountAtTime;
+  final PlatePost? plate;
+  final RecipeRating? legacyRating;
+}
 
 class RatingListSheet extends ConsumerWidget {
-  const RatingListSheet({super.key, required this.recipeId});
-  final String recipeId;
+  const RatingListSheet({
+    super.key,
+    required this.recipeId,
+    this.recipeTitle = 'Recipe',
+  });
 
-  static void show(BuildContext context, String recipeId) {
+  final String recipeId;
+  final String recipeTitle;
+
+  static void show(
+    BuildContext context,
+    String recipeId, {
+    String recipeTitle = 'Recipe',
+  }) {
     AppBottomSheet.show(
       context: context,
-      title: AppLocalizations.of(context)!.cookRatings,
+      title: AppLocalizations.of(context)!.plateRatingsAndPlates,
       useNavbarPadding: true,
-      child: RatingListSheet(recipeId: recipeId),
+      child: RatingListSheet(recipeId: recipeId, recipeTitle: recipeTitle),
     );
   }
 
@@ -44,88 +96,154 @@ class RatingListSheet extends ConsumerWidget {
         : recipeId;
 
     final ratingsAsync = ref.watch(recipeRatingsProvider(parentRecipeId));
+    final platesAsync = ref.watch(recipePlatesProvider(parentRecipeId));
 
-    return ratingsAsync.when(
-      error: (_, _) => Padding(
+    if (ratingsAsync.isLoading && !ratingsAsync.hasValue && platesAsync.isLoading) {
+      return const Center(child: AppleLoadingIndicator());
+    }
+
+    if (ratingsAsync.hasError && !ratingsAsync.hasValue && platesAsync.hasError) {
+      return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: AppEmptyState.error(title: t.unableToLoadReviews),
-      ),
-      loading: () => const Center(child: AppleLoadingIndicator()),
-      data: (ratings) {
-        if (ratings.isEmpty) {
-          return Center(
-            child: AppEmptyState(
-              iconPair: AppIcons.star,
-              title: t.noReviewsYet,
-              message:
-                  'Be the first to share your experience cooking this recipe!',
-              compact: true,
-            ),
-          );
-        }
+      );
+    }
 
-        // Item 8: Prioritize my ratings and followed user ratings
-        final user = ref.read(authStateProvider).value;
-        final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
-        final following =
-            ref.watch(followingProvider(user?.id ?? '')).value ?? [];
-        final followingIds = following.map((f) => f.id).toSet();
+    final ratings = ratingsAsync.asData?.value ?? const <RecipeRating>[];
+    final plates = platesAsync.asData?.value ?? const <PlatePost>[];
+    final user = ref.watch(authStateProvider).value;
+    final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
+    final following =
+        ref.watch(followingProvider(user?.id ?? '')).value ?? const [];
+    final followingIds = following.map((f) => f.id).toSet();
 
-        final filteredRatings = ratings
-            .where((r) => !blockedUsers.contains(r.userId))
-            .toList();
+    final entries = <_CookReviewEntry>[
+      for (final plate in plates)
+        if (!blockedUsers.contains(plate.userId))
+          _CookReviewEntry(
+            id: plate.id,
+            recipeId: parentRecipeId,
+            recipeTitle: (plate.recipeTitle?.isNotEmpty == true)
+                ? plate.recipeTitle!
+                : recipeTitle,
+            userId: plate.userId,
+            username: plate.authorName,
+            avatarUrl: plate.authorAvatarUrl,
+            rating: plate.rating,
+            caption: plate.caption,
+            tweakNote: plate.tweakNote,
+            imageUrls: plate.effectivePhotoUrls,
+            createdAt: plate.createdAt,
+            plate: plate,
+          ),
+    ];
 
-        final sortedRatings = List<RecipeRating>.from(filteredRatings);
-        sortedRatings.sort((a, b) {
-          // 1. My ratings first
-          if (user != null) {
-            if (a.userId == user.id && b.userId != user.id) return -1;
-            if (b.userId == user.id && a.userId != user.id) return 1;
-          }
+    for (final r in ratings) {
+      if (blockedUsers.contains(r.userId)) continue;
+      final duplicatedByPlate = plates.any((p) {
+        if (p.userId != r.userId || !p.hasRating) return false;
+        if (p.rating!.round() != r.rating.round()) return false;
+        final diffMinutes =
+            p.createdAt.difference(r.createdAt).inMinutes.abs();
+        return diffMinutes <= 5 &&
+            p.caption.trim() == r.comment.trim();
+      });
+      if (duplicatedByPlate) continue;
+      entries.add(
+        _CookReviewEntry(
+          id: r.id,
+          recipeId: parentRecipeId,
+          recipeTitle: recipeTitle,
+          userId: r.userId,
+          username: r.username,
+          avatarUrl: r.avatarUrl,
+          rating: r.rating,
+          caption: r.comment,
+          tweakNote: r.notes,
+          imageUrls: r.imageUrls,
+          createdAt: r.createdAt,
+          cookCountAtTime: r.cookCountAtTime,
+          legacyRating: r,
+        ),
+      );
+    }
 
-          // 2. Followed users next
-          final aFollowed = followingIds.contains(a.userId);
-          final bFollowed = followingIds.contains(b.userId);
-          if (aFollowed && !bFollowed) return -1;
-          if (bFollowed && !aFollowed) return 1;
+    if (entries.isEmpty) {
+      return Center(
+        child: AppEmptyState(
+          iconPair: AppIcons.star,
+          title: t.noPlatesYet,
+          message: t.beFirstToPostPlate,
+          compact: true,
+        ),
+      );
+    }
 
-          // 3. Then by date (already sorted by provider, and sort is stable)
-          return 0;
-        });
+    entries.sort((a, b) {
+      if (user != null) {
+        if (a.userId == user.id && b.userId != user.id) return -1;
+        if (b.userId == user.id && a.userId != user.id) return 1;
+      }
+      final aFollowed = followingIds.contains(a.userId);
+      final bFollowed = followingIds.contains(b.userId);
+      if (aFollowed && !bFollowed) return -1;
+      if (bFollowed && !aFollowed) return 1;
+      return b.createdAt.compareTo(a.createdAt);
+    });
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: sortedRatings
-              .map((rating) => _RatingItem(rating: rating))
-              .toList(),
-        );
-      },
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < entries.length; i++) ...[
+          _UnifiedReviewRow(entry: entries[i]),
+          if (i < entries.length - 1) const Divider(height: 1),
+        ],
+      ],
     );
   }
 }
 
-class _RatingItem extends ConsumerWidget {
-  const _RatingItem({required this.rating});
-  final RecipeRating rating;
+class _UnifiedReviewRow extends ConsumerWidget {
+  const _UnifiedReviewRow({required this.entry});
+  final _CookReviewEntry entry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final profileAsync = ref.watch(userProfileProvider(rating.userId));
+    final profileAsync = ref.watch(userProfileProvider(entry.userId));
+    final profile = profileAsync.value;
+    final plate = entry.plate;
+
+    final plateOverride = plate != null
+        ? ref.watch(
+            plateSocialOverridesProvider.select((map) => map[plate.id]),
+          )
+        : null;
+    final streamedLike = plate != null
+        ? ref.watch(plateLikedByMeProvider(plate.id)).asData?.value ?? false
+        : false;
+    final isLiked = plateOverride?.isLiked ?? streamedLike;
+    final likesCount = plate != null
+        ? math.max(0, plate.likeCount + (plateOverride?.likesDelta ?? 0))
+        : 0;
+    final commentsCount = plate != null
+        ? math.max(0, plate.commentsCount + (plateOverride?.commentsDelta ?? 0))
+        : 0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: () {
               Navigator.pop(context);
-              context.push(RouteNames.userProfilePath(rating.userId));
+              context.push(RouteNames.userProfilePath(entry.userId));
             },
+            customBorder: const CircleBorder(),
             child: UserAvatar(
-              url: profileAsync.value?.avatarUrl ?? rating.avatarUrl,
+              url: profile?.avatarUrl ?? entry.avatarUrl,
               radius: 18,
             ),
           ),
@@ -135,13 +253,14 @@ class _RatingItem extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: InkWell(
                         onTap: () {
                           Navigator.pop(context);
                           context.push(
-                            RouteNames.userProfilePath(rating.userId),
+                            RouteNames.userProfilePath(entry.userId),
                           );
                         },
                         child: Row(
@@ -149,60 +268,69 @@ class _RatingItem extends ConsumerWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                profileAsync.value != null
-                                    ? '@${profileAsync.value!.username}'
-                                    : '@${rating.username}',
+                                profile != null && profile.username.isNotEmpty
+                                    ? '@${profile.username}'
+                                    : (entry.username.startsWith('@')
+                                          ? entry.username
+                                          : '@${entry.username}'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.subheadlineEmphasized
+                                style: AppTypography.footnoteEmphasized
                                     .copyWith(color: ext.primaryText),
                               ),
                             ),
-                            if (profileAsync.value != null) ...[
+                            if (profile != null &&
+                                profile.subscriptionTier.name != 'free') ...[
                               const SizedBox(width: AppSpacing.xs),
                               UserTierBadge(
-                                tier: profileAsync.value!.subscriptionTier,
-                                size: AppIconSize.xs,
+                                tier: profile.subscriptionTier,
+                                size: 14,
                               ),
                             ],
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              '· ${_formatDate(entry.createdAt)}',
+                              style: AppTypography.labelSmall.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      _formatDate(rating.createdAt),
-                      style: AppTypography.caption2.copyWith(
-                        color: ext.textTertiary,
-                      ),
-                    ),
                     const SizedBox(width: AppSpacing.xs),
-                    _RatingMenuButton(rating: rating),
+                    _ReviewMenuButton(entry: entry),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Row(
-                  children: List.generate(5, (i) {
-                    return AppIcon(
-                      AppIcons.star,
-                      selected: i < rating.rating,
-                      size: AppIconSize.micro,
-                      color: i < rating.rating
-                          ? ext.starColor
-                          : ext.borderHairline,
-                    );
-                  }),
-                ),
-                if (rating.comment.isNotEmpty) ...[
+                if (entry.rating != null) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    rating.comment,
+                  Row(
+                    children: List.generate(5, (i) {
+                      return AppIcon(
+                        AppIcons.star,
+                        selected: i < entry.rating!,
+                        size: AppIconSize.micro,
+                        color: i < entry.rating!
+                            ? ext.starColor
+                            : ext.borderHairline,
+                      );
+                    }),
+                  ),
+                ],
+                if (entry.caption.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  TranslatableTextBlock(
+                    text: entry.caption,
+                    maxLines: 4,
+                    compact: true,
                     style: AppTypography.subheadline.copyWith(
                       color: ext.textPrimary,
+                      height: 1.35,
                     ),
                   ),
                 ],
-                if (rating.notes != null && rating.notes!.isNotEmpty) ...[
+                if (entry.tweakNote != null &&
+                    entry.tweakNote!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
                   SleraCard.filled(
                     width: double.infinity,
@@ -220,7 +348,7 @@ class _RatingItem extends ConsumerWidget {
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             Text(
-                              t.notes,
+                              t.plateTweakPrefix,
                               style: AppTypography.footnoteEmphasized.copyWith(
                                 color: ext.primaryText,
                               ),
@@ -228,8 +356,10 @@ class _RatingItem extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          rating.notes!,
+                        TranslatableTextBlock(
+                          text: entry.tweakNote!,
+                          maxLines: 3,
+                          compact: true,
                           style: AppTypography.footnote.copyWith(
                             fontStyle: FontStyle.italic,
                             color: ext.textPrimary,
@@ -239,44 +369,87 @@ class _RatingItem extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (rating.imageUrls.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
+                if (entry.imageUrls.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
                   SizedBox(
-                    height: 120,
+                    height: 112,
                     child: ListView.builder(
                       physics: const BouncingScrollPhysics(
                         parent: AlwaysScrollableScrollPhysics(),
                       ),
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
-                      itemCount: rating.imageUrls.length,
+                      itemCount: entry.imageUrls.length,
                       itemBuilder: (context, i) {
                         return Padding(
                           padding: const EdgeInsets.only(right: AppSpacing.sm),
                           child: RecipeImage(
-                            url: rating.imageUrls[i],
-                            width: 120,
-                            height: 120,
+                            url: entry.imageUrls[i],
+                            width: 112,
+                            height: 112,
                             borderRadius: AppRadius.mdRadius,
                             enableFullscreen: true,
-                            galleryUrls: rating.imageUrls,
+                            galleryUrls: entry.imageUrls,
                           ),
                         );
                       },
                     ),
                   ),
                 ],
-                if (rating.cookCountAtTime > 0)
+                if (entry.cookCountAtTime > 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs6),
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: Text(
-                      t.cookedCountTimes(rating.cookCountAtTime),
-                      style: AppTypography.footnoteEmphasized.copyWith(
+                      t.cookedCountTimes(entry.cookCountAtTime),
+                      style: AppTypography.caption1.copyWith(
                         color: ext.textSecondary,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
                   ),
+                if (plate != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      _InlineActionButton(
+                        svgAsset: isLiked
+                            ? SleraIcons.heartFill
+                            : SleraIcons.heart,
+                        label: likesCount > 0 ? '$likesCount' : t.like,
+                        color: isLiked ? ext.errorText : null,
+                        onTap: () {
+                          if (!requireSignedInUser(context, ref)) return;
+                          togglePlateLikeAction(ref, plate, isLiked);
+                        },
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      _InlineActionButton(
+                        svgAsset: SleraIcons.chat_bubble,
+                        label: commentsCount > 0
+                            ? '$commentsCount'
+                            : t.comments,
+                        onTap: () => ThreadedCommentsSheet.showForPost(
+                          context,
+                          postId: plate.id,
+                        ),
+                      ),
+                      if (plate.isPublic) ...[
+                        const SizedBox(width: AppSpacing.md),
+                        _InlineActionButton(
+                          svgAsset: SleraIcons.share,
+                          label: t.share,
+                          onTap: () => ShareCardService.sharePlate(
+                            context,
+                            plateId: plate.id,
+                            recipeTitle: plate.recipeTitle,
+                            authorName: plate.authorName,
+                            caption: plate.caption,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -288,100 +461,153 @@ class _RatingItem extends ConsumerWidget {
   String _formatDate(DateTime dt) {
     final now = DateTime.now();
     final diff = now.difference(dt);
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+    if (diff.inMinutes < 60) return '${math.max(1, diff.inMinutes)}m';
     if (diff.inHours < 24) return '${diff.inHours}h';
     if (diff.inDays < 7) return '${diff.inDays}d';
     return '${dt.day}/${dt.month}/${dt.year.toString().substring(2)}';
   }
 }
 
-class _RatingMenuButton extends ConsumerWidget {
-  const _RatingMenuButton({required this.rating});
-  final RecipeRating rating;
+class _InlineActionButton extends StatelessWidget {
+  const _InlineActionButton({
+    required this.svgAsset,
+    required this.label,
+    this.color,
+    required this.onTap,
+  });
+
+  final String svgAsset;
+  final String label;
+  final Color? color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.smRadius,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon.svg(
+              svgAsset,
+              size: AppIconSize.xs,
+              color: color ?? ext.textSecondary,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              label,
+              style: AppTypography.labelSmall.copyWith(
+                color: color ?? ext.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewMenuButton extends ConsumerWidget {
+  const _ReviewMenuButton({required this.entry});
+  final _CookReviewEntry entry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ext = AppThemeExtension.of(context);
     final currentUserId = ref.watch(currentUserIdProvider);
-    final isOwner = currentUserId == rating.userId;
+    final isOwner = currentUserId == entry.userId;
 
-    return PopupMenuButton<String>(
-      icon: AppIcon(
-        AppIcons.ellipsisVertical,
-        size: AppIconSize.xs,
-        color: ext.textSecondary,
-      ),
-      onSelected: (value) async {
+    return SleraIconButton.ghost(
+      appIcon: AppIcons.more,
+      size: SleraIconButtonSize.small,
+      tooltip: AppLocalizations.of(context)!.menu,
+      onPressed: () {
         final t = AppLocalizations.of(context)!;
-        if (value == 'edit') {
-          RatingSheet.show(
-            context,
-            rating.recipeId,
-            'Recipe',
-            initialRating: rating,
-          );
-        } else if (value == 'delete') {
-          final confirmed = await AdaptiveDialog.showConfirmation(
-            context: context,
-            title: t.deleteRating,
-            message: t.deleteRatingConfirmation,
-            confirmText: t.delete,
-            isDestructive: true,
-          );
-          if (confirmed == true) {
-            await ref
-                .read(socialActionsProvider.notifier)
-                .deleteRating(rating.id);
-          }
-        } else if (value == 'report') {
-          ReportSheet.show(
-            context: context,
-            contentId: rating.id,
-            contentType: 'rating',
-          );
-        } else if (value == 'block') {
-          await ref
-              .read(socialActionsProvider.notifier)
-              .blockUser(rating.userId);
-          if (context.mounted) {
-            SleraToast.info(
-              context,
-              t.userBlocked,
-              actionLabel: t.blockedUsers,
-              openRoute: RouteNames.blockedUsers,
-            );
-          }
-        }
-      },
-      itemBuilder: (context) {
-        final t = AppLocalizations.of(context)!;
-        return [
-          if (isOwner) ...[
-            SleraPopupMenuItem<String>(
-              value: 'edit',
-              appIcon: AppIcons.edit,
-              text: t.edit,
-            ),
-            SleraPopupMenuItem<String>(
-              value: 'delete',
-              appIcon: AppIcons.delete,
-              text: t.delete,
-              isDestructive: true,
-            ),
-          ] else ...[
-            SleraPopupMenuItem<String>(
-              value: 'report',
-              appIcon: AppIcons.flag,
-              text: t.reportContent,
-            ),
-            SleraPopupMenuItem<String>(
-              value: 'block',
-              appIcon: AppIcons.block,
-              text: t.blockUser,
-              isDestructive: true,
-            ),
+        AppBottomSheet.showActionMenu(
+          context: context,
+          items: [
+            if (isOwner) ...[
+              SleraActionSheetItem(
+                title: t.edit,
+                appIcon: AppIcons.edit,
+                onTap: () {
+                  SharePlateSheet.show(
+                    context,
+                    recipeId: entry.recipeId,
+                    recipeTitle: entry.recipeTitle,
+                    initialPlate: entry.plate,
+                    initialRating: entry.legacyRating,
+                    startWithRating: entry.rating != null,
+                  );
+                },
+              ),
+              SleraActionSheetItem(
+                title: t.delete,
+                appIcon: AppIcons.delete,
+                destructive: true,
+                onTap: () async {
+                  final confirmed = await AdaptiveDialog.showConfirmation(
+                    context: context,
+                    title: t.deleteRating,
+                    message: t.deleteRatingConfirmation,
+                    confirmText: t.delete,
+                    isDestructive: true,
+                  );
+                  if (confirmed == true) {
+                    if (entry.plate != null) {
+                      await ref
+                          .read(plateRepositoryProvider)
+                          .deletePlate(entry.plate!.id);
+                      ref.invalidate(recipePlatesProvider(entry.recipeId));
+                    }
+                    if (entry.legacyRating != null) {
+                      await ref
+                          .read(socialActionsProvider.notifier)
+                          .deleteRating(entry.legacyRating!.id);
+                    }
+                  }
+                },
+              ),
+            ] else ...[
+              SleraActionSheetItem(
+                title: t.reportContent,
+                appIcon: AppIcons.flag,
+                onTap: () {
+                  ReportSheet.show(
+                    context: context,
+                    contentId: entry.id,
+                    contentType: entry.plate != null ? 'post' : 'rating',
+                  );
+                },
+              ),
+              SleraActionSheetItem(
+                title: t.blockUser,
+                appIcon: AppIcons.block,
+                destructive: true,
+                onTap: () async {
+                  await ref
+                      .read(socialActionsProvider.notifier)
+                      .blockUser(entry.userId);
+                  if (context.mounted) {
+                    SleraToast.info(
+                      context,
+                      t.userBlocked,
+                      actionLabel: t.blockedUsers,
+                      openRoute: RouteNames.blockedUsers,
+                    );
+                  }
+                },
+              ),
+            ],
           ],
-        ];
+        );
       },
     );
   }

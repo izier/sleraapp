@@ -21,7 +21,6 @@ import '../../../../services/firebase/storage_service.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/services/password_policy.dart';
 import '../../domain/services/username_policy.dart';
@@ -109,6 +108,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _userDocSubscription;
   bool _isInitializing = false;
+  int _authEventGeneration = 0;
   Completer<void>? _syncTask;
 
   void _init() {
@@ -119,6 +119,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
 
     _authSubscription = _auth.authStateChanges().listen((user) async {
+      final generation = ++_authEventGeneration;
       _userDocSubscription?.cancel();
 
       if (user == null) {
@@ -136,17 +137,33 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
       try {
         if (kIsWeb) await Future.delayed(const Duration(milliseconds: 500));
+        if (_authEventGeneration != generation || !mounted) return;
 
         // Wait for any existing refresh/sync task to complete
         if (_syncTask != null) await _syncTask!.future;
+        if (_authEventGeneration != generation ||
+            !mounted ||
+            _auth.currentUser?.uid != user.uid) {
+          return;
+        }
         _syncTask = Completer<void>();
 
         final docRef = _firestore.collection('users').doc(user.uid);
 
         // Initial setup and ensuring doc exists
         var doc = await docRef.get();
+        if (_authEventGeneration != generation ||
+            !mounted ||
+            _auth.currentUser?.uid != user.uid) {
+          return;
+        }
         if (!doc.exists) {
           await _EmailRegistrationBootstrap.waitIfPending();
+          if (_authEventGeneration != generation ||
+              !mounted ||
+              _auth.currentUser?.uid != user.uid) {
+            return;
+          }
           doc = await docRef.get();
           if (!doc.exists) {
             if (_requiresUsernameSetup(user)) {
@@ -155,6 +172,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             }
             await _createInitialUserDocument(user);
           }
+        }
+        if (_authEventGeneration != generation ||
+            !mounted ||
+            _auth.currentUser?.uid != user.uid) {
+          return;
         }
 
         _startUserDocSubscription(user, docRef);
@@ -176,7 +198,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     _userDocSubscription?.cancel();
     _userDocSubscription = docRef.snapshots().listen(
       (snapshot) async {
-        if (!snapshot.exists || !mounted) return;
+        if (!mounted) return;
+        if (!snapshot.exists) {
+          if (state.isLoading) {
+            final fallbackAuthUser = _auth.currentUser?.uid == user.uid
+                ? _auth.currentUser!
+                : user;
+            state = AsyncData(_appUserFromPrivateMap(fallbackAuthUser, null));
+          }
+          return;
+        }
         final data = snapshot.data()!;
 
         final rawReset = data['lastQuotaReset'];
@@ -194,8 +225,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           usage = 0;
         }
 
+        final activeAuthUser = _auth.currentUser?.uid == user.uid
+            ? _auth.currentUser!
+            : user;
         final appUser = _appUserFromPrivateMap(
-          user,
+          activeAuthUser,
           data,
           dailyAiUsage: usage,
           lastQuotaReset: lastReset,
@@ -437,10 +471,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           for (final doc in creatorSnap.docs) doc.id,
           for (final doc in legacySnap.docs) doc.id,
         };
-        final deleteBite = _ref.read(deleteVideoPostProvider);
         for (final postId in postIds) {
           try {
-            await deleteBite(postId);
+            await _firestore.collection('video_posts').doc(postId).delete();
           } catch (_) {}
         }
       } catch (e, st) {
@@ -721,6 +754,22 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     DateTime? lastQuotaReset,
   }) {
     final map = data ?? const <String, dynamic>{};
+    final rawTier = SubscriptionTier.fromUserMap(map);
+    final status = SubscriptionStatus.fromId(
+      map['subscriptionStatus']?.toString(),
+    );
+    final rawExpires = map['subscriptionExpiresAtMillis'];
+    final expiresAtMillis = rawExpires == null
+        ? null
+        : (rawExpires is num
+              ? rawExpires.toInt()
+              : int.tryParse(rawExpires.toString()));
+    final effectiveTier = AiCreditPolicy.resolveEffectiveTier(
+      rawTier: rawTier,
+      status: status,
+      expiresAtMillis: expiresAtMillis,
+    );
+
     return AppUser(
       id: user.uid,
       email: user.email ?? '',
@@ -736,7 +785,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       emailVerified: user.emailVerified,
       currentHouseholdId: map['currentHouseholdId']?.toString(),
       points: _intFromAny(map['points']),
-      subscriptionTier: SubscriptionTier.fromUserMap(map),
+      subscriptionTier: effectiveTier,
+      subscriptionStatus: status,
+      subscriptionExpiresAtMillis: expiresAtMillis,
+      subscriptionProductId: map['subscriptionProductId']?.toString(),
     );
   }
 
@@ -1143,13 +1195,26 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<void> sendEmailVerification() async {
+  /// Sends a password reset email without mutating shared [signInStateProvider]
+  /// state so ForgotPasswordPage loading/errors stay isolated from AuthPage.
+  Future<void> sendPasswordResetEmailDirect(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } catch (e, st) {
+      Logger.error('Auth reset password failed', e, st);
+      throw mapFirebaseAuthException(e);
+    }
+  }
+
+  Future<bool> sendEmailVerification() async {
     final user = _auth.currentUser;
-    if (user == null) return;
+    if (user == null) return false;
     try {
       await user.sendEmailVerification();
+      return true;
     } catch (e, st) {
       Logger.error('Send email verification failed', e, st);
+      return false;
     }
   }
 

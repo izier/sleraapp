@@ -14,8 +14,8 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
-import '../../../shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import '../providers/home_filter_provider.dart';
 
 /// Quick Action Bar on the Home screen providing fast, 1-tap shortcuts
@@ -38,12 +38,6 @@ class HomeQuickActionBar extends ConsumerWidget {
         ref.watch(
           isFeatureGloballyEnabledProvider(AppFeature.aiRecipeParserVideo),
         );
-    final showFoodReels = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
-    );
-    final showMarketRadar = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.marketRadarTrends),
-    );
 
     final actions = [
       _QuickActionItem(
@@ -68,6 +62,7 @@ class HomeQuickActionBar extends ConsumerWidget {
           accentColor: ext.aiText,
           onTap: () {
             HapticFeedback.lightImpact();
+            if (!requireSignedInUser(context, ref)) return;
             RecipeImportSheet.show(context);
           },
         ),
@@ -80,26 +75,6 @@ class HomeQuickActionBar extends ConsumerWidget {
           context.go(RouteNames.activity);
         },
       ),
-      if (showFoodReels)
-        _QuickActionItem(
-          label: t.homeQuickActionFoodReels,
-          icon: AppIcons.play,
-          accentColor: ext.primaryText,
-          onTap: () {
-            HapticFeedback.lightImpact();
-            context.push(RouteNames.videoFeed, extra: {'initialIndex': 0});
-          },
-        ),
-      if (showMarketRadar)
-        _QuickActionItem(
-          label: t.marketRadarTitle,
-          icon: AppIcons.chartBar,
-          accentColor: ext.infoText,
-          onTap: () {
-            HapticFeedback.lightImpact();
-            SleraMarketRadarSheet.show(context);
-          },
-        ),
     ];
 
     return SingleChildScrollView(

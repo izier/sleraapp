@@ -11,9 +11,7 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -30,17 +28,17 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../widgets/profile_collection_highlights.dart';
+import '../widgets/profile_plates_tab.dart';
 import '../widgets/profile_reposts_tab.dart';
-import '../widgets/profile_user_bites_tab.dart';
 import '../widgets/profile_user_recipes_tab.dart';
 
 bool userProfileDetailUsesBoundedContentForWidth(double width) {
@@ -144,12 +142,10 @@ class _ProfileDetailContent extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = userProfileDetailUsesBoundedContentForWidth(width);
     final recipesAsync = ref.watch(userRecipesProvider(profile.id));
-    final showBites = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
-    );
     final ext = AppThemeExtension.of(context);
+    final isSignedIn = ref.watch(currentUserIdProvider) != null;
     return DefaultTabController(
-      length: showBites ? 3 : 2,
+      length: 3,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -167,7 +163,8 @@ class _ProfileDetailContent extends ConsumerWidget {
                     tooltip: t.saved,
                     onPressed: () => context.push(RouteNames.saved),
                   ),
-                if (!isMe) _ProfileMenuButton(userId: profile.id),
+                if (!isMe && isSignedIn)
+                  _ProfileMenuButton(userId: profile.id),
               ],
             ),
             SliverToBoxAdapter(
@@ -212,14 +209,13 @@ class _ProfileDetailContent extends ConsumerWidget {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
-                  if (showBites)
-                    SleraTabItem(
-                      value: 1,
-                      label: t.bites,
-                      iconPair: AppIcons.video,
-                    ),
                   SleraTabItem(
-                    value: showBites ? 2 : 1,
+                    value: 1,
+                    label: t.plates,
+                    iconPair: AppIcons.cook,
+                  ),
+                  SleraTabItem(
+                    value: 2,
                     label: t.reposts,
                     iconPair: AppIcons.repost,
                   ),
@@ -230,7 +226,7 @@ class _ProfileDetailContent extends ConsumerWidget {
           body: TabBarView(
             children: [
               UserRecipeListTab(userId: profile.id, isSelf: isMe),
-              if (showBites) UserBitesListTab(userId: profile.id),
+              ProfilePlatesTab(userId: profile.id, isSelf: isMe),
               ProfileRepostsTab(
                 userId: profile.id,
                 userDisplayName: profile.displayName,
@@ -479,6 +475,41 @@ class _PublicProfileHeader extends ConsumerWidget {
   }
 }
 
+Future<void> _launchExternalUrl(BuildContext context, String rawUrl) async {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+  final withScheme = trimmed.contains('://') ? trimmed : 'https://$trimmed';
+  final uri = Uri.tryParse(withScheme);
+  if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+    if (context.mounted) {
+      SleraToast.error(
+        context,
+        AppLocalizations.of(context)!.errorSomethingWentWrong,
+      );
+    }
+    return;
+  }
+  try {
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      SleraToast.error(
+        context,
+        AppLocalizations.of(context)!.errorSomethingWentWrong,
+      );
+    }
+  } catch (_) {
+    if (context.mounted) {
+      SleraToast.error(
+        context,
+        AppLocalizations.of(context)!.errorSomethingWentWrong,
+      );
+    }
+  }
+}
+
 class _PublicProfileDetails extends StatelessWidget {
   const _PublicProfileDetails({required this.profile});
   final UserProfile profile;
@@ -501,10 +532,7 @@ class _PublicProfileDetails extends StatelessWidget {
                 _InfoItem(icon: AppIcons.location, text: profile.location!),
               if (profile.website != null && profile.website!.isNotEmpty)
                 InkWell(
-                  onTap: () => launchUrl(
-                    Uri.parse(profile.website!),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onTap: () => _launchExternalUrl(context, profile.website!),
                   child: _InfoItem(icon: AppIcons.link, text: profile.website!),
                 ),
             ],
@@ -570,7 +598,7 @@ class _PublicSocialChip extends StatelessWidget {
       onTap: () {
         final url = _getUrl();
         if (url != null) {
-          launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+          _launchExternalUrl(context, url);
         }
       },
       borderRadius: AppRadius.pillRadius,
@@ -709,48 +737,46 @@ class _ProfileMenuButton extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
     final t = AppLocalizations.of(context)!;
 
-    return SleraHeaderPopupButton<String>(
-      appIcon: AppIcons.ellipsisVertical,
+    return SleraIconButton.tonal(
+      appIcon: AppIcons.more,
       tooltip: t.menu,
-      onSelected: (value) async {
-        if (value == 'block') {
-          if (isBlocked) {
-            await social.unblockUser(userId);
-            if (context.mounted) {
-              SleraToast.success(context, t.userUnblocked);
-            }
-          } else {
-            await social.blockUser(userId);
-            if (context.mounted) {
-              SleraToast.info(
-                context,
-                t.userBlocked,
-                actionLabel: t.blockedUsers,
-                openRoute: RouteNames.blockedUsers,
-              );
-            }
-          }
-        } else if (value == 'report') {
-          ReportSheet.show(
-            context: context,
-            contentId: userId,
-            contentType: 'user',
-          );
-        }
-      },
-      itemBuilder: (context) => [
-        SleraPopupMenuItem<String>(
-          value: 'block',
-          text: isBlocked ? t.unblockUser : t.blockUser,
-          appIcon: AppIcons.eyeSlash,
-          isDestructive: !isBlocked,
-        ),
-        SleraPopupMenuItem<String>(
-          value: 'report',
-          text: t.reportContent,
-          appIcon: AppIcons.flag,
-        ),
-      ],
+      onPressed: () => AppBottomSheet.showActionMenu(
+        context: context,
+        items: [
+          SleraActionSheetItem(
+            title: isBlocked ? t.unblockUser : t.blockUser,
+            appIcon: AppIcons.eyeSlash,
+            destructive: !isBlocked,
+            onTap: () async {
+              if (isBlocked) {
+                await social.unblockUser(userId);
+                if (context.mounted) {
+                  SleraToast.success(context, t.userUnblocked);
+                }
+              } else {
+                await social.blockUser(userId);
+                if (context.mounted) {
+                  SleraToast.info(
+                    context,
+                    t.userBlocked,
+                    actionLabel: t.blockedUsers,
+                    openRoute: RouteNames.blockedUsers,
+                  );
+                }
+              }
+            },
+          ),
+          SleraActionSheetItem(
+            title: t.reportContent,
+            appIcon: AppIcons.flag,
+            onTap: () => ReportSheet.show(
+              context: context,
+              contentId: userId,
+              contentType: 'user',
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

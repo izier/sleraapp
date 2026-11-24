@@ -20,6 +20,7 @@ class AppSettingsState {
     this.notifyCookingTimers = true,
     this.soundEffectsEnabled = true,
     this.hapticsEnabled = true,
+    this.measurementSystem = 'auto',
   });
 
   final ThemeMode themeMode;
@@ -36,6 +37,7 @@ class AppSettingsState {
   final bool notifyCookingTimers;
   final bool soundEffectsEnabled;
   final bool hapticsEnabled;
+  final String measurementSystem;
 
   AppSettingsState copyWith({
     ThemeMode? themeMode,
@@ -52,6 +54,7 @@ class AppSettingsState {
     bool? notifyCookingTimers,
     bool? soundEffectsEnabled,
     bool? hapticsEnabled,
+    String? measurementSystem,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -71,6 +74,7 @@ class AppSettingsState {
       notifyCookingTimers: notifyCookingTimers ?? this.notifyCookingTimers,
       soundEffectsEnabled: soundEffectsEnabled ?? this.soundEffectsEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      measurementSystem: measurementSystem ?? this.measurementSystem,
     );
   }
 }
@@ -91,6 +95,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   static const _notifyCookingTimersKey = 'notifyCookingTimers';
   static const _soundEffectsEnabledKey = 'soundEffectsEnabled';
   static const _hapticsEnabledKey = 'hapticsEnabled';
+  static const _measurementSystemKey = 'measurementSystem';
 
   @override
   AppSettingsState build() {
@@ -129,6 +134,9 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       soundEffectsEnabled:
           box.get(_soundEffectsEnabledKey, defaultValue: true) == true,
       hapticsEnabled: box.get(_hapticsEnabledKey, defaultValue: true) == true,
+      measurementSystem: _normalizeMeasurementSystem(
+        box.get(_measurementSystemKey) as String?,
+      ),
     );
   }
 
@@ -236,6 +244,22 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     final box = Hive.box(_boxName);
     await box.put(_hapticsEnabledKey, enabled);
   }
+
+  Future<void> setMeasurementSystem(String mode) async {
+    final normalized = _normalizeMeasurementSystem(mode);
+    state = state.copyWith(measurementSystem: normalized);
+    if (!Hive.isBoxOpen(_boxName)) return;
+    final box = Hive.box(_boxName);
+    await box.put(_measurementSystemKey, normalized);
+  }
+
+  static String _normalizeMeasurementSystem(String? raw) {
+    final normalized = raw?.trim().toLowerCase() ?? 'auto';
+    if (normalized == 'metric' || normalized == 'imperial') {
+      return normalized;
+    }
+    return 'auto';
+  }
 }
 
 final appSettingsProvider =
@@ -249,6 +273,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
 
 final localeProvider = Provider<Locale>((ref) {
   return ref.watch(appSettingsProvider.select((s) => s.locale));
+});
+
+final measurementSystemProvider = Provider<String>((ref) {
+  return ref.watch(appSettingsProvider.select((s) => s.measurementSystem));
 });
 
 double _doubleFromSetting(Object? value) {

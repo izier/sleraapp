@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
@@ -165,6 +166,7 @@ class ShareToChatSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required ShareableChatContent content,
   }) async {
+    if (!requireSignedInContext(context)) return;
     await AppBottomSheet.show<void>(
       context: context,
       title: 'Send to Slera Chat',

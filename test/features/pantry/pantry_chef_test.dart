@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/monetization/ai_credit_service.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
@@ -18,6 +20,7 @@ import 'package:slera/features/recipe/domain/repositories/recipe_repository.dart
 import 'package:slera/features/recipe/domain/usecases/create_recipe.dart';
 import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/services/ai/ai_providers.dart';
 import 'package:slera/services/ai/pantry_chef_service.dart';
 import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
 
@@ -48,6 +51,70 @@ class _FakeCreateRecipe implements CreateRecipe {
 
   @override
   Future<String> call(Recipe recipe) => onCall(recipe);
+}
+
+class _FakeAiCreditService implements AiCreditService {
+  _FakeAiCreditService({this.allow = true, this.denialReason});
+
+  final bool allow;
+  final AiCreditDenialReason? denialReason;
+  final List<AiCreditAction> spentActions = [];
+  final List<AiCreditSpend?> refundedSpends = [];
+
+  @override
+  Future<AiCreditSpendResult> spend({
+    required AppUser user,
+    required AiCreditAction action,
+    String? sourceId,
+  }) async {
+    spentActions.add(action);
+    if (!allow) {
+      return AiCreditSpendResult.denied(
+        action: action,
+        reason: denialReason ?? AiCreditDenialReason.insufficientCredits,
+      );
+    }
+    return AiCreditSpendResult.allowed(
+      action: action,
+      cost: 1,
+      spend: AiCreditSpend(
+        accountId: 'user_${user.id}',
+        periodId: '2026-11',
+        ledgerId: 'led_${spentActions.length}',
+        action: action,
+        cost: 1,
+      ),
+    );
+  }
+
+  @override
+  Future<void> refund(AiCreditSpend? spend) async {
+    refundedSpends.add(spend);
+  }
+}
+
+class _FakePantryChefService implements PantryChefService {
+  _FakePantryChefService({this.shouldThrow = false});
+
+  final bool shouldThrow;
+  int calls = 0;
+
+  @override
+  Future<PantryChefResponse> chatWithChef({
+    required List<PantryLine> pantryItems,
+    required bool isStrict,
+    required List<({String role, String text})> history,
+    required String userPrompt,
+    UserPersonalization? personalization,
+    Recipe? activeDraftRecipe,
+    String locale = 'en',
+  }) async {
+    calls++;
+    if (shouldThrow) {
+      throw StateError('gemini_failed');
+    }
+    return const PantryChefResponse(message: 'Cooked up a tasty idea!');
+  }
 }
 
 PantryLine _makeLine({
@@ -345,6 +412,61 @@ void main() {
       final savedAgain = await notifier.confirmAndSaveRecipe(draft, locale: 'id');
       expect(savedAgain?.id, 'firestore_recipe_99');
       expect(createCalls, 1);
+    });
+
+    test('sendMessage meters AI credits and refunds on service failure', () async {
+      const user = AppUser(id: 'uid_42', email: 'cook@slera.app');
+
+      // 1. Denied credits blocks AI call
+      final deniedCredits = _FakeAiCreditService(
+        allow: false,
+        denialReason: AiCreditDenialReason.insufficientCredits,
+      );
+      final chefSuccess = _FakePantryChefService();
+      final deniedContainer = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(user)),
+          pantryLinesProvider.overrideWith((ref) => Stream.value(const [])),
+          personalizationProvider.overrideWith(
+            () => _FakePersonalizationNotifier(_samplePersonalization()),
+          ),
+          aiCreditServiceProvider.overrideWithValue(deniedCredits),
+          pantryChefServiceProvider.overrideWithValue(chefSuccess),
+        ],
+      );
+      addTearDown(deniedContainer.dispose);
+
+      await deniedContainer
+          .read(pantryChefNotifierProvider.notifier)
+          .sendMessage('What can I cook?', insufficientCreditsText: 'Out of credits');
+      expect(deniedCredits.spentActions, [AiCreditAction.pantryMealSuggestion]);
+      expect(chefSuccess.calls, 0);
+      final deniedMsg = deniedContainer.read(pantryChefNotifierProvider).messages.last;
+      expect(deniedMsg.isError, isTrue);
+      expect(deniedMsg.creditDenialReason, AiCreditDenialReason.insufficientCredits);
+
+      // 2. Allowed spend + service failure triggers automatic refund
+      final failingCredits = _FakeAiCreditService(allow: true);
+      final chefFailing = _FakePantryChefService(shouldThrow: true);
+      final failContainer = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(user)),
+          pantryLinesProvider.overrideWith((ref) => Stream.value(const [])),
+          personalizationProvider.overrideWith(
+            () => _FakePersonalizationNotifier(_samplePersonalization()),
+          ),
+          aiCreditServiceProvider.overrideWithValue(failingCredits),
+          pantryChefServiceProvider.overrideWithValue(chefFailing),
+        ],
+      );
+      addTearDown(failContainer.dispose);
+
+      await failContainer
+          .read(pantryChefNotifierProvider.notifier)
+          .sendMessage('Make dinner');
+      expect(chefFailing.calls, 1);
+      expect(failingCredits.refundedSpends.length, 1);
+      expect(failingCredits.refundedSpends.single?.action, AiCreditAction.pantryMealSuggestion);
     });
   });
 

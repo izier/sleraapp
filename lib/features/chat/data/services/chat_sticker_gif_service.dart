@@ -21,37 +21,74 @@ class ChatStickerPackInfo {
 /// Mainstream & Open-Source Sticker and GIF source API service.
 ///
 /// Combines:
-/// 1. **Tenor Public API (`g.tenor.com/v1`)** & **Giphy V1 API (`api.giphy.com/v1`)**
-///    for live GIF trending, category browsing, GIF search, and transparent sticker search.
+/// 1. **Giphy V1 API (`api.giphy.com/v1`)** & **Tenor V2 API (`tenor.googleapis.com/v2`)**
+///    for live GIF trending, category browsing, GIF search, and transparent sticker search
+///    when configured via `--dart-define=GIPHY_API_KEY=...` or `--dart-define=TENOR_API_KEY=...`,
+///    with graceful curated fallback when unconfigured or offline.
 /// 2. **Google Noto Animated Emoji (`fonts.gstatic.com/s/e/notoemoji`)** (Apache 2.0)
 ///    for high-resolution 512px transparent animated stickers.
 /// 3. **OpenMoji (`cdn.jsdelivr.net/gh/hfg-gmuend/openmoji`)** (CC BY-SA 4.0)
 ///    for complete open-source vector/PNG stickers across all 500+ Unicode emojis
 ///    and bilingual (English & Indonesian) keyword search.
 class ChatStickerGifService {
-  ChatStickerGifService({Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(seconds: 8),
-            ),
-          );
+  ChatStickerGifService({
+    Dio? dio,
+    String? giphyApiKey,
+    String? tenorApiKey,
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 8),
+               receiveTimeout: const Duration(seconds: 8),
+             ),
+           ),
+       _giphyApiKey = giphyApiKey ?? _defaultGiphyApiKey,
+       _tenorApiKey = tenorApiKey ?? _defaultTenorApiKey;
 
   final Dio _dio;
+  final String _giphyApiKey;
+  final String _tenorApiKey;
 
-  static const String _tenorBaseUrl = 'https://g.tenor.com/v1';
-  static const String _tenorApiKey = String.fromEnvironment(
+  bool _giphyAuthFailed = false;
+  bool _tenorAuthFailed = false;
+
+  static const String _tenorBaseUrl = 'https://tenor.googleapis.com/v2';
+  static const String _tenorClientKey = 'slera_app';
+  static const String _defaultTenorApiKey = String.fromEnvironment(
     'TENOR_API_KEY',
-    defaultValue: 'LIVDSRZULELA',
+    defaultValue: '',
   );
 
   static const String _giphyBaseUrl = 'https://api.giphy.com/v1';
-  static const String _giphyApiKey = String.fromEnvironment(
+  static const String _defaultGiphyApiKey = String.fromEnvironment(
     'GIPHY_API_KEY',
     defaultValue: '',
   );
+
+  bool get _canUseGiphy => _giphyApiKey.trim().isNotEmpty && !_giphyAuthFailed;
+  bool get _canUseTenor => _tenorApiKey.trim().isNotEmpty && !_tenorAuthFailed;
+
+  /// Whether at least one live GIF/sticker API key is active for this session.
+  bool get hasLiveGifProvider => _canUseGiphy || _canUseTenor;
+
+  void _handleProviderError(String provider, String method, Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      if (statusCode == 401 || statusCode == 403) {
+        if (provider == 'giphy') {
+          _giphyAuthFailed = true;
+        } else if (provider == 'tenor') {
+          _tenorAuthFailed = true;
+        }
+        debugPrint(
+          '[ChatStickerGifService] $provider disabled after HTTP $statusCode in $method',
+        );
+        return;
+      }
+    }
+    debugPrint('[ChatStickerGifService] $method ($provider) fallback: $error');
+  }
 
   /// Available open-source sticker pack categories.
   static const List<ChatStickerPackInfo> stickerPacks = [
@@ -772,10 +809,15 @@ class ChatStickerGifService {
 
   // ── Live Remote GIF API Methods ───────────────────────────────────
 
-  /// Fetches live trending GIFs from Tenor / Giphy API, with graceful fallback.
+  /// Fetches live trending GIFs from Giphy / Tenor v2 API when configured,
+  /// otherwise returns curated [fallbackGifs] without making network calls.
   Future<List<ChatGif>> fetchTrendingGifs({int limit = 30}) async {
-    try {
-      if (_giphyApiKey.isNotEmpty) {
+    if (!hasLiveGifProvider) {
+      return fallbackGifs;
+    }
+
+    if (_canUseGiphy) {
+      try {
         final response = await _dio.get<Map<String, dynamic>>(
           '$_giphyBaseUrl/gifs/trending',
           queryParameters: {
@@ -791,31 +833,40 @@ class ChatStickerGifService {
           );
           if (parsed.isNotEmpty) return parsed;
         }
+      } catch (e) {
+        _handleProviderError('giphy', 'fetchTrendingGifs', e);
       }
-
-      final response = await _dio.get<Map<String, dynamic>>(
-        '$_tenorBaseUrl/trending',
-        queryParameters: {
-          'key': _tenorApiKey,
-          'limit': limit,
-          'media_filter': 'minimal',
-          'contentfilter': 'medium',
-        },
-      );
-      if (response.data != null) {
-        final parsed = parseTenorGifResponse(
-          response.data!,
-          category: 'Trending',
-        );
-        if (parsed.isNotEmpty) return parsed;
-      }
-    } catch (e) {
-      debugPrint('[ChatStickerGifService] fetchTrendingGifs fallback: $e');
     }
+
+    if (_canUseTenor) {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '$_tenorBaseUrl/featured',
+          queryParameters: {
+            'key': _tenorApiKey,
+            'client_key': _tenorClientKey,
+            'limit': limit,
+            'media_filter': 'gif,tinygif,nanogif',
+            'contentfilter': 'medium',
+          },
+        );
+        if (response.data != null) {
+          final parsed = parseTenorGifResponse(
+            response.data!,
+            category: 'Trending',
+          );
+          if (parsed.isNotEmpty) return parsed;
+        }
+      } catch (e) {
+        _handleProviderError('tenor', 'fetchTrendingGifs', e);
+      }
+    }
+
     return fallbackGifs;
   }
 
-  /// Searches live GIFs by query or category from Tenor / Giphy API.
+  /// Searches live GIFs by query or category from Giphy / Tenor v2 API,
+  /// falling back to token/category-aware filtering over [fallbackGifs].
   Future<List<ChatGif>> searchGifs(
     String query, {
     String category = 'Search',
@@ -826,8 +877,8 @@ class ChatStickerGifService {
       return fetchTrendingGifs(limit: limit);
     }
 
-    try {
-      if (_giphyApiKey.isNotEmpty) {
+    if (_canUseGiphy) {
+      try {
         final response = await _dio.get<Map<String, dynamic>>(
           '$_giphyBaseUrl/gifs/search',
           queryParameters: {
@@ -844,42 +895,85 @@ class ChatStickerGifService {
           );
           if (parsed.isNotEmpty) return parsed;
         }
+      } catch (e) {
+        _handleProviderError('giphy', 'searchGifs', e);
       }
-
-      final response = await _dio.get<Map<String, dynamic>>(
-        '$_tenorBaseUrl/search',
-        queryParameters: {
-          'key': _tenorApiKey,
-          'q': trimmed,
-          'limit': limit,
-          'media_filter': 'minimal',
-          'contentfilter': 'medium',
-        },
-      );
-      if (response.data != null) {
-        final parsed = parseTenorGifResponse(
-          response.data!,
-          category: category,
-        );
-        if (parsed.isNotEmpty) return parsed;
-      }
-    } catch (e) {
-      debugPrint('[ChatStickerGifService] searchGifs fallback: $e');
     }
 
-    // Offline local fallback search
-    final qLower = trimmed.toLowerCase();
+    if (_canUseTenor) {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '$_tenorBaseUrl/search',
+          queryParameters: {
+            'key': _tenorApiKey,
+            'client_key': _tenorClientKey,
+            'q': trimmed,
+            'limit': limit,
+            'media_filter': 'gif,tinygif,nanogif',
+            'contentfilter': 'medium',
+          },
+        );
+        if (response.data != null) {
+          final parsed = parseTenorGifResponse(
+            response.data!,
+            category: category,
+          );
+          if (parsed.isNotEmpty) return parsed;
+        }
+      } catch (e) {
+        _handleProviderError('tenor', 'searchGifs', e);
+      }
+    }
+
+    return filterFallbackGifs(trimmed, category: category);
+  }
+
+  static bool _matchesGifTerm(ChatGif gif, String term) {
+    if (gif.title.toLowerCase().contains(term)) return true;
+    if (gif.category.toLowerCase().contains(term)) return true;
+    return gif.tags.any((t) => t.toLowerCase().contains(term));
+  }
+
+  /// Filters curated [fallbackGifs] by [query] (full phrase or tokens) and/or [category].
+  static List<ChatGif> filterFallbackGifs(String query, {String? category}) {
+    final qLower = query.trim().toLowerCase();
+    final rawCategory = category?.trim().toLowerCase();
+    const metaCategories = {'search', 'trending', 'all', 'fav', 'recent'};
+    final categoryLower =
+        (rawCategory != null &&
+            rawCategory.isNotEmpty &&
+            !metaCategories.contains(rawCategory))
+        ? rawCategory
+        : null;
+
+    if (qLower.isEmpty) {
+      if (categoryLower == null) return fallbackGifs;
+      return fallbackGifs
+          .where((g) => g.category.toLowerCase() == categoryLower)
+          .toList();
+    }
+
+    final tokens = qLower
+        .split(_whitespaceRegex)
+        .where((w) => w.isNotEmpty)
+        .toList();
+
     return fallbackGifs.where((g) {
-      if (g.title.toLowerCase().contains(qLower)) return true;
-      if (g.category.toLowerCase().contains(qLower)) return true;
-      return g.tags.any((t) => t.toLowerCase().contains(qLower));
+      if (categoryLower != null && g.category.toLowerCase() == categoryLower) {
+        return true;
+      }
+      if (_matchesGifTerm(g, qLower)) return true;
+      if (tokens.length > 1) {
+        return tokens.any((tok) => _matchesGifTerm(g, tok));
+      }
+      return false;
     }).toList();
   }
 
   // ── Live & Open-Source Sticker Search Methods ─────────────────────
 
   /// Searches open-source stickers (Noto Animated + OpenMoji 500+ Unicode catalog)
-  /// AND live remote Tenor/Giphy transparent stickers.
+  /// AND live remote Giphy/Tenor v2 transparent stickers when configured.
   Future<List<ChatSticker>> searchStickers(
     String query, {
     int limit = 36,
@@ -921,10 +1015,10 @@ class ChatStickerGifService {
       );
     }
 
-    // 3. Query live remote transparent stickers (Tenor / Giphy)
+    // 3. Query live remote transparent stickers (Giphy / Tenor v2) if configured
     var remoteMatches = <ChatSticker>[];
-    try {
-      if (_giphyApiKey.isNotEmpty) {
+    if (_canUseGiphy) {
+      try {
         final response = await _dio.get<Map<String, dynamic>>(
           '$_giphyBaseUrl/stickers/search',
           queryParameters: {
@@ -937,22 +1031,30 @@ class ChatStickerGifService {
         if (response.data != null) {
           remoteMatches = parseGiphyStickerResponse(response.data!);
         }
-      } else {
+      } catch (e) {
+        _handleProviderError('giphy', 'searchStickers', e);
+      }
+    }
+    if (remoteMatches.isEmpty && _canUseTenor) {
+      try {
         final response = await _dio.get<Map<String, dynamic>>(
           '$_tenorBaseUrl/search',
           queryParameters: {
             'key': _tenorApiKey,
+            'client_key': _tenorClientKey,
             'q': trimmed,
             'limit': 20,
             'searchfilter': 'sticker',
+            'media_filter':
+                'gif_transparent,tinygif_transparent,webp_transparent,tinygif,gif',
           },
         );
         if (response.data != null) {
           remoteMatches = parseTenorStickerResponse(response.data!);
         }
+      } catch (e) {
+        _handleProviderError('tenor', 'searchStickers', e);
       }
-    } catch (e) {
-      debugPrint('[ChatStickerGifService] searchStickers remote fallback: $e');
     }
 
     return [
@@ -964,7 +1066,24 @@ class ChatStickerGifService {
 
   // ── Pure JSON Response Parsers (Testable) ─────────────────────────
 
-  /// Parses Tenor V1 API JSON payload into [ChatGif] entities.
+  static Map<dynamic, dynamic>? _extractTenorMediaMap(
+    Map<dynamic, dynamic> item,
+  ) {
+    final mediaFormats = item['media_formats'];
+    if (mediaFormats is Map) {
+      return mediaFormats;
+    }
+    final mediaList = item['media'];
+    if (mediaList is List && mediaList.isNotEmpty) {
+      final first = mediaList.first;
+      if (first is Map) {
+        return first;
+      }
+    }
+    return null;
+  }
+
+  /// Parses Tenor v2 (`media_formats`) or v1 (`media`) GIF JSON payload into [ChatGif] entities.
   static List<ChatGif> parseTenorGifResponse(
     Map<String, dynamic> json, {
     String category = 'Trending',
@@ -985,18 +1104,15 @@ class ChatStickerGifService {
       String? fullUrl;
       String? previewUrl;
 
-      final mediaList = item['media'];
-      if (mediaList is List && mediaList.isNotEmpty) {
-        final mediaMap = mediaList.first;
-        if (mediaMap is Map) {
-          final gifObj = mediaMap['gif'];
-          final tinyGifObj = mediaMap['tinygif'] ?? mediaMap['nanogif'];
-          if (gifObj is Map) {
-            fullUrl = gifObj['url']?.toString();
-          }
-          if (tinyGifObj is Map) {
-            previewUrl = tinyGifObj['url']?.toString();
-          }
+      final mediaMap = _extractTenorMediaMap(item);
+      if (mediaMap != null) {
+        final gifObj = mediaMap['gif'];
+        final tinyGifObj = mediaMap['tinygif'] ?? mediaMap['nanogif'];
+        if (gifObj is Map) {
+          fullUrl = gifObj['url']?.toString();
+        }
+        if (tinyGifObj is Map) {
+          previewUrl = tinyGifObj['url']?.toString();
         }
       }
 
@@ -1025,7 +1141,7 @@ class ChatStickerGifService {
 
   static final RegExp _whitespaceRegex = RegExp(r'\s+');
 
-  /// Parses Tenor V1 Sticker API JSON payload (`searchfilter=sticker`) into [ChatSticker] entities.
+  /// Parses Tenor v2 (`media_formats`) or v1 (`media`) Sticker JSON payload (`searchfilter=sticker`) into [ChatSticker] entities.
   static List<ChatSticker> parseTenorStickerResponse(
     Map<String, dynamic> json, {
     String packName = 'Tenor Stickers',
@@ -1045,19 +1161,16 @@ class ChatStickerGifService {
       final name = rawDesc.trim().isNotEmpty ? rawDesc.trim() : 'Sticker';
 
       String? stickerUrl;
-      final mediaList = item['media'];
-      if (mediaList is List && mediaList.isNotEmpty) {
-        final mediaMap = mediaList.first;
-        if (mediaMap is Map) {
-          final transparentObj =
-              mediaMap['gif_transparent'] ??
-              mediaMap['tinygif_transparent'] ??
-              mediaMap['webp_transparent'] ??
-              mediaMap['tinygif'] ??
-              mediaMap['gif'];
-          if (transparentObj is Map) {
-            stickerUrl = transparentObj['url']?.toString();
-          }
+      final mediaMap = _extractTenorMediaMap(item);
+      if (mediaMap != null) {
+        final transparentObj =
+            mediaMap['gif_transparent'] ??
+            mediaMap['tinygif_transparent'] ??
+            mediaMap['webp_transparent'] ??
+            mediaMap['tinygif'] ??
+            mediaMap['gif'];
+        if (transparentObj is Map) {
+          stickerUrl = transparentObj['url']?.toString();
         }
       }
 

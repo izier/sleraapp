@@ -2,12 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/collection_item.dart';
 import '../../domain/entities/slera_collection.dart';
-
-export '../../../lists/presentation/providers/lists_provider.dart'
-    show savedBitesProvider;
 
 final _collectionsEpochFallback = DateTime(2000);
 
@@ -312,29 +308,5 @@ class CollectionsController {
 
   Future<void> deleteCollection(String collectionId) async {
     await _firestore.collection('collections').doc(collectionId).delete();
-  }
-
-  Future<bool> toggleSaveBite(VideoPost bite) async {
-    final user = ref.read(authStateProvider).value;
-    if (user == null) return false;
-
-    final docRef = _firestore
-        .collection('users')
-        .doc(user.id)
-        .collection('saved_bites')
-        .doc(bite.id);
-
-    final snapshot = await docRef.get();
-    if (snapshot.exists) {
-      await docRef.delete();
-      return false;
-    } else {
-      await docRef.set({
-        'biteId': bite.id,
-        'recipeId': bite.recipeId ?? '',
-        'savedAt': FieldValue.serverTimestamp(),
-      });
-      return true;
-    }
   }
 }

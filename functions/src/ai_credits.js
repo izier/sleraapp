@@ -7,10 +7,203 @@ const {
   safeString,
   aiCreditPeriodId,
   aiCreditDayId,
-  verifyRequestUser,
+  verifyServerAuth,
   resolveAiCreditAccount,
   canAccessAiCreditAccount,
 } = require("./config");
+
+const BONUS_DAILY_CAP_FLOOR = 50;
+const REFUND_WINDOW_MS = 10 * 60 * 1000;
+const DAILY_REFUND_CAP = 3;
+
+/**
+ * Extracts epoch millis from Firestore Timestamp, Date, or numeric value.
+ * @param {*} value Timestamp-like value.
+ * @return {number|null}
+ */
+function timestampToMillis(value) {
+  if (!value) return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value.toMillis === "function") return value.toMillis();
+  if (typeof value.seconds === "number") {
+    return value.seconds * 1000;
+  }
+  return null;
+}
+
+/**
+ * Pure credit spend transition computation for monthly allowance + rollover bonusCredits.
+ * @param {Object} params Spend calculation inputs.
+ * @return {Object} Outcome payload and next state mutations.
+ */
+function computeCreditSpend({
+  account,
+  accountData = {},
+  periodData = {},
+  periodExists = false,
+  cost,
+  dayId,
+  periodId,
+}) {
+  let monthlyUsed = Math.max(0, Number(periodData.monthlyUsed || 0));
+  let dailyUsed = Math.max(0, Number(periodData.dailyUsed || 0));
+  const sameGrant =
+    periodExists &&
+    periodData.tier === account.tier &&
+    Number(periodData.monthlyGranted || 0) === account.entitlement.monthlyCredits;
+
+  if (!sameGrant) {
+    if (!periodExists) {
+      monthlyUsed = 0;
+    }
+    if (periodData.dailyDate !== dayId) {
+      dailyUsed = 0;
+    }
+  } else if (periodData.dailyDate !== dayId) {
+    dailyUsed = 0;
+  }
+
+  const remainingMonthly = Math.max(0, account.entitlement.monthlyCredits - monthlyUsed);
+  const bonusCredits = Math.max(0, Number(accountData.bonusCredits || 0));
+  const monthlyCost = Math.min(remainingMonthly, cost);
+  const bonusCost = cost - monthlyCost;
+
+  const effectiveDailyGuardrail =
+    bonusCost > 0 ?
+      Math.max(account.entitlement.dailyGuardrail, BONUS_DAILY_CAP_FLOOR) :
+      account.entitlement.dailyGuardrail;
+  const remainingDaily = Math.max(0, effectiveDailyGuardrail - dailyUsed);
+
+  if (bonusCost > bonusCredits) {
+    return {
+      allowed: false,
+      reason: "insufficient_credits",
+      cost,
+      monthlyCost: 0,
+      bonusCost: 0,
+      sameGrant,
+      monthlyUsed,
+      dailyUsed,
+      remainingMonthly,
+      remainingDaily,
+      bonusCredits,
+      accountId: account.accountId,
+      periodId,
+    };
+  }
+
+  if (remainingDaily < cost) {
+    return {
+      allowed: false,
+      reason: "daily_guardrail",
+      cost,
+      monthlyCost: 0,
+      bonusCost: 0,
+      sameGrant,
+      monthlyUsed,
+      dailyUsed,
+      remainingMonthly,
+      remainingDaily,
+      bonusCredits,
+      accountId: account.accountId,
+      periodId,
+    };
+  }
+
+  const nextMonthlyUsed = monthlyUsed + monthlyCost;
+  const nextDailyUsed = dailyUsed + cost;
+  const nextBonusCredits = bonusCredits - bonusCost;
+
+  return {
+    allowed: true,
+    cost,
+    monthlyCost,
+    bonusCost,
+    sameGrant,
+    monthlyUsed,
+    dailyUsed,
+    nextMonthlyUsed,
+    nextDailyUsed,
+    nextBonusCredits,
+    remainingMonthly: Math.max(0, account.entitlement.monthlyCredits - nextMonthlyUsed),
+    remainingDaily: Math.max(0, effectiveDailyGuardrail - nextDailyUsed),
+    bonusCredits: nextBonusCredits,
+    accountId: account.accountId,
+    periodId,
+  };
+}
+
+/**
+ * Pure credit refund transition computation enforcing ownership, window, and daily cap.
+ * @param {Object} params Refund calculation inputs.
+ * @return {Object} Refund outcome and next state mutations.
+ */
+function computeCreditRefund({
+  ledger = {},
+  ledgerExists = false,
+  accountData = {},
+  periodData = {},
+  callerUid,
+  dayId,
+  nowMs = Date.now(),
+}) {
+  if (!ledgerExists) {
+    return {refunded: false, reason: "not_found"};
+  }
+  if (ledger.userId !== callerUid) {
+    return {refunded: false, reason: "forbidden"};
+  }
+  if (ledger.status === "refunded") {
+    return {refunded: true, alreadyRefunded: true};
+  }
+
+  const createdAtMs = timestampToMillis(ledger.createdAt);
+  if (createdAtMs !== null && nowMs - createdAtMs > REFUND_WINDOW_MS) {
+    return {refunded: false, reason: "refund_window_expired"};
+  }
+
+  const currentRefundCount =
+    periodData.refundDayDate === dayId ?
+      Math.max(0, Number(periodData.dailyRefundCount || 0)) :
+      0;
+  if (currentRefundCount >= DAILY_REFUND_CAP) {
+    return {refunded: false, reason: "refund_limit_reached"};
+  }
+
+  const cost = Number(ledger.cost || 0);
+  if (!Number.isFinite(cost) || cost <= 0) {
+    return {refunded: false, reason: "invalid_cost"};
+  }
+
+  const monthlyCost =
+    ledger.monthlyCost !== undefined ?
+      Math.max(0, Number(ledger.monthlyCost || 0)) :
+      cost;
+  const bonusCost = Math.max(0, Number(ledger.bonusCost || 0));
+
+  const nextMonthlyUsed = Math.max(
+      0,
+      Number(periodData.monthlyUsed || 0) - monthlyCost,
+  );
+  const sameDay = periodData.dailyDate === ledger.dayId;
+  const nextDailyUsed = sameDay ?
+    Math.max(0, Number(periodData.dailyUsed || 0) - cost) :
+    Number(periodData.dailyUsed || 0);
+  const currentBonus = Math.max(0, Number(accountData.bonusCredits || 0));
+  const nextBonusCredits = currentBonus + bonusCost;
+
+  return {
+    refunded: true,
+    monthlyCost,
+    bonusCost,
+    nextMonthlyUsed,
+    nextDailyUsed,
+    nextBonusCredits,
+    nextRefundCount: currentRefundCount + 1,
+    refundDayDate: dayId,
+  };
+}
 
 const spendaicredit = onRequest(
     {
@@ -24,7 +217,7 @@ const spendaicredit = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({
           allowed: false,
@@ -52,30 +245,29 @@ const spendaicredit = onRequest(
       const now = new Date();
       const periodId = aiCreditPeriodId(now);
       const dayId = aiCreditDayId(now);
-      const account = await resolveAiCreditAccount(decoded.uid);
+      const account = await resolveAiCreditAccount(decoded.uid, now.getTime());
       const accountRef = db.collection("ai_credit_accounts").doc(account.accountId);
       const periodRef = accountRef.collection("periods").doc(periodId);
       const sourceId = safeString(req.body && req.body.sourceId, 240);
 
       const result = await db.runTransaction(async (transaction) => {
-        const periodSnapshot = await transaction.get(periodRef);
-        const period = periodSnapshot.exists ? periodSnapshot.data() : {};
+        const [accountSnapshot, periodSnapshot] = await transaction.getAll(
+            accountRef,
+            periodRef,
+        );
+        const accountData = accountSnapshot.exists ? accountSnapshot.data() || {} : {};
+        const periodData = periodSnapshot.exists ? periodSnapshot.data() || {} : {};
 
-        let monthlyUsed = Number(period.monthlyUsed || 0);
-        let dailyUsed = Number(period.dailyUsed || 0);
-        const sameGrant = periodSnapshot.exists &&
-          period.tier === account.tier &&
-          Number(period.monthlyGranted || 0) === account.entitlement.monthlyCredits;
+        const outcome = computeCreditSpend({
+          account,
+          accountData,
+          periodData,
+          periodExists: periodSnapshot.exists,
+          cost,
+          dayId,
+          periodId,
+        });
 
-        if (!sameGrant) {
-          monthlyUsed = 0;
-          dailyUsed = 0;
-        } else if (period.dailyDate !== dayId) {
-          dailyUsed = 0;
-        }
-
-        const remainingMonthly = account.entitlement.monthlyCredits - monthlyUsed;
-        const remainingDaily = account.entitlement.dailyGuardrail - dailyUsed;
         const accountPayload = {
           ownerType: account.ownerType,
           ownerId: account.ownerId,
@@ -86,57 +278,58 @@ const spendaicredit = onRequest(
           maxKitchens: account.entitlement.maxKitchens,
           updatedAt: FieldValue.serverTimestamp(),
         };
+        if (!accountSnapshot.exists && accountData.bonusCredits === undefined) {
+          accountPayload.bonusCredits = 0;
+        }
+
         const periodPayload = {
           tier: account.tier,
           monthlyGranted: account.entitlement.monthlyCredits,
-          monthlyUsed,
+          monthlyUsed: outcome.monthlyUsed,
           dailyGuardrail: account.entitlement.dailyGuardrail,
-          dailyUsed,
+          dailyUsed: outcome.dailyUsed,
           dailyDate: dayId,
           updatedAt: FieldValue.serverTimestamp(),
         };
 
-        if (!periodSnapshot.exists || !sameGrant) {
+        if (!periodSnapshot.exists || !outcome.sameGrant) {
           periodPayload.createdAt = FieldValue.serverTimestamp();
         }
 
         transaction.set(accountRef, accountPayload, {merge: true});
         transaction.set(periodRef, periodPayload, {merge: true});
 
-        if (remainingMonthly < cost) {
+        if (!outcome.allowed) {
           return {
             allowed: false,
-            reason: "insufficient_credits",
-            cost,
-            remainingMonthly,
-            remainingDaily,
-            accountId: account.accountId,
-            periodId,
-          };
-        }
-
-        if (remainingDaily < cost) {
-          return {
-            allowed: false,
-            reason: "daily_guardrail",
-            cost,
-            remainingMonthly,
-            remainingDaily,
-            accountId: account.accountId,
-            periodId,
+            reason: outcome.reason,
+            cost: outcome.cost,
+            remainingMonthly: outcome.remainingMonthly,
+            remainingDaily: outcome.remainingDaily,
+            bonusCredits: outcome.bonusCredits,
+            accountId: outcome.accountId,
+            periodId: outcome.periodId,
           };
         }
 
         const ledgerRef = periodRef.collection("ledger").doc();
         transaction.set(periodRef, {
-          monthlyUsed: monthlyUsed + cost,
-          dailyUsed: dailyUsed + cost,
+          monthlyUsed: outcome.nextMonthlyUsed,
+          dailyUsed: outcome.nextDailyUsed,
           updatedAt: FieldValue.serverTimestamp(),
         }, {merge: true});
+        if (outcome.bonusCost > 0) {
+          transaction.set(accountRef, {
+            bonusCredits: outcome.nextBonusCredits,
+            updatedAt: FieldValue.serverTimestamp(),
+          }, {merge: true});
+        }
         transaction.set(ledgerRef, {
           userId: decoded.uid,
           action,
           cost,
+          monthlyCost: outcome.monthlyCost,
+          bonusCost: outcome.bonusCost,
           sourceId,
           dayId,
           status: "spent",
@@ -150,8 +343,11 @@ const spendaicredit = onRequest(
           ledgerId: ledgerRef.id,
           action,
           cost,
-          remainingMonthly: remainingMonthly - cost,
-          remainingDaily: remainingDaily - cost,
+          monthlyCost: outcome.monthlyCost,
+          bonusCost: outcome.bonusCost,
+          remainingMonthly: outcome.remainingMonthly,
+          remainingDaily: outcome.remainingDaily,
+          bonusCredits: outcome.bonusCredits,
         };
       });
 
@@ -171,7 +367,7 @@ const refundaicredit = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({refunded: false, reason: "unauthenticated"});
       }
@@ -190,33 +386,46 @@ const refundaicredit = onRequest(
         return res.status(403).json({refunded: false, reason: "forbidden"});
       }
 
+      const now = new Date();
+      const dayId = aiCreditDayId(now);
       const periodRef = accountRef.collection("periods").doc(periodId);
       const ledgerRef = periodRef.collection("ledger").doc(ledgerId);
       const result = await db.runTransaction(async (transaction) => {
-        const ledgerSnapshot = await transaction.get(ledgerRef);
-        if (!ledgerSnapshot.exists) return {refunded: false, reason: "not_found"};
+        const [freshAccountSnapshot, periodSnapshot, ledgerSnapshot] =
+          await transaction.getAll(accountRef, periodRef, ledgerRef);
 
-        const ledger = ledgerSnapshot.data() || {};
-        if (ledger.userId !== decoded.uid || ledger.status === "refunded") {
-          return {refunded: ledger.status === "refunded"};
+        const outcome = computeCreditRefund({
+          ledger: ledgerSnapshot.exists ? ledgerSnapshot.data() || {} : {},
+          ledgerExists: ledgerSnapshot.exists,
+          accountData: freshAccountSnapshot.exists ?
+            freshAccountSnapshot.data() || {} :
+            {},
+          periodData: periodSnapshot.exists ? periodSnapshot.data() || {} : {},
+          callerUid: decoded.uid,
+          dayId,
+          nowMs: now.getTime(),
+        });
+
+        if (!outcome.refunded || outcome.alreadyRefunded) {
+          return {
+            refunded: Boolean(outcome.refunded),
+            reason: outcome.reason,
+          };
         }
-
-        const cost = Number(ledger.cost || 0);
-        if (!Number.isFinite(cost) || cost <= 0) {
-          return {refunded: false, reason: "invalid_cost"};
-        }
-
-        const periodSnapshot = await transaction.get(periodRef);
-        const period = periodSnapshot.data() || {};
-        const nextMonthlyUsed = Math.max(0, Number(period.monthlyUsed || 0) - cost);
-        const sameDay = period.dailyDate === ledger.dayId;
-        const nextDailyUsed = sameDay ? Math.max(0, Number(period.dailyUsed || 0) - cost) : period.dailyUsed || 0;
 
         transaction.set(periodRef, {
-          monthlyUsed: nextMonthlyUsed,
-          dailyUsed: nextDailyUsed,
+          monthlyUsed: outcome.nextMonthlyUsed,
+          dailyUsed: outcome.nextDailyUsed,
+          refundDayDate: outcome.refundDayDate,
+          dailyRefundCount: outcome.nextRefundCount,
           updatedAt: FieldValue.serverTimestamp(),
         }, {merge: true});
+        if (outcome.bonusCost > 0) {
+          transaction.set(accountRef, {
+            bonusCredits: outcome.nextBonusCredits,
+            updatedAt: FieldValue.serverTimestamp(),
+          }, {merge: true});
+        }
         transaction.update(ledgerRef, {
           status: "refunded",
           refundedAt: FieldValue.serverTimestamp(),
@@ -232,4 +441,9 @@ const refundaicredit = onRequest(
 module.exports = {
   spendaicredit,
   refundaicredit,
+  computeCreditSpend,
+  computeCreditRefund,
+  BONUS_DAILY_CAP_FLOOR,
+  REFUND_WINDOW_MS,
+  DAILY_REFUND_CAP,
 };

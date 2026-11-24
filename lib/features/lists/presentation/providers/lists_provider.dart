@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/slera_list_item.dart';
 import '../../domain/entities/slera_list.dart';
 
@@ -86,62 +85,6 @@ final listDetailProvider =
       });
 });
 
-/// Stream of saved video bites for the current user.
-final savedBitesProvider = StreamProvider<List<VideoPost>>((ref) {
-  final userId = ref.watch(currentUserIdProvider);
-  if (userId == null) return Stream.value([]);
-
-  final firestore = FirebaseFirestore.instance;
-
-  return firestore
-      .collection('users')
-      .doc(userId)
-      .collection('saved_bites')
-      .orderBy('savedAt', descending: true)
-      .limit(100)
-      .snapshots()
-      .asyncMap((snapshot) async {
-        if (snapshot.docs.isEmpty) return <VideoPost>[];
-
-        final biteIds = snapshot.docs.map((d) => d.id).toList();
-        final uniqueIds = biteIds
-            .where((id) => id.isNotEmpty)
-            .toSet()
-            .toList(growable: false);
-        if (uniqueIds.isEmpty) return <VideoPost>[];
-
-        final postsById = <String, VideoPost>{};
-        final chunks = <List<String>>[
-          for (var i = 0; i < uniqueIds.length; i += 30)
-            uniqueIds.sublist(
-              i,
-              (i + 30) < uniqueIds.length ? (i + 30) : uniqueIds.length,
-            ),
-        ];
-
-        try {
-          final snapshots = await Future.wait(
-            chunks.map(
-              (chunk) => firestore
-                  .collection('video_posts')
-                  .where(FieldPath.documentId, whereIn: chunk)
-                  .get(),
-            ),
-          );
-          for (final snap in snapshots) {
-            for (final doc in snap.docs) {
-              postsById[doc.id] = VideoPost.fromMap(doc.id, doc.data());
-            }
-          }
-        } catch (_) {}
-
-        return [
-          for (final biteId in biteIds)
-            if (postsById[biteId] != null) postsById[biteId]!,
-        ];
-      });
-});
-
 /// Controller for creating, updating, and managing collaborative lists.
 final listsControllerProvider =
     Provider<ListsController>((ref) => ListsController(ref));
@@ -157,6 +100,7 @@ class ListsController {
     required String title,
     String? description,
     bool isCollaborative = false,
+    String? visibility,
     String? householdId,
     List<String> collaboratorIds = const [],
     Map<String, Map<String, dynamic>> collaborators = const {},
@@ -188,6 +132,13 @@ class ListsController {
         ? [initialItem.refId]
         : <String>[];
 
+    final resolvedVisibility =
+        (visibility == 'public' ||
+            visibility == 'shared' ||
+            visibility == 'private')
+        ? visibility!
+        : (isCollaborative ? 'shared' : 'private');
+
     final list = SleraList(
       id: docRef.id,
       userId: user.id,
@@ -202,7 +153,7 @@ class ListsController {
       recipeIds: recipeIds,
       biteIds: biteIds,
       items: items,
-      visibility: isCollaborative ? 'shared' : 'private',
+      visibility: resolvedVisibility,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -319,7 +270,7 @@ class ListsController {
 
     await docRef.update({
       'isCollaborative': true,
-      'visibility': 'shared',
+      'visibility': list.visibility == 'public' ? 'public' : 'shared',
       'collaboratorIds': updatedCollabIds,
       'collaborators': updatedCollabs,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -350,12 +301,13 @@ class ListsController {
     });
   }
 
-  /// Updates list details (title, description, cover).
+  /// Updates list details (title, description, cover, visibility).
   Future<void> updateListDetails({
     required String listId,
     required String title,
     String? description,
     String? coverImageUrl,
+    String? visibility,
   }) async {
     final docRef = _firestore.collection('lists').doc(listId);
     final updates = <String, dynamic>{
@@ -364,36 +316,16 @@ class ListsController {
     };
     if (description != null) updates['description'] = description.trim();
     if (coverImageUrl != null) updates['coverImageUrl'] = coverImageUrl;
+    if (visibility == 'public' ||
+        visibility == 'shared' ||
+        visibility == 'private') {
+      updates['visibility'] = visibility;
+    }
     await docRef.update(updates);
   }
 
   /// Deletes a list (owner only).
   Future<void> deleteList(String listId) async {
     await _firestore.collection('lists').doc(listId).delete();
-  }
-
-  /// Toggles saving an individual video bite to the user's saved_bites.
-  Future<bool> toggleSaveBite(VideoPost bite) async {
-    final user = ref.read(authStateProvider).value;
-    if (user == null) return false;
-
-    final docRef = _firestore
-        .collection('users')
-        .doc(user.id)
-        .collection('saved_bites')
-        .doc(bite.id);
-
-    final snapshot = await docRef.get();
-    if (snapshot.exists) {
-      await docRef.delete();
-      return false;
-    } else {
-      await docRef.set({
-        'biteId': bite.id,
-        'recipeId': bite.recipeId ?? '',
-        'savedAt': FieldValue.serverTimestamp(),
-      });
-      return true;
-    }
   }
 }

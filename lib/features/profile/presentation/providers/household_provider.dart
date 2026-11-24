@@ -15,6 +15,11 @@ final userHouseholdsProvider = StreamProvider<List<Household>>((ref) {
     return Stream.value(const <Household>[]);
   }
 
+  final activeUid = FirebaseAuth.instance.currentUser?.uid;
+  if (activeUid == null || activeUid != householdKey.userId) {
+    return Stream.value(const <Household>[]);
+  }
+
   return FirebaseFirestore.instance
       .collection('households')
       .where('memberIds', arrayContains: householdKey.userId)

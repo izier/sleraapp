@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/taste_rescue_ai_service.dart';
+import '../../../../shared/widgets/ads/earn_ai_credits_ad_button.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
@@ -12,7 +15,9 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -58,6 +63,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
   final _aiPromptController = TextEditingController();
   bool _isAiDiagnosing = false;
   TasteRescueAiResponse? _aiResponse;
+  String? _aiErrorMessage;
+  AiCreditDenialReason? _aiDenialReason;
   bool _showAiTab = false;
   int _selectedDishContext = 0; // 0: All, 1: Soup/Sauce, 2: Stir-fry/Dry
 
@@ -77,9 +84,50 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
     final query = _aiPromptController.text.trim();
     if (query.isEmpty) return;
 
+    final t = AppLocalizations.of(context);
+    final user = ref.read(authStateProvider).asData?.value;
+    if (user == null) {
+      setState(() {
+        _aiErrorMessage = t?.notAuthenticated ?? 'Sign in first to ask AI Chef.';
+        _aiDenialReason = AiCreditDenialReason.unauthenticated;
+      });
+      return;
+    }
+
     setState(() {
       _isAiDiagnosing = true;
+      _aiErrorMessage = null;
+      _aiDenialReason = null;
     });
+
+    final creditResult = await ref.read(aiCreditServiceProvider).spend(
+          user: user,
+          action: AiCreditAction.tasteRescueAi,
+          sourceId: widget.recipe.id,
+        );
+    if (!creditResult.allowed) {
+      if (mounted) {
+        final reason = creditResult.reason ?? AiCreditDenialReason.unavailable;
+        final msg = switch (reason) {
+          AiCreditDenialReason.insufficientCredits =>
+            t?.aiCreditsInsufficient ?? 'Not enough AI credits for this action.',
+          AiCreditDenialReason.dailyGuardrail =>
+            t?.aiCreditsDailyGuardrail ??
+                "Today's AI safety limit has been reached. Try again tomorrow.",
+          AiCreditDenialReason.unauthenticated =>
+            t?.notAuthenticated ?? 'Sign in first to ask AI Chef.',
+          _ =>
+            t?.aiCreditsUnavailable ??
+                'AI credits are temporarily unavailable. Please try again soon.',
+        };
+        setState(() {
+          _isAiDiagnosing = false;
+          _aiErrorMessage = msg;
+          _aiDenialReason = reason;
+        });
+      }
+      return;
+    }
 
     final currentStep = widget.currentStepIndex < widget.recipe.steps.length
         ? widget.recipe.steps[widget.currentStepIndex]
@@ -99,6 +147,9 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
     try {
       final aiService = ref.read(tasteRescueAiServiceProvider);
       final response = await aiService.diagnoseAndRescue(request);
+      if (response.isFallback) {
+        await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      }
       if (mounted) {
         setState(() {
           _aiResponse = response;
@@ -106,6 +157,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
         });
       }
     } catch (_) {
+      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
       if (mounted) {
         setState(() {
           _aiResponse = TasteRescueAiResponse.fallback(isIndonesian: isIndonesian);
@@ -502,6 +554,41 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           ? null
                           : () => _submitAiDiagnosis(pantryLines, isIndonesian),
                     ),
+                    if (_aiErrorMessage != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      SleraCard.outlined(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        borderColor: ext.errorText.withValues(alpha: 0.4),
+                        color: ext.errorBg,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              _aiErrorMessage!,
+                              style: AppTypography.footnote.copyWith(
+                                color: ext.errorText,
+                              ),
+                            ),
+                            if (_aiDenialReason ==
+                                    AiCreditDenialReason.insufficientCredits ||
+                                _aiDenialReason ==
+                                    AiCreditDenialReason.dailyGuardrail) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              SleraButton.filled(
+                                size: SleraButtonSize.small,
+                                label: t.aiCreditUpgradeCta,
+                                onPressed: () => AppPaywallSheet.show(
+                                  context,
+                                  reason: _aiErrorMessage,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              const EarnAiCreditsAdButton(compact: true),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
 
                     if (_aiResponse != null)

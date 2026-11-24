@@ -1,21 +1,29 @@
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
+import '../../../plates/presentation/widgets/share_plate_sheet.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
+import '../../domain/services/user_feed_affinity_service.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/social/social_action_bar.dart';
+import '../../../../shared/widgets/social/threaded_comments_sheet.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -33,12 +41,10 @@ import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/domain/services/recipe_trust_signals.dart';
 import '../../../recipe/presentation/widgets/rating_list_sheet.dart';
 import '../../../recipe/presentation/widgets/recipe_trust_labels.dart';
+import '../../../social/presentation/providers/repost_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-
-final RegExp _firstDigitsRegex = RegExp(r'\d+');
 
 class RecipeCard extends ConsumerWidget {
   const RecipeCard({
@@ -141,207 +147,19 @@ class RecipeCard extends ConsumerWidget {
         youtubeVideoThumbnailUrl(recipe.videoUrl ?? recipe.sourceUrl);
 
     if (expanded) {
-      final expandedCard = SleraCard.elevated(
-        padding: EdgeInsets.zero,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Stack(
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: RecipeImage(
-                    url: cardImageUrl,
-                    borderRadius: BorderRadius.zero,
-                  ),
-                ),
-                if (missingCount == 0 && recipe.ingredients.isNotEmpty)
-                  Positioned(
-                    top: AppSpacing.sm,
-                    right: AppSpacing.sm,
-                    child: SleraBadge(
-                      label: t.readyToCook,
-                      tone: SleraBadgeTone.success,
-                      icon: AppIcons.checkCircle,
-                      solid: true,
-                    ),
-                  ),
-                Positioned(
-                  bottom: AppSpacing.sm,
-                  left: AppSpacing.sm,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs6,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: AppColors.overlayMid,
-                      borderRadius: AppRadius.xsRadius,
-                    ),
-                    child: _RecipeRatingBadge(recipe: recipe, onDark: true),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          recipe.title,
-                          style: AppTypography.headline.copyWith(
-                            color: ext.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (duration != null)
-                        _Metric(icon: AppIcons.timer, label: duration),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  if (recipe.sourceAuthor != null)
-                    Row(
-                      children: [
-                        AppIcon(
-                          AppIcons.profile,
-                          size: AppIconSize.xs,
-                          color: ext.primaryText,
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        Expanded(
-                          child: Text(
-                            t.byAuthor(recipe.sourceAuthor!),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.footnoteEmphasized.copyWith(
-                              color: ext.primaryText,
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (authorProfile != null)
-                    Row(
-                      children: [
-                        UserAvatar(url: authorProfile!.avatarUrl, radius: 10),
-                        const SizedBox(width: AppSpacing.xs6),
-                        Flexible(
-                          child: Text(
-                            authorProfile!.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.footnote.copyWith(
-                              color: ext.textSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        UserTierBadge(
-                          tier: authorProfile!.subscriptionTier,
-                          size: 13,
-                        ),
-                      ],
-                    )
-                  else
-                    authorAsync.when(
-                      data: (author) => author != null
-                          ? Row(
-                              children: [
-                                UserAvatar(url: author.avatarUrl, radius: 10),
-                                const SizedBox(width: AppSpacing.xs6),
-                                Flexible(
-                                  child: Text(
-                                    author.displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.footnote.copyWith(
-                                      color: ext.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.xs),
-                                UserTierBadge(
-                                  tier: author.subscriptionTier,
-                                  size: 13,
-                                ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-                      loading: () => const SizedBox.shrink(),
-                      error: (_, _) => const SizedBox.shrink(),
-                    ),
-                  const SizedBox(height: AppSpacing.sm),
-                  RecipeTrustLabels(recipe: recipe, maxLabels: 3),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (recipe.description.isNotEmpty) ...[
-                    Text(
-                      recipe.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.footnote.copyWith(
-                        color: ext.textSecondary,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      if (matchedAllergens.isNotEmpty)
-                        _TagBadge(
-                          label: t.pantryAllergenWarning(
-                            matchedAllergens.first,
-                          ),
-                          tone: SleraBadgeTone.error,
-                        ),
-                      if (matchedProhibitions.isNotEmpty)
-                        _TagBadge(
-                          label: matchedProhibitions.first,
-                          tone: SleraBadgeTone.warning,
-                        ),
-                      if (matchedCustom.isNotEmpty)
-                        _TagBadge(
-                          label: matchedCustom.first,
-                          tone: SleraBadgeTone.neutral,
-                        ),
-                      if (missingCount > 0)
-                        _TagBadge(
-                          label:
-                              '${t.servingCountOther(missingCount).toString().replaceFirst(_firstDigitsRegex, missingCount.toString()).split(' ').first} ${t.missingIngredients.toLowerCase()}',
-                          tone: SleraBadgeTone.error,
-                        )
-                      else if (recipe.ingredients.isNotEmpty)
-                        _TagBadge(
-                          label: t.allIngredientsInStock,
-                          tone: SleraBadgeTone.success,
-                        ),
-                      ...sortedTags
-                          .take(2)
-                          .map(
-                            (tag) => _TagBadge(
-                              label: tag,
-                              onTap: onTagTap != null
-                                  ? () => onTagTap!(tag)
-                                  : null,
-                            ),
-                          ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      return _SocialExpandedRecipeCard(
+        recipe: recipe,
+        onTap: onTap ?? () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+        trailing: actualTrailing,
+        authorProfile: authorProfile ?? authorAsync.asData?.value,
+        missingCount: missingCount,
+        duration: duration,
+        matchedAllergens: matchedAllergens,
+        matchedProhibitions: matchedProhibitions,
+        matchedCustom: matchedCustom,
+        sortedTags: sortedTags,
+        onTagTap: onTagTap,
       );
-      return RepaintBoundary(child: expandedCard);
     }
 
     final standardCard = SleraCard.elevated(
@@ -604,79 +422,72 @@ class _StandardRecipeMenu extends ConsumerWidget {
     );
     final isSaved = overrideIsSaved ?? savedInSet ?? recipe.isSavedByMe;
 
-    return PopupMenuButton<String>(
-      icon: AppIcon(
-        AppIcons.ellipsisVertical,
-        color: ext.textSecondary,
-        size: AppIconSize.control,
+    return SleraIconButton.ghost(
+      appIcon: AppIcons.more,
+      size: SleraIconButtonSize.small,
+      iconColor: ext.textSecondary,
+      tooltip: t.menu,
+      onPressed: () => AppBottomSheet.showActionMenu(
+        context: context,
+        items: [
+          SleraActionSheetItem(
+            title: isSaved ? t.removeFromSaved : t.saveRecipe,
+            svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
+            iconColor: isSaved ? ext.primaryText : null,
+            onTap: () => social.toggleSave(recipe.id, isSaved),
+          ),
+          SleraActionSheetItem(
+            title: t.activeCooking,
+            svgAsset: SleraIcons.flame,
+            iconColor: ext.errorText,
+            showDividerBefore: true,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'cooking'),
+          ),
+          SleraActionSheetItem(
+            title: t.cookAsap,
+            svgAsset: SleraIcons.timer,
+            iconColor: ext.warningText,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'asap'),
+          ),
+          SleraActionSheetItem(
+            title: t.quickPlan,
+            svgAsset: SleraIcons.calendar_schedule,
+            iconColor: ext.primaryText,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'planned'),
+          ),
+          SleraActionSheetItem(
+            title: t.scheduleMeal,
+            svgAsset: SleraIcons.calendar,
+            iconColor: ext.infoText,
+            onTap: () {
+              MealPlanSchedulingSheet.show(
+                context: context,
+                recipeId: recipe.id,
+                recipeTitle: recipe.title,
+                defaultServings: recipe.servings,
+              ).then((result) {
+                if (result != null) {
+                  social.togglePlan(
+                    recipe.id,
+                    false,
+                    type: result.type,
+                    plannedFor: result.plannedFor,
+                    servings: result.servings,
+                    leftoversPlanned: result.leftoversPlanned,
+                    leftoverServings: result.leftoverServings,
+                  );
+                }
+              });
+            },
+          ),
+          SleraActionSheetItem(
+            title: t.share,
+            svgAsset: SleraIcons.share,
+            showDividerBefore: true,
+            onTap: () => _shareRecipe(context, ref),
+          ),
+        ],
       ),
-      onSelected: (value) {
-        if (value == 'save') {
-          social.toggleSave(recipe.id, isSaved);
-        } else if (value == 'share') {
-          _shareRecipe(context, ref);
-        } else if (value == 'schedule') {
-          MealPlanSchedulingSheet.show(
-            context: context,
-            recipeId: recipe.id,
-            recipeTitle: recipe.title,
-            defaultServings: recipe.servings,
-          ).then((result) {
-            if (result != null) {
-              social.togglePlan(
-                recipe.id,
-                false,
-                type: result.type,
-                plannedFor: result.plannedFor,
-                servings: result.servings,
-                leftoversPlanned: result.leftoversPlanned,
-                leftoverServings: result.leftoverServings,
-              );
-            }
-          });
-        } else {
-          social.togglePlan(recipe.id, false, type: value);
-        }
-      },
-      itemBuilder: (context) => [
-        SleraPopupMenuItem(
-          value: 'save',
-          text: isSaved ? t.removedFromSaved : t.saveRecipe,
-          svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
-          color: isSaved ? ext.primaryText : null,
-        ),
-        const PopupMenuDivider(),
-        SleraPopupMenuItem(
-          value: 'cooking',
-          text: t.activeCooking,
-          svgAsset: SleraIcons.flame,
-          color: ext.errorText,
-        ),
-        SleraPopupMenuItem(
-          value: 'asap',
-          text: t.cookAsap,
-          svgAsset: SleraIcons.timer,
-          color: ext.warningText,
-        ),
-        SleraPopupMenuItem(
-          value: 'planned',
-          text: t.quickPlan,
-          svgAsset: SleraIcons.calendar_schedule,
-          color: ext.primaryText,
-        ),
-        SleraPopupMenuItem(
-          value: 'schedule',
-          text: t.scheduleMeal,
-          svgAsset: SleraIcons.calendar,
-          color: ext.infoText,
-        ),
-        const PopupMenuDivider(),
-        SleraPopupMenuItem(
-          value: 'share',
-          text: t.share,
-          svgAsset: SleraIcons.share,
-        ),
-      ],
     );
   }
 
@@ -888,5 +699,653 @@ class _TagBadge extends StatelessWidget {
     }
 
     return badge;
+  }
+}
+
+class _SocialExpandedRecipeCard extends ConsumerStatefulWidget {
+  const _SocialExpandedRecipeCard({
+    required this.recipe,
+    required this.onTap,
+    required this.trailing,
+    required this.authorProfile,
+    required this.missingCount,
+    required this.duration,
+    required this.matchedAllergens,
+    required this.matchedProhibitions,
+    required this.matchedCustom,
+    required this.sortedTags,
+    this.onTagTap,
+  });
+
+  final Recipe recipe;
+  final VoidCallback onTap;
+  final Widget trailing;
+  final UserProfile? authorProfile;
+  final int missingCount;
+  final String? duration;
+  final List<String> matchedAllergens;
+  final List<String> matchedProhibitions;
+  final List<String> matchedCustom;
+  final List<String> sortedTags;
+  final ValueChanged<String>? onTagTap;
+
+  @override
+  ConsumerState<_SocialExpandedRecipeCard> createState() =>
+      _SocialExpandedRecipeCardState();
+}
+
+class _SocialExpandedRecipeCardState
+    extends ConsumerState<_SocialExpandedRecipeCard> {
+  final PageController _carouselController = PageController();
+  int _carouselIndex = 0;
+
+  @override
+  void dispose() {
+    _carouselController.dispose();
+    super.dispose();
+  }
+
+  List<String> _collectImages(Recipe recipe) {
+    final seen = <String>{};
+    final result = <String>[];
+    void addIfValid(String? raw) {
+      final clean = raw?.trim() ?? '';
+      if (clean.isNotEmpty && seen.add(clean)) {
+        result.add(clean);
+      }
+    }
+
+    addIfValid(recipe.mainImageUrl);
+    for (final url in recipe.imageUrls) {
+      addIfValid(url);
+    }
+    addIfValid(recipe.thumbnailUrl);
+    if (result.isEmpty) {
+      addIfValid(youtubeVideoThumbnailUrl(recipe.videoUrl ?? recipe.sourceUrl));
+    }
+    return result;
+  }
+
+  void _showRepostOrQuoteSheet(BuildContext context, bool isReposted) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final recipe = widget.recipe;
+
+    AppBottomSheet.showActionMenu(
+      context: context,
+      title: t.repostRecipeAction,
+      items: [
+        SleraActionSheetItem(
+          title: isReposted ? t.removeRepost : t.repostRecipeAction,
+          svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
+          iconColor: isReposted ? ext.successText : ext.primaryText,
+          onTap: () async {
+            final added = await ref
+                .read(repostControllerProvider)
+                .toggleRepost(
+                  targetId: recipe.id,
+                  targetType: 'recipe',
+                  targetTitle: recipe.title,
+                  targetImageUrl:
+                      recipe.mainImageUrl ??
+                      (recipe.imageUrls.isNotEmpty
+                          ? recipe.imageUrls.first
+                          : null),
+                  originalAuthorId: recipe.authorId,
+                  originalAuthorName: recipe.authorName ?? recipe.sourceAuthor,
+                );
+            if (context.mounted) {
+              if (added) {
+                await ref
+                    .read(userFeedAffinityServiceProvider)
+                    .recordRecipeInteraction(recipe, weight: 5.0);
+                if (context.mounted) {
+                  SleraToast.success(context, t.repostRecipeSuccess);
+                }
+              } else {
+                SleraToast.info(context, t.repostRemoved);
+              }
+            }
+          },
+        ),
+        SleraActionSheetItem(
+          title: t.quoteWithPlateAction,
+          appIcon: AppIcons.star,
+          iconColor: ext.starColor,
+          onTap: () => SharePlateSheet.show(
+            context,
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final t = AppLocalizations.of(context)!;
+    final recipe = widget.recipe;
+    final images = _collectImages(recipe);
+    final hasVideo = recipe.videoUrl != null && recipe.videoUrl!.isNotEmpty;
+
+    final social = ref.read(socialActionsProvider.notifier);
+    final parentId = RecipeSocialOverridesNotifier.parentId(recipe.id);
+    final override = ref.watch(
+      recipeSocialOverridesProvider.select((map) => map[parentId]),
+    );
+    final savedInSet = ref.watch(
+      userSavedRecipeIdsProvider.select(
+        (asyncIds) => asyncIds.value?.contains(parentId),
+      ),
+    );
+
+    final isLiked = override?.isLiked ?? recipe.isLikedByMe;
+    final likesCount = resolveDisplayedSocialCount(
+      serverCount: recipe.likesCount,
+      delta: override?.likesDelta ?? 0,
+      isActive: isLiked,
+    );
+    final isSaved = override?.isSaved ?? savedInSet ?? recipe.isSavedByMe;
+    final isReposted =
+        override?.isReposted ??
+        ref.watch(isItemRepostedProvider(recipe.id)).asData?.value ??
+        false;
+    final repostsCount = resolveDisplayedSocialCount(
+      serverCount: recipe.repostsCount,
+      delta: override?.repostsDelta ?? 0,
+      isActive: isReposted,
+    );
+
+    final dateLabel = DateFormat.MMMd().format(recipe.createdAt);
+    final author = widget.authorProfile;
+    final authorLabel = recipe.sourceAuthor?.isNotEmpty == true
+        ? recipe.sourceAuthor!
+        : (author?.displayName.isNotEmpty == true
+              ? author!.displayName
+              : (recipe.authorName?.isNotEmpty == true
+                    ? recipe.authorName!
+                    : 'Slera'));
+    final canOpenProfile =
+        recipe.sourceAuthor == null &&
+        recipe.authorId.isNotEmpty &&
+        recipe.authorId != 'external_source';
+
+    return RepaintBoundary(
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        onTap: () {
+          ref
+              .read(userFeedAffinityServiceProvider)
+              .recordRecipeInteraction(recipe, weight: 1.0);
+          widget.onTap();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildAuthorHeader(
+              context: context,
+              ext: ext,
+              t: t,
+              author: author,
+              authorLabel: authorLabel,
+              dateLabel: dateLabel,
+              canOpenProfile: canOpenProfile,
+              recipeId: recipe.authorId,
+              showRecipeBadge: images.isEmpty,
+            ),
+            if (images.isNotEmpty) ...[
+              _buildMediaCarousel(
+                context: context,
+                t: t,
+                recipe: recipe,
+                images: images,
+                hasVideo: hasVideo,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.cardPadding,
+                  AppSpacing.sm,
+                  AppSpacing.cardPadding,
+                  AppSpacing.xs,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      recipe.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headline.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                    if (recipe.description.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        recipe.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.footnote.copyWith(
+                          color: ext.textSecondary,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildMetaAndCueRow(
+                      t: t,
+                      ext: ext,
+                      recipe: recipe,
+                      includeIngredientCount: false,
+                    ),
+                  ],
+                ),
+              ),
+            ] else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.cardPadding,
+                  AppSpacing.xxs,
+                  AppSpacing.cardPadding,
+                  AppSpacing.xs,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: ext.surfaceAltColor,
+                    borderRadius: AppRadius.mdRadius,
+                    border: Border.all(color: ext.borderHairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              recipe.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.headline.copyWith(
+                                color: ext.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (recipe.ratingCount > 0) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            _RecipeRatingBadge(recipe: recipe),
+                          ],
+                        ],
+                      ),
+                      if (recipe.description.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          recipe.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.footnote.copyWith(
+                            color: ext.textSecondary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildMetaAndCueRow(
+                        t: t,
+                        ext: ext,
+                        recipe: recipe,
+                        includeIngredientCount: true,
+                      ),
+                      if (recipe.ingredients.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          recipe.ingredients
+                              .take(4)
+                              .map((ing) => ing.name.trim())
+                              .where((n) => n.isNotEmpty)
+                              .join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            SocialActionBar(
+              isLiked: isLiked,
+              likesCount: likesCount,
+              onLikeTap: () {
+                if (!requireSignedInUser(context, ref)) return;
+                if (!isLiked) {
+                  ref
+                      .read(userFeedAffinityServiceProvider)
+                      .recordRecipeInteraction(recipe, weight: 3.0);
+                }
+                social.toggleLike(recipe.id, isLiked);
+              },
+              commentsCount: recipe.commentsCount,
+              onCommentTap: () {
+                ref
+                    .read(userFeedAffinityServiceProvider)
+                    .recordRecipeInteraction(recipe, weight: 2.0);
+                ThreadedCommentsSheet.showForRecipe(
+                  context,
+                  recipeId: recipe.id,
+                );
+              },
+              isReposted: isReposted,
+              repostsCount: repostsCount,
+              onRepostTap: () {
+                if (!requireSignedInUser(context, ref)) return;
+                _showRepostOrQuoteSheet(context, isReposted);
+              },
+              isSaved: isSaved,
+              onSaveTap: () {
+                if (!requireSignedInUser(context, ref)) return;
+                if (!isSaved) {
+                  ref
+                      .read(userFeedAffinityServiceProvider)
+                      .recordRecipeInteraction(recipe, weight: 4.0);
+                }
+                social.toggleSave(recipe.id, isSaved);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAuthorHeader({
+    required BuildContext context,
+    required AppThemeExtension ext,
+    required AppLocalizations t,
+    required UserProfile? author,
+    required String authorLabel,
+    required String dateLabel,
+    required bool canOpenProfile,
+    required String recipeId,
+    required bool showRecipeBadge,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.cardPadding,
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: canOpenProfile
+                  ? () => context.push(RouteNames.userProfilePath(recipeId))
+                  : null,
+              borderRadius: AppRadius.smRadius,
+              child: Row(
+                children: [
+                  UserAvatar(url: author?.avatarUrl, radius: 16),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                authorLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                              ),
+                            ),
+                            if (author != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              UserTierBadge(
+                                tier: author.subscriptionTier,
+                                size: 13,
+                              ),
+                            ],
+                          ],
+                        ),
+                        Text(
+                          dateLabel,
+                          style: AppTypography.caption2.copyWith(
+                            color: ext.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (showRecipeBadge) ...[
+            SleraBadge(
+              label: t.recipe,
+              tone: SleraBadgeTone.primary,
+              compact: true,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          widget.trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaCarousel({
+    required BuildContext context,
+    required AppLocalizations t,
+    required Recipe recipe,
+    required List<String> images,
+    required bool hasVideo,
+  }) {
+    return Stack(
+      children: [
+        AspectRatio(
+          aspectRatio: 4 / 3,
+          child: images.length == 1
+              ? RecipeImage(
+                  url: images.first,
+                  borderRadius: BorderRadius.zero,
+                )
+              : PageView.builder(
+                  controller: _carouselController,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: images.length,
+                  onPageChanged: (index) =>
+                      setState(() => _carouselIndex = index),
+                  itemBuilder: (context, index) => RecipeImage(
+                    url: images[index],
+                    borderRadius: BorderRadius.zero,
+                  ),
+                ),
+        ),
+        if (hasVideo)
+          Positioned(
+            top: AppSpacing.sm,
+            left: AppSpacing.sm,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs6,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.overlayMid,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppIcon(
+                    AppIcons.play,
+                    selected: true,
+                    color: AppColors.textOnDark,
+                    size: AppIconSize.micro,
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Text(
+                    t.chatVideo,
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      color: AppColors.textOnDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (widget.missingCount == 0 && recipe.ingredients.isNotEmpty)
+          Positioned(
+            top: AppSpacing.sm,
+            right: AppSpacing.sm,
+            child: SleraBadge(
+              label: t.readyToCook,
+              tone: SleraBadgeTone.success,
+              icon: AppIcons.checkCircle,
+              solid: true,
+            ),
+          ),
+        if (recipe.ratingCount > 0)
+          Positioned(
+            bottom: AppSpacing.sm,
+            left: AppSpacing.sm,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs6,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.overlayMid,
+                borderRadius: AppRadius.xsRadius,
+              ),
+              child: _RecipeRatingBadge(recipe: recipe, onDark: true),
+            ),
+          ),
+        if (images.length > 1) ...[
+          Positioned(
+            bottom: AppSpacing.sm,
+            right: AppSpacing.sm,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs6,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.overlayMid,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Text(
+                '${_carouselIndex + 1}/${images.length}',
+                style: AppTypography.caption2Emphasized.copyWith(
+                  color: AppColors.textOnDark,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: AppSpacing.sm + 4,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < images.length; i++)
+                  Container(
+                    width: i == _carouselIndex ? 14 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: i == _carouselIndex
+                          ? AppColors.textOnDark
+                          : AppColors.textOnDark.withValues(alpha: 0.45),
+                      borderRadius: AppRadius.pillRadius,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMetaAndCueRow({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required Recipe recipe,
+    required bool includeIngredientCount,
+  }) {
+    Widget? cueBadge;
+    if (widget.matchedAllergens.isNotEmpty) {
+      cueBadge = _TagBadge(
+        label: t.pantryAllergenWarning(widget.matchedAllergens.first),
+        tone: SleraBadgeTone.error,
+      );
+    } else if (widget.matchedProhibitions.isNotEmpty) {
+      cueBadge = _TagBadge(
+        label: widget.matchedProhibitions.first,
+        tone: SleraBadgeTone.warning,
+      );
+    } else if (recipe.ingredients.isNotEmpty && widget.missingCount == 0) {
+      cueBadge = _TagBadge(
+        label: t.readyToCook,
+        tone: SleraBadgeTone.success,
+      );
+    } else if (recipe.ingredients.isNotEmpty && widget.missingCount <= 2) {
+      cueBadge = _TagBadge(
+        label: t.missingItemsCount(widget.missingCount),
+        tone: SleraBadgeTone.warning,
+      );
+    } else if (widget.sortedTags.isNotEmpty) {
+      final firstTag = widget.sortedTags.first;
+      cueBadge = _TagBadge(
+        label: firstTag,
+        onTap: widget.onTagTap != null ? () => widget.onTagTap!(firstTag) : null,
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (widget.duration != null)
+                _Metric(icon: AppIcons.timer, label: widget.duration!),
+              _Metric(
+                icon: AppIcons.people,
+                label: _servingCountLabel(t, recipe.servings),
+              ),
+              if (includeIngredientCount && recipe.ingredients.isNotEmpty)
+                Text(
+                  t.ingredientCountLabel(recipe.ingredients.length),
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (cueBadge != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          cueBadge,
+        ],
+      ],
+    );
   }
 }

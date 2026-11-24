@@ -426,7 +426,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
               suffixWidget: _isSearching
                   ? const Padding(
                       padding: EdgeInsets.all(AppSpacing.sm),
-                      child: AppleLoadingIndicator(size: 14),
+                      child: AppleLoadingIndicator.small(),
                     )
                   : (_searchController.text.isNotEmpty
                       ? SleraIconButton.ghost(

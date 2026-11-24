@@ -13,24 +13,32 @@ class RecipeSocialOverride {
     this.likesDelta = 0,
     this.isSaved,
     this.isPlanned,
+    this.isReposted,
+    this.repostsDelta = 0,
   });
 
   final bool? isLiked;
   final int likesDelta;
   final bool? isSaved;
   final bool? isPlanned;
+  final bool? isReposted;
+  final int repostsDelta;
 
   RecipeSocialOverride copyWith({
     bool? isLiked,
     int? likesDelta,
     bool? isSaved,
     bool? isPlanned,
+    bool? isReposted,
+    int? repostsDelta,
   }) {
     return RecipeSocialOverride(
       isLiked: isLiked ?? this.isLiked,
       likesDelta: likesDelta ?? this.likesDelta,
       isSaved: isSaved ?? this.isSaved,
       isPlanned: isPlanned ?? this.isPlanned,
+      isReposted: isReposted ?? this.isReposted,
+      repostsDelta: repostsDelta ?? this.repostsDelta,
     );
   }
 }
@@ -363,18 +371,20 @@ class SocialActionsNotifier extends Notifier<void> {
   }
 
   Future<void> editComment(
-    String recipeId,
+    String targetId,
     String commentId,
     String newText, {
     String? parentId,
+    String collectionName = 'recipes',
   }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null || newText.trim().isEmpty) return;
 
-    final realRecipeId = _parentRecipeId(recipeId);
+    final resolvedId =
+        collectionName == 'recipes' ? _parentRecipeId(targetId) : targetId;
     final doc = FirebaseFirestore.instance
-        .collection('recipes')
-        .doc(realRecipeId);
+        .collection(collectionName)
+        .doc(resolvedId);
     final commentDoc = parentId == null
         ? doc.collection('comments').doc(commentId)
         : doc
@@ -390,17 +400,19 @@ class SocialActionsNotifier extends Notifier<void> {
   }
 
   Future<void> deleteComment(
-    String recipeId,
+    String targetId,
     String commentId, {
     String? parentId,
+    String collectionName = 'recipes',
   }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final realRecipeId = _parentRecipeId(recipeId);
+    final resolvedId =
+        collectionName == 'recipes' ? _parentRecipeId(targetId) : targetId;
     final doc = FirebaseFirestore.instance
-        .collection('recipes')
-        .doc(realRecipeId);
+        .collection(collectionName)
+        .doc(resolvedId);
     final commentDoc = parentId == null
         ? doc.collection('comments').doc(commentId)
         : doc
@@ -476,49 +488,86 @@ class SocialActionsNotifier extends Notifier<void> {
   }
 
   Future<void> postComment(
-    String recipeId,
+    String targetId,
     String text, {
     String? parentId,
+    String collectionName = 'recipes',
+    String? attachedRecipeId,
+    String? attachedRecipeTitle,
+    String? attachedRecipeImageUrl,
+    String? photoUrl,
   }) async {
     final user = ref.read(authStateProvider).value;
-    if (user == null || text.trim().isEmpty) return;
+    final cleanText = text.trim();
+    final cleanRecipeId = attachedRecipeId?.trim();
+    final hasRecipe = cleanRecipeId != null && cleanRecipeId.isNotEmpty;
+    final cleanPhotoUrl = _sanitizeHttpsUrl(photoUrl);
+    if (user == null ||
+        (cleanText.isEmpty && !hasRecipe && cleanPhotoUrl == null)) {
+      return;
+    }
 
-    final realRecipeId = _parentRecipeId(recipeId);
+    final resolvedId =
+        collectionName == 'recipes' ? _parentRecipeId(targetId) : targetId;
     final doc = FirebaseFirestore.instance
-        .collection('recipes')
-        .doc(realRecipeId);
+        .collection(collectionName)
+        .doc(resolvedId);
     final commentDoc = parentId == null
         ? doc.collection('comments').doc()
         : doc.collection('comments').doc(parentId).collection('replies').doc();
+
+    final cleanRecipeTitle = attachedRecipeTitle?.trim();
+    final cleanRecipeImage = _sanitizeHttpsUrl(attachedRecipeImageUrl);
 
     await commentDoc.set({
       'userId': user.id,
       'username': user.username,
       'displayName': user.displayName,
       'avatarUrl': user.avatarUrl,
-      'text': text.trim(),
+      'text': cleanText.length > 1000 ? cleanText.substring(0, 1000) : cleanText,
       'createdAt': FieldValue.serverTimestamp(),
       'likes': {},
       'likesCount': 0,
       'replyCount': 0,
       'parentId': parentId,
       'type': 'comment',
+      if (hasRecipe)
+        'attachedRecipeId': cleanRecipeId.length > 128
+            ? cleanRecipeId.substring(0, 128)
+            : cleanRecipeId,
+      if (hasRecipe && cleanRecipeTitle != null && cleanRecipeTitle.isNotEmpty)
+        'attachedRecipeTitle': cleanRecipeTitle.length > 300
+            ? cleanRecipeTitle.substring(0, 300)
+            : cleanRecipeTitle,
+      if (hasRecipe && cleanRecipeImage != null)
+        'attachedRecipeImageUrl': cleanRecipeImage,
+      'photoUrl': ?cleanPhotoUrl,
     });
   }
 
+  static String? _sanitizeHttpsUrl(String? raw) {
+    final clean = raw?.trim() ?? '';
+    if (clean.isEmpty || clean.length > 1000 || !clean.startsWith('https://')) {
+      return null;
+    }
+    return clean;
+  }
+
   Future<void> toggleCommentLike(
-    String recipeId,
+    String targetId,
     String commentId,
     bool currentlyLiked, {
     String? parentId,
+    String collectionName = 'recipes',
   }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final realRecipeId = _parentRecipeId(recipeId);
+    final resolvedId =
+        collectionName == 'recipes' ? _parentRecipeId(targetId) : targetId;
     final doc = FirebaseFirestore.instance
-        .collection('recipes')
-        .doc(realRecipeId);
+        .collection(collectionName)
+        .doc(resolvedId);
 
     final likeDoc = parentId == null
         ? doc
@@ -610,7 +659,49 @@ class RecipeComment {
     this.isLikedByMe = false,
     this.replyCount = 0,
     this.parentId,
+    this.attachedRecipeId,
+    this.attachedRecipeTitle,
+    this.attachedRecipeImageUrl,
+    this.photoUrl,
   });
+
+  factory RecipeComment.fromMap(
+    String id,
+    Map<String, dynamic> data, {
+    required String? currentUserId,
+    String? parentId,
+  }) {
+    final likes = data['likes'] as Map? ?? {};
+    final attachedId = data['attachedRecipeId']?.toString().trim();
+    final attachedTitle = data['attachedRecipeTitle']?.toString().trim();
+    final attachedImage = data['attachedRecipeImageUrl']?.toString().trim();
+    final photo = data['photoUrl']?.toString().trim();
+
+    return RecipeComment(
+      id: id,
+      userId: data['userId'] ?? '',
+      username: data['username'] ?? '',
+      displayName: data['displayName'] ?? '',
+      avatarUrl: data['avatarUrl'],
+      text: data['text'] ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      likesCount: data['likesCount'] ?? 0,
+      isLikedByMe: currentUserId != null && likes[currentUserId] == true,
+      replyCount: data['replyCount'] ?? 0,
+      parentId: parentId,
+      attachedRecipeId: attachedId != null && attachedId.isNotEmpty
+          ? attachedId
+          : null,
+      attachedRecipeTitle: attachedTitle != null && attachedTitle.isNotEmpty
+          ? attachedTitle
+          : null,
+      attachedRecipeImageUrl: attachedImage != null && attachedImage.isNotEmpty
+          ? attachedImage
+          : null,
+      photoUrl: photo != null && photo.isNotEmpty ? photo : null,
+    );
+  }
+
   final String id;
   final String userId;
   final String username;
@@ -622,47 +713,94 @@ class RecipeComment {
   final bool isLikedByMe;
   final int replyCount;
   final String? parentId;
+  final String? attachedRecipeId;
+  final String? attachedRecipeTitle;
+  final String? attachedRecipeImageUrl;
+  final String? photoUrl;
+
+  bool get hasAttachedRecipe =>
+      attachedRecipeId != null && attachedRecipeId!.isNotEmpty;
+  bool get hasPhoto => photoUrl != null && photoUrl!.isNotEmpty;
 }
 
-final recipeCommentsProvider = StreamProvider.autoDispose
-    .family<List<RecipeComment>, String>((ref, recipeId) {
+final threadCommentsProvider = StreamProvider.autoDispose
+    .family<List<RecipeComment>, ({String collectionName, String docId})>((
+      ref,
+      target,
+    ) {
       final userId = ref.watch(currentUserIdProvider);
       final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
 
-      final realRecipeId = recipeId.contains('_var_')
-          ? recipeId.split('_var_').first
-          : recipeId;
+      final resolvedId =
+          target.collectionName == 'recipes' && target.docId.contains('_var_')
+          ? target.docId.split('_var_').first
+          : target.docId;
 
       return FirebaseFirestore.instance
-          .collection('recipes')
-          .doc(realRecipeId)
+          .collection(target.collectionName)
+          .doc(resolvedId)
           .collection('comments')
           .orderBy('createdAt', descending: true)
           .limit(100)
           .snapshots()
           .map((snapshot) {
             return snapshot.docs
-                .map((doc) {
-                  final data = doc.data();
-                  final likes = data['likes'] as Map? ?? {};
-                  return RecipeComment(
-                    id: doc.id,
-                    userId: data['userId'] ?? '',
-                    username: data['username'] ?? '',
-                    displayName: data['displayName'] ?? '',
-                    avatarUrl: data['avatarUrl'],
-                    text: data['text'] ?? '',
-                    createdAt:
-                        (data['createdAt'] as Timestamp?)?.toDate() ??
-                        DateTime.now(),
-                    likesCount: data['likesCount'] ?? 0,
-                    isLikedByMe: userId != null && likes[userId] == true,
-                    replyCount: data['replyCount'] ?? 0,
-                  );
-                })
+                .map(
+                  (doc) => RecipeComment.fromMap(
+                    doc.id,
+                    doc.data(),
+                    currentUserId: userId,
+                  ),
+                )
                 .where((c) => !blockedUsers.contains(c.userId))
                 .toList();
           });
+    });
+
+final threadRepliesProvider = StreamProvider.autoDispose
+    .family<
+      List<RecipeComment>,
+      ({String collectionName, String docId, String commentId})
+    >((ref, arg) {
+      final userId = ref.watch(currentUserIdProvider);
+      final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+
+      final resolvedId =
+          arg.collectionName == 'recipes' && arg.docId.contains('_var_')
+          ? arg.docId.split('_var_').first
+          : arg.docId;
+
+      return FirebaseFirestore.instance
+          .collection(arg.collectionName)
+          .doc(resolvedId)
+          .collection('comments')
+          .doc(arg.commentId)
+          .collection('replies')
+          .orderBy('createdAt', descending: false)
+          .snapshots()
+          .map((snapshot) {
+            return snapshot.docs
+                .map(
+                  (doc) => RecipeComment.fromMap(
+                    doc.id,
+                    doc.data(),
+                    currentUserId: userId,
+                    parentId: arg.commentId,
+                  ),
+                )
+                .where((c) => !blockedUsers.contains(c.userId))
+                .toList();
+          });
+    });
+
+final recipeCommentsProvider = StreamProvider.autoDispose
+    .family<List<RecipeComment>, String>((ref, recipeId) {
+      return ref.watch(
+        threadCommentsProvider((
+          collectionName: 'recipes',
+          docId: recipeId,
+        )).future,
+      ).asStream();
     });
 
 final commentRepliesProvider = StreamProvider.autoDispose
@@ -687,24 +825,14 @@ final commentRepliesProvider = StreamProvider.autoDispose
           .snapshots()
           .map((snapshot) {
             return snapshot.docs
-                .map((doc) {
-                  final data = doc.data();
-                  final likes = data['likes'] as Map? ?? {};
-                  return RecipeComment(
-                    id: doc.id,
-                    userId: data['userId'] ?? '',
-                    username: data['username'] ?? '',
-                    displayName: data['displayName'] ?? '',
-                    avatarUrl: data['avatarUrl'],
-                    text: data['text'] ?? '',
-                    createdAt:
-                        (data['createdAt'] as Timestamp?)?.toDate() ??
-                        DateTime.now(),
-                    likesCount: data['likesCount'] ?? 0,
-                    isLikedByMe: userId != null && likes[userId] == true,
+                .map(
+                  (doc) => RecipeComment.fromMap(
+                    doc.id,
+                    doc.data(),
+                    currentUserId: userId,
                     parentId: arg.commentId,
-                  );
-                })
+                  ),
+                )
                 .where((c) => !blockedUsers.contains(c.userId))
                 .toList();
           });

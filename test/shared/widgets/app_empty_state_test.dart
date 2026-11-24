@@ -1,14 +1,22 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/layout/app_empty_state.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
 
 Widget _buildTestApp(Widget child, {Locale locale = const Locale('en')}) {
   return MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
     supportedLocales: AppLocalizations.supportedLocales,
     locale: locale,
     home: Scaffold(body: child),
@@ -141,6 +149,101 @@ void main() {
         expect(find.text('Sliver Empty'), findsOneWidget);
         expect(find.text('Testing sliver context.'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'does not stretch card vertically inside tight viewports and renders cleanly in ListView',
+      (tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            const SizedBox(
+              width: 400,
+              height: 700,
+              child: AppEmptyState.empty(
+                icon: CupertinoIcons.tray,
+                title: 'Nothing here',
+                message: 'Add an item to get started.',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final emptyCardSize = tester.getSize(find.byType(SleraCard));
+        expect(emptyCardSize.height, lessThan(350));
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            const SizedBox(
+              width: 400,
+              height: 700,
+              child: AppEmptyState.error(
+                title: 'Load failed',
+                message: 'Please retry.',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final errorCardSize = tester.getSize(find.byType(SleraCard));
+        expect(errorCardSize.height, lessThan(350));
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            ListView(
+              children: const [
+                AppEmptyState.empty(
+                  compact: true,
+                  icon: CupertinoIcons.search,
+                  title: 'Compact Empty',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Compact Empty'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'uses consistent tonal icon badge styling across standard and empty variants',
+      (tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppEmptyState(
+                  iconPair: AppIcons.profile,
+                  title: 'Standard State',
+                ),
+                AppEmptyState.empty(
+                  iconPair: AppIcons.profile,
+                  title: 'Empty State',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final badgeColors = tester
+            .widgetList<Container>(find.byType(Container))
+            .where(
+              (c) =>
+                  c.decoration is BoxDecoration &&
+                  (c.decoration as BoxDecoration).shape == BoxShape.circle,
+            )
+            .map((c) => (c.decoration as BoxDecoration).color)
+            .toList();
+
+        expect(badgeColors.length, 2);
+        expect(badgeColors[0], isNotNull);
+        expect(badgeColors[0], equals(badgeColors[1]));
       },
     );
   });

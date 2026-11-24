@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -33,6 +36,8 @@ class NotificationPage extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final notificationsAsync = ref.watch(notificationsProvider);
+    final hasNotifications =
+        notificationsAsync.asData?.value.isNotEmpty ?? false;
     final width = MediaQuery.sizeOf(context).width;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
 
@@ -51,14 +56,27 @@ class NotificationPage extends ConsumerWidget {
             scrolledUnderElevation: 0,
             actions: [
               SleraIconButton.tonal(
-                onPressed: () =>
-                    ref.read(notificationControllerProvider).markAllAsRead(),
+                onPressed: hasNotifications
+                    ? () async {
+                        try {
+                          await ref
+                              .read(notificationControllerProvider)
+                              .markAllAsRead();
+                        } catch (_) {
+                          if (context.mounted) {
+                            SleraToast.error(context, t.errorSomethingWentWrong);
+                          }
+                        }
+                      }
+                    : null,
                 appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
               const SizedBox(width: AppSpacing.sm),
               SleraIconButton.tonal(
-                onPressed: () => _showClearAllDialog(context, ref),
+                onPressed: hasNotifications
+                    ? () => _showClearAllDialog(context, ref)
+                    : null,
                 appIcon: AppIcons.delete,
                 iconColor: ext.errorText,
                 tooltip: t.clearAll,
@@ -126,18 +144,13 @@ class NotificationPage extends ConsumerWidget {
               );
             },
             loading: () => const SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(child: AppleLoadingIndicator()),
             ),
-            error: (e, _) => SliverFillRemaining(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
-                  child: AppEmptyState.error(
-                    title: t.errorSomethingWentWrong,
-                    message: e.toString(),
-                  ),
-                ),
-              ),
+            error: (e, _) => AppEmptyState.error(
+              useSliver: true,
+              title: t.errorSomethingWentWrong,
+              message: e.toString(),
             ),
           ),
         ],
@@ -182,7 +195,13 @@ class NotificationPage extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      ref.read(notificationControllerProvider).clearAll();
+      try {
+        await ref.read(notificationControllerProvider).clearAll();
+      } catch (_) {
+        if (context.mounted) {
+          SleraToast.error(context, t.errorSomethingWentWrong);
+        }
+      }
     }
   }
 }
@@ -193,6 +212,7 @@ class _NotificationTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final userId = notification.metadata['userId'] as String?;
     final profileAsync = userId != null
@@ -207,9 +227,7 @@ class _NotificationTile extends ConsumerWidget {
         icon: AppIcons.delete,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      onDismissed: (_) => ref
-          .read(notificationControllerProvider)
-          .deleteNotification(notification.id),
+      onDismissed: (_) => _deleteNotification(context, ref, t),
       child: SleraCard(
         variant: notification.isRead
             ? SleraCardVariant.elevated
@@ -218,9 +236,12 @@ class _NotificationTile extends ConsumerWidget {
         padding: EdgeInsets.zero,
         child: ListTile(
           onTap: () {
-            ref
-                .read(notificationControllerProvider)
-                .markAsRead(notification.id);
+            unawaited(
+              ref
+                  .read(notificationControllerProvider)
+                  .markAsRead(notification.id)
+                  .catchError((_) {}),
+            );
             _handleNotificationNavigation(context, notification);
           },
           leading: _buildIcon(
@@ -273,17 +294,29 @@ class _NotificationTile extends ConsumerWidget {
                 appIcon: AppIcons.delete,
                 iconColor: ext.errorText,
                 size: SleraIconButtonSize.small,
-                onPressed: () {
-                  ref
-                      .read(notificationControllerProvider)
-                      .deleteNotification(notification.id);
-                },
+                onPressed: () => _deleteNotification(context, ref, t),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _deleteNotification(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations t,
+  ) async {
+    try {
+      await ref
+          .read(notificationControllerProvider)
+          .deleteNotification(notification.id);
+    } catch (_) {
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
+    }
   }
 
   void _handleNotificationNavigation(

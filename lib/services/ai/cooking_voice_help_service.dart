@@ -1,5 +1,7 @@
 import 'package:firebase_ai/firebase_ai.dart';
 
+import 'ai_model_router.dart';
+
 enum CookingVoiceHelpIntent {
   explainStep,
   substitutionHelp,
@@ -32,20 +34,27 @@ class CookingVoiceHelpRequest {
 }
 
 class CookingVoiceHelpService {
-  const CookingVoiceHelpService(this._ai);
+  CookingVoiceHelpService(this._ai, {AiModelRouter? modelRouter})
+      : _modelRouter = modelRouter ?? AiModelRouter();
 
   final FirebaseAI _ai;
+  final AiModelRouter _modelRouter;
 
   static const responseTimeout = Duration(seconds: 18);
 
   Future<String> answer(CookingVoiceHelpRequest request) async {
-    final model = _ai.generativeModel(model: 'gemini-3.8-flash');
     final prompt = _buildPrompt(request);
-    final response = await model
-        .generateContent([
-          Content.multi([TextPart(prompt)]),
-        ])
-        .timeout(responseTimeout);
+    final response = await _modelRouter.runWithFallback<GenerateContentResponse>(
+      AiModelTask.fast,
+      (modelName) {
+        final model = _ai.generativeModel(model: modelName);
+        return model
+            .generateContent([
+              Content.multi([TextPart(prompt)]),
+            ])
+            .timeout(responseTimeout);
+      },
+    );
     return _sanitizeResponse(response.text);
   }
 

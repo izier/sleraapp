@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
@@ -56,21 +58,32 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
     });
   }
 
-  void _scanBarcode(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => BarcodeScannerView(
-          onBarcodeDetected: (barcode) async {
-            Navigator.of(context).pop();
-            final service = ref.read(nutritionOpenFoodFactsServiceProvider);
-            final product = await service.lookupBarcode(barcode);
-            if (product != null && mounted) {
-              await ScannedProductModal.show(this.context, product);
-            }
-          },
-        ),
+  Future<void> _scanBarcode(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (context) => const BarcodeScannerView(),
       ),
     );
+    if (barcode == null || barcode.trim().isEmpty || !mounted) return;
+    final service = ref.read(nutritionOpenFoodFactsServiceProvider);
+    final languageCode = ref.read(localeProvider).languageCode;
+    try {
+      final product = await service.lookupBarcode(
+        barcode.trim(),
+        languageCode: languageCode,
+      );
+      if (!mounted) return;
+      if (product != null) {
+        await ScannedProductModal.show(this.context, product);
+      } else {
+        SleraToast.warning(this.context, t.productNotFoundTryManual);
+      }
+    } catch (_) {
+      if (mounted) {
+        SleraToast.error(this.context, t.errorSomethingWentWrong);
+      }
+    }
   }
 
   @override

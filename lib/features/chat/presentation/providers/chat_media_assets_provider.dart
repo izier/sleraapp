@@ -94,6 +94,7 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
   Box? _box;
   int _gifRequestToken = 0;
   int _stickerRequestToken = 0;
+  String? _lastRemoteGifRequestKey;
 
   /// Open-source sticker collection (Google Noto Animated Emoji + OpenMoji).
   static List<ChatSticker> get defaultStickers =>
@@ -105,8 +106,6 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
   @override
   ChatMediaAssetsState build() {
     _initBox();
-    // Kick off initial live trending GIFs fetch in background
-    Future.microtask(() => loadRemoteGifs(category: 'Trending'));
     return const ChatMediaAssetsState();
   }
 
@@ -507,18 +506,14 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
   }
 
   List<ChatGif> searchGifs(String query) {
-    final q = query.trim().toLowerCase();
+    final q = query.trim();
     if (q.isEmpty) return allGifs;
 
     if (state.remoteGifs.isNotEmpty) {
       return state.remoteGifs;
     }
 
-    return defaultGifs.where((g) {
-      if (g.title.toLowerCase().contains(q)) return true;
-      if (g.category.toLowerCase().contains(q)) return true;
-      return g.tags.any((t) => t.toLowerCase().contains(q));
-    }).toList();
+    return ChatStickerGifService.filterFallbackGifs(q);
   }
 
   List<ChatGif> getGifsByCategory(String category) {
@@ -531,17 +526,32 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
         .toList();
   }
 
-  /// Fetches live GIFs from Tenor / Giphy API for the given search query or category.
+  /// Fetches live GIFs from Giphy / Tenor v2 API for the given search query or category.
   Future<void> loadRemoteGifs({
     String query = '',
     String category = 'Trending',
   }) async {
+    final service = ref.read(chatStickerGifServiceProvider);
+    if (!service.hasLiveGifProvider) {
+      _lastRemoteGifRequestKey = null;
+      if (state.remoteGifs.isNotEmpty || state.isLoadingGifs) {
+        state = state.copyWith(remoteGifs: const [], isLoadingGifs: false);
+      }
+      return;
+    }
+
     final trimmed = query.trim();
+    final requestKey = '${trimmed.toLowerCase()}|${category.toLowerCase()}';
+    if (_lastRemoteGifRequestKey == requestKey &&
+        (state.isLoadingGifs || state.remoteGifs.isNotEmpty)) {
+      return;
+    }
+
+    _lastRemoteGifRequestKey = requestKey;
     final token = ++_gifRequestToken;
     state = state.copyWith(isLoadingGifs: true);
 
     try {
-      final service = ref.read(chatStickerGifServiceProvider);
       final List<ChatGif> results;
       if (trimmed.isNotEmpty) {
         results = await service.searchGifs(trimmed, category: 'Search');
@@ -563,9 +573,15 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
       }
 
       if (token != _gifRequestToken) return;
+      if (!service.hasLiveGifProvider) {
+        _lastRemoteGifRequestKey = null;
+        state = state.copyWith(remoteGifs: const [], isLoadingGifs: false);
+        return;
+      }
       state = state.copyWith(remoteGifs: results, isLoadingGifs: false);
     } catch (_) {
       if (token != _gifRequestToken) return;
+      _lastRemoteGifRequestKey = null;
       state = state.copyWith(isLoadingGifs: false);
     }
   }

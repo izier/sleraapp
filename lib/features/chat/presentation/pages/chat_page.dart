@@ -15,6 +15,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -24,7 +25,6 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -237,6 +237,39 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
+    final canPop = Navigator.of(context).canPop();
+    final authState = ref.watch(authStateProvider);
+    if (authState.value == null) {
+      if (authState.isLoading) {
+        return const Scaffold(body: AppleLoadingView());
+      }
+      return Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
+              leading: canPop ? const SleraBackButton() : null,
+              title: Text(t.chat),
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+            ),
+            AppEmptyState.empty(
+              useSliver: true,
+              isFullPage: true,
+              iconPair: AppIcons.chat,
+              title: t.browseAsGuest,
+              message: t.guestChatDescription,
+              action: SleraButton.filled(
+                label: t.guestSignInAction,
+                onPressed: () => context.push(RouteNames.auth),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUserId = ref.watch(currentUserIdProvider) ?? '';
     final width = MediaQuery.sizeOf(context).width;
@@ -284,62 +317,52 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                SleraHeaderPopupButton<String>(
-                  appIcon: AppIcons.ellipsisVertical,
-                  onSelected: (action) {
-                    switch (action) {
-                      case 'pin':
-                        _batchPin(allRooms);
-                        break;
-                      case 'mute':
-                        _batchMute(allRooms);
-                        break;
-                      case 'read':
-                        _batchToggleRead(allRooms, currentUserId);
-                        break;
-                      case 'clear':
-                        _batchClear(allRooms);
-                        break;
-                      case 'delete':
-                        _batchDelete(allRooms);
-                        break;
-                    }
+                SleraIconButton.tonal(
+                  appIcon: AppIcons.more,
+                  tooltip: t.chatOptions,
+                  onPressed: () {
+                    AppBottomSheet.showActionMenu(
+                      context: context,
+                      items: [
+                        SleraActionSheetItem(
+                          title: t.pinUnpinAction,
+                          appIcon: AppIcons.pin,
+                          onTap: () => _batchPin(allRooms),
+                        ),
+                        SleraActionSheetItem(
+                          title: t.muteAction,
+                          appIcon: AppIcons.bellSlash,
+                          onTap: () => _batchMute(allRooms),
+                        ),
+                        SleraActionSheetItem(
+                          title: t.markReadUnread,
+                          appIcon: AppIcons.checkCircle,
+                          onTap: () =>
+                              _batchToggleRead(allRooms, currentUserId),
+                        ),
+                        SleraActionSheetItem(
+                          title: t.chatClearHistory,
+                          appIcon: AppIcons.undo,
+                          iconColor: ext.warningText,
+                          showDividerBefore: true,
+                          onTap: () => _batchClear(allRooms),
+                        ),
+                        SleraActionSheetItem(
+                          title: t.delete,
+                          appIcon: AppIcons.delete,
+                          destructive: true,
+                          onTap: () => _batchDelete(allRooms),
+                        ),
+                      ],
+                    );
                   },
-                  itemBuilder: (context) => [
-                    SleraPopupMenuItem(
-                      value: 'pin',
-                      appIcon: AppIcons.pin,
-                      text: t.pinUnpinAction,
-                    ),
-                    SleraPopupMenuItem(
-                      value: 'mute',
-                      appIcon: AppIcons.bellSlash,
-                      text: t.muteAction,
-                    ),
-                    SleraPopupMenuItem(
-                      value: 'read',
-                      appIcon: AppIcons.checkCircle,
-                      text: t.markReadUnread,
-                    ),
-                    const PopupMenuDivider(),
-                    SleraPopupMenuItem(
-                      value: 'clear',
-                      appIcon: AppIcons.undo,
-                      text: t.chatClearHistory,
-                      color: ext.warningText,
-                    ),
-                    SleraPopupMenuItem(
-                      value: 'delete',
-                      appIcon: AppIcons.delete,
-                      text: t.delete,
-                      isDestructive: true,
-                    ),
-                  ],
                 ),
               ],
             )
           else
             SliverAppBar.large(
+              leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
+              leading: canPop ? const SleraBackButton() : null,
               title: Text(t.chat),
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
@@ -370,7 +393,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 sidePadding,
                 0,
                 sidePadding,
-                FloatingNavBar.totalHeight(context),
+                canPop
+                    ? MediaQuery.paddingOf(context).bottom + AppSpacing.md
+                    : FloatingNavBar.totalHeight(context),
               ),
               sliver: rooms.isEmpty
                   ? AppEmptyState.initial(
@@ -392,9 +417,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             ? (room.groupName ?? t.chatGroupChat)
                             : (room.participantNames[otherParticipantId] ??
                                   t.unknownUser);
-                        final otherAvatarAsync = ref.watch(
-                          userProfileProvider(otherParticipantId),
-                        );
+                        final otherAvatarAsync =
+                            (!isGroup && otherParticipantId.isNotEmpty)
+                            ? ref.watch(userProfileProvider(otherParticipantId))
+                            : const AsyncValue<UserProfile?>.data(null);
 
                         final unreadCount = room.unreadCountFor(currentUserId);
                         final effectiveLastMessage = room.lastMessageFor(

@@ -1,3 +1,6 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/cooking/presentation/widgets/deduction_review_sheet.dart';
@@ -46,7 +49,12 @@ void main() {
     required void Function(DeductionReviewResult?) onResult,
   }) {
     return MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('id'),
       home: Scaffold(

@@ -98,7 +98,7 @@ class RecipeTranslationController
         }
       }
 
-      // 3. Translate via pub package (does not consume AI credits)
+      // 3. Translate on-device via ML Kit or free Firebase AI fallback (does not consume AI credits)
       if (user != null && !isAuthor) {
         final cached = await _readUserTranslation(
           userId: user.id,
@@ -209,6 +209,9 @@ class RecipeTranslationController
           videoTimestamp: val['videoTimestamp'] is num
               ? (val['videoTimestamp'] as num).toInt()
               : fallback.videoTimestamp,
+          videoEndTimestamp: val['videoEndTimestamp'] is num
+              ? (val['videoEndTimestamp'] as num).toInt()
+              : fallback.videoEndTimestamp,
           imageUrls: _stringListFrom(val['imageUrls']) ?? fallback.imageUrls,
           videoUrls: _stringListFrom(val['videoUrls']) ?? fallback.videoUrls,
         );
@@ -242,6 +245,7 @@ class RecipeTranslationController
               'imageUrls': s.imageUrls,
               'videoUrls': s.videoUrls,
               'videoTimestamp': s.videoTimestamp,
+              'videoEndTimestamp': s.videoEndTimestamp,
             },
           )
           .toList(),

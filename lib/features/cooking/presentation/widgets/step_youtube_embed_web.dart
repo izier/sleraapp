@@ -17,6 +17,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
     this.endSeconds,
     this.autoplay = false,
     this.replayToken = 0,
+    this.pauseToken = 0,
     this.enforceClipEnd = true,
     this.autoActivate = false,
     this.fullscreenMode = false,
@@ -31,6 +32,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
   final int? endSeconds;
   final bool autoplay;
   final int replayToken;
+  final int pauseToken;
   final bool enforceClipEnd;
   final bool autoActivate;
   final bool fullscreenMode;
@@ -87,6 +89,8 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
     if (oldWidget.replayToken != widget.replayToken) {
       _sendCommand('seekTo', [widget.startSeconds ?? 0, true]);
       _sendCommand('playVideo', const []);
+    } else if (oldWidget.pauseToken != widget.pauseToken) {
+      _sendCommand('pauseVideo', const []);
     }
   }
 
@@ -141,6 +145,9 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
             : BorderRadius.circular(AppRadius.xl));
 
     return ClipRRect(
+      clipBehavior: effectiveRadius != BorderRadius.zero
+          ? Clip.antiAlias
+          : Clip.none,
       borderRadius: effectiveRadius,
       child: Stack(
         fit: StackFit.expand,

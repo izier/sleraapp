@@ -28,6 +28,8 @@ class RegionalPricingConfig {
     required this.pppDiscountPercentage,
     required this.plusPlan,
     required this.proPlan,
+    this.emphasizeOneTimePacks = false,
+    this.showRewardedAdsOnPaywall = false,
   });
 
   final String regionCode;
@@ -35,6 +37,8 @@ class RegionalPricingConfig {
   final int pppDiscountPercentage;
   final RegionalPricePlan plusPlan;
   final RegionalPricePlan proPlan;
+  final bool emphasizeOneTimePacks;
+  final bool showRewardedAdsOnPaywall;
 }
 
 class RegionalPricingService {
@@ -43,6 +47,8 @@ class RegionalPricingService {
       regionCode: 'ID',
       regionName: 'Indonesia',
       pppDiscountPercentage: 60,
+      emphasizeOneTimePacks: true,
+      showRewardedAdsOnPaywall: true,
       plusPlan: RegionalPricePlan(
         monthlyPriceFormatted: 'Rp 29.000',
         annualPriceFormatted: 'Rp 249.000',
@@ -62,6 +68,8 @@ class RegionalPricingService {
       regionCode: 'IN',
       regionName: 'India',
       pppDiscountPercentage: 55,
+      emphasizeOneTimePacks: true,
+      showRewardedAdsOnPaywall: true,
       plusPlan: RegionalPricePlan(
         monthlyPriceFormatted: '₹199',
         annualPriceFormatted: '₹1,599',
@@ -81,6 +89,8 @@ class RegionalPricingService {
       regionCode: 'MX',
       regionName: 'Mexico / LatAm',
       pppDiscountPercentage: 40,
+      emphasizeOneTimePacks: true,
+      showRewardedAdsOnPaywall: true,
       plusPlan: RegionalPricePlan(
         monthlyPriceFormatted: '\$79 MXN',
         annualPriceFormatted: '\$699 MXN',
@@ -100,6 +110,8 @@ class RegionalPricingService {
       regionCode: 'EU',
       regionName: 'Europe',
       pppDiscountPercentage: 0,
+      emphasizeOneTimePacks: false,
+      showRewardedAdsOnPaywall: false,
       plusPlan: RegionalPricePlan(
         monthlyPriceFormatted: '€4.99',
         annualPriceFormatted: '€39.99',
@@ -119,6 +131,8 @@ class RegionalPricingService {
       regionCode: 'US',
       regionName: 'United States & Global',
       pppDiscountPercentage: 0,
+      emphasizeOneTimePacks: false,
+      showRewardedAdsOnPaywall: false,
       plusPlan: RegionalPricePlan(
         monthlyPriceFormatted: '\$4.99',
         annualPriceFormatted: '\$39.99',
@@ -153,7 +167,7 @@ class RegionalPricingService {
     if (countryCode == 'IN' || languageCode == 'hi') {
       return _configs['IN']!;
     }
-    if (countryCode == 'MX' || countryCode == 'BR' || countryCode == 'AR') {
+    if (countryCode == 'MX') {
       return _configs['MX']!;
     }
     if (countryCode != null &&

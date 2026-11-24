@@ -55,6 +55,52 @@ class ShareCardService {
     }
   }
 
+  static Future<void> sharePlate(
+    BuildContext context, {
+    required String plateId,
+    String? recipeTitle,
+    required String authorName,
+    String? caption,
+  }) async {
+    if (_isSharing) return;
+    _isSharing = true;
+
+    final shareUrl = buildShareUrl(id: plateId, type: 'post');
+    final cleanRecipe = recipeTitle?.trim() ?? '';
+    final cleanCaption = caption?.trim() ?? '';
+    final subject = cleanRecipe.isNotEmpty
+        ? '$cleanRecipe — $authorName'
+        : authorName;
+    final message = cleanRecipe.isNotEmpty
+        ? '$authorName shared about "$cleanRecipe" on Slera!\n$shareUrl'
+        : (cleanCaption.isNotEmpty
+              ? '$authorName on Slera: "$cleanCaption"\n$shareUrl'
+              : '$authorName posted on Slera!\n$shareUrl');
+
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      final sharePositionOrigin = box != null
+          ? box.localToGlobal(Offset.zero) & box.size
+          : null;
+
+      await SharePlus.instance.share(
+        ShareParams(
+          text: message,
+          subject: subject,
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      );
+    } catch (e) {
+      debugPrint('sharePost failed, copying to clipboard: $e');
+      await Clipboard.setData(ClipboardData(text: shareUrl));
+      if (context.mounted) {
+        SleraToast.success(context, 'Post link copied to clipboard');
+      }
+    } finally {
+      _isSharing = false;
+    }
+  }
+
   static Future<void> shareBite(
     BuildContext context, {
     required String biteId,

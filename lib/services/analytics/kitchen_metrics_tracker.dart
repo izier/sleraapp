@@ -97,6 +97,67 @@ class KitchenMetricsTracker {
       'feedbackNote': feedbackNote ?? '',
     });
   }
+
+  // --------------------
+  // Metric 6–10: Pre-Beta Monetization & Fallback Funnel
+  // --------------------
+  Future<void> trackPaywallViewed({
+    required String source,
+    required String currentTier,
+    String? region,
+  }) async {
+    await _analyticsService.logEvent('paywall_viewed', params: {
+      'source': source,
+      'currentTier': currentTier,
+      if (region != null && region.isNotEmpty) 'region': region,
+    });
+  }
+
+  Future<void> trackPaywallCtaTapped({
+    required String source,
+    required String productId,
+    required String billingCycle,
+    required bool isCreditPack,
+  }) async {
+    await _analyticsService.logEvent('paywall_cta_tapped', params: {
+      'source': source,
+      'productId': productId,
+      'billingCycle': billingCycle,
+      'isCreditPack': isCreditPack,
+    });
+  }
+
+  Future<void> trackPurchaseCompleted({
+    required String productId,
+    required bool isSubscription,
+    int creditsGranted = 0,
+  }) async {
+    await _analyticsService.logEvent('purchase_completed', params: {
+      'productId': productId,
+      'isSubscription': isSubscription,
+      'creditsGranted': creditsGranted,
+    });
+  }
+
+  Future<void> trackImportFallbackShown({
+    required String platform,
+    required String reason,
+  }) async {
+    await _analyticsService.logEvent('import_fallback_shown', params: {
+      'platform': platform,
+      'reason': reason,
+    });
+  }
+
+  Future<void> trackRewardedAdCompleted({
+    required String placement,
+    required int sparksGranted,
+  }) async {
+    await _analyticsService.logEvent('rewarded_ad_completed', params: {
+      'placement': placement,
+      'sparksGranted': sparksGranted,
+    });
+  }
 }
 
 final kitchenMetricsTrackerProvider = Provider<KitchenMetricsTracker>((ref) {

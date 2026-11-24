@@ -167,7 +167,7 @@
   "settingsDataBoundaries": "Data boundaries",
   "settingsPublicProfileBoundary": "Public profile: username, display name, avatar, bio, public recipes, and social counts.",
   "settingsPrivateKitchenBoundary": "Private kitchen: pantry, shopping, receipt, cooking, and preference data.",
-  "settingsHouseholdBoundary": "Household data: shared pantry, shopping, plans, member access, and pooled credits.",
+  "settingsHouseholdBoundary": "Household data: shared pantry, shopping, plans, member access, and shared Sparks.",
   "settingsOpenAccountControls": "Open account controls",
   "settingsOpenPublicProfile": "Open public profile",
   "language": "Language",
@@ -366,7 +366,7 @@
   "voiceItemListening": "Listening for an item...",
   "voiceItemTapToStart": "Tap the mic and say one pantry or shopping item.",
   "voiceItemTranscriptLabel": "Heard",
-  "voiceItemEmptyTranscript": "Say something like \"add two eggs\" or \"500 grams chicken\".",
+  "voiceItemEmptyTranscript": "Say something like \"two eggs\" or \"500 grams chicken\".",
   "voiceItemReview": "Review item",
   "voiceItemTryAgain": "Try again",
   "voiceItemPermissionDenied": "Microphone is blocked. Enable it in Settings to add items by voice.",
@@ -601,13 +601,13 @@
   "authLoginSubtitle": "Enter your details and get back to your kitchen.",
   "authRegisterSubtitle": "Create your Slera profile and start cooking with AI.",
   "planOptionsTitle": "Available plans",
-  "planOptionCredits": "{monthly} monthly credits",
-  "planOptionDaily": "{daily} daily guardrail",
+  "planOptionCredits": "{monthly} monthly Sparks",
+  "planOptionDaily": "{daily} daily limit",
   "planOptionAccounts": "{count, plural, =1{{count} account} other{{count} accounts}}",
   "planOptionKitchens": "{count, plural, =1{{count} kitchen} other{{count} kitchens}}",
-  "planOptionPooled": "Shared kitchen credits",
-  "planOptionSolo": "Single account credits",
-  "recipeParser": "Recipe Parser",
+  "planOptionPooled": "Shared kitchen Sparks",
+  "planOptionSolo": "Single account Sparks",
+  "recipeParser": "Import Recipe",
   "magicAiParser": "Magic AI Parser",
   "pasteLinkOrText": "Paste a recipe link...",
   "aiParsedResult": "AI Parsed Result",
@@ -1154,7 +1154,7 @@
   "lookingUpProduct": "Looking up product: {barcode}...",
   "analyzingReceiptWithAi": "Analyzing receipt with AI...",
   "receiptStageOptimizing": "Preparing receipt image...",
-  "receiptStageCharging": "Checking AI credits...",
+  "receiptStageCharging": "Checking Slera Sparks...",
   "receiptStageReading": "Reading visible receipt lines...",
   "receiptStageReviewing": "Reviewing extracted items...",
   "receiptStageAdding": "Adding receipt items...",
@@ -1176,16 +1176,16 @@
   "notificationTimersSubtitle": "Get alerts when cooking steps or timers are finished.",
   "receiptNoItemsFound": "Could not extract grocery items from this receipt. Try a clearer image or add items manually.",
   "receiptProcessingError": "Receipt scan failed: {error}",
-  "aiCreditsInsufficient": "Not enough AI credits for this action.",
-  "aiCreditsDailyGuardrail": "Today's AI safety limit has been reached. Try again tomorrow.",
-  "aiCreditsUnavailable": "AI credits are temporarily unavailable. Please try again soon.",
-  "aiCreditConfirmTitle": "Use AI credits?",
-  "aiCreditConfirmSummary": "Slera checks saved results first. If AI is needed for {action}, this uses {cost} credit.",
+  "aiCreditsInsufficient": "Not enough Slera Sparks for this action.",
+  "aiCreditsDailyGuardrail": "Today's daily Spark limit has been reached. Try again tomorrow.",
+  "aiCreditsUnavailable": "Slera Sparks are temporarily unavailable. Please try again soon.",
+  "aiCreditConfirmTitle": "Use Slera Sparks?",
+  "aiCreditConfirmSummary": "Slera checks saved results first. If Chef AI is needed for {action}, this uses {cost, plural, =1{1 Spark} other{{cost} Sparks}}.",
   "aiCreditConfirmTrustTitle": "Before Slera spends",
   "aiCreditConfirmCacheNote": "Cached or saved results are used first.",
   "aiCreditConfirmRefundNote": "Failed generation is refunded automatically.",
-  "aiCreditConfirmCostLabel": "{cost} credit",
-  "aiCreditConfirmUse": "Use {cost} credit",
+  "aiCreditConfirmCostLabel": "{cost, plural, =1{1 Spark} other{{cost} Sparks}}",
+  "aiCreditConfirmUse": "Use {cost, plural, =1{1 Spark} other{{cost} Sparks}}",
   "itemsAddedFromReceipt": "Items added from receipt!",
   "resolveMappingTitle": "Resolve Mapping",
   "productMappingTitle": "Product Mapping",
@@ -1234,7 +1234,7 @@
   "recipeCostSourceMixed": "Mixed price sources",
   "recipeCostTrustLine": "{pricedCount} priced · {missingCount} unpriced · {scope} · {confidencePercent}% confidence",
   "recipeCostMissingPrices": "{count} ingredient prices missing",
-  "recipeCostGenerateCreditHint": "Uses {cost} AI credit for national estimates",
+  "recipeCostGenerateCreditHint": "Uses {cost, plural, =1{1 Spark} other{{cost} Sparks}} for national estimates",
   "recipeCostGenerateMissing": "Estimate missing prices",
   "recipeCostGeneratingMissing": "Estimating prices...",
   "recipeCostGeneratedMissing": "Estimated {count} missing prices",
@@ -1338,8 +1338,8 @@
   "deleteCommentConfirmation": "Are you sure you want to delete your comment?",
   "deleteRating": "Delete Rating",
   "deleteRatingConfirmation": "Are you sure you want to delete your rating?",
-  "aiCreditMeterTitle": "AI credits",
-  "aiCreditMeterSubtitle": "Monthly credits, daily guardrails, and shared kitchen usage.",
+  "aiCreditMeterTitle": "Slera Sparks",
+  "aiCreditMeterSubtitle": "Monthly Sparks, daily limits, and shared kitchen usage.",
   "subscriptionFree": "Free",
   "subscriptionPlus": "Plus",
   "subscriptionPro": "Pro",
@@ -1347,16 +1347,16 @@
   "userTierBadgePro": "Pro verified",
   "subscriptionTierLabel": "{tier} plan",
   "aiCreditEstimated": "Estimated",
-  "aiCreditMonthlyRemaining": "{remaining} of {total} monthly credits left",
-  "aiCreditDailyRemaining": "{remaining} of {total} daily guardrail left",
-  "aiCreditResetDate": "Monthly credits reset on {date}.",
+  "aiCreditMonthlyRemaining": "{remaining} of {total} monthly Sparks left",
+  "aiCreditDailyRemaining": "{remaining} of {total} daily limit left",
+  "aiCreditResetDate": "Monthly Sparks reset on {date}.",
   "aiCreditResetUtcNote": "Slera follows the backend UTC reset window; the time above is shown in your local time.",
-  "aiCreditPooled": "Plus and Pro credits are pooled across the shared kitchen.",
-  "aiCreditSolo": "Credits are reserved for this account.",
-  "aiCreditCostsTitle": "Typical costs",
-  "aiCreditCostSummary": "Text, web imports, receipts, adaptations, and price estimates cost {basicCost} credit. Video and social imports cost {videoCost} credits.",
+  "aiCreditPooled": "Plus and Pro Sparks are shared across the household kitchen.",
+  "aiCreditSolo": "Sparks are reserved for this account.",
+  "aiCreditCostsTitle": "Typical Spark usage",
+  "aiCreditCostSummary": "Text, web imports, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video and social imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.",
   "aiCreditUpgradeCta": "View plan options",
-  "aiCreditUsageUnavailable": "Credit usage could not be loaded right now.",
+  "aiCreditUsageUnavailable": "Spark usage could not be loaded right now.",
   "billingProviderNotConfigured": "Localized billing prices will appear after App Store and Play Store products are connected.",
   "rewardsTitle": "Slera Points",
   "rewardsSubtitle": "Contribution points stay pending until a submission is validated.",
@@ -1368,7 +1368,7 @@
   "rewardTrustGrowing": "Growing contributor",
   "rewardTrustTrusted": "Trusted contributor",
   "rewardRedemptionTitle": "Redemption",
-  "rewardRedemptionBody": "Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.",
+  "rewardRedemptionBody": "Accepted points can be redeemed for bonus Slera Sparks after validation and anti-abuse checks are enabled.",
   "rewardMonthlyCap": "{used} of {cap} monthly reward points counted",
   "rewardNoEventsYet": "Submit price mappings or product mappings to start earning pending points.",
   "rewardLoadError": "Reward activity could not be loaded right now.",
@@ -1879,11 +1879,11 @@
     }
   },
   "billedMonthly": "Billed monthly",
-  "planHighlightPlusCredits": "180 Pooled AI Credits / mo",
+  "planHighlightPlusCredits": "60 Shared Sparks / mo",
   "planHighlightPlusAccounts": "2 Household Member Accounts",
   "planHighlightAdFree": "100% Ad-Free Companion",
   "planHighlightRecipeAdapt": "Recipe Adaptation & OCR",
-  "planHighlightProCredits": "600 Pooled AI Credits / mo",
+  "planHighlightProCredits": "180 Shared Sparks / mo",
   "planHighlightProAccounts": "6 Member Accounts & 2 Kitchens",
   "planHighlightPrioritySupport": "Priority Support & History",
   "storeBillingNotAvailable": "Store billing is not available on this device.",
@@ -1897,7 +1897,7 @@
   "barcodeNumberFieldLabel": "Barcode Number (e.g. 3017620422003)",
   "desktopWebBarcodeSimulation": "Desktop / Web Simulation",
   "cameraSupportedPhysicalDevicesOnly": "Camera scanning is supported only on physical Android & iOS devices. Enter a barcode manually to simulate scanning:",
-  "earnedBonusCredits": "Earned +{amount} Bonus AI Credits!",
+  "earnedBonusCredits": "Earned +{amount} Bonus Sparks!",
   "@earnedBonusCredits": {
     "placeholders": {
       "amount": {
@@ -1905,7 +1905,7 @@
       }
     }
   },
-  "watchAdForBonusCredits": "Watch Ad to Earn +5 Bonus Credits",
+  "watchAdForBonusCredits": "Watch Ad to Earn Bonus Sparks",
   "timerFinishedTitle": "Timer Finished!",
   "timerFinishedBody": "{recipeTitle}: A step is ready.",
   "@timerFinishedBody": {
@@ -2463,16 +2463,6 @@
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "homeSponsoredBadge": "SPONSORED",
-  "homeSponsoredTitle": "Sponsored Recipe",
-  "homeSponsoredMessage": "This recipe is sponsored by our culinary partner, {partner}.\n\nUpgrade to Slera Plus or Pro to cook ad-free and unlock premium kitchen intelligence!",
-  "@homeSponsoredMessage": {
-    "placeholders": {
-      "partner": {
-        "type": "String"
       }
     }
   },
@@ -3375,11 +3365,12 @@
   "highQualityActive": "High Quality (Active)",
   "enableSharing": "Enable sharing",
   "disableSharing": "Disable sharing",
-  "paywallFeatureAiCredits": "⚡ Monthly Generative AI Credits Budget",
+  "paywallFeatureAiCredits": "⚡ Monthly Slera Sparks for Imports & Chef AI",
   "paywallFeatureAdFree": "🚫 100% Ad-Free Feed & Cooking Guidance",
-  "paywallFeatureHousehold": "👨‍👩‍👧 Shared Household Kitchen & Pooled Credits",
+  "paywallFeatureHousehold": "👨‍👩‍👧 Shared Household Kitchen & Pooled Sparks",
   "paywallFeaturePriceRadar": "📊 Real-Time Grocery Basket Price Radar",
-  "paywallFeatureVoicePantry": "🎙️ Offline AI Smart Pantry & Voice Assistant",
+  "paywallFeatureVoicePantry": "🎙️ Hands-Free Voice Pantry & Shopping Assistant",
+  "paywallFeatureOfflineCache": "📥 Unlimited Offline Recipe Saving",
   "attachSelectedItems": "{count, plural, =1{Attach 1 item} other{Attach {count} items}}",
   "@attachSelectedItems": {
     "placeholders": {
@@ -3572,7 +3563,7 @@
   "pantryChefReplyToTweakHint": "Reply to tweak this recipe (e.g. swap ingredient, servings)...",
   "pantryChefEmptyPantryStrictHint": "Your pantry is empty. Add items or switch to Flexible mode for ideas.",
   "pantryChefExpiringTag": "Expiring",
-  "recipeImportCreditHint": "Uses {cost} AI credit to extract ingredients and steps",
+  "recipeImportCreditHint": "Uses {cost, plural, =1{1 Spark} other{{cost} Sparks}} to extract ingredients and steps",
   "@recipeImportCreditHint": {
     "placeholders": {
       "cost": {
@@ -3584,8 +3575,8 @@
   "subscriptionVerifyFailed": "Could not verify your purchase. Please try again.",
   "browseAsGuest": "Browse as Guest",
   "guestSignInAction": "Sign In / Create Account",
-  "guestProfileDescription": "Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.",
-  "guestActionRequiresSignIn": "Sign in free to save recipes, scan receipts, or use AI credits.",
+  "guestProfileDescription": "Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly Slera Sparks.",
+  "guestActionRequiresSignIn": "Sign in free to save recipes, scan receipts, or use Slera Sparks.",
   "recipeTabIngredients": "Ingredients",
   "recipeTabSteps": "Steps",
   "videoPlayTooltip": "Play",
@@ -3633,5 +3624,331 @@
         "type": "int"
       }
     }
-  }
+  },
+  "discardChangesTitle": "Discard changes?",
+  "discardChangesMessage": "Your unsaved edits will be lost.",
+  "discardChangesAction": "Discard",
+  "clearDraftConfirmation": "Clear your saved recipe draft?",
+  "visibilityLabel": "Visibility",
+  "visibilityPublic": "Public",
+  "visibilityPublicSubtitle": "Visible to everyone on Slera",
+  "visibilityPrivate": "Private",
+  "visibilityPrivateSubtitle": "Only visible to you",
+  "visibilityDraft": "Draft",
+  "visibilityDraftSubtitle": "Saved as a work-in-progress draft",
+  "visibilityShared": "Shared",
+  "visibilitySharedSubtitle": "Visible to you and collaborators",
+  "changeVisibility": "Change visibility",
+  "visibilityUpdated": "Visibility updated",
+  "importedRecipeVisibilityHint": "Imported recipes stay private or draft to respect original creators.",
+  "publicList": "Public List",
+  "viewRepliesCount": "{count, plural, =1{View 1 reply} other{View {count} replies}}",
+  "@viewRepliesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textBatchAddTitle": "Batch Add with Text",
+  "textBatchAddSubtitle": "Type or paste multiple items at once",
+  "textBatchInputLabel": "Items list",
+  "textBatchInputHint": "One item per line or separated by commas\ne.g. 2 kg rice, 12 eggs\n500g chicken breast",
+  "textBatchPasteClipboard": "Paste",
+  "textBatchParsedCount": "{count, plural, =1{1 item detected} other{{count} items detected}}",
+  "@textBatchParsedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchReviewSourceText": "Text",
+  "guestKitchenDescription": "Sign in free to track your pantry, sync your shopping list, and unlock AI kitchen tools.",
+  "guestActivityDescription": "Sign in free to track your cooking history, meal plans, and monthly kitchen stats.",
+  "guestChatDescription": "Sign in free to message other cooks, share recipes, and start group chats.",
+  "paywallCurrentlySubscribed": "Currently Subscribed",
+  "paywallSubscribeNow": "Subscribe Now",
+  "paywallStartFreeTrial": "Start {period} Free Trial",
+  "@paywallStartFreeTrial": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallPerMonthEquivalent": "{price}/mo",
+  "@paywallPerMonthEquivalent": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallStorePricingUnavailable": "Live store pricing is unavailable on this device. Retry or verify your store account.",
+  "paywallDebugPreviewPricesNotice": "Debug preview prices shown because store products are not loaded.",
+  "paywallCreditPacksTitle": "Need Extra Slera Sparks?",
+  "paywallCreditPacksSubtitle": "One-time rollover Spark packs never expire and work on any plan.",
+  "paywallPopularPayAsYouGoBadge": "Pay as you go",
+  "paywallCreditPackTitle": "+{credits} Slera Sparks",
+  "@paywallCreditPackTitle": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallCreditPackPurchased": "+{credits} rollover Slera Sparks added!",
+  "@paywallCreditPackPurchased": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallBuyPackAction": "Buy",
+  "paywallAutoRenewDisclosure": "Subscriptions automatically renew unless canceled at least 24 hours before the end of the current period in App Store or Google Play settings.",
+  "aiCreditBonusRemaining": "{bonus} rollover bonus Sparks",
+  "@aiCreditBonusRemaining": {
+    "placeholders": {
+      "bonus": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionStatusActive": "Active",
+  "subscriptionStatusCanceled": "Canceled • active until {date}",
+  "@subscriptionStatusCanceled": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionStatusGracePeriod": "Payment issue • update billing method to keep access",
+  "subscriptionStatusExpired": "Expired",
+  "subscriptionStatusRevoked": "Revoked / Refunded",
+  "billingBuyCreditPacksCta": "Buy Slera Spark Packs",
+  "recipeImportSocialFallbackTitle": "This creator shared the recipe inside the video",
+  "recipeImportSocialFallbackBody": "Attach the saved clip or screenshots — Slera extracts the ingredients and steps privately and deletes the media right after (no Sparks were used).",
+  "recipeImportUploadVideoAction": "Upload Video",
+  "recipeImportUploadScreenshotsAction": "Upload Screenshots",
+  "recipeImportPasteCaptionAction": "Paste Caption",
+  "rewardedAdEarnCreditsCta": "Watch ad (+{credits, plural, =1{1 Spark} other{{credits} Sparks}})",
+  "@rewardedAdEarnCreditsCta": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdRemainingToday": "{remaining} of {cap} bonus ads left today",
+  "@rewardedAdRemainingToday": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdDailyCapReached": "Daily bonus ad limit reached ({cap}/day). Resets 00:00 UTC.",
+  "@rewardedAdDailyCapReached": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdMonthlyCapReached": "Monthly bonus ad limit reached ({cap}/month). Resets next month.",
+  "@rewardedAdMonthlyCapReached": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdVerifyingReward": "Ad completed! Verifying +{credits, plural, =1{1 Spark} other{{credits} Sparks}}...",
+  "@rewardedAdVerifyingReward": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardedAdUnavailable": "Rewarded ad isn't ready yet. Please try again in a moment.",
+  "rewardedAdOptInHint": "Optional rewarded ads never interrupt cooking and add rollover bonus Sparks.",
+  "watchOnTikTok": "Watch on TikTok",
+  "watchOnInstagram": "Watch on Instagram",
+  "openOriginalVideo": "Original",
+  "socialEmbedFallbackHint": "This post cannot be embedded directly here. Open it on the original platform to follow along.",
+  "copyFullShoppingList": "Copy full list",
+  "groceryStoreRegionalHint": "Stores shown for your region. You can always copy the full list.",
+  "measurementSystemAuto": "Auto",
+  "measurementSystemMetric": "Metric",
+  "measurementSystemImperial": "US / Imperial",
+  "onboardingKitchenStaplesTitle": "Stock your starter pantry",
+  "onboardingKitchenStaplesSubtitle": "Pick the everyday staples you usually keep at home — we'll add them to your Pantry right away.",
+  "onboardingShareTipTitle": "Quick tip: Share recipes from anywhere",
+  "onboardingShareTipBody": "Tap Share on TikTok, Instagram, or YouTube and choose Slera to import ingredients and cooking steps cleanly.",
+  "onboardingQuickSetupTitle": "Make Slera yours",
+  "onboardingQuickSetupSubtitle": "Pick your region and any dietary preferences. You can fine-tune everything later in Settings.",
+  "onboardingQuickRegionLabel": "Country / Region",
+  "onboardingQuickDietaryLabel": "Dietary & Allergies (optional)",
+  "homeImportCta": "Import",
+  "homePantryRescueTitle": "Use soon",
+  "homePantryRescueReadyTitle": "Ready to cook",
+  "homePantryRescueExpiringHint": "{ingredient} expires soon",
+  "@homePantryRescueExpiringHint": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "homePantryRescueAddMissing": "Add {count} missing",
+  "@homePantryRescueAddMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homePantryRescueCookNow": "Cook now",
+  "ingredientMarkedInStock": "Marked {ingredient} as in pantry",
+  "@ingredientMarkedInStock": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientMarkedOutOfStock": "Marked {ingredient} as out of stock",
+  "@ingredientMarkedOutOfStock": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientTogglePantryTooltip": "Tap to toggle pantry stock",
+  "receiptSourceSheetTitle": "Scan receipt",
+  "receiptSourceCameraTitle": "Take photo",
+  "receiptSourceCameraSubtitle": "Capture a paper grocery receipt",
+  "receiptSourceGalleryTitle": "Choose from gallery",
+  "receiptSourceGallerySubtitle": "Import an e-receipt screenshot (Instacart, Astro, Tokopedia, etc.)",
+  "guestKitchenHeroTitle": "Your kitchen, on autopilot",
+  "guestKitchenFeaturePantryTitle": "Zero-spreadsheet Pantry",
+  "guestKitchenFeaturePantryDesc": "Track staples and get heads-up alerts before produce expires.",
+  "guestKitchenFeatureShoppingTitle": "1-tap Shopping Lists",
+  "guestKitchenFeatureShoppingDesc": "Send missing recipe ingredients straight to your shared list.",
+  "guestKitchenFeatureReceiptTitle": "Paper & E-Receipt Scanner",
+  "guestKitchenFeatureReceiptDesc": "Snap a receipt or screenshot to log stock and personal prices.",
+  "recipeImportVideoTooLarge": "Video file is too large (max {maxMb} MB). Please choose a shorter clip.",
+  "@recipeImportVideoTooLarge": {
+    "placeholders": {
+      "maxMb": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeCostPersonalPriceHint": "Prices use your logged receipts & pantry items. Scan a receipt or estimate in {currency} below.",
+  "@recipeCostPersonalPriceHint": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "storeTescoDesc": "UK supermarket groceries",
+  "storeAmazonUkDesc": "Amazon Fresh UK groceries",
+  "storeCarrefourDesc": "European supermarket groceries",
+  "storeAmazonEuDesc": "Amazon grocery delivery",
+  "storeWoolworthsDesc": "Australian supermarket groceries",
+  "storeColesDesc": "Australian supermarket groceries",
+  "plates": "Posts",
+  "plateSingular": "Post",
+  "shareYourPlateTitle": "New Post",
+  "shareYourPlateSubtitle": "Ask a recipe question, share a photo, or rate what you cooked.",
+  "plateCaptionHint": "How did it turn out?",
+  "plateTweakNoteLabel": "What I tweaked (optional)",
+  "plateTweakNoteHint": "e.g. Less sugar, extra chili, used air fryer",
+  "plateVisibilityPublic": "Public",
+  "plateVisibilityPrivate": "Only me",
+  "plateAddPhoto": "Add dish photo",
+  "platePostAction": "Post",
+  "platePostedSuccess": "Post shared!",
+  "plateDeletedSuccess": "Post deleted",
+  "plateCookedRecipeLabel": "Cooked {recipeTitle}",
+  "@plateCookedRecipeLabel": {
+    "placeholders": {
+      "recipeTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCookThisAction": "Cook this",
+  "plateTweakPrefix": "Tweak",
+  "plateEmptySelfTitle": "No posts yet",
+  "plateEmptySelfSubtitle": "Share what you cooked, ask for a recipe, or post a kitchen tip.",
+  "plateEmptyOtherSubtitle": "No public posts yet.",
+  "homeFeedForYou": "For You",
+  "homeFeedFollowing": "Following",
+  "homeFollowingEmptyTitle": "Your Following feed is quiet",
+  "homeFollowingEmptySubtitle": "Follow home cooks and creators to see their recipes and posts here.",
+  "homeFollowingGuestSubtitle": "Sign in to follow creators and friends and see what they are cooking.",
+  "homeFollowingDiscoverAction": "Explore For You",
+  "homePlatesSectionTitle": "Fresh posts from the community",
+  "showMore": "Show more",
+  "showLess": "Show less",
+  "seeTranslation": "See translation",
+  "seeOriginal": "See original",
+  "translatingText": "Translating...",
+  "importFromPhoto": "From photo",
+  "repostRecipeAction": "Repost",
+  "quoteWithPlateAction": "Quote in a Post",
+  "sharePlateAction": "Share post",
+  "plateAddPhotos": "Add photos (optional)",
+  "plateEditTitle": "Edit Post",
+  "plateRatingsAndPlates": "Posts & Ratings",
+  "noPlatesYet": "No posts or ratings yet",
+  "beFirstToPostPlate": "Be the first to share a post or rating for this recipe.",
+  "homeFilterRecipes": "Recipes",
+  "homeFilterPosts": "Posts",
+  "createNewPost": "New Post",
+  "postComposerHint": "Ask for a recipe, share what you cooked, or post a tip...",
+  "postAttachRecipe": "Attach recipe",
+  "postAddRating": "Add star rating",
+  "commentAttachRecipe": "Attach recipe",
+  "commentAttachPhoto": "Attach photo",
+  "repostPostSuccess": "Post reposted",
+  "savedPostsEmptyTitle": "No saved posts yet",
+  "savedPostsEmptySubtitle": "Bookmark posts and Q&A threads to find them here later.",
+  "homeNudgeTodayPlan": "Planned today: {title}",
+  "@homeNudgeTodayPlan": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeNudgeExpiring": "{item} expires soon — cook it today",
+  "@homeNudgeExpiring": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "ingredientCountLabel": "{count} ingredients",
+  "@ingredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeFromSaved": "Remove from Saved",
+  "saveToPhotos": "Save to Photos"
 }

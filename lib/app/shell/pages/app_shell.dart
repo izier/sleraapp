@@ -5,21 +5,19 @@ import 'package:go_router/go_router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
 import '../../theme/tokens/app_icons.dart';
-import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
+import '../../theme/tokens/app_spacing.dart';
+import '../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../features/recipe_parser/domain/entities/recipe_import_job.dart';
-import '../../../shared/providers/shared_intent_provider.dart';
 import '../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../services/firebase/notification_service.dart';
-import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../router/app_router.dart';
 import '../../router/route_names.dart';
 import '../../../services/audio/sound_service.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/chat/domain/entities/chat_message.dart';
 import '../../../features/chat/presentation/providers/chat_provider.dart';
-import '../../../features/chat/presentation/providers/call_overlay_provider.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -33,30 +31,9 @@ class AppShell extends ConsumerWidget {
     );
   }
 
-  void _showImportSheet(BuildContext context, WidgetRef ref, String url) {
-    if (ref.read(isImportSheetVisibleProvider)) return;
-    RecipeImportSheet.show(context, initialInput: url);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-
-    // Listen for shared links
-    ref.listen(sharedIntentProvider, (previous, next) {
-      final url = next.value;
-      if (url != null && url.isNotEmpty) {
-        _showImportSheet(context, ref, url);
-      }
-    });
-
-    // Listen for initial shared link (app cold start)
-    ref.listen(initialSharedIntentProvider, (previous, next) {
-      final url = next.value;
-      if (url != null && url.isNotEmpty) {
-        _showImportSheet(context, ref, url);
-      }
-    });
 
     // Listen for parser job completion to notify user and auto-navigate
     ref.listen<AsyncValue<RecipeImportJob?>>(recipeParserControllerProvider, (
@@ -65,6 +42,7 @@ class AppShell extends ConsumerWidget {
     ) async {
       if (next.hasValue && next.value != null) {
         final job = next.value!;
+        if (job.allParsedRecipes.length > 1) return;
         final isImported =
             job.importedRecipeId != null && job.importedRecipeId!.isNotEmpty;
         final isSuccess =
@@ -74,16 +52,18 @@ class AppShell extends ConsumerWidget {
 
         if (isSuccess && isImported) {
           final recipeId = job.importedRecipeId!;
+          final targetContext = rootNavigatorKey.currentContext ?? context;
+          if (!targetContext.mounted) return;
+          final router = GoRouter.of(targetContext);
+          final navigator = Navigator.of(targetContext);
 
           // 1. Reset the controller state to clear the active job
           await ref.read(recipeParserControllerProvider.notifier).reset();
-
-          final targetContext = rootNavigatorKey.currentContext ?? context;
           if (!targetContext.mounted) return;
 
           // 2. Close/pop the import sheet if visible
-          if (ref.read(isImportSheetVisibleProvider)) {
-            Navigator.of(targetContext).pop();
+          if (ref.read(isImportSheetVisibleProvider) && navigator.canPop()) {
+            navigator.pop();
           }
 
           // 3. Show SleraToast with openable recipe context
@@ -96,66 +76,8 @@ class AppShell extends ConsumerWidget {
           );
 
           // 4. Automatically navigate to recipe detail page
-          GoRouter.of(
-            targetContext,
-          ).push(RouteNames.recipeDetailPath(recipeId));
+          router.push(RouteNames.recipeDetailPath(recipeId));
         }
-      }
-    });
-
-    // Listen for incoming audio/video calls
-    ref.listen<AsyncValue<CallSession?>>(incomingCallStreamProvider, (
-      previous,
-      next,
-    ) {
-      final call = next.value;
-      if (call != null && call.status == CallStatus.calling) {
-        // Singular Call Rule: If already on another call, reject incoming call as busy
-        final overlayState = ref.read(callOverlayProvider);
-        if (overlayState.hasActiveCall) {
-          if (overlayState.callId != call.id) {
-            ref
-                .read(chatControllerProvider)
-                .declineCall(call.id, roomId: call.roomId);
-          }
-          return;
-        }
-
-        final calleeName = call.isGroupCall
-            ? (call.groupName ?? 'Group Call')
-            : call.callerName;
-        final calleeAvatar = call.isGroupCall
-            ? call.groupAvatarUrl
-            : call.callerAvatarUrl;
-
-        // Initialize active call state
-        ref
-            .read(callOverlayProvider.notifier)
-            .initCall(
-              callId: call.id,
-              roomId: call.roomId,
-              isCaller: false,
-              receiverName: calleeName,
-              receiverAvatarUrl: calleeAvatar,
-              isVideo: call.type == CallType.video,
-              isGroupCall: call.isGroupCall,
-            );
-
-        final targetContext = rootNavigatorKey.currentContext ?? context;
-        if (!targetContext.mounted) return;
-
-        GoRouter.of(targetContext).push(
-          RouteNames.callScreen,
-          extra: {
-            'callId': call.id,
-            'roomId': call.roomId,
-            'isCaller': false,
-            'receiverName': calleeName,
-            'receiverAvatarUrl': calleeAvatar,
-            'isVideo': call.type == CallType.video,
-            'isGroupCall': call.isGroupCall,
-          },
-        );
       }
     });
 
@@ -211,7 +133,6 @@ class _AppShellNavContainer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final notificationCount = ref.watch(notificationCountProvider);
-    final chatCount = ref.watch(unreadChatsCountProvider);
 
     return AppShellNavigationFrame(
       currentIndex: currentIndex,
@@ -219,8 +140,9 @@ class _AppShellNavContainer extends ConsumerWidget {
       items: appShellNavigationItems(
         t: t,
         notificationCount: notificationCount,
-        chatCount: chatCount,
       ),
+      onSearchTap: () => GoRouter.of(context).push(RouteNames.search),
+      searchTooltip: t.searchTitle,
       body: body,
     );
   }
@@ -229,7 +151,6 @@ class _AppShellNavContainer extends ConsumerWidget {
 List<BottomNavigationBarItem> appShellNavigationItems({
   required AppLocalizations t,
   required int notificationCount,
-  required int chatCount,
 }) {
   return [
     BottomNavigationBarItem(
@@ -256,19 +177,6 @@ List<BottomNavigationBarItem> appShellNavigationItems({
       label: t.activity,
     ),
     BottomNavigationBarItem(
-      icon: Badge.count(
-        count: chatCount,
-        isLabelVisible: chatCount > 0,
-        child: const AppIcon(AppIcons.chat),
-      ),
-      activeIcon: Badge.count(
-        count: chatCount,
-        isLabelVisible: chatCount > 0,
-        child: const AppIcon(AppIcons.chat, selected: true),
-      ),
-      label: t.chat,
-    ),
-    BottomNavigationBarItem(
       icon: const AppIcon(AppIcons.profile),
       activeIcon: const AppIcon(AppIcons.profile, selected: true),
       label: t.profile,
@@ -283,12 +191,16 @@ class AppShellNavigationFrame extends StatelessWidget {
     required this.items,
     required this.currentIndex,
     required this.onTap,
+    this.onSearchTap,
+    this.searchTooltip,
   });
 
   final Widget body;
   final List<BottomNavigationBarItem> items;
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final VoidCallback? onSearchTap;
+  final String? searchTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +220,8 @@ class AppShellNavigationFrame extends StatelessWidget {
           currentIndex: safeIndex,
           onTap: onTap,
           items: items,
+          onSearchTap: onSearchTap,
+          searchTooltip: searchTooltip,
         ),
       );
     }
@@ -323,6 +237,16 @@ class AppShellNavigationFrame extends StatelessWidget {
               labelType: navigationMode == SleraNavigationMode.rail
                   ? NavigationRailLabelType.selected
                   : NavigationRailLabelType.none,
+              leading: onSearchTap != null
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: SleraIconButton.tonal(
+                        appIcon: AppIcons.search,
+                        tooltip: searchTooltip ?? 'Search',
+                        onPressed: onSearchTap,
+                      ),
+                    )
+                  : null,
               onDestinationSelected: onTap,
               destinations: items.map(_railDestinationForItem).toList(),
             ),

@@ -3,7 +3,7 @@
 **Effective date:** May 19, 2026  
 **App name:** Slera  
 **Developer:** Faiz Irfanudin  
-**Contact email:** supportslera@gmail.com  
+**Contact email:** support@slera.app  
 
 Slera is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Slera collects, uses, stores, shares, and protects user information when users access or use the Slera mobile application, website, and related services.
 
@@ -88,8 +88,8 @@ Slera integrates trusted third-party service providers:
 - **Firebase / Google Cloud**: Authentication, Cloud Firestore database, Cloud Storage, App Check, and Crashlytics. (https://firebase.google.com/support/privacy)
 - **Google Sign-In & Apple Sign-In**: Secure third-party authentication.
 - **Google Gemini AI**: Multimodal recipe parsing, OCR, and smart suggestions.
-- **Google Mobile Ads (AdMob)**: Serving non-intrusive advertisements for Free-tier users.
-- **In-App Billing (Google Play / Apple App Store)**: Processing subscription transactions. Full card details are processed directly by app store platforms and are never stored on Slera servers.
+- **Google Mobile Ads (AdMob)**: Serving optional ads for Free-tier users when enabled in production releases.
+- **In-App Billing (Google Play / Apple App Store) & RevenueCat**: Processing and verifying subscription and Slera Sparks purchases. Full card details are processed directly by app store platforms and are never stored on Slera servers.
 
 ---
 
@@ -116,8 +116,8 @@ Your data is retained for as long as your account remains active. When you delet
 
 You have the absolute right to delete your account and all associated data at any time:
 1. **In-App**: Navigate to **Settings > Account Settings > Delete Account**.
-2. **Web / Email**: Send a request to **supportslera@gmail.com** with the subject **"Delete my Slera account"** from your registered email address.
-3. **Web Portal**: Visit **https://slera.app/account-deletion** (when available).
+2. **Web / Email**: Send a request to **support@slera.app** with the subject **"Delete my Slera account"** from your registered email address.
+3. **Web Portal**: Visit **https://slera.app/account-deletion**.
 
 ---
 
@@ -127,4 +127,4 @@ For any privacy-related inquiries, data access requests, or concerns, please rea
 
 **Slera Support**  
 **Developer:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  

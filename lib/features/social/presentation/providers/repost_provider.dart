@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../plates/presentation/providers/plate_providers.dart';
 import '../../domain/entities/slera_repost.dart';
+import 'social_actions_provider.dart';
 
 /// Stream of all reposts made by a given user.
 final userRepostsProvider =
@@ -68,9 +70,55 @@ class RepostController {
         .collection('reposts')
         .doc(targetId);
 
+    final isRecipe = targetType == 'recipe';
+    final isPost = targetType == 'post';
+    final recipeOverrides = isRecipe
+        ? _ref.read(recipeSocialOverridesProvider.notifier)
+        : null;
+    final postOverrides = isPost
+        ? _ref.read(plateSocialOverridesProvider.notifier)
+        : null;
+    bool? knownReposted;
+    if (isRecipe) {
+      final parentKey = RecipeSocialOverridesNotifier.parentId(targetId);
+      knownReposted =
+          _ref.read(recipeSocialOverridesProvider)[parentKey]?.isReposted ??
+          _ref.read(isItemRepostedProvider(targetId)).value;
+    } else if (isPost) {
+      knownReposted =
+          _ref.read(plateSocialOverridesProvider)[targetId]?.isReposted ??
+          _ref.read(isItemRepostedProvider(targetId)).value;
+    }
+
+    var updatedOptimistically = false;
+    bool nextReposted = false;
+
     try {
-      final docSnap = await docRef.get();
-      if (docSnap.exists) {
+      final currentlyReposted =
+          knownReposted ?? (await docRef.get()).exists;
+      nextReposted = !currentlyReposted;
+
+      if (recipeOverrides != null) {
+        recipeOverrides.update(
+          targetId,
+          (curr) => curr.copyWith(
+            isReposted: nextReposted,
+            repostsDelta: curr.repostsDelta + (nextReposted ? 1 : -1),
+          ),
+        );
+        updatedOptimistically = true;
+      } else if (postOverrides != null) {
+        postOverrides.update(
+          targetId,
+          (curr) => curr.copyWith(
+            isReposted: nextReposted,
+            repostsDelta: curr.repostsDelta + (nextReposted ? 1 : -1),
+          ),
+        );
+        updatedOptimistically = true;
+      }
+
+      if (currentlyReposted) {
         await docRef.delete();
         return false; // Removed repost
       } else {
@@ -93,6 +141,25 @@ class RepostController {
         return true; // Added repost
       }
     } catch (e, st) {
+      if (updatedOptimistically) {
+        if (recipeOverrides != null) {
+          recipeOverrides.update(
+            targetId,
+            (curr) => curr.copyWith(
+              isReposted: !nextReposted,
+              repostsDelta: curr.repostsDelta + (nextReposted ? -1 : 1),
+            ),
+          );
+        } else if (postOverrides != null) {
+          postOverrides.update(
+            targetId,
+            (curr) => curr.copyWith(
+              isReposted: !nextReposted,
+              repostsDelta: curr.repostsDelta + (nextReposted ? -1 : 1),
+            ),
+          );
+        }
+      }
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'repost',
         error: e,

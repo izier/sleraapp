@@ -442,5 +442,53 @@ void main() {
       expect(cans.unit, 'can');
       expect(cans.name, 'crushed tomatoes');
     });
+
+    test('convertForMeasurementSystem respects explicit metric and imperial overrides', () {
+      final toMetric = UnitConverter.convertForMeasurementSystem(
+        8.0,
+        'oz',
+        measurementSystem: 'metric',
+        fallbackIsMetric: false,
+      );
+      expect(toMetric.isMetric, isTrue);
+      expect(toMetric.isConverted, isTrue);
+      expect(toMetric.unit, 'g');
+      expect(toMetric.quantity, closeTo(227, 5));
+
+      final toImperial = UnitConverter.convertForMeasurementSystem(
+        500.0,
+        'ml',
+        measurementSystem: 'imperial',
+        fallbackIsMetric: true,
+      );
+      expect(toImperial.isMetric, isFalse);
+      expect(toImperial.isConverted, isTrue);
+      expect(toImperial.unit, 'cup');
+      expect(toImperial.quantity, closeTo(2.1, 0.2));
+    });
+
+    test('convertTemperaturesInText translates oven temps cleanly', () {
+      expect(
+        UnitConverter.convertTemperaturesInText(
+          'Bake at 350°F for 25 minutes.',
+          measurementSystem: 'metric',
+        ),
+        equals('Bake at 175°C for 25 minutes.'),
+      );
+      expect(
+        UnitConverter.convertTemperaturesInText(
+          'Panggang di suhu 180°C.',
+          measurementSystem: 'imperial',
+        ),
+        equals('Panggang di suhu 355°F.'),
+      );
+      expect(
+        UnitConverter.convertTemperaturesInText(
+          'Bake at 350°F for 25 minutes.',
+          measurementSystem: 'auto',
+        ),
+        equals('Bake at 350°F for 25 minutes.'),
+      );
+    });
   });
 }

@@ -4,14 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/voice_recording_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
-import 'ephemeral_media_picker_sheet.dart';
 
 class VoiceNoteRecorderWidget extends StatefulWidget {
   const VoiceNoteRecorderWidget({
@@ -62,7 +60,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
   double _speed = 1.0;
 
   // Ephemeral settings
-  bool _isViewOnce = false;
+  final bool _isViewOnce = false;
   int? _ephemeralSeconds;
 
   @override
@@ -569,26 +567,6 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-
-            if (FeatureFlags.enableEphemeralChatMedia)
-              // Ephemeral Toggle Button
-              EphemeralMediaButton(
-                isViewOnce: _isViewOnce,
-                ephemeralSeconds: _ephemeralSeconds,
-                onTap: () {
-                  EphemeralMediaPickerSheet.show(
-                    context,
-                    isViewOnce: _isViewOnce,
-                    ephemeralSeconds: _ephemeralSeconds,
-                    onSelected: (viewOnce, seconds) {
-                      setState(() {
-                        _isViewOnce = viewOnce;
-                        _ephemeralSeconds = seconds;
-                      });
-                    },
-                  );
-                },
-              ),
 
             ..._buildDiscardAndSendButtons(ext, t),
           ],

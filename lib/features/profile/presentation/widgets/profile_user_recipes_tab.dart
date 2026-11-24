@@ -8,13 +8,14 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -194,32 +195,27 @@ class _UserRecipeMenuButton extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
 
-    return PopupMenuButton<String>(
-      icon: AppIcon(
-        AppIcons.ellipsisVertical,
-        color: ext.textSecondary,
-        size: AppIconSize.control,
+    return SleraIconButton.ghost(
+      appIcon: AppIcons.more,
+      size: SleraIconButtonSize.small,
+      iconColor: ext.textSecondary,
+      tooltip: t.menu,
+      onPressed: () => AppBottomSheet.showActionMenu(
+        context: context,
+        items: [
+          SleraActionSheetItem(
+            title: t.editRecipe.split(' ').first,
+            svgAsset: SleraIcons.pencil,
+            onTap: () => context.push(RouteNames.recipeEditor, extra: recipe),
+          ),
+          SleraActionSheetItem(
+            title: t.delete,
+            svgAsset: SleraIcons.trash,
+            destructive: true,
+            onTap: () => _confirmDelete(context, ref, recipe),
+          ),
+        ],
       ),
-      onSelected: (value) {
-        if (value == 'edit') {
-          context.push(RouteNames.recipeEditor, extra: recipe);
-        } else if (value == 'delete') {
-          _confirmDelete(context, ref, recipe);
-        }
-      },
-      itemBuilder: (context) => [
-        SleraPopupMenuItem(
-          value: 'edit',
-          text: t.editRecipe.split(' ').first,
-          svgAsset: SleraIcons.pencil,
-        ),
-        SleraPopupMenuItem(
-          value: 'delete',
-          text: t.delete,
-          svgAsset: SleraIcons.trash,
-          isDestructive: true,
-        ),
-      ],
     );
   }
 

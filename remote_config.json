@@ -41,7 +41,7 @@
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Global toggle for AI Web Recipe Scraper and Parser"
+      "description": "Global toggle for ToS-Safe AI Web Recipe Parser"
     },
     "feature_ai_recipe_parser_video": {
       "defaultValue": {
@@ -176,10 +176,10 @@
 
     "feature_ads_enabled": {
       "defaultValue": {
-        "value": "true"
+        "value": "false"
       },
       "valueType": "BOOLEAN",
-      "description": "Global toggle for AdMob advertisements for Free tier"
+      "description": "Global toggle for AdMob advertisements for Free tier (off during pre-release beta)"
     }
   }
 }

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../../core/utils/canonical_recipe_url.dart';
 import '../models/recipe_model.dart';
 import '../services/legacy_recipe_variation_id.dart';
 
@@ -164,17 +165,33 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<RecipeModel?> findByUrl(String url) async {
-    final snapshot = await firestore
-        .collection('recipes')
-        .where('sourceUrl', isEqualTo: url)
-        .where('visibility', isEqualTo: 'public')
-        .limit(1)
-        .get();
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
 
-    if (snapshot.docs.isEmpty) return null;
+    final canonical = canonicalizeRecipeUrl(trimmed);
+    final candidates = <String>[
+      if (canonical != null && canonical.canonicalUrl.isNotEmpty)
+        canonical.canonicalUrl,
+      trimmed,
+    ];
+    final seen = <String>{};
 
-    final doc = snapshot.docs.first;
-    return RecipeModel.fromMap(doc.id, doc.data());
+    for (final candidate in candidates) {
+      if (!seen.add(candidate)) continue;
+      final snapshot = await firestore
+          .collection('recipes')
+          .where('sourceUrl', isEqualTo: candidate)
+          .where('visibility', isEqualTo: 'public')
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        final doc = snapshot.docs.first;
+        return RecipeModel.fromMap(doc.id, doc.data());
+      }
+    }
+
+    return null;
   }
 
   @override

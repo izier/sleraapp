@@ -54,6 +54,7 @@ class HouseholdSettingsPage extends ConsumerStatefulWidget {
 class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
   final _inviteController = TextEditingController();
   bool _isInviting = false;
+  bool _isJoining = false;
 
   @override
   void initState() {
@@ -300,12 +301,20 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                       AppIcons.share,
                                       size: AppIconSize.inline,
                                     ),
-                                    onPressed: () =>
-                                        ShareCardService.shareHouseholdInvite(
-                                          context,
-                                          householdId: user.currentHouseholdId!,
-                                          householdName: householdName,
-                                        ),
+                                    onPressed: () {
+                                      final code = data['inviteCode']
+                                          ?.toString()
+                                          .trim();
+                                      final shareId =
+                                          (code != null && code.isNotEmpty)
+                                          ? code
+                                          : user.currentHouseholdId!;
+                                      ShareCardService.shareHouseholdInvite(
+                                        context,
+                                        householdId: shareId,
+                                        householdName: householdName,
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
@@ -313,10 +322,15 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                   appIcon: AppIcons.copy,
                                   tooltip: t.copyInviteCode,
                                   onPressed: () {
+                                    final code = data['inviteCode']
+                                        ?.toString()
+                                        .trim();
+                                    final copyCode =
+                                        (code != null && code.isNotEmpty)
+                                        ? code
+                                        : user.currentHouseholdId!;
                                     Clipboard.setData(
-                                      ClipboardData(
-                                        text: user.currentHouseholdId!,
-                                      ),
+                                      ClipboardData(text: copyCode),
                                     );
                                     SleraToast.success(
                                       context,
@@ -416,13 +430,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       textCapitalization: TextCapitalization.words,
     );
 
-    if (newName != null && newName.isNotEmpty && newName != currentName) {
+    final trimmed = newName?.trim();
+    if (trimmed != null && trimmed.isNotEmpty && trimmed != currentName) {
       try {
         await FirebaseFirestore.instance
             .collection('households')
             .doc(householdId)
             .update({
-              'name': newName,
+              'name': trimmed,
               'updatedAt': FieldValue.serverTimestamp(),
             });
         if (mounted) {
@@ -479,9 +494,19 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         if (mounted) {
           SleraToast.info(context, t.deleteKitchenSuccess);
         }
+      } on DioException catch (e) {
+        if (mounted) {
+          final data = e.response?.data;
+          final errorCode = data is Map ? data['error']?.toString() : null;
+          if (errorCode == 'cannot-delete-sole-kitchen') {
+            SleraToast.warning(context, t.cannotDeleteSoleKitchen);
+          } else {
+            SleraToast.error(context, t.errorSomethingWentWrong);
+          }
+        }
       } catch (_) {
         if (mounted) {
-          SleraToast.warning(context, t.cannotDeleteSoleKitchen);
+          SleraToast.error(context, t.errorSomethingWentWrong);
         }
       }
     }
@@ -490,8 +515,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
   Future<void> _joinHousehold(String code) async {
     final t = AppLocalizations.of(context)!;
     final trimmedCode = code.trim();
-    if (trimmedCode.isEmpty) return;
+    if (_isJoining || trimmedCode.isEmpty) return;
 
+    setState(() => _isJoining = true);
     try {
       final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
       final appCheckToken = await FirebaseAppCheck.instance.getToken();
@@ -528,13 +554,15 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           : AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts;
       final message = switch (err) {
         'member-limit' => t.householdMemberLimitReached(serverMax),
-        'household-not-found' => t.householdNoHousehold,
+        'household-not-found' || 'invitation-required' => t.householdNoHousehold,
         _ => t.errorSomethingWentWrong,
       };
       SleraToast.error(context, message);
     } catch (_) {
       if (!mounted) return;
       SleraToast.error(context, t.errorSomethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _isJoining = false);
     }
   }
 
@@ -643,6 +671,10 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         _ => t.errorSomethingWentWrong,
       };
       SleraToast.error(context, message);
+    } catch (_) {
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     } finally {
       if (mounted) setState(() => _isInviting = false);
     }
@@ -939,7 +971,7 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
                   ],
                 ),
               ),
-              if (_isProcessing) const AppleLoadingIndicator(size: 16),
+              if (_isProcessing) const AppleLoadingIndicator.small(),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -1036,7 +1068,7 @@ class _OutgoingInviteTileState extends ConsumerState<_OutgoingInviteTile> {
       title: username,
       subtitle: t.pendingInvitations,
       trailing: _isCancelling
-          ? const AppleLoadingIndicator(size: 16)
+          ? const AppleLoadingIndicator.small()
           : SleraIconButton.ghost(
               appIcon: AppIcons.close,
               size: SleraIconButtonSize.small,

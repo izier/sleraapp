@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,14 +66,16 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       if (_anchoredBottomY != null && !_isDragging) {
         final mediaPadding = MediaQuery.paddingOf(context);
         final screenSize = MediaQuery.sizeOf(context);
+        if (screenSize.isEmpty) return;
         final actualTotalHeight = nextRect.height + (_touchPadding * 2);
         final topBound = mediaPadding.top + AppSpacing.md;
-        final bottomBound =
-            (screenSize.height -
-                    mediaPadding.bottom -
-                    actualTotalHeight -
-                    AppSpacing.md)
-                .clamp(topBound, screenSize.height);
+        final bottomBound = math.max(
+          topBound,
+          screenSize.height -
+              mediaPadding.bottom -
+              actualTotalHeight -
+              AppSpacing.md,
+        );
         final alignedTop = (_anchoredBottomY! - actualTotalHeight).clamp(
           topBound,
           bottomBound,
@@ -171,16 +175,21 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.sizeOf(context);
+    if (screenSize.isEmpty) {
+      _syncReportedPipRect(visible: false);
+      return const SizedBox.shrink();
+    }
     final padding = MediaQuery.paddingOf(context);
 
     final topBound = padding.top + AppSpacing.md;
-    final bottomBound =
-        (screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md)
-            .clamp(topBound, screenSize.height);
+    final bottomBound = math.max(
+      topBound,
+      screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md,
+    );
     const leftBound = AppSpacing.md;
-    final rightBound = (screenSize.width - cardWidth - AppSpacing.md).clamp(
+    final rightBound = math.max(
       leftBound,
-      screenSize.width,
+      screenSize.width - cardWidth - AppSpacing.md,
     );
 
     final defaultOffset = Offset(
@@ -879,16 +888,18 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         : prevEstimatedHeight;
 
     final topBound = padding.top + AppSpacing.md;
-    final prevBottomBound =
-        (screenSize.height - padding.bottom - currentHeight - AppSpacing.md)
-            .clamp(topBound, screenSize.height);
-    final nextBottomBound =
-        (screenSize.height - padding.bottom - nextEstimatedHeight - AppSpacing.md)
-            .clamp(topBound, screenSize.height);
+    final prevBottomBound = math.max(
+      topBound,
+      screenSize.height - padding.bottom - currentHeight - AppSpacing.md,
+    );
+    final nextBottomBound = math.max(
+      topBound,
+      screenSize.height - padding.bottom - nextEstimatedHeight - AppSpacing.md,
+    );
     const leftBound = AppSpacing.md;
-    final nextRightBound = (screenSize.width - nextWidth - AppSpacing.md).clamp(
+    final nextRightBound = math.max(
       leftBound,
-      screenSize.width,
+      screenSize.width - nextWidth - AppSpacing.md,
     );
 
     final globalOffset = ref.read(cookingPipOffsetProvider);

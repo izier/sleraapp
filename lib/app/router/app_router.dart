@@ -38,13 +38,10 @@ import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_detail_page.dart';
 import 'package:slera/features/chat/presentation/pages/group_info_page.dart';
-import 'package:slera/features/chat/presentation/pages/call_screen_page.dart';
 import 'package:slera/features/chat/presentation/widgets/forward_chat_picker_sheet.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/personalization/presentation/pages/onboarding_flow_page.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
-import 'package:slera/features/social/presentation/pages/video_feed_page.dart';
-import 'package:slera/features/social/presentation/pages/bites_upload_page.dart';
 import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
@@ -143,7 +140,7 @@ String? appRedirectLocation({
   final isUsernameSetup = location == RouteNames.usernameSetup;
   final isForgotPassword = location == RouteNames.forgotPassword;
   final isAuthRoot = location.startsWith(RouteNames.auth);
-  final isGuestAuth = isAuthRoot || isForgotPassword || isVerifyEmail;
+  final isGuestAuth = isAuthRoot || isForgotPassword;
   final isOnboarding =
       location == RouteNames.onboarding ||
       location == RouteNames.personalization;
@@ -193,7 +190,7 @@ String? appRedirectLocation({
     if (isOnboarding && !isFromSettings) return RouteNames.home;
   }
 
-  if (isSplash || isLanding || isGuestAuth || isUsernameSetup) {
+  if (isSplash || isLanding || isAuthRoot || isVerifyEmail || isUsernameSetup) {
     return RouteNames.home;
   }
 
@@ -215,7 +212,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (authState.isLoading) return null;
 
       final user = authState.value;
-      final location = state.matchedLocation;
+      final topPath = state.topRoute?.path;
+      final location =
+          (topPath == RouteNames.auth ||
+              topPath == RouteNames.forgotPassword ||
+              topPath == RouteNames.verifyEmail ||
+              topPath == RouteNames.usernameSetup)
+          ? topPath!
+          : (state.uri.path.isNotEmpty
+                ? state.uri.path
+                : state.matchedLocation);
       final personalizationAsync = ref.read(personalizationProvider);
       final personalization = personalizationAsync.hasValue
           ? personalizationAsync.value
@@ -472,14 +478,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: RouteNames.chat,
-                builder: (context, state) => const ChatPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: RouteNames.profile,
                 builder: (context, state) => const ProfilePage(),
               ),
@@ -489,6 +487,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ───────── DEEP SCREENS ─────────
+      GoRoute(
+        path: RouteNames.chat,
+        builder: (context, state) => const ChatPage(),
+      ),
       GoRoute(
         path: RouteNames.activityStats,
         builder: (context, state) => const ActivityStatsPage(),
@@ -563,44 +565,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             roomId: roomId,
             groupName: groupName,
           );
-        },
-      ),
-      GoRoute(
-        path: RouteNames.callScreen,
-        builder: (context, state) {
-          final extra = mapRouteExtra(state.extra);
-          return CallScreenPage(
-            callId: extra['callId']?.toString() ?? '',
-            roomId: extra['roomId']?.toString() ?? '',
-            isCaller: extra['isCaller'] == true,
-            receiverName: extra['receiverName']?.toString() ?? 'Unknown',
-            receiverAvatarUrl: extra['receiverAvatarUrl']?.toString(),
-            isVideo: extra['isVideo'] == true,
-            isGroupCall: extra['isGroupCall'] == true,
-          );
-        },
-      ),
-      GoRoute(
-        path: RouteNames.videoFeed,
-        builder: (context, state) {
-          final extra = mapRouteExtra(state.extra);
-          final rawIndex = extra['initialIndex'];
-          final initialIndex = rawIndex is int ? rawIndex : 0;
-          final biteId = extra['biteId']?.toString();
-          final creatorId = extra['creatorId']?.toString();
-          return VideoFeedPage(
-            initialIndex: initialIndex,
-            biteId: biteId,
-            creatorId: creatorId,
-          );
-        },
-      ),
-      GoRoute(
-        path: RouteNames.bitesUpload,
-        builder: (context, state) {
-          final extra = mapRouteExtra(state.extra);
-          final videoPath = extra['videoPath']?.toString();
-          return BitesUploadPage(initialVideoPath: videoPath);
         },
       ),
     ],

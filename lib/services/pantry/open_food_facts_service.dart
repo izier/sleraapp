@@ -20,6 +20,13 @@ class OpenFoodFactsService {
 
   final Map<String, OpenFoodFactsProduct> _barcodeCache = {};
 
+  static String _normalizeLanguageCode(String languageCode) {
+    final normalized = languageCode.trim().toLowerCase();
+    if (normalized.isEmpty) return 'en';
+    final base = normalized.split(RegExp(r'[-_]')).first;
+    return base.isNotEmpty ? base : 'en';
+  }
+
   Future<dynamic> _fetchJson(
     String directUrl, {
     Map<String, dynamic>? queryParameters,
@@ -93,26 +100,38 @@ class OpenFoodFactsService {
   }
 
   /// Looks up a product by barcode from OpenFoodFacts with in-memory caching.
-  Future<OpenFoodFactsProduct?> lookupBarcode(String barcode) async {
+  Future<OpenFoodFactsProduct?> lookupBarcode(
+    String barcode, {
+    String languageCode = 'en',
+  }) async {
     final cleanBarcode = barcode.trim();
     if (cleanBarcode.isEmpty) return null;
 
-    if (_barcodeCache.containsKey(cleanBarcode)) {
-      return _barcodeCache[cleanBarcode];
+    final resolvedLang = _normalizeLanguageCode(languageCode);
+    final cacheKey = '$resolvedLang:$cleanBarcode';
+    if (_barcodeCache.containsKey(cacheKey)) {
+      return _barcodeCache[cacheKey];
     }
 
     try {
-      final data = await _fetchJson('$_productBaseUrl/$cleanBarcode.json');
+      final data = await _fetchJson(
+        '$_productBaseUrl/$cleanBarcode.json',
+        queryParameters: {'lc': resolvedLang},
+      );
       if (data is! Map<String, dynamic> || data['status'] != 1) return null;
 
       final productJson = data['product'];
       if (productJson is! Map<String, dynamic>) return null;
 
-      final product = OpenFoodFactsProductModel.fromOffJson(cleanBarcode, productJson);
+      final product = OpenFoodFactsProductModel.fromOffJson(
+        cleanBarcode,
+        productJson,
+        preferredLanguageCode: resolvedLang,
+      );
       if (_barcodeCache.length >= _maxCacheSize) {
         _barcodeCache.remove(_barcodeCache.keys.first);
       }
-      _barcodeCache[cleanBarcode] = product;
+      _barcodeCache[cacheKey] = product;
       return product;
     } catch (e) {
       if (kDebugMode) print('OpenFoodFacts Lookup Error: $e');
@@ -123,34 +142,41 @@ class OpenFoodFactsService {
   /// Searches OpenFoodFacts database for products matching the given text query.
   Future<List<OpenFoodFactsProduct>> searchProducts(
     String query, {
+    String languageCode = 'en',
     int limit = 15,
     int page = 1,
   }) async {
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) return [];
 
+    final resolvedLang = _normalizeLanguageCode(languageCode);
+    final requestedFields =
+        'code,product_name,product_name_en,product_name_id,product_name_$resolvedLang,generic_name,generic_name_en,generic_name_id,brands,categories,image_url,image_front_url,image_small_url,quantity,ingredients_text,ingredients_text_en,ingredients_text_id,allergens_tags,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,nutriments,serving_size,stores,labels_tags';
+
     try {
-      // Primary: Modern v2 search endpoint with native CORS support
+      // Primary: CGI full-text search endpoint supports `search_terms` reliably
+      // (OpenFoodFacts /api/v2/search ignores `search_terms` and falls back to popular/FR items).
       var data = await _fetchJson(
-        _searchBaseUrl,
+        _legacySearchBaseUrl,
         queryParameters: {
           'search_terms': cleanQuery,
-          'fields':
-              'code,product_name,product_name_en,product_name_id,brands,categories,image_url,image_front_url,image_small_url,quantity,ingredients_text,allergens_tags,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,nutriments,serving_size,stores,labels_tags',
+          'search_simple': 1,
+          'action': 'process',
+          'json': 1,
+          'lc': resolvedLang,
+          'fields': requestedFields,
           'page_size': limit,
           'page': page,
         },
       );
 
-      // Fallback: Legacy search if v2 returns no products or is unavailable
       if (data is! Map<String, dynamic> || data['products'] == null) {
         data = await _fetchJson(
-          _legacySearchBaseUrl,
+          _searchBaseUrl,
           queryParameters: {
             'search_terms': cleanQuery,
-            'search_simple': 1,
-            'action': 'process',
-            'json': 1,
+            'lc': resolvedLang,
+            'fields': requestedFields,
             'page_size': limit,
             'page': page,
           },
@@ -160,19 +186,52 @@ class OpenFoodFactsService {
       if (data is! Map<String, dynamic>) return [];
 
       final productsJson = data['products'] as List<dynamic>? ?? [];
-      final results = <OpenFoodFactsProduct>[];
+      final parsed = <OpenFoodFactsProduct>[];
 
       for (final item in productsJson) {
         if (item is Map<String, dynamic>) {
           final code = item['code']?.toString() ?? item['_id']?.toString() ?? '';
           if (code.isNotEmpty) {
-            final product = OpenFoodFactsProductModel.fromOffJson(code, item);
-            results.add(product);
+            final product = OpenFoodFactsProductModel.fromOffJson(
+              code,
+              item,
+              preferredLanguageCode: resolvedLang,
+            );
+            parsed.add(product);
           }
         }
       }
 
-      return results;
+      final named = parsed
+          .where((p) => p.name != 'Unknown Food Item')
+          .toList(growable: false);
+      final candidates = named.isNotEmpty ? named : parsed;
+
+      final lowerQuery = cleanQuery.toLowerCase();
+      final queryTokens = lowerQuery
+          .split(RegExp(r'\s+'))
+          .where((tok) => tok.isNotEmpty)
+          .toList(growable: false);
+
+      int scoreProduct(OpenFoodFactsProduct p) {
+        final nameLower = p.name.toLowerCase();
+        final brandLower = (p.brand ?? '').toLowerCase();
+        if (nameLower == lowerQuery) return 400;
+        if (nameLower.contains(lowerQuery)) return 300;
+        if (brandLower.contains(lowerQuery)) return 200;
+        var tokenHits = 0;
+        for (final tok in queryTokens) {
+          if (nameLower.contains(tok) || brandLower.contains(tok)) {
+            tokenHits++;
+          }
+        }
+        return tokenHits * 50;
+      }
+
+      final sorted = List<OpenFoodFactsProduct>.from(candidates)
+        ..sort((a, b) => scoreProduct(b).compareTo(scoreProduct(a)));
+
+      return sorted;
     } catch (e) {
       if (kDebugMode) print('OpenFoodFacts Search Error: $e');
       return [];

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -14,6 +13,7 @@ import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/shared/utils/allergen_dictionary.dart';
+import 'package:slera/shared/utils/auth_action_guard.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/profile/domain/entities/user_profile.dart';
@@ -37,13 +37,14 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
+import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/ads/slera_native_ad_card.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../providers/creator_claim_provider.dart';
 import '../widgets/creator_claim_sheet.dart';
@@ -65,6 +66,7 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/layout/slera_bottom_action_bar.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -83,9 +85,17 @@ import '../../data/services/public_variation_service.dart';
 import '../providers/recipe_provider.dart';
 import '../widgets/rating_list_sheet.dart';
 import '../providers/recipe_translation_provider.dart';
+import '../../../../services/ai/recipe_translation_service.dart';
+import '../../../../shared/widgets/social/threaded_comments_sheet.dart';
+import '../../../plates/domain/entities/plate_post.dart';
+import '../../../plates/presentation/providers/plate_providers.dart';
+import '../../../plates/presentation/widgets/share_plate_sheet.dart';
 import '../providers/recipe_adaptation_provider.dart';
 import '../providers/recipe_cost_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
 import '../../../shopping/domain/services/price_trust_summary.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
@@ -125,6 +135,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   var _showTranslated = false;
   var _showAdapted = false;
   var _servingScale = 1.0;
+  var _hasExplicitServingScale = false;
   int? _activeStepVideoTimestamp;
   int? _activeStepVideoEndTimestamp;
   var _autoActivateSharedVideo = false;
@@ -133,7 +144,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   var _pipDismissedWhileObstructed = false;
   var _pipDockedLeft = false;
   double? _pipCustomTop;
-  Offset? _pipDragOffset;
+  final ValueNotifier<Offset?> _pipDragOffsetNotifier = ValueNotifier<Offset?>(
+    null,
+  );
   var _geometrySyncScheduled = false;
   final Map<String, double> _heroAspectRatios = {};
   final Set<String> _probedHeroUrls = {};
@@ -226,27 +239,19 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           ColoredBox(color: theme.scaffoldBackgroundColor),
           if (thumbnailUrl != null && thumbnailUrl.trim().isNotEmpty)
             RepaintBoundary(
-              child: AnimatedOpacity(
-                duration: AppAnimations.medium,
-                opacity: isEngaged ? (isDark ? 0.72 : 0.62) : 0.45,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                  child: Transform.scale(
-                    scale: 1.25,
-                    child: RecipeImage(
-                      url: thumbnailUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                      borderRadius: BorderRadius.zero,
-                      memCacheWidthOverride: 120,
-                    ),
-                  ),
+              child: Opacity(
+                opacity: isEngaged ? (isDark ? 0.35 : 0.28) : 0.35,
+                child: RecipeImage(
+                  url: thumbnailUrl,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  borderRadius: BorderRadius.zero,
+                  memCacheWidthOverride: 32,
                 ),
               ),
             ),
-          AnimatedContainer(
-            duration: AppAnimations.medium,
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -254,11 +259,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 colors: [
                   theme.scaffoldBackgroundColor.withValues(
                     alpha: isEngaged
-                        ? (isDark ? 0.34 : 0.28)
-                        : (isDark ? 0.45 : 0.40),
+                        ? (isDark ? 0.48 : 0.42)
+                        : (isDark ? 0.52 : 0.48),
                   ),
                   theme.scaffoldBackgroundColor.withValues(
-                    alpha: isDark ? 0.56 : 0.52,
+                    alpha: isDark ? 0.72 : 0.68,
                   ),
                 ],
               ),
@@ -370,43 +375,57 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     ScrollNotification notification, {
     bool adjustHero = true,
   }) {
+    if (!_videoEngaged) return false;
+
     if (notification is ScrollUpdateNotification &&
         notification.metrics.axis == Axis.vertical &&
         notification.scrollDelta != null &&
         notification.scrollDelta != 0.0) {
-      final delta = notification.scrollDelta!;
-      final prev = _videoGeometryNotifier.value;
-      Rect? nextHero = prev.heroRect;
-
-      if (adjustHero && notification.depth == 0 && prev.heroRect != null) {
-        final h = prev.heroRect!;
-        nextHero = Rect.fromLTRB(
-          h.left,
-          h.top,
-          h.right,
-          math.max(h.top, h.bottom - delta),
-        );
+      if (notification.depth > 0) {
+        return false;
       }
 
-      if (nextHero != prev.heroRect) {
-        _videoGeometryNotifier.value = (
-          heroRect: nextHero,
-          heroFullHeight: prev.heroFullHeight,
-          viewport: prev.viewport,
-          tabBarBottom: prev.tabBarBottom,
-          tabIndex: prev.tabIndex,
+      final prev = _videoGeometryNotifier.value;
+      if (prev.heroRect == null) {
+        _scheduleVideoGeometrySync();
+        return false;
+      }
+
+      if (adjustHero) {
+        final h = prev.heroRect!;
+        final maxBottom = prev.heroFullHeight > 0
+            ? h.top + prev.heroFullHeight
+            : double.infinity;
+        final nextBottom = (h.bottom - notification.scrollDelta!).clamp(
+          h.top,
+          maxBottom,
         );
-        final stackBox =
-            _videoHostStackKey.currentContext?.findRenderObject() as RenderBox?;
-        if (stackBox != null && stackBox.hasSize) {
-          _syncPlacementAnimation(
-            useTwoPane: recipeDetailUsesTwoPaneForWidth(stackBox.size.width),
-            stackSize: stackBox.size,
+        if ((nextBottom - h.bottom).abs() > 0.5) {
+          final nextHero = Rect.fromLTRB(h.left, h.top, h.right, nextBottom);
+          _videoGeometryNotifier.value = (
+            heroRect: nextHero,
+            heroFullHeight: prev.heroFullHeight,
+            viewport: prev.viewport,
+            tabBarBottom: prev.tabBarBottom,
+            tabIndex: prev.tabIndex,
           );
+          final stackBox =
+              _videoHostStackKey.currentContext?.findRenderObject() as RenderBox?;
+          if (stackBox != null && stackBox.hasSize) {
+            _syncPlacementAnimation(
+              useTwoPane: recipeDetailUsesTwoPaneForWidth(stackBox.size.width),
+              stackSize: stackBox.size,
+            );
+          }
         }
       }
+      return false;
     }
-    _scheduleVideoGeometrySync();
+
+    if (notification is ScrollEndNotification ||
+        notification is ScrollMetricsNotification) {
+      _scheduleVideoGeometrySync();
+    }
     return false;
   }
 
@@ -617,6 +636,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     _videoFlightController.dispose();
     _headerController.dispose();
     _videoGeometryNotifier.dispose();
+    _pipDragOffsetNotifier.dispose();
     super.dispose();
   }
 
@@ -635,7 +655,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       _isVideoPipExpanded = false;
       _pipDockedLeft = false;
       _pipCustomTop = null;
-      _pipDragOffset = null;
+      _pipDragOffsetNotifier.value = null;
       _pipDismissedWhileObstructed = false;
       _currentPlacement = _SharedVideoPlacement.hidden;
       _flightFromRect = null;
@@ -724,7 +744,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         }
 
         final locale = Localizations.localeOf(context).languageCode;
-        final canTranslate = !isOwner && recipe.originalLanguage != locale;
+        final canTranslate =
+            RecipeTranslationService.shouldOfferRecipeTranslation(
+              recipe: recipe,
+              targetLanguage: locale,
+            );
 
         var activeRecipe = recipe;
         if (_showAdapted && adaptationState.adaptedRecipe != null) {
@@ -741,10 +765,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
             ? 1.0
             : _servingScale;
 
-        // Apply default household size if scale is exactly 1.0 (meaning not yet changed)
+        // Apply default household size only before the user explicitly picks a serving scale
         var finalScale = effectiveScale;
         var finalServings = displayServings;
-        if (effectiveScale == 1.0 &&
+        if (!_hasExplicitServingScale &&
+            effectiveScale == 1.0 &&
             personalization.householdSize > 0 &&
             recipe.servings != personalization.householdSize) {
           finalScale = personalization.householdSize / recipe.servings;
@@ -1107,15 +1132,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                   ),
                               ],
                             ),
-                            actions: showCollapsedTitle
-                                ? _buildAppBarActions(
-                                    recipe: recipe,
-                                    displayRecipe: displayRecipe,
-                                    isOwner: isOwner,
-                                    canTranslate: canTranslate,
-                                    locale: locale,
-                                  )
-                                : const [],
+                            actions: _buildAppBarActions(
+                              recipe: recipe,
+                              displayRecipe: displayRecipe,
+                              isOwner: isOwner,
+                              canTranslate: canTranslate,
+                              locale: locale,
+                            ),
                           );
                         },
                       ),
@@ -1150,25 +1173,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              displayRecipe.title,
-                              style: AppTypography.title2Emphasized,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _buildMoreActionsButton(
-                            recipe: recipe,
-                            displayRecipe: displayRecipe,
-                            isOwner: isOwner,
-                            canTranslate: canTranslate,
-                            locale: locale,
-                            useTonalBackground: false,
-                          ),
-                        ],
+                      Text(
+                        displayRecipe.title,
+                        style: AppTypography.title2Emphasized,
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       if (recipe.sourceAuthor != null) ...[
@@ -1275,16 +1282,25 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                   .asData
                                   ?.value ??
                               const <RecipeRating>[];
-                          final count = ratings.length;
-                          final total = ratings.fold<double>(
-                            0,
-                            (acc, r) => acc + r.rating,
+                          final plates =
+                              ref
+                                  .watch(recipePlatesProvider(recipe.id))
+                                  .asData
+                                  ?.value ??
+                              const <PlatePost>[];
+                          final summary = _mergeRatingAndPlateSummary(
+                            ratings,
+                            plates,
                           );
-                          final avg = count > 0 ? total / count : 0.0;
+                          final count = summary.count;
+                          final avg = summary.average;
 
                           return InkWell(
-                            onTap: () =>
-                                RatingListSheet.show(context, recipe.id),
+                            onTap: () => RatingListSheet.show(
+                              context,
+                              recipe.id,
+                              recipeTitle: displayRecipe.title,
+                            ),
                             borderRadius: AppRadius.mdRadius,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -1351,6 +1367,28 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         ),
                         const SizedBox(height: AppSpacing.sm),
                       ],
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (isOwner)
+                            _buildVisibilityBadge(
+                              recipe,
+                              t,
+                              onTap: () => _showVisibilitySheet(recipe),
+                            ),
+                          if (canTranslate || _showTranslated)
+                            _buildTranslateButton(
+                              context: context,
+                              recipe: recipe,
+                              locale: locale,
+                              translationState: translationState,
+                              t: t,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       _SocialInteractionRow(recipe: recipe),
                       const SizedBox(height: AppSpacing.md),
                       _buildQuickSpecsRow(
@@ -1522,463 +1560,438 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               })>(
             valueListenable: _videoGeometryNotifier,
             builder: (context, geo, _) {
-          return AnimatedBuilder(
-            animation: _videoFlightController,
-            builder: (context, _) {
-              final targetPlacement = _computeDesiredPlacement(
-                geo: geo,
-                useTwoPane: useTwoPane,
-              );
-              final isPip = targetPlacement == _SharedVideoPlacement.pip;
-              final isHero = targetPlacement == _SharedVideoPlacement.hero;
-
-              final pipSize = _resolveVideoPipSize(
-                screenSize: screenSize,
-                safePadding: safePadding,
-                bottomReserve: bottomReserve,
-                isPortrait: isPortrait,
-                isExpanded: _isVideoPipExpanded,
-              );
-              final pipWidth = pipSize.width;
-              final pipTotalHeight = pipSize.height;
-
-              final Rect targetRect;
-              final double targetRadius;
-              final double targetClipTop;
-              final double targetClipBottom;
-              final bool targetVisible;
-
-              switch (targetPlacement) {
-                case _SharedVideoPlacement.pip:
-                  const minPipLeft = AppSpacing.md;
-                  final maxPipLeft = math.max(
-                    minPipLeft,
-                    screenSize.width - pipWidth - AppSpacing.md,
+              return ValueListenableBuilder<Offset?>(
+                valueListenable: _pipDragOffsetNotifier,
+                builder: (context, pipDragOffset, _) {
+                  final targetPlacement = _computeDesiredPlacement(
+                    geo: geo,
+                    useTwoPane: useTwoPane,
                   );
-                  final minPipTop =
-                      safePadding.top + _toolbarHeight + AppSpacing.sm;
-                  final maxPipTop = math.max(
-                    minPipTop,
-                    screenSize.height - bottomReserve - pipTotalHeight,
+                  final isPip = targetPlacement == _SharedVideoPlacement.pip;
+                  final isHero = targetPlacement == _SharedVideoPlacement.hero;
+
+                  final pipSize = _resolveVideoPipSize(
+                    screenSize: screenSize,
+                    safePadding: safePadding,
+                    bottomReserve: bottomReserve,
+                    isPortrait: isPortrait,
+                    isExpanded: _isVideoPipExpanded,
                   );
-                  final dockedLeftX = _pipDockedLeft ? minPipLeft : maxPipLeft;
-                  final overlapsCookingPipHorizontally =
-                      cookingPipRect != null &&
-                      cookingPipRect.right > dockedLeftX &&
-                      cookingPipRect.left < (dockedLeftX + pipWidth);
-                  final defaultTop = overlapsCookingPipHorizontally
-                      ? math.max(
-                          minPipTop,
-                          cookingPipRect.top - AppSpacing.sm - pipTotalHeight,
-                        )
-                      : maxPipTop;
-                  final desiredOffset =
-                      _pipDragOffset ??
-                      Offset(dockedLeftX, _pipCustomTop ?? defaultTop);
-                  targetRect = Rect.fromLTWH(
-                    desiredOffset.dx.clamp(minPipLeft, maxPipLeft),
-                    desiredOffset.dy.clamp(minPipTop, maxPipTop),
-                    pipWidth,
-                    pipTotalHeight,
-                  );
-                  targetRadius = AppRadius.xl;
-                  targetClipTop = 0.0;
-                  targetClipBottom = 0.0;
-                  targetVisible = true;
-                case _SharedVideoPlacement.hero:
-                  final heroRect = geo.heroRect!;
-                  if (useTwoPane) {
-                    targetRect = heroRect;
-                    targetRadius = AppRadius.lg;
-                    targetClipTop = safePadding.top;
-                    targetClipBottom = 0.0;
-                  } else {
-                    final heroFullH = geo.heroFullHeight > 0
-                        ? geo.heroFullHeight
-                        : heroRect.height;
-                    final videoBoxHeight = math.max(180.0, heroFullH);
-                    targetRect = Rect.fromLTWH(
-                      heroRect.left,
-                      heroRect.bottom - videoBoxHeight,
-                      heroRect.width > 0 ? heroRect.width : screenSize.width,
-                      videoBoxHeight,
-                    );
-                    targetRadius = 0.0;
-                    targetClipTop = math.max(0.0, heroRect.top);
-                    targetClipBottom = math.max(
-                      0.0,
-                      screenSize.height - heroRect.bottom,
-                    );
+                  final pipWidth = pipSize.width;
+                  final pipTotalHeight = pipSize.height;
+
+                  final Rect targetRect;
+                  final double targetRadius;
+                  final double targetClipTop;
+                  final double targetClipBottom;
+                  final bool targetVisible;
+
+                  switch (targetPlacement) {
+                    case _SharedVideoPlacement.pip:
+                      const minPipLeft = AppSpacing.md;
+                      final maxPipLeft = math.max(
+                        minPipLeft,
+                        screenSize.width - pipWidth - AppSpacing.md,
+                      );
+                      final minPipTop =
+                          safePadding.top + _toolbarHeight + AppSpacing.sm;
+                      final maxPipTop = math.max(
+                        minPipTop,
+                        screenSize.height - bottomReserve - pipTotalHeight,
+                      );
+                      final dockedLeftX = _pipDockedLeft
+                          ? minPipLeft
+                          : maxPipLeft;
+                      final overlapsCookingPipHorizontally =
+                          cookingPipRect != null &&
+                          cookingPipRect.right > dockedLeftX &&
+                          cookingPipRect.left < (dockedLeftX + pipWidth);
+                      final defaultTop = overlapsCookingPipHorizontally
+                          ? math.max(
+                              minPipTop,
+                              cookingPipRect.top -
+                                  AppSpacing.sm -
+                                  pipTotalHeight,
+                            )
+                          : maxPipTop;
+                      final desiredOffset =
+                          pipDragOffset ??
+                          Offset(dockedLeftX, _pipCustomTop ?? defaultTop);
+                      targetRect = Rect.fromLTWH(
+                        desiredOffset.dx.clamp(minPipLeft, maxPipLeft),
+                        desiredOffset.dy.clamp(minPipTop, maxPipTop),
+                        pipWidth,
+                        pipTotalHeight,
+                      );
+                      targetRadius = AppRadius.xl;
+                      targetClipTop = 0.0;
+                      targetClipBottom = 0.0;
+                      targetVisible = true;
+                    case _SharedVideoPlacement.hero:
+                      final heroRect = geo.heroRect!;
+                      if (useTwoPane) {
+                        targetRect = heroRect;
+                        targetRadius = AppRadius.lg;
+                        targetClipTop = safePadding.top;
+                        targetClipBottom = 0.0;
+                      } else {
+                        final heroFullH = geo.heroFullHeight > 0
+                            ? geo.heroFullHeight
+                            : heroRect.height;
+                        final videoBoxHeight = math.max(180.0, heroFullH);
+                        targetRect = Rect.fromLTWH(
+                          heroRect.left,
+                          heroRect.bottom - videoBoxHeight,
+                          heroRect.width > 0
+                              ? heroRect.width
+                              : screenSize.width,
+                          videoBoxHeight,
+                        );
+                        targetRadius = 0.0;
+                        targetClipTop = math.max(0.0, heroRect.top);
+                        targetClipBottom = math.max(
+                          0.0,
+                          screenSize.height - heroRect.bottom,
+                        );
+                      }
+                      targetVisible = true;
+                    case _SharedVideoPlacement.hidden:
+                      targetRect = Rect.fromLTWH(
+                        0,
+                        -inlineHeight - AppSpacing.xxl,
+                        screenSize.width,
+                        inlineHeight,
+                      );
+                      targetRadius = 0.0;
+                      targetClipTop = 0.0;
+                      targetClipBottom = 0.0;
+                      targetVisible = false;
                   }
-                  targetVisible = true;
-                case _SharedVideoPlacement.hidden:
-                  targetRect = Rect.fromLTWH(
-                    0,
-                    -inlineHeight - AppSpacing.xxl,
-                    screenSize.width,
-                    inlineHeight,
+
+                  final showFloatingHeroToolbar = !useTwoPane && isHero;
+                  final playerHeight = clampRecipeOverlayPlayerHeight(
+                    targetRect.height,
+                    screenSize.height,
                   );
-                  targetRadius = 0.0;
-                  targetClipTop = 0.0;
-                  targetClipBottom = 0.0;
-                  targetVisible = false;
-              }
 
-              final flightT = Curves.easeOutCubic.transform(
-                _videoFlightController.value,
-              );
-              final isFlying =
-                  flightT < 1.0 && _flightFromRect != null && targetVisible;
-              final paintRect = isFlying
-                  ? Rect.lerp(_flightFromRect!, targetRect, flightT)!
-                  : targetRect;
-              final paintRadius = isFlying
-                  ? (_flightFromRadius +
-                        (targetRadius - _flightFromRadius) * flightT)
-                  : targetRadius;
-              final effectiveClipTop = isFlying ? 0.0 : targetClipTop;
-              final effectiveClipBottom = isFlying ? 0.0 : targetClipBottom;
+                  final playerWidget = StepVideoSync(
+                    key: _sharedStepsVideoPlayerKey,
+                    imageUrls: const [],
+                    videoUrls: [sharedVideoUrl],
+                    videoTimestamp: _activeStepVideoTimestamp,
+                    videoEndTimestamp: _activeStepVideoEndTimestamp,
+                    fallbackVideoUrl: sharedVideoUrl,
+                    fallbackSourceUrl: fallbackSourceUrl,
+                    enforceClipEnd: false,
+                    autoActivateEmbed: _autoActivateSharedVideo,
+                    compactMode: isPip && !_isVideoPipExpanded,
+                    fillFrame: isHero || isPip,
+                    fillAvailableWidth: isHero && !useTwoPane,
+                    borderRadius: BorderRadius.zero,
+                    showTimestampBadge: false,
+                    height: playerHeight,
+                    onActivated: () {
+                      if (!_videoEngaged && mounted) {
+                        setState(() => _videoEngaged = true);
+                        _triggerPlacementUpdateAfterState();
+                      }
+                    },
+                  );
 
-              if (targetVisible) {
-                _lastPaintedRect = paintRect;
-                _lastPaintedRadius = paintRadius;
-              }
-
-              final showFloatingHeroToolbar = !useTwoPane && isHero;
-              final playerHeight = clampRecipeOverlayPlayerHeight(
-                paintRect.height,
-                screenSize.height,
-              );
-
-              final playerWidget = StepVideoSync(
-                key: _sharedStepsVideoPlayerKey,
-                imageUrls: const [],
-                videoUrls: [sharedVideoUrl],
-                videoTimestamp: _activeStepVideoTimestamp,
-                videoEndTimestamp: _activeStepVideoEndTimestamp,
-                fallbackVideoUrl: sharedVideoUrl,
-                fallbackSourceUrl: fallbackSourceUrl,
-                enforceClipEnd: false,
-                autoActivateEmbed: _autoActivateSharedVideo,
-                compactMode: isPip && !_isVideoPipExpanded,
-                fillFrame: isHero || isPip,
-                fillAvailableWidth: isHero && !useTwoPane,
-                borderRadius: (isHero && !useTwoPane)
-                    ? BorderRadius.zero
-                    : BorderRadius.circular(AppRadius.xl),
-                showTimestampBadge: false,
-                height: playerHeight,
-                onActivated: () {
-                  if (!_videoEngaged && mounted) {
-                    setState(() => _videoEngaged = true);
-                    _triggerPlacementUpdateAfterState();
-                  }
-                },
-              );
-
-              return Stack(
-                children: [
-                  Positioned(
-                    top: effectiveClipTop,
-                    bottom: effectiveClipBottom,
-                    left: 0,
-                    right: 0,
-                    child: ClipRect(
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        children: [
+                  final stablePlayerChild = RepaintBoundary(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onVerticalDragStart: (!kIsWeb && isHero)
+                              ? _handleInlineVideoDragStart
+                              : null,
+                          onVerticalDragUpdate: (!kIsWeb && isHero)
+                              ? _handleInlineVideoDragUpdate
+                              : null,
+                          onVerticalDragEnd: (!kIsWeb && isHero)
+                              ? _handleInlineVideoDragEnd
+                              : null,
+                          onVerticalDragCancel: (!kIsWeb && isHero)
+                              ? _handleInlineVideoDragCancel
+                              : null,
+                          child: playerWidget,
+                        ),
+                        if (isPip)
                           Positioned(
-                            left: paintRect.left,
-                            top: paintRect.top - effectiveClipTop,
-                            width: paintRect.width,
-                            height: paintRect.height,
-                            child: ClipRRect(
-                              clipBehavior: paintRadius > 0
-                                  ? Clip.antiAlias
-                                  : Clip.none,
-                              borderRadius: paintRadius > 0
-                                  ? BorderRadius.circular(paintRadius)
-                                  : BorderRadius.zero,
-                              child: Offstage(
-                                offstage: !targetVisible,
-                                child: DecoratedBox(
-                                  decoration: isPip
-                                      ? BoxDecoration(
-                                          borderRadius: AppRadius.xlRadius,
-                                          border: Border.all(
-                                            color: AppThemeExtension.of(
-                                              context,
-                                            ).borderHairline,
-                                            width: 1,
-                                          ),
-                                          boxShadow:
-                                              theme.brightness ==
-                                                  Brightness.dark
-                                              ? AppShadows.floatingNavDark
-                                              : AppShadows.floatingNav,
-                                        )
-                                      : const BoxDecoration(),
-                                  child: ClipRRect(
-                                    clipBehavior: isPip
-                                        ? Clip.antiAlias
-                                        : Clip.none,
-                                    borderRadius: isPip
-                                        ? AppRadius.xlRadius
-                                        : BorderRadius.zero,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        GestureDetector(
-                                          behavior:
-                                              HitTestBehavior.translucent,
-                                          onVerticalDragStart:
-                                              (!kIsWeb && isHero)
-                                              ? _handleInlineVideoDragStart
-                                              : null,
-                                          onVerticalDragUpdate:
-                                              (!kIsWeb && isHero)
-                                              ? _handleInlineVideoDragUpdate
-                                              : null,
-                                          onVerticalDragEnd: (!kIsWeb && isHero)
-                                              ? _handleInlineVideoDragEnd
-                                              : null,
-                                          onVerticalDragCancel:
-                                              (!kIsWeb && isHero)
-                                              ? _handleInlineVideoDragCancel
-                                              : null,
-                                          child: playerWidget,
-                                        ),
-                                        if (isPip)
-                                          Positioned(
-                                                top: AppSpacing.xs,
-                                                left: AppSpacing.xs,
-                                                child: WebPointerBarrier(
-                                                  child: GestureDetector(
-                                                    behavior: HitTestBehavior
-                                                        .translucent,
-                                                    onPanUpdate: (details) {
-                                                      setState(() {
-                                                        final current =
-                                                            _pipDragOffset ??
-                                                            paintRect.topLeft;
-                                                        _pipDragOffset =
-                                                            current +
-                                                            details.delta;
-                                                      });
-                                                    },
-                                                    onPanEnd: (_) {
-                                                      final drag = _pipDragOffset;
-                                                      if (drag == null) return;
-                                                      final minTop =
-                                                          safePadding.top +
-                                                          _toolbarHeight +
-                                                          AppSpacing.sm;
-                                                      final maxTop = math.max(
-                                                        minTop,
-                                                        screenSize.height -
-                                                            bottomReserve -
-                                                            pipTotalHeight,
-                                                      );
-                                                      final centerX =
-                                                          drag.dx +
-                                                          pipWidth / 2;
-                                                      setState(() {
-                                                        _pipDockedLeft =
-                                                            centerX <
-                                                            screenSize.width /
-                                                                2;
-                                                        _pipCustomTop = drag.dy
-                                                            .clamp(
-                                                              minTop,
-                                                              maxTop,
-                                                            );
-                                                        _pipDragOffset = null;
-                                                      });
-                                                    },
-                                                    onPanCancel: () {
-                                                      final drag = _pipDragOffset;
-                                                      if (drag == null) return;
-                                                      final minTop =
-                                                          safePadding.top +
-                                                          _toolbarHeight +
-                                                          AppSpacing.sm;
-                                                      final maxTop = math.max(
-                                                        minTop,
-                                                        screenSize.height -
-                                                            bottomReserve -
-                                                            pipTotalHeight,
-                                                      );
-                                                      final centerX =
-                                                          drag.dx +
-                                                          pipWidth / 2;
-                                                      setState(() {
-                                                        _pipDockedLeft =
-                                                            centerX <
-                                                            screenSize.width /
-                                                                2;
-                                                        _pipCustomTop = drag.dy
-                                                            .clamp(
-                                                              minTop,
-                                                              maxTop,
-                                                            );
-                                                        _pipDragOffset = null;
-                                                      });
-                                                    },
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        SleraIconButton.tonal(
-                                                          size:
-                                                              SleraIconButtonSize
-                                                                  .small,
-                                                          color: theme
-                                                              .scaffoldBackgroundColor
-                                                              .withValues(
-                                                                alpha: 0.75,
-                                                              ),
-                                                          appIcon:
-                                                              AppIconPair.svg(
-                                                                svgOutline:
-                                                                    _isVideoPipExpanded
-                                                                    ? SleraIcons
-                                                                          .arrow_down_right
-                                                                    : SleraIcons
-                                                                          .arrow_up_left,
-                                                                svgFill:
-                                                                    _isVideoPipExpanded
-                                                                    ? SleraIcons
-                                                                          .arrow_down_rightFill
-                                                                    : SleraIcons
-                                                                          .arrow_up_leftFill,
-                                                              ),
-                                                          tooltip:
-                                                              _isVideoPipExpanded
-                                                              ? t.pipCollapseTooltip
-                                                              : t.pipExpandTooltip,
-                                                          onPressed: () {
-                                                            final nextExpanded =
-                                                                !_isVideoPipExpanded;
-                                                            final nextSize =
-                                                                _resolveVideoPipSize(
-                                                                  screenSize:
-                                                                      screenSize,
-                                                                  safePadding:
-                                                                      safePadding,
-                                                                  bottomReserve:
-                                                                      bottomReserve,
-                                                                  isPortrait:
-                                                                      isPortrait,
-                                                                  isExpanded:
-                                                                      nextExpanded,
-                                                                );
-                                                            final minTop =
-                                                                safePadding.top +
-                                                                _toolbarHeight +
-                                                                AppSpacing.sm;
-                                                            final nextMaxTop =
-                                                                math.max(
-                                                                  minTop,
-                                                                  screenSize.height -
-                                                                      bottomReserve -
-                                                                      nextSize
-                                                                          .height,
-                                                                );
-                                                            final bottomAnchor =
-                                                                targetRect.top +
-                                                                targetRect.height;
-                                                            setState(() {
-                                                              _isVideoPipExpanded =
-                                                                  nextExpanded;
-                                                              _pipDragOffset =
-                                                                  null;
-                                                              _pipCustomTop =
-                                                                  (bottomAnchor -
-                                                                          nextSize
-                                                                              .height)
-                                                                      .clamp(
-                                                                        minTop,
-                                                                        nextMaxTop,
-                                                                      );
-                                                            });
-                                                          },
-                                                        ),
-                                                        const SizedBox(
-                                                          width: AppSpacing.xs,
-                                                        ),
-                                                        SleraIconButton.tonal(
-                                                          size:
-                                                              SleraIconButtonSize
-                                                                  .small,
-                                                          color: theme
-                                                              .scaffoldBackgroundColor
-                                                              .withValues(
-                                                                alpha: 0.75,
-                                                              ),
-                                                          appIcon:
-                                                              AppIcons.close,
-                                                          tooltip:
-                                                              MaterialLocalizations.of(
-                                                                context,
-                                                              ).closeButtonTooltip,
-                                                          onPressed: () {
-                                                            _sharedStepsVideoPlayerKey
-                                                                .currentState
-                                                                ?.pauseVideo();
-                                                            if (mounted) {
-                                                              setState(() {
-                                                                _pipDismissedWhileObstructed =
-                                                                    true;
-                                                                _isVideoPipExpanded =
-                                                                    false;
-                                                                if (geo.heroRect ==
-                                                                    null) {
-                                                                  _videoEngaged =
-                                                                      false;
-                                                                }
-                                                              });
-                                                              _triggerPlacementUpdateAfterState();
-                                                            }
-                                                          },
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                      ],
+                            top: AppSpacing.xs,
+                            left: AppSpacing.xs,
+                            child: WebPointerBarrier(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onPanUpdate: (details) {
+                                  final current =
+                                      _pipDragOffsetNotifier.value ??
+                                      targetRect.topLeft;
+                                  _pipDragOffsetNotifier.value =
+                                      current + details.delta;
+                                },
+                                onPanEnd: (_) {
+                                  final drag = _pipDragOffsetNotifier.value;
+                                  if (drag == null) return;
+                                  final minTop =
+                                      safePadding.top +
+                                      _toolbarHeight +
+                                      AppSpacing.sm;
+                                  final maxTop = math.max(
+                                    minTop,
+                                    screenSize.height -
+                                        bottomReserve -
+                                        pipTotalHeight,
+                                  );
+                                  final centerX = drag.dx + pipWidth / 2;
+                                  _pipDragOffsetNotifier.value = null;
+                                  setState(() {
+                                    _pipDockedLeft =
+                                        centerX < screenSize.width / 2;
+                                    _pipCustomTop = drag.dy.clamp(
+                                      minTop,
+                                      maxTop,
+                                    );
+                                  });
+                                },
+                                onPanCancel: () {
+                                  final drag = _pipDragOffsetNotifier.value;
+                                  if (drag == null) return;
+                                  final minTop =
+                                      safePadding.top +
+                                      _toolbarHeight +
+                                      AppSpacing.sm;
+                                  final maxTop = math.max(
+                                    minTop,
+                                    screenSize.height -
+                                        bottomReserve -
+                                        pipTotalHeight,
+                                  );
+                                  final centerX = drag.dx + pipWidth / 2;
+                                  _pipDragOffsetNotifier.value = null;
+                                  setState(() {
+                                    _pipDockedLeft =
+                                        centerX < screenSize.width / 2;
+                                    _pipCustomTop = drag.dy.clamp(
+                                      minTop,
+                                      maxTop,
+                                    );
+                                  });
+                                },
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SleraIconButton.tonal(
+                                      size: SleraIconButtonSize.small,
+                                      color: theme.scaffoldBackgroundColor
+                                          .withValues(alpha: 0.75),
+                                      appIcon: AppIconPair.svg(
+                                        svgOutline: _isVideoPipExpanded
+                                            ? SleraIcons.arrow_down_right
+                                            : SleraIcons.arrow_up_left,
+                                        svgFill: _isVideoPipExpanded
+                                            ? SleraIcons.arrow_down_rightFill
+                                            : SleraIcons.arrow_up_leftFill,
+                                      ),
+                                      tooltip: _isVideoPipExpanded
+                                          ? t.pipCollapseTooltip
+                                          : t.pipExpandTooltip,
+                                      onPressed: () {
+                                        final nextExpanded =
+                                            !_isVideoPipExpanded;
+                                        final nextSize = _resolveVideoPipSize(
+                                          screenSize: screenSize,
+                                          safePadding: safePadding,
+                                          bottomReserve: bottomReserve,
+                                          isPortrait: isPortrait,
+                                          isExpanded: nextExpanded,
+                                        );
+                                        final minTop =
+                                            safePadding.top +
+                                            _toolbarHeight +
+                                            AppSpacing.sm;
+                                        final nextMaxTop = math.max(
+                                          minTop,
+                                          screenSize.height -
+                                              bottomReserve -
+                                              nextSize.height,
+                                        );
+                                        final bottomAnchor =
+                                            targetRect.top + targetRect.height;
+                                        _pipDragOffsetNotifier.value = null;
+                                        setState(() {
+                                          _isVideoPipExpanded = nextExpanded;
+                                          _pipCustomTop =
+                                              (bottomAnchor - nextSize.height)
+                                                  .clamp(minTop, nextMaxTop);
+                                        });
+                                      },
                                     ),
-                                  ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    SleraIconButton.tonal(
+                                      size: SleraIconButtonSize.small,
+                                      color: theme.scaffoldBackgroundColor
+                                          .withValues(alpha: 0.75),
+                                      appIcon: AppIcons.close,
+                                      tooltip: MaterialLocalizations.of(
+                                        context,
+                                      ).closeButtonTooltip,
+                                      onPressed: () {
+                                        _sharedStepsVideoPlayerKey.currentState
+                                            ?.pauseVideo();
+                                        if (mounted) {
+                                          setState(() {
+                                            _pipDismissedWhileObstructed = true;
+                                            _isVideoPipExpanded = false;
+                                            if (geo.heroRect == null) {
+                                              _videoEngaged = false;
+                                            }
+                                          });
+                                          _triggerPlacementUpdateAfterState();
+                                        }
+                                      },
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
-                  ),
-                  if (showFloatingHeroToolbar)
-                    Positioned(
-                      top: safePadding.top,
-                      left: AppSpacing.md,
-                      height: _toolbarHeight,
-                      child: WebPointerBarrier(
-                        child: Center(
-                          child: SleraIconButton.tonal(
-                            appIcon: AppIcons.back,
-                            color: theme.scaffoldBackgroundColor.withValues(
-                              alpha: 0.85,
+                  );
+
+                  return AnimatedBuilder(
+                    animation: _videoFlightController,
+                    child: stablePlayerChild,
+                    builder: (context, cachedPlayer) {
+                      final flightT = Curves.easeOutCubic.transform(
+                        _videoFlightController.value,
+                      );
+                      final isFlying =
+                          flightT < 1.0 &&
+                          _flightFromRect != null &&
+                          targetVisible;
+                      final paintRect = isFlying
+                          ? Rect.lerp(_flightFromRect!, targetRect, flightT)!
+                          : targetRect;
+                      final paintRadius = isFlying
+                          ? (_flightFromRadius +
+                                (targetRadius - _flightFromRadius) * flightT)
+                          : targetRadius;
+                      final effectiveClipTop = isFlying ? 0.0 : targetClipTop;
+                      final effectiveClipBottom = isFlying
+                          ? 0.0
+                          : targetClipBottom;
+
+                      if (targetVisible) {
+                        _lastPaintedRect = paintRect;
+                        _lastPaintedRadius = paintRadius;
+                      }
+
+                      final safeTargetW = targetRect.width > 0
+                          ? targetRect.width
+                          : 1.0;
+                      final safeTargetH = targetRect.height > 0
+                          ? targetRect.height
+                          : 1.0;
+                      final scaleX = isFlying
+                          ? (paintRect.width / safeTargetW).clamp(0.1, 4.0)
+                          : 1.0;
+                      final scaleY = isFlying
+                          ? (paintRect.height / safeTargetH).clamp(0.1, 4.0)
+                          : 1.0;
+
+                      return Stack(
+                        children: [
+                          Positioned(
+                            top: effectiveClipTop,
+                            bottom: effectiveClipBottom,
+                            left: 0,
+                            right: 0,
+                            child: ClipRect(
+                              child: Stack(
+                                clipBehavior: Clip.hardEdge,
+                                children: [
+                                  Positioned(
+                                    left: paintRect.left,
+                                    top: paintRect.top - effectiveClipTop,
+                                    width: safeTargetW,
+                                    height: safeTargetH,
+                                    child: Transform(
+                                      alignment: Alignment.topLeft,
+                                      transform: isFlying
+                                          ? Matrix4.diagonal3Values(
+                                              scaleX,
+                                              scaleY,
+                                              1.0,
+                                            )
+                                          : Matrix4.identity(),
+                                      child: Offstage(
+                                        offstage: !targetVisible,
+                                        child: DecoratedBox(
+                                          decoration: isPip
+                                              ? BoxDecoration(
+                                                  borderRadius:
+                                                      AppRadius.xlRadius,
+                                                  border: Border.all(
+                                                    color:
+                                                        AppThemeExtension.of(
+                                                          context,
+                                                        ).borderHairline,
+                                                    width: 1,
+                                                  ),
+                                                  boxShadow:
+                                                      theme.brightness ==
+                                                          Brightness.dark
+                                                      ? AppShadows
+                                                            .floatingNavDark
+                                                      : AppShadows.floatingNav,
+                                                )
+                                              : const BoxDecoration(),
+                                          child: ClipRRect(
+                                            clipBehavior: paintRadius > 0
+                                                ? Clip.antiAlias
+                                                : Clip.none,
+                                            borderRadius: paintRadius > 0
+                                                ? BorderRadius.circular(
+                                                    paintRadius,
+                                                  )
+                                                : BorderRadius.zero,
+                                            child: cachedPlayer,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            onPressed: () => context.pop(),
                           ),
-                        ),
-                      ),
-                    ),
-                ],
+                          if (showFloatingHeroToolbar)
+                            Positioned(
+                              top: safePadding.top,
+                              left: AppSpacing.md,
+                              height: _toolbarHeight,
+                              child: WebPointerBarrier(
+                                child: Center(
+                                  child: SleraIconButton.tonal(
+                                    appIcon: AppIcons.back,
+                                    color: theme.scaffoldBackgroundColor
+                                        .withValues(alpha: 0.85),
+                                    onPressed: () => context.pop(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  );
+                },
               );
             },
-          );
-        },
           );
         },
       ),
@@ -2090,6 +2103,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xs),
+          const _MeasurementSystemToggleRow(),
           const SizedBox(height: AppSpacing.sm),
           _buildIngredientsList(
             context: context,
@@ -2120,6 +2135,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               ),
             ),
           ],
+          const SleraNativeAdCard(
+            compact: true,
+            margin: EdgeInsets.only(top: AppSpacing.md),
+          ),
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
@@ -2160,7 +2179,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               onSelectSharedTimestamp: _jumpToStepTimestamp,
             ),
           const SizedBox(height: AppSpacing.lg),
-          _CookRatingsSection(recipeId: recipe.id),
+          _CookRatingsSection(recipe: recipe),
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
@@ -2224,57 +2243,34 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         }
                       });
                     },
-                    onGenerate: (goal, {goalKey}) {
+                    onGenerate: (goal, {goalKey, visibility}) {
                       Navigator.pop(context);
-                      _adaptRecipe(recipe, goal, goalKey: goalKey);
+                      _adaptRecipe(
+                        recipe,
+                        goal,
+                        goalKey: goalKey,
+                        visibility: visibility,
+                      );
                     },
                   );
                 },
               )
             else
-              Builder(
-                builder: (context) {
-                  final ext = AppThemeExtension.of(context);
-                  return SleraCard.outlined(
-                    onTap: () => _showAdaptationMenu(
-                      recipe,
-                      variations,
-                      variationSuggestions,
-                    ),
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    color: ext.surfaceAltColor,
-                    child: Row(
-                      children: [
-                        AppIcon.svg(
-                          SleraIcons.sparkles,
-                          color: ext.primaryText,
-                          size: AppIconSize.control,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t.noVariationsYet,
-                                style: AppTypography.labelLarge.copyWith(
-                                  color: ext.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                t.noVariationsYetSubtitle,
-                                style: AppTypography.footnote.copyWith(
-                                  color: ext.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        AppIcon(AppIcons.add, color: ext.primaryText),
-                      ],
-                    ),
-                  );
-                },
+              AppEmptyState.empty(
+                compact: true,
+                iconPair: AppIcons.aiSparkles,
+                title: t.noVariationsYet,
+                message: t.noVariationsYetSubtitle,
+                action: SleraButton.tonal(
+                  size: SleraButtonSize.small,
+                  icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+                  label: t.generateNewWithAi,
+                  onPressed: () => _showAdaptationMenu(
+                    recipe,
+                    variations,
+                    variationSuggestions,
+                  ),
+                ),
               ),
             const SizedBox(height: AppSpacing.md),
           ],
@@ -2612,16 +2608,25 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                       .asData
                                       ?.value ??
                                   const <RecipeRating>[];
-                              final count = ratings.length;
-                              final total = ratings.fold<double>(
-                                0,
-                                (acc, r) => acc + r.rating,
+                              final plates =
+                                  ref
+                                      .watch(recipePlatesProvider(recipe.id))
+                                      .asData
+                                      ?.value ??
+                                  const <PlatePost>[];
+                              final summary = _mergeRatingAndPlateSummary(
+                                ratings,
+                                plates,
                               );
-                              final avg = count > 0 ? total / count : 0.0;
+                              final count = summary.count;
+                              final avg = summary.average;
 
                               return InkWell(
-                                onTap: () =>
-                                    RatingListSheet.show(context, recipe.id),
+                                onTap: () => RatingListSheet.show(
+                                  context,
+                                  recipe.id,
+                                  recipeTitle: displayRecipe.title,
+                                ),
                                 borderRadius: AppRadius.mdRadius,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -2701,9 +2706,31 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             ),
                             const SizedBox(height: AppSpacing.md),
                           ],
-                          _SocialInteractionRow(recipe: recipe),
+                          Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (isOwner)
+                            _buildVisibilityBadge(
+                              recipe,
+                              t,
+                              onTap: () => _showVisibilitySheet(recipe),
+                            ),
+                          if (canTranslate || _showTranslated)
+                            _buildTranslateButton(
+                              context: context,
+                              recipe: recipe,
+                              locale: locale,
+                              translationState: translationState,
+                              t: t,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _SocialInteractionRow(recipe: recipe),
                           const SizedBox(height: AppSpacing.md),
-                          _CookRatingsSection(recipeId: recipe.id),
+                          _CookRatingsSection(recipe: recipe),
                           if (!isVariationDerived) ...[
                             const SizedBox(height: AppSpacing.md),
                             Text(
@@ -2740,61 +2767,36 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                         }
                                       });
                                     },
-                                    onGenerate: (goal, {goalKey}) {
+                                    onGenerate: (goal, {goalKey, visibility}) {
                                       Navigator.pop(context);
                                       _adaptRecipe(
                                         recipe,
                                         goal,
                                         goalKey: goalKey,
+                                        visibility: visibility,
                                       );
                                     },
                                   );
                                 },
                               )
                             else
-                              SleraCard.outlined(
-                                onTap: () => _showAdaptationMenu(
-                                  recipe,
-                                  variations,
-                                  variationSuggestions,
-                                ),
-                                padding: const EdgeInsets.all(AppSpacing.md),
-                                color: ext.surfaceAltColor,
-                                child: Row(
-                                  children: [
-                                    AppIcon.svg(
-                                      SleraIcons.sparkles,
-                                      color: ext.primaryText,
-                                      size: AppIconSize.control,
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            t.noVariationsYet,
-                                            style: AppTypography.labelLarge
-                                                .copyWith(
-                                                  color: ext.textPrimary,
-                                                ),
-                                          ),
-                                          Text(
-                                            t.noVariationsYetSubtitle,
-                                            style: AppTypography.footnote
-                                                .copyWith(
-                                                  color: ext.textSecondary,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    AppIcon(
-                                      AppIcons.add,
-                                      color: ext.primaryText,
-                                    ),
-                                  ],
+                              AppEmptyState.empty(
+                                compact: true,
+                                iconPair: AppIcons.aiSparkles,
+                                title: t.noVariationsYet,
+                                message: t.noVariationsYetSubtitle,
+                                action: SleraButton.tonal(
+                                  size: SleraButtonSize.small,
+                                  icon: const AppIcon(
+                                    AppIcons.add,
+                                    size: AppIconSize.inline,
+                                  ),
+                                  label: t.generateNewWithAi,
+                                  onPressed: () => _showAdaptationMenu(
+                                    recipe,
+                                    variations,
+                                    variationSuggestions,
+                                  ),
                                 ),
                               ),
                           ],
@@ -2883,19 +2885,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  PopupMenuButton<double>(
-                                    initialValue: _servingScale,
-                                    onSelected: (v) {
-                                      if (v == -1) {
-                                        _showCustomServingsDialog(
-                                          recipe.servings,
-                                        );
-                                      } else {
-                                        setState(() => _servingScale = v);
-                                      }
-                                    },
-                                    itemBuilder: (context) {
-                                      final scales = [
+                                  InkWell(
+                                    borderRadius: AppRadius.mdRadius,
+                                    onTap: () {
+                                      const scales = [
                                         0.25,
                                         0.5,
                                         1.0,
@@ -2903,35 +2896,52 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                         3.0,
                                         4.0,
                                       ];
-                                      final List<PopupMenuEntry<double>> items =
-                                          [];
+                                      final items = <SleraActionSheetItem>[];
                                       final seenServings = <int>{};
                                       for (final s in scales) {
-                                        final count = (recipe.servings * s)
-                                            .round();
-                                        if (count < 1) continue;
-                                        if (seenServings.contains(count)) {
+                                        final count =
+                                            (recipe.servings * s).round();
+                                        if (count < 1 ||
+                                            !seenServings.add(count)) {
                                           continue;
                                         }
-                                        seenServings.add(count);
                                         items.add(
-                                          SleraPopupMenuItem<double>(
-                                            value: s,
-                                            text: friendlyServingsLabel(
+                                          SleraActionSheetItem(
+                                            title: friendlyServingsLabel(
                                               t,
                                               count,
                                             ),
+                                            appIcon: s == _servingScale
+                                                ? AppIcons.checkCircle
+                                                : null,
+                                            selected: s == _servingScale,
+                                            iconColor: s == _servingScale
+                                                ? ext.primaryText
+                                                : null,
+                                            onTap: () {
+                                              setState(() {
+                                                _servingScale = s;
+                                                _hasExplicitServingScale = true;
+                                              });
+                                            },
                                           ),
                                         );
                                       }
-                                      items.add(const PopupMenuDivider());
                                       items.add(
-                                        SleraPopupMenuItem<double>(
-                                          value: -1,
-                                          text: t.customServings,
+                                        SleraActionSheetItem(
+                                          title: t.customServings,
+                                          appIcon: AppIcons.edit,
+                                          showDividerBefore: true,
+                                          onTap: () => _showCustomServingsDialog(
+                                            recipe.servings,
+                                          ),
                                         ),
                                       );
-                                      return items;
+                                      AppBottomSheet.showActionMenu(
+                                        context: context,
+                                        title: t.servings,
+                                        items: items,
+                                      );
                                     },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
@@ -3008,6 +3018,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                           t.ingredients,
                           style: AppTypography.title3Emphasized,
                         ),
+                        const SizedBox(height: AppSpacing.xs),
+                        const _MeasurementSystemToggleRow(),
                         const SizedBox(height: AppSpacing.md),
                         _buildIngredientsList(
                           context: context,
@@ -3100,7 +3112,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           onAction: (dialogContext) {
             final val = double.tryParse(currentText);
             if (val != null && val > 0) {
-              setState(() => _servingScale = val / originalServings);
+              setState(() {
+                _servingScale = val / originalServings;
+                _hasExplicitServingScale = true;
+              });
             }
             Navigator.of(dialogContext, rootNavigator: true).pop();
           },
@@ -3108,6 +3123,66 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ),
       ],
     );
+  }
+
+  Widget _buildTranslateButton({
+    required BuildContext context,
+    required Recipe recipe,
+    required String locale,
+    required RecipeTranslationState translationState,
+    required AppLocalizations t,
+  }) {
+    final ext = AppThemeExtension.of(context);
+    final isTranslating = translationState.isTranslating;
+    return SleraButton.tonal(
+      size: SleraButtonSize.small,
+      isLoading: isTranslating,
+      backgroundColor: _showTranslated ? ext.tonalBg : ext.surfaceAltColor,
+      foregroundColor: _showTranslated ? ext.primaryText : ext.textPrimary,
+      icon: const AppIcon(
+        AppIcons.globe,
+        size: AppIconSize.inline,
+      ),
+      label: isTranslating
+          ? t.translatingRecipe
+          : (_showTranslated ? t.showOriginalRecipe : t.translateRecipe),
+      onPressed: isTranslating
+          ? null
+          : () => _toggleTranslation(recipe, locale),
+    );
+  }
+
+  Widget _buildVisibilityBadge(
+    Recipe recipe,
+    AppLocalizations t, {
+    VoidCallback? onTap,
+  }) {
+    final (label, icon, tone) = switch (recipe.visibility) {
+      'private' => (
+        t.visibilityPrivate,
+        AppIcons.lock,
+        SleraBadgeTone.neutral,
+      ),
+      'draft' => (
+        t.visibilityDraft,
+        AppIcons.docText,
+        SleraBadgeTone.warning,
+      ),
+      _ => (
+        t.visibilityPublic,
+        AppIcons.globe,
+        SleraBadgeTone.primary,
+      ),
+    };
+    final badge = SleraBadge(
+      label: label,
+      icon: icon,
+      tone: tone,
+      compact: true,
+      showBorder: true,
+    );
+    if (onTap == null) return badge;
+    return GestureDetector(onTap: onTap, child: badge);
   }
 
   Widget _buildMoreActionsButton({
@@ -3122,7 +3197,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     final t = AppLocalizations.of(context)!;
     void onPressed() {
       if (isOwner) {
-        _showEditMenu(recipe, displayRecipe);
+        _showEditMenu(
+          recipe,
+          displayRecipe: displayRecipe,
+          locale: locale,
+          canTranslate: canTranslate,
+        );
       } else {
         _showSocialMenu(
           recipe,
@@ -3167,12 +3247,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     ];
   }
 
-  void _showEditMenu(Recipe recipe, [Recipe? displayRecipe]) {
+  void _showEditMenu(
+    Recipe recipe, {
+    Recipe? displayRecipe,
+    String? locale,
+    bool canTranslate = false,
+  }) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final user = ref.read(authStateProvider).value;
     final isAuthor = user?.id == recipe.authorId;
     final activeDisplay = displayRecipe ?? recipe;
+    final activeLocale = locale ?? Localizations.localeOf(context).languageCode;
 
     if (!isAuthor) return;
 
@@ -3183,6 +3269,38 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         builder: (menuContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (canTranslate || _showTranslated)
+              SleraListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: AppIcon.svg(
+                  SleraIcons.globe,
+                  color: _showTranslated ? ext.primaryText : null,
+                  size: AppIconSize.nav,
+                ),
+                title: _showTranslated
+                    ? t.showOriginalRecipe
+                    : t.translateRecipe,
+                onTap: () {
+                  Navigator.pop(menuContext);
+                  _toggleTranslation(recipe, activeLocale);
+                },
+              ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: AppIcon(
+                recipe.visibility == 'private'
+                    ? AppIcons.lock
+                    : (recipe.visibility == 'draft'
+                          ? AppIcons.docText
+                          : AppIcons.globe),
+                size: AppIconSize.nav,
+              ),
+              title: t.changeVisibility,
+              onTap: () {
+                Navigator.pop(menuContext);
+                _showVisibilitySheet(recipe);
+              },
+            ),
             SleraListTile(
               contentPadding: EdgeInsets.zero,
               leading: AppIcon.svg(
@@ -3300,7 +3418,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         builder: (menuContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (canTranslate && locale != null)
+            if ((canTranslate || _showTranslated) && locale != null)
               SleraListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: AppIcon.svg(
@@ -3326,6 +3444,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               title: t.saveToCollectionEllipsis,
               onTap: () {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 SaveToListSheet.show(
                   context,
                   itemType: SleraListItemType.recipe,
@@ -3346,6 +3465,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               title: t.scheduleMealPrepEllipsis,
               onTap: () {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 MealPrepSchedulerSheet.show(
                   context,
                   initialRecipes: [activeDisplay],
@@ -3376,6 +3496,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 title: t.claimAsCreator,
                 onTap: () {
                   Navigator.pop(menuContext);
+                  if (!requireSignedInUser(context, ref)) return;
                   CreatorClaimSheet.show(context, recipe);
                 },
               ),
@@ -3388,6 +3509,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               title: t.reportRecipe,
               onTap: () {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 ReportSheet.show(
                   context: context,
                   contentId: recipe.id,
@@ -3408,6 +3530,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               destructive: !isBlocked,
               onTap: () async {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 if (isBlocked) {
                   await social.unblockUser(recipe.authorId);
                   if (mounted) {
@@ -3435,6 +3558,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
 
   Future<void> _addMissingIngredients(Recipe recipe) async {
     if (!mounted) return;
+    if (!requireSignedInUser(context, ref)) return;
     final t = AppLocalizations.of(context)!;
 
     try {
@@ -3493,6 +3617,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       return;
     }
 
+    if (!requireSignedInUser(context, ref)) return;
+
     final t = AppLocalizations.of(context)!;
 
     await translationController.translate(recipe, locale);
@@ -3531,10 +3657,98 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           }
         });
       },
-      onGenerate: (goal, {goalKey}) {
+      onGenerate: (goal, {goalKey, visibility}) {
         Navigator.pop(context);
-        _adaptRecipe(recipe, goal, goalKey: goalKey);
+        _adaptRecipe(recipe, goal, goalKey: goalKey, visibility: visibility);
       },
+    );
+  }
+
+  void _showVisibilitySheet(Recipe recipe) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final allowPublic =
+        recipe.sourceType != 'imported' || recipe.visibility == 'public';
+
+    Future<void> selectVisibility(BuildContext sheetCtx, String next) async {
+      Navigator.pop(sheetCtx);
+      if (next == recipe.visibility) return;
+      await ref
+          .read(recipeControllerProvider.notifier)
+          .updateRecipe(recipe.copyWith(visibility: next));
+      if (!mounted) return;
+      final controllerState = ref.read(recipeControllerProvider);
+      if (controllerState.hasError) {
+        SleraToast.error(
+          context,
+          controllerState.error?.toString() ?? t.errorSomethingWentWrong,
+        );
+      } else {
+        SleraToast.success(context, t.visibilityUpdated);
+      }
+    }
+
+    AppBottomSheet.show(
+      context: context,
+      title: t.changeVisibility,
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!allowPublic) ...[
+              Text(
+                t.importedRecipeVisibilityHint,
+                style: AppTypography.footnote.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (allowPublic)
+              SleraListTile(
+                contentPadding: EdgeInsets.zero,
+                leadingIcon: AppIcons.globe,
+                leadingTone: recipe.visibility == 'public'
+                    ? ext.primaryText
+                    : null,
+                title: t.visibilityPublic,
+                subtitle: t.visibilityPublicSubtitle,
+                trailing: recipe.visibility == 'public'
+                    ? AppIcon(AppIcons.check, color: ext.primaryText)
+                    : null,
+                onTap: () => selectVisibility(sheetCtx, 'public'),
+              ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
+              leadingIcon: AppIcons.lock,
+              leadingTone: recipe.visibility == 'private'
+                  ? ext.primaryText
+                  : null,
+              title: t.visibilityPrivate,
+              subtitle: t.visibilityPrivateSubtitle,
+              trailing: recipe.visibility == 'private'
+                  ? AppIcon(AppIcons.check, color: ext.primaryText)
+                  : null,
+              onTap: () => selectVisibility(sheetCtx, 'private'),
+            ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
+              leadingIcon: AppIcons.docText,
+              leadingTone: recipe.visibility == 'draft'
+                  ? ext.primaryText
+                  : null,
+              title: t.visibilityDraft,
+              subtitle: t.visibilityDraftSubtitle,
+              trailing: recipe.visibility == 'draft'
+                  ? AppIcon(AppIcons.check, color: ext.primaryText)
+                  : null,
+              onTap: () => selectVisibility(sheetCtx, 'draft'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+        ),
+      ),
     );
   }
 
@@ -3542,6 +3756,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     Recipe recipe,
     String goal, {
     String? goalKey,
+    String? visibility,
   }) async {
     final t = AppLocalizations.of(context)!;
     final normalizedKey = goalKey ?? normalizedVariationGoalKey(goal);
@@ -3551,6 +3766,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       return;
     }
 
+    if (!requireSignedInUser(context, ref)) return;
+
     if (!FeatureGate.checkOrPrompt(
       context,
       ref,
@@ -3559,11 +3776,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       return;
     }
 
+    final creditSnapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.generateNewWithAi,
       cost: AiCreditPolicy.costFor(AiCreditAction.recipeAdaptation),
+      currentTier: creditSnapshot?.tier,
+      remainingSparks: creditSnapshot?.totalAvailableCredits,
     );
     if (!confirmed || !mounted) return;
 
@@ -3576,7 +3796,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     final adaptationController = ref.read(
       recipeAdaptationProvider(widget.id).notifier,
     );
-    await adaptationController.adapt(recipe, goal, goalKey: goalKey);
+    await adaptationController.adapt(
+      recipe,
+      goal,
+      goalKey: goalKey,
+      visibility: visibility,
+    );
 
     if (!mounted) return;
 
@@ -3650,11 +3875,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               ),
             ),
           ] else ...[
-            Text(
-              t.noIngredientAlternativesFound,
-              style: AppTypography.footnote.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            AppEmptyState.empty(
+              compact: true,
+              iconPair: AppIcons.search,
+              title: t.noIngredientAlternativesFound,
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
@@ -3809,6 +4033,53 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     );
   }
 
+  Future<void> _toggleIngredientPantryStatus(
+    Ingredient ing,
+    String? currentStatus,
+    PantryLine? matchedLine,
+  ) async {
+    if (!requireSignedInUser(context, ref)) return;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final t = AppLocalizations.of(context)!;
+
+    HapticFeedback.selectionClick();
+    try {
+      final householdId = await resolvePantryHouseholdId(user);
+      final repo = ref.read(pantryRepositoryProvider);
+      if (currentStatus == 'in_stock' && matchedLine != null) {
+        await repo.deleteLine(householdId: householdId, lineId: matchedLine.id);
+        if (!mounted) return;
+        SleraToast.info(context, t.ingredientMarkedOutOfStock(ing.name));
+      } else if (currentStatus == 'unsure' && matchedLine != null) {
+        await repo.confirmLineInStock(
+          householdId: householdId,
+          actorUserId: user.id,
+          lineId: matchedLine.id,
+        );
+        if (!mounted) return;
+        SleraToast.success(context, t.ingredientMarkedInStock(ing.name));
+      } else {
+        await repo.appendSmartParseAdd(
+          userId: user.id,
+          householdId: householdId,
+          actorUserId: user.id,
+          draft: (
+            name: ing.name.toLowerCase(),
+            amount: ing.quantity > 0 ? ing.quantity : 1.0,
+            unit: ing.unit.trim().isNotEmpty ? ing.unit.trim() : 'pack',
+            confidence: ConfidenceLevel.high,
+          ),
+        );
+        if (!mounted) return;
+        SleraToast.success(context, t.ingredientMarkedInStock(ing.name));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      SleraToast.error(context, e.toString());
+    }
+  }
+
   Widget _buildIngredientsList({
     required BuildContext context,
     required Recipe recipe,
@@ -3823,7 +4094,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         .watch(pantryLinesProvider)
         .when(
           data: (pantry) {
-            final Map<String, ({String status, String label})> statusMap = {};
+            final Map<String, ({String status, String label, PantryLine line})>
+            statusMap = {};
             for (final line in pantry) {
               final name = line.displayName.toLowerCase();
               final conf = line.effectiveConfidence;
@@ -3836,7 +4108,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 status = 'unsure';
                 label = t.pantryStatusUnsure;
               }
-              statusMap[name] = (status: status, label: label);
+              statusMap[name] = (status: status, label: label, line: line);
             }
 
             final originalById = <String, Ingredient>{
@@ -3856,6 +4128,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                       final name = ing.name.toLowerCase();
                       String? itemStatus;
                       String? statusLabel;
+                      PantryLine? matchedLine;
 
                       for (final entry in statusMap.entries) {
                         if (entry.key.contains(name) ||
@@ -3866,6 +4139,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                   itemStatus == 'empty')) {
                             itemStatus = entry.value.status;
                             statusLabel = entry.value.label;
+                            matchedLine = entry.value.line;
                           }
                         }
                       }
@@ -3932,6 +4206,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         violations: ingViolations,
                         priceLabel: priceLabel,
                         priceSourceLabel: priceSourceLabel,
+                        onTogglePantry: () => _toggleIngredientPantryStatus(
+                          ing,
+                          itemStatus,
+                          matchedLine,
+                        ),
                         onTap: () => _showIngredientAlternatives(
                           ing,
                           ingViolations,
@@ -4008,7 +4287,7 @@ class _QuickSpecPill extends StatelessWidget {
   }
 }
 
-class _StepItem extends StatelessWidget {
+class _StepItem extends ConsumerWidget {
   const _StepItem({
     required this.index,
     required this.step,
@@ -4035,9 +4314,14 @@ class _StepItem extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
+    final measurementSystem = ref.watch(measurementSystemProvider);
+    final instructionText = UnitConverter.convertTemperaturesInText(
+      step.instruction,
+      measurementSystem: measurementSystem,
+    );
     final distinctVideos = _hasDistinctStepVideos
         ? step.videoUrls
               .where((u) => u.trim() != (sharedVideoUrl?.trim() ?? ''))
@@ -4076,7 +4360,7 @@ class _StepItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  step.instruction,
+                  instructionText,
                   style: AppTypography.subheadline.copyWith(
                     color: ext.textPrimary,
                   ),
@@ -4200,6 +4484,7 @@ class _IngredientListItem extends ConsumerWidget {
     this.violations = const [],
     this.priceLabel,
     this.priceSourceLabel,
+    this.onTogglePantry,
     this.onTap,
   });
   final Ingredient ingredient;
@@ -4210,6 +4495,7 @@ class _IngredientListItem extends ConsumerWidget {
   final List<String> violations;
   final String? priceLabel;
   final String? priceSourceLabel;
+  final VoidCallback? onTogglePantry;
   final VoidCallback? onTap;
 
   @override
@@ -4218,6 +4504,7 @@ class _IngredientListItem extends ConsumerWidget {
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
     final isMetric = personalization.isMetric;
+    final measurementSystem = ref.watch(measurementSystemProvider);
     final t = AppLocalizations.of(context)!;
     final languageCode = Localizations.localeOf(context).languageCode;
 
@@ -4252,8 +4539,18 @@ class _IngredientListItem extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Row(
             children: [
-              statusIcon,
-              const SizedBox(width: AppSpacing.sm),
+              Tooltip(
+                message: t.ingredientTogglePantryTooltip,
+                child: InkWell(
+                  onTap: onTogglePantry,
+                  borderRadius: AppRadius.pillRadius,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    child: statusIcon,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -4262,12 +4559,47 @@ class _IngredientListItem extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            ingredient.localizedDisplayName(
-                              isMetric,
-                              region: personalization.region,
-                              languageCode: languageCode,
-                              style: personalization.quantityDisplayStyle,
-                            ),
+                            () {
+                              if (measurementSystem == 'auto' ||
+                                  ingredient.quantity <= 0 ||
+                                  ingredient.unit.trim().isEmpty) {
+                                return ingredient.localizedDisplayName(
+                                  isMetric,
+                                  region: personalization.region,
+                                  languageCode: languageCode,
+                                  style: personalization.quantityDisplayStyle,
+                                );
+                              }
+                              final converted =
+                                  UnitConverter.convertForMeasurementSystem(
+                                    ingredient.quantity,
+                                    ingredient.unit,
+                                    measurementSystem: measurementSystem,
+                                    fallbackIsMetric: isMetric,
+                                  );
+                              final qtyStr =
+                                  CulinaryQuantityFormatter.formatNumber(
+                                    converted.quantity,
+                                    style: personalization.quantityDisplayStyle,
+                                  );
+                              final targetRegion =
+                                  measurementSystem == 'imperial'
+                                  ? 'USA'
+                                  : (languageCode == 'id'
+                                        ? 'Indonesia'
+                                        : 'Europe');
+                              final unitStr =
+                                  CulinaryQuantityFormatter.displayUnitForRegion(
+                                    converted.unit,
+                                    targetRegion,
+                                    languageCode: languageCode,
+                                  );
+                              return [
+                                qtyStr,
+                                unitStr,
+                                ingredient.name,
+                              ].where((p) => p.trim().isNotEmpty).join(' ');
+                            }(),
                             style: AppTypography.subheadline.copyWith(
                               color: ext.textPrimary,
                               fontWeight: status == 'in_stock'
@@ -4359,6 +4691,7 @@ class _IngredientListItem extends ConsumerWidget {
                 iconColor: ext.textTertiary,
                 size: SleraIconButtonSize.small,
                 onPressed: () {
+                  if (!requireSignedInUser(context, ref)) return;
                   PriceContributionSheet.show(
                     context,
                     ingredient.name,
@@ -4373,6 +4706,7 @@ class _IngredientListItem extends ConsumerWidget {
                   iconColor: ext.primaryText,
                   size: SleraIconButtonSize.small,
                   onPressed: () async {
+                    if (!requireSignedInUser(context, ref)) return;
                     final t = AppLocalizations.of(context)!;
                     try {
                       await ref
@@ -4424,6 +4758,36 @@ class _RecipeMetricRow extends StatelessWidget {
         AppIcon(iconPair, size: 16, color: theme.colorScheme.primary),
         const SizedBox(width: AppSpacing.sm),
         Text(label, style: AppTypography.subheadline),
+      ],
+    );
+  }
+}
+
+class _MeasurementSystemToggleRow extends ConsumerWidget {
+  const _MeasurementSystemToggleRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final current = ref.watch(measurementSystemProvider);
+    final notifier = ref.read(appSettingsProvider.notifier);
+
+    final options = <(String id, String label)>[
+      ('auto', t.measurementSystemAuto),
+      ('metric', t.measurementSystemMetric),
+      ('imperial', t.measurementSystemImperial),
+    ];
+
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final option in options)
+          SleraFilterChip(
+            label: option.$2,
+            selected: current == option.$1,
+            onSelected: () => notifier.setMeasurementSystem(option.$1),
+          ),
       ],
     );
   }
@@ -4507,7 +4871,13 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
     final isSaved = override?.isSaved ?? savedInSet ?? recipe.isSavedByMe;
     final isPlanned = override?.isPlanned ?? recipe.isPlanned;
     final isReposted =
-        ref.watch(isItemRepostedProvider(recipe.id)).value ?? false;
+        override?.isReposted ??
+        ref.watch(isItemRepostedProvider(recipe.id)).value ??
+        false;
+    final repostsCount = math.max(
+      0,
+      recipe.repostsCount + (override?.repostsDelta ?? 0),
+    );
 
     final ext = AppThemeExtension.of(context);
     return Row(
@@ -4518,6 +4888,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           label: '$likesCount',
           color: isLiked ? ext.errorText : null,
           onTap: () {
+            if (!requireSignedInUser(context, ref)) return;
             social.toggleLike(recipe.id, isLiked);
           },
         ),
@@ -4528,9 +4899,10 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
         ),
         _SocialButton(
           svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
-          label: '',
+          label: '$repostsCount',
           color: isReposted ? ext.successText : null,
           onTap: () async {
+            if (!requireSignedInUser(context, ref)) return;
             final added = await ref
                 .read(repostControllerProvider)
                 .toggleRepost(
@@ -4560,6 +4932,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           label: '',
           color: isSaved ? ext.primaryText : null,
           onTap: () {
+            if (!requireSignedInUser(context, ref)) return;
             final wasSaved = isSaved;
             social.toggleSave(recipe.id, wasSaved);
             if (wasSaved) {
@@ -4574,6 +4947,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
             }
           },
           onLongPress: () {
+            if (!requireSignedInUser(context, ref)) return;
             HapticFeedback.mediumImpact();
             SaveToListSheet.show(
               context,
@@ -4627,6 +5001,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               title: t.chatShareToSlera,
               onTap: () {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 _showChatSelectionSheet(context, ref);
               },
             ),
@@ -4746,14 +5121,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
   }
 
   void _showComments(BuildContext context, Recipe recipe) {
-    AppBottomSheet.show(
-      context: context,
-      title: AppLocalizations.of(context)!.comments,
-      scrollable: false,
-      useNavbarPadding:
-          false, // Recipe Detail usually doesn't have floating navbar
-      child: _CommentSheetBody(recipe: recipe),
-    );
+    ThreadedCommentsSheet.showForRecipe(context, recipeId: recipe.id);
   }
 
   void _showPlanOptions(
@@ -4778,11 +5146,13 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               title: t.activeCooking,
               onTap: () async {
                 ref.read(cookingProvider.notifier).startCooking(widget.recipe);
-                await social.togglePlan(
-                  widget.recipe.id,
-                  false,
-                  type: 'cooking',
-                );
+                if (ref.read(authStateProvider).value != null) {
+                  await social.togglePlan(
+                    widget.recipe.id,
+                    false,
+                    type: 'cooking',
+                  );
+                }
                 if (context.mounted) {
                   Navigator.pop(menuContext);
                   router.push(RouteNames.cooking, extra: widget.recipe);
@@ -4798,9 +5168,10 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               ),
               title: t.cookAsap,
               onTap: () async {
+                Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 await social.togglePlan(widget.recipe.id, false, type: 'asap');
                 if (context.mounted) {
-                  Navigator.pop(menuContext);
                   SleraToast.success(
                     context,
                     t.markedAsCookAsap,
@@ -4815,13 +5186,14 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               leading: const AppIcon(AppIcons.calendar, size: AppIconSize.nav),
               title: t.quickPlan,
               onTap: () async {
+                Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 await social.togglePlan(
                   widget.recipe.id,
                   false,
                   type: 'planned',
                 );
                 if (context.mounted) {
-                  Navigator.pop(menuContext);
                   SleraToast.success(
                     context,
                     t.addedToMealPlan,
@@ -4840,6 +5212,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               title: t.scheduleMeal,
               onTap: () async {
                 Navigator.pop(menuContext);
+                if (!requireSignedInUser(context, ref)) return;
                 final result = await MealPlanSchedulingSheet.show(
                   context: context,
                   recipeId: widget.recipe.id,
@@ -4877,656 +5250,14 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                 title: t.remove,
                 destructive: true,
                 onTap: () async {
+                  Navigator.pop(menuContext);
+                  if (!requireSignedInUser(context, ref)) return;
                   await social.togglePlan(widget.recipe.id, true);
                   if (context.mounted) {
-                    Navigator.pop(menuContext);
                     SleraToast.info(context, t.removedFromPlan);
                   }
                 },
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CommentSheetBody extends StatefulWidget {
-  const _CommentSheetBody({required this.recipe});
-  final Recipe recipe;
-
-  @override
-  State<_CommentSheetBody> createState() => _CommentSheetBodyState();
-}
-
-class _CommentSheetBodyState extends State<_CommentSheetBody> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
-  String? replyingToId;
-  String? replyingToName;
-  String? replyingToUserId;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-
-    return Consumer(
-      builder: (context, ref, _) {
-        final commentsAsync = ref.watch(
-          recipeCommentsProvider(widget.recipe.id),
-        );
-
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              child: commentsAsync.when(
-                data: (comments) => comments.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xl,
-                        ),
-                        child: Center(
-                          child: AppEmptyState(
-                            svgAsset: SleraIcons.chat_bubble,
-                            title: t.noCommentsYet,
-                            message: t.startConversationAboutRecipe,
-                            compact: true,
-                          ),
-                        ),
-                      )
-                    : (() {
-                        final useBoundedViewport = comments.length > 6;
-                        final listView = ListView.separated(
-                          shrinkWrap: !useBoundedViewport,
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          itemCount: comments.length,
-                          separatorBuilder: (_, _) => Divider(
-                            height: 1,
-                            color: theme.colorScheme.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
-                          ),
-                          itemBuilder: (context, index) {
-                            final c = comments[index];
-                            return _CommentItem(
-                              comment: c,
-                              recipeId: widget.recipe.id,
-                              onReply: (id, name, userId) {
-                                setState(() {
-                                  replyingToId = id;
-                                  replyingToName = name;
-                                  replyingToUserId = userId;
-                                });
-                                _focusNode.requestFocus();
-                              },
-                            );
-                          },
-                        );
-                        if (!useBoundedViewport) return listView;
-                        return SizedBox(
-                          height: MediaQuery.sizeOf(context).height * 0.55,
-                          child: listView,
-                        );
-                      })(),
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: Center(child: AppleLoadingIndicator()),
-                ),
-                error: (e, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                  child: Center(
-                    child: Text(e.toString(), style: AppTypography.subheadline),
-                  ),
-                ),
-              ),
-            ),
-            if (replyingToName != null)
-              Container(
-                margin: const EdgeInsets.only(top: AppSpacing.xs),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.5,
-                  ),
-                  borderRadius: AppRadius.smRadius,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t.replyingTo(replyingToName!),
-                        style: AppTypography.footnote,
-                      ),
-                    ),
-                    SleraIconButton.ghost(
-                      appIcon: AppIcons.close,
-                      size: SleraIconButtonSize.small,
-                      onPressed: () => setState(() {
-                        replyingToId = null;
-                        replyingToName = null;
-                        replyingToUserId = null;
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-            Divider(
-              height: 1,
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: AppTextField(
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      hintText: t.addAComment,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  SleraIconButton.tonal(
-                    appIcon: AppIcons.send,
-                    size: SleraIconButtonSize.medium,
-                    onPressed: () async {
-                      if (_controller.text.trim().isNotEmpty) {
-                        var text = _controller.text.trim();
-                        if (replyingToUserId != null) {
-                          text = '@$replyingToName $text';
-                        }
-                        final pId = replyingToId;
-                        _controller.clear();
-                        setState(() {
-                          replyingToId = null;
-                          replyingToName = null;
-                          replyingToUserId = null;
-                        });
-                        await ref
-                            .read(socialActionsProvider.notifier)
-                            .postComment(widget.recipe.id, text, parentId: pId);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _CommentItem extends ConsumerStatefulWidget {
-  const _CommentItem({
-    required this.comment,
-    required this.recipeId,
-    required this.onReply,
-    this.indentation = 0,
-  });
-
-  final RecipeComment comment;
-  final String recipeId;
-  final void Function(String id, String name, String userId) onReply;
-  final int indentation;
-
-  @override
-  ConsumerState<_CommentItem> createState() => _CommentItemState();
-}
-
-class _CommentItemState extends ConsumerState<_CommentItem> {
-  bool _showReplies = false;
-  bool? _isLikedOptimistic;
-  int? _likesCountOptimistic;
-  bool _isEditing = false;
-  late final TextEditingController _editController;
-
-  @override
-  void initState() {
-    super.initState();
-    _editController = TextEditingController(text: widget.comment.text);
-  }
-
-  @override
-  void dispose() {
-    _editController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final social = ref.read(socialActionsProvider.notifier);
-    final profileAsync = ref.watch(userProfileProvider(widget.comment.userId));
-
-    final isLiked = _isLikedOptimistic ?? widget.comment.isLikedByMe;
-    final likesCount = _likesCountOptimistic ?? widget.comment.likesCount;
-
-    final repliesAsync = _showReplies
-        ? ref.watch(
-            commentRepliesProvider((
-              recipeId: widget.recipeId,
-              commentId: widget.comment.id,
-            )),
-          )
-        : const AsyncValue<List<RecipeComment>>.data([]);
-
-    final isReply = widget.comment.parentId != null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(
-            left: widget.indentation * 24.0,
-            top: AppSpacing.md,
-            bottom: AppSpacing.sm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (widget.indentation > 0)
-                Container(
-                  width: 1.5,
-                  height: 36,
-                  margin: const EdgeInsets.only(right: AppSpacing.sm, top: 2),
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.7,
-                  ),
-                ),
-              InkWell(
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push(
-                    RouteNames.userProfilePath(widget.comment.userId),
-                  );
-                },
-                customBorder: const CircleBorder(),
-                child: UserAvatar(
-                  url:
-                      profileAsync.value?.avatarUrl ?? widget.comment.avatarUrl,
-                  radius: isReply ? 14 : 18,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: InkWell(
-                                  onTap: () {
-                                    Navigator.pop(context);
-                                    context.push(
-                                      RouteNames.userProfilePath(
-                                        widget.comment.userId,
-                                      ),
-                                    );
-                                  },
-                                  child: Text(
-                                    profileAsync.value != null
-                                        ? '@${profileAsync.value!.username}'
-                                        : (widget.comment.username.isNotEmpty
-                                              ? '@${widget.comment.username}'
-                                              : widget.comment.displayName),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style:
-                                        (isReply
-                                                ? AppTypography.caption1Emphasized
-                                                : AppTypography
-                                                      .footnoteEmphasized)
-                                            .copyWith(
-                                              color: AppThemeExtension.of(
-                                                context,
-                                              ).primaryText,
-                                            ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(
-                                '· ${_formatCommentTime(widget.comment.createdAt)}',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppThemeExtension.of(
-                                    context,
-                                  ).textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        _CommentMenuButton(
-                          comment: widget.comment,
-                          recipeId: widget.recipeId,
-                          onEdit: () => setState(() => _isEditing = true),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    if (_isEditing)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AppTextField(
-                            controller: _editController,
-                            maxLines: 3,
-                            autofocus: true,
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              SleraButton.ghost(
-                                size: SleraButtonSize.small,
-                                onPressed: () => setState(() {
-                                  _isEditing = false;
-                                  _editController.text = widget.comment.text;
-                                }),
-                                label: t.cancel,
-                              ),
-                              SleraButton.ghost(
-                                size: SleraButtonSize.small,
-                                onPressed: () async {
-                                  final newText = _editController.text.trim();
-                                  if (newText.isNotEmpty &&
-                                      newText != widget.comment.text) {
-                                    await social.editComment(
-                                      widget.recipeId,
-                                      widget.comment.id,
-                                      newText,
-                                      parentId: widget.comment.parentId,
-                                    );
-                                  }
-                                  setState(() => _isEditing = false);
-                                },
-                                label: t.save,
-                              ),
-                            ],
-                          ),
-                        ],
-                      )
-                    else
-                      Text(
-                        widget.comment.text,
-                        style:
-                            (isReply
-                                    ? AppTypography.footnote
-                                    : AppTypography.subheadline)
-                                .copyWith(
-                                  color: AppThemeExtension.of(
-                                    context,
-                                  ).textPrimary,
-                                  height: 1.35,
-                                ),
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: [
-                        _CommentActionButton(
-                          svgAsset: isLiked
-                              ? SleraIcons.heartFill
-                              : SleraIcons.heart,
-                          label: likesCount > 0 ? '$likesCount' : t.like,
-                          color: isLiked
-                              ? AppThemeExtension.of(context).errorText
-                              : null,
-                          onTap: () {
-                            setState(() {
-                              _isLikedOptimistic = !isLiked;
-                              _likesCountOptimistic =
-                                  likesCount + (isLiked ? -1 : 1);
-                            });
-                            social.toggleCommentLike(
-                              widget.recipeId,
-                              widget.comment.id,
-                              isLiked,
-                              parentId: widget.comment.parentId,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        _CommentActionButton(
-                          svgAsset: SleraIcons.reply,
-                          label: 'Reply',
-                          onTap: () => widget.onReply(
-                            widget.comment.parentId ?? widget.comment.id,
-                            widget.comment.displayName,
-                            widget.comment.userId,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (widget.comment.replyCount > 0 && !isReply)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: InkWell(
-                          onTap: () =>
-                              setState(() => _showReplies = !_showReplies),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 1,
-                                color: AppThemeExtension.of(
-                                  context,
-                                ).dividerColor,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                _showReplies
-                                    ? 'Hide replies'
-                                    : 'View ${widget.comment.replyCount} ${widget.comment.replyCount == 1 ? 'reply' : 'replies'}',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppThemeExtension.of(
-                                    context,
-                                  ).primaryText,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_showReplies && !isReply)
-          repliesAsync.when(
-            data: (replies) => Column(
-              children: replies
-                  .map(
-                    (r) => _CommentItem(
-                      comment: r,
-                      recipeId: widget.recipeId,
-                      onReply: widget.onReply,
-                      indentation: widget.indentation + 1,
-                    ),
-                  )
-                  .toList(),
-            ),
-            loading: () => const Padding(
-              padding: EdgeInsets.only(left: 56, bottom: 8),
-              child: AppleSmallLoadingIndicator(),
-            ),
-            error: (_, _) => const SizedBox.shrink(),
-          ),
-      ],
-    );
-  }
-
-  String _formatCommentTime(DateTime time) {
-    final now = DateTime.now();
-    final diff = now.difference(time);
-    if (diff.inSeconds < 30) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    if (diff.inDays < 7) return '${diff.inDays}d';
-    return '${time.day}/${time.month}/${time.year.toString().substring(2)}';
-  }
-}
-
-class _CommentMenuButton extends ConsumerWidget {
-  const _CommentMenuButton({
-    required this.comment,
-    required this.recipeId,
-    required this.onEdit,
-  });
-  final RecipeComment comment;
-  final String recipeId;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final currentUserId = ref.watch(currentUserIdProvider);
-    final isOwner = currentUserId == comment.userId;
-    final social = ref.read(socialActionsProvider.notifier);
-
-    return PopupMenuButton<String>(
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
-      icon: AppIcon(
-        AppIcons.more,
-        size: 16,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-      onSelected: (value) async {
-        final t = AppLocalizations.of(context)!;
-        if (value == 'edit') {
-          onEdit();
-        } else if (value == 'delete') {
-          final confirmed = await AdaptiveDialog.showConfirmation(
-            context: context,
-            title: t.deleteComment,
-            message: t.deleteCommentConfirmation,
-            confirmText: t.delete,
-            isDestructive: true,
-          );
-          if (confirmed == true) {
-            await social.deleteComment(
-              recipeId,
-              comment.id,
-              parentId: comment.parentId,
-            );
-          }
-        } else if (value == 'report') {
-          ReportSheet.show(
-            context: context,
-            contentId: comment.id,
-            contentType: 'comment',
-          );
-        } else if (value == 'block') {
-          await social.blockUser(comment.userId);
-          if (context.mounted) {
-            SleraToast.info(
-              context,
-              t.userBlocked,
-              actionLabel: t.blockedUsers,
-              openRoute: RouteNames.blockedUsers,
-            );
-          }
-        }
-      },
-      itemBuilder: (context) {
-        final t = AppLocalizations.of(context)!;
-        return [
-          if (isOwner) ...[
-            SleraPopupMenuItem<String>(
-              value: 'edit',
-              text: t.edit,
-              appIcon: AppIcons.edit,
-            ),
-            SleraPopupMenuItem<String>(
-              value: 'delete',
-              text: t.delete,
-              appIcon: AppIcons.delete,
-              isDestructive: true,
-            ),
-          ] else ...[
-            SleraPopupMenuItem<String>(
-              value: 'report',
-              text: t.reportContent,
-              svgAsset: SleraIcons.flag,
-            ),
-            SleraPopupMenuItem<String>(
-              value: 'block',
-              text: t.blockUser,
-              svgAsset: SleraIcons.person_badge_minus,
-              isDestructive: true,
-            ),
-          ],
-        ];
-      },
-    );
-  }
-}
-
-class _CommentActionButton extends StatelessWidget {
-  const _CommentActionButton({
-    required this.svgAsset,
-    required this.label,
-    this.color,
-    required this.onTap,
-  });
-
-  final String svgAsset;
-  final String label;
-  final Color? color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ext = AppThemeExtension.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.smRadius,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: AppSpacing.xs,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon.svg(
-              svgAsset,
-              size: AppIconSize.xs,
-              color: color ?? ext.textSecondary,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              label,
-              style: AppTypography.labelSmall.copyWith(
-                color: color ?? ext.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ],
         ),
       ),
@@ -5641,52 +5372,144 @@ class _CollapsableDescriptionState extends State<_CollapsableDescription> {
   }
 }
 
+({int count, double average}) _mergeRatingAndPlateSummary(
+  List<RecipeRating> ratings,
+  List<PlatePost> plates,
+) {
+  final ratedPlates = plates.where((p) => p.hasRating).toList(growable: false);
+  final values = <double>[
+    for (final p in ratedPlates) p.rating!,
+  ];
+  for (final r in ratings) {
+    final duplicated = ratedPlates.any((p) {
+      if (p.userId != r.userId) return false;
+      if (p.rating!.round() != r.rating.round()) return false;
+      return p.createdAt.difference(r.createdAt).inMinutes.abs() <= 5 &&
+          p.caption.trim() == r.comment.trim();
+    });
+    if (!duplicated) {
+      values.add(r.rating);
+    }
+  }
+  if (values.isEmpty) return (count: 0, average: 0.0);
+  final total = values.fold<double>(0.0, (acc, v) => acc + v);
+  return (count: values.length, average: total / values.length);
+}
+
 class _CookRatingsSection extends ConsumerWidget {
-  const _CookRatingsSection({required this.recipeId});
-  final String recipeId;
+  const _CookRatingsSection({required this.recipe});
+  final Recipe recipe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final ratings =
-        ref.watch(recipeRatingsProvider(recipeId)).asData?.value ??
+        ref.watch(recipeRatingsProvider(recipe.id)).asData?.value ??
         const <RecipeRating>[];
+    final plates =
+        ref.watch(recipePlatesProvider(recipe.id)).asData?.value ??
+        const <PlatePost>[];
 
-    if (ratings.isEmpty) {
-      return const SizedBox.shrink();
+    final cards = <Widget>[];
+    for (final plate in plates.take(5)) {
+      cards.add(
+        _CookRatingCard(
+          userId: plate.userId,
+          displayHandle: plate.authorName,
+          avatarUrl: plate.authorAvatarUrl,
+          rating: plate.rating,
+          caption: plate.caption,
+          tweakNote: plate.tweakNote,
+          onTap: () => RatingListSheet.show(
+            context,
+            recipe.id,
+            recipeTitle: recipe.title,
+          ),
+        ),
+      );
+    }
+    for (final r in ratings) {
+      if (cards.length >= 5) break;
+      final duplicated = plates.any((p) {
+        if (p.userId != r.userId || !p.hasRating) return false;
+        if (p.rating!.round() != r.rating.round()) return false;
+        return p.createdAt.difference(r.createdAt).inMinutes.abs() <= 5 &&
+            p.caption.trim() == r.comment.trim();
+      });
+      if (duplicated) continue;
+      cards.add(
+        _CookRatingCard(
+          userId: r.userId,
+          displayHandle: r.username,
+          avatarUrl: r.avatarUrl,
+          rating: r.rating,
+          caption: r.comment,
+          tweakNote: r.notes,
+          onTap: () => RatingListSheet.show(
+            context,
+            recipe.id,
+            recipeTitle: recipe.title,
+          ),
+        ),
+      );
     }
 
-    final topRatings = ratings.length > 3 ? ratings.sublist(0, 3) : ratings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              t.cookRatings,
-              style: AppTypography.headline.copyWith(color: ext.primaryText),
+            Expanded(
+              child: Text(
+                t.plateRatingsAndPlates,
+                style: AppTypography.headline.copyWith(color: ext.primaryText),
+              ),
             ),
             SleraButton.ghost(
               size: SleraButtonSize.small,
-              onPressed: () => RatingListSheet.show(context, recipeId),
-              label: t.viewAll,
+              onPressed: () {
+                if (!requireSignedInUser(context, ref)) return;
+                SharePlateSheet.show(
+                  context,
+                  recipeId: recipe.id,
+                  recipeTitle: recipe.title,
+                  startWithRating: true,
+                );
+              },
+              label: t.quoteWithPlateAction,
             ),
+            if (cards.isNotEmpty)
+              SleraButton.ghost(
+                size: SleraButtonSize.small,
+                onPressed: () => RatingListSheet.show(
+                  context,
+                  recipe.id,
+                  recipeTitle: recipe.title,
+                ),
+                label: t.viewAll,
+              ),
           ],
         ),
-        SizedBox(
-          height: 120,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.zero,
-            itemCount: topRatings.length,
-            itemBuilder: (context, index) {
-              return _CookRatingCard(rating: topRatings[index]);
-            },
+        if (cards.isNotEmpty)
+          SizedBox(
+            height: 124,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              clipBehavior: Clip.none,
+              padding: EdgeInsets.zero,
+              children: cards,
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              t.beFirstToPostPlate,
+              style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+            ),
           ),
-        ),
         const SizedBox(height: AppSpacing.lg),
         Divider(color: ext.dividerColor),
         const SizedBox(height: AppSpacing.lg),
@@ -5696,82 +5519,99 @@ class _CookRatingsSection extends ConsumerWidget {
 }
 
 class _CookRatingCard extends ConsumerWidget {
-  const _CookRatingCard({required this.rating});
-  final RecipeRating rating;
+  const _CookRatingCard({
+    required this.userId,
+    required this.displayHandle,
+    this.avatarUrl,
+    this.rating,
+    required this.caption,
+    this.tweakNote,
+    required this.onTap,
+  });
+
+  final String userId;
+  final String displayHandle;
+  final String? avatarUrl;
+  final double? rating;
+  final String caption;
+  final String? tweakNote;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
-    final profileAsync = ref.watch(userProfileProvider(rating.userId));
+    final profileAsync = ref.watch(userProfileProvider(userId));
+    final username = profileAsync.value?.username.isNotEmpty == true
+        ? '@${profileAsync.value!.username}'
+        : (displayHandle.startsWith('@') ? displayHandle : '@$displayHandle');
 
     return SizedBox(
-      width: 216,
+      width: 224,
       child: SleraCard.elevated(
         margin: const EdgeInsets.only(right: AppSpacing.md),
         padding: const EdgeInsets.all(AppSpacing.md),
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 UserAvatar(
-                  url: profileAsync.value?.avatarUrl ?? rating.avatarUrl,
-                  radius: 10,
+                  url: profileAsync.value?.avatarUrl ?? avatarUrl,
+                  radius: 12,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    profileAsync.value?.username != null
-                        ? profileAsync.value!.username
-                        : rating.username,
+                    username,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.footnoteEmphasized.copyWith(
-                      color: ext.textPrimary,
+                      color: ext.primaryText,
                     ),
                   ),
                 ),
-                Row(
-                  children: List.generate(5, (i) {
-                    return AppIcon(
-                      AppIcons.star,
-                      selected: i < rating.rating,
-                      size: AppIconSize.micro,
-                      color: i < rating.rating
-                          ? ext.starColor
-                          : ext.textTertiary,
-                    );
-                  }),
-                ),
+                if (rating != null)
+                  Row(
+                    children: List.generate(5, (i) {
+                      return AppIcon(
+                        AppIcons.star,
+                        selected: i < rating!,
+                        size: AppIconSize.micro,
+                        color: i < rating! ? ext.starColor : ext.textTertiary,
+                      );
+                    }),
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (rating.comment.isNotEmpty)
-                      Text(
-                        rating.comment,
-                        style: AppTypography.footnote.copyWith(
-                          color: ext.textPrimary,
-                        ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (caption.isNotEmpty)
+                    Text(
+                      caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.footnote.copyWith(
+                        color: ext.textPrimary,
                       ),
-                    if (rating.notes != null && rating.notes!.isNotEmpty) ...[
-                      if (rating.comment.isNotEmpty)
-                        const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '${t.notes}: ${rating.notes!}',
-                        style: AppTypography.footnote.copyWith(
-                          color: ext.textSecondary,
-                          fontStyle: FontStyle.italic,
-                        ),
+                    ),
+                  if (tweakNote != null && tweakNote!.isNotEmpty) ...[
+                    if (caption.isNotEmpty) const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${t.plateTweakPrefix}: ${tweakNote!}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption1.copyWith(
+                        color: ext.primaryText,
+                        fontStyle: FontStyle.italic,
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ],
@@ -6036,7 +5876,9 @@ class _RecipeCostMissingPriceAction extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.recipeCostMissingPrices(state.missingPriceCount),
+                    (!state.hasRegionalBaseline && state.priceCount == 0)
+                        ? t.recipeCostPersonalPriceHint(state.currency)
+                        : t.recipeCostMissingPrices(state.missingPriceCount),
                     style: AppTypography.caption1.copyWith(
                       color: ext.textPrimary,
                     ),
@@ -6082,11 +5924,15 @@ class _RecipeCostMissingPriceAction extends ConsumerWidget {
     WidgetRef ref,
     AppLocalizations t,
   ) async {
+    if (!requireSignedInUser(context, ref)) return;
+    final creditSnapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.recipeCostGenerateMissing,
       cost: AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate),
+      currentTier: creditSnapshot?.tier,
+      remainingSparks: creditSnapshot?.totalAvailableCredits,
     );
     if (!confirmed || !context.mounted) return;
 

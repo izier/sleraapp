@@ -1,5 +1,6 @@
 const {onRequest} = require("firebase-functions/v2/https");
 const crypto = require("crypto");
+const {canonicalizeRecipeUrl} = require("./canonical_url");
 const {
   db,
   FieldPath,
@@ -20,16 +21,21 @@ const {
   cleanHttpUrlList,
   cleanRecipeIngredients,
   cleanRecipeSteps,
-  verifyRequestUser,
+  verifyServerAuth,
 } = require("./config");
 
 /**
  * @param {*} raw Raw recipe payload from the client preview.
+ * @param {Object=} options Author and visibility defaults.
  * @return {Object}
  */
-function cleanParsedRecipeImport(raw) {
+function cleanParsedRecipeImport(raw, options = {}) {
+  const authorId = safeString(options.authorId, 128) || SOURCE_IMPORT_AUTHOR_ID;
+  const visibility = options.visibility === "public" ? "public" : "private";
   const source = raw && typeof raw === "object" ? raw : {};
-  const sourceUrl = safeHttpUrl(source.sourceUrl) || null;
+  const rawSourceUrl = safeHttpUrl(source.sourceUrl) || null;
+  const canonicalSource = rawSourceUrl ? canonicalizeRecipeUrl(rawSourceUrl) : null;
+  const sourceUrl = (canonicalSource && canonicalSource.canonicalUrl) || rawSourceUrl;
 
   const ingredients = cleanRecipeIngredients(source.ingredients);
   const steps = cleanRecipeSteps(source.steps);
@@ -52,7 +58,7 @@ function cleanParsedRecipeImport(raw) {
     description: safeString(source.description, 3000),
     ingredients,
     steps,
-    authorId: SOURCE_IMPORT_AUTHOR_ID,
+    authorId,
     createdAt: FieldValue.serverTimestamp(),
     servings: clampedInt(source.servings, 1, 100, 1),
     sourceType: "imported",
@@ -72,7 +78,7 @@ function cleanParsedRecipeImport(raw) {
       source.translations :
       {},
     variations: {},
-    visibility: "public",
+    visibility,
   };
 
   Object.assign(recipe, recipeSearchIndexFields(recipe));
@@ -517,14 +523,17 @@ const importparsedrecipe = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
 
       const body = req.body || {};
       const payload = body.recipe || body;
-      const cleaned = cleanParsedRecipeImport(payload);
+      const cleaned = cleanParsedRecipeImport(payload, {
+        authorId: decoded.uid,
+        visibility: "private",
+      });
       if (cleaned.error || !cleaned.recipe) {
         return res.status(400).json({error: cleaned.error || "invalid_recipe"});
       }
@@ -537,15 +546,35 @@ const importparsedrecipe = onRequest(
           priceCurrency,
       );
 
+      const rawInputSourceUrl = safeHttpUrl(payload && payload.sourceUrl);
+
       try {
         let existing = {empty: true};
-        if (cleaned.recipe.sourceUrl) {
+        const sourceUrlCandidates = [];
+        const seenUrls = new Set();
+        [cleaned.recipe.sourceUrl, rawInputSourceUrl].forEach((candidate) => {
+          const clean = safeHttpUrl(candidate);
+          if (clean && !seenUrls.has(clean)) {
+            seenUrls.add(clean);
+            sourceUrlCandidates.push(clean);
+          }
+        });
+        for (const candidateUrl of sourceUrlCandidates) {
           existing = await db
               .collection("recipes")
-              .where("sourceUrl", "==", cleaned.recipe.sourceUrl)
+              .where("authorId", "==", decoded.uid)
+              .where("sourceUrl", "==", candidateUrl)
+              .limit(1)
+              .get();
+          if (!existing.empty) break;
+
+          existing = await db
+              .collection("recipes")
+              .where("sourceUrl", "==", candidateUrl)
               .where("visibility", "==", "public")
               .limit(1)
               .get();
+          if (!existing.empty) break;
         }
         if (!existing.empty) {
           const existingDoc = existing.docs[0];
@@ -594,7 +623,7 @@ const publishpublicvariation = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -700,7 +729,7 @@ const publishpublicvariation = onRequest(
 
 const backfillrecipesearchindex = onRequest(async (req, res) => {
   try {
-    const decoded = await verifyRequestUser(req);
+    const decoded = await verifyServerAuth(req, true);
     if (!decoded) {
       return res.status(401).json({updated: 0, reason: "unauthenticated"});
     }
@@ -828,7 +857,7 @@ const claimcreatorrecipe = onRequest(
       }
 
       try {
-        const user = await verifyRequestUser(req);
+        const user = await verifyServerAuth(req, true);
         if (!user) {
           return res.status(401).json({reason: "unauthenticated"});
         }
@@ -880,6 +909,7 @@ module.exports = {
   publishpublicvariation,
   backfillrecipesearchindex,
   claimcreatorrecipe,
+  cleanParsedRecipeImport,
   normalizeClaimHandle,
   evaluateRecipeClaim,
 };

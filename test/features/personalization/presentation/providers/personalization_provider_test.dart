@@ -167,5 +167,23 @@ void main() {
       expect(cached.wasSeen, isTrue);
       expect(cached.needsOnboarding, isFalse);
     });
+
+    test('infers units and currency for region when fields are empty strings', () {
+      final indonesia = UserPersonalization.fromMap(const {
+        'region': 'Indonesia',
+        'unitSystem': '',
+        'currency': '',
+      }, userId: 'user-id');
+      expect(indonesia.unitSystem, 'Metric');
+      expect(indonesia.currency, 'IDR');
+
+      final usa = UserPersonalization.fromMap(const {
+        'region': 'USA',
+        'unitSystem': '',
+        'currency': '',
+      }, userId: 'user-us');
+      expect(usa.unitSystem, 'Imperial');
+      expect(usa.currency, 'USD');
+    });
   });
 }

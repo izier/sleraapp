@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -18,6 +20,7 @@ class PantryChefMessage {
     this.recipeCandidate,
     this.isError = false,
     this.retryPrompt,
+    this.creditDenialReason,
   });
 
   final String id;
@@ -27,6 +30,7 @@ class PantryChefMessage {
   final Recipe? recipeCandidate;
   final bool isError;
   final String? retryPrompt;
+  final AiCreditDenialReason? creditDenialReason;
 }
 
 class PantryChefState {
@@ -193,9 +197,28 @@ class PantryChefNotifier extends StateNotifier<PantryChefState> {
     String userPrompt, {
     String locale = 'en',
     String? errorFallbackText,
+    String? unauthenticatedErrorText,
+    String? insufficientCreditsText,
+    String? dailyGuardrailText,
+    String? creditsUnavailableText,
   }) async {
     final prompt = userPrompt.trim();
     if (prompt.isEmpty || state.isGenerating) return;
+
+    final user = _ref.read(authStateProvider).asData?.value;
+    if (user == null) {
+      final errMsg = PantryChefMessage(
+        id: _nextMessageId('err'),
+        sender: 'chef',
+        text: unauthenticatedErrorText ??
+            'Sign in first to ask Chef Slera.',
+        timestamp: DateTime.now(),
+        isError: true,
+        creditDenialReason: AiCreditDenialReason.unauthenticated,
+      );
+      state = state.copyWith(messages: [...state.messages, errMsg]);
+      return;
+    }
 
     final historyBeforeSend = state.messages
         .where((m) => m.id != 'welcome_1' && !m.id.endsWith('_welcome') && !m.isError)
@@ -214,7 +237,47 @@ class PantryChefNotifier extends StateNotifier<PantryChefState> {
       isGenerating: true,
     );
 
+    AiCreditSpend? creditSpend;
     try {
+      final creditResult = await _ref.read(aiCreditServiceProvider).spend(
+            user: user,
+            action: AiCreditAction.pantryMealSuggestion,
+            sourceId: state.activeDraftRecipe?.id,
+          );
+      if (!creditResult.allowed) {
+        final denialReason =
+            creditResult.reason ?? AiCreditDenialReason.unavailable;
+        final deniedText = switch (denialReason) {
+          AiCreditDenialReason.insufficientCredits =>
+            insufficientCreditsText ?? 'Not enough AI credits for this action.',
+          AiCreditDenialReason.dailyGuardrail =>
+            dailyGuardrailText ??
+                "Today's AI safety limit has been reached. Try again tomorrow.",
+          AiCreditDenialReason.unauthenticated =>
+            unauthenticatedErrorText ?? 'Sign in first to ask Chef Slera.',
+          _ =>
+            creditsUnavailableText ??
+                'AI credits are temporarily unavailable. Please try again soon.',
+        };
+        final errMsg = PantryChefMessage(
+          id: _nextMessageId('err'),
+          sender: 'chef',
+          text: deniedText,
+          timestamp: DateTime.now(),
+          isError: true,
+          creditDenialReason: denialReason,
+          retryPrompt: denialReason == AiCreditDenialReason.unavailable
+              ? prompt
+              : null,
+        );
+        state = state.copyWith(
+          messages: [...state.messages, errMsg],
+          isGenerating: false,
+        );
+        return;
+      }
+      creditSpend = creditResult.spend;
+
       final allLines = _ref.read(pantryLinesProvider).value ?? const [];
       final inStockLines = allLines
           .where((line) => line.effectiveConfidence >= 0.5)
@@ -250,6 +313,7 @@ class PantryChefNotifier extends StateNotifier<PantryChefState> {
         isGenerating: false,
       );
     } catch (_) {
+      await _ref.read(aiCreditServiceProvider).refund(creditSpend);
       final errorMsg = PantryChefMessage(
         id: _nextMessageId('err'),
         sender: 'chef',

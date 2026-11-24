@@ -52,10 +52,34 @@ service cloud.firestore {
       return tier == 'pro' ? 6 : (tier == 'plus' ? 2 : 1);
     }
 
+    function effectiveSubscriptionTier(userData) {
+      let rawTierValue = userData.get('subscriptionTier', null) != null
+        ? userData.get('subscriptionTier', 'free')
+        : userData.get('tier', 'free');
+      let rawTier = rawTierValue is string ? rawTierValue.lower() : 'free';
+      let rawStatus = userData.get('subscriptionStatus', '');
+      let status = rawStatus is string ? rawStatus.lower() : '';
+      let expiresAt = userData.get('subscriptionExpiresAtMillis', 0);
+      let graceBuffer = status in ['grace_period', 'billing_retry'] ? 259200000 : 0;
+      return (
+        !(rawTier in ['plus', 'pro']) ||
+        status in ['expired', 'revoked'] ||
+        (
+          expiresAt is number &&
+          expiresAt > 0 &&
+          expiresAt + graceBuffer <= request.time.toMillis()
+        )
+      )
+        ? 'free'
+        : rawTier;
+    }
+
     function householdMemberLimitForOwner(ownerId) {
       return exists(/databases/$(database)/documents/users/$(ownerId))
         ? tierMaxAccounts(
-            get(/databases/$(database)/documents/users/$(ownerId)).data.get('subscriptionTier', 'free')
+            effectiveSubscriptionTier(
+              get(/databases/$(database)/documents/users/$(ownerId)).data
+            )
           )
         : 1;
     }
@@ -148,6 +172,22 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
+    function validHttpsUrl(url) {
+      return url is string
+        && url.size() > 0
+        && url.size() <= 1000
+        && url.matches('^https://.*');
+    }
+
+    function validHttpsUrlList4(urls) {
+      return urls is list
+        && urls.size() <= 4
+        && (urls.size() < 1 || validHttpsUrl(urls[0]))
+        && (urls.size() < 2 || validHttpsUrl(urls[1]))
+        && (urls.size() < 3 || validHttpsUrl(urls[2]))
+        && (urls.size() < 4 || validHttpsUrl(urls[3]));
+    }
+
     function recipeSocialAggregateFields() {
       return [
         'likes',
@@ -157,6 +197,7 @@ service cloud.firestore {
         'savesCount',
         'plansCount',
         'commentsCount',
+        'repostsCount',
         'ratingAverage',
         'ratingCount',
         'ratingTotal'
@@ -278,6 +319,7 @@ service cloud.firestore {
           'savesCount',
           'plansCount',
           'commentsCount',
+          'repostsCount',
           'ratingAverage',
           'ratingCount',
           'ratingTotal'
@@ -355,6 +397,41 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly(['recipeId', 'savedAt'])
         && request.resource.data.recipeId == recipeId
         && validOptionalTimestamp('savedAt');
+    }
+
+    function validSavedPost(postId) {
+      return request.resource.data.keys().hasAll(['postId', 'savedAt'])
+        && request.resource.data.keys().hasOnly(['postId', 'savedAt'])
+        && request.resource.data.postId is string
+        && request.resource.data.postId == postId
+        && request.resource.data.savedAt is timestamp;
+    }
+
+    function validRepost(userId, repostId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'userId',
+          'userDisplayName',
+          'userAvatarUrl',
+          'targetId',
+          'targetType',
+          'targetTitle',
+          'targetImageUrl',
+          'originalAuthorId',
+          'originalAuthorName',
+          'repostedAt'
+        ])
+        && request.resource.data.userId == userId
+        && request.resource.data.targetId == repostId
+        && request.resource.data.targetType in ['recipe', 'bite', 'post']
+        && validString('id', 160)
+        && validString('userDisplayName', 120)
+        && validString('userAvatarUrl', 1000)
+        && validString('targetTitle', 300)
+        && validString('targetImageUrl', 1000)
+        && validString('originalAuthorId', 128)
+        && validString('originalAuthorName', 120)
+        && validOptionalTimestamp('repostedAt');
     }
 
     function validSavedBite(biteId) {
@@ -701,6 +778,12 @@ service cloud.firestore {
       && validString('receiptId', 160);
     }
 
+    function validAllowChatFrom() {
+      return !('allowChatFrom' in request.resource.data)
+        || request.resource.data.allowChatFrom == null
+        || request.resource.data.allowChatFrom in ['anyone', 'followed'];
+    }
+
     function validPublicProfile() {
       return request.resource.data.keys().hasOnly([
         'username',
@@ -723,7 +806,7 @@ service cloud.firestore {
       && validString('website', 500)
       && validOptionalMap('socialLinks', 20)
       && validOptionalTimestamp('updatedAt')
-      && validString('allowChatFrom', 20)
+      && validAllowChatFrom()
       && (
         !('subscriptionTier' in request.resource.data) ||
         request.resource.data.subscriptionTier in ['free', 'plus', 'pro']
@@ -755,7 +838,9 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(userId)).data.username == request.resource.data.username
         && (
           !('subscriptionTier' in request.resource.data) ||
-          request.resource.data.subscriptionTier == get(/databases/$(database)/documents/users/$(userId)).data.get('subscriptionTier', 'free')
+          request.resource.data.subscriptionTier == effectiveSubscriptionTier(
+            get(/databases/$(database)/documents/users/$(userId)).data
+          )
         );
     }
 
@@ -1042,7 +1127,8 @@ service cloud.firestore {
     }
 
     function validCommentDocument() {
-      return request.resource.data.keys().hasOnly([
+      let data = request.resource.data;
+      return data.keys().hasOnly([
         'userId',
         'username',
         'displayName',
@@ -1054,13 +1140,43 @@ service cloud.firestore {
         'likesCount',
         'replyCount',
         'parentId',
-        'type'
+        'type',
+        'attachedRecipeId',
+        'attachedRecipeTitle',
+        'attachedRecipeImageUrl',
+        'photoUrl'
       ])
       && requiredString('userId', 128)
       && validString('username', 50)
       && validString('displayName', 100)
       && validString('avatarUrl', 1000)
-      && requiredString('text', 2000)
+      && data.get('text', null) is string
+      && data.text.size() <= 1000
+      && (
+        data.text.size() > 0 ||
+        (
+          'attachedRecipeId' in data &&
+          data.attachedRecipeId is string &&
+          data.attachedRecipeId.size() > 0
+        ) ||
+        (
+          'photoUrl' in data &&
+          data.photoUrl is string &&
+          data.photoUrl.size() > 0
+        )
+      )
+      && validString('attachedRecipeId', 128)
+      && validString('attachedRecipeTitle', 300)
+      && (
+        !('attachedRecipeImageUrl' in data) ||
+        data.attachedRecipeImageUrl == null ||
+        validHttpsUrl(data.attachedRecipeImageUrl)
+      )
+      && (
+        !('photoUrl' in data) ||
+        data.photoUrl == null ||
+        validHttpsUrl(data.photoUrl)
+      )
       && validOptionalTimestamp('createdAt')
       && validOptionalTimestamp('updatedAt')
       && validOptionalMap('likes', 10000)
@@ -1068,9 +1184,9 @@ service cloud.firestore {
       && optionalNumberInRange('replyCount', 0, 1000000)
       && validString('parentId', 160)
       && (
-        !('type' in request.resource.data) ||
-        request.resource.data.type == null ||
-        request.resource.data.type in ['comment', 'reply']
+        !('type' in data) ||
+        data.type == null ||
+        data.type in ['comment', 'reply']
       );
     }
 
@@ -1345,6 +1461,120 @@ service cloud.firestore {
         && request.resource.data.leftoversRecorded == true;
     }
 
+    // Collection: posts/{postId}
+    // Fields: userId, caption, visibility, likeCount, createdAt, authorName (required);
+    //         recipeId, recipeTitle, tweakNote, rating, photoUrl, photoUrls,
+    //         commentsCount, repostsCount, updatedAt, authorAvatarUrl (optional)
+    function postDocReadable(postId) {
+      return exists(/databases/$(database)/documents/posts/$(postId)) &&
+        (
+          get(/databases/$(database)/documents/posts/$(postId)).data.visibility == 'public' ||
+          (
+            signedIn() &&
+            get(/databases/$(database)/documents/posts/$(postId)).data.userId == request.auth.uid
+          )
+        );
+    }
+
+    function validPost() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'userId',
+          'caption',
+          'visibility',
+          'likeCount',
+          'createdAt',
+          'authorName'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'recipeId',
+          'recipeTitle',
+          'caption',
+          'tweakNote',
+          'rating',
+          'photoUrl',
+          'photoUrls',
+          'visibility',
+          'likeCount',
+          'commentsCount',
+          'repostsCount',
+          'createdAt',
+          'updatedAt',
+          'authorName',
+          'authorAvatarUrl'
+        ])
+        && data.userId == request.auth.uid
+        && data.caption is string
+        && data.caption.size() <= 1000
+        && data.visibility in ['public', 'private']
+        && data.authorName is string
+        && data.authorName.size() > 0
+        && data.authorName.size() <= 120
+        && (
+          !('recipeId' in data) ||
+          data.recipeId == null ||
+          (
+            data.recipeId is string &&
+            data.recipeId.size() > 0 &&
+            data.recipeId.size() <= 128
+          )
+        )
+        && (
+          !('recipeTitle' in data) ||
+          data.recipeTitle == null ||
+          (
+            data.recipeTitle is string &&
+            data.recipeTitle.size() > 0 &&
+            data.recipeTitle.size() <= 300
+          )
+        )
+        && (
+          !('tweakNote' in data) ||
+          data.tweakNote == null ||
+          (data.tweakNote is string && data.tweakNote.size() <= 500)
+        )
+        && (
+          !('rating' in data) ||
+          data.rating == null ||
+          (data.rating is number && data.rating >= 1 && data.rating <= 5)
+        )
+        && (
+          !('photoUrl' in data) ||
+          data.photoUrl == null ||
+          validHttpsUrl(data.photoUrl)
+        )
+        && (
+          !('photoUrls' in data) ||
+          validHttpsUrlList4(data.photoUrls)
+        )
+        && (
+          !('authorAvatarUrl' in data) ||
+          data.authorAvatarUrl == null ||
+          validHttpsUrl(data.authorAvatarUrl)
+        )
+        && (
+          data.caption.size() > 0 ||
+          ('photoUrls' in data && data.photoUrls is list && data.photoUrls.size() > 0) ||
+          ('recipeId' in data && data.recipeId is string && data.recipeId.size() > 0)
+        )
+        && data.likeCount is int
+        && data.likeCount >= 0
+        && (
+          !('commentsCount' in data) ||
+          (data.commentsCount is int && data.commentsCount >= 0)
+        )
+        && (
+          !('repostsCount' in data) ||
+          (data.repostsCount is int && data.repostsCount >= 0)
+        )
+        && data.createdAt is timestamp
+        && (
+          !('updatedAt' in data) ||
+          data.updatedAt is timestamp
+        );
+    }
+
     function validGroupCookSession() {
       return request.resource.data.keys().hasOnly([
         'id',
@@ -1551,56 +1781,6 @@ service cloud.firestore {
         );
     }
 
-    function validParsedCacheCreate(hash) {
-      return hash.matches('^[a-f0-9]{64}$')
-        && request.resource.data.keys().hasOnly([
-          'title',
-          'description',
-          'ingredients',
-          'steps',
-          'servings',
-          'sourceType',
-          'sourceUrl',
-          'sourceAuthor',
-          'originalLanguage',
-          'tags',
-          'imageUrls',
-          'videoUrl',
-          'mainImageUrl',
-          'thumbnailUrl',
-          'notes',
-          'portionSize',
-          'hardware',
-          'originRegion',
-          'translations',
-          'variations'
-        ])
-        && requiredString('title', 200)
-        && validString('description', 3000)
-        && request.resource.data.ingredients is list
-        && request.resource.data.ingredients.size() <= 120
-        && request.resource.data.steps is list
-        && request.resource.data.steps.size() <= 100
-        && request.resource.data.servings is number
-        && request.resource.data.servings >= 1
-        && request.resource.data.servings <= 100
-        && validString('sourceType', 40)
-        && validString('sourceUrl', 1500)
-        && validString('sourceAuthor', 160)
-        && validString('originalLanguage', 20)
-        && validString('videoUrl', 1500)
-        && validString('mainImageUrl', 1500)
-        && validString('thumbnailUrl', 1500)
-        && validString('notes', 3000)
-        && validString('portionSize', 100)
-        && validString('originRegion', 120)
-        && validOptionalList('tags', 30)
-        && validOptionalList('imageUrls', 30)
-        && validOptionalList('hardware', 30)
-        && validOptionalMap('translations', 20)
-        && validOptionalMap('variations', 20);
-    }
-
     function validGeneratedPriceEstimate(userId, estimateId) {
       return request.resource.data.keys().hasOnly([
           'id',
@@ -1702,13 +1882,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/ai_credit_accounts/$(accountId))
         && (
           (
-            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.ownerType == 'user'
-            && get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.ownerId == request.auth.uid
+            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'user'
+            && get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', '') == request.auth.uid
           )
           ||
           (
-            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.ownerType == 'household'
-            && isHouseholdMember(get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.ownerId)
+            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'household'
+            && isHouseholdMember(get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', ''))
           )
         );
     }
@@ -1740,7 +1920,8 @@ service cloud.firestore {
         'website',
         'socialLinks',
         'emailVerified',
-        'currentHouseholdId'
+        'currentHouseholdId',
+        'allowChatFrom'
       ])
       && validString('email', 320)
       && requiredString('username', 50)
@@ -1760,6 +1941,7 @@ service cloud.firestore {
       && validOptionalMap('socialLinks', 20)
       && validOptionalBool('emailVerified')
       && validCurrentHouseholdIdForSelf()
+      && validAllowChatFrom()
       && (
         !('subscriptionTier' in request.resource.data) ||
         request.resource.data.subscriptionTier == 'free'
@@ -1793,7 +1975,16 @@ service cloud.firestore {
         'website',
         'socialLinks',
         'emailVerified',
-        'currentHouseholdId'
+        'currentHouseholdId',
+        'allowChatFrom',
+        'subscriptionStatus',
+        'subscriptionExpiresAtMillis',
+        'subscriptionProductId',
+        'subscriptionPlatform',
+        'subscriptionProvider',
+        'subscriptionOrderId',
+        'subscriptionVerifiedAt',
+        'revenueCatAppUserId'
       ])
       && validString('email', 320)
       && requiredString('username', 50)
@@ -1819,6 +2010,15 @@ service cloud.firestore {
       && validOptionalMap('socialLinks', 20)
       && validOptionalBool('emailVerified')
       && validCurrentHouseholdIdForSelf()
+      && validAllowChatFrom()
+      && validString('subscriptionStatus', 40)
+      && optionalNumberInRange('subscriptionExpiresAtMillis', 0, 9007199254740991)
+      && validString('subscriptionProductId', 160)
+      && validString('subscriptionPlatform', 40)
+      && validString('subscriptionProvider', 40)
+      && validString('subscriptionOrderId', 160)
+      && validOptionalTimestamp('subscriptionVerifiedAt')
+      && validString('revenueCatAppUserId', 128)
       && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
         'email',
         'emailVerified',
@@ -1828,7 +2028,15 @@ service cloud.firestore {
         'points',
         'dailyAiUsage',
         'lastQuotaReset',
-        'username'
+        'username',
+        'subscriptionStatus',
+        'subscriptionExpiresAtMillis',
+        'subscriptionProductId',
+        'subscriptionPlatform',
+        'subscriptionProvider',
+        'subscriptionOrderId',
+        'subscriptionVerifiedAt',
+        'revenueCatAppUserId'
       ]);
     }
 
@@ -1949,13 +2157,16 @@ service cloud.firestore {
         )
         && (!householdId.matches('^private_.*') || request.resource.data.memberIds == [request.auth.uid]);
 
-      allow read: if signedIn()
+      allow get: if signedIn()
         && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid)
         && (
           request.auth.uid in resource.data.memberIds ||
           resource.data.ownerId == request.auth.uid ||
           isHouseholdMember(householdId)
         );
+
+      allow list: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
 
       // Safer:
       // - Owner can manage household.
@@ -2201,11 +2412,8 @@ service cloud.firestore {
     match /parsed_cache/{hash} {
       allow read: if signedIn();
 
-      // Safer default:
-      // Client may create cache entries, but not edit/delete existing ones.
-      allow create: if signedIn()
-        && validParsedCacheCreate(hash);
-
+      // Server-only writes via Firebase Admin SDK Cloud Functions to prevent client cache poisoning.
+      allow create: if false;
       allow update, delete: if false;
     }
 
@@ -2222,6 +2430,19 @@ service cloud.firestore {
           allow write: if false;
         }
       }
+
+      match /grants/{grantId} {
+        allow read: if canReadAiCreditAccount(accountId);
+        allow write: if false;
+      }
+    }
+
+    match /billing_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /ad_reward_events/{transactionId} {
+      allow read, write: if false;
     }
 
     match /reward_events/{eventId} {
@@ -2353,6 +2574,12 @@ service cloud.firestore {
           && validSavedRecipe(recipeId);
       }
 
+      match /saved_posts/{postId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validSavedPost(postId);
+      }
+
       match /saved_bites/{biteId} {
         allow read, delete: if isSelf(userId);
         allow create, update: if isSelf(userId)
@@ -2363,8 +2590,7 @@ service cloud.firestore {
         allow read: if true;
         allow delete: if isSelf(userId);
         allow create, update: if isSelf(userId)
-          && request.resource.data.userId == userId
-          && request.resource.data.targetId == repostId;
+          && validRepost(userId, repostId);
       }
 
 
@@ -2493,6 +2719,103 @@ service cloud.firestore {
 
       allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
+    }
+
+    // --------------------
+    // Posts (Social Cooking Feed)
+    // --------------------
+    match /posts/{postId} {
+      allow read: if resource.data.visibility == 'public'
+        || (signedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if signedIn()
+        && validPost()
+        && request.resource.data.likeCount == 0
+        && (
+          !('commentsCount' in request.resource.data) ||
+          request.resource.data.commentsCount == 0
+        )
+        && (
+          !('repostsCount' in request.resource.data) ||
+          request.resource.data.repostsCount == 0
+        );
+
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && validPost()
+        && onlyChanges([
+          'caption',
+          'tweakNote',
+          'recipeId',
+          'recipeTitle',
+          'rating',
+          'photoUrl',
+          'photoUrls',
+          'visibility',
+          'updatedAt'
+        ]);
+
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+
+      match /likes/{userId} {
+        allow read: if postDocReadable(postId);
+
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && postDocReadable(postId)
+          && request.resource.data.keys().hasOnly(['userId', 'createdAt'])
+          && request.resource.data.userId == request.auth.uid
+          && validOptionalTimestamp('createdAt');
+
+        allow delete: if signedIn() && request.auth.uid == userId;
+      }
+
+      match /comments/{commentId} {
+        allow read: if postDocReadable(postId);
+
+        allow create: if signedIn()
+          && postDocReadable(postId)
+          && validCommentCreate();
+
+        allow update: if signedIn()
+          && resource.data.userId == request.auth.uid
+          && validCommentOwnerTextUpdate();
+
+        allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+
+        match /likes/{userId} {
+          allow read: if postDocReadable(postId);
+          allow create: if signedIn()
+            && postDocReadable(postId)
+            && validCommentLike(userId);
+          allow delete: if signedIn() && request.auth.uid == userId;
+        }
+
+        match /replies/{replyId} {
+          allow read: if postDocReadable(postId);
+
+          allow create: if signedIn()
+            && postDocReadable(postId)
+            && validReplyCreate(commentId);
+
+          allow update: if signedIn()
+            && resource.data.userId == request.auth.uid
+            && validCommentOwnerTextUpdate();
+
+          allow delete: if signedIn()
+            && resource.data.userId == request.auth.uid;
+
+          match /likes/{userId} {
+            allow read: if postDocReadable(postId);
+            allow create: if signedIn()
+              && postDocReadable(postId)
+              && validCommentLike(userId);
+            allow delete: if signedIn() && request.auth.uid == userId;
+          }
+        }
+      }
     }
 
     match /group_cook_sessions/{sessionId} {
@@ -2840,7 +3163,8 @@ service cloud.firestore {
                     && (request.resource.data.get('userId', null) != null || request.resource.data.get('creatorId', null) != null)
                     && (request.resource.data.get('status', 'pending_review') == 'pending_review' || isAdmin())
                     && request.resource.data.get('viewsCount', 0) == 0
-                    && request.resource.data.get('likesCount', 0) == 0;
+                    && request.resource.data.get('likesCount', 0) == 0
+                    && request.resource.data.get('repostsCount', 0) == 0;
 
       allow update: if signedIn()
                     && (
@@ -2851,6 +3175,7 @@ service cloud.firestore {
                     && request.resource.data.get('creatorId', '') == resource.data.get('creatorId', '')
                     && request.resource.data.get('viewsCount', 0) == resource.data.get('viewsCount', 0)
                     && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
+                    && request.resource.data.get('repostsCount', 0) == resource.data.get('repostsCount', 0)
                     && (request.resource.data.get('status', '') == resource.data.get('status', '') || isAdmin());
 
       allow delete: if signedIn() && (

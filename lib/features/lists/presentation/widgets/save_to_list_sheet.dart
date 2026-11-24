@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -42,6 +43,7 @@ class SaveToListSheet extends ConsumerWidget {
     String? thumbnailUrl,
     String? authorName,
   }) {
+    if (!requireSignedInContext(context)) return Future.value();
     final t = AppLocalizations.of(context);
     return AppBottomSheet.show(
       context: context,

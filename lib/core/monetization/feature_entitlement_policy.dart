@@ -73,8 +73,9 @@ abstract final class FeatureEntitlementPolicy {
       SubscriptionTier.pro,
     },
 
-    // Voice item capture in pantry/shopping: Plus and Pro
+    // Voice item capture in pantry/shopping: Free, Plus, and Pro (on-device)
     AppFeature.voiceItemCapture: {
+      SubscriptionTier.free,
       SubscriptionTier.plus,
       SubscriptionTier.pro,
     },
@@ -186,23 +187,22 @@ abstract final class FeatureEntitlementPolicy {
   static List<String> getPerksForTier(SubscriptionTier tier) {
     return switch (tier) {
       SubscriptionTier.free => [
-          'Basic pantry and shopping list management',
+          'Basic pantry, voice item capture & shopping list management',
           'Standard public recipe discovery',
           'Step-by-step guided cooking mode with timers',
-          '10 monthly AI credits (text, web, video & receipt trial)',
+          '10 monthly Slera Sparks (text, web, video & receipt trial)',
           'Ad-supported experience',
         ],
       SubscriptionTier.plus => [
           '100% Ad-Free uninterrupted experience',
-          '180 pooled monthly AI credits (web, video, OCR & adaptation)',
+          '60 shared monthly Slera Sparks (web, video, OCR & adaptation)',
           'Couple Kitchen sharing (2 accounts, 1 shared kitchen)',
-          'Voice item capture for hands-free pantry & shopping lists',
           'Unlimited offline recipe caching',
           'Automated pantry restock evaluator',
         ],
       SubscriptionTier.pro => [
           'Everything in Slera Plus',
-          '600 pooled monthly AI credits',
+          '180 shared monthly Slera Sparks',
           'Multi-user Household Kitchen sharing (up to 6 accounts, 2 kitchens)',
           'Priority support & full cooking history',
           'Early access to upcoming kitchen planning capabilities',

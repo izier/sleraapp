@@ -12,10 +12,11 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/chat_provider.dart';
 import 'chat_emoji_picker_sheet.dart';
 
@@ -512,159 +513,99 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
 
-                    // Action 3: Contextual Options Dropdown
-                    SleraHeaderPopupButton<String>(
-                      appIcon: AppIcons.ellipsisVertical,
+                    // Action 3: Contextual Options Sheet
+                    SleraIconButton.tonal(
+                      appIcon: AppIcons.more,
                       color: AppColors.overlayMid,
                       iconColor: AppColors.textOnDark,
                       tooltip: t.moreOptionsTooltip,
-                      onSelected: (action) {
-                        switch (action) {
-                          case 'goto':
-                            if (widget.onGoToMessage != null) {
-                              Navigator.of(context).pop();
-                              widget.onGoToMessage!(_currentIndex);
-                            }
-                            break;
-                          case 'reply':
-                            if (widget.onReply != null) {
-                              Navigator.of(context).pop();
-                              widget.onReply!(_currentIndex);
-                            }
-                            break;
-                          case 'pin':
-                            widget.onPinToggle?.call(_currentIndex);
-                            break;
-                          case 'save':
-                            _saveMediaToGallery(currentItem);
-                            break;
-                          case 'copy':
-                            _copyImage(currentItem);
-                            break;
-                          case 'forward':
-                            widget.onForward?.call(_currentIndex);
-                            break;
-                          case 'share':
-                            _shareMedia(currentItem);
-                            break;
-                          case 'delete_for_me':
-                            if (widget.onDeleteForMe != null) {
-                              Navigator.of(context).pop();
-                              widget.onDeleteForMe!(_currentIndex);
-                            } else if (widget.onDeleteMessage != null) {
-                              Navigator.of(context).pop();
-                              widget.onDeleteMessage!(_currentIndex);
-                            }
-                            break;
-                          case 'delete_for_everyone':
-                            if (widget.onDeleteForEveryone != null) {
-                              Navigator.of(context).pop();
-                              widget.onDeleteForEveryone!(_currentIndex);
-                            }
-                            break;
-                        }
-                      },
-                      itemBuilder: (context) {
+                      onPressed: () {
                         final isPinned = currentItem.isPinned;
-                        return [
-                          if (widget.onGoToMessage != null)
-                            SleraPopupMenuItem<String>(
-                              value: 'goto',
-                              text: t.goToMessage,
-                              appIcon: AppIcons.chat,
-                              color: AppColors.textOnDark,
+                        AppBottomSheet.showActionMenu(
+                          context: context,
+                          items: [
+                            if (widget.onGoToMessage != null)
+                              SleraActionSheetItem(
+                                title: t.goToMessage,
+                                appIcon: AppIcons.chat,
+                                onTap: () {
+                                  Navigator.of(context).pop();
+                                  widget.onGoToMessage!(_currentIndex);
+                                },
+                              ),
+                            if (widget.onReply != null)
+                              SleraActionSheetItem(
+                                title: t.chatReply,
+                                appIcon: AppIcons.reply,
+                                onTap: () {
+                                  Navigator.of(context).pop();
+                                  widget.onReply!(_currentIndex);
+                                },
+                              ),
+                            SleraActionSheetItem(
+                              title: isPinned ? 'Unpin' : 'Pin',
+                              appIcon: isPinned
+                                  ? AppIcons.pinSlash
+                                  : AppIcons.pin,
+                              trailing: isPinned
+                                  ? SleraBadge(
+                                      label: t.pinnedLabel,
+                                      compact: true,
+                                    )
+                                  : null,
+                              onTap: () => widget.onPinToggle?.call(_currentIndex),
                             ),
-                          if (widget.onReply != null)
-                            SleraPopupMenuItem<String>(
-                              value: 'reply',
-                              text: t.chatReply,
-                              appIcon: AppIcons.reply,
-                              color: AppColors.textOnDark,
+                            SleraActionSheetItem(
+                              title: t.saveToPhotos,
+                              appIcon: AppIcons.cloudDownload,
+                              onTap: () => _saveMediaToGallery(currentItem),
                             ),
-                          PopupMenuItem<String>(
-                            value: 'pin',
-                            child: Row(
-                              children: [
-                                AppIcon(
-                                  isPinned ? AppIcons.pinSlash : AppIcons.pin,
-                                  size: AppIconSize.inline,
-                                  color: AppColors.textOnDark,
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Text(
-                                  isPinned ? 'Unpin' : 'Pin',
-                                  style: AppTypography.subheadline.copyWith(
-                                    color: AppColors.textOnDark,
-                                  ),
-                                ),
-                                if (isPinned) ...[
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xs,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.textOnDark.withValues(
-                                        alpha: 0.15,
-                                      ),
-                                      borderRadius: AppRadius.smRadius,
-                                    ),
-                                    child: Text(
-                                      t.pinnedLabel,
-                                      style: AppTypography.caption2Emphasized
-                                          .copyWith(
-                                            color: AppColors.textSecondaryDark,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ],
+                            if (!currentItem.isVideo)
+                              SleraActionSheetItem(
+                                title: t.chatCopyMessage,
+                                appIcon: AppIcons.copy,
+                                onTap: () => _copyImage(currentItem),
+                              ),
+                            if (!widget.isSharingRestricted) ...[
+                              SleraActionSheetItem(
+                                title: t.forwardAction,
+                                appIcon: AppIcons.socialForward,
+                                onTap: () => widget.onForward?.call(_currentIndex),
+                              ),
+                              SleraActionSheetItem(
+                                title: t.shareAction,
+                                appIcon: AppIcons.share,
+                                onTap: () => _shareMedia(currentItem),
+                              ),
+                            ],
+                            SleraActionSheetItem(
+                              title: t.chatDeleteForMe,
+                              appIcon: AppIcons.eyeSlash,
+                              destructive: true,
+                              showDividerBefore: true,
+                              onTap: () {
+                                if (widget.onDeleteForMe != null) {
+                                  Navigator.of(context).pop();
+                                  widget.onDeleteForMe!(_currentIndex);
+                                } else if (widget.onDeleteMessage != null) {
+                                  Navigator.of(context).pop();
+                                  widget.onDeleteMessage!(_currentIndex);
+                                }
+                              },
                             ),
-                          ),
-                          SleraPopupMenuItem<String>(
-                            value: 'save',
-                            text: t.savedToPhotos,
-                            appIcon: AppIcons.cloudDownload,
-                            color: AppColors.textOnDark,
-                          ),
-                          if (!currentItem.isVideo)
-                            SleraPopupMenuItem<String>(
-                              value: 'copy',
-                              text: t.chatCopyMessage,
-                              appIcon: AppIcons.copy,
-                              color: AppColors.textOnDark,
-                            ),
-                          if (!widget.isSharingRestricted) ...[
-                            SleraPopupMenuItem<String>(
-                              value: 'forward',
-                              text: t.forwardAction,
-                              appIcon: AppIcons.socialForward,
-                              color: AppColors.textOnDark,
-                            ),
-                            SleraPopupMenuItem<String>(
-                              value: 'share',
-                              text: t.shareAction,
-                              appIcon: AppIcons.share,
-                              color: AppColors.textOnDark,
-                            ),
+                            if (currentItem.isMe &&
+                                widget.onDeleteForEveryone != null)
+                              SleraActionSheetItem(
+                                title: t.chatDeleteForEveryone,
+                                appIcon: AppIcons.delete,
+                                destructive: true,
+                                onTap: () {
+                                  Navigator.of(context).pop();
+                                  widget.onDeleteForEveryone!(_currentIndex);
+                                },
+                              ),
                           ],
-                          const PopupMenuDivider(),
-                          SleraPopupMenuItem<String>(
-                            value: 'delete_for_me',
-                            text: t.chatDeleteForMe,
-                            appIcon: AppIcons.eyeSlash,
-                            color: AppColors.errorTextDark,
-                          ),
-                          if (currentItem.isMe &&
-                              widget.onDeleteForEveryone != null)
-                            SleraPopupMenuItem<String>(
-                              value: 'delete_for_everyone',
-                              text: t.chatDeleteForEveryone,
-                              appIcon: AppIcons.delete,
-                              color: AppColors.errorTextDark,
-                            ),
-                        ];
+                        );
                       },
                     ),
                   ],
@@ -799,7 +740,7 @@ class _GalleryVideoPlayerState extends State<_GalleryVideoPlayer> {
 
     if (!_initialized) {
       return const Center(
-        child: AppleLoadingIndicator(size: 28, color: AppColors.textOnDark),
+        child: AppleLoadingIndicator.medium(color: AppColors.textOnDark),
       );
     }
 

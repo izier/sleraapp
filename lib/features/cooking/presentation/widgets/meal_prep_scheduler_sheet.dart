@@ -6,6 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -147,14 +148,10 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                 ],
               ),
               const SizedBox(height: AppSpacing.xs6),
-              ClipRRect(
-                borderRadius: AppRadius.xsRadius,
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  backgroundColor: ext.surfaceAltColor,
-                  valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-                ),
+              AppleLinearProgressIndicator(
+                value: progress,
+                height: 6,
+                backgroundColor: ext.surfaceAltColor,
               ),
               const SizedBox(height: AppSpacing.sm),
 

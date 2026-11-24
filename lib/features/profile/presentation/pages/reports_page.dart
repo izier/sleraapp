@@ -148,7 +148,7 @@ class ReportsPage extends ConsumerWidget {
           loading: () => const Center(
             child: Padding(
               padding: EdgeInsets.all(AppSpacing.xl),
-              child: AppleLoadingIndicator(size: 24),
+              child: AppleLoadingIndicator.medium(),
             ),
           ),
           error: (err, _) => AppEmptyState.error(

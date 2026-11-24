@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/inputs/text_item_batch_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
@@ -23,12 +25,7 @@ Future<void> runKitchenVoiceAddFlow(
   VoidCallback? onViewList,
   String? viewRoute,
 }) async {
-  final t = AppLocalizations.of(context)!;
-  final user = ref.read(authStateProvider).value;
-  if (user == null) {
-    SleraToast.info(context, t.guestActionRequiresSignIn);
-    return;
-  }
+  if (!requireSignedInUser(context, ref)) return;
 
   if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.voiceItemCapture)) {
     return;
@@ -43,10 +40,66 @@ Future<void> runKitchenVoiceAddFlow(
     return;
   }
 
-  final parsedBatch = UnitConverter.parseSmartBatch(transcript);
+  await _reviewAndCommitKitchenBatch(
+    context,
+    ref,
+    rawText: transcript,
+    source: 'voice',
+    isShopping: isShopping,
+    onViewList: onViewList,
+    viewRoute: viewRoute,
+  );
+}
+
+/// Shared text-batch-to-inventory capture flow for Pantry and Shopping surfaces.
+Future<void> runKitchenTextBatchAddFlow(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool isShopping,
+  VoidCallback? onViewList,
+  String? viewRoute,
+}) async {
+  if (!requireSignedInUser(context, ref)) return;
+
+  final text = await TextItemBatchCaptureSheet.show(
+    context: context,
+    isShopping: isShopping,
+  );
+  if (!context.mounted || text == null || text.trim().isEmpty) {
+    return;
+  }
+
+  await _reviewAndCommitKitchenBatch(
+    context,
+    ref,
+    rawText: text,
+    source: 'text',
+    isShopping: isShopping,
+    onViewList: onViewList,
+    viewRoute: viewRoute,
+  );
+}
+
+Future<void> _reviewAndCommitKitchenBatch(
+  BuildContext context,
+  WidgetRef ref, {
+  required String rawText,
+  required String source,
+  required bool isShopping,
+  VoidCallback? onViewList,
+  String? viewRoute,
+}) async {
+  final t = AppLocalizations.of(context)!;
+  final user = ref.read(authStateProvider).value;
+  if (user == null) {
+    requireSignedInUser(context, ref);
+    return;
+  }
+
+  final parsedBatch = UnitConverter.parseSmartBatch(rawText);
   final itemsToReview = parsedBatch.isNotEmpty
       ? parsedBatch
-      : [UnitConverter.parseSmart(transcript)];
+      : [UnitConverter.parseSmart(rawText)];
 
   final reviewedItems = await VoiceItemBatchReviewSheet.show(
     context: context,
@@ -62,7 +115,7 @@ Future<void> runKitchenVoiceAddFlow(
           isRemove: parsed.isRemove,
         ),
     ],
-    source: 'voice',
+    source: source,
   );
   if (!context.mounted || reviewedItems == null || reviewedItems.isEmpty) {
     return;

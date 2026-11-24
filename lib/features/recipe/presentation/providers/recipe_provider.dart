@@ -166,15 +166,20 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         ]);
         final existing = results[0] as Recipe;
         final uploadedRecipe = results[1] as Recipe;
-
-        // Storage Cleanup: Delete removed images
-        final storage = ref.read(storageServiceProvider);
         final deletedUrls = _findDeletedUrls(existing, uploadedRecipe);
+
+        await ref.read(updateRecipeProvider)(uploadedRecipe);
+
+        // Storage Cleanup: Delete removed images only after Firestore update succeeds
         if (deletedUrls.isNotEmpty) {
+          final storage = ref.read(storageServiceProvider);
           unawaited(storage.deleteFiles(deletedUrls));
         }
 
-        await ref.read(updateRecipeProvider)(uploadedRecipe);
+        final offlineCache = ref.read(offlineRecipeCacheServiceProvider);
+        if (await offlineCache.isCached(uploadedRecipe.id)) {
+          unawaited(offlineCache.cacheRecipe(uploadedRecipe));
+        }
         return uploadedRecipe;
       } catch (e, st) {
         throw _sanitizeError(e, st, 'UPLOAD/UPDATE ERROR');
@@ -243,6 +248,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
           instruction: step.instruction,
           timers: step.timers,
           videoTimestamp: step.videoTimestamp,
+          videoEndTimestamp: step.videoEndTimestamp,
           imageUrls: nextStepImageUrls,
           videoUrls: step.videoUrls,
         );
@@ -294,21 +300,23 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = await AsyncValue.guard(() async {
       try {
         final existing = await ref.read(getRecipeProvider)(id);
-
-        // 1. Storage Cleanup: Delete all associated images
-        final storage = ref.read(storageServiceProvider);
         final urls = {
           ...existing.imageUrls,
           if (existing.mainImageUrl != null) existing.mainImageUrl!,
           ...existing.steps.expand((s) => s.imageUrls),
         }.where((url) => url.startsWith('https://firebasestorage')).toList();
 
+        // 1. Firestore Cleanup
+        await ref.read(deleteRecipeProvider)(id);
+
+        // 2. Evict from offline cache & clean up Storage after Firestore succeeds
+        unawaited(
+          ref.read(offlineRecipeCacheServiceProvider).removeCachedRecipe(id),
+        );
         if (urls.isNotEmpty) {
+          final storage = ref.read(storageServiceProvider);
           unawaited(storage.deleteFiles(urls));
         }
-
-        // 2. Firestore Cleanup
-        await ref.read(deleteRecipeProvider)(id);
         return null;
       } catch (e, st) {
         throw _sanitizeError(e, st, 'FIRESTORE DELETE ERROR');

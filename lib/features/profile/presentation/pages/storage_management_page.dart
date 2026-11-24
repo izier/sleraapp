@@ -94,7 +94,7 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
         children: const [
           Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.huge),
-            child: Center(child: AppleLoadingIndicator(size: AppIconSize.feature)),
+            child: Center(child: AppleLoadingIndicator.large()),
           ),
         ],
       ),

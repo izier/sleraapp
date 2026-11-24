@@ -42,6 +42,9 @@ class RecipeEditorBody extends StatelessWidget {
     required this.onRemoveImage,
     required this.onAddTag,
     required this.onRemoveTag,
+    this.visibility = 'public',
+    this.allowPublicVisibility = true,
+    this.onVisibilityChanged,
   });
   final GlobalKey<FormState> formKey;
   final TextEditingController titleController;
@@ -69,6 +72,9 @@ class RecipeEditorBody extends StatelessWidget {
   final ValueChanged<int> onRemoveImage;
   final VoidCallback onAddTag;
   final ValueChanged<int> onRemoveTag;
+  final String visibility;
+  final bool allowPublicVisibility;
+  final ValueChanged<String>? onVisibilityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -110,28 +116,42 @@ class RecipeEditorBody extends StatelessWidget {
             children: [
               Expanded(
                 flex: 2,
-                child: AppDropdown<int>(
-                  value: servings,
-                  labelText: t.servings,
-                  items: [
-                    for (var i = 1; i <= 4; i++)
-                      DropdownMenuItem(value: i, child: Text(i.toString())),
-                    DropdownMenuItem(value: -1, child: Text(t.customServings)),
-                  ],
-                  onChanged: isSaving
-                      ? null
-                      : (v) {
-                          if (v == null) return;
-                          if (v == -1) {
-                            _showCustomServingsDialog(
-                              context,
-                              servings,
-                              onServingsChanged,
-                            );
-                          } else {
-                            onServingsChanged(v);
-                          }
-                        },
+                child: Builder(
+                  builder: (context) {
+                    final effectiveServings = servings < 1 ? 1 : servings;
+                    return AppDropdown<int>(
+                      key: ValueKey(effectiveServings),
+                      value: effectiveServings,
+                      labelText: t.servings,
+                      items: [
+                        for (var i = 1; i <= 4; i++)
+                          DropdownMenuItem(value: i, child: Text(i.toString())),
+                        if (effectiveServings > 4)
+                          DropdownMenuItem(
+                            value: effectiveServings,
+                            child: Text(effectiveServings.toString()),
+                          ),
+                        DropdownMenuItem(
+                          value: -1,
+                          child: Text(t.customServings),
+                        ),
+                      ],
+                      onChanged: isSaving
+                          ? null
+                          : (v) {
+                              if (v == null) return;
+                              if (v == -1) {
+                                _showCustomServingsDialog(
+                                  context,
+                                  effectiveServings,
+                                  onServingsChanged,
+                                );
+                              } else {
+                                onServingsChanged(v);
+                              }
+                            },
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -158,6 +178,59 @@ class RecipeEditorBody extends StatelessWidget {
             keyboardType: TextInputType.url,
             labelText: t.recipeVideoUrl,
             hintText: t.videoUrlHint,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Builder(
+            builder: (context) {
+              final ext = AppThemeExtension.of(context);
+              final normalizedVisibility =
+                  (visibility == 'public' ||
+                      visibility == 'private' ||
+                      visibility == 'draft')
+                  ? visibility
+                  : 'public';
+              final canShowPublic =
+                  allowPublicVisibility || normalizedVisibility == 'public';
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppDropdown<String>(
+                    key: ValueKey('${normalizedVisibility}_$canShowPublic'),
+                    value: normalizedVisibility,
+                    labelText: t.visibilityLabel,
+                    items: [
+                      if (canShowPublic)
+                        DropdownMenuItem(
+                          value: 'public',
+                          child: Text(t.visibilityPublic),
+                        ),
+                      DropdownMenuItem(
+                        value: 'private',
+                        child: Text(t.visibilityPrivate),
+                      ),
+                      DropdownMenuItem(
+                        value: 'draft',
+                        child: Text(t.visibilityDraft),
+                      ),
+                    ],
+                    onChanged: isSaving
+                        ? null
+                        : (v) {
+                            if (v != null) onVisibilityChanged?.call(v);
+                          },
+                  ),
+                  if (!allowPublicVisibility) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      t.importedRecipeVisibilityHint,
+                      style: AppTypography.caption1.copyWith(
+                        color: ext.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           EditorSectionHeader(title: t.tagsAndCategories),

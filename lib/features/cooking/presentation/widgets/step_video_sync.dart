@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -8,6 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import 'step_social_video_embed.dart';
 import 'step_youtube_embed.dart';
 
 class StepVideoSync extends StatefulWidget {
@@ -87,6 +89,7 @@ class StepVideoSync extends StatefulWidget {
 class StepVideoSyncState extends State<StepVideoSync> {
   int _currentPage = 0;
   int _ytReplayToken = 0;
+  int _ytPauseToken = 0;
   double? _resolvedVideoAspectRatio;
   late final PageController _mediaPageController;
   final _videoPlayerKey = GlobalKey<_StepVideoPlayerState>();
@@ -132,7 +135,8 @@ class StepVideoSyncState extends State<StepVideoSync> {
     final fallbackSource = widget.fallbackSourceUrl?.trim();
     if (fallbackSource != null &&
         fallbackSource.isNotEmpty &&
-        extractYouTubeVideoId(fallbackSource) != null) {
+        (extractYouTubeVideoId(fallbackSource) != null ||
+            extractSocialVideoRef(fallbackSource) != null)) {
       return [fallbackSource];
     }
     return const [];
@@ -177,13 +181,19 @@ class StepVideoSyncState extends State<StepVideoSync> {
     }
   }
 
+  bool _hasControllableEmbed() => _effectiveVideoUrls.any(
+    (u) =>
+        extractYouTubeVideoId(u) != null ||
+        (extractSocialVideoRef(u)?.supportsJsTimestampSeek ?? false),
+  );
+
   void playVideo() {
     widget.onActivated?.call();
     if (_videoPlayerKey.currentState != null) {
       _videoPlayerKey.currentState!.playVideo();
       return;
     }
-    if (_effectiveVideoUrls.any((u) => extractYouTubeVideoId(u) != null)) {
+    if (_hasControllableEmbed()) {
       setState(() => _ytReplayToken++);
     }
   }
@@ -195,13 +205,16 @@ class StepVideoSyncState extends State<StepVideoSync> {
       _videoPlayerKey.currentState!._replayClip();
       return;
     }
-    if (_effectiveVideoUrls.any((u) => extractYouTubeVideoId(u) != null)) {
+    if (_hasControllableEmbed()) {
       setState(() => _ytReplayToken++);
     }
   }
 
   void pauseVideo() {
     _videoPlayerKey.currentState?.pauseVideo();
+    if (_hasControllableEmbed()) {
+      setState(() => _ytPauseToken++);
+    }
   }
 
   @override
@@ -229,8 +242,10 @@ class StepVideoSyncState extends State<StepVideoSync> {
     final double mediaHeight;
     if (widget.fullscreenMode) {
       final safeVertical = MediaQuery.paddingOf(context).vertical;
-      final available = (screenSize.height - safeVertical - (AppSpacing.xxl * 2))
-          .clamp(220.0, screenSize.height);
+      final available = math.max(
+        220.0,
+        screenSize.height - safeVertical - (AppSpacing.xxl * 2),
+      );
       mediaHeight =
           widget.height ??
           (isPortraitActive
@@ -282,10 +297,13 @@ class StepVideoSyncState extends State<StepVideoSync> {
             ),
           );
         } else {
-          // Render video or YouTube step clip
+          // Render video, YouTube, or official TikTok/Instagram step embed
           final videoUrl = effectiveVideos[index - totalImages];
           final youtubeVideoId = extractYouTubeVideoId(videoUrl);
           final isYouTube = youtubeVideoId != null;
+          final socialVideoRef = isYouTube
+              ? null
+              : extractSocialVideoRef(videoUrl);
           final isPortrait = _isPortraitVideoUrl(videoUrl);
           final effectiveBorderRadius =
               widget.borderRadius ??
@@ -298,6 +316,22 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   startSeconds: widget.videoTimestamp,
                   endSeconds: widget.videoEndTimestamp,
                   replayToken: _ytReplayToken,
+                  pauseToken: _ytPauseToken,
+                  enforceClipEnd: widget.enforceClipEnd,
+                  autoActivate: widget.autoActivateEmbed,
+                  fullscreenMode: widget.fullscreenMode,
+                  allowHorizontalDragGestures: totalItems <= 1,
+                  showTimestampBadge: widget.showTimestampBadge,
+                  borderRadius: effectiveBorderRadius,
+                  onActivated: widget.onActivated,
+                )
+              : socialVideoRef != null
+              ? StepSocialVideoEmbed(
+                  videoRef: socialVideoRef,
+                  startSeconds: widget.videoTimestamp,
+                  endSeconds: widget.videoEndTimestamp,
+                  replayToken: _ytReplayToken,
+                  pauseToken: _ytPauseToken,
                   enforceClipEnd: widget.enforceClipEnd,
                   autoActivate: widget.autoActivateEmbed,
                   fullscreenMode: widget.fullscreenMode,

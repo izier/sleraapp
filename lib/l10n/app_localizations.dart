@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    show GlobalWidgetsLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
@@ -1025,7 +1022,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHouseholdBoundary.
   ///
   /// In en, this message translates to:
-  /// **'Household data: shared pantry, shopping, plans, member access, and pooled credits.'**
+  /// **'Household data: shared pantry, shopping, plans, member access, and shared Sparks.'**
   String get settingsHouseholdBoundary;
 
   /// No description provided for @settingsOpenAccountControls.
@@ -2093,7 +2090,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceItemEmptyTranscript.
   ///
   /// In en, this message translates to:
-  /// **'Say something like \"add two eggs\" or \"500 grams chicken\".'**
+  /// **'Say something like \"two eggs\" or \"500 grams chicken\".'**
   String get voiceItemEmptyTranscript;
 
   /// No description provided for @voiceItemReview.
@@ -3503,13 +3500,13 @@ abstract class AppLocalizations {
   /// No description provided for @planOptionCredits.
   ///
   /// In en, this message translates to:
-  /// **'{monthly} monthly credits'**
+  /// **'{monthly} monthly Sparks'**
   String planOptionCredits(Object monthly);
 
   /// No description provided for @planOptionDaily.
   ///
   /// In en, this message translates to:
-  /// **'{daily} daily guardrail'**
+  /// **'{daily} daily limit'**
   String planOptionDaily(Object daily);
 
   /// No description provided for @planOptionAccounts.
@@ -3527,19 +3524,19 @@ abstract class AppLocalizations {
   /// No description provided for @planOptionPooled.
   ///
   /// In en, this message translates to:
-  /// **'Shared kitchen credits'**
+  /// **'Shared kitchen Sparks'**
   String get planOptionPooled;
 
   /// No description provided for @planOptionSolo.
   ///
   /// In en, this message translates to:
-  /// **'Single account credits'**
+  /// **'Single account Sparks'**
   String get planOptionSolo;
 
   /// No description provided for @recipeParser.
   ///
   /// In en, this message translates to:
-  /// **'Recipe Parser'**
+  /// **'Import Recipe'**
   String get recipeParser;
 
   /// No description provided for @magicAiParser.
@@ -6017,7 +6014,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptStageCharging.
   ///
   /// In en, this message translates to:
-  /// **'Checking AI credits...'**
+  /// **'Checking Slera Sparks...'**
   String get receiptStageCharging;
 
   /// No description provided for @receiptStageReading.
@@ -6149,32 +6146,32 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditsInsufficient.
   ///
   /// In en, this message translates to:
-  /// **'Not enough AI credits for this action.'**
+  /// **'Not enough Slera Sparks for this action.'**
   String get aiCreditsInsufficient;
 
   /// No description provided for @aiCreditsDailyGuardrail.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s AI safety limit has been reached. Try again tomorrow.'**
+  /// **'Today\'s daily Spark limit has been reached. Try again tomorrow.'**
   String get aiCreditsDailyGuardrail;
 
   /// No description provided for @aiCreditsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'AI credits are temporarily unavailable. Please try again soon.'**
+  /// **'Slera Sparks are temporarily unavailable. Please try again soon.'**
   String get aiCreditsUnavailable;
 
   /// No description provided for @aiCreditConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Use AI credits?'**
+  /// **'Use Slera Sparks?'**
   String get aiCreditConfirmTitle;
 
   /// No description provided for @aiCreditConfirmSummary.
   ///
   /// In en, this message translates to:
-  /// **'Slera checks saved results first. If AI is needed for {action}, this uses {cost} credit.'**
-  String aiCreditConfirmSummary(Object action, Object cost);
+  /// **'Slera checks saved results first. If Chef AI is needed for {action}, this uses {cost, plural, =1{1 Spark} other{{cost} Sparks}}.'**
+  String aiCreditConfirmSummary(Object action, num cost);
 
   /// No description provided for @aiCreditConfirmTrustTitle.
   ///
@@ -6197,14 +6194,14 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditConfirmCostLabel.
   ///
   /// In en, this message translates to:
-  /// **'{cost} credit'**
-  String aiCreditConfirmCostLabel(Object cost);
+  /// **'{cost, plural, =1{1 Spark} other{{cost} Sparks}}'**
+  String aiCreditConfirmCostLabel(num cost);
 
   /// No description provided for @aiCreditConfirmUse.
   ///
   /// In en, this message translates to:
-  /// **'Use {cost} credit'**
-  String aiCreditConfirmUse(Object cost);
+  /// **'Use {cost, plural, =1{1 Spark} other{{cost} Sparks}}'**
+  String aiCreditConfirmUse(num cost);
 
   /// No description provided for @itemsAddedFromReceipt.
   ///
@@ -6497,8 +6494,8 @@ abstract class AppLocalizations {
   /// No description provided for @recipeCostGenerateCreditHint.
   ///
   /// In en, this message translates to:
-  /// **'Uses {cost} AI credit for national estimates'**
-  String recipeCostGenerateCreditHint(Object cost);
+  /// **'Uses {cost, plural, =1{1 Spark} other{{cost} Sparks}} for national estimates'**
+  String recipeCostGenerateCreditHint(num cost);
 
   /// No description provided for @recipeCostGenerateMissing.
   ///
@@ -6977,13 +6974,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditMeterTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI credits'**
+  /// **'Slera Sparks'**
   String get aiCreditMeterTitle;
 
   /// No description provided for @aiCreditMeterSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Monthly credits, daily guardrails, and shared kitchen usage.'**
+  /// **'Monthly Sparks, daily limits, and shared kitchen usage.'**
   String get aiCreditMeterSubtitle;
 
   /// No description provided for @subscriptionFree.
@@ -7031,19 +7028,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditMonthlyRemaining.
   ///
   /// In en, this message translates to:
-  /// **'{remaining} of {total} monthly credits left'**
+  /// **'{remaining} of {total} monthly Sparks left'**
   String aiCreditMonthlyRemaining(Object remaining, Object total);
 
   /// No description provided for @aiCreditDailyRemaining.
   ///
   /// In en, this message translates to:
-  /// **'{remaining} of {total} daily guardrail left'**
+  /// **'{remaining} of {total} daily limit left'**
   String aiCreditDailyRemaining(Object remaining, Object total);
 
   /// No description provided for @aiCreditResetDate.
   ///
   /// In en, this message translates to:
-  /// **'Monthly credits reset on {date}.'**
+  /// **'Monthly Sparks reset on {date}.'**
   String aiCreditResetDate(Object date);
 
   /// No description provided for @aiCreditResetUtcNote.
@@ -7055,26 +7052,26 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditPooled.
   ///
   /// In en, this message translates to:
-  /// **'Plus and Pro credits are pooled across the shared kitchen.'**
+  /// **'Plus and Pro Sparks are shared across the household kitchen.'**
   String get aiCreditPooled;
 
   /// No description provided for @aiCreditSolo.
   ///
   /// In en, this message translates to:
-  /// **'Credits are reserved for this account.'**
+  /// **'Sparks are reserved for this account.'**
   String get aiCreditSolo;
 
   /// No description provided for @aiCreditCostsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Typical costs'**
+  /// **'Typical Spark usage'**
   String get aiCreditCostsTitle;
 
   /// No description provided for @aiCreditCostSummary.
   ///
   /// In en, this message translates to:
-  /// **'Text, web imports, receipts, adaptations, and price estimates cost {basicCost} credit. Video and social imports cost {videoCost} credits.'**
-  String aiCreditCostSummary(Object basicCost, Object videoCost);
+  /// **'Text, web imports, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video and social imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.'**
+  String aiCreditCostSummary(num basicCost, num videoCost);
 
   /// No description provided for @aiCreditUpgradeCta.
   ///
@@ -7085,7 +7082,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditUsageUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Credit usage could not be loaded right now.'**
+  /// **'Spark usage could not be loaded right now.'**
   String get aiCreditUsageUnavailable;
 
   /// No description provided for @billingProviderNotConfigured.
@@ -7157,7 +7154,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewardRedemptionBody.
   ///
   /// In en, this message translates to:
-  /// **'Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.'**
+  /// **'Accepted points can be redeemed for bonus Slera Sparks after validation and anti-abuse checks are enabled.'**
   String get rewardRedemptionBody;
 
   /// No description provided for @rewardMonthlyCap.
@@ -8915,7 +8912,7 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusCredits.
   ///
   /// In en, this message translates to:
-  /// **'180 Pooled AI Credits / mo'**
+  /// **'60 Shared Sparks / mo'**
   String get planHighlightPlusCredits;
 
   /// No description provided for @planHighlightPlusAccounts.
@@ -8939,7 +8936,7 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightProCredits.
   ///
   /// In en, this message translates to:
-  /// **'600 Pooled AI Credits / mo'**
+  /// **'180 Shared Sparks / mo'**
   String get planHighlightProCredits;
 
   /// No description provided for @planHighlightProAccounts.
@@ -9023,13 +9020,13 @@ abstract class AppLocalizations {
   /// No description provided for @earnedBonusCredits.
   ///
   /// In en, this message translates to:
-  /// **'Earned +{amount} Bonus AI Credits!'**
+  /// **'Earned +{amount} Bonus Sparks!'**
   String earnedBonusCredits(int amount);
 
   /// No description provided for @watchAdForBonusCredits.
   ///
   /// In en, this message translates to:
-  /// **'Watch Ad to Earn +5 Bonus Credits'**
+  /// **'Watch Ad to Earn Bonus Sparks'**
   String get watchAdForBonusCredits;
 
   /// No description provided for @timerFinishedTitle.
@@ -10645,24 +10642,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} expiring soon'**
   String homeKitchenPulseExpiring(int count);
-
-  /// No description provided for @homeSponsoredBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'SPONSORED'**
-  String get homeSponsoredBadge;
-
-  /// No description provided for @homeSponsoredTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sponsored Recipe'**
-  String get homeSponsoredTitle;
-
-  /// No description provided for @homeSponsoredMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'This recipe is sponsored by our culinary partner, {partner}.\n\nUpgrade to Slera Plus or Pro to cook ad-free and unlock premium kitchen intelligence!'**
-  String homeSponsoredMessage(String partner);
 
   /// No description provided for @homeUpgradeNow.
   ///
@@ -12605,7 +12584,7 @@ abstract class AppLocalizations {
   /// No description provided for @paywallFeatureAiCredits.
   ///
   /// In en, this message translates to:
-  /// **'⚡ Monthly Generative AI Credits Budget'**
+  /// **'⚡ Monthly Slera Sparks for Imports & Chef AI'**
   String get paywallFeatureAiCredits;
 
   /// No description provided for @paywallFeatureAdFree.
@@ -12617,7 +12596,7 @@ abstract class AppLocalizations {
   /// No description provided for @paywallFeatureHousehold.
   ///
   /// In en, this message translates to:
-  /// **'👨‍👩‍👧 Shared Household Kitchen & Pooled Credits'**
+  /// **'👨‍👩‍👧 Shared Household Kitchen & Pooled Sparks'**
   String get paywallFeatureHousehold;
 
   /// No description provided for @paywallFeaturePriceRadar.
@@ -12629,8 +12608,14 @@ abstract class AppLocalizations {
   /// No description provided for @paywallFeatureVoicePantry.
   ///
   /// In en, this message translates to:
-  /// **'🎙️ Offline AI Smart Pantry & Voice Assistant'**
+  /// **'🎙️ Hands-Free Voice Pantry & Shopping Assistant'**
   String get paywallFeatureVoicePantry;
+
+  /// No description provided for @paywallFeatureOfflineCache.
+  ///
+  /// In en, this message translates to:
+  /// **'📥 Unlimited Offline Recipe Saving'**
+  String get paywallFeatureOfflineCache;
 
   /// No description provided for @attachSelectedItems.
   ///
@@ -13247,7 +13232,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeImportCreditHint.
   ///
   /// In en, this message translates to:
-  /// **'Uses {cost} AI credit to extract ingredients and steps'**
+  /// **'Uses {cost, plural, =1{1 Spark} other{{cost} Sparks}} to extract ingredients and steps'**
   String recipeImportCreditHint(int cost);
 
   /// No description provided for @billingUnavailableError.
@@ -13277,13 +13262,13 @@ abstract class AppLocalizations {
   /// No description provided for @guestProfileDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.'**
+  /// **'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly Slera Sparks.'**
   String get guestProfileDescription;
 
   /// No description provided for @guestActionRequiresSignIn.
   ///
   /// In en, this message translates to:
-  /// **'Sign in free to save recipes, scan receipts, or use AI credits.'**
+  /// **'Sign in free to save recipes, scan receipts, or use Slera Sparks.'**
   String get guestActionRequiresSignIn;
 
   /// No description provided for @recipeTabIngredients.
@@ -13441,6 +13426,978 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Imported {count} recipes'**
   String importedRecipesCount(int count);
+
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved edits will be lost.'**
+  String get discardChangesMessage;
+
+  /// No description provided for @discardChangesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discardChangesAction;
+
+  /// No description provided for @clearDraftConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear your saved recipe draft?'**
+  String get clearDraftConfirmation;
+
+  /// No description provided for @visibilityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get visibilityLabel;
+
+  /// No description provided for @visibilityPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get visibilityPublic;
+
+  /// No description provided for @visibilityPublicSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to everyone on Slera'**
+  String get visibilityPublicSubtitle;
+
+  /// No description provided for @visibilityPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get visibilityPrivate;
+
+  /// No description provided for @visibilityPrivateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only visible to you'**
+  String get visibilityPrivateSubtitle;
+
+  /// No description provided for @visibilityDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get visibilityDraft;
+
+  /// No description provided for @visibilityDraftSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as a work-in-progress draft'**
+  String get visibilityDraftSubtitle;
+
+  /// No description provided for @visibilityShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get visibilityShared;
+
+  /// No description provided for @visibilitySharedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to you and collaborators'**
+  String get visibilitySharedSubtitle;
+
+  /// No description provided for @changeVisibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Change visibility'**
+  String get changeVisibility;
+
+  /// No description provided for @visibilityUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility updated'**
+  String get visibilityUpdated;
+
+  /// No description provided for @importedRecipeVisibilityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported recipes stay private or draft to respect original creators.'**
+  String get importedRecipeVisibilityHint;
+
+  /// No description provided for @publicList.
+  ///
+  /// In en, this message translates to:
+  /// **'Public List'**
+  String get publicList;
+
+  /// No description provided for @viewRepliesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{View 1 reply} other{View {count} replies}}'**
+  String viewRepliesCount(int count);
+
+  /// No description provided for @textBatchAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch Add with Text'**
+  String get textBatchAddTitle;
+
+  /// No description provided for @textBatchAddSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Type or paste multiple items at once'**
+  String get textBatchAddSubtitle;
+
+  /// No description provided for @textBatchInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Items list'**
+  String get textBatchInputLabel;
+
+  /// No description provided for @textBatchInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One item per line or separated by commas\ne.g. 2 kg rice, 12 eggs\n500g chicken breast'**
+  String get textBatchInputHint;
+
+  /// No description provided for @textBatchPasteClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get textBatchPasteClipboard;
+
+  /// No description provided for @textBatchParsedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item detected} other{{count} items detected}}'**
+  String textBatchParsedCount(int count);
+
+  /// No description provided for @batchReviewSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get batchReviewSourceText;
+
+  /// No description provided for @guestKitchenDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in free to track your pantry, sync your shopping list, and unlock AI kitchen tools.'**
+  String get guestKitchenDescription;
+
+  /// No description provided for @guestActivityDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in free to track your cooking history, meal plans, and monthly kitchen stats.'**
+  String get guestActivityDescription;
+
+  /// No description provided for @guestChatDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in free to message other cooks, share recipes, and start group chats.'**
+  String get guestChatDescription;
+
+  /// No description provided for @paywallCurrentlySubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently Subscribed'**
+  String get paywallCurrentlySubscribed;
+
+  /// No description provided for @paywallSubscribeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe Now'**
+  String get paywallSubscribeNow;
+
+  /// No description provided for @paywallStartFreeTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Start {period} Free Trial'**
+  String paywallStartFreeTrial(String period);
+
+  /// No description provided for @paywallPerMonthEquivalent.
+  ///
+  /// In en, this message translates to:
+  /// **'{price}/mo'**
+  String paywallPerMonthEquivalent(String price);
+
+  /// No description provided for @paywallStorePricingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Live store pricing is unavailable on this device. Retry or verify your store account.'**
+  String get paywallStorePricingUnavailable;
+
+  /// No description provided for @paywallDebugPreviewPricesNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug preview prices shown because store products are not loaded.'**
+  String get paywallDebugPreviewPricesNotice;
+
+  /// No description provided for @paywallCreditPacksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Need Extra Slera Sparks?'**
+  String get paywallCreditPacksTitle;
+
+  /// No description provided for @paywallCreditPacksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time rollover Spark packs never expire and work on any plan.'**
+  String get paywallCreditPacksSubtitle;
+
+  /// No description provided for @paywallPopularPayAsYouGoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay as you go'**
+  String get paywallPopularPayAsYouGoBadge;
+
+  /// No description provided for @paywallCreditPackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'+{credits} Slera Sparks'**
+  String paywallCreditPackTitle(int credits);
+
+  /// No description provided for @paywallCreditPackPurchased.
+  ///
+  /// In en, this message translates to:
+  /// **'+{credits} rollover Slera Sparks added!'**
+  String paywallCreditPackPurchased(int credits);
+
+  /// No description provided for @paywallBuyPackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy'**
+  String get paywallBuyPackAction;
+
+  /// No description provided for @paywallAutoRenewDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions automatically renew unless canceled at least 24 hours before the end of the current period in App Store or Google Play settings.'**
+  String get paywallAutoRenewDisclosure;
+
+  /// No description provided for @aiCreditBonusRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{bonus} rollover bonus Sparks'**
+  String aiCreditBonusRemaining(int bonus);
+
+  /// No description provided for @subscriptionStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get subscriptionStatusActive;
+
+  /// No description provided for @subscriptionStatusCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled • active until {date}'**
+  String subscriptionStatusCanceled(String date);
+
+  /// No description provided for @subscriptionStatusGracePeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment issue • update billing method to keep access'**
+  String get subscriptionStatusGracePeriod;
+
+  /// No description provided for @subscriptionStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get subscriptionStatusExpired;
+
+  /// No description provided for @subscriptionStatusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked / Refunded'**
+  String get subscriptionStatusRevoked;
+
+  /// No description provided for @billingBuyCreditPacksCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy Slera Spark Packs'**
+  String get billingBuyCreditPacksCta;
+
+  /// No description provided for @recipeImportSocialFallbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This creator shared the recipe inside the video'**
+  String get recipeImportSocialFallbackTitle;
+
+  /// No description provided for @recipeImportSocialFallbackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the saved clip or screenshots — Slera extracts the ingredients and steps privately and deletes the media right after (no Sparks were used).'**
+  String get recipeImportSocialFallbackBody;
+
+  /// No description provided for @recipeImportUploadVideoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Video'**
+  String get recipeImportUploadVideoAction;
+
+  /// No description provided for @recipeImportUploadScreenshotsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Screenshots'**
+  String get recipeImportUploadScreenshotsAction;
+
+  /// No description provided for @recipeImportPasteCaptionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Caption'**
+  String get recipeImportPasteCaptionAction;
+
+  /// No description provided for @rewardedAdEarnCreditsCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch ad (+{credits, plural, =1{1 Spark} other{{credits} Sparks}})'**
+  String rewardedAdEarnCreditsCta(int credits);
+
+  /// No description provided for @rewardedAdRemainingToday.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {cap} bonus ads left today'**
+  String rewardedAdRemainingToday(int remaining, int cap);
+
+  /// No description provided for @rewardedAdDailyCapReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily bonus ad limit reached ({cap}/day). Resets 00:00 UTC.'**
+  String rewardedAdDailyCapReached(int cap);
+
+  /// No description provided for @rewardedAdMonthlyCapReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly bonus ad limit reached ({cap}/month). Resets next month.'**
+  String rewardedAdMonthlyCapReached(int cap);
+
+  /// No description provided for @rewardedAdVerifyingReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad completed! Verifying +{credits, plural, =1{1 Spark} other{{credits} Sparks}}...'**
+  String rewardedAdVerifyingReward(int credits);
+
+  /// No description provided for @rewardedAdUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewarded ad isn\'t ready yet. Please try again in a moment.'**
+  String get rewardedAdUnavailable;
+
+  /// No description provided for @rewardedAdOptInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional rewarded ads never interrupt cooking and add rollover bonus Sparks.'**
+  String get rewardedAdOptInHint;
+
+  /// No description provided for @watchOnTikTok.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch on TikTok'**
+  String get watchOnTikTok;
+
+  /// No description provided for @watchOnInstagram.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch on Instagram'**
+  String get watchOnInstagram;
+
+  /// No description provided for @openOriginalVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get openOriginalVideo;
+
+  /// No description provided for @socialEmbedFallbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This post cannot be embedded directly here. Open it on the original platform to follow along.'**
+  String get socialEmbedFallbackHint;
+
+  /// No description provided for @copyFullShoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy full list'**
+  String get copyFullShoppingList;
+
+  /// No description provided for @groceryStoreRegionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores shown for your region. You can always copy the full list.'**
+  String get groceryStoreRegionalHint;
+
+  /// No description provided for @measurementSystemAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get measurementSystemAuto;
+
+  /// No description provided for @measurementSystemMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Metric'**
+  String get measurementSystemMetric;
+
+  /// No description provided for @measurementSystemImperial.
+  ///
+  /// In en, this message translates to:
+  /// **'US / Imperial'**
+  String get measurementSystemImperial;
+
+  /// No description provided for @onboardingKitchenStaplesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock your starter pantry'**
+  String get onboardingKitchenStaplesTitle;
+
+  /// No description provided for @onboardingKitchenStaplesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the everyday staples you usually keep at home — we\'ll add them to your Pantry right away.'**
+  String get onboardingKitchenStaplesSubtitle;
+
+  /// No description provided for @onboardingShareTipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick tip: Share recipes from anywhere'**
+  String get onboardingShareTipTitle;
+
+  /// No description provided for @onboardingShareTipBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Share on TikTok, Instagram, or YouTube and choose Slera to import ingredients and cooking steps cleanly.'**
+  String get onboardingShareTipBody;
+
+  /// No description provided for @onboardingQuickSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Slera yours'**
+  String get onboardingQuickSetupTitle;
+
+  /// No description provided for @onboardingQuickSetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your region and any dietary preferences. You can fine-tune everything later in Settings.'**
+  String get onboardingQuickSetupSubtitle;
+
+  /// No description provided for @onboardingQuickRegionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Country / Region'**
+  String get onboardingQuickRegionLabel;
+
+  /// No description provided for @onboardingQuickDietaryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dietary & Allergies (optional)'**
+  String get onboardingQuickDietaryLabel;
+
+  /// No description provided for @homeImportCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get homeImportCta;
+
+  /// No description provided for @homePantryRescueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use soon'**
+  String get homePantryRescueTitle;
+
+  /// No description provided for @homePantryRescueReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to cook'**
+  String get homePantryRescueReadyTitle;
+
+  /// No description provided for @homePantryRescueExpiringHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{ingredient} expires soon'**
+  String homePantryRescueExpiringHint(String ingredient);
+
+  /// No description provided for @homePantryRescueAddMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count} missing'**
+  String homePantryRescueAddMissing(int count);
+
+  /// No description provided for @homePantryRescueCookNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook now'**
+  String get homePantryRescueCookNow;
+
+  /// No description provided for @ingredientMarkedInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked {ingredient} as in pantry'**
+  String ingredientMarkedInStock(String ingredient);
+
+  /// No description provided for @ingredientMarkedOutOfStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked {ingredient} as out of stock'**
+  String ingredientMarkedOutOfStock(String ingredient);
+
+  /// No description provided for @ingredientTogglePantryTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to toggle pantry stock'**
+  String get ingredientTogglePantryTooltip;
+
+  /// No description provided for @receiptSourceSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan receipt'**
+  String get receiptSourceSheetTitle;
+
+  /// No description provided for @receiptSourceCameraTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get receiptSourceCameraTitle;
+
+  /// No description provided for @receiptSourceCameraSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a paper grocery receipt'**
+  String get receiptSourceCameraSubtitle;
+
+  /// No description provided for @receiptSourceGalleryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get receiptSourceGalleryTitle;
+
+  /// No description provided for @receiptSourceGallerySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import an e-receipt screenshot (Instacart, Astro, Tokopedia, etc.)'**
+  String get receiptSourceGallerySubtitle;
+
+  /// No description provided for @guestKitchenHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your kitchen, on autopilot'**
+  String get guestKitchenHeroTitle;
+
+  /// No description provided for @guestKitchenFeaturePantryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-spreadsheet Pantry'**
+  String get guestKitchenFeaturePantryTitle;
+
+  /// No description provided for @guestKitchenFeaturePantryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Track staples and get heads-up alerts before produce expires.'**
+  String get guestKitchenFeaturePantryDesc;
+
+  /// No description provided for @guestKitchenFeatureShoppingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1-tap Shopping Lists'**
+  String get guestKitchenFeatureShoppingTitle;
+
+  /// No description provided for @guestKitchenFeatureShoppingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Send missing recipe ingredients straight to your shared list.'**
+  String get guestKitchenFeatureShoppingDesc;
+
+  /// No description provided for @guestKitchenFeatureReceiptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper & E-Receipt Scanner'**
+  String get guestKitchenFeatureReceiptTitle;
+
+  /// No description provided for @guestKitchenFeatureReceiptDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap a receipt or screenshot to log stock and personal prices.'**
+  String get guestKitchenFeatureReceiptDesc;
+
+  /// No description provided for @recipeImportVideoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Video file is too large (max {maxMb} MB). Please choose a shorter clip.'**
+  String recipeImportVideoTooLarge(int maxMb);
+
+  /// No description provided for @recipeCostPersonalPriceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices use your logged receipts & pantry items. Scan a receipt or estimate in {currency} below.'**
+  String recipeCostPersonalPriceHint(String currency);
+
+  /// No description provided for @storeTescoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'UK supermarket groceries'**
+  String get storeTescoDesc;
+
+  /// No description provided for @storeAmazonUkDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amazon Fresh UK groceries'**
+  String get storeAmazonUkDesc;
+
+  /// No description provided for @storeCarrefourDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'European supermarket groceries'**
+  String get storeCarrefourDesc;
+
+  /// No description provided for @storeAmazonEuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amazon grocery delivery'**
+  String get storeAmazonEuDesc;
+
+  /// No description provided for @storeWoolworthsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Australian supermarket groceries'**
+  String get storeWoolworthsDesc;
+
+  /// No description provided for @storeColesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Australian supermarket groceries'**
+  String get storeColesDesc;
+
+  /// No description provided for @plates.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts'**
+  String get plates;
+
+  /// No description provided for @plateSingular.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get plateSingular;
+
+  /// No description provided for @shareYourPlateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Post'**
+  String get shareYourPlateTitle;
+
+  /// No description provided for @shareYourPlateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a recipe question, share a photo, or rate what you cooked.'**
+  String get shareYourPlateSubtitle;
+
+  /// No description provided for @plateCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How did it turn out?'**
+  String get plateCaptionHint;
+
+  /// No description provided for @plateTweakNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What I tweaked (optional)'**
+  String get plateTweakNoteLabel;
+
+  /// No description provided for @plateTweakNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Less sugar, extra chili, used air fryer'**
+  String get plateTweakNoteHint;
+
+  /// No description provided for @plateVisibilityPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get plateVisibilityPublic;
+
+  /// No description provided for @plateVisibilityPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get plateVisibilityPrivate;
+
+  /// No description provided for @plateAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add dish photo'**
+  String get plateAddPhoto;
+
+  /// No description provided for @platePostAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get platePostAction;
+
+  /// No description provided for @platePostedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Post shared!'**
+  String get platePostedSuccess;
+
+  /// No description provided for @plateDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Post deleted'**
+  String get plateDeletedSuccess;
+
+  /// No description provided for @plateCookedRecipeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooked {recipeTitle}'**
+  String plateCookedRecipeLabel(String recipeTitle);
+
+  /// No description provided for @plateCookThisAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook this'**
+  String get plateCookThisAction;
+
+  /// No description provided for @plateTweakPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Tweak'**
+  String get plateTweakPrefix;
+
+  /// No description provided for @plateEmptySelfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No posts yet'**
+  String get plateEmptySelfTitle;
+
+  /// No description provided for @plateEmptySelfSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share what you cooked, ask for a recipe, or post a kitchen tip.'**
+  String get plateEmptySelfSubtitle;
+
+  /// No description provided for @plateEmptyOtherSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No public posts yet.'**
+  String get plateEmptyOtherSubtitle;
+
+  /// No description provided for @homeFeedForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'For You'**
+  String get homeFeedForYou;
+
+  /// No description provided for @homeFeedFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Following'**
+  String get homeFeedFollowing;
+
+  /// No description provided for @homeFollowingEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Following feed is quiet'**
+  String get homeFollowingEmptyTitle;
+
+  /// No description provided for @homeFollowingEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow home cooks and creators to see their recipes and posts here.'**
+  String get homeFollowingEmptySubtitle;
+
+  /// No description provided for @homeFollowingGuestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to follow creators and friends and see what they are cooking.'**
+  String get homeFollowingGuestSubtitle;
+
+  /// No description provided for @homeFollowingDiscoverAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore For You'**
+  String get homeFollowingDiscoverAction;
+
+  /// No description provided for @homePlatesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh posts from the community'**
+  String get homePlatesSectionTitle;
+
+  /// No description provided for @showMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get showMore;
+
+  /// No description provided for @showLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get showLess;
+
+  /// No description provided for @seeTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'See translation'**
+  String get seeTranslation;
+
+  /// No description provided for @seeOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'See original'**
+  String get seeOriginal;
+
+  /// No description provided for @translatingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating...'**
+  String get translatingText;
+
+  /// No description provided for @importFromPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'From photo'**
+  String get importFromPhoto;
+
+  /// No description provided for @repostRecipeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Repost'**
+  String get repostRecipeAction;
+
+  /// No description provided for @quoteWithPlateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote in a Post'**
+  String get quoteWithPlateAction;
+
+  /// No description provided for @sharePlateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share post'**
+  String get sharePlateAction;
+
+  /// No description provided for @plateAddPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photos (optional)'**
+  String get plateAddPhotos;
+
+  /// No description provided for @plateEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Post'**
+  String get plateEditTitle;
+
+  /// No description provided for @plateRatingsAndPlates.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts & Ratings'**
+  String get plateRatingsAndPlates;
+
+  /// No description provided for @noPlatesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No posts or ratings yet'**
+  String get noPlatesYet;
+
+  /// No description provided for @beFirstToPostPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Be the first to share a post or rating for this recipe.'**
+  String get beFirstToPostPlate;
+
+  /// No description provided for @homeFilterRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes'**
+  String get homeFilterRecipes;
+
+  /// No description provided for @homeFilterPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts'**
+  String get homeFilterPosts;
+
+  /// No description provided for @createNewPost.
+  ///
+  /// In en, this message translates to:
+  /// **'New Post'**
+  String get createNewPost;
+
+  /// No description provided for @postComposerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a recipe, share what you cooked, or post a tip...'**
+  String get postComposerHint;
+
+  /// No description provided for @postAttachRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach recipe'**
+  String get postAttachRecipe;
+
+  /// No description provided for @postAddRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Add star rating'**
+  String get postAddRating;
+
+  /// No description provided for @commentAttachRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach recipe'**
+  String get commentAttachRecipe;
+
+  /// No description provided for @commentAttachPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach photo'**
+  String get commentAttachPhoto;
+
+  /// No description provided for @repostPostSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Post reposted'**
+  String get repostPostSuccess;
+
+  /// No description provided for @savedPostsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved posts yet'**
+  String get savedPostsEmptyTitle;
+
+  /// No description provided for @savedPostsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark posts and Q&A threads to find them here later.'**
+  String get savedPostsEmptySubtitle;
+
+  /// No description provided for @homeNudgeTodayPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned today: {title}'**
+  String homeNudgeTodayPlan(String title);
+
+  /// No description provided for @homeNudgeExpiring.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} expires soon — cook it today'**
+  String homeNudgeExpiring(String item);
+
+  /// No description provided for @ingredientCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ingredients'**
+  String ingredientCountLabel(int count);
+
+  /// No description provided for @removeFromSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Saved'**
+  String get removeFromSaved;
+
+  /// No description provided for @saveToPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Photos'**
+  String get saveToPhotos;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -58,7 +58,7 @@ class BlockedUsersPage extends ConsumerWidget {
                             width: 36,
                             height: 36,
                             child: Center(
-                              child: AppleLoadingIndicator(size: 16),
+                              child: AppleLoadingIndicator.small(),
                             ),
                           ),
                           title: t.loadingProfile,
@@ -84,7 +84,7 @@ class BlockedUsersPage extends ConsumerWidget {
           loading: () => const Center(
             child: Padding(
               padding: EdgeInsets.all(AppSpacing.xl),
-              child: AppleLoadingIndicator(size: 24),
+              child: AppleLoadingIndicator.medium(),
             ),
           ),
           error: (err, _) => AppEmptyState.error(

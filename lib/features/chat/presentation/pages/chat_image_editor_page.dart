@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -17,7 +16,6 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
-import '../widgets/ephemeral_media_picker_sheet.dart';
 
 enum EditorTool { none, crop, rotate, draw, text, adjust }
 
@@ -482,28 +480,6 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                       ),
                       const Spacer(),
 
-                      if (FeatureFlags.enableEphemeralChatMedia) ...[
-                        // Ephemeral View-Once / Timed Toggle
-                        EphemeralMediaButton(
-                          isViewOnce: _isViewOnce,
-                          ephemeralSeconds: _ephemeralSeconds,
-                          onTap: () {
-                            EphemeralMediaPickerSheet.show(
-                              context,
-                              isViewOnce: _isViewOnce,
-                              ephemeralSeconds: _ephemeralSeconds,
-                              onSelected: (viewOnce, seconds) {
-                                setState(() {
-                                  _isViewOnce = viewOnce;
-                                  _ephemeralSeconds = seconds;
-                                });
-                              },
-                            );
-                          },
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-
                       // Undo & Redo
                       SleraIconButton.tonal(
                         size: SleraIconButtonSize.small,
@@ -738,7 +714,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
         Container(
           color: AppColors.overlayMid,
           child: const Center(
-            child: AppleLoadingIndicator(size: 32, color: AppColors.textOnDark),
+            child: AppleLoadingIndicator.large(color: AppColors.textOnDark),
           ),
         ),
     ],

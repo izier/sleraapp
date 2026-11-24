@@ -58,6 +58,12 @@ void main() {
         'Organic Milk',
       );
       expect(instacartUrl, equals('https://www.instacart.com/store/search/Organic%20Milk'));
+
+      final walmartUrl = service.generatePlatformSearchUrl(
+        GroceryEcommercePlatform.walmart,
+        'Organic Milk',
+      );
+      expect(walmartUrl, equals('https://www.walmart.com/search?q=Organic%20Milk'));
     });
   });
 }

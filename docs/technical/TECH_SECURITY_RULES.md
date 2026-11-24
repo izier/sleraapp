@@ -98,7 +98,7 @@ match /video_posts/{postId} {
 
 A full static analysis and red-team penetration test review resolved the following access control vulnerabilities across Firestore:
 
-1. **Household ID Squatting**: `isHouseholdMember()` now enforces `!householdId.matches('^private_.*')` on regular document lookups, and `households/{householdId}` create requires `householdId == 'private_' + request.auth.uid && memberIds == [request.auth.uid]` if prefixed with `private_`.
+1. **Household ID Squatting & Query Isolation**: `isHouseholdMember()` now enforces `!householdId.matches('^private_.*')` on regular document lookups, and `households/{householdId}` create requires `householdId == 'private_' + request.auth.uid && memberIds == [request.auth.uid]` if prefixed with `private_`. On `households/{householdId}`, `allow get` preserves the strict `private_*` anti-squatting guard while `allow list` allows statically provable membership queries (`signedIn() && request.auth.uid in resource.data.memberIds`).
 2. **Chat Room & Message Protection**: Dropped `!exists(...)` read/participant loopholes and removed client self-add on room update. Added `validChatMessage()` requiring `replyToId` existence and string length limits. Restricted non-sender updates so text/type cannot be altered or impersonated.
 3. **Messaging Pairing Codes**: `messaging_link_codes` reads are restricted to verified household members (`isHouseholdMember(resource.data.householdId)`). Client create enforces field whitelist and authenticates caller ownership.
 4. **Block Removal Prevention**: Blocked users can no longer delete or read block records in `users/{userId}/blocked_users/{targetUserId}`. Restricted strictly to `isSelf(userId)`.
@@ -107,6 +107,11 @@ A full static analysis and red-team penetration test review resolved the followi
 7. **Reviews & Collaborator Escalation**: `recipes/{id}/reviews` prevents updating `userId`. `lists/{id}` and `collections/{id}` restrict non-owner collaborators to content modifications without mutating `visibility`, `collaboratorIds`, or `householdId`.
 8. **Call & Cooking Sessions**: Prevented callers from initiating calls to users who blocked them. Enforced immutability of `callerId` and `receiverId` on call updates, and added `call_sessions/{callId}/signals/{signalId}` rules (`validCallSignalDocument()`) restricting WebRTC SDP/ICE signaling reads and writes to the authenticated sender/target peers. Enforced household verification and `hostUserId` immutability on `group_cook_sessions`.
 9. **Rule Hygiene**: Consolidated duplicate `notifications`, `ingredient_prices`, and `ingredient_price_index` match blocks. Removed unused helper functions. Safe custom claim access via `token.get('admin', false)` prevents runtime evaluation errors.
+10. **Pre-Release Rules & Plates Hardening (`parsed_cache`, `households`, `plates`)**:
+    - `parsed_cache/{urlHash}` locked down server-only (client reads/writes denied) to prevent arbitrary cross-user scrape enumeration.
+    - Household `inviteCode` query/join rules enforced against unauthorized cross-household discovery/joins.
+    - `plates/{plateId}` rules allow public reads (`allow read: if true`), require authenticated owner creation (`authorId == request.auth.uid`, valid `recipeId`, `notes` length cap), enforce `authorId` & `recipeId` immutability on update, and restrict deletes to the plate author.
+    - Server-rendered share cards (`rendersharecard` in `functions/src/social.js`) support both `recipes` and `plates` with `escapeHtml` XSS escaping.
 
 ---
 

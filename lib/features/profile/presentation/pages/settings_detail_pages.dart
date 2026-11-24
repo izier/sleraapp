@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flag/flag.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
@@ -19,6 +20,7 @@ import '../../../../services/audio/sound_service.dart';
 import '../../../../services/billing/in_app_billing_service.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/utils/language_utils.dart';
+import '../../../../shared/widgets/ads/earn_ai_credits_ad_button.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -981,8 +983,13 @@ class BillingPlansSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final user = ref.watch(authStateProvider).value;
     final snapshot = ref.watch(aiCreditSnapshotProvider).value;
-    final currentTier = snapshot?.tier ?? SubscriptionTier.free;
+    final currentTier =
+        user?.effectiveSubscriptionTier() ??
+        snapshot?.tier ??
+        SubscriptionTier.free;
+    final statusLabel = _billingStatusText(context, t, user);
 
     return SettingsDetailScaffold(
       title: t.billingPlansSettingsTitle,
@@ -997,6 +1004,25 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                 t.subscriptionTierLabel(settingsTierLabel(t, currentTier)),
                 style: AppTypography.footnoteEmphasized,
               ),
+              if (statusLabel != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  statusLabel,
+                  style: AppTypography.caption1.copyWith(
+                    color: user?.subscriptionStatus.isInGrace == true
+                        ? AppThemeExtension.of(context).warningText
+                        : AppThemeExtension.of(context).textSecondary,
+                  ),
+                ),
+              ],
+              if ((snapshot?.bonusCredits ?? 0) > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                SleraBadge(
+                  icon: AppIcons.aiSparkles,
+                  tone: SleraBadgeTone.success,
+                  label: t.aiCreditBonusRemaining(snapshot!.bonusCredits),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Text(
                 snapshot?.isPooled == true ? t.aiCreditPooled : t.aiCreditSolo,
@@ -1004,6 +1030,18 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                   color: AppThemeExtension.of(context).textSecondary,
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              SleraButton.outlined(
+                label: t.billingBuyCreditPacksCta,
+                icon: const AppIcon(
+                  AppIcons.aiSparkles,
+                  size: AppIconSize.inline,
+                ),
+                onPressed: () =>
+                    AppPaywallSheet.show(context, focusCreditPacks: true),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const EarnAiCreditsAdButton(),
             ],
           ),
         ),
@@ -1032,9 +1070,9 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                   child: _SettingsPlanCard(
                     tier: tier,
                     isCurrent: tier == currentTier,
-                    onTap: tier == currentTier
+                    onTap: tier == currentTier || tier == SubscriptionTier.free
                         ? null
-                        : () => AppPaywallSheet.show(context),
+                        : () => AppPaywallSheet.show(context, initialTier: tier),
                   ),
                 ),
               ),
@@ -1188,6 +1226,29 @@ class _SettingsBullet extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _billingStatusText(
+  BuildContext context,
+  AppLocalizations t,
+  AppUser? user,
+) {
+  if (user == null) return null;
+  final status = user.subscriptionStatus;
+  final expiresAt = user.subscriptionExpiresAt;
+  final localeTag = Localizations.localeOf(context).toLanguageTag();
+  final formattedDate = expiresAt != null
+      ? DateFormat.yMMMd(localeTag).format(expiresAt.toLocal())
+      : '';
+  return switch (status) {
+    SubscriptionStatus.active => t.subscriptionStatusActive,
+    SubscriptionStatus.canceled => t.subscriptionStatusCanceled(formattedDate),
+    SubscriptionStatus.gracePeriod ||
+    SubscriptionStatus.billingRetry => t.subscriptionStatusGracePeriod,
+    SubscriptionStatus.expired => t.subscriptionStatusExpired,
+    SubscriptionStatus.revoked => t.subscriptionStatusRevoked,
+    SubscriptionStatus.none => null,
+  };
 }
 
 String _tierPromise(AppLocalizations t, SubscriptionTier tier) {

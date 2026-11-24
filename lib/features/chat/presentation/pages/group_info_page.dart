@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -24,7 +23,6 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
@@ -32,9 +30,7 @@ import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/chat_message.dart';
-import '../utils/call_permission_helper.dart';
 import '../providers/chat_provider.dart';
-import '../providers/call_overlay_provider.dart';
 import '../widgets/add_group_members_sheet.dart';
 import '../widgets/chat_mute_modal.dart';
 import '../widgets/media_gallery_viewer.dart';
@@ -161,58 +157,6 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       await ref
           .read(chatControllerProvider)
           .updateGroupInfo(roomId: widget.roomId, description: newDesc);
-    }
-  }
-
-  void _startGroupCall(CallType type, ChatRoom room) async {
-    final t = AppLocalizations.of(context)!;
-    if (ref.read(callOverlayProvider).hasActiveCall) {
-      SleraToast.warning(context, t.callAlreadyActive);
-      return;
-    }
-
-    final hasPermission = await CallPermissionHelper.requestCallPermissions(
-      context: context,
-      isVideo: type == CallType.video,
-    );
-    if (!hasPermission || !mounted) return;
-
-    try {
-      final callId = await ref
-          .read(chatControllerProvider)
-          .initiateGroupCall(roomId: widget.roomId, type: type);
-
-      ref
-          .read(callOverlayProvider.notifier)
-          .initCall(
-            callId: callId,
-            roomId: widget.roomId,
-            isCaller: true,
-            receiverName: room.groupName ?? widget.groupName,
-            receiverAvatarUrl: room.groupAvatarUrl,
-            isVideo: type == CallType.video,
-            isGroupCall: true,
-          );
-
-      if (mounted) {
-        context.push(
-          RouteNames.callScreen,
-          extra: {
-            'callId': callId,
-            'roomId': widget.roomId,
-            'isCaller': true,
-            'receiverName': room.groupName ?? widget.groupName,
-            'receiverAvatarUrl': room.groupAvatarUrl,
-            'isVideo': type == CallType.video,
-            'isGroupCall': true,
-          },
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        final t = AppLocalizations.of(context)!;
-        SleraToast.error(context, t.failedToStartCall(e.toString()));
-      }
     }
   }
 
@@ -556,77 +500,64 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         leading: const SleraBackButton(),
         title: Text(t.groupInfoTitle),
         actions: [
-          SleraHeaderPopupButton<String>(
-            appIcon: AppIcons.ellipsisVertical,
+          SleraIconButton.tonal(
+            appIcon: AppIcons.more,
             tooltip: t.chatOptions,
-            onSelected: (val) async {
-              switch (val) {
-                case 'search':
-                  context.pop();
-                  break;
-                case 'mute':
-                  _showMuteDialog(room);
-                  break;
-                case 'sharing':
-                  await ref
-                      .read(chatControllerProvider)
-                      .toggleSharingRestriction(
-                        roomId: widget.roomId,
-                        isSharingRestricted: !isSharingRestricted,
-                      );
-                  break;
-                case 'clear':
-                  _confirmClearHistory(context);
-                  break;
-                case 'leave':
-                  _confirmLeaveGroup(context);
-                  break;
-                case 'delete':
-                  _confirmDeleteGroup(context);
-                  break;
-              }
+            onPressed: () {
+              AppBottomSheet.showActionMenu(
+                context: context,
+                items: [
+                  SleraActionSheetItem(
+                    title: t.chatSearchInChat,
+                    appIcon: AppIcons.search,
+                    onTap: () => context.pop(),
+                  ),
+                  SleraActionSheetItem(
+                    title: isMuted
+                        ? t.chatUnmuteNotifications
+                        : t.chatMuteNotifications,
+                    appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
+                    onTap: () => _showMuteDialog(room),
+                  ),
+                  SleraActionSheetItem(
+                    title: isSharingRestricted
+                        ? 'Enable sharing'
+                        : 'Disable sharing',
+                    appIcon: isSharingRestricted
+                        ? AppIcons.share
+                        : AppIcons.block,
+                    onTap: () async {
+                      await ref
+                          .read(chatControllerProvider)
+                          .toggleSharingRestriction(
+                            roomId: widget.roomId,
+                            isSharingRestricted: !isSharingRestricted,
+                          );
+                    },
+                  ),
+                  SleraActionSheetItem(
+                    title: t.chatClearHistory,
+                    appIcon: AppIcons.undo,
+                    iconColor: ext.warningText,
+                    showDividerBefore: true,
+                    onTap: () => _confirmClearHistory(context),
+                  ),
+                  SleraActionSheetItem(
+                    title: t.leaveGroupAction,
+                    appIcon: AppIcons.logout,
+                    destructive: true,
+                    onTap: () => _confirmLeaveGroup(context),
+                  ),
+                  if (isCurrentUserAdmin)
+                    SleraActionSheetItem(
+                      title: t.deleteGroupAction,
+                      appIcon: AppIcons.delete,
+                      destructive: true,
+                      onTap: () => _confirmDeleteGroup(context),
+                    ),
+                ],
+              );
             },
-            itemBuilder: (context) => [
-              SleraPopupMenuItem(
-                value: 'search',
-                appIcon: AppIcons.search,
-                text: t.chatSearchInChat,
-              ),
-              SleraPopupMenuItem(
-                value: 'mute',
-                appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                text: isMuted
-                    ? t.chatUnmuteNotifications
-                    : t.chatMuteNotifications,
-              ),
-              SleraPopupMenuItem(
-                value: 'sharing',
-                appIcon: isSharingRestricted ? AppIcons.share : AppIcons.block,
-                text: isSharingRestricted
-                    ? 'Enable sharing'
-                    : 'Disable sharing',
-              ),
-              const PopupMenuDivider(),
-              SleraPopupMenuItem(
-                value: 'clear',
-                appIcon: AppIcons.undo,
-                text: t.chatClearHistory,
-                color: ext.warningText,
-              ),
-              SleraPopupMenuItem(
-                value: 'leave',
-                appIcon: AppIcons.logout,
-                text: t.leaveGroupAction,
-                isDestructive: true,
-              ),
-              if (isCurrentUserAdmin)
-                SleraPopupMenuItem(
-                  value: 'delete',
-                  appIcon: AppIcons.delete,
-                  text: t.deleteGroupAction,
-                  isDestructive: true,
-                ),
-            ],
           ),
         ],
       ),
@@ -674,7 +605,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   fit: BoxFit.cover,
                                   memCacheWidth: 320,
                                   placeholder: (context, url) =>
-                                      const AppleLoadingIndicator(size: 24),
+                                      const AppleLoadingIndicator.medium(),
                                   errorWidget: (context, url, error) => AppIcon(
                                     AppIcons.people,
                                     selected: true,
@@ -805,18 +736,6 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              if (FeatureFlags.enableChatCalls) ...[
-                _buildQuickActionButton(
-                  icon: AppIcons.phone,
-                  label: t.chatAudioCall,
-                  onTap: () => _startGroupCall(CallType.audio, room),
-                ),
-                _buildQuickActionButton(
-                  icon: AppIcons.videocam,
-                  label: t.chatVideoCall,
-                  onTap: () => _startGroupCall(CallType.video, room),
-                ),
-              ],
               _buildQuickActionButton(
                 icon: AppIcons.personAdd,
                 label: t.add,
@@ -1273,7 +1192,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         AppIcon(
-                          AppIcons.ellipsisVertical,
+                          AppIcons.more,
                           size: AppIconSize.inline,
                           color: ext.textTertiary,
                         ),

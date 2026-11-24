@@ -54,7 +54,12 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   final Ref ref;
   final String recipeId;
 
-  Future<void> adapt(Recipe recipe, String goal, {String? goalKey}) async {
+  Future<void> adapt(
+    Recipe recipe,
+    String goal, {
+    String? goalKey,
+    String? visibility,
+  }) async {
     if (state.isAdapting) return;
 
     final isVariationDerived =
@@ -100,7 +105,12 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         recipe.id.isNotEmpty ? recipe.id : recipeId,
       );
       final publicRecipe = recipe.visibility == 'public';
-      if (publicRecipe && variationKind == 'template') {
+      final resolvedVisibility =
+          (visibility == 'public' || visibility == 'private')
+          ? visibility!
+          : (publicRecipe ? 'public' : 'private');
+      final publishPublicly = publicRecipe && resolvedVisibility == 'public';
+      if (publishPublicly && variationKind == 'template') {
         final publicVariation = await _readPublicVariation(
           parentRecipeId: parentRecipeId,
           goalKey: normalizedKey,
@@ -116,7 +126,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
       }
 
       final isAuthor = recipe.authorId == user.id;
-      if (!isAuthor && !publicRecipe && variationKind == 'template') {
+      if (!isAuthor && !publishPublicly && variationKind == 'template') {
         final cached = await _readUserAdaptation(
           userId: user.id,
           recipeId: parentRecipeId,
@@ -177,7 +187,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
           generatedGoalSummary: goal,
           inspiredByRecipeId: parentRecipeId,
           inspiredByVariationRequest: goal,
-          visibility: recipe.visibility,
+          visibility: resolvedVisibility,
           createdAt: DateTime.now(),
         );
 
@@ -196,7 +206,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         adapted,
       ).toMap(includeSearchIndex: false);
 
-      if (publicRecipe) {
+      if (publishPublicly) {
         final published = await ref
             .read(publicVariationServiceProvider)
             .publishVariation(

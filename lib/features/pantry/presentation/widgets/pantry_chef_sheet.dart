@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/widgets/ads/earn_ai_credits_ad_button.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
@@ -17,6 +20,7 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -31,6 +35,7 @@ class PantryChefSheet extends ConsumerStatefulWidget {
   final String? initialPrompt;
 
   static Future<void> show(BuildContext context, {String? initialPrompt}) async {
+    if (!requireSignedInContext(context)) return;
     if (!FeatureGate.checkContextOrPrompt(
       context,
       AppFeature.aiMealSuggestions,
@@ -131,6 +136,10 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
           prompt,
           locale: locale,
           errorFallbackText: t.pantryChefErrorMessage,
+          unauthenticatedErrorText: t.notAuthenticated,
+          insufficientCreditsText: t.aiCreditsInsufficient,
+          dailyGuardrailText: t.aiCreditsDailyGuardrail,
+          creditsUnavailableText: t.aiCreditsUnavailable,
         );
 
     _scrollToBottom();
@@ -445,7 +454,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                     children: [
                       const _ChefAvatar(),
                       const SizedBox(width: AppSpacing.xs),
-                      const AppleLoadingIndicator(size: AppIconSize.inline),
+                      const AppleLoadingIndicator.small(),
                       const SizedBox(width: AppSpacing.sm),
                       Text(
                         t.pantryChefCrafting,
@@ -509,6 +518,29 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                                             : AppColors.textOnPrimary,
                                   ),
                                 ),
+                                if (msg.isError &&
+                                    (msg.creditDenialReason ==
+                                            AiCreditDenialReason
+                                                .insufficientCredits ||
+                                        msg.creditDenialReason ==
+                                            AiCreditDenialReason
+                                                .dailyGuardrail)) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  SleraButton.filled(
+                                    size: SleraButtonSize.small,
+                                    label: t.aiCreditUpgradeCta,
+                                    icon: const AppIcon(
+                                      AppIcons.aiSparkles,
+                                      size: AppIconSize.inline,
+                                    ),
+                                    onPressed: () => AppPaywallSheet.show(
+                                      context,
+                                      reason: msg.text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  const EarnAiCreditsAdButton(compact: true),
+                                ],
                                 if (msg.isError && msg.retryPrompt != null) ...[
                                   const SizedBox(height: AppSpacing.sm),
                                   SleraButton.tonal(

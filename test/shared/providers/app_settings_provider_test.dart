@@ -85,5 +85,21 @@ void main() {
     expect(settings.notifyPantryExpiry, isFalse);
     expect(settings.notifySocial, isFalse);
     expect(settings.notifyCookingTimers, isFalse);
+    expect(settings.measurementSystem, 'auto');
+  });
+
+  test('setMeasurementSystem persists normalized values and falls back on invalid', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(appSettingsProvider.notifier);
+    await notifier.setMeasurementSystem('imperial');
+    expect(container.read(measurementSystemProvider), 'imperial');
+
+    await notifier.setMeasurementSystem('METRIC');
+    expect(container.read(measurementSystemProvider), 'metric');
+
+    await notifier.setMeasurementSystem('unknown');
+    expect(container.read(measurementSystemProvider), 'auto');
   });
 }

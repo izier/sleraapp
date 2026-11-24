@@ -99,5 +99,41 @@ void main() {
       expect(mockAnalytics.loggedEvents.first['name'], equals('pantry_match_feedback_submitted'));
       expect(mockAnalytics.loggedEvents.first['params']['userAgreed'], equals(true));
     });
+
+    test('Metrics 6-10: tracks pre-beta funnel & monetization events', () async {
+      await tracker.trackPaywallViewed(
+        source: 'paywall_sheet',
+        currentTier: 'free',
+        region: 'US',
+      );
+      await tracker.trackPaywallCtaTapped(
+        source: 'paywall_sheet',
+        productId: 'slera_plus',
+        billingCycle: 'monthly',
+        isCreditPack: false,
+      );
+      await tracker.trackPurchaseCompleted(
+        productId: 'slera_credits_25',
+        isSubscription: false,
+        creditsGranted: 25,
+      );
+      await tracker.trackImportFallbackShown(
+        platform: 'tiktok',
+        reason: 'needs_more_content',
+      );
+      await tracker.trackRewardedAdCompleted(
+        placement: 'full_card',
+        sparksGranted: 1,
+      );
+
+      expect(mockAnalytics.loggedEvents.map((e) => e['name']), equals([
+        'paywall_viewed',
+        'paywall_cta_tapped',
+        'purchase_completed',
+        'import_fallback_shown',
+        'rewarded_ad_completed',
+      ]));
+      expect(mockAnalytics.loggedEvents.last['params']['sparksGranted'], equals(1));
+    });
   });
 }

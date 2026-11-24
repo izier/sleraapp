@@ -96,9 +96,11 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
     _isSpecificDate = true;
     _selectedDate = widget.initialDate ?? DateTime.now();
     _mealType = widget.initialMealType ?? 'dinner';
-    _servings = widget.initialServings ?? widget.defaultServings;
+    _servings = (widget.initialServings ?? widget.defaultServings).clamp(1, 999);
     _leftoversPlanned = widget.initialLeftoversPlanned;
-    _leftoverServings = widget.initialLeftoverServings;
+    _leftoverServings = _leftoversPlanned
+        ? widget.initialLeftoverServings.clamp(1, 999)
+        : widget.initialLeftoverServings;
   }
 
   Future<void> _selectDate() async {
@@ -313,8 +315,8 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                 ),
               ),
               _StepperControl(
-                value: _leftoverServings,
-                minValue: 0,
+                value: _leftoverServings < 1 ? 1 : _leftoverServings,
+                minValue: 1,
                 onDecrement: () => setState(() => _leftoverServings--),
                 onIncrement: () => setState(() => _leftoverServings++),
               ),
@@ -346,7 +348,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                       servings: _servings,
                       leftoversPlanned: _leftoversPlanned,
                       leftoverServings: _leftoversPlanned
-                          ? _leftoverServings
+                          ? (_leftoverServings < 1 ? 1 : _leftoverServings)
                           : 0,
                     ),
                   );

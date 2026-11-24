@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
@@ -26,7 +28,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
-import '../../../recipe/presentation/widgets/rating_sheet.dart';
+import '../../../plates/presentation/widgets/share_plate_sheet.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/services/cooking_voice_guide_service.dart';
 import '../../domain/services/cooking_voice_inventory_matcher.dart';
@@ -631,6 +633,29 @@ class _CookingPageState extends ConsumerState<CookingPage>
     };
     if (intent == null) return;
 
+    final user = ref.read(authStateProvider).value;
+    if (user == null) {
+      await _speak(phrases.aiHelpSignIn);
+      return;
+    }
+
+    final creditResult = await ref.read(aiCreditServiceProvider).spend(
+          user: user,
+          action: AiCreditAction.cookingVoiceHelp,
+          sourceId: widget.recipe.id,
+        );
+    if (!creditResult.allowed) {
+      final spokenError = switch (creditResult.reason) {
+        AiCreditDenialReason.insufficientCredits =>
+          phrases.aiHelpInsufficientCredits,
+        AiCreditDenialReason.dailyGuardrail => phrases.aiHelpDailyGuardrail,
+        AiCreditDenialReason.unauthenticated => phrases.aiHelpSignIn,
+        _ => phrases.aiHelpFailed,
+      };
+      await _speak(spokenError);
+      return;
+    }
+
     await _speak(phrases.aiHelpThinking);
     try {
       final answer = await ref
@@ -650,6 +675,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
           );
       await _speak(answer);
     } catch (_) {
+      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
       await _speak(phrases.aiHelpFailed);
     }
   }
@@ -979,7 +1005,15 @@ class _CookingPageState extends ConsumerState<CookingPage>
       }
 
       if (mounted) {
-        router.pop();
+        final cookingNotifier = ref.read(cookingProvider.notifier);
+        final shoppingController = ref.read(shoppingListControllerProvider);
+        final currentUser = ref.read(authStateProvider).asData?.value;
+        final isSignedIn = currentUser != null;
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go(RouteNames.home);
+        }
         SleraToast.dismiss();
 
         if (completionResult.depletedIngredientNames.isNotEmpty) {
@@ -992,7 +1026,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
             actionLabel: t.shoppingAddItem,
             onAction: () async {
               try {
-                await ref.read(shoppingListControllerProvider).addItems([
+                await shoppingController.addItems([
                   for (final name in completionResult.depletedIngredientNames)
                     (
                       name: name,
@@ -1005,16 +1039,22 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       needsMapping: null,
                     ),
                 ]);
-              } catch (_) {}
-              final navContext =
-                  router.configuration.navigatorKey.currentContext;
-              if (navContext != null && navContext.mounted) {
-                SleraToast.success(
-                  navContext,
-                  t.shoppingItemAdded,
-                  actionLabel: t.tapToView,
-                  openRoute: '${RouteNames.kitchen}?tab=shopping',
-                );
+                final navContext =
+                    router.configuration.navigatorKey.currentContext;
+                if (navContext != null && navContext.mounted) {
+                  SleraToast.success(
+                    navContext,
+                    t.shoppingItemAdded,
+                    actionLabel: t.tapToView,
+                    openRoute: '${RouteNames.kitchen}?tab=shopping',
+                  );
+                }
+              } catch (_) {
+                final navContext =
+                    router.configuration.navigatorKey.currentContext;
+                if (navContext != null && navContext.mounted) {
+                  SleraToast.error(navContext, t.errorSomethingWentWrong);
+                }
               }
             },
           );
@@ -1025,31 +1065,44 @@ class _CookingPageState extends ConsumerState<CookingPage>
             actionLabel: completionResult.pantryChanged ? t.undo : t.tapToView,
             onAction: completionResult.pantryChanged
                 ? () async {
-                    final restored = await ref
-                        .read(cookingProvider.notifier)
-                        .undoPantryDeductions(completionResult.historyId);
-                    if (!restored) return;
-                    final navContext =
-                        router.configuration.navigatorKey.currentContext;
-                    if (navContext != null && navContext.mounted) {
-                      SleraToast.info(
-                        navContext,
-                        t.pantryChangesRestored,
-                        actionLabel: t.tapToView,
-                        openRoute: '${RouteNames.kitchen}?tab=pantry',
-                      );
+                    try {
+                      final restored = await cookingNotifier
+                          .undoPantryDeductions(completionResult.historyId);
+                      if (!restored) return;
+                      final navContext =
+                          router.configuration.navigatorKey.currentContext;
+                      if (navContext != null && navContext.mounted) {
+                        SleraToast.info(
+                          navContext,
+                          t.pantryChangesRestored,
+                          actionLabel: t.tapToView,
+                          openRoute: '${RouteNames.kitchen}?tab=pantry',
+                        );
+                      }
+                    } catch (_) {
+                      final navContext =
+                          router.configuration.navigatorKey.currentContext;
+                      if (navContext != null && navContext.mounted) {
+                        SleraToast.error(
+                          navContext,
+                          t.errorSomethingWentWrong,
+                        );
+                      }
                     }
                   }
                 : () => router.go(RouteNames.activity),
           );
         }
-        // Show rating sheet after a small delay
-        Future.delayed(AppAnimations.slow, () {
-          if (router.configuration.navigatorKey.currentContext != null) {
-            RatingSheet.show(
-              router.configuration.navigatorKey.currentContext!,
-              recipeId,
-              recipeTitle,
+        // Show 5-second Plate composer after a small delay (signed-in users only).
+        // Cooking Mode and post-cook completion stay ad-free.
+        Future.delayed(AppAnimations.slow, () async {
+          final navContext = router.configuration.navigatorKey.currentContext;
+          if (isSignedIn && navContext != null && navContext.mounted) {
+            await SharePlateSheet.show(
+              navContext,
+              recipeId: recipeId,
+              recipeTitle: recipeTitle,
+              startWithRating: true,
             );
           }
         });
@@ -1298,9 +1351,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   behavior: HitTestBehavior.opaque,
                   child: Column(
                     children: [
-                      LinearProgressIndicator(
+                      AppleLinearProgressIndicator(
                         value: (session.currentStepIndex + 1) / steps.length,
-                        color: AppColors.primary,
                         backgroundColor: ext.surfaceAltColor,
                       ),
                       Consumer(
@@ -1712,15 +1764,35 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   ValueListenableBuilder<({Rect slotRect, double viewportTop})?>(
                     valueListenable: _cookingVideoGeometryNotifier,
                     builder: (context, videoGeo, _) {
+                      final screenSize = MediaQuery.sizeOf(context);
+                      final targetVisible = videoGeo != null;
+                      final targetRect =
+                          videoGeo?.slotRect ??
+                          Rect.fromLTWH(0, -300, screenSize.width, 240);
+                      final viewportTop = videoGeo?.viewportTop ?? 0.0;
+                      final stableStepVideo = RepaintBoundary(
+                        child: StepVideoSync(
+                          key: _stepMediaKey,
+                          imageUrls: const [],
+                          videoUrls: const [],
+                          fallbackVideoUrl: sharedVideoUrl,
+                          fallbackSourceUrl: session.recipe.sourceUrl,
+                          videoTimestamp: activeStep?.videoTimestamp,
+                          enforceClipEnd: false,
+                          autoActivateEmbed: true,
+                          compactPortrait: !useWideStation,
+                          fillFrame: true,
+                          fillAvailableWidth:
+                              _isCookingVideoExpanded && !useWideStation,
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          showTimestampBadge: false,
+                          height: targetRect.height,
+                        ),
+                      );
                       return ValueListenableBuilder<double>(
                         valueListenable: _sheetExtentNotifier,
-                        builder: (context, sheetExtent, _) {
-                          final screenSize = MediaQuery.sizeOf(context);
-                          final targetVisible = videoGeo != null;
-                          final targetRect =
-                              videoGeo?.slotRect ??
-                              Rect.fromLTWH(0, -300, screenSize.width, 240);
-                          final viewportTop = videoGeo?.viewportTop ?? 0.0;
+                        child: stableStepVideo,
+                        builder: (context, sheetExtent, cachedVideo) {
                           final clampedExtent = sheetExtent.clamp(
                             collapsedSheetFraction,
                             _kCookingSheetMaxFraction,
@@ -1743,9 +1815,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
                             clippedBottom - clippedTop,
                           );
                           final topCropOffset = clippedTop - targetRect.top;
-                          final isClippedTop = topCropOffset > 1.0;
-                          final isClippedBottom =
-                              clippedBottom < targetRect.bottom - 1.0;
 
                           return Positioned(
                             left: targetRect.left,
@@ -1763,39 +1832,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                   maxHeight: targetRect.height,
                                   child: Transform.translate(
                                     offset: Offset(0, -topCropOffset),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.vertical(
-                                        top: isClippedTop
-                                            ? Radius.zero
-                                            : const Radius.circular(
-                                                AppRadius.xl,
-                                              ),
-                                        bottom: isClippedBottom
-                                            ? Radius.zero
-                                            : const Radius.circular(
-                                                AppRadius.xl,
-                                              ),
-                                      ),
-                                      child: StepVideoSync(
-                                        key: _stepMediaKey,
-                                        imageUrls: const [],
-                                        videoUrls: const [],
-                                        fallbackVideoUrl: sharedVideoUrl,
-                                        fallbackSourceUrl:
-                                            session.recipe.sourceUrl,
-                                        videoTimestamp:
-                                            activeStep?.videoTimestamp,
-                                        enforceClipEnd: false,
-                                        autoActivateEmbed: true,
-                                        compactPortrait: !useWideStation,
-                                        fillFrame: true,
-                                        fillAvailableWidth:
-                                            _isCookingVideoExpanded &&
-                                            !useWideStation,
-                                        showTimestampBadge: false,
-                                        height: targetRect.height,
-                                      ),
-                                    ),
+                                    child: cachedVideo,
                                   ),
                                 ),
                               ),
@@ -2338,6 +2375,18 @@ class _CookingVoicePhrases {
   String get aiHelpFailed => _id
       ? 'Maaf, bantuan masak belum berhasil disiapkan.'
       : 'Sorry, I could not prepare cooking help right now.';
+
+  String get aiHelpSignIn => _id
+      ? 'Masuk dulu untuk memakai bantuan suara AI.'
+      : 'Sign in first to use AI voice help.';
+
+  String get aiHelpInsufficientCredits => _id
+      ? 'Kredit AI kamu tidak cukup untuk bantuan suara ini.'
+      : 'Not enough AI credits for voice help.';
+
+  String get aiHelpDailyGuardrail => _id
+      ? 'Batas keamanan AI hari ini sudah tercapai. Coba lagi besok.'
+      : 'Today AI safety limit reached. Try again tomorrow.';
 
   String get inventoryUnsupported => _id
       ? 'Aksi stok dan belanja dari mode suara belum siap.'

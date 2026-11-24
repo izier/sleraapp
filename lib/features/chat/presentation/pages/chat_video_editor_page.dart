@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -12,7 +11,6 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
-import '../widgets/ephemeral_media_picker_sheet.dart';
 
 class EditedVideoResult {
   const EditedVideoResult({
@@ -151,20 +149,6 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
     _controller.seekTo(Duration(milliseconds: (newEnd * 1000).toInt()));
   }
 
-  void _showEphemeralSheet() {
-    EphemeralMediaPickerSheet.show(
-      context,
-      isViewOnce: _isViewOnce,
-      ephemeralSeconds: _ephemeralSeconds,
-      onSelected: (viewOnce, seconds) {
-        setState(() {
-          _isViewOnce = viewOnce;
-          _ephemeralSeconds = seconds;
-        });
-      },
-    );
-  }
-
   void _onDone() {
     final result = EditedVideoResult(
       filePath: widget.videoFile.path,
@@ -281,16 +265,6 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                         onPressed: _toggleMute,
                       ),
                       const SizedBox(width: AppSpacing.sm),
-
-                      if (FeatureFlags.enableEphemeralChatMedia) ...[
-                        // Ephemeral Toggle Button
-                        EphemeralMediaButton(
-                          isViewOnce: _isViewOnce,
-                          ephemeralSeconds: _ephemeralSeconds,
-                          onTap: _showEphemeralSheet,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
 
                       // Done / Confirm Button
                       SleraIconButton.filled(

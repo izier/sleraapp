@@ -180,7 +180,92 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   late double _status;
   late String _category;
   late String _storageType;
+  String? _scannedBarcode;
   var _showSmart = true;
+
+  static const _allowedCategories = [
+    'Produce',
+    'Protein',
+    'Pantry',
+    'Dairy',
+    'Frozen',
+    'Beverages',
+    'Other',
+  ];
+
+  static const _allowedStorageTypes = [
+    'Pantry',
+    'Fridge',
+    'Frozen',
+    'Dry',
+    'Other',
+  ];
+
+  static String _normalizeCategory(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return 'Other';
+    final lower = trimmed.toLowerCase();
+    for (final option in _allowedCategories) {
+      if (option.toLowerCase() == lower) return option;
+    }
+    if (lower.contains('produce') ||
+        lower.contains('vegetable') ||
+        lower.contains('fruit')) {
+      return 'Produce';
+    }
+    if (lower.contains('meat') ||
+        lower.contains('fish') ||
+        lower.contains('poultry') ||
+        lower.contains('seafood') ||
+        lower.contains('egg') ||
+        lower.contains('protein')) {
+      return 'Protein';
+    }
+    if (lower.contains('dairy') ||
+        lower.contains('milk') ||
+        lower.contains('cheese') ||
+        lower.contains('yogurt')) {
+      return 'Dairy';
+    }
+    if (lower.contains('froz')) return 'Frozen';
+    if (lower.contains('beverag') ||
+        lower.contains('drink') ||
+        lower.contains('juice')) {
+      return 'Beverages';
+    }
+    if (lower.contains('pantry') ||
+        lower.contains('grain') ||
+        lower.contains('spice') ||
+        lower.contains('condiment') ||
+        lower.contains('sauce') ||
+        lower.contains('snack') ||
+        lower.contains('pasta')) {
+      return 'Pantry';
+    }
+    return 'Other';
+  }
+
+  static String _normalizeStorageType(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return 'Pantry';
+    final lower = trimmed.toLowerCase();
+    for (final option in _allowedStorageTypes) {
+      if (option.toLowerCase() == lower) return option;
+    }
+    if (lower.contains('fridg') ||
+        lower.contains('chill') ||
+        lower.contains('cool')) {
+      return 'Fridge';
+    }
+    if (lower.contains('froz') || lower.contains('freez')) return 'Frozen';
+    if (lower.contains('dry')) return 'Dry';
+    if (lower.contains('pantry') ||
+        lower.contains('room') ||
+        lower.contains('cupboard')) {
+      return 'Pantry';
+    }
+    return 'Other';
+  }
 
   @override
   void initState() {
@@ -189,8 +274,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         widget.initialUnit ??
         (widget.unitOptions.isNotEmpty ? widget.unitOptions.first : '');
     _status = widget.initialStatus ?? 1.0;
-    _category = widget.initialCategory ?? 'Other';
-    _storageType = widget.initialStorageType ?? 'Pantry';
+    _category = _normalizeCategory(widget.initialCategory);
+    _storageType = _normalizeStorageType(widget.initialStorageType);
     _shelfLifeController.text = (widget.initialShelfLifeDays ?? 30).toString();
     _locationController.text = widget.initialLocationLabel ?? '';
     _qtyController.text = widget.initialQuantity != null
@@ -307,31 +392,39 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         isRemove: _showSmart
             ? UnitConverter.parseSmart(_smartController.text).isRemove
             : false,
-        barcode: widget.initialBarcode,
+        barcode: _scannedBarcode ?? widget.initialBarcode,
       ),
     );
   }
 
-  void _scanBarcodeForField() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => BarcodeScannerView(
-          onBarcodeDetected: (barcode) async {
-            Navigator.of(context).pop();
-            final off = ref.read(openFoodFactsServiceProvider);
-            final product = await off.lookupBarcode(barcode);
-            if (product != null && mounted) {
-              setState(() {
-                _nameController.text = product.displayName;
-                if (product.category != null && product.category!.isNotEmpty) {
-                  _category = product.category!;
-                }
-              });
-            }
-          },
-        ),
+  Future<void> _scanBarcodeForField() async {
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (context) => const BarcodeScannerView(),
       ),
     );
+    if (barcode == null || barcode.trim().isEmpty || !mounted) return;
+    final cleanBarcode = barcode.trim();
+    try {
+      final off = ref.read(openFoodFactsServiceProvider);
+      final product = await off.lookupBarcode(cleanBarcode);
+      if (mounted) {
+        setState(() {
+          _scannedBarcode = cleanBarcode;
+          if (product != null) {
+            _nameController.text = product.displayName;
+            if (product.category != null &&
+                product.category!.trim().isNotEmpty) {
+              _category = _normalizeCategory(product.category);
+            }
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _scannedBarcode = cleanBarcode);
+      }
+    }
   }
 
   @override
@@ -510,9 +603,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                       final parsed = double.tryParse(
                         (value ?? '').trim().replaceAll(',', '.'),
                       );
-                      return parsed == null || parsed <= 0
-                          ? t.errorInvalidQuantity
-                          : null;
+                      final allowZero =
+                          widget.type == UnifiedItemType.pantry &&
+                          (widget.isEditing || _status == 0.0);
+                      final isValid =
+                          parsed != null &&
+                          (allowZero ? parsed >= 0 : parsed > 0);
+                      return isValid ? null : t.errorInvalidQuantity;
                     },
                   ),
                 ],
@@ -644,6 +741,15 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           style: AppTypography.subheadline,
+          validator: (value) {
+            final trimmed = (value ?? '').trim();
+            if (trimmed.isEmpty) return null;
+            final days = int.tryParse(trimmed);
+            if (days == null || days < 1) {
+              return t.errorInvalidQuantity;
+            }
+            return null;
+          },
           decoration: InputDecoration(
             hintText: t.pantryShelfLifeHint,
             hintStyle: AppTypography.subheadline.copyWith(
@@ -656,19 +762,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildCategoryDropdown(AppLocalizations t, ThemeData theme) {
-    final categories = [
-      'Produce',
-      'Protein',
-      'Pantry',
-      'Dairy',
-      'Frozen',
-      'Beverages',
-      'Other',
-    ];
+    final selectedCategory = _allowedCategories.contains(_category)
+        ? _category
+        : 'Other';
     return AppDropdown<String>(
-      value: _category,
+      value: selectedCategory,
       labelText: t.pantryGroupCategory,
-      items: categories
+      items: _allowedCategories
           .map(
             (c) => DropdownMenuItem(
               value: c,
@@ -683,11 +783,13 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildStorageDropdown(AppLocalizations t, ThemeData theme) {
-    final storageTypes = ['Pantry', 'Fridge', 'Frozen', 'Dry', 'Other'];
+    final selectedStorage = _allowedStorageTypes.contains(_storageType)
+        ? _storageType
+        : 'Pantry';
     return AppDropdown<String>(
-      value: _storageType,
+      value: selectedStorage,
       labelText: t.pantryGroupStorage,
-      items: storageTypes
+      items: _allowedStorageTypes
           .map(
             (s) =>
                 DropdownMenuItem(value: s, child: Text(_getStorageLabel(s, t))),

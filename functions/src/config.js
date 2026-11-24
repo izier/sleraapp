@@ -30,6 +30,8 @@ const VARIATION_REGION = "us-central1";
 const SOURCE_IMPORT_AUTHOR_ID = "external_source";
 const SLERA_VARIATION_AUTHOR_ID = "slera_ai";
 
+const SUBSCRIPTION_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+
 const AI_TIERS = {
   free: {
     monthlyCredits: 10,
@@ -39,15 +41,15 @@ const AI_TIERS = {
     isPooled: false,
   },
   plus: {
-    monthlyCredits: 180,
-    dailyGuardrail: 20,
+    monthlyCredits: 60,
+    dailyGuardrail: 15,
     maxAccounts: 2,
     maxKitchens: 1,
     isPooled: true,
   },
   pro: {
-    monthlyCredits: 600,
-    dailyGuardrail: 50,
+    monthlyCredits: 180,
+    dailyGuardrail: 35,
     maxAccounts: 6,
     maxKitchens: 2,
     isPooled: true,
@@ -63,7 +65,32 @@ const AI_ACTION_COSTS = {
   recipe_translation: 0,
   recipe_price_estimate: 1,
   pantry_meal_suggestion: 1,
+  cooking_voice_help: 1,
+  taste_rescue_ai: 1,
 };
+
+const CREDIT_PACK_GRANTS = {
+  slera_credits_25: 25,
+  slera_credits_75: 75,
+};
+
+/**
+ * Resolves bonus AI credit grant for a consumable pack SKU.
+ * @param {*} productId Store product identifier.
+ * @param {Object=} env Environment map override for SKU lookup.
+ * @return {number} Credit grant (>0) or 0 when unrecognized.
+ */
+function resolveCreditPackGrant(productId, env = process.env) {
+  const id = safeString(productId, 160);
+  if (!id) return 0;
+
+  const pack25Sku = safeString(env.IAP_SLERA_CREDITS_25, 160) || "slera_credits_25";
+  const pack75Sku = safeString(env.IAP_SLERA_CREDITS_75, 160) || "slera_credits_75";
+
+  if (id === pack25Sku || id === "slera_credits_25") return 25;
+  if (id === pack75Sku || id === "slera_credits_75") return 75;
+  return Number(CREDIT_PACK_GRANTS[id] || 0);
+}
 
 /**
  * @param {*} value Raw value.
@@ -353,13 +380,44 @@ function normalizedSubscriptionTier(tier) {
 }
 
 /**
+ * Resolves the effective active subscription tier from user data, enforcing
+ * server-side expiration and revocation status.
  * @param {Object=} userData Private user document data.
- * @return {Object}
+ * @param {number=} nowMs Current epoch timestamp in milliseconds.
+ * @return {string} "free" | "plus" | "pro"
  */
-function entitlementForUserData(userData = {}) {
-  const tier = normalizedSubscriptionTier(
+function effectiveSubscriptionTier(userData = {}, nowMs = Date.now()) {
+  const rawTier = normalizedSubscriptionTier(
       userData.subscriptionTier || userData.subscriptiontier || userData.tier,
   );
+  if (rawTier === "free") return "free";
+
+  const status = safeString(userData.subscriptionStatus, 40).toLowerCase();
+  if (status === "expired" || status === "revoked") {
+    return "free";
+  }
+
+  const expiresAt = Number(userData.subscriptionExpiresAtMillis || 0);
+  if (Number.isFinite(expiresAt) && expiresAt > 0) {
+    const graceBuffer =
+      status === "grace_period" || status === "billing_retry" ?
+        SUBSCRIPTION_GRACE_MS :
+        0;
+    if (expiresAt + graceBuffer <= nowMs) {
+      return "free";
+    }
+  }
+
+  return rawTier;
+}
+
+/**
+ * @param {Object=} userData Private user document data.
+ * @param {number=} nowMs Current epoch timestamp in milliseconds.
+ * @return {Object}
+ */
+function entitlementForUserData(userData = {}, nowMs = Date.now()) {
+  const tier = effectiveSubscriptionTier(userData, nowMs);
   return AI_TIERS[tier] || AI_TIERS.free;
 }
 
@@ -426,43 +484,99 @@ async function verifyServerAuth(req, requireAppCheck = false) {
   return user;
 }
 
-/**
- * @param {string} uid User id.
- * @return {Promise<Object>}
- */
-async function resolveAiCreditAccount(uid) {
-  const userDoc = await db.collection("users").doc(uid).get();
-  const userData = userDoc.data() || {};
-  const tier = normalizedSubscriptionTier(
-      userData.subscriptionTier || userData.subscriptiontier || userData.tier,
-  );
-  const entitlement = AI_TIERS[tier];
+const TIER_RANK = {
+  free: 0,
+  plus: 1,
+  pro: 2,
+};
 
-  if (entitlement.isPooled) {
-    const householdId = safeString(userData.currentHouseholdId, 128);
-    if (householdId) {
-      const householdDoc = await db.collection("households").doc(householdId).get();
-      const householdData = householdDoc.data() || {};
-      const memberIds = Array.isArray(householdData.memberIds) ? householdData.memberIds : [];
-      if (householdDoc.exists && memberIds.includes(uid)) {
-        return {
-          accountId: `household_${householdId}`,
-          ownerType: "household",
-          ownerId: householdId,
-          tier,
-          entitlement,
-        };
-      }
+/**
+ * Resolves the AI credit account descriptor from already-fetched user, optional
+ * household, and optional household-owner snapshots (preserving paid tiers for
+ * both solo subscribers and invited members of a Plus/Pro household).
+ * @param {string} uid User id.
+ * @param {Object=} userData User document data.
+ * @param {Object|null=} householdData Optional household document data.
+ * @param {number=} nowMs Current epoch timestamp in milliseconds.
+ * @param {Object|null=} ownerData Optional household owner user document data.
+ * @return {Object}
+ */
+function buildAiCreditAccountDescriptor(
+    uid,
+    userData = {},
+    householdData = null,
+    nowMs = Date.now(),
+    ownerData = null,
+) {
+  const personalTier = effectiveSubscriptionTier(userData, nowMs);
+  const householdId = safeString(userData.currentHouseholdId, 128);
+  const memberIds = householdData && Array.isArray(householdData.memberIds) ?
+    householdData.memberIds :
+    [];
+  const isMember = Boolean(householdId && householdData && memberIds.includes(uid));
+
+  let effectiveTier = personalTier;
+  if (isMember && ownerData) {
+    const ownerTier = effectiveSubscriptionTier(ownerData, nowMs);
+    if ((TIER_RANK[ownerTier] || 0) > (TIER_RANK[effectiveTier] || 0)) {
+      effectiveTier = ownerTier;
     }
+  }
+
+  const entitlement = AI_TIERS[effectiveTier] || AI_TIERS.free;
+
+  if (entitlement.isPooled && isMember) {
+    return {
+      accountId: `household_${householdId}`,
+      ownerType: "household",
+      ownerId: householdId,
+      tier: effectiveTier,
+      entitlement,
+    };
   }
 
   return {
     accountId: `user_${uid}`,
     ownerType: "user",
     ownerId: uid,
-    tier: "free",
-    entitlement: AI_TIERS.free,
+    tier: personalTier,
+    entitlement: AI_TIERS[personalTier] || AI_TIERS.free,
   };
+}
+
+/**
+ * @param {string} uid User id.
+ * @param {number=} nowMs Current epoch timestamp in milliseconds.
+ * @return {Promise<Object>}
+ */
+async function resolveAiCreditAccount(uid, nowMs = Date.now()) {
+  const userDoc = await db.collection("users").doc(uid).get();
+  const userData = userDoc.data() || {};
+
+  let householdData = null;
+  let ownerData = null;
+  const householdId = safeString(userData.currentHouseholdId, 128);
+  if (householdId) {
+    const householdDoc = await db.collection("households").doc(householdId).get();
+    if (householdDoc.exists) {
+      householdData = householdDoc.data() || {};
+      const ownerId = safeString(householdData.ownerId, 128);
+      if (ownerId && ownerId !== uid) {
+        const ownerDoc = await db.collection("users").doc(ownerId).get();
+        if (ownerDoc.exists) {
+          ownerData = ownerDoc.data() || {};
+        }
+      }
+    }
+  }
+
+  return buildAiCreditAccountDescriptor(
+      uid,
+      userData,
+      householdData,
+      nowMs,
+      ownerData,
+  );
 }
 
 /**
@@ -539,6 +653,8 @@ module.exports = {
   SLERA_VARIATION_AUTHOR_ID,
   AI_TIERS,
   AI_ACTION_COSTS,
+  CREDIT_PACK_GRANTS,
+  SUBSCRIPTION_GRACE_MS,
   safeString,
   normalizeUsername,
   validUsername,
@@ -555,11 +671,14 @@ module.exports = {
   cleanRecipeIngredients,
   cleanRecipeSteps,
   normalizedSubscriptionTier,
+  effectiveSubscriptionTier,
+  resolveCreditPackGrant,
   entitlementForUserData,
   aiCreditPeriodId,
   aiCreditDayId,
   verifyRequestUser,
   verifyServerAuth,
+  buildAiCreditAccountDescriptor,
   resolveAiCreditAccount,
   canAccessAiCreditAccount,
   createPendingRewardEvent,

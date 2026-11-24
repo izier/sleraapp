@@ -151,32 +151,26 @@ class AppEmptyState extends StatelessWidget {
 
     final Widget content = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: compact && !_isLoading && !isFullPage
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _buildBadge(ext),
         SizedBox(height: isFullPage ? AppSpacing.base : AppSpacing.md),
         Text(
           effectiveTitle,
-          textAlign: compact && !_isLoading && !isFullPage
-              ? TextAlign.start
-              : TextAlign.center,
+          textAlign: TextAlign.center,
           style: AppTypography.headline.copyWith(color: ext.textPrimary),
         ),
         if (effectiveMessage != null && effectiveMessage.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
             effectiveMessage,
-            textAlign: compact && !_isLoading && !isFullPage
-                ? TextAlign.start
-                : TextAlign.center,
+            textAlign: TextAlign.center,
             style: AppTypography.footnote.copyWith(color: ext.textSecondary),
           ),
         ],
         if (effectiveAction != null) ...[
           SizedBox(height: isFullPage ? AppSpacing.lg : AppSpacing.base),
-          if (compact) effectiveAction else Center(child: effectiveAction),
+          Center(child: effectiveAction),
         ],
       ],
     );
@@ -190,25 +184,32 @@ class AppEmptyState extends StatelessWidget {
       child: content,
     );
 
-    if (isFullPage || useSliver) {
-      final bottomReserve = MediaQuery.paddingOf(context).bottom;
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.screenPadding,
-            AppSpacing.sm,
-            AppSpacing.screenPadding,
-            AppSpacing.sm + bottomReserve,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: card,
-          ),
-        ),
-      );
-    }
+    final horizontalPadding = (isFullPage || useSliver)
+        ? AppSpacing.screenPadding
+        : (compact ? 0.0 : AppSpacing.base);
+    final verticalPadding = (isFullPage || useSliver)
+        ? AppSpacing.sm
+        : (compact ? AppSpacing.xs : AppSpacing.sm);
+    final bottomReserve = (isFullPage || useSliver)
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
 
-    return card;
+    return Align(
+      alignment: Alignment.center,
+      heightFactor: 1.0,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          verticalPadding,
+          horizontalPadding,
+          verticalPadding + bottomReserve,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SizedBox(width: double.infinity, child: card),
+        ),
+      ),
+    );
   }
 
   String _resolveTitle(AppLocalizations? t) {
@@ -252,7 +253,7 @@ class AppEmptyState extends StatelessWidget {
 
   Widget _buildBadge(AppThemeExtension ext) {
     if (_isLoading) {
-      return const AppleLoadingIndicator();
+      return const AppleLoadingIndicator.medium();
     }
 
     final double badgeSize = isFullPage
@@ -269,6 +270,7 @@ class AppEmptyState extends StatelessWidget {
     switch (_variant) {
       case _EmptyStateVariant.initial:
       case _EmptyStateVariant.empty:
+      case _EmptyStateVariant.standard:
         badgeBg = ext.tonalBg;
         iconColor = ext.primaryText;
         borderColor = ext.tonalBorder;
@@ -284,7 +286,6 @@ class AppEmptyState extends StatelessWidget {
         borderColor = ext.errorText.withValues(alpha: 0.25);
         break;
       case _EmptyStateVariant.loading:
-      case _EmptyStateVariant.standard:
         badgeBg = ext.surfaceAltColor;
         iconColor = ext.primaryText;
         borderColor = ext.borderHairline;

@@ -18,6 +18,7 @@ const {
   parseSubtitleTextToTranscript,
   parseTikTokHtml,
   parseInstagramEmbedHtml,
+  parseTwitterOEmbed,
   parseTwitterApiPayload,
   parseFacebookHtml,
   parseRedditListingJson,
@@ -406,13 +407,13 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
       sourceUrl: "https://www.tiktok.com/@chef/video/7400001",
       thumbnailUrl: "https://pbs.twimg.com/ext_tw_video_thumb/123/img.jpg",
       cover: "https://cdn.example.com/video_cover.webp",
-      play: "https://www.tikwm.com/video/media/play/7400001.mp4",
-      hdplay: "https://www.tikwm.com/video/media/hdplay/7400001.mp4",
+      play: "https://v16.tiktokcdn.com/video/media/play/7400001.mp4",
+      hdplay: "https://v16.tiktokcdn.com/video/media/hdplay/7400001.mp4",
       hls: "https://cdn.example.com/master.m3u8",
     });
     assert.deepEqual(urls, [
-      "https://www.tikwm.com/video/media/play/7400001.mp4",
-      "https://www.tikwm.com/video/media/hdplay/7400001.mp4",
+      "https://v16.tiktokcdn.com/video/media/play/7400001.mp4",
+      "https://v16.tiktokcdn.com/video/media/hdplay/7400001.mp4",
     ]);
     assert.equal(
         findDirectVideoUrl({
@@ -614,6 +615,16 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     );
   });
 
+  it("parseTwitterOEmbed parses official publish.twitter.com oEmbed blockquotes", () => {
+    const parsed = parseTwitterOEmbed({
+      author_name: "Home Cook",
+      html: "<blockquote class=\"twitter-tweet\"><p>Crispy Chili Egg\n2 eggs\n1 tbsp chili oil</p></blockquote>",
+    });
+    assert.equal(parsed.author, "Home Cook");
+    assert.match(parsed.caption, /2 eggs/);
+    assert.equal(parsed.title, "Crispy Chili Egg");
+  });
+
   it("extractRecipeItems separates multi-recipe video arrays and falls back to legacy single object", () => {
     const multi = extractRecipeItems({
       needsMoreContent: false,
@@ -648,5 +659,30 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     });
     assert.equal(legacy.length, 1);
     assert.equal(legacy[0].title, "Single Dish");
+  });
+
+  it("extractOutboundRecipeUrlFromText extracts blog or YouTube links from captions and skips self/store links", () => {
+    const {extractOutboundRecipeUrlFromText} = require("../src/video");
+    assert.equal(
+        extractOutboundRecipeUrlFromText(
+            "Full recipe at https://www.recipetineats.com/creamy-tuscan-chicken/, save for later!",
+            "https://www.instagram.com/reel/abc123/",
+        ),
+        "https://www.recipetineats.com/creamy-tuscan-chicken/",
+    );
+    assert.equal(
+        extractOutboundRecipeUrlFromText(
+            "Shop pans https://amzn.to/xyz or linktr.ee/chef -> https://youtu.be/dQw4w9WgXcQ",
+            "https://www.tiktok.com/@chef/video/123",
+        ),
+        "https://youtu.be/dQw4w9WgXcQ",
+    );
+    assert.equal(
+        extractOutboundRecipeUrlFromText(
+            "Check my profile https://www.tiktok.com/@chef and store https://shopee.co.id/pan",
+            "https://www.tiktok.com/@chef/video/123",
+        ),
+        null,
+    );
   });
 });

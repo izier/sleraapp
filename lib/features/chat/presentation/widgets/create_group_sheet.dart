@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
@@ -25,6 +26,7 @@ class CreateGroupSheet extends ConsumerStatefulWidget {
   const CreateGroupSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
+    if (!requireSignedInContext(context)) return;
     final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
@@ -405,7 +407,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                 loading: () => const Center(
                   child: Padding(
                     padding: EdgeInsets.all(AppSpacing.lg),
-                    child: AppleLoadingIndicator(size: 24),
+                    child: AppleLoadingIndicator.medium(),
                   ),
                 ),
                 error: (_, _) => const SizedBox.shrink(),

@@ -272,7 +272,6 @@ class SleraToast {
           route.startsWith('${RouteNames.kitchen}?') ||
           route == RouteNames.kitchen ||
           route == RouteNames.activity ||
-          route == RouteNames.chat ||
           route == RouteNames.profile;
       if (isShellBranchRoot) {
         router.go(route, extra: extra);

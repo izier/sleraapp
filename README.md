@@ -7,6 +7,21 @@
 **[ 📚 Documentation Portal ](./docs/README.md)** | **[ 👑 Master Product ](./docs/master/MASTER_PRODUCT.md)** | **[ 🗺️ Roadmap ](./docs/master/MASTER_ROADMAP.md)** | **[ ⚖️ Rights & Risk ](./docs/master/MASTER_RIGHTS_RISK.md)** | **[ 🏗️ Tech Architecture ](./docs/technical/TECH_ARCHITECTURE.md)** | **[ 🔒 Security Rules ](./docs/technical/TECH_SECURITY_RULES.md)** | **[ ⚡ Feed Engine ](./docs/technical/TECH_FEED_MODERATION.md)** | **[ 📜 Dev Gates ](./docs/technical/TECH_DEV_RULES_GATES.md)**
 ---
 
+## Current Stage & Product Reality
+
+`[Status: Pre-Release B2C Development — Do Not Misclassify Future Prototypes]`
+
+| Dimension | Ground-Truth State in Codebase |
+| :--- | :--- |
+| **Lifecycle Stage** | **Pre-release B2C consumer development** (internal/beta build `0.1.4+8`, not yet publicly launched). B2B catering, SaaS/POS, government, and DaaS remain strictly **future phases**. |
+| **Target Market** | **International / Global-First** (full English & Indonesian localization, global currency & region-aware store export, inline Metric/Imperial toggle). Indonesian sample datasets reflect developer familiarity, not a regional market cap. |
+| **Navigation Shell** | **4-tab `FloatingNavBar`** (`Home`, `Kitchen`, `Activity`, `Profile`) + iOS-style floating **Search** button beside the pill bar, with **Household Chat** placed in the Home top bar. Home features a **`For You \| Following` social feed** blending public recipes from creators with **Plates** (`Sajian` cook check-ins) from accounts you follow; Profile uses 3 tabs (`Recipes \| Plates \| Reposts`). |
+| **Core Differentiator** | **Legal, ToS-safe social & web recipe capture**: official YouTube, TikTok (`player/v1`), and Instagram (`/embed/captioned/`) step video embeds + 1-tap guided fallback (30 MB / 3 min local video upload / screenshots / caption paste); imported recipes default to `private`; third-party scrapers and duplicate client social scrapers removed. |
+| **Multi-Input Pantry** | **Zero receipt lock-in**: users fill their pantry via 2-step first-run onboarding + starter staples, **1-tap Pantry Stock Toggle** on recipe ingredients, **free Voice Capture** (all tiers), quick paste/text batch add, barcode scan, manual entry, and optional **3-tier global receipt OCR** (camera + gallery image). |
+| **Scoped Household Chat** | Lightweight in-app utility in the Home top bar for sharing recipes and lists without leaving Slera (**not** competing with WhatsApp/Telegram; WebRTC calls & ephemeral media parked in [`deferred_features/`](./deferred_features/README.md)). |
+| **Monetization Brand** | **Slera Sparks** (`10` Free / `60` Plus / `180` Pro monthly, rollover packs `+25`/`+75`, regional paywall emphasis, ad-free cooking). Pre-release native/rewarded ad units default off (`feature_ads_enabled = "false"` in [`remote_config.json`](./remote_config.json)) until store IDs are published. Backend Firestore collections retain `ai_credit_accounts` for schema compatibility. |
+| **Parked Modules & Dormant Flags** | Unused Horizon 2/3 prototypes are parked outside the active build in [`deferred_features/`](./deferred_features/README.md) (`chat_calls`, `chat_ephemeral`, `bites_video_feed`, `b2b_catering`, `market_radar`, `messaging_receipt_bot`) with kill-switches in [`remote_config.json`](./remote_config.json) & [`FeatureFlags`](./lib/app/config/feature_flags.dart). |
+
 ## Strategic Positioning
 
 Slera is **the execution and utility layer for food content**, not an open social video platform. Mainstream platforms (TikTok, Instagram, YouTube) own top-of-funnel discovery. Slera complements them by capturing the moment a user decides: *"See a food video anywhere → make it reliable, personalized, shoppable, and cookable."*
@@ -89,6 +104,7 @@ slera/
 │   ├── master/                   # Product strategy, roadmap, and rights-risk policy
 │   ├── technical/                # Architecture, security, feed, and engineering rules
 │   └── README.md                 # Documentation portal and operational references
+├── deferred_features/            # Parked Horizon 2/3 prototypes excluded from build
 ├── functions/                    # Node.js Firebase Cloud Functions backend
 │   ├── src/                      # Microservices (recipes, household, credits, social, price)
 │   └── index.js                  # Functions entry point
@@ -131,9 +147,9 @@ slera/
    AI_SERVICE_ENDPOINT=https://firebase.google.com/docs/ai
    ```
 
-3. **Generate Code**:
+3. **Generate Localizations**:
    ```bash
-   dart run build_runner build --delete-conflicting-outputs
+   flutter gen-l10n
    ```
 
 4. **Launch Application**:
@@ -153,4 +169,4 @@ slera/
 The authoritative product and technical documentation is in the [documentation portal](./docs/README.md). It also links the retained operational runbooks, audit history, changelog, design system, and rules-test matrix.
 
 ---
-**[ ⬆ Back to top ](#slera--consumer-kitchen-companion--food-intelligence-platform)**
+**[ ⬆ Back to top ](#slera--execution-layer-for-food-content)**

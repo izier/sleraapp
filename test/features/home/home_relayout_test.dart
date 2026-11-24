@@ -5,9 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/features/home/presentation/providers/home_filter_provider.dart';
-import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/features/home/presentation/widgets/home_daily_focus_card.dart';
 import 'package:slera/features/home/presentation/widgets/home_kitchen_pulse_strip.dart';
 import 'package:slera/features/home/presentation/widgets/home_quick_action_bar.dart';
@@ -39,20 +37,12 @@ Widget _wrapTestWidget(Widget child, {List<dynamic> overrides = const []}) {
 
 void main() {
   group('HomeQuickActionBar', () {
-    testWidgets('renders all 4 culinary quick actions', (tester) async {
+    testWidgets('renders core culinary quick actions', (tester) async {
       var callbackCalled = false;
 
       await tester.pumpWidget(
         _wrapTestWidget(
           HomeQuickActionBar(onReadyToCookTap: () => callbackCalled = true),
-          overrides: [
-            isFeatureGloballyEnabledProvider(
-              AppFeature.bitesVideoFeed,
-            ).overrideWithValue(true),
-            isFeatureGloballyEnabledProvider(
-              AppFeature.marketRadarTrends,
-            ).overrideWithValue(true),
-          ],
         ),
       );
       await tester.pumpAndSettle();
@@ -60,8 +50,8 @@ void main() {
       expect(find.text('Ready to Cook'), findsOneWidget);
       expect(find.text('AI Recipe'), findsOneWidget);
       expect(find.text('Meal Plan'), findsOneWidget);
-      expect(find.text('Slera Bites'), findsOneWidget);
-      expect(find.text('Slera Market Radar'), findsOneWidget);
+      expect(find.text('Slera Bites'), findsNothing);
+      expect(find.text('Slera Market Radar'), findsNothing);
 
       // Tap Ready to Cook
       await tester.tap(find.text('Ready to Cook'));
@@ -69,32 +59,6 @@ void main() {
 
       expect(callbackCalled, isTrue);
     });
-
-    testWidgets(
-      'hides Bites and Market Radar quick actions when globally disabled via Remote Config',
-      (tester) async {
-        await tester.pumpWidget(
-          _wrapTestWidget(
-            const HomeQuickActionBar(),
-            overrides: [
-              isFeatureGloballyEnabledProvider(
-                AppFeature.bitesVideoFeed,
-              ).overrideWithValue(false),
-              isFeatureGloballyEnabledProvider(
-                AppFeature.marketRadarTrends,
-              ).overrideWithValue(false),
-            ],
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Ready to Cook'), findsOneWidget);
-        expect(find.text('AI Recipe'), findsOneWidget);
-        expect(find.text('Meal Plan'), findsOneWidget);
-        expect(find.text('Slera Bites'), findsNothing);
-        expect(find.text('Slera Market Radar'), findsNothing);
-      },
-    );
 
     testWidgets('toggles filter state when tapping Ready to Cook', (
       tester,

@@ -15,15 +15,15 @@ void main() {
       expect(free.isPooled, isFalse);
 
       final plus = AiCreditPolicy.entitlementFor(SubscriptionTier.plus);
-      expect(plus.monthlyCredits, equals(180));
-      expect(plus.dailyGuardrail, equals(20));
+      expect(plus.monthlyCredits, equals(60));
+      expect(plus.dailyGuardrail, equals(15));
       expect(plus.maxAccounts, equals(2));
       expect(plus.maxKitchens, equals(1));
       expect(plus.isPooled, isTrue);
 
       final pro = AiCreditPolicy.entitlementFor(SubscriptionTier.pro);
-      expect(pro.monthlyCredits, equals(600));
-      expect(pro.dailyGuardrail, equals(50));
+      expect(pro.monthlyCredits, equals(180));
+      expect(pro.dailyGuardrail, equals(35));
       expect(pro.maxAccounts, equals(6));
       expect(pro.maxKitchens, equals(2));
       expect(pro.isPooled, isTrue);
@@ -38,6 +38,8 @@ void main() {
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeAdaptation), equals(1));
       expect(AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate), equals(1));
       expect(AiCreditPolicy.costFor(AiCreditAction.pantryMealSuggestion), equals(1));
+      expect(AiCreditPolicy.costFor(AiCreditAction.cookingVoiceHelp), equals(1));
+      expect(AiCreditPolicy.costFor(AiCreditAction.tasteRescueAi), equals(1));
     });
 
     test('formats periodId and dayId as expected in UTC', () {
@@ -156,11 +158,32 @@ void main() {
 
       expect(snapshot.isSignedIn, isTrue);
       expect(snapshot.tier, equals(SubscriptionTier.pro));
-      expect(snapshot.monthlyGranted, equals(600));
-      expect(snapshot.dailyGuardrail, equals(50));
+      expect(snapshot.monthlyGranted, equals(180));
+      expect(snapshot.dailyGuardrail, equals(35));
       expect(snapshot.dailyUsed, equals(5));
       expect(snapshot.accountId, equals('user_usr_pro_01'));
       expect(snapshot.periodId, equals('2026-10'));
+    });
+
+    test('parses rollover bonusCredits and computes totalAvailableCredits', () {
+      final now = DateTime.utc(2026, 11, 23);
+      const soloPlus = AppUser(
+        id: 'usr_plus_solo',
+        email: 'plus@slera.app',
+        subscriptionTier: SubscriptionTier.plus,
+      );
+
+      final snapshot = AiCreditSnapshot.fromPeriodDoc(
+        user: soloPlus,
+        now: now,
+        periodData: {'monthlyGranted': 60, 'monthlyUsed': 45, 'dailyUsed': 2, 'dailyDate': '2026-11-23'},
+        accountData: {'bonusCredits': 25},
+      );
+
+      expect(snapshot.accountId, equals('user_usr_plus_solo'));
+      expect(snapshot.monthlyRemaining, equals(15));
+      expect(snapshot.bonusCredits, equals(25));
+      expect(snapshot.totalAvailableCredits, equals(40));
     });
   });
 }

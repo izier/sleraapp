@@ -3,16 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../core/feature_flags/app_features.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -20,15 +18,17 @@ import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../lists/domain/entities/slera_list.dart';
 import '../../../lists/presentation/providers/lists_provider.dart';
 import '../../../lists/presentation/widgets/create_list_dialog.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
+import '../../../plates/presentation/providers/plate_providers.dart';
+import '../../../plates/presentation/widgets/plate_feed_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
-import '../../../social/presentation/widgets/bite_card.dart';
 import 'profile_user_recipes_tab.dart';
 
 class SavedRecipeListTab extends ConsumerStatefulWidget {
@@ -39,7 +39,7 @@ class SavedRecipeListTab extends ConsumerStatefulWidget {
 }
 
 class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
-  int _selectedSubTab = 0; // 0 = Recipes, 1 = Bites, 2 = Collections
+  int _selectedSubTab = 0; // 0 = Recipes, 1 = Posts, 2 = Collections
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -52,12 +52,7 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final showBites = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
-    );
-    final activeSubTab = (!showBites && _selectedSubTab == 1)
-        ? 0
-        : _selectedSubTab;
+    final activeSubTab = _selectedSubTab.clamp(0, 2);
 
     return Column(
       children: [
@@ -98,12 +93,11 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
-                  if (showBites)
-                    SleraTabItem(
-                      value: 1,
-                      label: t.bites,
-                      iconPair: AppIcons.video,
-                    ),
+                  SleraTabItem(
+                    value: 1,
+                    label: t.plates,
+                    iconPair: AppIcons.chat,
+                  ),
                   SleraTabItem(
                     value: 2,
                     label: t.collections,
@@ -112,15 +106,13 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                 ],
               ),
 
-              // Search bar for all subtabs (recipes, bites, collections)
+              // Search bar for saved recipes, posts, and collections
               const SizedBox(height: AppSpacing.sm),
               AppSearchBar(
                 controller: _searchController,
-                hintText: activeSubTab == 0
-                    ? t.searchForRecipe
-                    : (activeSubTab == 1
-                          ? t.searchSavedBites
-                          : t.searchCollections),
+                hintText: activeSubTab == 2
+                    ? t.searchCollections
+                    : t.searchForRecipe,
                 onChanged: (v) => setState(() => _query = v),
               ),
             ],
@@ -133,12 +125,102 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
             index: activeSubTab,
             children: [
               _SavedRecipesList(query: _query),
-              _SavedBitesList(query: _query),
+              _SavedPostsList(query: _query),
               _SavedCollectionsGrid(query: _query),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SavedPostsList extends ConsumerWidget {
+  const _SavedPostsList({required this.query});
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final savedAsync = ref.watch(savedPostsProvider);
+    final t = AppLocalizations.of(context)!;
+
+    return savedAsync.when(
+      data: (posts) {
+        final q = query.trim().toLowerCase();
+        final filtered = q.isEmpty
+            ? posts
+            : posts.where((p) {
+                return p.caption.toLowerCase().contains(q) ||
+                    (p.recipeTitle?.toLowerCase().contains(q) ?? false) ||
+                    p.authorName.toLowerCase().contains(q);
+              }).toList();
+
+        if (filtered.isEmpty && q.isNotEmpty) {
+          return AppEmptyState.searchEmpty(
+            query: query,
+            title: t.plateEmptySelfTitle,
+            message: t.tryAnotherSearchOrAddRecipe,
+            isFullPage: true,
+          );
+        }
+
+        if (posts.isEmpty) {
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
+              AppEmptyState.initial(
+                useSliver: true,
+                iconPair: AppIcons.bookmark,
+                title: t.savedPostsEmptyTitle,
+                message: t.savedPostsEmptySubtitle,
+              ),
+            ],
+          );
+        }
+
+        return RefreshIndicator.adaptive(
+          onRefresh: () async => ref.refresh(savedPostsProvider),
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            padding: const EdgeInsets.symmetric(
+              vertical: AppSpacing.screenPadding,
+            ),
+            itemCount: filtered.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, index) {
+              return AdaptiveContentWidth(
+                maxWidth:
+                    profileUsesBoundedContentForWidth(
+                      MediaQuery.sizeOf(context).width,
+                    )
+                    ? null
+                    : double.infinity,
+                padding: EdgeInsets.symmetric(
+                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                ),
+                child: PlateFeedCard(plate: filtered[index]),
+              );
+            },
+          ),
+        );
+      },
+      loading: () => const Center(child: AppleLoadingIndicator()),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
+          child: AppEmptyState.error(
+            title: t.errorSomethingWentWrong,
+            message: e.toString(),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -245,46 +327,41 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final social = ref.read(socialActionsProvider.notifier);
 
-    return PopupMenuButton<String>(
-      icon: AppIcon(
-        AppIcons.ellipsisVertical,
-        color: ext.textSecondary,
-        size: AppIconSize.control,
+    return SleraIconButton.ghost(
+      appIcon: AppIcons.more,
+      size: SleraIconButtonSize.small,
+      iconColor: ext.textSecondary,
+      tooltip: t.menu,
+      onPressed: () => AppBottomSheet.showActionMenu(
+        context: context,
+        items: [
+          SleraActionSheetItem(
+            title: t.activeCooking,
+            svgAsset: SleraIcons.flame,
+            iconColor: ext.errorText,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'cooking'),
+          ),
+          SleraActionSheetItem(
+            title: t.cookAsap,
+            svgAsset: SleraIcons.timer,
+            iconColor: ext.warningText,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'asap'),
+          ),
+          SleraActionSheetItem(
+            title: t.planned,
+            svgAsset: SleraIcons.calendar_schedule,
+            iconColor: ext.primaryText,
+            onTap: () => social.togglePlan(recipe.id, false, type: 'planned'),
+          ),
+          SleraActionSheetItem(
+            title: t.remove,
+            svgAsset: SleraIcons.trash,
+            destructive: true,
+            showDividerBefore: true,
+            onTap: () => social.toggleSave(recipe.id, true),
+          ),
+        ],
       ),
-      onSelected: (value) {
-        if (value == 'remove') {
-          social.toggleSave(recipe.id, true);
-        } else {
-          social.togglePlan(recipe.id, false, type: value);
-        }
-      },
-      itemBuilder: (context) => [
-        SleraPopupMenuItem(
-          value: 'cooking',
-          text: t.activeCooking,
-          svgAsset: SleraIcons.flame,
-          color: ext.errorText,
-        ),
-        SleraPopupMenuItem(
-          value: 'asap',
-          text: t.cookAsap,
-          svgAsset: SleraIcons.timer,
-          color: ext.warningText,
-        ),
-        SleraPopupMenuItem(
-          value: 'planned',
-          text: t.planned,
-          svgAsset: SleraIcons.calendar_schedule,
-          color: ext.primaryText,
-        ),
-        const PopupMenuDivider(),
-        SleraPopupMenuItem(
-          value: 'remove',
-          text: t.remove,
-          svgAsset: SleraIcons.trash,
-          isDestructive: true,
-        ),
-      ],
     );
   }
 }
@@ -293,97 +370,8 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
 // 2. INDIVIDUAL SAVED BITES (VIDEO POSTS)
 // ─────────────────────────────────────────────────────────────
 
-class _SavedBitesList extends ConsumerWidget {
-  const _SavedBitesList({this.query = ''});
-  final String query;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final savedBitesAsync = ref.watch(savedBitesProvider);
-    final t = AppLocalizations.of(context)!;
-
-    return savedBitesAsync.when(
-      data: (bites) {
-        final filtered = bites.where((b) {
-          final q = query.toLowerCase();
-          return b.title.toLowerCase().contains(q) ||
-              b.caption.toLowerCase().contains(q) ||
-              b.creatorName.toLowerCase().contains(q) ||
-              b.category.toLowerCase().contains(q) ||
-              (b.recipeTitle?.toLowerCase().contains(q) ?? false);
-        }).toList();
-
-        if (filtered.isEmpty && query.isNotEmpty) {
-          return AppEmptyState.searchEmpty(
-            query: query,
-            title: t.noSavedBitesFound,
-            message: t.noSavedBitesFoundQuery(query),
-            isFullPage: true,
-          );
-        }
-
-        if (bites.isEmpty) {
-          return Center(
-            child: AppEmptyState.initial(
-              iconPair: AppIcons.video,
-              title: t.noSavedBites,
-              message: t.noSavedBitesDesc,
-            ),
-          );
-        }
-
-        return RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(savedBitesProvider),
-          child: GridView.builder(
-            padding: EdgeInsets.fromLTRB(
-              SleraBreakpoints.contentSidePaddingForWidth(
-                MediaQuery.sizeOf(context).width,
-                compactPadding: AppSpacing.screenPadding,
-              ),
-              AppSpacing.md,
-              SleraBreakpoints.contentSidePaddingForWidth(
-                MediaQuery.sizeOf(context).width,
-                compactPadding: AppSpacing.screenPadding,
-              ),
-              AppSpacing.xl,
-            ),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              mainAxisSpacing: AppSpacing.md,
-              crossAxisSpacing: AppSpacing.md,
-              childAspectRatio: 0.68,
-            ),
-            itemCount: filtered.length,
-            itemBuilder: (context, index) {
-              final bite = filtered[index];
-              return BiteCard(
-                bite: bite,
-                showModerationStatus: false,
-                onTap: () => context.push(
-                  RouteNames.videoFeed,
-                  extra: {'biteId': bite.id},
-                ),
-              );
-            },
-          ),
-        );
-      },
-      loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          child: AppEmptyState.error(
-            title: t.errorTitle,
-            message: e.toString(),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────
-// 3. COLLECTIONS GRID (NAMED & COLLABORATIVE)
+// 2. COLLECTIONS GRID (NAMED & COLLABORATIVE)
 // ─────────────────────────────────────────────────────────────
 
 class _SavedCollectionsGrid extends ConsumerWidget {

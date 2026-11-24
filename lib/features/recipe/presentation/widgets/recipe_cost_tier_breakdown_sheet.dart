@@ -3,11 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -25,7 +23,6 @@ import '../../../shopping/domain/entities/regional_price_index.dart';
 import '../../../shopping/domain/services/regional_price_index_service.dart';
 import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
 import '../providers/recipe_cost_provider.dart';
-import 'catering_quotation_sheet.dart';
 import 'ingredient_substitution_sheet.dart';
 
 class IngredientTierBreakdown {
@@ -956,18 +953,13 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  ClipRRect(
-                    borderRadius: AppRadius.xsRadius,
-                    child: LinearProgressIndicator(
-                      value: sharePct.clamp(0.0, 1.0),
-                      minHeight: 4,
-                      backgroundColor: ext.surfaceAltColor,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        index == 0
-                            ? AppColors.primary
-                            : AppColors.primary.withValues(alpha: 0.6),
-                      ),
-                    ),
+                  AppleLinearProgressIndicator(
+                    value: sharePct.clamp(0.0, 1.0),
+                    height: 4,
+                    color: index == 0
+                        ? AppColors.primary
+                        : AppColors.primary.withValues(alpha: 0.6),
+                    backgroundColor: ext.surfaceAltColor,
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Align(
@@ -1008,30 +1000,6 @@ class _CogsMarginSimulatorView extends StatelessWidget {
             );
           },
         ),
-        if (FeatureFlags.enableB2BCatering) ...[
-          const SizedBox(height: AppSpacing.lg),
-          SleraButton.filled(
-            onPressed: () => CateringQuotationSheet.show(
-              context,
-              recipeTitle: recipe.title,
-              servings: scaledServings,
-              sellingPricePerServing: sellingPrice,
-              cogsPerServing: cogsPerServing,
-              grandTotalCogs: grandTotal,
-              currency: currency,
-              personalization: personalization,
-              topCostDrivers: costDrivers,
-              scale: scale,
-            ),
-            icon: const AppIcon(
-              AppIcons.docText,
-              selected: true,
-              size: AppIconSize.inline,
-            ),
-            label: t.exportQuotationButton,
-            width: double.infinity,
-          ),
-        ],
         const SizedBox(height: AppSpacing.md),
       ],
     );

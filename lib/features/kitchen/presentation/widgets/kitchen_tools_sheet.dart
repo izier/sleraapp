@@ -2,21 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
-import '../../../pantry/presentation/widgets/subwidgets/receipt_forwarder_pairing_sheet.dart';
-import '../../../shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 
 class KitchenToolsSheet extends ConsumerWidget {
   const KitchenToolsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    if (!requireSignedInContext(context)) return Future.value();
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
@@ -29,9 +26,6 @@ class KitchenToolsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
-    final showMarketRadar = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.marketRadarTrends),
-    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -53,34 +47,6 @@ class KitchenToolsSheet extends ConsumerWidget {
             PantryChefSheet.show(context);
           },
         ),
-        if (showMarketRadar) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            svgIcon: SleraIcons.chart_pieFill,
-            iconColor: ext.successText,
-            iconBg: ext.successBg,
-            title: t.marketRadarBannerTitle,
-            subtitle: t.marketRadarBannerSubtitle,
-            onTap: () {
-              Navigator.pop(context);
-              SleraMarketRadarSheet.show(context);
-            },
-          ),
-        ],
-        if (FeatureFlags.enableMessagingReceiptForwarder) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            svgIcon: SleraIcons.chat_bubble_2Fill,
-            iconColor: ext.infoText,
-            iconBg: ext.infoBg,
-            title: t.receiptForwarderTitle,
-            subtitle: t.receiptForwarderSubtitle,
-            onTap: () {
-              Navigator.pop(context);
-              ReceiptForwarderPairingSheet.show(context);
-            },
-          ),
-        ],
         const SizedBox(height: AppSpacing.sm),
         _ToolTile(
           svgIcon: SleraIcons.person_2Fill,

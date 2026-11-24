@@ -7,6 +7,8 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../providers/grocery_ecommerce_provider.dart';
 
@@ -75,12 +77,75 @@ class GroceryCartExportSheet extends ConsumerWidget {
         color: ext.infoText,
       ),
       (
+        platform: GroceryEcommercePlatform.walmart,
+        title: 'Walmart',
+        subtitle: t.storeInstacartDesc,
+        icon: AppIcons.bag,
+        color: ext.primaryText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.tesco,
+        title: 'Tesco',
+        subtitle: t.storeTescoDesc,
+        icon: AppIcons.shopping,
+        color: ext.infoText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.amazonUk,
+        title: 'Amazon UK',
+        subtitle: t.storeAmazonUkDesc,
+        icon: AppIcons.bag,
+        color: ext.warningText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.carrefour,
+        title: 'Carrefour',
+        subtitle: t.storeCarrefourDesc,
+        icon: AppIcons.shopping,
+        color: ext.infoText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.amazonEu,
+        title: 'Amazon Grocery',
+        subtitle: t.storeAmazonEuDesc,
+        icon: AppIcons.bag,
+        color: ext.warningText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.woolworths,
+        title: 'Woolworths',
+        subtitle: t.storeWoolworthsDesc,
+        icon: AppIcons.shopping,
+        color: ext.successText,
+      ),
+      (
+        platform: GroceryEcommercePlatform.coles,
+        title: 'Coles',
+        subtitle: t.storeColesDesc,
+        icon: AppIcons.bag,
+        color: ext.errorText,
+      ),
+      (
         platform: GroceryEcommercePlatform.whatsapp,
         title: t.storeClipboardWhatsApp,
         subtitle: t.storeClipboardDesc,
         icon: AppIcons.chat,
         color: ext.successText,
       ),
+    ];
+
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final locale = Localizations.localeOf(context);
+    final allowedPlatforms = GroceryEcommerceService.platformsForRegion(
+      region: personalization.region,
+      countryCode: locale.countryCode,
+      languageCode: locale.languageCode,
+    );
+    final filteredPlatforms = [
+      for (final allowed in allowedPlatforms)
+        ...platforms.where((p) => p.platform == allowed),
     ];
 
     return Column(
@@ -92,10 +157,24 @@ class GroceryCartExportSheet extends ConsumerWidget {
           style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
           textAlign: TextAlign.center,
         ),
+        const SizedBox(height: AppSpacing.sm),
+        SleraButton.tonal(
+          label: t.copyFullShoppingList,
+          icon: const AppIcon(AppIcons.copy, size: AppIconSize.inline),
+          onPressed: items.isEmpty
+              ? null
+              : () async {
+                  final copied = await service.copyCartToClipboard(items);
+                  if (copied && context.mounted) {
+                    Navigator.pop(context);
+                    SleraToast.success(context, t.shoppingCartCopied);
+                  }
+                },
+        ),
         const SizedBox(height: AppSpacing.md),
         SleraGroupedSection(
           children: [
-            for (final p in platforms)
+            for (final p in filteredPlatforms)
               SleraListTile(
                 leadingIcon: p.icon,
                 leadingTone: p.color,
@@ -120,6 +199,12 @@ class GroceryCartExportSheet extends ConsumerWidget {
                 },
               ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.groceryStoreRegionalHint,
+          style: AppTypography.caption1.copyWith(color: ext.textTertiary),
+          textAlign: TextAlign.center,
         ),
       ],
     );

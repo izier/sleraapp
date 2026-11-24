@@ -633,8 +633,31 @@ class CookingNotifier extends StateNotifier<CookingState> {
   }) async {
     if (_finishingRecipeIds.contains(recipeId)) return null;
     final session = state.sessions[recipeId];
+    if (session == null) return null;
     final user = ref.read(authStateProvider).value;
-    if (session == null || user == null) return null;
+    if (user == null) {
+      await _cancelSessionTimerAlarms(recipeId, session.timers);
+      final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+      nextSessions.remove(recipeId);
+      state = state.copyWith(
+        sessions: nextSessions,
+        activeRecipeId: state.activeRecipeId == recipeId
+            ? (nextSessions.isNotEmpty ? nextSessions.keys.first : null)
+            : state.activeRecipeId,
+      );
+      _syncTickerState();
+      _syncOngoingNotification();
+      if (!nextSessions.values.any((s) => s.alarmActive)) {
+        unawaited(ref.read(soundServiceProvider).stopLoop());
+      }
+      if (nextSessions.isEmpty) {
+        ref.read(cookingPipVisibleProvider.notifier).state = false;
+      }
+      return const CookingCompletionResult(
+        historyId: '',
+        pantryChanged: false,
+      );
+    }
 
     _finishingRecipeIds.add(recipeId);
     try {
@@ -861,7 +884,6 @@ class CookingNotifier extends StateNotifier<CookingState> {
                     lineData['quantityConfidence'] = 1.0;
                     lineData['identityConfidence'] = 1.0;
                     lineData['status'] = 'in_stock';
-                    lineData['lastConfirmedAt'] = FieldValue.serverTimestamp();
                     lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
                   }
               }
@@ -931,6 +953,10 @@ class CookingNotifier extends StateNotifier<CookingState> {
           : state.activeRecipeId,
     );
     _syncTickerState();
+    _syncOngoingNotification();
+    if (!nextSessions.values.any((s) => s.alarmActive)) {
+      unawaited(ref.read(soundServiceProvider).stopLoop());
+    }
     await _deleteCachedSessions(user.id);
 
     if (nextSessions.isEmpty) {
@@ -1719,45 +1745,46 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
   Future<void> cancelCooking(String recipeId) async {
     final user = ref.read(authStateProvider).value;
-    if (user == null) return;
-
     final session = state.sessions[recipeId];
-    final batch = FirebaseFirestore.instance.batch();
-    batch.delete(
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.id)
-          .collection('active_cooking_sessions')
-          .doc(recipeId),
-    );
 
-    final planDoc = FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.id)
-        .collection('cooking_plans')
-        .doc(_parentRecipeId(recipeId));
-    batch.delete(planDoc);
-    if (_parentRecipeId(recipeId) != recipeId) {
+    if (user != null) {
+      final batch = FirebaseFirestore.instance.batch();
       batch.delete(
         FirebaseFirestore.instance
             .collection('users')
             .doc(user.id)
-            .collection('cooking_plans')
+            .collection('active_cooking_sessions')
             .doc(recipeId),
       );
-    }
 
-    try {
-      await batch.commit();
-    } catch (e, st) {
-      FirestorePermissionLogger.logIfPermissionDenied(
-        feature: 'CookingSessions',
-        operation: 'cancelCookingBatch',
-        path: 'users/${user.id}/active_cooking_sessions/$recipeId',
-        error: e,
-        stackTrace: st,
-      );
-      Logger.error('cancelCooking batch commit failed for $recipeId', e, st);
+      final planDoc = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.id)
+          .collection('cooking_plans')
+          .doc(_parentRecipeId(recipeId));
+      batch.delete(planDoc);
+      if (_parentRecipeId(recipeId) != recipeId) {
+        batch.delete(
+          FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.id)
+              .collection('cooking_plans')
+              .doc(recipeId),
+        );
+      }
+
+      try {
+        await batch.commit();
+      } catch (e, st) {
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'CookingSessions',
+          operation: 'cancelCookingBatch',
+          path: 'users/${user.id}/active_cooking_sessions/$recipeId',
+          error: e,
+          stackTrace: st,
+        );
+        Logger.error('cancelCooking batch commit failed for $recipeId', e, st);
+      }
     }
 
     if (session != null) {
@@ -1774,7 +1801,12 @@ class CookingNotifier extends StateNotifier<CookingState> {
     );
     _syncTickerState();
     _syncOngoingNotification();
-    await _deleteCachedSessions(user.id);
+    if (!nextSessions.values.any((s) => s.alarmActive)) {
+      unawaited(ref.read(soundServiceProvider).stopLoop());
+    }
+    if (user != null) {
+      await _deleteCachedSessions(user.id);
+    }
 
     // Ensure providers are reset and PiP is hidden
     ref.read(isCookingPageActiveProvider.notifier).state = false;

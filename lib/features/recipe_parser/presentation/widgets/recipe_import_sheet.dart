@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/buttons/slera_filter_chip.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
@@ -18,13 +19,14 @@ import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/widgets/ads/earn_ai_credits_ad_button.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../recipe/presentation/widgets/editor_list_items.dart';
@@ -33,6 +35,7 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../services/analytics/kitchen_metrics_tracker.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../domain/services/recipe_import_input.dart';
 import '../providers/recipe_parser_provider.dart';
@@ -43,6 +46,7 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
   final String? initialInput;
 
   static Future<void> show(BuildContext context, {String? initialInput}) {
+    if (!requireSignedInContext(context)) return Future.value();
     final container = ProviderScope.containerOf(context, listen: false);
     container.read(isImportSheetVisibleProvider.notifier).state = true;
     return AppBottomSheet.show<void>(
@@ -63,6 +67,7 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
 class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
   var _startedInitialInput = false;
   var _selectedMultiIndex = 0;
+  final Set<String> _trackedFallbackJobIds = {};
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
   final ImagePicker _imagePicker = ImagePicker();
@@ -98,6 +103,9 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     if (input == null || input.isEmpty) return;
 
     _startedInitialInput = true;
+    _inputController
+      ..text = input
+      ..selection = TextSelection.collapsed(offset: input.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _parseWithSpendConfirmation(input);
@@ -105,12 +113,7 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
   }
 
   bool _ensureSignedIn(AppLocalizations t) {
-    if (ref.read(authStateProvider).value != null) return true;
-    final router = GoRouter.of(context);
-    SleraToast.info(context, t.guestActionRequiresSignIn);
-    if (mounted) Navigator.of(context).pop();
-    router.push(RouteNames.auth);
-    return false;
+    return requireSignedInUser(context, ref, popCurrentSheet: true);
   }
 
   Future<void> _parseWithSpendConfirmation(String input) async {
@@ -144,12 +147,15 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
               ? AiCreditAction.recipeVideoImport
               : AiCreditAction.recipeWebImport);
     final cost = AiCreditPolicy.costFor(creditAction);
+    final snapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.recipeParser,
       cost: cost,
       detail: t.recipeImportCreditHint(cost),
+      currentTier: snapshot?.tier,
+      remainingSparks: snapshot?.totalAvailableCredits,
     );
     if (!confirmed || !mounted) return;
 
@@ -174,12 +180,15 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
         ? AiCreditAction.recipeVideoImport
         : AiCreditAction.recipeTextImport;
     final cost = AiCreditPolicy.costFor(creditAction);
+    final snapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.recipeParser,
       cost: cost,
       detail: t.recipeImportCreditHint(cost),
+      currentTier: snapshot?.tier,
+      remainingSparks: snapshot?.totalAvailableCredits,
     );
     if (!confirmed || !mounted) return;
 
@@ -204,7 +213,10 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
 
     XFile? picked;
     try {
-      picked = await _imagePicker.pickVideo(source: ImageSource.gallery);
+      picked = await _imagePicker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 3),
+      );
     } catch (e, st) {
       Logger.warn('RecipeImportSheet: pickVideo failed: $e\n$st');
       return;
@@ -216,18 +228,23 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     if (bytes.length > RecipeParserController.maxLocalVideoBytes) {
       SleraToast.error(
         context,
-        'Video file is too large (max 95 MB). Please choose a shorter clip.',
+        t.recipeImportVideoTooLarge(
+          RecipeParserController.maxLocalVideoBytes ~/ (1024 * 1024),
+        ),
       );
       return;
     }
 
     final cost = AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport);
+    final snapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.recipeParser,
       cost: cost,
       detail: t.recipeImportCreditHint(cost),
+      currentTier: snapshot?.tier,
+      remainingSparks: snapshot?.totalAvailableCredits,
     );
     if (!confirmed || !mounted) return;
 
@@ -284,12 +301,15 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     if (parts.isEmpty || !mounted) return;
 
     final cost = AiCreditPolicy.costFor(AiCreditAction.recipeTextImport);
+    final snapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
     final confirmed = await confirmAiCreditSpend(
       context,
       t: t,
       action: t.recipeParser,
       cost: cost,
       detail: t.recipeImportCreditHint(cost),
+      currentTier: snapshot?.tier,
+      remainingSparks: snapshot?.totalAvailableCredits,
     );
     if (!confirmed || !mounted) return;
 
@@ -308,22 +328,55 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     final state = ref.watch(recipeParserControllerProvider);
     final creditSnapshot = ref.watch(aiCreditSnapshotProvider).asData?.value;
 
+    ref.listen<AsyncValue<RecipeImportJob?>>(recipeParserControllerProvider, (
+      _,
+      next,
+    ) {
+      final job = next.asData?.value;
+      if (job != null &&
+          job.status == RecipeImportStatus.needsMoreContent &&
+          _trackedFallbackJobIds.add(job.id)) {
+        final lower = _inputController.text.toLowerCase();
+        final platform = lower.contains('tiktok')
+            ? 'tiktok'
+            : (lower.contains('instagram')
+                  ? 'instagram'
+                  : (lower.contains('youtu') ? 'youtube' : 'other'));
+        try {
+          ref
+              .read(kitchenMetricsTrackerProvider)
+              .trackImportFallbackShown(
+                platform: platform,
+                reason: 'needs_more_content',
+              );
+        } catch (_) {}
+      }
+    });
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (creditSnapshot != null) ...[
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: SleraBadge(
-              icon: AppIcons.aiSparkles,
-              label: t.aiCreditMonthlyRemaining(
-                creditSnapshot.monthlyRemaining,
-                creditSnapshot.monthlyGranted,
-              ),
-              tone: creditSnapshot.monthlyRemaining > 0
-                  ? SleraBadgeTone.ai
-                  : SleraBadgeTone.warning,
-              compact: true,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SleraBadge(
+                  icon: AppIcons.aiSparkles,
+                  label: t.aiCreditMonthlyRemaining(
+                    creditSnapshot.monthlyRemaining,
+                    creditSnapshot.monthlyGranted,
+                  ),
+                  tone: creditSnapshot.monthlyRemaining > 0
+                      ? SleraBadgeTone.ai
+                      : SleraBadgeTone.warning,
+                  compact: true,
+                ),
+                const EarnAiCreditsAdButton(compact: true),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -367,40 +420,39 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                 SleraButton.tonal(
                   size: SleraButtonSize.small,
                   icon: const AppIcon(
-                    AppIcons.video,
+                    AppIcons.camera,
                     size: AppIconSize.inline,
                   ),
-                  label: t.chatVideo,
-                  onPressed: _pickAndParseVideo,
+                  label: t.importFromPhoto,
+                  onPressed: () async {
+                    if (kIsWeb) {
+                      await _pickAndParsePhotos(source: ImageSource.gallery);
+                      return;
+                    }
+                    final source = await AppBottomSheet.showImageSourcePicker(
+                      context,
+                      title: t.importFromPhoto,
+                    );
+                    if (source == null || !mounted) return;
+                    await _pickAndParsePhotos(source: source);
+                  },
                 ),
-                SleraButton.tonal(
-                  size: SleraButtonSize.small,
-                  icon: const AppIcon(
-                    AppIcons.gallery,
-                    size: AppIconSize.inline,
-                  ),
-                  label: t.chatAttachPhoto,
-                  onPressed: () =>
-                      _pickAndParsePhotos(source: ImageSource.gallery),
-                ),
-                if (!kIsWeb)
-                  SleraButton.tonal(
-                    size: SleraButtonSize.small,
-                    icon: const AppIcon(
-                      AppIcons.camera,
-                      size: AppIconSize.inline,
-                    ),
-                    label: t.chatCamera,
-                    onPressed: () =>
-                        _pickAndParsePhotos(source: ImageSource.camera),
-                  ),
               ],
             ),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
         state.when(
-          data: (job) => _ImportStatus(job: job, t: t),
+          data: (job) => _ImportStatus(
+            job: job,
+            t: t,
+            onUploadVideo: _pickAndParseVideo,
+            onUploadPhotos: () =>
+                _pickAndParsePhotos(source: ImageSource.gallery),
+            onPasteCaption: _pasteFromClipboard,
+            onDismissFallback: () =>
+                ref.read(recipeParserControllerProvider.notifier).reset(),
+          ),
           loading: () => Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: _StatusRow(text: t.parsingInBackground),
@@ -514,10 +566,21 @@ class _ImportSheetActions extends ConsumerWidget {
 }
 
 class _ImportStatus extends StatelessWidget {
-  const _ImportStatus({required this.job, required this.t});
+  const _ImportStatus({
+    required this.job,
+    required this.t,
+    this.onUploadVideo,
+    this.onUploadPhotos,
+    this.onPasteCaption,
+    this.onDismissFallback,
+  });
 
   final RecipeImportJob? job;
   final AppLocalizations t;
+  final VoidCallback? onUploadVideo;
+  final VoidCallback? onUploadPhotos;
+  final VoidCallback? onPasteCaption;
+  final VoidCallback? onDismissFallback;
 
   @override
   Widget build(BuildContext context) {
@@ -542,8 +605,88 @@ class _ImportStatus extends StatelessWidget {
       return _StatusRow(text: t.parsingInBackground);
     }
 
+    if (job!.status == RecipeImportStatus.needsMoreContent) {
+      return SleraCard.tonal(
+        borderRadius: AppRadius.card,
+        padding: const EdgeInsets.all(AppSpacing.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppIcon(
+                  AppIcons.video,
+                  color: ext.primaryText,
+                  size: AppIconSize.control,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    t.recipeImportSocialFallbackTitle,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                ),
+                if (onDismissFallback != null)
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.close,
+                    size: SleraIconButtonSize.small,
+                    onPressed: onDismissFallback,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              t.recipeImportSocialFallbackBody,
+              style: AppTypography.caption1.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (onUploadVideo != null)
+                  SleraButton.filled(
+                    size: SleraButtonSize.small,
+                    icon: const AppIcon(
+                      AppIcons.video,
+                      size: AppIconSize.inline,
+                    ),
+                    label: t.recipeImportUploadVideoAction,
+                    onPressed: onUploadVideo,
+                  ),
+                if (onUploadPhotos != null)
+                  SleraButton.tonal(
+                    size: SleraButtonSize.small,
+                    icon: const AppIcon(
+                      AppIcons.gallery,
+                      size: AppIconSize.inline,
+                    ),
+                    label: t.recipeImportUploadScreenshotsAction,
+                    onPressed: onUploadPhotos,
+                  ),
+                if (onPasteCaption != null)
+                  SleraButton.tonal(
+                    size: SleraButtonSize.small,
+                    icon: const AppIcon(
+                      AppIcons.copy,
+                      size: AppIconSize.inline,
+                    ),
+                    label: t.recipeImportPasteCaptionAction,
+                    onPressed: onPasteCaption,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     if (job!.status == RecipeImportStatus.error ||
-        job!.status == RecipeImportStatus.needsMoreContent ||
         job!.status == RecipeImportStatus.importError) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,7 +722,7 @@ class _StatusRow extends StatelessWidget {
 
     return Row(
       children: [
-        const AppleLoadingIndicator(size: 18, strokeWidth: 2),
+        const AppleLoadingIndicator.small(),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
@@ -853,13 +996,16 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       if (!context.mounted) return;
 
                       final router = GoRouter.of(context);
+                      final navigator = Navigator.of(context);
                       SleraToast.success(
                         context,
                         t.recipeImported,
                         actionLabel: t.openRecipe,
                         openRoute: RouteNames.recipeDetailPath(id),
                       );
-                      Navigator.of(context).pop();
+                      if (navigator.canPop()) {
+                        navigator.pop();
+                      }
                       router.push(RouteNames.recipeDetailPath(id));
                     },
               isLoading: isSaving,

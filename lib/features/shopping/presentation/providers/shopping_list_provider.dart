@@ -29,6 +29,7 @@ import 'package:slera/features/nutrition/domain/entities/sku_match_result.dart';
 import 'package:slera/features/nutrition/domain/services/sku_intelligence_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/gemini_receipt_parser.dart';
+import '../../../../services/ai/on_device_ocr_service.dart';
 import '../../../../services/media/image_optimization_service.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 
@@ -37,6 +38,10 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../../domain/services/purchase_unit_resolver.dart';
+
+final onDeviceOcrServiceProvider = Provider<OnDeviceOcrService>(
+  (ref) => const OnDeviceOcrService(),
+);
 
 Map<String, dynamic> _shoppingHistoryCostSnapshot(
   List<ShoppingListItem> items,
@@ -1432,6 +1437,37 @@ class ShoppingListController {
         .read(imageOptimizationServiceProvider)
         .optimizeReceiptImage(imageBytes);
     final receiptHash = sha256.convert(optimizedImage.bytes).toString();
+
+    final personalization =
+        _ref.read(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final fallbackCurrency = UserPersonalization.inferCurrencyForRegion(
+      personalization.region,
+    );
+
+    // Tier 1 (0 Sparks, on-device): ML Kit OCR + Indonesian retail regex.
+    onStage?.call(ReceiptProcessingStage.reading);
+    var ocrText = '';
+    if (!kIsWeb) {
+      final ocrService = _ref.read(onDeviceOcrServiceProvider);
+      try {
+        ocrText = await ocrService.recognizeTextFromBytes(optimizedImage.bytes);
+      } catch (_) {
+        ocrText = '';
+      }
+      final tier1Data = ocrService.tryParseIndonesianSupermarket(ocrText);
+      if (tier1Data != null && tier1Data.items.isNotEmpty) {
+        onStage?.call(ReceiptProcessingStage.reviewing);
+        return _buildPendingReceiptBatch(
+          data: tier1Data,
+          spend: null,
+          receiptHash: receiptHash,
+          personalization: personalization,
+        );
+      }
+    }
+
+    // Tiers 2 & 3 cost 1 Spark only after Tier 1 misses.
     onStage?.call(ReceiptProcessingStage.charging);
     final creditResult = await _ref
         .read(aiCreditServiceProvider)
@@ -1447,11 +1483,30 @@ class ShoppingListController {
     }
 
     final parser = _ref.read(receiptParserServiceProvider);
-    final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
-    final skuIntelligenceService = _ref.read(skuIntelligenceServiceProvider);
     try {
       onStage?.call(ReceiptProcessingStage.reading);
-      final data = await parser.parse(optimizedImage.bytes);
+      ReceiptData? data;
+
+      // Tier 2 (Fast Text AI, 1 Spark, Global): parse cleaned OCR text when legible.
+      final nonEmptyOcrLines = ocrText
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty)
+          .length;
+      if (nonEmptyOcrLines >= 3) {
+        data = await parser.parseFromOcrText(
+          ocrText,
+          fallbackCurrency: fallbackCurrency,
+        );
+      }
+
+      // Tier 3 (Vision AI fallback, 1 Spark): needed for web uploads or noisy photos.
+      if (data == null || data.items.isEmpty) {
+        data = await parser.parse(
+          optimizedImage.bytes,
+          fallbackCurrency: fallbackCurrency,
+        );
+      }
+
       if (data == null || data.items.isEmpty) {
         await refundReceiptBatch(
           PendingReceiptShoppingBatch(
@@ -1463,93 +1518,13 @@ class ShoppingListController {
       }
 
       onStage?.call(ReceiptProcessingStage.reviewing);
-      final personalization =
-          _ref.read(personalizationProvider).asData?.value ??
-          UserPersonalization.empty();
-      final now = DateTime.now().microsecondsSinceEpoch;
-      final resolvedDrafts = await Future.wait(
-        data.items.asMap().entries.map((entry) async {
-          final idx = entry.key;
-          final receiptItem = entry.value;
-          final input =
-              '${receiptItem.quantity} ${receiptItem.unit} ${receiptItem.name}';
-          final parsed = UnitConverter.parseSmart(input);
-          if (parsed.name.isEmpty) return null;
-
-          final analysis = IngredientAnalyzer.analyze(parsed.name);
-          final hasStore =
-              data.storeName != null && data.storeName!.isNotEmpty;
-          final lookupResults = await Future.wait<Object?>([
-            pantryIngredientService.resolveBrandToIngredient(parsed.name),
-            if (hasStore)
-              skuIntelligenceService.matchReceiptLineItem(
-                rawLine: receiptItem.rawLine.isNotEmpty
-                    ? receiptItem.rawLine
-                    : parsed.name,
-                storeNameOrChain: data.storeName!,
-                price: receiptItem.price > 0 ? receiptItem.price : null,
-              ),
-          ]);
-          var resolvedIngredientId = lookupResults[0] as String?;
-          var matchedExactPosAlias = false;
-          if (hasStore) {
-            final skuMatch = lookupResults[1]! as SkuMatchResult;
-            if (skuMatch.confidenceType == SkuMatchConfidence.exactAlias &&
-                skuMatch.matchedSku != null) {
-              resolvedIngredientId = skuMatch.matchedSku!.ingredientId;
-              matchedExactPosAlias = true;
-            }
-          }
-
-          final ingredientId =
-              resolvedIngredientId ??
-              PantryIngredientIds.localFromDisplayName(parsed.name);
-          final quantity = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
-          final receiptWarning = _receiptReviewWarning(receiptItem, data);
-          final personalizationWarning = _personalizationWarning(
-            parsed.name,
-            personalization,
-          );
-          final reviewId = 'receipt:${now + idx}';
-          return ReceiptShoppingDraft(
-            reviewId: reviewId,
-            reviewStatus: receiptItem.needsReview && !matchedExactPosAlias
-                ? receiptItem.confidence.clamp(0, 0.5).toDouble()
-                : receiptItem.confidence.clamp(0.75, 1).toDouble(),
-            item: ShoppingListItem(
-              id: '${now + idx}',
-              name: parsed.name,
-              quantity: quantity,
-              quantityValue: parsed.quantity,
-              quantityUnit: parsed.unit,
-              quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
-              category: receiptItem.category.isNotEmpty
-                  ? receiptItem.category
-                  : analysis.category,
-              storageType: analysis.storageType,
-              isChecked: !receiptItem.needsReview || matchedExactPosAlias,
-              pantrySynced: false,
-              createdAt: now + idx,
-              price: receiptItem.price > 0 ? receiptItem.price : null,
-              currency: data.currency,
-              warning: _combineWarnings([
-                receiptWarning,
-                personalizationWarning,
-              ]),
-              ingredientId: ingredientId,
-              needsMapping:
-                  !matchedExactPosAlias &&
-                  (resolvedIngredientId == null || receiptItem.needsReview),
-              storeName: data.storeName,
-              storeType: 'supermarket',
-              receiptId: 'receipt_$receiptHash',
-            ),
-          );
-        }),
+      final batch = await _buildPendingReceiptBatch(
+        data: data,
+        spend: creditResult.spend,
+        receiptHash: receiptHash,
+        personalization: personalization,
       );
-      final drafts = resolvedDrafts.whereType<ReceiptShoppingDraft>().toList();
-
-      if (drafts.isEmpty) {
+      if (batch == null) {
         await refundReceiptBatch(
           PendingReceiptShoppingBatch(
             drafts: const [],
@@ -1558,12 +1533,7 @@ class ShoppingListController {
         );
         return null;
       }
-
-      return PendingReceiptShoppingBatch(
-        drafts: drafts,
-        spend: creditResult.spend,
-        receiptData: data,
-      );
+      return batch;
     } catch (_) {
       await refundReceiptBatch(
         PendingReceiptShoppingBatch(
@@ -1573,6 +1543,104 @@ class ShoppingListController {
       );
       rethrow;
     }
+  }
+
+  Future<PendingReceiptShoppingBatch?> _buildPendingReceiptBatch({
+    required ReceiptData data,
+    required AiCreditSpend? spend,
+    required String receiptHash,
+    required UserPersonalization personalization,
+  }) async {
+    final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
+    final skuIntelligenceService = _ref.read(skuIntelligenceServiceProvider);
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final resolvedDrafts = await Future.wait(
+      data.items.asMap().entries.map((entry) async {
+        final idx = entry.key;
+        final receiptItem = entry.value;
+        final input =
+            '${receiptItem.quantity} ${receiptItem.unit} ${receiptItem.name}';
+        final parsed = UnitConverter.parseSmart(input);
+        if (parsed.name.isEmpty) return null;
+
+        final analysis = IngredientAnalyzer.analyze(parsed.name);
+        final hasStore = data.storeName != null && data.storeName!.isNotEmpty;
+        final lookupResults = await Future.wait<Object?>([
+          pantryIngredientService.resolveBrandToIngredient(parsed.name),
+          if (hasStore)
+            skuIntelligenceService.matchReceiptLineItem(
+              rawLine: receiptItem.rawLine.isNotEmpty
+                  ? receiptItem.rawLine
+                  : parsed.name,
+              storeNameOrChain: data.storeName!,
+              price: receiptItem.price > 0 ? receiptItem.price : null,
+            ),
+        ]);
+        var resolvedIngredientId = lookupResults[0] as String?;
+        var matchedExactPosAlias = false;
+        if (hasStore) {
+          final skuMatch = lookupResults[1]! as SkuMatchResult;
+          if (skuMatch.confidenceType == SkuMatchConfidence.exactAlias &&
+              skuMatch.matchedSku != null) {
+            resolvedIngredientId = skuMatch.matchedSku!.ingredientId;
+            matchedExactPosAlias = true;
+          }
+        }
+
+        final ingredientId =
+            resolvedIngredientId ??
+            PantryIngredientIds.localFromDisplayName(parsed.name);
+        final quantity = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
+        final receiptWarning = _receiptReviewWarning(receiptItem, data);
+        final personalizationWarning = _personalizationWarning(
+          parsed.name,
+          personalization,
+        );
+        final reviewId = 'receipt:${now + idx}';
+        return ReceiptShoppingDraft(
+          reviewId: reviewId,
+          reviewStatus: receiptItem.needsReview && !matchedExactPosAlias
+              ? receiptItem.confidence.clamp(0, 0.5).toDouble()
+              : receiptItem.confidence.clamp(0.75, 1).toDouble(),
+          item: ShoppingListItem(
+            id: '${now + idx}',
+            name: parsed.name,
+            quantity: quantity,
+            quantityValue: parsed.quantity,
+            quantityUnit: parsed.unit,
+            quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
+            category: receiptItem.category.isNotEmpty
+                ? receiptItem.category
+                : analysis.category,
+            storageType: analysis.storageType,
+            isChecked: !receiptItem.needsReview || matchedExactPosAlias,
+            pantrySynced: false,
+            createdAt: now + idx,
+            price: receiptItem.price > 0 ? receiptItem.price : null,
+            currency: data.currency,
+            warning: _combineWarnings([
+              receiptWarning,
+              personalizationWarning,
+            ]),
+            ingredientId: ingredientId,
+            needsMapping:
+                !matchedExactPosAlias &&
+                (resolvedIngredientId == null || receiptItem.needsReview),
+            storeName: data.storeName,
+            storeType: 'supermarket',
+            receiptId: 'receipt_$receiptHash',
+          ),
+        );
+      }),
+    );
+    final drafts = resolvedDrafts.whereType<ReceiptShoppingDraft>().toList();
+    if (drafts.isEmpty) return null;
+
+    return PendingReceiptShoppingBatch(
+      drafts: drafts,
+      spend: spend,
+      receiptData: data,
+    );
   }
 
   Future<void> refundReceiptBatch(PendingReceiptShoppingBatch? batch) async {
@@ -1842,49 +1910,42 @@ class ShoppingListController {
         ? user.displayName
         : user.username;
 
-    try {
-      final householdId = await _resolveHouseholdId(user);
-      final db = FirebaseFirestore.instance;
-      final listRef = db.collection('shopping_lists').doc(householdId);
-      final itemRef = listRef.collection('items').doc(id);
-
-      await itemRef.update({
-        'isChecked': isChecked,
-        'boughtByUserId': isChecked ? user.id : null,
-        'boughtByName': isChecked ? userName : null,
-      });
-
-      final delta = isChecked ? 1 : -1;
-      unawaited(
-        listRef
-            .set(
-              _shoppingListSummaryDelta(
-                householdId: householdId,
-                userId: user.id,
-                checkedCountDelta: delta,
-              ),
-              SetOptions(merge: true),
-            )
-            .catchError((e) {
-              FirestorePermissionLogger.logIfPermissionDenied(
-                feature: 'ShoppingList',
-                operation: 'toggleItemSummary',
-                path: 'shopping_lists/$householdId',
-                error: e,
-              );
-              Logger.warn('Error updating shopping list summary on toggle: $e');
-            }),
-      );
-    } catch (e) {
-      FirestorePermissionLogger.logIfPermissionDenied(
-        feature: 'ShoppingList',
-        operation: 'toggleItem',
-        path: 'shopping_lists/items/$id',
-        error: e,
-      );
-      Logger.error('Error toggling shopping item $id: $e');
-      rethrow;
-    }
+    await _mutateExistingItemById(
+      id,
+      (previous) => ShoppingListItem(
+        id: previous.id,
+        name: previous.name,
+        quantity: previous.quantity,
+        quantityValue: previous.quantityValue,
+        quantityUnit: previous.quantityUnit,
+        quantityIntent: previous.quantityIntent,
+        recipeNeededQuantityValue: previous.recipeNeededQuantityValue,
+        recipeNeededQuantityUnit: previous.recipeNeededQuantityUnit,
+        recipeNeededQuantityLabel: previous.recipeNeededQuantityLabel,
+        category: previous.category,
+        storageType: previous.storageType,
+        isChecked: isChecked,
+        pantrySynced: previous.pantrySynced,
+        createdAt: previous.createdAt,
+        recipeId: previous.recipeId,
+        recipeTitle: previous.recipeTitle,
+        price: previous.price,
+        currency: previous.currency,
+        warning: previous.warning,
+        ingredientId: previous.ingredientId,
+        needsMapping: previous.needsMapping,
+        city: previous.city,
+        district: previous.district,
+        subdistrict: previous.subdistrict,
+        addedByUserId: previous.addedByUserId,
+        addedByName: previous.addedByName,
+        boughtByUserId: isChecked ? user.id : null,
+        boughtByName: isChecked ? userName : null,
+        storeName: previous.storeName,
+        storeType: previous.storeType,
+        receiptId: previous.receiptId,
+      ),
+    );
     return false;
   }
 
@@ -2227,7 +2288,14 @@ class ShoppingListController {
         if (existing != null &&
             existing.id.isNotEmpty &&
             existing.name.isNotEmpty) {
-          final merged = [existing];
+          if (existing.isChecked != candidate.isChecked) {
+            checkedCountDelta +=
+                (candidate.isChecked ? 1 : 0) - (existing.isChecked ? 1 : 0);
+          }
+          final alignedExisting = existing.isChecked == candidate.isChecked
+              ? existing
+              : existing.copyWith(isChecked: candidate.isChecked);
+          final merged = [alignedExisting];
           mergeShoppingItemIntoList(merged, candidate);
           next = merged.single.copyWith(id: candidate.id);
         } else {
@@ -2383,8 +2451,13 @@ class ShoppingListController {
             : ShoppingListItem.fromMap(targetData);
 
         var writeItem = next;
+        var targetWasChecked = false;
         if (target != null && target.id.isNotEmpty && target.name.isNotEmpty) {
-          final merged = [target];
+          targetWasChecked = target.isChecked;
+          final alignedTarget = target.isChecked == next.isChecked
+              ? target
+              : target.copyWith(isChecked: next.isChecked);
+          final merged = [alignedTarget];
           mergeShoppingItemIntoList(merged, next);
           writeItem = merged.single.copyWith(id: next.id);
         }
@@ -2397,7 +2470,7 @@ class ShoppingListController {
         final itemCountDelta = target == null ? 0 : -1;
         final checkedCountDelta = target == null
             ? newChecked - oldChecked
-            : -oldChecked;
+            : -oldChecked + (newChecked - (targetWasChecked ? 1 : 0));
         transaction.set(
           listRef,
           _shoppingListSummaryDelta(

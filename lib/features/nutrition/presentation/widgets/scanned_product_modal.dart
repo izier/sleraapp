@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -20,7 +21,7 @@ import 'nutriscore_badge.dart';
 import 'product_nutrition_sheet.dart';
 
 /// Modal sheet shown immediately when a barcode is scanned.
-class ScannedProductModal extends ConsumerWidget {
+class ScannedProductModal extends ConsumerStatefulWidget {
   const ScannedProductModal({super.key, required this.product});
   final OpenFoodFactsProduct product;
 
@@ -32,11 +33,22 @@ class ScannedProductModal extends ConsumerWidget {
     );
   }
 
-  Future<void> _addToPantry(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<ScannedProductModal> createState() =>
+      _ScannedProductModalState();
+}
+
+class _ScannedProductModalState extends ConsumerState<ScannedProductModal> {
+  var _isSubmitting = false;
+
+  Future<void> _addToPantry() async {
+    if (_isSubmitting) return;
     final t = AppLocalizations.of(context)!;
+    if (!requireSignedInUser(context, ref, popCurrentSheet: true)) return;
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
+    setState(() => _isSubmitting = true);
     try {
       final householdId = await resolvePantryHouseholdId(user);
       await ref
@@ -45,68 +57,83 @@ class ScannedProductModal extends ConsumerWidget {
             userId: user.id,
             householdId: householdId,
             actorUserId: user.id,
-            barcode: product.barcode,
-            storeName: product.stores.isNotEmpty ? product.stores.first : null,
+            barcode: widget.product.barcode,
+            storeName: widget.product.stores.isNotEmpty
+                ? widget.product.stores.first
+                : null,
             draft: (
-              name: product.displayName,
+              name: widget.product.displayName,
               amount: 1.0,
-              unit: product.quantity ?? 'pcs',
+              unit: widget.product.quantity ?? 'pcs',
               confidence: ConfidenceLevel.high,
             ),
           );
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        SleraToast.success(
-          context,
-          t.addedProductToPantry(product.displayName),
-          actionLabel: t.tapToView,
-          openRoute: '${RouteNames.kitchen}?tab=pantry',
-        );
-      }
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
+      SleraToast.success(
+        context,
+        t.addedProductToPantry(widget.product.displayName),
+        actionLabel: t.tapToView,
+        openRoute: '${RouteNames.kitchen}?tab=pantry',
+      );
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
         SleraToast.error(context, t.errorSomethingWentWrong);
       }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  Future<void> _addToShoppingList(BuildContext context, WidgetRef ref) async {
+  Future<void> _addToShoppingList() async {
+    if (_isSubmitting) return;
     final t = AppLocalizations.of(context)!;
+    if (!requireSignedInUser(context, ref, popCurrentSheet: true)) return;
 
+    setState(() => _isSubmitting = true);
     try {
       await ref
           .read(shoppingListControllerProvider)
           .addItem(
-            name: product.displayName,
-            quantity: product.quantity ?? '1 pack',
-            category: product.category ?? 'Other',
+            name: widget.product.displayName,
+            quantity: widget.product.quantity ?? '1 pack',
+            category: widget.product.category ?? 'Other',
             storageType: 'Pantry',
-            storeName: product.stores.isNotEmpty ? product.stores.first : null,
+            storeName: widget.product.stores.isNotEmpty
+                ? widget.product.stores.first
+                : null,
           );
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        SleraToast.success(
-          context,
-          t.shoppingItemAdded,
-          actionLabel: t.tapToView,
-          openRoute: '${RouteNames.kitchen}?tab=shopping',
-        );
-      }
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
+      SleraToast.success(
+        context,
+        t.shoppingItemAdded,
+        actionLabel: t.tapToView,
+        openRoute: '${RouteNames.kitchen}?tab=shopping',
+      );
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
         SleraToast.error(context, t.errorSomethingWentWrong);
       }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _findRecipes(BuildContext context) {
-    Navigator.of(context).pop();
-    final searchQuery = product.name.split(' ').take(2).join(' ');
-    context.push('${RouteNames.search}?q=${Uri.encodeComponent(searchQuery)}');
+  void _findRecipes() {
+    if (_isSubmitting) return;
+    final router = GoRouter.of(context);
+    final navigator = Navigator.of(context);
+    final searchQuery = widget.product.name.split(' ').take(2).join(' ').trim();
+    if (navigator.canPop()) navigator.pop();
+    router.push('${RouteNames.search}?q=${Uri.encodeComponent(searchQuery)}');
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final product = widget.product;
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final personalization = ref.watch(personalizationProvider).asData?.value;
@@ -232,7 +259,7 @@ class ScannedProductModal extends ConsumerWidget {
           children: [
             Expanded(
               child: SleraButton.filled(
-                onPressed: () => _addToPantry(context, ref),
+                onPressed: _isSubmitting ? null : _addToPantry,
                 icon: const AppIcon(
                   AppIcons.pantry,
                   selected: true,
@@ -245,7 +272,7 @@ class ScannedProductModal extends ConsumerWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: SleraButton.tonal(
-                onPressed: () => _addToShoppingList(context, ref),
+                onPressed: _isSubmitting ? null : _addToShoppingList,
                 icon: const AppIcon(
                   AppIcons.shopping,
                   selected: true,
@@ -262,7 +289,7 @@ class ScannedProductModal extends ConsumerWidget {
 
         // Secondary Action: Find Recipes using this ingredient
         SleraButton.outlined(
-          onPressed: () => _findRecipes(context),
+          onPressed: _isSubmitting ? null : _findRecipes,
           icon: const AppIcon(AppIcons.recipes, size: AppIconSize.inline),
           label: t.cookWithThis,
           width: double.infinity,

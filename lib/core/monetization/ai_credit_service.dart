@@ -178,7 +178,7 @@ class AiCreditService {
         data: {
           'action': action.id,
           'sourceId': sourceId,
-          'tier': user.subscriptionTier.id,
+          'tier': user.effectiveSubscriptionTier().id,
           'householdId': user.currentHouseholdId,
         },
         options: Options(headers: await _headers(idToken)),

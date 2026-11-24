@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../monetization/ai_credit_policy.dart';
+
 /// Keeps `users_public/{uid}` in sync with searchable fields from `users/{uid}`.
 /// Matches rules: public collection readable by any signed-in user for search.
 class UsersPublicSync {
@@ -28,8 +30,24 @@ class UsersPublicSync {
       'displayName': private['displayName']?.toString() ?? '',
     };
 
-    if (private['subscriptionTier'] != null) {
-      data['subscriptionTier'] = private['subscriptionTier'].toString();
+    if (private['subscriptionTier'] != null ||
+        private['subscriptiontier'] != null ||
+        private['tier'] != null) {
+      final rawTier = SubscriptionTier.fromUserMap(private);
+      final status = SubscriptionStatus.fromId(
+        private['subscriptionStatus']?.toString(),
+      );
+      final rawExpires = private['subscriptionExpiresAtMillis'];
+      final expiresAtMillis = rawExpires == null
+          ? null
+          : (rawExpires is num
+                ? rawExpires.toInt()
+                : int.tryParse(rawExpires.toString()));
+      data['subscriptionTier'] = AiCreditPolicy.resolveEffectiveTier(
+        rawTier: rawTier,
+        status: status,
+        expiresAtMillis: expiresAtMillis,
+      ).id;
     }
     if (private['avatarUrl'] != null) {
       data['avatarUrl'] = private['avatarUrl'].toString();

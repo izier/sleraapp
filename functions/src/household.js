@@ -1,11 +1,12 @@
 const {onRequest} = require("firebase-functions/v2/https");
+const crypto = require("crypto");
 const {
   db,
   FieldValue,
   HOUSEHOLD_REGION,
   safeString,
   entitlementForUserData,
-  verifyRequestUser,
+  verifyServerAuth,
   createNotification,
   NOTIFICATION_TYPE,
 } = require("./config");
@@ -22,7 +23,7 @@ const invitehouseholdmember = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -139,7 +140,7 @@ const removehouseholdmember = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -216,15 +217,41 @@ const joinhousehold = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
 
-      const householdId = safeString(req.body && req.body.householdId, 128);
-      if (!householdId || householdId.startsWith("private_")) {
+      const requestedCode = safeString(
+          (req.body && (req.body.inviteCode || req.body.householdId)) || "",
+          128,
+      ).trim();
+      if (!requestedCode || requestedCode.startsWith("private_")) {
         return res.status(400).json({error: "invalid-household-id"});
       }
+
+      let householdId = requestedCode;
+      let matchedBySecretCode = false;
+      const codeQuery = await db
+          .collection("households")
+          .where("inviteCode", "==", requestedCode.toUpperCase())
+          .limit(1)
+          .get();
+      if (!codeQuery.empty) {
+        householdId = codeQuery.docs[0].id;
+        matchedBySecretCode = true;
+      }
+
+      const pendingInviteSnap = await db
+          .collection("household_invitations")
+          .where("householdId", "==", householdId)
+          .where("invitedUserId", "==", decoded.uid)
+          .where("status", "==", "pending")
+          .limit(1)
+          .get();
+      const pendingInviteRef = pendingInviteSnap.empty ?
+        null :
+        pendingInviteSnap.docs[0].ref;
 
       const householdRef = db.collection("households").doc(householdId);
       const userRef = db.collection("users").doc(decoded.uid);
@@ -262,6 +289,18 @@ const joinhousehold = onRequest(
           };
         }
 
+        const secretInviteMatches = matchedBySecretCode || (
+          typeof household.inviteCode === "string" &&
+          household.inviteCode.length > 0 &&
+          household.inviteCode.toUpperCase() === requestedCode.toUpperCase()
+        );
+        if (!secretInviteMatches && !pendingInviteRef) {
+          return {
+            status: 403,
+            body: {error: "invitation-required"},
+          };
+        }
+
         if (memberIds.length >= entitlement.maxAccounts) {
           return {
             status: 409,
@@ -273,6 +312,12 @@ const joinhousehold = onRequest(
         }
 
         const nextMemberIds = [...memberIds, decoded.uid];
+        if (pendingInviteRef) {
+          transaction.update(pendingInviteRef, {
+            status: "accepted",
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
         transaction.update(householdRef, {
           memberIds: nextMemberIds,
           updatedAt: FieldValue.serverTimestamp(),
@@ -285,6 +330,7 @@ const joinhousehold = onRequest(
           status: 200,
           body: {
             ok: true,
+            householdId,
             householdName: safeString(household.name, 120) || "Kitchen",
             memberCount: nextMemberIds.length,
           },
@@ -307,7 +353,7 @@ const accepthouseholdinvite = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -411,7 +457,7 @@ const declinehouseholdinvite = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -453,7 +499,7 @@ const cancelhouseholdinvite = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -495,7 +541,7 @@ const createhousehold = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -526,6 +572,7 @@ const createhousehold = onRequest(
       }
 
       const newHouseholdId = `household_${decoded.uid}_${Date.now()}`;
+      const inviteCode = crypto.randomBytes(6).toString("hex").toUpperCase();
       const householdRef = db.collection("households").doc(newHouseholdId);
 
       const batch = db.batch();
@@ -534,6 +581,7 @@ const createhousehold = onRequest(
         name,
         ownerId: decoded.uid,
         memberIds: [decoded.uid],
+        inviteCode,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
@@ -546,6 +594,7 @@ const createhousehold = onRequest(
       return res.status(200).json({
         ok: true,
         householdId: newHouseholdId,
+        inviteCode,
         name,
       });
     },
@@ -563,7 +612,7 @@ const switchhousehold = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }
@@ -614,7 +663,7 @@ const deletehousehold = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const decoded = await verifyRequestUser(req);
+      const decoded = await verifyServerAuth(req, true);
       if (!decoded) {
         return res.status(401).json({error: "unauthenticated"});
       }

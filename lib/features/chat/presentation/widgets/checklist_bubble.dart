@@ -14,6 +14,7 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
 
@@ -132,21 +133,18 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
             const SizedBox(height: AppSpacing.xs),
 
             // Progress Bar
-            ClipRRect(
-              borderRadius: AppRadius.pillRadius,
-              child: TweenAnimationBuilder<double>(
-                duration: AppAnimations.medium,
-                curve: AppAnimations.decelerate,
-                tween: Tween<double>(begin: 0.0, end: progress),
-                builder: (context, value, _) {
-                  return LinearProgressIndicator(
-                    value: value,
-                    minHeight: 5,
-                    backgroundColor: ext.surfaceAltColor,
-                    valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-                  );
-                },
-              ),
+            TweenAnimationBuilder<double>(
+              duration: AppAnimations.medium,
+              curve: AppAnimations.decelerate,
+              tween: Tween<double>(begin: 0.0, end: progress),
+              builder: (context, value, _) {
+                return AppleLinearProgressIndicator(
+                  value: value,
+                  height: 5,
+                  color: progressColor,
+                  backgroundColor: ext.surfaceAltColor,
+                );
+              },
             ),
 
             const SizedBox(height: AppSpacing.sm),

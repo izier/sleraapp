@@ -78,26 +78,15 @@ class UserPersonalization {
   }) {
     if (data == null) return UserPersonalization.empty(userId: userId);
 
-    // Mapping Unit System from Region if missing
-    String inferUnits(String region) {
-      if (region.isEmpty) return '';
-      if (region == 'USA' || region == 'Liberia' || region == 'Myanmar') {
-        return 'Imperial';
-      }
-      return 'Metric';
-    }
-
-    // Mapping Currency from Region if missing
-    String inferCurrency(String region) {
-      if (region.isEmpty) return '';
-      if (region == 'USA') return 'USD';
-      if (region == 'Indonesia') return 'IDR';
-      if (region == 'UK') return 'GBP';
-      if (region == 'Europe') return 'EUR';
-      return 'USD';
-    }
-
     final region = data['region']?.toString() ?? '';
+    final rawUnits = _normalizedUnitSystem(
+      data['unitSystem']?.toString() ?? '',
+    );
+    final rawCurrency = data['currency']?.toString().trim() ?? '';
+    final resolvedUnits =
+        rawUnits.isNotEmpty ? rawUnits : inferUnitsForRegion(region);
+    final resolvedCurrency =
+        rawCurrency.isNotEmpty ? rawCurrency : inferCurrencyForRegion(region);
 
     // Handle migration from single string fields to lists
     List<String> getShoppingHabits() {
@@ -126,11 +115,11 @@ class UserPersonalization {
       latitude: (data['latitude'] as num?)?.toDouble(),
       longitude: (data['longitude'] as num?)?.toDouble(),
       address: data['address']?.toString(),
-      unitSystem: data['unitSystem']?.toString() ?? inferUnits(region),
+      unitSystem: resolvedUnits,
       quantityDisplayStyle: QuantityDisplayStyle.fromName(
         data['quantityDisplayStyle']?.toString(),
       ),
-      currency: data['currency']?.toString() ?? inferCurrency(region),
+      currency: resolvedCurrency,
       householdSize: (data['householdSize'] as num?)?.toInt() ?? 1,
       householdAudience: _stringList(data['householdAudience']),
       appliances: _stringList(data['appliances']),
@@ -147,6 +136,41 @@ class UserPersonalization {
       wasSkipped: data['wasSkipped'] == true,
       wasSeen: data['wasSeen'] == true,
     );
+  }
+
+  static String inferUnitsForRegion(String region) {
+    final normalized = region.trim();
+    if (normalized.isEmpty) return '';
+    if (normalized == 'USA' ||
+        normalized == 'Liberia' ||
+        normalized == 'Myanmar') {
+      return 'Imperial';
+    }
+    return 'Metric';
+  }
+
+  static String inferCurrencyForRegion(String region) {
+    final normalized = region.trim().toLowerCase();
+    if (normalized.isEmpty) return '';
+    if (normalized.contains('indonesia') || normalized == 'id') return 'IDR';
+    if (normalized == 'usa' ||
+        normalized == 'us' ||
+        normalized.contains('united states')) {
+      return 'USD';
+    }
+    if (normalized == 'canada' || normalized == 'ca') return 'CAD';
+    if (normalized == 'uk' ||
+        normalized == 'gb' ||
+        normalized.contains('united kingdom')) {
+      return 'GBP';
+    }
+    if (normalized.contains('europe') || normalized == 'eu') return 'EUR';
+    if (normalized.contains('australia') || normalized == 'au') return 'AUD';
+    if (normalized.contains('japan') || normalized == 'jp') return 'JPY';
+    if (normalized.contains('korea') || normalized == 'kr') return 'KRW';
+    if (normalized.contains('mexico') || normalized == 'mx') return 'MXN';
+    if (normalized.contains('india') || normalized == 'in') return 'INR';
+    return 'USD';
   }
 
   final String? userId;
@@ -230,13 +254,28 @@ class UserPersonalization {
     final cached = _currencyFormatCache[cacheKey];
     if (cached != null) return cached;
 
-    final symbol = currency == 'IDR'
-        ? 'Rp'
-        : (currency == 'USD' ? '\$' : currency);
+    final code = currency.trim().toUpperCase();
+    final symbol = switch (code) {
+      'IDR' => 'Rp',
+      'USD' => '\$',
+      'GBP' => '£',
+      'EUR' => '€',
+      'JPY' => '¥',
+      'KRW' => '₩',
+      'INR' => '₹',
+      'AUD' => 'A\$',
+      'CAD' => 'C\$',
+      'MXN' => 'MX\$',
+      '' => '\$',
+      _ => '$code ',
+    };
+    final zeroDecimal = code == 'IDR' || code == 'JPY' || code == 'KRW';
     final fmt = NumberFormat.currency(
       symbol: symbol,
-      decimalDigits: 0,
-      locale: region == 'Indonesia' ? 'id_ID' : 'en_US',
+      decimalDigits: zeroDecimal ? 0 : 2,
+      locale: code == 'IDR' || (code.isEmpty && region == 'Indonesia')
+          ? 'id_ID'
+          : 'en_US',
     );
     if (_currencyFormatCache.length > 32) _currencyFormatCache.clear();
     _currencyFormatCache[cacheKey] = fmt;
@@ -258,6 +297,16 @@ class UserPersonalization {
   }
 
   Map<String, dynamic> toMap({required bool complete, required bool skipped}) {
+    final trimmedUnits = unitSystem.trim();
+    final normalizedUnits = _normalizedUnitSystem(trimmedUnits);
+    final effectiveUnits = trimmedUnits.isEmpty
+        ? inferUnitsForRegion(region)
+        : normalizedUnits;
+    final trimmedCurrency = currency.trim();
+    final effectiveCurrency = trimmedCurrency.isNotEmpty
+        ? trimmedCurrency
+        : inferCurrencyForRegion(region);
+
     return {
       'region': _capText(region, 80),
       'city': _capOptionalText(city, 80),
@@ -271,9 +320,9 @@ class UserPersonalization {
           ? longitude
           : null,
       'address': _capOptionalText(address, 300),
-      'unitSystem': _normalizedUnitSystem(unitSystem),
+      'unitSystem': effectiveUnits,
       'quantityDisplayStyle': quantityDisplayStyle.name,
-      'currency': _capText(currency, 10),
+      'currency': _capText(effectiveCurrency, 10),
       'householdSize': householdSize.clamp(1, 30),
       'householdAudience': _capList(householdAudience, 20),
       'appliances': _capList(appliances, 40),

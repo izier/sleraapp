@@ -3,7 +3,7 @@
 **Tanggal Berlaku:** 19 Mei 2026  
 **Nama Aplikasi:** Slera  
 **Pengembang:** Faiz Irfanudin  
-**Email Kontak:** supportslera@gmail.com  
+**Email Kontak:** support@slera.app  
 
 Selamat datang di Slera. Ketentuan Layanan ini ("Ketentuan") mengatur akses dan penggunaan Anda atas aplikasi seluler, situs web, konten, dan layanan manajemen dapur Slera (secara kolektif disebut "Layanan").
 
@@ -16,7 +16,7 @@ Dengan membuat akun, mengakses, atau menggunakan Slera, Anda setuju untuk terika
 - Anda harus berusia minimal 13 tahun (atau usia legal minimum di negara Anda) untuk membuat akun dan menggunakan Slera.
 - Saat mendaftar akun, Anda wajib memberikan informasi yang akurat, terkini, dan lengkap.
 - Anda bertanggung jawab penuh untuk menjaga kerahasiaan kata sandi akun Anda dan seluruh aktivitas yang terjadi di bawah akun Anda.
-- Anda wajib segera memberi tahu kami di **supportslera@gmail.com** jika menemukan penggunaan akun tanpa izin atau pelanggaran keamanan.
+- Anda wajib segera memberi tahu kami di **support@slera.app** jika menemukan penggunaan akun tanpa izin atau pelanggaran keamanan.
 
 ---
 
@@ -29,7 +29,7 @@ Anda setuju untuk **TIDAK**:
 - Mengunggah, mengirimkan, atau menyebarkan konten yang memfitnah, cabul, melecehkan, mengandung kebencian, atau melanggar hak cipta / privasi pihak lain.
 - Mencoba membongkar kode sumber (reverse engineer), decompile, melakukan scraping massal, atau membebani infrastruktur server Slera.
 - Melewati atau meretas sistem keamanan App Check, token autentikasi, batas kuota, atau sistem pembayaran.
-- Membuat akun ganda secara massal untuk menyalahgunakan kuota AI gratis atau promosi.
+- Membuat akun ganda secara massal untuk menyalahgunakan kuota Slera Sparks gratis atau promosi.
 
 ---
 
@@ -65,7 +65,7 @@ Estimasi harga bahan dan perkiraan biaya resep yang ditampilkan di Slera adalah 
 ## 5. Langganan, Pembelian In-App, dan Pembayaran
 
 ### 5.1 Paket Gratis dan Berlangganan
-Slera menyediakan akses gratis dengan batasan standar, serta opsi langganan berbayar (seperti Slera Plus dan Slera Pro) yang memberikan kuota AI lebih besar, kapasitas akun keluarga lebih banyak, dan pengalaman bebas iklan.
+Slera menyediakan akses gratis dengan batasan standar, serta opsi langganan berbayar (seperti Slera Plus dan Slera Pro) yang memberikan kuota Slera Sparks lebih besar, kapasitas akun keluarga lebih banyak, dan pengalaman bebas iklan.
 
 ### 5.2 Penagihan Toko Aplikasi
 Pembelian dan perpanjangan langganan diproses langsung melalui **Google Play Store** atau **Apple App Store**. Biaya langganan ditagihkan di muka secara berulang (bulanan atau tahunan) sesuai pilihan Anda.
@@ -77,7 +77,7 @@ Anda dapat membatalkan langganan kapan saja melalui pengaturan langganan di Goog
 
 ## 6. Penghentian & Penghapusan Akun
 
-- Anda dapat menghapus akun Anda kapan saja melalui menu pengaturan aplikasi atau mengirim email ke **supportslera@gmail.com**.
+- Anda dapat menghapus akun Anda kapan saja melalui menu pengaturan aplikasi atau mengirim email ke **support@slera.app**.
 - Slera berhak menangguhkan atau menghentikan akses Anda ke Layanan jika Anda terbukti melanggar Ketentuan ini atau melakukan tindakan berbahaya/penipuan.
 
 ---
@@ -100,4 +100,4 @@ Jika Anda memiliki pertanyaan mengenai Ketentuan Layanan ini, silakan hubungi:
 
 **Slera Support**  
 **Pengembang:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  

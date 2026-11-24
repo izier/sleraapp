@@ -26,6 +26,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 
 final Map<String, NumberFormat> _landingCurrencyFormatCache = {};
 
@@ -906,14 +907,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: AppSpacing.xs6),
-                        ClipRRect(
-                          borderRadius: AppRadius.pillRadius,
-                          child: LinearProgressIndicator(
-                            value: importState.progress,
-                            backgroundColor: ext.surfaceAltColor,
-                            color: AppColors.primary,
-                            minHeight: 4,
-                          ),
+                        AppleLinearProgressIndicator(
+                          value: importState.progress,
+                          backgroundColor: ext.surfaceAltColor,
                         ),
                       ] else if (importState.isImported) ...[
                         // Parsed Card Result (mimicking RecipeCard design)
@@ -1031,7 +1027,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               AppIcon(
-                                AppIcons.ellipsisVertical,
+                                AppIcons.more,
                                 color: ext.textTertiary,
                                 size: AppIconSize.control,
                               ),
@@ -1253,16 +1249,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs6),
-                ClipRRect(
-                  borderRadius: AppRadius.pillRadius,
-                  child: LinearProgressIndicator(
-                    value: totalBudget > 0
-                        ? (currentTotal / totalBudget).clamp(0.0, 1.0)
-                        : 0.0,
-                    backgroundColor: ext.surfaceAltColor,
-                    color: AppColors.success,
-                    minHeight: 4,
-                  ),
+                AppleLinearProgressIndicator(
+                  value: totalBudget > 0
+                      ? (currentTotal / totalBudget).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: AppColors.success,
+                  backgroundColor: ext.surfaceAltColor,
                 ),
               ],
             ),
@@ -1360,14 +1352,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 const SizedBox(height: AppSpacing.md),
 
                 // Step Progress
-                ClipRRect(
-                  borderRadius: AppRadius.pillRadius,
-                  child: LinearProgressIndicator(
-                    value: (_activeStep + 1) / stepsList.length,
-                    color: AppColors.primary,
-                    backgroundColor: ext.surfaceAltColor,
-                    minHeight: 4,
-                  ),
+                AppleLinearProgressIndicator(
+                  value: (_activeStep + 1) / stepsList.length,
+                  backgroundColor: ext.surfaceAltColor,
                 ),
                 const SizedBox(height: AppSpacing.md),
 

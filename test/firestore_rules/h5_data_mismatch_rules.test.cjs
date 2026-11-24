@@ -304,11 +304,11 @@ describe('H5 Firestore data contract mismatch rules', function () {
     );
   });
 
-  it('allows sanitized parser cache creates and rejects relationship metadata', async () => {
+  it('blocks direct client writes to parsed_cache to prevent cache poisoning', async () => {
     const aliceDb = authed('alice');
     const cacheHash = 'a'.repeat(64);
 
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(aliceDb, `parsed_cache/${cacheHash}`), parsedRecipeSnapshot({
         sourceType: 'imported',
       })),
@@ -319,13 +319,27 @@ describe('H5 Firestore data contract mismatch rules', function () {
         title: 'Updated title',
       }),
     );
+  });
+
+  it('rejects malformed or client-side multi-recipe parsed_cache writes', async () => {
+    const aliceDb = authed('alice');
+    const validMultiHash = 'c'.repeat(64);
+    const cachedAt = Timestamp.fromDate(new Date('2026-06-04T00:00:00Z'));
+    const twoRecipes = [
+      parsedRecipeSnapshot({title: 'Lamb Curry'}),
+      parsedRecipeSnapshot({title: 'Garlic Naan'}),
+    ];
 
     await assertFails(
-      setDoc(doc(aliceDb, `parsed_cache/${'b'.repeat(64)}`), parsedRecipeSnapshot({
-        sourceType: 'imported',
-        parentRecipeId: 'parent_1',
-        variationKind: 'custom',
-      })),
+      setDoc(
+        doc(aliceDb, `parsed_cache/${validMultiHash}`),
+        parsedRecipeSnapshot({
+          sourceType: 'imported',
+          recipes: twoRecipes,
+          canonicalUrl: 'https://example.com/recipe',
+          cachedAt,
+        }),
+      ),
     );
   });
 
@@ -654,6 +668,72 @@ describe('H5 Firestore data contract mismatch rules', function () {
         doc(aliceDb, 'users/alice/cooking_plans/recipe_1'),
         planDataBadHousehold
       )
+    );
+  });
+
+  it('maintains repostsCount server-only integrity across recipes and video_posts', async () => {
+    await seed('recipes/recipe_1', publicRecipe({authorId: 'alice', repostsCount: 4}));
+    await seed('video_posts/post_1', {
+      userId: 'alice',
+      creatorId: 'alice',
+      title: 'Quick Pasta',
+      caption: 'Five minutes',
+      videoUrl: 'https://firebasestorage.googleapis.com/v0/b/sleraapp/o/clip.mp4',
+      status: 'approved',
+      viewsCount: 10,
+      likesCount: 2,
+      repostsCount: 3,
+      createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    });
+
+    const aliceDb = authed('alice');
+
+    // Author can update non-aggregate fields when repostsCount already exists.
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'recipes/recipe_1'),
+        publicRecipe({
+          id: 'recipe_1',
+          authorId: 'alice',
+          title: 'Updated Public Recipe',
+          repostsCount: 4,
+        }),
+      ),
+    );
+
+    // Client cannot create a recipe with repostsCount or tamper with repostsCount.
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'recipes/recipe_spoof'),
+        publicRecipe({
+          id: 'recipe_spoof',
+          authorId: 'alice',
+          repostsCount: 5,
+        }),
+      ),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb, 'recipes/recipe_1'), {repostsCount: 99}),
+    );
+
+    // Client cannot create video_posts with non-zero repostsCount or tamper existing count.
+    await assertFails(
+      setDoc(doc(aliceDb, 'video_posts/post_bad'), {
+        userId: 'alice',
+        creatorId: 'alice',
+        title: 'Spoofed Repost Count',
+        videoUrl: 'https://firebasestorage.googleapis.com/v0/b/sleraapp/o/bad.mp4',
+        status: 'pending_review',
+        viewsCount: 0,
+        likesCount: 0,
+        repostsCount: 2,
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(aliceDb, 'video_posts/post_1'), {caption: 'Updated caption'}),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb, 'video_posts/post_1'), {repostsCount: 4}),
     );
   });
 });

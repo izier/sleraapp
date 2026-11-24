@@ -145,6 +145,7 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
                                     setState(() => _usernameError = null);
                                   }
                                 },
+                                onSubmitted: _isSaving ? null : _submit,
                               ),
                               const SizedBox(height: AppSpacing.lg),
                               SleraButton.filled(
@@ -192,14 +193,16 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
       if (!mounted) return;
       setState(() {
         _usernameError = localizeAuthError(e, t);
-        _isSaving = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _usernameError = t.errorUnknown;
-        _isSaving = false;
       });
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 }
@@ -209,11 +212,13 @@ class _UsernameInput extends StatelessWidget {
     required this.controller,
     required this.errorText,
     required this.onChanged,
+    this.onSubmitted,
   });
 
   final TextEditingController controller;
   final String? errorText;
   final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +235,10 @@ class _UsernameInput extends StatelessWidget {
         LengthLimitingTextInputFormatter(UsernamePolicy.maxLength),
       ],
       onChanged: onChanged,
-      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+      onSubmitted: (_) {
+        FocusScope.of(context).unfocus();
+        onSubmitted?.call();
+      },
       labelText: t.username,
       errorText: errorText,
       prefixAppIcon: AppIcons.at,

@@ -1,13 +1,14 @@
 import 'package:slera/app/shell/pages/app_shell.dart';
 import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('uses floating bottom navigation on compact phones', (
+  testWidgets('uses floating bottom navigation and floating search on compact phones', (
     tester,
   ) async {
+    var searchTapped = false;
     await _pumpAtSize(
       tester,
       const Size(390, 800),
@@ -16,12 +17,19 @@ void main() {
         items: _items,
         currentIndex: 0,
         onTap: (_) {},
+        onSearchTap: () => searchTapped = true,
+        searchTooltip: 'Search recipes',
       ),
     );
 
     expect(tester.takeException(), isNull);
     expect(find.byType(FloatingNavBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byTooltip('Search recipes'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Search recipes'));
+    await tester.pump();
+    expect(searchTapped, isTrue);
   });
 
   testWidgets('keeps floating navigation usable on mini widths', (
@@ -35,14 +43,18 @@ void main() {
         items: _items,
         currentIndex: 2,
         onTap: (_) {},
+        onSearchTap: () {},
+        searchTooltip: 'Search',
       ),
     );
 
     expect(tester.takeException(), isNull);
     expect(find.byType(FloatingNavBar), findsOneWidget);
+    expect(find.byTooltip('Search'), findsOneWidget);
   });
 
-  testWidgets('uses navigation rail on tablet widths', (tester) async {
+  testWidgets('uses navigation rail with search action on tablet widths', (tester) async {
+    var searchTapped = false;
     await _pumpAtSize(
       tester,
       const Size(900, 800),
@@ -51,6 +63,8 @@ void main() {
         items: _items,
         currentIndex: 1,
         onTap: (_) {},
+        onSearchTap: () => searchTapped = true,
+        searchTooltip: 'Search recipes',
       ),
     );
 
@@ -61,6 +75,9 @@ void main() {
       tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
       isFalse,
     );
+    await tester.tap(find.byTooltip('Search recipes'));
+    await tester.pump();
+    expect(searchTapped, isTrue);
   });
 
   testWidgets('uses extended navigation rail on desktop widths', (
@@ -72,7 +89,7 @@ void main() {
       AppShellNavigationFrame(
         body: const Text('body'),
         items: _items,
-        currentIndex: 4,
+        currentIndex: 3,
         onTap: (_) {},
       ),
     );
@@ -99,7 +116,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(find.text('88'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget);
 
     await _pumpAtSize(
       tester,
@@ -118,28 +135,23 @@ void main() {
 
 const _items = [
   BottomNavigationBarItem(
-    icon: Icon(CupertinoIcons.house),
-    activeIcon: Icon(CupertinoIcons.house_fill),
+    icon: AppIcon(AppIcons.home),
+    activeIcon: AppIcon(AppIcons.home, selected: true),
     label: 'Home',
   ),
   BottomNavigationBarItem(
-    icon: Icon(CupertinoIcons.archivebox),
-    activeIcon: Icon(CupertinoIcons.archivebox_fill),
+    icon: AppIcon(AppIcons.kitchen),
+    activeIcon: AppIcon(AppIcons.kitchen, selected: true),
     label: 'Kitchen',
   ),
   BottomNavigationBarItem(
-    icon: Icon(CupertinoIcons.rectangle_stack),
-    activeIcon: Icon(CupertinoIcons.rectangle_stack_fill),
+    icon: AppIcon(AppIcons.activity),
+    activeIcon: AppIcon(AppIcons.activity, selected: true),
     label: 'Activity',
   ),
   BottomNavigationBarItem(
-    icon: Icon(CupertinoIcons.chat_bubble),
-    activeIcon: Icon(CupertinoIcons.chat_bubble_fill),
-    label: 'Chat',
-  ),
-  BottomNavigationBarItem(
-    icon: Icon(CupertinoIcons.person),
-    activeIcon: Icon(CupertinoIcons.person_fill),
+    icon: AppIcon(AppIcons.profile),
+    activeIcon: AppIcon(AppIcons.profile, selected: true),
     label: 'Profile',
   ),
 ];

@@ -33,6 +33,7 @@ class Recipe {
     this.commentsCount = 0,
     this.savesCount = 0,
     this.plansCount = 0,
+    this.repostsCount = 0,
     this.ratingAverage = 0,
     this.ratingCount = 0,
     this.isLikedByMe = false,
@@ -80,6 +81,7 @@ class Recipe {
   final int commentsCount;
   final int savesCount;
   final int plansCount;
+  final int repostsCount;
   final double ratingAverage;
   final int ratingCount;
   final bool isLikedByMe;
@@ -127,6 +129,7 @@ class Recipe {
     int? commentsCount,
     int? savesCount,
     int? plansCount,
+    int? repostsCount,
     double? ratingAverage,
     int? ratingCount,
     bool? isLikedByMe,
@@ -174,6 +177,7 @@ class Recipe {
       commentsCount: commentsCount ?? this.commentsCount,
       savesCount: savesCount ?? this.savesCount,
       plansCount: plansCount ?? this.plansCount,
+      repostsCount: repostsCount ?? this.repostsCount,
       ratingAverage: ratingAverage ?? this.ratingAverage,
       ratingCount: ratingCount ?? this.ratingCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,

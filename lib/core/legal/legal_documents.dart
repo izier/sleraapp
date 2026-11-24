@@ -28,7 +28,7 @@ class LegalDocuments {
 **Effective date:** May 19, 2026  
 **App name:** Slera  
 **Developer:** Faiz Irfanudin  
-**Contact email:** supportslera@gmail.com  
+**Contact email:** support@slera.app  
 
 Slera is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Slera collects, uses, stores, shares, and protects user information when users access or use the Slera mobile application, website, and related services.
 
@@ -113,8 +113,8 @@ Slera integrates trusted third-party service providers:
 - **Firebase / Google Cloud**: Authentication, Cloud Firestore database, Cloud Storage, App Check, and Crashlytics. (https://firebase.google.com/support/privacy)
 - **Google Sign-In & Apple Sign-In**: Secure third-party authentication.
 - **Google Gemini AI**: Multimodal recipe parsing, OCR, and smart suggestions.
-- **Google Mobile Ads (AdMob)**: Serving non-intrusive advertisements for Free-tier users.
-- **In-App Billing (Google Play / Apple App Store)**: Processing subscription transactions. Full card details are processed directly by app store platforms and are never stored on Slera servers.
+- **Google Mobile Ads (AdMob)**: Serving optional ads for Free-tier users when enabled in production releases.
+- **In-App Billing (Google Play / Apple App Store) & RevenueCat**: Processing and verifying subscription and Slera Sparks purchases. Full card details are processed directly by app store platforms and are never stored on Slera servers.
 
 ---
 
@@ -141,8 +141,8 @@ Your data is retained for as long as your account remains active. When you delet
 
 You have the absolute right to delete your account and all associated data at any time:
 1. **In-App**: Navigate to **Settings > Account Settings > Delete Account**.
-2. **Web / Email**: Send a request to **supportslera@gmail.com** with the subject **"Delete my Slera account"** from your registered email address.
-3. **Web Portal**: Visit **https://slera.app/account-deletion** (when available).
+2. **Web / Email**: Send a request to **support@slera.app** with the subject **"Delete my Slera account"** from your registered email address.
+3. **Web Portal**: Visit **https://slera.app/account-deletion**.
 
 ---
 
@@ -152,7 +152,7 @@ For any privacy-related inquiries, data access requests, or concerns, please rea
 
 **Slera Support**  
 **Developer:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  
 ''';
 
   // ==========================================
@@ -163,7 +163,7 @@ For any privacy-related inquiries, data access requests, or concerns, please rea
 **Tanggal Berlaku:** 19 Mei 2026  
 **Nama Aplikasi:** Slera  
 **Pengembang:** Faiz Irfanudin  
-**Email Kontak:** supportslera@gmail.com  
+**Email Kontak:** support@slera.app  
 
 Slera adalah aplikasi manajemen resep, memasak, dan dapur pintar. Kebijakan Privasi ini menjelaskan bagaimana Slera mengumpulkan, menggunakan, menyimpan, membagikan, dan melindungi informasi pengguna saat Anda mengakses atau menggunakan aplikasi seluler, situs web, dan layanan terkait Slera.
 
@@ -248,8 +248,8 @@ Slera bekerja sama dengan penyedia layanan pihak ketiga yang terpercaya:
 - **Firebase / Google Cloud**: Autentikasi, basis data Cloud Firestore, Cloud Storage, App Check, dan Crashlytics. (https://firebase.google.com/support/privacy)
 - **Google Sign-In & Apple Sign-In**: Layanan masuk pihak ketiga yang aman.
 - **Google Gemini AI**: Pemrosesan multimodal resep, OCR struk, dan saran kuliner.
-- **Google Mobile Ads (AdMob)**: Penayangan iklan yang tidak mengganggu untuk pengguna paket Gratis.
-- **In-App Billing (Google Play / Apple App Store)**: Pemrosesan transaksi langganan. Detail kartu pembayaran diproses langsung oleh platform toko aplikasi dan tidak pernah disimpan di server Slera.
+- **Google Mobile Ads (AdMob)**: Penayangan iklan opsional untuk pengguna paket Gratis saat diaktifkan pada rilis produksi.
+- **In-App Billing (Google Play / Apple App Store) & RevenueCat**: Pemrosesan dan verifikasi transaksi langganan serta paket Slera Sparks. Detail kartu pembayaran diproses langsung oleh platform toko aplikasi dan tidak pernah disimpan di server Slera.
 
 ---
 
@@ -276,8 +276,8 @@ Data Anda disimpan selama akun Anda aktif. Saat akun dihapus, data pribadi, rese
 
 Anda berhak menghapus akun dan seluruh data terkait kapan saja:
 1. **Di Dalam Aplikasi**: Buka menu **Pengaturan > Pengaturan Akun > Hapus Akun**.
-2. **Melalui Email**: Kirim email ke **supportslera@gmail.com** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
-3. **Portal Web**: Kunjungi **https://slera.app/account-deletion** (bila tersedia).
+2. **Melalui Email**: Kirim email ke **support@slera.app** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
+3. **Portal Web**: Kunjungi **https://slera.app/account-deletion**.
 
 ---
 
@@ -287,7 +287,7 @@ Jika Anda memiliki pertanyaan, keluhan, atau permintaan terkait Kebijakan Privas
 
 **Slera Support**  
 **Pengembang:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  
 ''';
 
   // ==========================================
@@ -298,7 +298,7 @@ Jika Anda memiliki pertanyaan, keluhan, atau permintaan terkait Kebijakan Privas
 **Effective date:** May 19, 2026  
 **App name:** Slera  
 **Developer:** Faiz Irfanudin  
-**Contact email:** supportslera@gmail.com  
+**Contact email:** support@slera.app  
 
 Welcome to Slera. These Terms of Service ("Terms") govern your access to and use of the Slera mobile application, website, content, and kitchen management services (collectively, the "Service").
 
@@ -311,7 +311,7 @@ By creating an account, accessing, or using Slera, you agree to be bound by thes
 - You must be at least 13 years of age (or the minimum legal age in your country) to create an account and use Slera.
 - When creating an account, you must provide accurate, current, and complete information.
 - You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.
-- You agree to notify us immediately at **supportslera@gmail.com** of any unauthorized use or security breach of your account.
+- You agree to notify us immediately at **support@slera.app** of any unauthorized use or security breach of your account.
 
 ---
 
@@ -324,7 +324,7 @@ You agree **NOT** to:
 - Upload, post, or distribute content that is defamatory, obscene, harassing, hateful, or infringes on third-party intellectual property or privacy rights.
 - Attempt to reverse engineer, decompile, scrape, overload, or disrupt Slera servers, APIs, or infrastructure.
 - Circumvent or attempt to bypass App Check security, authentication tokens, rate limits, or paywalls.
-- Create multiple accounts to abuse free AI credits, promotions, or referral systems.
+- Create multiple accounts to abuse free Slera Sparks, promotions, or referral systems.
 
 ---
 
@@ -360,7 +360,7 @@ Estimated ingredient and recipe prices shown in Slera are approximations based o
 ## 5. Subscriptions, In-App Purchases, and Billing
 
 ### 5.1 Free and Paid Tiers
-Slera offers free access with standard limits, as well as optional paid subscription plans (such as Slera Plus and Slera Pro) that provide increased AI credits, expanded household accounts, and an ad-free experience.
+Slera offers free access with standard limits, as well as optional paid subscription plans (such as Slera Plus and Slera Pro) that provide more monthly Slera Sparks, expanded household accounts, and an ad-free experience.
 
 ### 5.2 Store Billing
 Purchases and subscriptions are processed directly through the **Apple App Store** or **Google Play Store**. Subscription fees are billed in advance on a recurring monthly or annual basis depending on your selection.
@@ -372,7 +372,7 @@ You can cancel your subscription at any time through your Google Play or Apple I
 
 ## 6. Termination & Account Deletion
 
-- You may terminate your account at any time via the in-app settings or by contacting **supportslera@gmail.com**.
+- You may terminate your account at any time via the in-app settings or by contacting **support@slera.app**.
 - Slera reserves the right to suspend or terminate your access to the Service immediately, without prior notice or liability, if you violate these Terms or engage in fraudulent or harmful conduct.
 
 ---
@@ -401,7 +401,7 @@ If you have any questions or concerns regarding these Terms of Service, please c
 
 **Slera Support**  
 **Developer:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  
 ''';
 
   // ==========================================
@@ -412,7 +412,7 @@ If you have any questions or concerns regarding these Terms of Service, please c
 **Tanggal Berlaku:** 19 Mei 2026  
 **Nama Aplikasi:** Slera  
 **Pengembang:** Faiz Irfanudin  
-**Email Kontak:** supportslera@gmail.com  
+**Email Kontak:** support@slera.app  
 
 Selamat datang di Slera. Ketentuan Layanan ini ("Ketentuan") mengatur akses dan penggunaan Anda atas aplikasi seluler, situs web, konten, dan layanan manajemen dapur Slera (secara kolektif disebut "Layanan").
 
@@ -425,7 +425,7 @@ Dengan membuat akun, mengakses, atau menggunakan Slera, Anda setuju untuk terika
 - Anda harus berusia minimal 13 tahun (atau usia legal minimum di negara Anda) untuk membuat akun dan menggunakan Slera.
 - Saat mendaftar akun, Anda wajib memberikan informasi yang akurat, terkini, dan lengkap.
 - Anda bertanggung jawab penuh untuk menjaga kerahasiaan kata sandi akun Anda dan seluruh aktivitas yang terjadi di bawah akun Anda.
-- Anda wajib segera memberi tahu kami di **supportslera@gmail.com** jika menemukan penggunaan akun tanpa izin atau pelanggaran keamanan.
+- Anda wajib segera memberi tahu kami di **support@slera.app** jika menemukan penggunaan akun tanpa izin atau pelanggaran keamanan.
 
 ---
 
@@ -438,7 +438,7 @@ Anda setuju untuk **TIDAK**:
 - Mengunggah, mengirimkan, atau menyebarkan konten yang memfitnah, cabul, melecehkan, mengandung kebencian, atau melanggar hak cipta / privasi pihak lain.
 - Mencoba membongkar kode sumber (reverse engineer), decompile, melakukan scraping massal, atau membebani infrastruktur server Slera.
 - Melewati atau meretas sistem keamanan App Check, token autentikasi, batas kuota, atau sistem pembayaran.
-- Membuat akun ganda secara massal untuk menyalahgunakan kuota AI gratis atau promosi.
+- Membuat akun ganda secara massal untuk menyalahgunakan kuota Slera Sparks gratis atau promosi.
 
 ---
 
@@ -474,7 +474,7 @@ Estimasi harga bahan dan perkiraan biaya resep yang ditampilkan di Slera adalah 
 ## 5. Langganan, Pembelian In-App, dan Pembayaran
 
 ### 5.1 Paket Gratis dan Berlangganan
-Slera menyediakan akses gratis dengan batasan standar, serta opsi langganan berbayar (seperti Slera Plus dan Slera Pro) yang memberikan kuota AI lebih besar, kapasitas akun keluarga lebih banyak, dan pengalaman bebas iklan.
+Slera menyediakan akses gratis dengan batasan standar, serta opsi langganan berbayar (seperti Slera Plus dan Slera Pro) yang memberikan kuota Slera Sparks lebih besar, kapasitas akun keluarga lebih banyak, dan pengalaman bebas iklan.
 
 ### 5.2 Penagihan Toko Aplikasi
 Pembelian dan perpanjangan langganan diproses langsung melalui **Google Play Store** atau **Apple App Store**. Biaya langganan ditagihkan di muka secara berulang (bulanan atau tahunan) sesuai pilihan Anda.
@@ -486,7 +486,7 @@ Anda dapat membatalkan langganan kapan saja melalui pengaturan langganan di Goog
 
 ## 6. Penghentian & Penghapusan Akun
 
-- Anda dapat menghapus akun Anda kapan saja melalui menu pengaturan aplikasi atau mengirim email ke **supportslera@gmail.com**.
+- Anda dapat menghapus akun Anda kapan saja melalui menu pengaturan aplikasi atau mengirim email ke **support@slera.app**.
 - Slera berhak menangguhkan atau menghentikan akses Anda ke Layanan jika Anda terbukti melanggar Ketentuan ini atau melakukan tindakan berbahaya/penipuan.
 
 ---
@@ -509,6 +509,6 @@ Jika Anda memiliki pertanyaan mengenai Ketentuan Layanan ini, silakan hubungi:
 
 **Slera Support**  
 **Pengembang:** Faiz Irfanudin  
-**Email:** supportslera@gmail.com  
+**Email:** support@slera.app  
 ''';
 }

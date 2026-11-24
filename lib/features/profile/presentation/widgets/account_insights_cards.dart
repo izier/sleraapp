@@ -2,20 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ads/earn_ai_credits_ad_button.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
 import '../providers/reward_summary_provider.dart';
 
 class AiCreditMeterCard extends ConsumerWidget {
@@ -115,14 +114,11 @@ class _AiCreditMeter extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        ClipRRect(
-          borderRadius: AppRadius.pillRadius,
-          child: LinearProgressIndicator(
-            minHeight: AppSpacing.sm,
-            value: monthlyValue,
-            backgroundColor: ext.surfaceAltColor,
-            valueColor: AlwaysStoppedAnimation<Color>(ext.primaryText),
-          ),
+        AppleLinearProgressIndicator(
+          height: AppSpacing.sm,
+          value: monthlyValue,
+          color: ext.primaryText,
+          backgroundColor: ext.surfaceAltColor,
         ),
         const SizedBox(height: AppSpacing.base),
         Wrap(
@@ -143,6 +139,12 @@ class _AiCreditMeter extends StatelessWidget {
                 snapshot.dailyGuardrail,
               ),
             ),
+            if (snapshot.bonusCredits > 0)
+              SleraBadge(
+                icon: AppIcons.aiSparkles,
+                tone: SleraBadgeTone.success,
+                label: t.aiCreditBonusRemaining(snapshot.bonusCredits),
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.base),
@@ -190,20 +192,21 @@ class _AiCreditMeter extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.base),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SleraButton.outlined(
-            label: t.aiCreditUpgradeCta,
-            icon: const AppIcon(AppIcons.creditCard, size: AppIconSize.control),
-            onPressed: () {
-              SleraToast.info(
-                context,
-                t.billingProviderNotConfigured,
-                actionLabel: t.tapToView,
-                openRoute: RouteNames.billingPlansSettings,
-              );
-            },
-          ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SleraButton.outlined(
+              label: t.aiCreditUpgradeCta,
+              icon: const AppIcon(
+                AppIcons.creditCard,
+                size: AppIconSize.control,
+              ),
+              onPressed: () => AppPaywallSheet.show(context),
+            ),
+            const EarnAiCreditsAdButton(compact: true),
+          ],
         ),
       ],
     );

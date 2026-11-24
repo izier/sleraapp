@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -403,7 +404,10 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                             if (currentRatio > 0.0)
                               Positioned(
                                 left: (constraints.maxWidth * currentRatio - 1)
-                                    .clamp(0.0, constraints.maxWidth - 2),
+                                    .clamp(
+                                      0.0,
+                                      math.max(0.0, constraints.maxWidth - 2),
+                                    ),
                                 top: 2,
                                 bottom: 2,
                                 child: Container(

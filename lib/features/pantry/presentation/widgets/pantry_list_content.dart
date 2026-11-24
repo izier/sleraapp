@@ -7,9 +7,9 @@ import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
@@ -37,8 +37,6 @@ import '../providers/pantry_providers.dart';
 import '../providers/pantry_selection_provider.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
-import 'subwidgets/receipt_forwarder_pairing_sheet.dart';
-import 'subwidgets/receipt_inbox_banner.dart';
 import 'subwidgets/pantry_leftovers_shelf.dart';
 import 'subwidgets/pantry_ready_to_cook_shelf.dart';
 import '../../../search/domain/entities/search_history_entry.dart';
@@ -75,12 +73,17 @@ class PantryListContent extends ConsumerStatefulWidget {
 
   static const _allUnits = UnitConverter.allKitchenUnits;
 
-  static void showAddSheet(
+  static Future<void> showAddSheet(
     BuildContext context,
     WidgetRef ref, {
     String? initialBarcode,
   }) async {
     final t = AppLocalizations.of(context)!;
+    if (!requireSignedInUser(context, ref)) {
+      return;
+    }
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
 
     final data = await UnifiedItemSheet.show(
       context,
@@ -91,15 +94,15 @@ class PantryListContent extends ConsumerStatefulWidget {
       initialBarcode: initialBarcode,
     );
 
-    if (data == null) return;
+    if (data == null || !context.mounted) return;
 
-    final user = ref.read(authStateProvider).value;
-    if (user == null) {
-      if (context.mounted) {
-        SleraToast.error(context, t.notAuthenticated);
-      }
-      return;
-    }
+    final confidence = data.status == null
+        ? ConfidenceLevel.high
+        : (data.status! >= 0.8
+              ? ConfidenceLevel.high
+              : (data.status! > 0.2
+                    ? ConfidenceLevel.medium
+                    : ConfidenceLevel.empty));
 
     try {
       final householdId = await resolvePantryHouseholdId(user);
@@ -113,8 +116,18 @@ class PantryListContent extends ConsumerStatefulWidget {
               name: data.name.toLowerCase(),
               amount: data.quantity,
               unit: data.unit,
-              confidence: ConfidenceLevel.high,
+              confidence: confidence,
             ),
+            status: data.status,
+            category: data.category,
+            storageType: data.storageType,
+            shelfLifeDays: data.shelfLifeDays,
+            locationLabel: data.locationLabel,
+            price: data.price,
+            currency: data.currency,
+            city: data.city,
+            district: data.district,
+            subdistrict: data.subdistrict,
             barcode: data.barcode ?? initialBarcode,
           );
       if (context.mounted) {
@@ -223,18 +236,30 @@ class PantryListContent extends ConsumerStatefulWidget {
     );
   }
 
-  static void _showManualEditSheet(
+  static Future<void> _showManualEditSheet(
     BuildContext context,
     WidgetRef ref,
     PantryItem item,
     AppLocalizations t,
   ) async {
     final lines = ref.read(pantryLinesProvider).value ?? [];
-    final line = lines.firstWhere((l) => l.id == item.id);
+    PantryLine? line;
+    for (final candidate in lines) {
+      if (candidate.id == item.id) {
+        line = candidate;
+        break;
+      }
+    }
+    if (line == null) {
+      if (context.mounted) {
+        SleraToast.warning(context, t.pantryUpdateConflict);
+      }
+      return;
+    }
 
     final data = await UnifiedItemSheet.show(
       context,
-      title: t.editRecipe.split(' ').first,
+      title: t.edit,
       type: UnifiedItemType.pantry,
       initialName: line.displayName,
       initialQuantity: line.quantityValue,
@@ -567,6 +592,17 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    ref.listen<AsyncValue<List<PantryLine>>>(pantryLinesProvider, (_, next) {
+      final currentLines = next.asData?.value;
+      if (currentLines == null) return;
+      final selected = ref.read(selectedPantryItemIdsProvider);
+      if (selected.isEmpty) return;
+      final validIds = currentLines.map((l) => l.id).toSet();
+      final pruned = selected.where(validIds.contains).toSet();
+      if (pruned.length != selected.length) {
+        ref.read(selectedPantryItemIdsProvider.notifier).state = pruned;
+      }
+    });
     final linesAsync = ref.watch(pantryLinesProvider);
     final personalizationAsync = ref.watch(personalizationProvider);
     final selectedIds = ref.watch(selectedPantryItemIdsProvider);
@@ -716,7 +752,6 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   if (widget.topSpacerHeight > 0)
                     SizedBox(height: widget.topSpacerHeight),
                   if (_searchQuery.isEmpty) ...[
-                    const ReceiptInboxBanner(),
                     if (leftoverLines.isNotEmpty) ...[
                       PantryLeftoversShelf(
                         leftovers: leftoverLines,
@@ -819,6 +854,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ),
                         const SizedBox(width: AppSpacing.xs6),
                         SleraIconButton.tonal(
+                          appIcon: AppIcons.docText,
+                          tooltip: t.textBatchAddTitle,
+                          onPressed: () => runKitchenTextBatchAddFlow(
+                            context,
+                            ref,
+                            isShopping: false,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs6),
+                        SleraIconButton.tonal(
                           appIcon: AppIcons.send,
                           tooltip: t.shareListToChat,
                           onPressed: rawLines.isEmpty
@@ -901,16 +946,17 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                                   );
                                 },
                           ),
-                          if (FeatureFlags.enableMessagingReceiptForwarder) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            SleraIconButton.tonal(
-                              size: SleraIconButtonSize.small,
-                              appIcon: AppIcons.chat,
-                              tooltip: t.receiptForwarderTitle,
-                              onPressed: () =>
-                                  ReceiptForwarderPairingSheet.show(context),
+                          const SizedBox(width: AppSpacing.xs),
+                          SleraIconButton.tonal(
+                            size: SleraIconButtonSize.small,
+                            appIcon: AppIcons.docText,
+                            tooltip: t.textBatchAddTitle,
+                            onPressed: () => runKitchenTextBatchAddFlow(
+                              context,
+                              ref,
+                              isShopping: false,
                             ),
-                          ],
+                          ),
                           const SizedBox(width: AppSpacing.xs),
                           SleraIconButton.tonal(
                             size: SleraIconButtonSize.small,

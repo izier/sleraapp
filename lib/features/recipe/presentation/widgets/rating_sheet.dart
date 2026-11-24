@@ -10,6 +10,7 @@ import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
@@ -210,9 +211,16 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
           isLoading: _isSubmitting,
           label: t.save,
           width: double.infinity,
-          onPressed: _isSubmitting
+          onPressed: _isSubmitting || (_rating ?? 0) < 1
               ? null
               : () async {
+                  if (!requireSignedInUser(
+                    context,
+                    ref,
+                    popCurrentSheet: true,
+                  )) {
+                    return;
+                  }
                   if (user == null) return;
 
                   setState(() => _isSubmitting = true);

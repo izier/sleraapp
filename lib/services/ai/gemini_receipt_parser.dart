@@ -8,6 +8,8 @@ import 'dart:typed_data';
 import 'package:slera/core/utils/logger.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 
+import 'ai_model_router.dart';
+
 class ReceiptItem {
   const ReceiptItem({
     required this.name,
@@ -115,27 +117,123 @@ class ReceiptData {
 }
 
 class GeminiReceiptParser {
-  GeminiReceiptParser(this._model, this._templateId, this._ai);
+  GeminiReceiptParser(
+    this._model,
+    this._templateId,
+    this._ai, {
+    AiModelRouter? modelRouter,
+  }) : _modelRouter = modelRouter ?? AiModelRouter();
+
   final TemplateGenerativeModel _model;
   final String _templateId;
   final FirebaseAI _ai;
+  final AiModelRouter _modelRouter;
 
   static const parseTimeout = Duration(seconds: 45);
   static const modelAttemptTimeout = Duration(seconds: 24);
 
-  Future<ReceiptData?> parse(Uint8List imageBytes) {
-    return _parseInternal(imageBytes).timeout(parseTimeout);
+  Future<ReceiptData?> parse(
+    Uint8List imageBytes, {
+    String fallbackCurrency = 'USD',
+  }) {
+    final normalizedCurrency = fallbackCurrency.trim().isNotEmpty
+        ? fallbackCurrency.trim().toUpperCase()
+        : 'USD';
+    return _parseInternal(
+      imageBytes,
+      fallbackCurrency: normalizedCurrency,
+    ).timeout(parseTimeout);
   }
 
-  Future<ReceiptData?> _parseInternal(Uint8List imageBytes) async {
+  /// Parses cleaned on-device OCR text into structured global receipt data.
+  Future<ReceiptData?> parseFromOcrText(
+    String ocrText, {
+    String fallbackCurrency = 'USD',
+  }) async {
+    final cleanedText = ocrText.trim();
+    if (cleanedText.isEmpty) return null;
+    final normalizedCurrency = fallbackCurrency.trim().isNotEmpty
+        ? fallbackCurrency.trim().toUpperCase()
+        : 'USD';
+
+    try {
+      return await _modelRouter.runWithFallback<ReceiptData?>(
+        AiModelTask.fast,
+        (modelName) async {
+          final textModel = _ai.generativeModel(
+            model: modelName,
+            generationConfig: GenerationConfig(
+              responseMimeType: 'application/json',
+            ),
+          );
+          final prompt =
+              '''
+You are a universal multilingual grocery receipt parser supporting receipts from any country (USA, UK, EU, Indonesia, Japan, Korea, Australia, India, Mexico, etc.).
+Parse the following OCR text extracted from a grocery receipt. Fix obvious OCR typos in product names, normalize decimal separators accurately for the detected country/currency (e.g. "39.200" with IDR = 39200, "4.99" with USD/GBP/EUR = 4.99), and ignore subtotal, total summary, tax breakdown, payment, card, cash, change, and loyalty footer lines.
+Return strictly valid JSON matching this schema:
+{
+  "storeName": "Store Name or null",
+  "total": 45.20,
+  "currency": "3-letter ISO-4217 currency code inferred from receipt symbols/tax/store (e.g. USD, IDR, GBP, EUR, JPY, KRW, AUD, CAD, INR, MXN), or $normalizedCurrency",
+  "date": "YYYY-MM-DD or null",
+  "subtotal": 42.00,
+  "tax": 3.20,
+  "items": [
+    {
+      "name": "Clean Ingredient or Product Name",
+      "quantity": 1.0,
+      "unit": "unit like pcs, kg, g, L, ml, oz, lb, pack",
+      "price": 12.50,
+      "category": "Produce, Protein, Pantry, Dairy, Frozen, Beverages, Household, or Other",
+      "rawLine": "EXACT LINE FROM RECEIPT",
+      "confidence": 0.90,
+      "needsReview": false,
+      "reviewReasons": []
+    }
+  ]
+}
+
+OCR TEXT:
+$cleanedText
+''';
+          final response = await textModel
+              .generateContent([Content.text(prompt)])
+              .timeout(modelAttemptTimeout);
+          final text = response.text;
+          if (text == null || text.trim().isEmpty) {
+            throw const FormatException('Empty response from OCR text parser');
+          }
+          final parsed = _parseJsonText(
+            text,
+            fallbackCurrency: normalizedCurrency,
+          );
+          if (parsed == null) {
+            throw const FormatException('Invalid JSON from OCR text parser');
+          }
+          return parsed;
+        },
+      );
+    } catch (e, st) {
+      Logger.error('GeminiReceiptParser OCR text parse failed: $e', e, st);
+      return null;
+    }
+  }
+
+  Future<ReceiptData?> _parseInternal(
+    Uint8List imageBytes, {
+    required String fallbackCurrency,
+  }) async {
     // 1. Try prompt template first
     try {
       final response = await _model
           .generateContent(_templateId, inputs: {'imageBytes': imageBytes})
           .timeout(modelAttemptTimeout);
-      var text = response.text;
+      final text = response.text;
       if (text != null && text.trim().isNotEmpty) {
-        final parsed = _parseJsonText(text);
+        final parsed = _parseJsonText(
+          text,
+          fallbackCurrency: fallbackCurrency,
+        );
         if (parsed != null) return parsed;
       }
     } catch (e, st) {
@@ -146,53 +244,46 @@ class GeminiReceiptParser {
       );
     }
 
-    // 2. Fallback to direct Gemini model if template fails/is missing
+    // 2. Fallback to direct Gemini model via Remote Config router if template fails/is missing
     try {
-      final fallbackModel = _ai.generativeModel(
-        model: 'gemini-3.8-flash',
-        generationConfig: GenerationConfig(
-          responseMimeType: 'application/json',
-        ),
-      );
-
-      const prompt = '''
-You are SLERA's Grocery Receipt Intelligence. Extract structured data from the provided receipt image to facilitate pantry tracking and spending analysis.
+      final prompt = '''
+You are SLERA's Grocery Receipt Intelligence. Extract structured data from the provided receipt image (any country or language) to facilitate pantry tracking and spending analysis.
 Be conservative. Only extract grocery line items that are visibly present on the receipt image. Do not infer, complete, translate, or add items that are not directly supported by a visible receipt line.
 
 EXTRACTION LOGIC:
 1. ENTITY IDENTIFICATION:
    - storeName: Identify the grocery store/merchant.
    - total: Extract the final transaction amount.
-   - currency: Extract the 3-letter currency code (e.g., IDR, USD).
+   - currency: Extract the 3-letter ISO-4217 currency code inferred from symbols/tax/store (e.g., USD, IDR, GBP, EUR, JPY, KRW, AUD, CAD, INR, MXN), or $fallbackCurrency.
    - date: Extract as YYYY-MM-DD.
 
 2. LINE ITEMS:
-   - For each item: name, quantity (float), unit (e.g., kg, pcs), and total price for that line.
+   - For each item: name, quantity (float), unit (e.g., kg, g, L, ml, oz, lb, pcs), and total price for that line.
    - Include rawLine with the exact visible receipt text supporting the item.
    - If quantity, unit, or price is missing/unclear, use 0 or an empty string and set needsReview=true.
    - Set confidence from 0.0 to 1.0 based only on visual certainty.
    - category: Map to (Produce, Protein, Pantry, Dairy, Frozen, Beverages, Household, Other).
 
 3. CLEANING:
-   - Normalize numeric values (remove currency symbols and thousands separators).
+   - Normalize numeric values (handle region-specific decimal vs thousands separators cleanly).
    - Ignore subtotal, total, tax, discount, payment, card, cash, change, service, and loyalty rows.
 
 FORMATTING: Return ONLY raw JSON matching this format:
 {
   "storeName": "Store Name",
-  "total": 125000.0,
-  "currency": "IDR",
+  "total": 45.20,
+  "currency": "$fallbackCurrency",
   "date": "YYYY-MM-DD or null",
-  "subtotal": 115000.0,
-  "tax": 10000.0,
+  "subtotal": 42.00,
+  "tax": 3.20,
   "items": [
     {
       "name": "Chicken Breast",
       "quantity": 1.0,
       "unit": "kg",
-      "price": 85000.0,
+      "price": 12.50,
       "category": "Protein",
-      "rawLine": "CHICKEN BREAST 1.000 KG 85000",
+      "rawLine": "CHICKEN BREAST 1.000 KG 12.50",
       "confidence": 0.92,
       "needsReview": false,
       "reviewReasons": []
@@ -201,19 +292,39 @@ FORMATTING: Return ONLY raw JSON matching this format:
 }
 ''';
 
-      final response = await fallbackModel
-          .generateContent([
-            Content.multi([
-              const TextPart(prompt),
-              InlineDataPart('image/jpeg', imageBytes),
-            ]),
-          ])
-          .timeout(modelAttemptTimeout);
+      return await _modelRouter.runWithFallback<ReceiptData?>(
+        AiModelTask.balanced,
+        (modelName) async {
+          final fallbackModel = _ai.generativeModel(
+            model: modelName,
+            generationConfig: GenerationConfig(
+              responseMimeType: 'application/json',
+            ),
+          );
 
-      final text = response.text;
-      if (text != null && text.trim().isNotEmpty) {
-        return _parseJsonText(text);
-      }
+          final response = await fallbackModel
+              .generateContent([
+                Content.multi([
+                  TextPart(prompt),
+                  InlineDataPart('image/jpeg', imageBytes),
+                ]),
+              ])
+              .timeout(modelAttemptTimeout);
+
+          final text = response.text;
+          if (text == null || text.trim().isEmpty) {
+            throw const FormatException('Empty response from receipt parser');
+          }
+          final parsed = _parseJsonText(
+            text,
+            fallbackCurrency: fallbackCurrency,
+          );
+          if (parsed == null) {
+            throw const FormatException('Invalid JSON from receipt parser');
+          }
+          return parsed;
+        },
+      );
     } catch (e, st) {
       Logger.error('GeminiReceiptParser fallback failed', e, st);
     }
@@ -221,9 +332,16 @@ FORMATTING: Return ONLY raw JSON matching this format:
     return null;
   }
 
-  static ReceiptData? parseJsonForTesting(String text) => _parseJsonText(text);
+  static ReceiptData? parseJsonForTesting(
+    String text, {
+    String fallbackCurrency = 'USD',
+  }) =>
+      _parseJsonText(text, fallbackCurrency: fallbackCurrency);
 
-  static ReceiptData? _parseJsonText(String text) {
+  static ReceiptData? _parseJsonText(
+    String text, {
+    String fallbackCurrency = 'USD',
+  }) {
     try {
       var cleanedText = text.trim();
       if (cleanedText.contains('```')) {
@@ -249,7 +367,11 @@ FORMATTING: Return ONLY raw JSON matching this format:
           total: _double(data['total'], fallback: 0),
           subtotal: _double(data['subtotal'], fallback: 0),
           tax: _double(data['tax'], fallback: 0),
-          currency: currency?.isNotEmpty == true ? currency! : 'IDR',
+          currency: currency?.trim().isNotEmpty == true
+              ? currency!.trim().toUpperCase()
+              : (fallbackCurrency.trim().isNotEmpty
+                    ? fallbackCurrency.trim().toUpperCase()
+                    : 'USD'),
           date: data['date']?.toString(),
           items: items,
         ),

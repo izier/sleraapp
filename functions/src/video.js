@@ -8,9 +8,10 @@ const path = require("path");
 const os = require("os");
 
 const {YoutubeTranscript} = require("youtube-transcript");
-const {logger, geminiApiKey, verifyServerAuth} = require("./config");
+const {db, Timestamp, logger, geminiApiKey, verifyServerAuth} = require("./config");
+const {canonicalizeRecipeUrl} = require("./canonical_url");
+const {runWithModelFallback} = require("./ai_models");
 
-const MODEL_NAME = "gemini-3.8-flash";
 const INSUFFICIENT_REASON =
   "This source does not provide enough readable recipe evidence.";
 const MAX_MEDIA_UPLOAD_BYTES = 95 * 1024 * 1024;
@@ -18,6 +19,7 @@ const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_INLINE_IMAGES = 6;
 const MAX_FILE_POLL_MS = 120000;
 
+const HONEST_SCRAPER_USER_AGENT = "SleraRecipeImporter/1.0 (+https://slera.app)";
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
   "AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -145,13 +147,17 @@ JSON SCHEMA:
 
 /**
  * @param {string=} reason User-facing explanation.
- * @return {{needsMoreContent: boolean, reason: string}}
+ * @param {Object=} extra Optional extra response fields (e.g., fallbackMode).
+ * @return {Object}
  */
-function needsMoreContent(reason = INSUFFICIENT_REASON) {
-  return {
-    needsMoreContent: true,
-    reason,
-  };
+function needsMoreContent(reason = INSUFFICIENT_REASON, extra = null) {
+  return Object.assign(
+      {
+        needsMoreContent: true,
+        reason,
+      },
+      extra && typeof extra === "object" ? extra : {},
+  );
 }
 
 /**
@@ -174,9 +180,14 @@ function cleanGeminiJson(text) {
   return cleaned.substring(start, end + 1);
 }
 
+/**
+ * Checks whether a parsed recipe object has non-empty ingredients and steps.
+ * @param {*} value Candidate recipe payload.
+ * @return {boolean}
+ */
 function isSingleRecipePayload(value) {
   return Boolean(
-    value &&
+      value &&
       typeof value === "object" &&
       Array.isArray(value.ingredients) &&
       value.ingredients.length > 0 &&
@@ -214,7 +225,7 @@ function extractRecipeItems(value) {
  */
 function hasRecipeResult(value) {
   return Boolean(
-    value &&
+      value &&
       value.needsMoreContent !== true &&
       extractRecipeItems(value).length > 0,
   );
@@ -985,9 +996,6 @@ function isVideoSocialUrl(url) {
     lower.includes("x.com") ||
     lower.includes("twitter.com") ||
     lower.includes("t.co/") ||
-    lower.includes("fxtwitter.com") ||
-    lower.includes("vxtwitter.com") ||
-    lower.includes("fixupx.com") ||
     lower.includes("reddit.com") ||
     lower.includes("redd.it") ||
     lower.includes("v.redd.it") ||
@@ -1034,8 +1042,6 @@ function isPlayableVideoStreamUrl(url) {
     lower.includes("video.twimg.com") ||
     lower.includes("googlevideo.com") ||
     lower.includes("tiktokcdn") ||
-    (lower.includes("tikwm.com") &&
-      (lower.includes("/video/") || lower.includes("/play"))) ||
     (lower.includes("cdninstagram.com") &&
       (lower.includes(".mp4") || lower.includes("/v/t"))) ||
     (lower.includes("fbcdn.net") &&
@@ -1231,7 +1237,7 @@ function refererHeadersForUrl(mediaUrl, sourceUrl = "") {
     "Accept": "*/*",
     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
   };
-  if (lower.includes("tiktok") || lower.includes("tikwm")) {
+  if (lower.includes("tiktok")) {
     headers["Referer"] = "https://www.tiktok.com/";
     headers["Origin"] = "https://www.tiktok.com";
   } else if (lower.includes("instagram") || lower.includes("cdninstagram")) {
@@ -1545,7 +1551,7 @@ function parseInstagramEmbedHtml(html) {
 }
 
 /**
- * Parses FxTwitter, VxTwitter, or Twitter Syndication JSON payload,
+ * Parses structured X/Twitter post JSON payload,
  * including quoted tweets, long-form articles, videos, and recipe photo cards.
  *
  * @param {Object} data Parsed JSON object.
@@ -2339,11 +2345,172 @@ function mergeSocialMetadata(target, incoming) {
 }
 
 /**
- * Zero-key fallback extractor for TikTok, Instagram, Facebook, X/Twitter, Reddit,
- * Pinterest, Vimeo, Dailymotion, Streamable, Threads, Xiaohongshu, Bilibili, and other video sources.
+ * Parses an official `publish.twitter.com/oembed` JSON response into recipe metadata.
+ *
+ * @param {Object} data Official Twitter oEmbed JSON payload.
+ * @return {Object}
+ */
+function parseTwitterOEmbed(data) {
+  const out = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+    videoUrls: [],
+    carouselImages: [],
+  };
+  if (!data || typeof data !== "object") return out;
+
+  const html = typeof data.html === "string" ? data.html : "";
+  if (html.trim()) {
+    const $ = cheerio.load(html);
+    const text = decodeHtmlEntities($("blockquote").text() || $.text() || "")
+        .replace(/\s+\n/g, "\n")
+        .replace(/[ \t]+/g, " ")
+        .trim();
+    if (text) {
+      out.caption = text;
+      out.description = text;
+      const firstLine = text.split("\n")[0].trim();
+      out.title = firstLine.length > 100 ? `${firstLine.substring(0, 100)}...` : firstLine;
+    }
+  }
+  out.author = data.author_name ? String(data.author_name).trim() : "";
+  return out;
+}
+
+/**
+ * Optionally fetches official Meta Graph oEmbed metadata when META_OEMBED_ACCESS_TOKEN
+ * is configured on the Cloud Function environment.
+ *
+ * @param {string} targetUrl Canonical Instagram or Facebook URL.
+ * @param {"instagram"|"facebook"} platform Meta platform name.
+ * @return {Promise<Object|null>}
+ */
+async function fetchMetaOfficialOEmbed(targetUrl, platform) {
+  const token = String(process.env.META_OEMBED_ACCESS_TOKEN || "").trim();
+  if (!token) return null;
+
+  const endpoint =
+    platform === "facebook" ?
+      "https://graph.facebook.com/v20.0/oembed_video" :
+      "https://graph.facebook.com/v20.0/instagram_oembed";
+  try {
+    const res = await axios.get(endpoint, {
+      params: {
+        url: targetUrl,
+        access_token: token,
+        omitscript: true,
+      },
+      timeout: 8000,
+    });
+    const oe = res && res.data;
+    if (!oe || typeof oe !== "object") return null;
+    const title = oe.title ? decodeHtmlEntities(String(oe.title).trim()) : "";
+    return {
+      title,
+      caption: title,
+      description: title,
+      author: oe.author_name ? String(oe.author_name).trim() : "",
+      thumbnailUrl: oe.thumbnail_url ? String(oe.thumbnail_url).trim() : "",
+    };
+  } catch (err) {
+    logger.warn("Official Meta oEmbed lookup failed", {
+      platform,
+      message: err && err.message ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+/**
+ * Zero-key fallback extractor using ONLY ToS-safe public metadata, honest headers,
+ * and official oEmbed endpoints for TikTok, Instagram, Facebook, X/Twitter, Reddit,
+ * Pinterest, Vimeo, Dailymotion, Streamable, Threads, Xiaohongshu, and Bilibili.
  *
  * @param {string} url Target social/video URL.
  * @return {Promise<Object|null>}
+ */
+const OUTBOUND_EXCLUDED_HOSTS = [
+  "tiktok.com",
+  "instagram.com",
+  "instagr.am",
+  "facebook.com",
+  "fb.watch",
+  "fb.me",
+  "twitter.com",
+  "x.com",
+  "t.co",
+  "wa.me",
+  "t.me",
+  "discord.gg",
+  "spotify.com",
+  "amzn.to",
+  "shopee.co.id",
+  "tokopedia.com",
+  "linktr.ee",
+  "beacons.ai",
+  "stan.store",
+  "koji.to",
+];
+
+/**
+ * Extracts a likely recipe blog or YouTube URL from a social caption/description
+ * while ignoring self-links, link-in-bio aggregators, and store links.
+ *
+ * @param {string} text Social caption, title, or description.
+ * @param {string=} sourceUrl Original social post URL.
+ * @return {string|null}
+ */
+function extractOutboundRecipeUrlFromText(text, sourceUrl = "") {
+  const rawMatches = String(text || "").match(/https?:\/\/[^\s<>"')\]}]+/gi) || [];
+  if (rawMatches.length === 0) return null;
+
+  let sourceHost = "";
+  try {
+    sourceHost = new URL(String(sourceUrl || "")).hostname.toLowerCase().replace(/^www\./, "");
+  } catch (_) {
+    // Ignore malformed sourceUrl values when normalizing source host.
+  }
+
+  const candidates = [];
+  for (const raw of rawMatches) {
+    const cleaned = raw.replace(/[.,;:!?)}\]]+$/g, "");
+    let parsed;
+    try {
+      parsed = new URL(cleaned);
+    } catch (_) {
+      continue;
+    }
+    if (!/^https?:$/i.test(parsed.protocol)) continue;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!host) continue;
+    if (sourceHost && (host === sourceHost || host.endsWith(`.${sourceHost}`))) {
+      continue;
+    }
+    if (
+      OUTBOUND_EXCLUDED_HOSTS.some(
+          (excluded) => host === excluded || host.endsWith(`.${excluded}`),
+      )
+    ) {
+      continue;
+    }
+    candidates.push({url: parsed.toString(), host, lower: parsed.toString().toLowerCase()});
+  }
+
+  if (candidates.length === 0) return null;
+  const preferred = candidates.find((c) =>
+    /(?:recipe|resep|cook|food|kitchen|bake|meal|youtube\.com|youtu\.be)/i.test(c.lower),
+  );
+  return (preferred || candidates[0]).url;
+}
+
+/**
+ * Resolves redirects and fetches zero-key public oEmbed / HTML metadata for a social URL.
+ * @param {string} url Candidate social post URL.
+ * @return {Promise<Object|null>} Extracted social metadata payload or null.
  */
 async function fetchZeroKeySocialMetadata(url) {
   let targetUrl = String(url || "").trim();
@@ -2390,19 +2557,15 @@ async function fetchZeroKeySocialMetadata(url) {
   };
 
   if (lower.includes("tiktok.com")) {
-    const [oembedSettled, tikwmSettled, htmlSettled] = await Promise.allSettled([
+    const [oembedSettled, htmlSettled] = await Promise.allSettled([
       axios.get("https://www.tiktok.com/oembed", {
         params: {url: targetUrl},
         timeout: 9000,
       }),
-      axios.get("https://www.tikwm.com/api/", {
-        params: {url: targetUrl, hd: 0},
-        timeout: 14000,
-      }),
       axios.get(targetUrl, {
         timeout: 10000,
         headers: {
-          "User-Agent": BROWSER_USER_AGENT,
+          "User-Agent": HONEST_SCRAPER_USER_AGENT,
           "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
         },
       }),
@@ -2418,36 +2581,6 @@ async function fetchZeroKeySocialMetadata(url) {
       });
     }
 
-    if (tikwmSettled.status === "fulfilled") {
-      const data = tikwmSettled.value.data && tikwmSettled.value.data.data;
-      if (data && typeof data === "object") {
-        const toAbs = (u) => {
-          if (!u || typeof u !== "string") return "";
-          return u.startsWith("http") ? u : `https://www.tikwm.com${u}`;
-        };
-        const twVideos = [data.play, data.hdplay, data.wmplay]
-            .map(toAbs)
-            .filter(Boolean);
-        const twImages = Array.isArray(data.images) ?
-          data.images.map(toAbs).filter(Boolean) :
-          [];
-        mergeSocialMetadata(result, {
-          title: data.title || "",
-          caption: data.title || "",
-          description: data.title || "",
-          author: data.author ? (data.author.nickname || data.author.unique_id || "") : "",
-          thumbnailUrl: toAbs(data.origin_cover || data.cover || ""),
-          videoUrl: twVideos[0] || "",
-          videoUrls: twVideos,
-          carouselImages: twImages,
-        });
-      }
-    } else {
-      logger.warn("TikWM metadata fallback failed", {
-        message: tikwmSettled.reason && tikwmSettled.reason.message,
-      });
-    }
-
     if (htmlSettled.status === "fulfilled" && typeof htmlSettled.value.data === "string") {
       const parsedTt = parseTikTokHtml(htmlSettled.value.data);
       mergeSocialMetadata(result, parsedTt);
@@ -2459,150 +2592,40 @@ async function fetchZeroKeySocialMetadata(url) {
           targetUrl,
       );
     }
-
-    if (!result.caption && result.videoUrls.length === 0 && result.carouselImages.length === 0) {
-      try {
-        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {timeout: 10000});
-        if (
-          typeof jinaRes.data === "string" &&
-          jinaRes.data.trim() &&
-          !isSocialLoginBoilerplate(jinaRes.data)
-        ) {
-          result.caption = jinaRes.data.trim();
-          result.description = result.caption;
-        }
-      } catch (_) {
-        // Ignore Jina fallback failure.
-      }
-    }
   } else if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
-    const igMatch = targetUrl.match(
-        /(?:instagram\.com|instagr\.am)\/(?:[\w.-]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i,
-    );
-    const shortcode = igMatch ? igMatch[1] : "";
-    if (shortcode) {
-      const igCandidates = [
-        `https://www.instagram.com/p/${shortcode}/embed/captioned/`,
-        `https://www.instagram.com/reel/${shortcode}/embed/captioned/`,
-        `https://www.ddinstagram.com/reels/${shortcode}`,
-        `https://www.kkinstagram.com/reel/${shortcode}`,
-      ];
-      const igSettled = await Promise.allSettled(
-          igCandidates.map((igEndpoint) =>
-            axios.get(igEndpoint, {
-              timeout: 9000,
-              headers: {
-                "User-Agent": BROWSER_USER_AGENT,
-                "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
-              },
-            }),
-          ),
-      );
-      for (const item of igSettled) {
-        if (item.status === "fulfilled" && typeof item.value.data === "string") {
-          const parsedIg = parseInstagramEmbedHtml(item.value.data);
-          mergeSocialMetadata(result, parsedIg);
-        }
-      }
-
-      if (result.videoUrls.length === 0 || !result.caption) {
-        try {
-          const gqlUrl =
-            "https://www.instagram.com/graphql/query/?doc_id=8845758582119845&variables=" +
-            encodeURIComponent(JSON.stringify({shortcode}));
-          const gqlRes = await axios.get(gqlUrl, {
-            timeout: 9000,
-            headers: {
-              "User-Agent": BROWSER_USER_AGENT,
-              "X-IG-App-ID": "936619743392459",
-              "Accept": "application/json",
-            },
-          });
-          const media =
-            gqlRes.data &&
-            gqlRes.data.data &&
-            (gqlRes.data.data.xdt_shortcode_media ||
-              gqlRes.data.data.shortcode_media);
-          if (media && typeof media === "object") {
-            const gqlVideos = [];
-            const gqlImages = [];
-            if (media.video_url) gqlVideos.push(String(media.video_url).trim());
-            if (media.display_url) gqlImages.push(String(media.display_url).trim());
-            const sidecarEdges =
-              media.edge_sidecar_to_children && media.edge_sidecar_to_children.edges;
-            if (Array.isArray(sidecarEdges)) {
-              for (const edge of sidecarEdges) {
-                const node = edge && edge.node;
-                if (!node) continue;
-                if (node.video_url) gqlVideos.push(String(node.video_url).trim());
-                if (node.display_url) gqlImages.push(String(node.display_url).trim());
-              }
-            }
-            const edges =
-              media.edge_media_to_caption && media.edge_media_to_caption.edges;
-            const gqlCap =
-              Array.isArray(edges) && edges[0] && edges[0].node && edges[0].node.text ?
-                String(edges[0].node.text).trim() :
-                "";
-            mergeSocialMetadata(result, {
-              author: media.owner && media.owner.username ? String(media.owner.username).trim() : "",
-              caption: gqlCap,
-              description: gqlCap,
-              thumbnailUrl: gqlImages[0] || "",
-              videoUrl: gqlVideos[0] || "",
-              videoUrls: gqlVideos,
-              carouselImages: gqlImages,
-            });
-          }
-        } catch (_) {
-          // Ignore GraphQL fallback error.
-        }
-      }
-
-      if (!result.caption && result.videoUrls.length === 0) {
-        for (const jinaTarget of [
-          `https://r.jina.ai/https://www.instagram.com/p/${shortcode}/embed/captioned/`,
-          `https://r.jina.ai/https://www.instagram.com/reel/${shortcode}/`,
-        ]) {
-          try {
-            const jinaRes = await axios.get(jinaTarget, {timeout: 9000});
-            if (
-              typeof jinaRes.data === "string" &&
-              jinaRes.data.trim() &&
-              !isSocialLoginBoilerplate(jinaRes.data)
-            ) {
-              result.caption = jinaRes.data.trim();
-              result.description = result.caption;
-              break;
-            }
-          } catch (_) {
-            // Ignore Jina fallback failure.
-          }
-        }
-      }
+    const metaOEmbed = await fetchMetaOfficialOEmbed(targetUrl, "instagram");
+    if (metaOEmbed) {
+      mergeSocialMetadata(result, metaOEmbed);
     }
-  } else if (
-    lower.includes("x.com") ||
-    lower.includes("twitter.com") ||
-    lower.includes("fxtwitter.com") ||
-    lower.includes("vxtwitter.com") ||
-    lower.includes("fixupx.com")
-  ) {
+    try {
+      const directRes = await axios.get(targetUrl, {
+        timeout: 9000,
+        headers: {
+          "User-Agent": HONEST_SCRAPER_USER_AGENT,
+          "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+        },
+      });
+      if (directRes && typeof directRes.data === "string") {
+        mergeSocialMetadata(result, parseInstagramEmbedHtml(directRes.data));
+      }
+    } catch (_) {
+      // Login-walled Instagram posts fall back cleanly to guided media upload.
+    }
+  } else if (lower.includes("x.com") || lower.includes("twitter.com")) {
     const tweetMatch = targetUrl.match(/(?:status|statuses)\/(\d+)/i);
-    const tweetId = tweetMatch ? tweetMatch[1] : "";
-    if (tweetId) {
-      const endpoints = [
-        `https://api.fxtwitter.com/status/${tweetId}`,
-        `https://api.vxtwitter.com/Twitter/status/${tweetId}`,
-        `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&token=a`,
-      ];
-      const settled = await Promise.allSettled(
-          endpoints.map((ep) => axios.get(ep, {timeout: 9000})),
-      );
-      for (const item of settled) {
-        if (item.status === "fulfilled" && item.value.data && typeof item.value.data === "object") {
-          mergeSocialMetadata(result, parseTwitterApiPayload(item.value.data));
+    if (tweetMatch && tweetMatch[1]) {
+      try {
+        const oembedRes = await axios.get("https://publish.twitter.com/oembed", {
+          params: {url: targetUrl, omit_script: 1},
+          timeout: 9000,
+        });
+        if (oembedRes && oembedRes.data && typeof oembedRes.data === "object") {
+          mergeSocialMetadata(result, parseTwitterOEmbed(oembedRes.data));
         }
+      } catch (err) {
+        logger.warn("Twitter oEmbed lookup failed", {
+          message: err && err.message ? err.message : String(err),
+        });
       }
     }
   } else if (lower.includes("reddit.com") || lower.includes("redd.it")) {
@@ -2618,7 +2641,7 @@ async function fetchZeroKeySocialMetadata(url) {
         const redditRes = await axios.get(jsonUrl, {
           timeout: 11000,
           headers: {
-            "User-Agent": "Mozilla/5.0 (compatible; SleraRecipeBot/1.0)",
+            "User-Agent": HONEST_SCRAPER_USER_AGENT,
             "Accept": "application/json",
           },
         });
@@ -2639,53 +2662,25 @@ async function fetchZeroKeySocialMetadata(url) {
     lower.includes("fb.watch") ||
     lower.includes("fb.me")
   ) {
-    const mbasicUrl = targetUrl
-        .replace("://www.facebook.com", "://mbasic.facebook.com")
-        .replace("://m.facebook.com", "://mbasic.facebook.com");
-    const fbRequests = [
-      {
-        url: targetUrl,
-        ua: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-      },
-      {
-        url: targetUrl,
-        ua: BROWSER_USER_AGENT,
-      },
-      ...(mbasicUrl !== targetUrl ? [{url: mbasicUrl, ua: MOBILE_USER_AGENT}] : []),
-    ];
-
-    const fbSettled = await Promise.allSettled(
-        fbRequests.map((reqCfg) =>
-          axios.get(reqCfg.url, {
-            timeout: 11000,
-            maxRedirects: 5,
-            headers: {
-              "User-Agent": reqCfg.ua,
-              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-              "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
-            },
-          }),
-        ),
-    );
-    for (const item of fbSettled) {
-      if (item.status === "fulfilled" && typeof item.value.data === "string" && item.value.data.trim()) {
-        mergeSocialMetadata(result, parseFacebookHtml(item.value.data));
-      }
+    const metaOEmbed = await fetchMetaOfficialOEmbed(targetUrl, "facebook");
+    if (metaOEmbed) {
+      mergeSocialMetadata(result, metaOEmbed);
     }
-    if (!result.caption && result.videoUrls.length === 0) {
-      try {
-        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {timeout: 10000});
-        if (
-          typeof jinaRes.data === "string" &&
-          jinaRes.data.trim() &&
-          !isSocialLoginBoilerplate(jinaRes.data)
-        ) {
-          result.caption = jinaRes.data.trim();
-          result.description = result.caption;
-        }
-      } catch (_) {
-        // Ignore Jina fallback failure.
+    try {
+      const fbRes = await axios.get(targetUrl, {
+        timeout: 10000,
+        maxRedirects: 5,
+        headers: {
+          "User-Agent": HONEST_SCRAPER_USER_AGENT,
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+        },
+      });
+      if (fbRes && typeof fbRes.data === "string" && fbRes.data.trim()) {
+        mergeSocialMetadata(result, parseFacebookHtml(fbRes.data));
       }
+    } catch (_) {
+      // Login-walled Facebook posts fall back cleanly to guided media upload.
     }
   } else if (lower.includes("pinterest.") || lower.includes("pin.it")) {
     try {
@@ -2805,85 +2800,13 @@ async function fetchZeroKeySocialMetadata(url) {
     }
   }
 
-  // Bot UA OpenGraph / embedded stream fallback if still missing caption or video
-  if (!result.caption || result.videoUrls.length === 0) {
-    const botAgents = [
-      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-      "TelegramBot (like TwitterBot)",
-    ];
-
-    const botSettled = await Promise.allSettled(
-        botAgents.map((ua) =>
-          axios.get(targetUrl, {
-            timeout: 10000,
-            maxRedirects: 5,
-            headers: {
-              "User-Agent": ua,
-              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-              "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
-            },
-          }),
-        ),
+  if (!result.outboundUrl) {
+    const captionUrl = extractOutboundRecipeUrlFromText(
+        [result.caption, result.description, result.title].filter(Boolean).join("\n"),
+        targetUrl,
     );
-
-    for (const item of botSettled) {
-      if (item.status !== "fulfilled" || typeof item.value.data !== "string" || !item.value.data.trim()) {
-        continue;
-      }
-      const html = item.value.data;
-      if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
-        mergeSocialMetadata(result, parseInstagramEmbedHtml(html));
-        continue;
-      }
-      if (lower.includes("facebook.com") || lower.includes("fb.watch") || lower.includes("fb.me")) {
-        mergeSocialMetadata(result, parseFacebookHtml(html));
-        continue;
-      }
-
-      const $ = cheerio.load(html);
-      const ogTitle =
-        $("meta[property=\"og:title\"]").attr("content") ||
-        $("meta[name=\"twitter:title\"]").attr("content") ||
-        $("title").text() ||
-        "";
-      const ogDesc =
-        $("meta[property=\"og:description\"]").attr("content") ||
-        $("meta[name=\"description\"]").attr("content") ||
-        $("meta[name=\"twitter:description\"]").attr("content") ||
-        "";
-      const ogImage =
-        $("meta[property=\"og:image\"]").attr("content") ||
-        $("meta[name=\"twitter:image\"]").attr("content") ||
-        "";
-      const ogVideo =
-        $("meta[property=\"og:video:secure_url\"]").attr("content") ||
-        $("meta[property=\"og:video\"]").attr("content") ||
-        $("meta[property=\"og:video:url\"]").attr("content") ||
-        $("meta[name=\"twitter:player:stream\"]").attr("content") ||
-        "";
-
-      const embeddedVideos = [];
-      if (ogVideo && ogVideo.startsWith("http")) {
-        embeddedVideos.push(decodeHtmlEntities(ogVideo.trim()));
-      }
-      const inlineVideoRegex =
-        /"(?:contentUrl|video_url|playable_url|masterUrl|playAddr|backupUrl)"\s*:\s*"(https?:[^"]+)"/gi;
-      let ivm;
-      while ((ivm = inlineVideoRegex.exec(html)) !== null) {
-        const dec = decodeJsonEscapedString(ivm[1]);
-        if (dec.startsWith("http") && !looksLikeImageUrl(dec)) {
-          embeddedVideos.push(dec);
-        }
-      }
-
-      mergeSocialMetadata(result, {
-        title: ogTitle ? decodeHtmlEntities(ogTitle.trim()) : "",
-        description: ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "",
-        caption: ogDesc ? decodeHtmlEntities(ogDesc.trim()) : "",
-        thumbnailUrl: ogImage && ogImage.startsWith("http") ? decodeHtmlEntities(ogImage.trim()) : "",
-        videoUrl: embeddedVideos[0] || "",
-        videoUrls: embeddedVideos,
-      });
+    if (captionUrl) {
+      result.outboundUrl = captionUrl;
     }
   }
 
@@ -2903,54 +2826,14 @@ async function fetchZeroKeySocialMetadata(url) {
 }
 
 /**
+ * Delegates social/video metadata lookup to ToS-safe extractors (no unofficial
+ * downloaders, credential bypasses, or spoofed crawler headers).
+ *
  * @param {string} url Target social/video URL.
  * @return {Promise<Object|null>}
  */
 async function fetchProxyMetadata(url) {
-  const zeroKeyData = await fetchZeroKeySocialMetadata(url);
-
-  try {
-    const rapidApiKey = process.env.RAPIDAPI_KEY || "";
-
-    if (!rapidApiKey) {
-      logger.info(
-          "RAPIDAPI_KEY is not set; using zero-key social metadata extractor.",
-      );
-      return zeroKeyData;
-    }
-
-    logger.info("Triggering proxy metadata API fallback.");
-
-    const response = await axios.get(
-        "https://social-media-video-downloader.p.rapidapi.com/metadata",
-        {
-          params: {url},
-          timeout: 20000,
-          headers: {
-            "X-RapidAPI-Key": rapidApiKey,
-            "X-RapidAPI-Host":
-              "social-media-video-downloader.p.rapidapi.com",
-          },
-        },
-    );
-
-    const combined = Object.assign({}, zeroKeyData || {}, response.data || {});
-    const mergedVideoUrls = dedupeStrings([
-      ...(zeroKeyData && Array.isArray(zeroKeyData.videoUrls) ? zeroKeyData.videoUrls : []),
-      ...findDirectVideoUrls(response.data),
-    ]);
-    if (mergedVideoUrls.length > 0) {
-      combined.videoUrls = mergedVideoUrls;
-      combined.videoUrl = combined.videoUrl || mergedVideoUrls[0];
-    }
-    return combined;
-  } catch (error) {
-    logger.warn("Proxy metadata scraper failed", {
-      message: error.message,
-    });
-
-    return zeroKeyData;
-  }
+  return fetchZeroKeySocialMetadata(url);
 }
 
 /**
@@ -3941,20 +3824,8 @@ async function scrapeStandardPageEvidence(url) {
         dedupeStrings(images),
     );
 
-    if (!schemaRecipe && bodyText.length < 300) {
-      try {
-        const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
-          timeout: 12000,
-        });
-        if (typeof jinaRes.data === "string" && jinaRes.data.trim().length > bodyText.length) {
-          evidence += `\nREADER EXCERPT:\n${jinaRes.data.trim().substring(0, 14000)}\n`;
-        }
-      } catch (_) {
-        // Ignore Jina fallback failure.
-      }
-    }
-
     return {
+      resolvedUrl: targetUrl,
       evidence,
       jsonLdData,
       pageTitle,
@@ -3967,29 +3838,8 @@ async function scrapeStandardPageEvidence(url) {
     };
   }
 
-  try {
-    const jinaRes = await axios.get(`https://r.jina.ai/${targetUrl}`, {
-      timeout: 15000,
-    });
-    if (typeof jinaRes.data === "string" && jinaRes.data.trim()) {
-      const jinaText = jinaRes.data.trim().substring(0, 14000);
-      return {
-        evidence: `READER EXCERPT:\n${jinaText}\n`,
-        jsonLdData: [],
-        pageTitle: "",
-        images: [],
-        directVideoUrl: "",
-        directVideoUrls: [],
-        embeddedYouTubeUrl: "",
-        recipeLd: null,
-        schemaRecipe: null,
-      };
-    }
-  } catch (_) {
-    // Ignore Jina fallback failure.
-  }
-
   return {
+    resolvedUrl: targetUrl,
     evidence: "",
     jsonLdData: [],
     pageTitle: "",
@@ -4003,20 +3853,141 @@ async function scrapeStandardPageEvidence(url) {
 }
 
 /**
- * Runs Gemini content generation with JSON response MIME type and safe parsing.
+ * Builds a Firestore `parsed_cache` document payload matching Security Rules bounds.
+ *
+ * @param {Object} result Successful parsed recipe payload.
+ * @param {string} canonicalUrl Canonical URL associated with the cache entry.
+ * @return {Object|null}
+ */
+function buildParsedCachePayload(result, canonicalUrl) {
+  const items = extractRecipeItems(result);
+  if (items.length === 0) return null;
+
+  const allowedKeys = [
+    "title",
+    "description",
+    "ingredients",
+    "steps",
+    "servings",
+    "sourceType",
+    "sourceUrl",
+    "sourceAuthor",
+    "originalLanguage",
+    "tags",
+    "imageUrls",
+    "videoUrl",
+    "mainImageUrl",
+    "thumbnailUrl",
+    "notes",
+    "portionSize",
+    "hardware",
+    "originRegion",
+  ];
+  const sanitizeEntry = (entry) => {
+    const copy = {};
+    for (const key of allowedKeys) {
+      if (entry[key] !== undefined && entry[key] !== null) {
+        copy[key] = entry[key];
+      }
+    }
+    copy.title = String(entry.title || "Recipe").trim().substring(0, 200);
+    copy.description = String(entry.description || "").trim().substring(0, 3000);
+    copy.ingredients = Array.isArray(entry.ingredients) ? entry.ingredients.slice(0, 120) : [];
+    copy.steps = Array.isArray(entry.steps) ? entry.steps.slice(0, 100) : [];
+    const servingsNum = Number(entry.servings);
+    copy.servings = Number.isFinite(servingsNum) ?
+      Math.max(1, Math.min(100, Math.round(servingsNum))) :
+      1;
+    if (canonicalUrl && !copy.sourceUrl) {
+      copy.sourceUrl = String(canonicalUrl).substring(0, 1500);
+    }
+    return copy;
+  };
+
+  const sanitizedItems = items.slice(0, 20).map(sanitizeEntry);
+  const payload = Object.assign({}, sanitizedItems[0]);
+  if (sanitizedItems.length > 1) {
+    payload.recipes = sanitizedItems;
+  }
+  if (canonicalUrl) {
+    payload.canonicalUrl = String(canonicalUrl).substring(0, 1500);
+  }
+  if (Timestamp && typeof Timestamp.now === "function") {
+    payload.cachedAt = Timestamp.now();
+  }
+  return payload;
+}
+
+/**
+ * Looks up `parsed_cache` across an ordered list of candidate SHA-256 document IDs.
+ *
+ * @param {Array<string>} hashes Candidate SHA-256 hashes.
+ * @return {Promise<{hash: string, data: Object}|null>}
+ */
+async function readParsedCacheByHashes(hashes) {
+  if (!db || typeof db.collection !== "function") return null;
+  const uniqueHashes = dedupeStrings(hashes).filter((h) => /^[a-f0-9]{64}$/.test(h));
+  for (const hash of uniqueHashes) {
+    try {
+      const doc = await db.collection("parsed_cache").doc(hash).get();
+      if (doc && doc.exists) {
+        const data = doc.data();
+        if (data && hasRecipeResult(data)) {
+          return {hash, data};
+        }
+      }
+    } catch (err) {
+      logger.warn("Server parsed_cache read failed", {
+        hashPrefix: hash.substring(0, 8),
+        message: err && err.message ? err.message : String(err),
+      });
+    }
+  }
+  return null;
+}
+
+/**
+ * Persists parsed recipe entries into `parsed_cache` for each canonical/shortlink hash.
+ *
+ * @param {Array<string>} hashes Candidate SHA-256 hashes.
+ * @param {Object} result Parsed recipe response payload.
+ * @param {string} canonicalUrl Canonical URL for this recipe.
+ * @return {Promise<void>}
+ */
+async function writeParsedCacheByHashes(hashes, result, canonicalUrl) {
+  if (!db || typeof db.collection !== "function") return;
+  const uniqueHashes = dedupeStrings(hashes).filter((h) => /^[a-f0-9]{64}$/.test(h));
+  if (uniqueHashes.length === 0) return;
+
+  const payload = buildParsedCachePayload(result, canonicalUrl);
+  if (!payload) return;
+
+  await Promise.allSettled(
+      uniqueHashes.map((hash) =>
+        db.collection("parsed_cache").doc(hash).set(payload),
+      ),
+  );
+}
+
+/**
+ * Runs Gemini content generation via Remote Config model routing with JSON response parsing.
  *
  * @param {GoogleGenerativeAI} genAI Generative AI client.
  * @param {Array<Object>} parts Request parts (fileData, inlineData, text).
+ * @param {Object=} options Model router options (`{task}`).
  * @return {Promise<Object>}
  */
-async function invokeGeminiRecipeExtraction(genAI, parts) {
-  const model = genAI.getGenerativeModel({
-    model: MODEL_NAME,
-    generationConfig: {
-      responseMimeType: "application/json",
-    },
+async function invokeGeminiRecipeExtraction(genAI, parts, options) {
+  const task = options && options.task ? options.task : "balanced";
+  const {result} = await runWithModelFallback(task, async (modelName) => {
+    const model = genAI.getGenerativeModel({
+      model: modelName,
+      generationConfig: {
+        responseMimeType: "application/json",
+      },
+    });
+    return model.generateContent(parts);
   });
-  const result = await model.generateContent(parts);
   const text = result.response.text();
   try {
     return JSON.parse(cleanGeminiJson(text));
@@ -4057,6 +4028,28 @@ const scrapevideometadata = onRequest(
         });
       }
 
+      const initialCanonical = canonicalizeRecipeUrl(url);
+      const cacheHashesToWrite = [];
+      const initialCacheHashes = [];
+      if (initialCanonical) {
+        initialCacheHashes.push(initialCanonical.cacheHash, initialCanonical.legacyHash);
+        cacheHashesToWrite.push(initialCanonical.cacheHash);
+      }
+
+      const preScrapeCacheHit = await readParsedCacheByHashes(initialCacheHashes);
+      if (preScrapeCacheHit) {
+        logger.info(`Server parsed_cache hit for URL before scrape: ${url}`);
+        return res.status(200).json({
+          ...preScrapeCacheHit.data,
+          needsMoreContent: false,
+          canonicalUrl:
+            preScrapeCacheHit.data.canonicalUrl ||
+            (initialCanonical && initialCanonical.canonicalUrl) ||
+            url,
+          cacheHit: true,
+        });
+      }
+
       const apiKey = geminiApiKey.value();
 
       if (!apiKey) {
@@ -4085,7 +4078,40 @@ const scrapevideometadata = onRequest(
       let normalizedUrl =
         isYouTube && videoId ?
           `https://www.youtube.com/watch?v=${videoId}` :
-          url;
+          (initialCanonical && initialCanonical.canonicalUrl) || url;
+
+      let canonicalUrlForResponse = normalizedUrl;
+      const socialUploadExtra = isVideoSocialUrl(url) ?
+        {fallbackMode: "social_media_upload"} :
+        null;
+
+      const sendCachedSuccessResponse = async (payload) => {
+        const finalPayload = Object.assign({}, payload, {
+          needsMoreContent: false,
+          canonicalUrl: canonicalUrlForResponse,
+          cacheHit: false,
+        });
+        await writeParsedCacheByHashes(
+            cacheHashesToWrite,
+            finalPayload,
+            canonicalUrlForResponse,
+        );
+        return res.status(200).json(finalPayload);
+      };
+
+      const checkResolvedCanonicalCache = async (resolvedUrl) => {
+        const resolvedCanon = canonicalizeRecipeUrl(resolvedUrl);
+        if (!resolvedCanon) return null;
+        canonicalUrlForResponse = resolvedCanon.canonicalUrl || canonicalUrlForResponse;
+        if (!cacheHashesToWrite.includes(resolvedCanon.cacheHash)) {
+          cacheHashesToWrite.push(resolvedCanon.cacheHash);
+        }
+        const postHashes = [resolvedCanon.cacheHash, resolvedCanon.legacyHash].filter(
+            (h) => h && !initialCacheHashes.includes(h),
+        );
+        if (postHashes.length === 0) return null;
+        return readParsedCacheByHashes(postHashes);
+      };
 
       let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
 
@@ -4188,9 +4214,22 @@ const scrapevideometadata = onRequest(
             hasMultimodalEvidence = true;
           }
         } else if (isVideoSocialUrl(url)) {
-          // PATH 3: Non-YouTube Social / Video Platform (dedicated extractor FIRST!)
+          // PATH 3: Non-YouTube Social / Video Platform (ToS-safe extractors FIRST!)
           logger.info("PATH 3 Social/Video platform extraction triggered first.");
           proxyData = await fetchProxyMetadata(url);
+
+          if (proxyData && proxyData.resolvedUrl) {
+            const resolvedHit = await checkResolvedCanonicalCache(proxyData.resolvedUrl);
+            if (resolvedHit) {
+              logger.info(`Server parsed_cache hit after shortlink resolution: ${proxyData.resolvedUrl}`);
+              return res.status(200).json({
+                ...resolvedHit.data,
+                needsMoreContent: false,
+                canonicalUrl: resolvedHit.data.canonicalUrl || canonicalUrlForResponse,
+                cacheHit: true,
+              });
+            }
+          }
 
           if (proxyData) {
             const proxyEvidence = proxyDataToEvidence(proxyData);
@@ -4235,7 +4274,7 @@ const scrapevideometadata = onRequest(
                     hasRecipeResult(scrapedStandard.schemaRecipe)
                   ) {
                     logger.info("Recovered complete Schema.org recipe from outbound social link.");
-                    return res.status(200).json(scrapedStandard.schemaRecipe);
+                    return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
                   }
                   if (scrapedStandard && scrapedStandard.evidence) {
                     promptEvidence += `\nLINKED RECIPE PAGE:\n${scrapedStandard.evidence}\n`;
@@ -4390,7 +4429,7 @@ const scrapevideometadata = onRequest(
             scrapedStandard.schemaRecipe &&
             hasRecipeResult(scrapedStandard.schemaRecipe)
           ) {
-            return res.status(200).json(scrapedStandard.schemaRecipe);
+            return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
           }
           logger.info(
               "No multimodal media available and text evidence lacks recipe signals. Rejecting to prevent hallucination.",
@@ -4398,6 +4437,7 @@ const scrapevideometadata = onRequest(
           return res.status(200).json(
               needsMoreContent(
                   "Slera could not read enough recipe details from this link.",
+                  socialUploadExtra,
               ),
           );
         }
@@ -4444,8 +4484,15 @@ const scrapevideometadata = onRequest(
         let lastModelError = null;
         const firstAttempt = buildContentParts();
 
+        const geminiTask = (hasMultimodalEvidence || useNativeYouTubeUri) ?
+          "multimodal" :
+          "balanced";
         try {
-          recipeJson = await invokeGeminiRecipeExtraction(genAI, firstAttempt.parts);
+          recipeJson = await invokeGeminiRecipeExtraction(
+              genAI,
+              firstAttempt.parts,
+              {task: geminiTask},
+          );
         } catch (modelErr) {
           lastModelError = modelErr;
           logger.warn(`Primary Gemini attempt failed: ${modelErr.message}`);
@@ -4455,9 +4502,11 @@ const scrapevideometadata = onRequest(
         if (!recipeJson && useNativeYouTubeUri && promptEvidence.trim()) {
           logger.info("Native YouTube fileUri failed; trying text-only fallback.");
           try {
-            recipeJson = await invokeGeminiRecipeExtraction(genAI, [
-              {text: firstAttempt.finalPrompt},
-            ]);
+            recipeJson = await invokeGeminiRecipeExtraction(
+                genAI,
+                [{text: firstAttempt.finalPrompt}],
+                {task: "balanced"},
+            );
           } catch (fallbackErr) {
             lastModelError = fallbackErr;
           }
@@ -4480,7 +4529,11 @@ const scrapevideometadata = onRequest(
           if (attached) {
             try {
               const escalated = buildContentParts();
-              recipeJson = await invokeGeminiRecipeExtraction(genAI, escalated.parts);
+              recipeJson = await invokeGeminiRecipeExtraction(
+                  genAI,
+                  escalated.parts,
+                  {task: "multimodal"},
+              );
             } catch (escErr) {
               lastModelError = escErr;
               logger.warn(`Escalated multimodal Gemini attempt failed: ${escErr.message}`);
@@ -4502,9 +4555,9 @@ const scrapevideometadata = onRequest(
             scrapedStandard.schemaRecipe &&
             hasRecipeResult(scrapedStandard.schemaRecipe)
           ) {
-            return res.status(200).json(scrapedStandard.schemaRecipe);
+            return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
           }
-          recipeJson = needsMoreContent();
+          recipeJson = needsMoreContent(INSUFFICIENT_REASON, socialUploadExtra);
         }
 
         if (recipeJson && recipeJson.needsMoreContent !== true) {
@@ -4542,9 +4595,9 @@ const scrapevideometadata = onRequest(
           const normalizedItems = rawItems.map((entry) => {
             const itemVideo =
               resolvedVideoUrl ||
-              (entry.videoUrl && isPlayableVideoStreamUrl(entry.videoUrl)
-                ? entry.videoUrl
-                : null);
+              (entry.videoUrl && isPlayableVideoStreamUrl(entry.videoUrl) ?
+                entry.videoUrl :
+                null);
             return {
               ...entry,
               videoUrl: itemVideo,
@@ -4561,9 +4614,14 @@ const scrapevideometadata = onRequest(
               needsMoreContent: false,
               recipes: normalizedItems,
             };
+            return await sendCachedSuccessResponse(recipeJson);
           } else {
-            recipeJson = needsMoreContent();
+            recipeJson = needsMoreContent(INSUFFICIENT_REASON, socialUploadExtra);
           }
+        }
+
+        if (recipeJson && recipeJson.needsMoreContent === true && socialUploadExtra && !recipeJson.fallbackMode) {
+          recipeJson = Object.assign({}, recipeJson, socialUploadExtra);
         }
 
         return res.status(200).json(recipeJson);
@@ -4581,12 +4639,13 @@ const scrapevideometadata = onRequest(
           logger.info(
               "Recovered recipe from scraped Schema.org data despite Gemini error.",
           );
-          return res.status(200).json(scrapedStandard.schemaRecipe);
+          return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
         }
 
         return res.status(200).json({
           needsMoreContent: true,
           reason: "Link currently unavailable for parsing.",
+          ...(isVideoSocialUrl(url) ? {fallbackMode: "social_media_upload"} : {}),
           details: error.message,
           jsonLd:
             scrapedStandard && scrapedStandard.recipeLd ?
@@ -4682,6 +4741,7 @@ module.exports = {
   parseSubtitleTextToTranscript,
   parseTikTokHtml,
   parseInstagramEmbedHtml,
+  parseTwitterOEmbed,
   parseTwitterApiPayload,
   parseFacebookHtml,
   parseRedditListingJson,
@@ -4691,5 +4751,5 @@ module.exports = {
   refererHeadersForUrl,
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
-  normalizeStepClips,
+  extractOutboundRecipeUrlFromText,
 };

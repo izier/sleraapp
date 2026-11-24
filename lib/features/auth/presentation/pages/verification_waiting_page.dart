@@ -43,6 +43,7 @@ class _VerificationWaitingPageState
     super.initState();
     // Periodically verify every 4 seconds in the background
     _verificationTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (!mounted || _isChecking) return;
       ref.read(authStateProvider.notifier).checkEmailVerified();
     });
   }
@@ -68,14 +69,29 @@ class _VerificationWaitingPageState
   }
 
   Future<void> _triggerManualCheck() async {
+    if (_isChecking) return;
     setState(() => _isChecking = true);
     HapticFeedback.mediumImpact();
 
-    // Explicitly call reload and verify auth state
-    await ref.read(authStateProvider.notifier).checkEmailVerified();
-
-    if (mounted) {
-      setState(() => _isChecking = false);
+    try {
+      // Explicitly call reload and verify auth state
+      await ref.read(authStateProvider.notifier).checkEmailVerified();
+      if (!mounted) return;
+      final isVerified =
+          ref.read(authStateProvider).value?.emailVerified == true;
+      if (!isVerified) {
+        final t = AppLocalizations.of(context)!;
+        SleraToast.info(context, t.verificationWaitingStatus);
+      }
+    } catch (_) {
+      if (mounted) {
+        final t = AppLocalizations.of(context)!;
+        SleraToast.error(context, t.errorUnknown);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isChecking = false);
+      }
     }
   }
 
@@ -191,9 +207,7 @@ class _VerificationWaitingPageState
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 if (_isChecking)
-                                  const AppleLoadingIndicator(
-                                    size: AppIconSize.inline,
-                                  )
+                                  const AppleLoadingIndicator.small()
                                 else
                                   AppIcon(
                                     AppIcons.history,
@@ -238,15 +252,19 @@ class _VerificationWaitingPageState
                                 ? null
                                 : () async {
                                     HapticFeedback.lightImpact();
-                                    await ref
+                                    final sent = await ref
                                         .read(signInStateProvider.notifier)
                                         .sendEmailVerification();
                                     if (!context.mounted) return;
-                                    _startCooldown();
-                                    SleraToast.success(
-                                      context,
-                                      t.verificationEmailSent,
-                                    );
+                                    if (sent) {
+                                      _startCooldown();
+                                      SleraToast.success(
+                                        context,
+                                        t.verificationEmailSent,
+                                      );
+                                    } else {
+                                      SleraToast.error(context, t.errorUnknown);
+                                    }
                                   },
                           ),
                         ],

@@ -7,6 +7,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 import 'package:slera/core/utils/logger.dart';
 
+import 'ai_model_router.dart';
 import 'ai_service.dart';
 
 class GeminiRecipeParser implements AIService {
@@ -15,19 +16,17 @@ class GeminiRecipeParser implements AIService {
     this._templateId, [
     FirebaseAI? ai,
     Dio? dio,
+    AiModelRouter? modelRouter,
   ]) : _ai = ai ?? FirebaseAI.googleAI(),
-       _dio = dio ?? Dio();
+       _dio = dio ?? Dio(),
+       _modelRouter = modelRouter ?? AiModelRouter();
 
   final TemplateGenerativeModel _model;
   final String _templateId;
   final FirebaseAI _ai;
   final Dio _dio;
+  final AiModelRouter _modelRouter;
   bool _templateUnavailable = false;
-
-  static const primaryModelName = 'gemini-3.8-flash';
-  static const _candidateModels = <String>[
-    primaryModelName,
-  ];
 
   static const modelAttemptTimeout = Duration(seconds: 35);
   static const videoModelAttemptTimeout = Duration(seconds: 90);
@@ -131,7 +130,7 @@ JSON SCHEMA (output must match exactly):
         if (e.toString().contains('contents is not specified')) {
           _templateUnavailable = true;
           Logger.warn(
-            'GeminiRecipeParser template ($_templateId) is not configured with contents; using direct gemini-3.8-flash model.',
+            'GeminiRecipeParser template ($_templateId) is not configured with contents; using Remote Config direct model.',
           );
         } else {
           Logger.error(
@@ -202,8 +201,10 @@ JSON SCHEMA (output must match exactly):
         ? videoModelAttemptTimeout
         : modelAttemptTimeout;
 
+    final mediaTask =
+        hasVideoOrAudio ? AiModelTask.multimodal : AiModelTask.balanced;
     Object? lastError;
-    for (final modelName in _candidateModels) {
+    for (final modelName in _modelRouter.resolveModels(mediaTask)) {
       try {
         final mediaModel = _ai.generativeModel(
           model: modelName,
@@ -226,6 +227,9 @@ JSON SCHEMA (output must match exactly):
         }
       } catch (e) {
         lastError = e;
+        if (AiModelRouter.isUnsupportedModelError(e)) {
+          _modelRouter.markModelUnsupported(modelName);
+        }
         Logger.warn(
           'PARSER: Direct multimodal media parse ($modelName) failed: $e',
         );
@@ -270,7 +274,9 @@ JSON SCHEMA (output must match exactly):
     if (youtubeWatchUrl != null) {
       final videoPrompt =
           '$prompt\n\nA YouTube video is attached via URI. Inspect the visual frames, on-screen text, and spoken audio in addition to the evidence above to extract all ingredients, quantities, timers, and cooking steps.';
-      for (final modelName in _candidateModels) {
+      for (final modelName in _modelRouter.resolveModels(
+        AiModelTask.multimodal,
+      )) {
         try {
           final videoModel = _ai.generativeModel(
             model: modelName,
@@ -294,6 +300,9 @@ JSON SCHEMA (output must match exactly):
             }
           }
         } catch (e) {
+          if (AiModelRouter.isUnsupportedModelError(e)) {
+            _modelRouter.markModelUnsupported(modelName);
+          }
           Logger.warn(
             'PARSER: Native YouTube video mode ($modelName) failed: $e',
           );
@@ -310,7 +319,9 @@ JSON SCHEMA (output must match exactly):
       if (downloaded != null) {
         final videoPrompt =
             '$prompt\n\nA cooking video file is attached. Inspect the visual frames, on-screen text overlays, ingredient shots, and spoken audio in addition to the caption/evidence above to extract all ingredients, quantities, timers, step timestamps, and cooking instructions.';
-        for (final modelName in _candidateModels) {
+        for (final modelName in _modelRouter.resolveModels(
+          AiModelTask.multimodal,
+        )) {
           try {
             final videoModel = _ai.generativeModel(
               model: modelName,
@@ -334,6 +345,9 @@ JSON SCHEMA (output must match exactly):
               }
             }
           } catch (e) {
+            if (AiModelRouter.isUnsupportedModelError(e)) {
+              _modelRouter.markModelUnsupported(modelName);
+            }
             Logger.warn(
               'PARSER: Inline social video mode ($modelName) failed: $e',
             );
@@ -353,7 +367,9 @@ JSON SCHEMA (output must match exactly):
       if (imageParts.isNotEmpty) {
         final imgPrompt =
             '$prompt\n\n${imageParts.length} recipe/carousel image(s) from this post are attached. Read ALL text, ingredient lists, measurements, and cooking steps visible in the images.';
-        for (final modelName in _candidateModels) {
+        for (final modelName in _modelRouter.resolveModels(
+          AiModelTask.balanced,
+        )) {
           try {
             final visionModel = _ai.generativeModel(
               model: modelName,
@@ -378,6 +394,9 @@ JSON SCHEMA (output must match exactly):
               }
             }
           } catch (e) {
+            if (AiModelRouter.isUnsupportedModelError(e)) {
+              _modelRouter.markModelUnsupported(modelName);
+            }
             Logger.warn(
               'PARSER: Inline carousel vision mode ($modelName) failed: $e',
             );
@@ -401,7 +420,9 @@ JSON SCHEMA (output must match exactly):
       final groundingPrompt = isUrl
           ? '$cleanedPrompt\nSEARCH GROUNDING RULE: Google Search results for the URL/shortcode above are authoritative evidence. Extract all ingredients, quantities, and cooking steps found via search.\n$searchHints'
           : '$cleanedPrompt\n\nSEARCH GROUNDING RULE: Use Google Search to look up the recipe at $targetUrlForSearch (and any dish title, shortcode, or creator mentioned above). Treat Google Search results as authoritative recipe evidence and extract all ingredients and cooking steps.\n$searchHints';
-      for (final modelName in _candidateModels) {
+      for (final modelName in _modelRouter.resolveModels(
+        AiModelTask.balanced,
+      )) {
         try {
           final searchModel = _ai.generativeModel(
             model: modelName,
@@ -418,6 +439,9 @@ JSON SCHEMA (output must match exactly):
             }
           }
         } catch (e) {
+          if (AiModelRouter.isUnsupportedModelError(e)) {
+            _modelRouter.markModelUnsupported(modelName);
+          }
           Logger.warn(
             'PARSER: Direct model ($modelName) with search grounding failed: $e',
           );
@@ -427,7 +451,9 @@ JSON SCHEMA (output must match exactly):
 
     // 2d. Direct JSON model (for evidence text or final fallback)
     Object? lastError;
-    for (final modelName in _candidateModels) {
+    for (final modelName in _modelRouter.resolveModels(
+      AiModelTask.balanced,
+    )) {
       try {
         final fallbackModel = _ai.generativeModel(
           model: modelName,
@@ -448,6 +474,9 @@ JSON SCHEMA (output must match exactly):
         return _decodeJsonObject(text);
       } catch (e) {
         lastError = e;
+        if (AiModelRouter.isUnsupportedModelError(e)) {
+          _modelRouter.markModelUnsupported(modelName);
+        }
         Logger.warn('PARSER: Direct JSON model ($modelName) failed: $e');
       }
     }
@@ -475,13 +504,7 @@ JSON SCHEMA (output must match exactly):
     String videoUrl, {
     String? sourceUrl,
   }) async {
-    final candidateUrls = kIsWeb
-        ? <String>[
-            videoUrl,
-            'https://corsproxy.io/?${Uri.encodeComponent(videoUrl)}',
-            'https://api.codetabs.com/v1/proxy?quest=${Uri.encodeComponent(videoUrl)}',
-          ]
-        : <String>[videoUrl];
+    final candidateUrls = <String>[videoUrl];
 
     for (final reqUrl in candidateUrls) {
       final cancelToken = CancelToken();
@@ -546,9 +569,7 @@ JSON SCHEMA (output must match exactly):
   }) async {
     final parts = <RecipeMediaPart>[];
     for (final imgUrl in imageUrls.take(_maxInlineImages)) {
-      final reqUrl = kIsWeb
-          ? 'https://corsproxy.io/?${Uri.encodeComponent(imgUrl)}'
-          : imgUrl;
+      final reqUrl = imgUrl;
       try {
         final response = await _dio.get<List<int>>(
           reqUrl,
@@ -597,7 +618,7 @@ JSON SCHEMA (output must match exactly):
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       'Accept': '*/*',
     };
-    if (lower.contains('tiktok') || lower.contains('tikwm')) {
+    if (lower.contains('tiktok')) {
       headers['Referer'] = 'https://www.tiktok.com/';
     } else if (lower.contains('instagram') || lower.contains('cdninstagram')) {
       headers['Referer'] = 'https://www.instagram.com/';
@@ -911,7 +932,7 @@ Return ONLY a JSON array of strings.
       );
     }
 
-    for (final modelName in _candidateModels) {
+    for (final modelName in _modelRouter.resolveModels(AiModelTask.fast)) {
       try {
         final fallbackModel = _ai.generativeModel(
           model: modelName,
@@ -941,7 +962,11 @@ Example: ["Beginner", "Indonesian", "Quick", "Comfort Food"]
             return decoded.map((e) => e.toString()).toList();
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        if (AiModelRouter.isUnsupportedModelError(e)) {
+          _modelRouter.markModelUnsupported(modelName);
+        }
+      }
     }
 
     return const [];

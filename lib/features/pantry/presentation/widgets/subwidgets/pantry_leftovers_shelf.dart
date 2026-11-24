@@ -4,8 +4,9 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../domain/entities/pantry_line.dart';
 
 class PantryLeftoversShelf extends StatelessWidget {
@@ -208,33 +209,27 @@ class _LeftoverCard extends StatelessWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                icon: AppIcon(
-                  AppIcons.more,
-                  size: AppIconSize.inline,
-                  color: ext.textSecondary,
+              SleraIconButton.ghost(
+                appIcon: AppIcons.more,
+                size: SleraIconButtonSize.small,
+                iconColor: ext.textSecondary,
+                tooltip: t.menu,
+                onPressed: () => AppBottomSheet.showActionMenu(
+                  context: context,
+                  items: [
+                    SleraActionSheetItem(
+                      title: t.pantryLeftoversEatAll,
+                      appIcon: AppIcons.checkCircle,
+                      onTap: onFinishAll,
+                    ),
+                    SleraActionSheetItem(
+                      title: t.pantryLeftoversDiscard,
+                      appIcon: AppIcons.delete,
+                      destructive: true,
+                      onTap: onDiscard,
+                    ),
+                  ],
                 ),
-                onSelected: (action) {
-                  if (action == 'finish') {
-                    onFinishAll();
-                  } else if (action == 'discard') {
-                    onDiscard();
-                  }
-                },
-                itemBuilder: (context) => [
-                  SleraPopupMenuItem<String>(
-                    value: 'finish',
-                    text: t.pantryLeftoversEatAll,
-                    appIcon: AppIcons.checkCircle,
-                  ),
-                  SleraPopupMenuItem<String>(
-                    value: 'discard',
-                    text: t.pantryLeftoversDiscard,
-                    appIcon: AppIcons.delete,
-                    isDestructive: true,
-                  ),
-                ],
               ),
             ],
           ),

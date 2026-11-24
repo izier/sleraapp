@@ -1,6 +1,27 @@
 import '../../domain/entities/nutrition_info.dart';
 import '../../domain/entities/open_food_facts_product.dart';
 
+String? _pickLocalizedText(
+  Map<String, dynamic> json,
+  String baseField,
+  String preferredLanguageCode,
+) {
+  final lang = preferredLanguageCode.trim().toLowerCase().split(RegExp(r'[-_]')).first;
+  final candidates = <String>[
+    if (lang.isNotEmpty) '${baseField}_$lang',
+    '${baseField}_en',
+    baseField,
+    '${baseField}_id',
+  ];
+  for (final key in candidates) {
+    final raw = json[key]?.toString().trim();
+    if (raw != null && raw.isNotEmpty) {
+      return raw;
+    }
+  }
+  return null;
+}
+
 class OpenFoodFactsProductModel extends OpenFoodFactsProduct {
   const OpenFoodFactsProductModel({
     required super.barcode,
@@ -21,7 +42,11 @@ class OpenFoodFactsProductModel extends OpenFoodFactsProduct {
   });
 
   /// Factory constructor to parse from OpenFoodFacts product JSON object.
-  factory OpenFoodFactsProductModel.fromOffJson(String barcode, Map<String, dynamic> json) {
+  factory OpenFoodFactsProductModel.fromOffJson(
+    String barcode,
+    Map<String, dynamic> json, {
+    String preferredLanguageCode = 'en',
+  }) {
     final nutriments = json['nutriments'] as Map<String, dynamic>? ?? {};
 
     // Energy (kcal) parsing with fallbacks
@@ -110,8 +135,15 @@ class OpenFoodFactsProductModel extends OpenFoodFactsProduct {
     final stores = (json['stores'] as String?)?.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList() ?? const [];
     final labels = (json['labels_tags'] as List<dynamic>?)?.map((l) => l.toString().replaceAll('en:', '')).toList() ?? const [];
 
-    final rawName = json['product_name'] ?? json['product_name_en'] ?? json['product_name_id'] ?? json['generic_name'];
-    final name = (rawName != null && rawName.toString().trim().isNotEmpty) ? rawName.toString().trim() : 'Unknown Food Item';
+    final resolvedName =
+        _pickLocalizedText(json, 'product_name', preferredLanguageCode) ??
+        _pickLocalizedText(json, 'generic_name', preferredLanguageCode);
+    final name = resolvedName ?? 'Unknown Food Item';
+    final ingredientsText = _pickLocalizedText(
+      json,
+      'ingredients_text',
+      preferredLanguageCode,
+    );
 
     final brand = json['brands'] as String?;
     final categories = (json['categories'] as String?)?.split(',').map((c) => c.trim()).firstOrNull;
@@ -125,7 +157,7 @@ class OpenFoodFactsProductModel extends OpenFoodFactsProduct {
       category: categories,
       imageUrl: imageUrl,
       quantity: json['quantity'] as String?,
-      ingredientsText: json['ingredients_text'] as String?,
+      ingredientsText: ingredientsText,
       allergens: allergens,
       nutriScore: nutriScoreGrade,
       novaGroup: novaGroup,

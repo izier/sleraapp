@@ -13,7 +13,6 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../app/config/feature_flags.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
@@ -29,7 +28,6 @@ import '../../domain/entities/chat_gif.dart';
 import '../widgets/chat_media_emoji_panel.dart';
 import '../providers/chat_media_assets_provider.dart';
 import '../../../../core/feature_flags/app_features.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../services/media/voice_recording_service.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
@@ -44,12 +42,11 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../../services/audio/sound_service.dart';
-import '../utils/call_permission_helper.dart';
 import '../providers/chat_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -67,23 +64,18 @@ import '../widgets/chat_media_picker_sheet.dart';
 import '../widgets/create_poll_sheet.dart';
 import '../widgets/poll_bubble.dart';
 import '../widgets/cooking_session_bubble.dart';
-import '../widgets/call_bubble.dart';
-import '../providers/call_overlay_provider.dart';
 import '../widgets/location_bubble.dart';
 import '../widgets/pantry_item_bubble.dart';
 import '../widgets/shopping_list_bubble.dart';
 import '../widgets/checklist_bubble.dart';
 import '../widgets/create_checklist_sheet.dart';
-import '../widgets/bite_bubble.dart';
 import '../widgets/history_item_bubble.dart';
 import '../widgets/forward_chat_picker_sheet.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/pending_chat_media.dart';
 import 'chat_image_editor_page.dart';
 import 'chat_video_editor_page.dart';
-import 'ephemeral_media_viewer_page.dart';
 
 double chatBubbleMaxWidthForWidth(double width) {
   final normalized = width.isFinite && width > 0 ? width : 0.0;
@@ -109,7 +101,7 @@ Widget _buildMediaPlaceholder({
         width: 1,
       ),
     ),
-    child: const Center(child: AppleLoadingIndicator(size: 20)),
+    child: const Center(child: AppleLoadingIndicator.medium()),
   );
 }
 
@@ -446,236 +438,6 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       _editingMessage = null;
       _messageController.clear();
     });
-  }
-
-  void _startCall({required bool isVideo}) async {
-    if (widget.otherParticipantId == null) return;
-
-    final requiredFeature = isVideo
-        ? AppFeature.liveVideoCalling
-        : AppFeature.liveAudioCalling;
-    if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
-      return;
-    }
-
-    final overlayState = ref.read(callOverlayProvider);
-    if (overlayState.hasActiveCall) {
-      if (overlayState.roomId == widget.roomId) {
-        ref.read(callOverlayProvider.notifier).expand(context);
-        return;
-      }
-      final t = AppLocalizations.of(context)!;
-      SleraToast.warning(context, t.callAlreadyActive);
-      return;
-    }
-
-    final hasPermission = await CallPermissionHelper.requestCallPermissions(
-      context: context,
-      isVideo: isVideo,
-    );
-    if (!hasPermission || !mounted) return;
-
-    try {
-      final callId = await ref
-          .read(chatControllerProvider)
-          .initiateCall(
-            roomId: widget.roomId,
-            receiverId: widget.otherParticipantId!,
-            receiverName: widget.otherParticipantName,
-            type: isVideo ? CallType.video : CallType.audio,
-          );
-
-      ref
-          .read(callOverlayProvider.notifier)
-          .initCall(
-            callId: callId,
-            roomId: widget.roomId,
-            isCaller: true,
-            receiverName: widget.otherParticipantName,
-            isVideo: isVideo,
-            isGroupCall: false,
-          );
-
-      if (mounted) {
-        context.push(
-          RouteNames.callScreen,
-          extra: {
-            'callId': callId,
-            'roomId': widget.roomId,
-            'isCaller': true,
-            'receiverName': widget.otherParticipantName,
-            'receiverId': widget.otherParticipantId,
-            'isVideo': isVideo,
-          },
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        SleraToast.error(
-          context,
-          AppLocalizations.of(context)!.failedToStartCall(e.toString()),
-        );
-      }
-    }
-  }
-
-  void _startGroupCall({required bool isVideo}) async {
-    final requiredFeature = isVideo
-        ? AppFeature.liveVideoCalling
-        : AppFeature.liveAudioCalling;
-    if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
-      return;
-    }
-
-    final overlayState = ref.read(callOverlayProvider);
-    if (overlayState.hasActiveCall) {
-      if (overlayState.roomId == widget.roomId) {
-        ref.read(callOverlayProvider.notifier).expand(context);
-        return;
-      }
-      final t = AppLocalizations.of(context)!;
-      SleraToast.warning(context, t.callAlreadyActive);
-      return;
-    }
-
-    final hasPermission = await CallPermissionHelper.requestCallPermissions(
-      context: context,
-      isVideo: isVideo,
-    );
-    if (!hasPermission || !mounted) return;
-
-    try {
-      final roomStreamAsync = ref.read(
-        singleChatRoomStreamProvider(widget.roomId),
-      );
-      final room = roomStreamAsync.value;
-      final groupName = room?.groupName ?? widget.otherParticipantName;
-
-      final callId = await ref
-          .read(chatControllerProvider)
-          .initiateGroupCall(
-            roomId: widget.roomId,
-            type: isVideo ? CallType.video : CallType.audio,
-          );
-
-      ref
-          .read(callOverlayProvider.notifier)
-          .initCall(
-            callId: callId,
-            roomId: widget.roomId,
-            isCaller: true,
-            receiverName: groupName,
-            receiverAvatarUrl: room?.groupAvatarUrl,
-            isVideo: isVideo,
-            isGroupCall: true,
-          );
-
-      if (mounted) {
-        context.push(
-          RouteNames.callScreen,
-          extra: {
-            'callId': callId,
-            'roomId': widget.roomId,
-            'isCaller': true,
-            'receiverName': groupName,
-            'receiverAvatarUrl': room?.groupAvatarUrl,
-            'isVideo': isVideo,
-            'isGroupCall': true,
-          },
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        SleraToast.error(
-          context,
-          AppLocalizations.of(context)!.failedToStartGroupCall(e.toString()),
-        );
-      }
-    }
-  }
-
-  String _formatCallDuration(int sec) {
-    final m = (sec ~/ 60).toString().padLeft(2, '0');
-    final s = (sec % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  Widget _buildCallActionButton({
-    required bool isVideo,
-    required bool isOngoing,
-    required bool isMatchingType,
-    required CallOverlayState callState,
-    required String defaultTooltip,
-    required VoidCallback onPressed,
-  }) {
-    final ext = AppThemeExtension.of(context);
-    final appIcon = isVideo ? AppIcons.videocam : AppIcons.phone;
-
-    if (isOngoing) {
-      final isConnected = callState.status == CallStatus.connected;
-      final isRinging = callState.status == CallStatus.ringing;
-      final statusLabel = isConnected
-          ? _formatCallDuration(callState.callSeconds)
-          : (isRinging ? '...' : '...');
-      final tooltip = isConnected
-          ? (isVideo ? 'Ongoing Video Call' : 'Ongoing Voice Call')
-          : (isRinging ? 'Incoming Call' : 'Calling...');
-
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: AppSpacing.sm),
-        child: Tooltip(
-          message: tooltip,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: AppRadius.pillRadius,
-            child: AnimatedContainer(
-              duration: AppAnimations.fast,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: isMatchingType ? AppColors.success : ext.successBg,
-                borderRadius: AppRadius.pillRadius,
-                border: Border.all(
-                  color: isMatchingType ? AppColors.success : ext.successText,
-                  width: 1.5,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(
-                    appIcon,
-                    selected: true,
-                    size: AppIconSize.inline,
-                    color: isMatchingType
-                        ? AppColors.textOnDark
-                        : ext.successText,
-                  ),
-                  if (isMatchingType) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      statusLabel,
-                      style: AppTypography.caption2Emphasized
-                          .copyWith(color: AppColors.textOnDark)
-                          .tabularFigures(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SleraIconButton.tonal(
-      appIcon: appIcon,
-      selected: true,
-      tooltip: defaultTooltip,
-      onPressed: onPressed,
-    );
   }
 
   Future<void> _confirmClearHistory(BuildContext context) async {
@@ -1336,238 +1098,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       });
                     },
                   ),
-                  if (FeatureFlags.enableChatCalls &&
-                      ((!currentRoom.isGroup &&
-                              widget.otherParticipantId != null) ||
-                          currentRoom.isGroup))
-                    Consumer(
-                      builder: (context, ref, _) {
-                        final isRelatedCall = ref.watch(
-                          callOverlayProvider.select(
-                            (s) =>
-                                s.hasActiveCall && s.roomId == widget.roomId,
-                          ),
-                        );
-                        final callOverlay = isRelatedCall
-                            ? ref.watch(callOverlayProvider)
-                            : ref.read(callOverlayProvider);
-                        final showAudio = ref.watch(
-                          isFeatureGloballyEnabledProvider(
-                            AppFeature.liveAudioCalling,
-                          ),
-                        );
-                        final showVideo = ref.watch(
-                          isFeatureGloballyEnabledProvider(
-                            AppFeature.liveVideoCalling,
-                          ),
-                        );
-
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (showAudio) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              _buildCallActionButton(
-                                isVideo: false,
-                                isOngoing: isRelatedCall,
-                                isMatchingType:
-                                    isRelatedCall && !callOverlay.isVideo,
-                                callState: callOverlay,
-                                defaultTooltip: t.chatAudioCall,
-                                onPressed: () {
-                                  if (isRelatedCall) {
-                                    ref
-                                        .read(callOverlayProvider.notifier)
-                                        .expand(context);
-                                  } else if (currentRoom.isGroup) {
-                                    _startGroupCall(isVideo: false);
-                                  } else {
-                                    _startCall(isVideo: false);
-                                  }
-                                },
-                              ),
-                            ],
-                            if (showVideo) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              _buildCallActionButton(
-                                isVideo: true,
-                                isOngoing: isRelatedCall,
-                                isMatchingType:
-                                    isRelatedCall && callOverlay.isVideo,
-                                callState: callOverlay,
-                                defaultTooltip: t.chatVideoCall,
-                                onPressed: () {
-                                  if (isRelatedCall) {
-                                    ref
-                                        .read(callOverlayProvider.notifier)
-                                        .expand(context);
-                                  } else if (currentRoom.isGroup) {
-                                    _startGroupCall(isVideo: true);
-                                  } else {
-                                    _startCall(isVideo: true);
-                                  }
-                                },
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
                   const SizedBox(width: AppSpacing.sm),
-                  SleraHeaderPopupButton<String>(
-                    appIcon: AppIcons.ellipsisVertical,
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.more,
                     tooltip: t.chatOptions,
-                    onSelected: (val) async {
-                      switch (val) {
-                        case 'info':
-                          if (currentRoom.isGroup) {
-                            final targetMessageId = await context.push<String>(
-                              RouteNames.groupInfo,
-                              extra: {
-                                'roomId': widget.roomId,
-                                'groupName': resolvedParticipantName,
-                              },
-                            );
-                            if (targetMessageId != null && mounted) {
-                              _scrollToMessage(targetMessageId);
-                            }
-                          } else {
-                            final targetMessageId = await context.push<String>(
-                              RouteNames.chatDetail,
-                              extra: {
-                                'roomId': widget.roomId,
-                                'otherParticipantName': resolvedParticipantName,
-                                'otherParticipantId': widget.otherParticipantId,
-                              },
-                            );
-                            if (targetMessageId != null && mounted) {
-                              _scrollToMessage(targetMessageId);
-                            }
-                          }
-                          break;
-                        case 'search':
-                          setState(() {
-                            _isSearching = true;
-                          });
-                          break;
-                        case 'mute':
-                          final isMuted = currentRoom.isMutedFor(
-                            currentUser?.id ?? '',
-                          );
-                          if (isMuted) {
-                            ref
-                                .read(chatControllerProvider)
-                                .toggleMuteChat(
-                                  roomId: widget.roomId,
-                                  isMuted: false,
-                                );
-                            if (mounted) {
-                              SleraToast.info(
-                                context,
-                                t.chatUnmuteNotifications,
-                              );
-                            }
-                          } else {
-                            ChatMuteModal.show(
-                              context,
-                              onMute: (duration) {
-                                ref
-                                    .read(chatControllerProvider)
-                                    .toggleMuteChat(
-                                      roomId: widget.roomId,
-                                      isMuted: true,
-                                      duration: duration,
-                                    );
-                                if (mounted) {
-                                  SleraToast.info(context, t.chatMuted);
-                                }
-                              },
-                            );
-                          }
-                          break;
-                        case 'sharing':
-                          final newRestricted =
-                              !currentRoom.isSharingRestricted;
-                          await ref
-                              .read(chatControllerProvider)
-                              .toggleSharingRestriction(
-                                roomId: widget.roomId,
-                                isSharingRestricted: newRestricted,
-                              );
-                          if (context.mounted) {
-                            SleraToast.info(
-                              context,
-                              newRestricted
-                                  ? t.sharingRestrictedToast
-                                  : t.sharingEnabledToast,
-                            );
-                          }
-                          break;
-                        case 'clear':
-                          _confirmClearHistory(context);
-                          break;
-                        case 'leave_group':
-                          final nav = Navigator.of(context);
-                          final confirm = await AdaptiveDialog.showConfirmation(
-                            context: context,
-                            title: t.leaveGroupConfirmTitle,
-                            message: t.leaveGroupConfirmMessage,
-                            confirmText: t.leaveGroupAction,
-                            isDestructive: true,
-                          );
-                          if (confirm == true && mounted) {
-                            await ref
-                                .read(chatControllerProvider)
-                                .leaveGroup(roomId: widget.roomId);
-                            if (mounted) nav.pop();
-                          }
-                          break;
-                        case 'delete_group':
-                          final nav = Navigator.of(context);
-                          final confirm = await AdaptiveDialog.showConfirmation(
-                            context: context,
-                            title: t.deleteGroupConfirmTitle,
-                            message: t.deleteGroupConfirmMessage,
-                            confirmText: t.deleteGroupAction,
-                            isDestructive: true,
-                          );
-                          if (confirm == true && mounted) {
-                            await ref
-                                .read(chatControllerProvider)
-                                .deleteGroup(roomId: widget.roomId);
-                            if (mounted) nav.pop();
-                          }
-                          break;
-                        case 'block':
-                          if (widget.otherParticipantId != null) {
-                            await ref
-                                .read(socialActionsProvider.notifier)
-                                .blockUser(widget.otherParticipantId!);
-                            if (context.mounted) {
-                              SleraToast.info(
-                                context,
-                                t.userBlocked,
-                                openRoute: RouteNames.blockedUsers,
-                              );
-                            }
-                          }
-                          break;
-                        case 'unblock':
-                          if (widget.otherParticipantId != null) {
-                            await ref
-                                .read(socialActionsProvider.notifier)
-                                .unblockUser(widget.otherParticipantId!);
-                            if (context.mounted) {
-                              SleraToast.success(context, t.userUnblocked);
-                            }
-                          }
-                          break;
-                        case 'delete':
-                          _confirmDeleteChat(context);
-                          break;
-                      }
-                    },
-                    itemBuilder: (context) {
+                    onPressed: () {
                       final isMuted = currentRoom.isMutedFor(
                         currentUser?.id ?? '',
                       );
@@ -1580,95 +1115,223 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             currentUser?.id ?? '',
                           );
 
-                      return [
-                        SleraPopupMenuItem(
-                          value: 'info',
-                          appIcon: AppIcons.info,
-                          text: currentRoom.isGroup
-                              ? 'Group info'
-                              : 'View profile',
-                        ),
-                        SleraPopupMenuItem(
-                          value: 'search',
-                          appIcon: AppIcons.search,
-                          text: t.chatSearchInChat,
-                        ),
-                        PopupMenuItem(
-                          value: 'mute',
-                          child: Row(
-                            children: [
-                              AppIcon(
-                                isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                                size: AppIconSize.inline,
-                                color: ext.textPrimary,
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Text(
-                                isMuted
-                                    ? t.chatUnmuteNotifications
-                                    : t.chatMuteNotifications,
-                                style: AppTypography.subheadline.copyWith(
-                                  color: ext.textPrimary,
-                                ),
-                              ),
-                              if (isMuted) ...[
-                                const Spacer(),
-                                SleraBadge(
-                                  label: t.chatMuted,
-                                  compact: true,
-                                ),
-                              ],
-                            ],
+                      AppBottomSheet.showActionMenu(
+                        context: context,
+                        items: [
+                          SleraActionSheetItem(
+                            title: currentRoom.isGroup
+                                ? 'Group info'
+                                : 'View profile',
+                            appIcon: AppIcons.info,
+                            onTap: () async {
+                              if (currentRoom.isGroup) {
+                                final targetMessageId =
+                                    await context.push<String>(
+                                      RouteNames.groupInfo,
+                                      extra: {
+                                        'roomId': widget.roomId,
+                                        'groupName': resolvedParticipantName,
+                                      },
+                                    );
+                                if (targetMessageId != null && mounted) {
+                                  _scrollToMessage(targetMessageId);
+                                }
+                              } else {
+                                final targetMessageId =
+                                    await context.push<String>(
+                                      RouteNames.chatDetail,
+                                      extra: {
+                                        'roomId': widget.roomId,
+                                        'otherParticipantName':
+                                            resolvedParticipantName,
+                                        'otherParticipantId':
+                                            widget.otherParticipantId,
+                                      },
+                                    );
+                                if (targetMessageId != null && mounted) {
+                                  _scrollToMessage(targetMessageId);
+                                }
+                              }
+                            },
                           ),
-                        ),
-                        SleraPopupMenuItem(
-                          value: 'sharing',
-                          appIcon: isSharingRestricted
-                              ? AppIcons.share
-                              : AppIcons.block,
-                          text: isSharingRestricted
-                              ? t.enableSharing
-                              : t.disableSharing,
-                        ),
-                        const PopupMenuDivider(),
-                        SleraPopupMenuItem(
-                          value: 'clear',
-                          appIcon: AppIcons.undo,
-                          text: t.chatClearHistory,
-                          color: ext.warningText,
-                        ),
-                        if (currentRoom.isGroup) ...[
-                          SleraPopupMenuItem(
-                            value: 'leave_group',
-                            appIcon: AppIcons.logout,
-                            text: t.leaveGroupAction,
-                            isDestructive: true,
+                          SleraActionSheetItem(
+                            title: t.chatSearchInChat,
+                            appIcon: AppIcons.search,
+                            onTap: () {
+                              setState(() {
+                                _isSearching = true;
+                              });
+                            },
                           ),
-                          if (isAdminOrOwner)
-                            SleraPopupMenuItem(
-                              value: 'delete_group',
+                          SleraActionSheetItem(
+                            title: isMuted
+                                ? t.chatUnmuteNotifications
+                                : t.chatMuteNotifications,
+                            appIcon: isMuted
+                                ? AppIcons.bell
+                                : AppIcons.bellSlash,
+                            trailing: isMuted
+                                ? SleraBadge(
+                                    label: t.chatMuted,
+                                    compact: true,
+                                  )
+                                : null,
+                            onTap: () {
+                              if (isMuted) {
+                                ref
+                                    .read(chatControllerProvider)
+                                    .toggleMuteChat(
+                                      roomId: widget.roomId,
+                                      isMuted: false,
+                                    );
+                                if (mounted) {
+                                  SleraToast.info(
+                                    context,
+                                    t.chatUnmuteNotifications,
+                                  );
+                                }
+                              } else {
+                                ChatMuteModal.show(
+                                  context,
+                                  onMute: (duration) {
+                                    ref
+                                        .read(chatControllerProvider)
+                                        .toggleMuteChat(
+                                          roomId: widget.roomId,
+                                          isMuted: true,
+                                          duration: duration,
+                                        );
+                                    if (mounted) {
+                                      SleraToast.info(context, t.chatMuted);
+                                    }
+                                  },
+                                );
+                              }
+                            },
+                          ),
+                          SleraActionSheetItem(
+                            title: isSharingRestricted
+                                ? t.enableSharing
+                                : t.disableSharing,
+                            appIcon: isSharingRestricted
+                                ? AppIcons.share
+                                : AppIcons.block,
+                            onTap: () async {
+                              final newRestricted =
+                                  !currentRoom.isSharingRestricted;
+                              await ref
+                                  .read(chatControllerProvider)
+                                  .toggleSharingRestriction(
+                                    roomId: widget.roomId,
+                                    isSharingRestricted: newRestricted,
+                                  );
+                              if (context.mounted) {
+                                SleraToast.info(
+                                  context,
+                                  newRestricted
+                                      ? t.sharingRestrictedToast
+                                      : t.sharingEnabledToast,
+                                );
+                              }
+                            },
+                          ),
+                          SleraActionSheetItem(
+                            title: t.chatClearHistory,
+                            appIcon: AppIcons.undo,
+                            iconColor: ext.warningText,
+                            showDividerBefore: true,
+                            onTap: () => _confirmClearHistory(context),
+                          ),
+                          if (currentRoom.isGroup) ...[
+                            SleraActionSheetItem(
+                              title: t.leaveGroupAction,
+                              appIcon: AppIcons.logout,
+                              destructive: true,
+                              onTap: () async {
+                                final nav = Navigator.of(context);
+                                final confirm =
+                                    await AdaptiveDialog.showConfirmation(
+                                      context: context,
+                                      title: t.leaveGroupConfirmTitle,
+                                      message: t.leaveGroupConfirmMessage,
+                                      confirmText: t.leaveGroupAction,
+                                      isDestructive: true,
+                                    );
+                                if (confirm == true && mounted) {
+                                  await ref
+                                      .read(chatControllerProvider)
+                                      .leaveGroup(roomId: widget.roomId);
+                                  if (mounted) nav.pop();
+                                }
+                              },
+                            ),
+                            if (isAdminOrOwner)
+                              SleraActionSheetItem(
+                                title: t.deleteGroupAction,
+                                appIcon: AppIcons.delete,
+                                destructive: true,
+                                onTap: () async {
+                                  final nav = Navigator.of(context);
+                                  final confirm =
+                                      await AdaptiveDialog.showConfirmation(
+                                        context: context,
+                                        title: t.deleteGroupConfirmTitle,
+                                        message: t.deleteGroupConfirmMessage,
+                                        confirmText: t.deleteGroupAction,
+                                        isDestructive: true,
+                                      );
+                                  if (confirm == true && mounted) {
+                                    await ref
+                                        .read(chatControllerProvider)
+                                        .deleteGroup(roomId: widget.roomId);
+                                    if (mounted) nav.pop();
+                                  }
+                                },
+                              ),
+                          ] else ...[
+                            if (widget.otherParticipantId != null)
+                              SleraActionSheetItem(
+                                title: isBlockedByMe
+                                    ? 'Unblock user'
+                                    : 'Block user',
+                                appIcon: AppIcons.block,
+                                destructive: !isBlockedByMe,
+                                onTap: () async {
+                                  if (isBlockedByMe) {
+                                    await ref
+                                        .read(socialActionsProvider.notifier)
+                                        .unblockUser(
+                                          widget.otherParticipantId!,
+                                        );
+                                    if (context.mounted) {
+                                      SleraToast.success(
+                                        context,
+                                        t.userUnblocked,
+                                      );
+                                    }
+                                  } else {
+                                    await ref
+                                        .read(socialActionsProvider.notifier)
+                                        .blockUser(widget.otherParticipantId!);
+                                    if (context.mounted) {
+                                      SleraToast.info(
+                                        context,
+                                        t.userBlocked,
+                                        openRoute: RouteNames.blockedUsers,
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            SleraActionSheetItem(
+                              title: t.chatDeleteChat,
                               appIcon: AppIcons.delete,
-                              text: t.deleteGroupAction,
-                              isDestructive: true,
+                              destructive: true,
+                              onTap: () => _confirmDeleteChat(context),
                             ),
-                        ] else ...[
-                          if (widget.otherParticipantId != null)
-                            SleraPopupMenuItem(
-                              value: isBlockedByMe ? 'unblock' : 'block',
-                              appIcon: AppIcons.block,
-                              text: isBlockedByMe
-                                  ? 'Unblock user'
-                                  : 'Block user',
-                              isDestructive: !isBlockedByMe,
-                            ),
-                          SleraPopupMenuItem(
-                            value: 'delete',
-                            appIcon: AppIcons.delete,
-                            text: t.chatDeleteChat,
-                            isDestructive: true,
-                          ),
+                          ],
                         ],
-                      ];
+                      );
                     },
                   ),
                 ],
@@ -1731,108 +1394,6 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             _isSearching = false;
                             _searchController.clear();
                           });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              if (currentRoom.isGroup && currentRoom.activeCallId != null)
-                Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ext.successBg,
-                    borderRadius: AppRadius.mdRadius,
-                    border: Border.all(
-                      color: ext.successText.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const AppIcon(
-                          AppIcons.phone,
-                          selected: true,
-                          color: AppColors.textOnPrimary,
-                          size: AppIconSize.inline,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              t.activeGroupCall,
-                              style: AppTypography.subheadlineEmphasized
-                                  .copyWith(color: ext.textPrimary),
-                            ),
-                            Text(
-                              t.callInProgressTapToJoin,
-                              style: AppTypography.caption2.copyWith(
-                                color: ext.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SleraButton.filled(
-                        size: SleraButtonSize.small,
-                        backgroundColor: AppColors.success,
-                        label: t.joinCallAction,
-                        onPressed: () async {
-                          final t = AppLocalizations.of(context)!;
-                          if (ref.read(callOverlayProvider).hasActiveCall) {
-                            SleraToast.warning(context, t.callAlreadyActive);
-                            return;
-                          }
-
-                          await ref
-                              .read(chatControllerProvider)
-                              .joinGroupCall(
-                                callId: currentRoom.activeCallId!,
-                                roomId: currentRoom.id,
-                              );
-                          if (!context.mounted) return;
-
-                          ref
-                              .read(callOverlayProvider.notifier)
-                              .initCall(
-                                callId: currentRoom.activeCallId!,
-                                roomId: currentRoom.id,
-                                isCaller: false,
-                                receiverName:
-                                    currentRoom.groupName ?? 'Group Call',
-                                receiverAvatarUrl: currentRoom.groupAvatarUrl,
-                                isVideo: false,
-                                isGroupCall: true,
-                              );
-
-                          context.push(
-                            RouteNames.callScreen,
-                            extra: {
-                              'callId': currentRoom.activeCallId!,
-                              'roomId': currentRoom.id,
-                              'isCaller': false,
-                              'receiverName':
-                                  currentRoom.groupName ?? 'Group Call',
-                              'receiverAvatarUrl': currentRoom.groupAvatarUrl,
-                              'isVideo': false,
-                              'isGroupCall': true,
-                            },
-                          );
                         },
                       ),
                     ],
@@ -4279,7 +3840,10 @@ class _MessageBody extends ConsumerWidget {
     final imageUrl = message.imageUrl;
 
     if (message.type == 'call') {
-      return CallBubble(message: message, roomId: roomId, isCurrentUser: isMe);
+      return Text(
+        message.text.isNotEmpty ? message.text : t.chatCall,
+        style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+      );
     }
 
     if (message.type == 'voice' || message.audioUrl != null) {
@@ -4319,7 +3883,10 @@ class _MessageBody extends ConsumerWidget {
     }
 
     if (message.type == 'video_post') {
-      return BiteBubble(message: message, isCurrentUser: isMe);
+      return Text(
+        message.text.isNotEmpty ? message.text : t.bites,
+        style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+      );
     }
 
     if (message.type == 'history_item') {
@@ -4473,7 +4040,7 @@ class _MessageBody extends ConsumerWidget {
           child: SizedBox(
             width: 220,
             height: 120,
-            child: Center(child: AppleLoadingIndicator(size: 16)),
+            child: Center(child: AppleLoadingIndicator.small()),
           ),
         ),
         error: (err, _) => Text(
@@ -4520,68 +4087,24 @@ class _MessageBody extends ConsumerWidget {
           );
         }
 
-        return GestureDetector(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    EphemeralMediaViewerPage(roomId: roomId, message: message),
-              ),
+        return _MediaGroupCollage(
+          mediaUrls: message.mediaUrls,
+          mediaTypes: message.mediaTypes,
+          text: message.text,
+          isMediaFullBleed: isMediaFullBleed,
+          floatingMeta: floatingMeta,
+          onTap: (idx) {
+            final url = idx < message.mediaUrls.length
+                ? message.mediaUrls[idx]
+                : message.mediaUrls.first;
+            _openRoomMediaViewer(
+              context,
+              ref,
+              roomId: roomId,
+              message: message,
+              targetUrl: url,
             );
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: ext.tonalBg,
-              borderRadius: AppRadius.mdRadius,
-              border: Border.all(color: ext.tonalBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: message.isViewOnce
-                      ? const AppIcon(
-                          AppIcons.viewfinder,
-                          size: AppIconSize.inline,
-                          color: AppColors.textOnPrimary,
-                        )
-                      : const AppIcon(
-                          AppIcons.timer,
-                          size: AppIconSize.inline,
-                          color: AppColors.textOnPrimary,
-                        ),
-                ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      message.isViewOnce
-                          ? 'Album (${message.mediaUrls.length} items)'
-                          : 'Album (${message.mediaUrls.length} items, ${message.ephemeralSeconds}s)',
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      t.tapToView,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: ext.primaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         );
       }
 
@@ -4645,64 +4168,22 @@ class _MessageBody extends ConsumerWidget {
 
         return GestureDetector(
           onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    EphemeralMediaViewerPage(roomId: roomId, message: message),
-              ),
+            _openRoomMediaViewer(
+              context,
+              ref,
+              roomId: roomId,
+              message: message,
+              targetUrl: imageUrl,
             );
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: ext.tonalBg,
-              borderRadius: AppRadius.mdRadius,
-              border: Border.all(color: ext.tonalBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: message.isViewOnce
-                      ? const AppIcon(
-                          AppIcons.viewfinder,
-                          size: AppIconSize.inline,
-                          color: AppColors.textOnPrimary,
-                        )
-                      : const AppIcon(
-                          AppIcons.timer,
-                          size: AppIconSize.inline,
-                          color: AppColors.textOnPrimary,
-                        ),
-                ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      message.isViewOnce
-                          ? t.viewOncePhoto
-                          : '${t.editPhoto} (${message.ephemeralSeconds}s)',
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      t.chatPhotosAndVideos,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: ext.primaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          child: ClipRRect(
+            borderRadius: AppRadius.mdRadius,
+            child: _buildChatMediaImage(
+              imageUrl: imageUrl,
+              width: 220,
+              height: 160,
+              fit: BoxFit.cover,
+              theme: theme,
             ),
           ),
         );
@@ -4841,113 +4322,11 @@ class _VideoBubbleContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ext = AppThemeExtension.of(context);
-    final t = AppLocalizations.of(context)!;
-    final currentUserId = ref.watch(currentUserIdProvider);
     final videoUrl = message.videoUrl ?? message.imageUrl;
     final thumbUrl = message.videoThumbnailUrl ?? message.imageUrl;
     final hasLocal =
         message.localMediaFilePath != null &&
         File(message.localMediaFilePath!).existsSync();
-
-    final isEphemeral = message.isViewOnce || message.ephemeralSeconds != null;
-    final isOpenedByMe =
-        currentUserId != null &&
-        (message.openedByUserIds.contains(currentUserId) ||
-            (isCurrentUser && message.isOpened));
-
-    if (isEphemeral) {
-      if (isOpenedByMe) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: ext.surfaceAltColor,
-            borderRadius: AppRadius.mdRadius,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(
-                AppIcons.checkCircle,
-                selected: true,
-                size: AppIconSize.inline,
-                color: ext.textTertiary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                message.isViewOnce ? t.viewOnce : t.chatMuted,
-                style: AppTypography.subheadlineEmphasized.copyWith(
-                  color: ext.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return GestureDetector(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  EphemeralMediaViewerPage(roomId: roomId, message: message),
-            ),
-          );
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: ext.tonalBg,
-            borderRadius: AppRadius.mdRadius,
-            border: Border.all(color: ext.tonalBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: message.isViewOnce
-                    ? const AppIcon(
-                        AppIcons.viewfinder,
-                        size: AppIconSize.inline,
-                        color: AppColors.textOnPrimary,
-                      )
-                    : const AppIcon(
-                        AppIcons.timer,
-                        size: AppIconSize.inline,
-                        color: AppColors.textOnPrimary,
-                      ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    message.isViewOnce
-                        ? t.viewOnceVideo
-                        : '${t.chatVideo} (${message.ephemeralSeconds}s)',
-                    style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: ext.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    t.chatWatchBite,
-                    style: AppTypography.caption1Emphasized.copyWith(
-                      color: ext.primaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
 
     return GestureDetector(
       onTap: () {
@@ -5438,6 +4817,11 @@ class _SharedRecipeCard extends StatelessWidget {
   }
 }
 
+@visibleForTesting
+BorderRadius chatInputBorderRadius({required bool hasExpandedHeader}) {
+  return hasExpandedHeader ? AppRadius.cardRadius : AppRadius.xlRadius;
+}
+
 class _MessageInput extends ConsumerStatefulWidget {
   const _MessageInput({
     required this.controller,
@@ -5544,6 +4928,16 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
     final t = AppLocalizations.of(context)!;
     final hasMedia = widget.pendingMedia.isNotEmpty;
     final hasContent = _hasText || hasMedia;
+    final hasHeaderBanner =
+        (widget.editingMessage != null && widget.onCancelEditing != null) ||
+        (widget.replyingTo != null && widget.onCancelReplying != null) ||
+        (widget.forwardingPayload != null &&
+            widget.onCancelForwarding != null);
+    final hasExpandedHeader =
+        !widget.isRecordingVoice && (hasHeaderBanner || hasMedia);
+    final containerRadius = chatInputBorderRadius(
+      hasExpandedHeader: hasExpandedHeader,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -5552,10 +4946,12 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
         AppSpacing.base,
         AppSpacing.sm,
       ),
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppAnimations.fast,
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: ext.surfaceElevatedColor,
-          borderRadius: AppRadius.pillRadius,
+          borderRadius: containerRadius,
           border: Border.all(
             color: widget.isRecordingVoice
                 ? AppColors.primary.withValues(alpha: 0.5)
@@ -5623,7 +5019,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                     // Embedded Pending Media Attachment Strip inside Input Container
                     if (hasMedia) ...[
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                         child: SizedBox(
                           height: 72,
                           child: ListView.separated(
@@ -6568,10 +5964,14 @@ class _EditingPreview extends StatelessWidget {
                       color: ext.primaryText,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      t.editingMessage,
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: ext.primaryText,
+                    Flexible(
+                      child: Text(
+                        t.editingMessage,
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: ext.primaryText,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -6828,13 +6228,15 @@ class ReplyingPreview extends StatelessWidget {
                       color: ext.primaryText,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      t.replyingTo(senderName),
-                      style: AppTypography.caption1Emphasized.copyWith(
-                        color: ext.primaryText,
+                    Flexible(
+                      child: Text(
+                        t.replyingTo(senderName),
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: ext.primaryText,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

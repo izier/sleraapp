@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme_extension.dart';
 import 'tokens/app_colors.dart';
-import 'tokens/app_gradients.dart';
 import 'tokens/app_radius.dart';
 import 'tokens/app_shadows.dart';
 
@@ -39,12 +38,6 @@ class AppDecorations {
       borderRadius: AppRadius.pillRadius,
     );
   }
-
-  // ── Promo Banner ──────────────────────────────────────────────────────────
-  static const BoxDecoration promoBanner = BoxDecoration(
-    gradient: AppGradients.primaryGradient,
-    borderRadius: AppRadius.cardRadius,
-  );
 
   // ── Rating Badge ──────────────────────────────────────────────────────────
   static BoxDecoration ratingBadge(BuildContext context) {

@@ -1,29 +1,37 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/router/route_names.dart';
+import 'ai_credit_policy.dart';
 import '../../app/theme/app_theme_extension.dart';
 import '../../app/theme/tokens/app_icons.dart';
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import '../../app/theme/tokens/app_typography.dart';
 import '../../l10n/app_localizations.dart';
-import '../../services/ads/ad_service.dart';
-import '../../services/feature_flags/feature_flag_service.dart';
 import '../../shared/widgets/badges/slera_badge.dart';
 import '../../shared/widgets/buttons/slera_button.dart';
-import '../../shared/widgets/feedback/slera_toast.dart';
 import '../../shared/widgets/layout/slera_card.dart';
 import '../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../feature_flags/app_features.dart';
 
+/// Prompts the user before spending Slera Sparks when the action is high-cost
+/// (`>= 3`) or the user is on a low balance. Standard 1-Spark actions for paid
+/// tiers or well-funded balances proceed without interrupting flow.
 Future<bool> confirmAiCreditSpend(
   BuildContext context, {
   required AppLocalizations t,
   required String action,
   required int cost,
   String? detail,
+  SubscriptionTier? currentTier,
+  int? remainingSparks,
 }) async {
+  if (cost <= 0) return true;
+  if (cost <= 1 &&
+      (currentTier == SubscriptionTier.plus ||
+          currentTier == SubscriptionTier.pro ||
+          (remainingSparks != null && remainingSparks > 3))) {
+    return true;
+  }
+
   final confirmed = await AppBottomSheet.show<bool>(
     context: context,
     title: t.aiCreditConfirmTitle,
@@ -38,7 +46,7 @@ Future<bool> confirmAiCreditSpend(
   return confirmed == true;
 }
 
-class _AiCreditConfirmationSheet extends ConsumerWidget {
+class _AiCreditConfirmationSheet extends StatelessWidget {
   const _AiCreditConfirmationSheet({
     required this.t,
     required this.action,
@@ -52,7 +60,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final appTheme = AppThemeExtension.of(context);
     final cleanDetail = detail?.trim();
 
@@ -98,7 +106,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
                 runSpacing: AppSpacing.sm,
                 children: [
                   SleraBadge(
-                    icon: AppIcons.creditCard,
+                    icon: AppIcons.aiSparkles,
                     label: t.aiCreditConfirmCostLabel(cost),
                     tone: SleraBadgeTone.primary,
                   ),
@@ -136,27 +144,6 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
           icon: const AppIcon(AppIcons.aiSparkles),
           label: t.aiCreditConfirmUse(cost),
         ),
-        if (ref.watch(isFeatureEnabledProvider(AppFeature.ads))) ...[
-          const SizedBox(height: AppSpacing.xs),
-          SleraButton.outlined(
-            width: double.infinity,
-            onPressed: () {
-              ref.read(adServiceProvider).showRewardedAd(
-                onUserRewarded: (amount) {
-                  SleraToast.success(
-                    context,
-                    t.earnedBonusCredits(amount),
-                    actionLabel: t.tapToView,
-                    openRoute: RouteNames.aiCreditsSettings,
-                  );
-                },
-                onAdDismissedOrFailed: () {},
-              );
-            },
-            icon: const AppIcon(AppIcons.play),
-            label: t.watchAdForBonusCredits,
-          ),
-        ],
         const SizedBox(height: AppSpacing.xs),
         SleraButton.ghost(
           width: double.infinity,

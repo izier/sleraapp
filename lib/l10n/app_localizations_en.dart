@@ -488,7 +488,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivateKitchenBoundary => 'Private kitchen: pantry, shopping, receipt, cooking, and preference data.';
 
   @override
-  String get settingsHouseholdBoundary => 'Household data: shared pantry, shopping, plans, member access, and pooled credits.';
+  String get settingsHouseholdBoundary => 'Household data: shared pantry, shopping, plans, member access, and shared Sparks.';
 
   @override
   String get settingsOpenAccountControls => 'Open account controls';
@@ -1072,7 +1072,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceItemTranscriptLabel => 'Heard';
 
   @override
-  String get voiceItemEmptyTranscript => 'Say something like \"add two eggs\" or \"500 grams chicken\".';
+  String get voiceItemEmptyTranscript => 'Say something like \"two eggs\" or \"500 grams chicken\".';
 
   @override
   String get voiceItemReview => 'Review item';
@@ -1828,12 +1828,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String planOptionCredits(Object monthly) {
-    return '$monthly monthly credits';
+    return '$monthly monthly Sparks';
   }
 
   @override
   String planOptionDaily(Object daily) {
-    return '$daily daily guardrail';
+    return '$daily daily limit';
   }
 
   @override
@@ -1859,13 +1859,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get planOptionPooled => 'Shared kitchen credits';
+  String get planOptionPooled => 'Shared kitchen Sparks';
 
   @override
-  String get planOptionSolo => 'Single account credits';
+  String get planOptionSolo => 'Single account Sparks';
 
   @override
-  String get recipeParser => 'Recipe Parser';
+  String get recipeParser => 'Import Recipe';
 
   @override
   String get magicAiParser => 'Magic AI Parser';
@@ -3224,7 +3224,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptStageOptimizing => 'Preparing receipt image...';
 
   @override
-  String get receiptStageCharging => 'Checking AI credits...';
+  String get receiptStageCharging => 'Checking Slera Sparks...';
 
   @override
   String get receiptStageReading => 'Reading visible receipt lines...';
@@ -3294,20 +3294,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiCreditsInsufficient => 'Not enough AI credits for this action.';
+  String get aiCreditsInsufficient => 'Not enough Slera Sparks for this action.';
 
   @override
-  String get aiCreditsDailyGuardrail => 'Today\'s AI safety limit has been reached. Try again tomorrow.';
+  String get aiCreditsDailyGuardrail => 'Today\'s daily Spark limit has been reached. Try again tomorrow.';
 
   @override
-  String get aiCreditsUnavailable => 'AI credits are temporarily unavailable. Please try again soon.';
+  String get aiCreditsUnavailable => 'Slera Sparks are temporarily unavailable. Please try again soon.';
 
   @override
-  String get aiCreditConfirmTitle => 'Use AI credits?';
+  String get aiCreditConfirmTitle => 'Use Slera Sparks?';
 
   @override
-  String aiCreditConfirmSummary(Object action, Object cost) {
-    return 'Slera checks saved results first. If AI is needed for $action, this uses $cost credit.';
+  String aiCreditConfirmSummary(Object action, num cost) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cost,
+      locale: localeName,
+      other: '$cost Sparks',
+      one: '1 Spark',
+    );
+    return 'Slera checks saved results first. If Chef AI is needed for $action, this uses $_temp0.';
   }
 
   @override
@@ -3320,13 +3326,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiCreditConfirmRefundNote => 'Failed generation is refunded automatically.';
 
   @override
-  String aiCreditConfirmCostLabel(Object cost) {
-    return '$cost credit';
+  String aiCreditConfirmCostLabel(num cost) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cost,
+      locale: localeName,
+      other: '$cost Sparks',
+      one: '1 Spark',
+    );
+    return '$_temp0';
   }
 
   @override
-  String aiCreditConfirmUse(Object cost) {
-    return 'Use $cost credit';
+  String aiCreditConfirmUse(num cost) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cost,
+      locale: localeName,
+      other: '$cost Sparks',
+      one: '1 Spark',
+    );
+    return 'Use $_temp0';
   }
 
   @override
@@ -3494,8 +3512,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String recipeCostGenerateCreditHint(Object cost) {
-    return 'Uses $cost AI credit for national estimates';
+  String recipeCostGenerateCreditHint(num cost) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cost,
+      locale: localeName,
+      other: '$cost Sparks',
+      one: '1 Spark',
+    );
+    return 'Uses $_temp0 for national estimates';
   }
 
   @override
@@ -3750,10 +3774,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteRatingConfirmation => 'Are you sure you want to delete your rating?';
 
   @override
-  String get aiCreditMeterTitle => 'AI credits';
+  String get aiCreditMeterTitle => 'Slera Sparks';
 
   @override
-  String get aiCreditMeterSubtitle => 'Monthly credits, daily guardrails, and shared kitchen usage.';
+  String get aiCreditMeterSubtitle => 'Monthly Sparks, daily limits, and shared kitchen usage.';
 
   @override
   String get subscriptionFree => 'Free';
@@ -3780,41 +3804,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiCreditMonthlyRemaining(Object remaining, Object total) {
-    return '$remaining of $total monthly credits left';
+    return '$remaining of $total monthly Sparks left';
   }
 
   @override
   String aiCreditDailyRemaining(Object remaining, Object total) {
-    return '$remaining of $total daily guardrail left';
+    return '$remaining of $total daily limit left';
   }
 
   @override
   String aiCreditResetDate(Object date) {
-    return 'Monthly credits reset on $date.';
+    return 'Monthly Sparks reset on $date.';
   }
 
   @override
   String get aiCreditResetUtcNote => 'Slera follows the backend UTC reset window; the time above is shown in your local time.';
 
   @override
-  String get aiCreditPooled => 'Plus and Pro credits are pooled across the shared kitchen.';
+  String get aiCreditPooled => 'Plus and Pro Sparks are shared across the household kitchen.';
 
   @override
-  String get aiCreditSolo => 'Credits are reserved for this account.';
+  String get aiCreditSolo => 'Sparks are reserved for this account.';
 
   @override
-  String get aiCreditCostsTitle => 'Typical costs';
+  String get aiCreditCostsTitle => 'Typical Spark usage';
 
   @override
-  String aiCreditCostSummary(Object basicCost, Object videoCost) {
-    return 'Text, web imports, receipts, adaptations, and price estimates cost $basicCost credit. Video and social imports cost $videoCost credits.';
+  String aiCreditCostSummary(num basicCost, num videoCost) {
+    String _temp0 = intl.Intl.pluralLogic(
+      basicCost,
+      locale: localeName,
+      other: '$basicCost Sparks',
+      one: '1 Spark',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      videoCost,
+      locale: localeName,
+      other: '$videoCost Sparks',
+      one: '1 Spark',
+    );
+    return 'Text, web imports, receipts, adaptations, and price estimates use $_temp0. Video and social imports use $_temp1.';
   }
 
   @override
   String get aiCreditUpgradeCta => 'View plan options';
 
   @override
-  String get aiCreditUsageUnavailable => 'Credit usage could not be loaded right now.';
+  String get aiCreditUsageUnavailable => 'Spark usage could not be loaded right now.';
 
   @override
   String get billingProviderNotConfigured => 'Localized billing prices will appear after App Store and Play Store products are connected.';
@@ -3858,7 +3894,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewardRedemptionTitle => 'Redemption';
 
   @override
-  String get rewardRedemptionBody => 'Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.';
+  String get rewardRedemptionBody => 'Accepted points can be redeemed for bonus Slera Sparks after validation and anti-abuse checks are enabled.';
 
   @override
   String rewardMonthlyCap(Object cap, Object used) {
@@ -4803,7 +4839,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billedMonthly => 'Billed monthly';
 
   @override
-  String get planHighlightPlusCredits => '180 Pooled AI Credits / mo';
+  String get planHighlightPlusCredits => '60 Shared Sparks / mo';
 
   @override
   String get planHighlightPlusAccounts => '2 Household Member Accounts';
@@ -4815,7 +4851,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
 
   @override
-  String get planHighlightProCredits => '600 Pooled AI Credits / mo';
+  String get planHighlightProCredits => '180 Shared Sparks / mo';
 
   @override
   String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
@@ -4858,11 +4894,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String earnedBonusCredits(int amount) {
-    return 'Earned +$amount Bonus AI Credits!';
+    return 'Earned +$amount Bonus Sparks!';
   }
 
   @override
-  String get watchAdForBonusCredits => 'Watch Ad to Earn +5 Bonus Credits';
+  String get watchAdForBonusCredits => 'Watch Ad to Earn Bonus Sparks';
 
   @override
   String get timerFinishedTitle => 'Timer Finished!';
@@ -5751,17 +5787,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String homeKitchenPulseExpiring(int count) {
     return '$count expiring soon';
-  }
-
-  @override
-  String get homeSponsoredBadge => 'SPONSORED';
-
-  @override
-  String get homeSponsoredTitle => 'Sponsored Recipe';
-
-  @override
-  String homeSponsoredMessage(String partner) {
-    return 'This recipe is sponsored by our culinary partner, $partner.\n\nUpgrade to Slera Plus or Pro to cook ad-free and unlock premium kitchen intelligence!';
   }
 
   @override
@@ -6890,19 +6915,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disableSharing => 'Disable sharing';
 
   @override
-  String get paywallFeatureAiCredits => '⚡ Monthly Generative AI Credits Budget';
+  String get paywallFeatureAiCredits => '⚡ Monthly Slera Sparks for Imports & Chef AI';
 
   @override
   String get paywallFeatureAdFree => '🚫 100% Ad-Free Feed & Cooking Guidance';
 
   @override
-  String get paywallFeatureHousehold => '👨‍👩‍👧 Shared Household Kitchen & Pooled Credits';
+  String get paywallFeatureHousehold => '👨‍👩‍👧 Shared Household Kitchen & Pooled Sparks';
 
   @override
   String get paywallFeaturePriceRadar => '📊 Real-Time Grocery Basket Price Radar';
 
   @override
-  String get paywallFeatureVoicePantry => '🎙️ Offline AI Smart Pantry & Voice Assistant';
+  String get paywallFeatureVoicePantry => '🎙️ Hands-Free Voice Pantry & Shopping Assistant';
+
+  @override
+  String get paywallFeatureOfflineCache => '📥 Unlimited Offline Recipe Saving';
 
   @override
   String attachSelectedItems(int count) {
@@ -7242,7 +7270,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String recipeImportCreditHint(int cost) {
-    return 'Uses $cost AI credit to extract ingredients and steps';
+    String _temp0 = intl.Intl.pluralLogic(
+      cost,
+      locale: localeName,
+      other: '$cost Sparks',
+      one: '1 Spark',
+    );
+    return 'Uses $_temp0 to extract ingredients and steps';
   }
 
   @override
@@ -7258,10 +7292,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guestSignInAction => 'Sign In / Create Account';
 
   @override
-  String get guestProfileDescription => 'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly AI credits.';
+  String get guestProfileDescription => 'Sign in free to save recipes, sync your pantry & shopping list, and unlock monthly Slera Sparks.';
 
   @override
-  String get guestActionRequiresSignIn => 'Sign in free to save recipes, scan receipts, or use AI credits.';
+  String get guestActionRequiresSignIn => 'Sign in free to save recipes, scan receipts, or use Slera Sparks.';
 
   @override
   String get recipeTabIngredients => 'Ingredients';
@@ -7346,4 +7380,560 @@ class AppLocalizationsEn extends AppLocalizations {
   String importedRecipesCount(int count) {
     return 'Imported $count recipes';
   }
+
+  @override
+  String get discardChangesTitle => 'Discard changes?';
+
+  @override
+  String get discardChangesMessage => 'Your unsaved edits will be lost.';
+
+  @override
+  String get discardChangesAction => 'Discard';
+
+  @override
+  String get clearDraftConfirmation => 'Clear your saved recipe draft?';
+
+  @override
+  String get visibilityLabel => 'Visibility';
+
+  @override
+  String get visibilityPublic => 'Public';
+
+  @override
+  String get visibilityPublicSubtitle => 'Visible to everyone on Slera';
+
+  @override
+  String get visibilityPrivate => 'Private';
+
+  @override
+  String get visibilityPrivateSubtitle => 'Only visible to you';
+
+  @override
+  String get visibilityDraft => 'Draft';
+
+  @override
+  String get visibilityDraftSubtitle => 'Saved as a work-in-progress draft';
+
+  @override
+  String get visibilityShared => 'Shared';
+
+  @override
+  String get visibilitySharedSubtitle => 'Visible to you and collaborators';
+
+  @override
+  String get changeVisibility => 'Change visibility';
+
+  @override
+  String get visibilityUpdated => 'Visibility updated';
+
+  @override
+  String get importedRecipeVisibilityHint => 'Imported recipes stay private or draft to respect original creators.';
+
+  @override
+  String get publicList => 'Public List';
+
+  @override
+  String viewRepliesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'View $count replies',
+      one: 'View 1 reply',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get textBatchAddTitle => 'Batch Add with Text';
+
+  @override
+  String get textBatchAddSubtitle => 'Type or paste multiple items at once';
+
+  @override
+  String get textBatchInputLabel => 'Items list';
+
+  @override
+  String get textBatchInputHint => 'One item per line or separated by commas\ne.g. 2 kg rice, 12 eggs\n500g chicken breast';
+
+  @override
+  String get textBatchPasteClipboard => 'Paste';
+
+  @override
+  String textBatchParsedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items detected',
+      one: '1 item detected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get batchReviewSourceText => 'Text';
+
+  @override
+  String get guestKitchenDescription => 'Sign in free to track your pantry, sync your shopping list, and unlock AI kitchen tools.';
+
+  @override
+  String get guestActivityDescription => 'Sign in free to track your cooking history, meal plans, and monthly kitchen stats.';
+
+  @override
+  String get guestChatDescription => 'Sign in free to message other cooks, share recipes, and start group chats.';
+
+  @override
+  String get paywallCurrentlySubscribed => 'Currently Subscribed';
+
+  @override
+  String get paywallSubscribeNow => 'Subscribe Now';
+
+  @override
+  String paywallStartFreeTrial(String period) {
+    return 'Start $period Free Trial';
+  }
+
+  @override
+  String paywallPerMonthEquivalent(String price) {
+    return '$price/mo';
+  }
+
+  @override
+  String get paywallStorePricingUnavailable => 'Live store pricing is unavailable on this device. Retry or verify your store account.';
+
+  @override
+  String get paywallDebugPreviewPricesNotice => 'Debug preview prices shown because store products are not loaded.';
+
+  @override
+  String get paywallCreditPacksTitle => 'Need Extra Slera Sparks?';
+
+  @override
+  String get paywallCreditPacksSubtitle => 'One-time rollover Spark packs never expire and work on any plan.';
+
+  @override
+  String get paywallPopularPayAsYouGoBadge => 'Pay as you go';
+
+  @override
+  String paywallCreditPackTitle(int credits) {
+    return '+$credits Slera Sparks';
+  }
+
+  @override
+  String paywallCreditPackPurchased(int credits) {
+    return '+$credits rollover Slera Sparks added!';
+  }
+
+  @override
+  String get paywallBuyPackAction => 'Buy';
+
+  @override
+  String get paywallAutoRenewDisclosure => 'Subscriptions automatically renew unless canceled at least 24 hours before the end of the current period in App Store or Google Play settings.';
+
+  @override
+  String aiCreditBonusRemaining(int bonus) {
+    return '$bonus rollover bonus Sparks';
+  }
+
+  @override
+  String get subscriptionStatusActive => 'Active';
+
+  @override
+  String subscriptionStatusCanceled(String date) {
+    return 'Canceled • active until $date';
+  }
+
+  @override
+  String get subscriptionStatusGracePeriod => 'Payment issue • update billing method to keep access';
+
+  @override
+  String get subscriptionStatusExpired => 'Expired';
+
+  @override
+  String get subscriptionStatusRevoked => 'Revoked / Refunded';
+
+  @override
+  String get billingBuyCreditPacksCta => 'Buy Slera Spark Packs';
+
+  @override
+  String get recipeImportSocialFallbackTitle => 'This creator shared the recipe inside the video';
+
+  @override
+  String get recipeImportSocialFallbackBody => 'Attach the saved clip or screenshots — Slera extracts the ingredients and steps privately and deletes the media right after (no Sparks were used).';
+
+  @override
+  String get recipeImportUploadVideoAction => 'Upload Video';
+
+  @override
+  String get recipeImportUploadScreenshotsAction => 'Upload Screenshots';
+
+  @override
+  String get recipeImportPasteCaptionAction => 'Paste Caption';
+
+  @override
+  String rewardedAdEarnCreditsCta(int credits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      credits,
+      locale: localeName,
+      other: '$credits Sparks',
+      one: '1 Spark',
+    );
+    return 'Watch ad (+$_temp0)';
+  }
+
+  @override
+  String rewardedAdRemainingToday(int remaining, int cap) {
+    return '$remaining of $cap bonus ads left today';
+  }
+
+  @override
+  String rewardedAdDailyCapReached(int cap) {
+    return 'Daily bonus ad limit reached ($cap/day). Resets 00:00 UTC.';
+  }
+
+  @override
+  String rewardedAdMonthlyCapReached(int cap) {
+    return 'Monthly bonus ad limit reached ($cap/month). Resets next month.';
+  }
+
+  @override
+  String rewardedAdVerifyingReward(int credits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      credits,
+      locale: localeName,
+      other: '$credits Sparks',
+      one: '1 Spark',
+    );
+    return 'Ad completed! Verifying +$_temp0...';
+  }
+
+  @override
+  String get rewardedAdUnavailable => 'Rewarded ad isn\'t ready yet. Please try again in a moment.';
+
+  @override
+  String get rewardedAdOptInHint => 'Optional rewarded ads never interrupt cooking and add rollover bonus Sparks.';
+
+  @override
+  String get watchOnTikTok => 'Watch on TikTok';
+
+  @override
+  String get watchOnInstagram => 'Watch on Instagram';
+
+  @override
+  String get openOriginalVideo => 'Original';
+
+  @override
+  String get socialEmbedFallbackHint => 'This post cannot be embedded directly here. Open it on the original platform to follow along.';
+
+  @override
+  String get copyFullShoppingList => 'Copy full list';
+
+  @override
+  String get groceryStoreRegionalHint => 'Stores shown for your region. You can always copy the full list.';
+
+  @override
+  String get measurementSystemAuto => 'Auto';
+
+  @override
+  String get measurementSystemMetric => 'Metric';
+
+  @override
+  String get measurementSystemImperial => 'US / Imperial';
+
+  @override
+  String get onboardingKitchenStaplesTitle => 'Stock your starter pantry';
+
+  @override
+  String get onboardingKitchenStaplesSubtitle => 'Pick the everyday staples you usually keep at home — we\'ll add them to your Pantry right away.';
+
+  @override
+  String get onboardingShareTipTitle => 'Quick tip: Share recipes from anywhere';
+
+  @override
+  String get onboardingShareTipBody => 'Tap Share on TikTok, Instagram, or YouTube and choose Slera to import ingredients and cooking steps cleanly.';
+
+  @override
+  String get onboardingQuickSetupTitle => 'Make Slera yours';
+
+  @override
+  String get onboardingQuickSetupSubtitle => 'Pick your region and any dietary preferences. You can fine-tune everything later in Settings.';
+
+  @override
+  String get onboardingQuickRegionLabel => 'Country / Region';
+
+  @override
+  String get onboardingQuickDietaryLabel => 'Dietary & Allergies (optional)';
+
+  @override
+  String get homeImportCta => 'Import';
+
+  @override
+  String get homePantryRescueTitle => 'Use soon';
+
+  @override
+  String get homePantryRescueReadyTitle => 'Ready to cook';
+
+  @override
+  String homePantryRescueExpiringHint(String ingredient) {
+    return '$ingredient expires soon';
+  }
+
+  @override
+  String homePantryRescueAddMissing(int count) {
+    return 'Add $count missing';
+  }
+
+  @override
+  String get homePantryRescueCookNow => 'Cook now';
+
+  @override
+  String ingredientMarkedInStock(String ingredient) {
+    return 'Marked $ingredient as in pantry';
+  }
+
+  @override
+  String ingredientMarkedOutOfStock(String ingredient) {
+    return 'Marked $ingredient as out of stock';
+  }
+
+  @override
+  String get ingredientTogglePantryTooltip => 'Tap to toggle pantry stock';
+
+  @override
+  String get receiptSourceSheetTitle => 'Scan receipt';
+
+  @override
+  String get receiptSourceCameraTitle => 'Take photo';
+
+  @override
+  String get receiptSourceCameraSubtitle => 'Capture a paper grocery receipt';
+
+  @override
+  String get receiptSourceGalleryTitle => 'Choose from gallery';
+
+  @override
+  String get receiptSourceGallerySubtitle => 'Import an e-receipt screenshot (Instacart, Astro, Tokopedia, etc.)';
+
+  @override
+  String get guestKitchenHeroTitle => 'Your kitchen, on autopilot';
+
+  @override
+  String get guestKitchenFeaturePantryTitle => 'Zero-spreadsheet Pantry';
+
+  @override
+  String get guestKitchenFeaturePantryDesc => 'Track staples and get heads-up alerts before produce expires.';
+
+  @override
+  String get guestKitchenFeatureShoppingTitle => '1-tap Shopping Lists';
+
+  @override
+  String get guestKitchenFeatureShoppingDesc => 'Send missing recipe ingredients straight to your shared list.';
+
+  @override
+  String get guestKitchenFeatureReceiptTitle => 'Paper & E-Receipt Scanner';
+
+  @override
+  String get guestKitchenFeatureReceiptDesc => 'Snap a receipt or screenshot to log stock and personal prices.';
+
+  @override
+  String recipeImportVideoTooLarge(int maxMb) {
+    return 'Video file is too large (max $maxMb MB). Please choose a shorter clip.';
+  }
+
+  @override
+  String recipeCostPersonalPriceHint(String currency) {
+    return 'Prices use your logged receipts & pantry items. Scan a receipt or estimate in $currency below.';
+  }
+
+  @override
+  String get storeTescoDesc => 'UK supermarket groceries';
+
+  @override
+  String get storeAmazonUkDesc => 'Amazon Fresh UK groceries';
+
+  @override
+  String get storeCarrefourDesc => 'European supermarket groceries';
+
+  @override
+  String get storeAmazonEuDesc => 'Amazon grocery delivery';
+
+  @override
+  String get storeWoolworthsDesc => 'Australian supermarket groceries';
+
+  @override
+  String get storeColesDesc => 'Australian supermarket groceries';
+
+  @override
+  String get plates => 'Posts';
+
+  @override
+  String get plateSingular => 'Post';
+
+  @override
+  String get shareYourPlateTitle => 'New Post';
+
+  @override
+  String get shareYourPlateSubtitle => 'Ask a recipe question, share a photo, or rate what you cooked.';
+
+  @override
+  String get plateCaptionHint => 'How did it turn out?';
+
+  @override
+  String get plateTweakNoteLabel => 'What I tweaked (optional)';
+
+  @override
+  String get plateTweakNoteHint => 'e.g. Less sugar, extra chili, used air fryer';
+
+  @override
+  String get plateVisibilityPublic => 'Public';
+
+  @override
+  String get plateVisibilityPrivate => 'Only me';
+
+  @override
+  String get plateAddPhoto => 'Add dish photo';
+
+  @override
+  String get platePostAction => 'Post';
+
+  @override
+  String get platePostedSuccess => 'Post shared!';
+
+  @override
+  String get plateDeletedSuccess => 'Post deleted';
+
+  @override
+  String plateCookedRecipeLabel(String recipeTitle) {
+    return 'Cooked $recipeTitle';
+  }
+
+  @override
+  String get plateCookThisAction => 'Cook this';
+
+  @override
+  String get plateTweakPrefix => 'Tweak';
+
+  @override
+  String get plateEmptySelfTitle => 'No posts yet';
+
+  @override
+  String get plateEmptySelfSubtitle => 'Share what you cooked, ask for a recipe, or post a kitchen tip.';
+
+  @override
+  String get plateEmptyOtherSubtitle => 'No public posts yet.';
+
+  @override
+  String get homeFeedForYou => 'For You';
+
+  @override
+  String get homeFeedFollowing => 'Following';
+
+  @override
+  String get homeFollowingEmptyTitle => 'Your Following feed is quiet';
+
+  @override
+  String get homeFollowingEmptySubtitle => 'Follow home cooks and creators to see their recipes and posts here.';
+
+  @override
+  String get homeFollowingGuestSubtitle => 'Sign in to follow creators and friends and see what they are cooking.';
+
+  @override
+  String get homeFollowingDiscoverAction => 'Explore For You';
+
+  @override
+  String get homePlatesSectionTitle => 'Fresh posts from the community';
+
+  @override
+  String get showMore => 'Show more';
+
+  @override
+  String get showLess => 'Show less';
+
+  @override
+  String get seeTranslation => 'See translation';
+
+  @override
+  String get seeOriginal => 'See original';
+
+  @override
+  String get translatingText => 'Translating...';
+
+  @override
+  String get importFromPhoto => 'From photo';
+
+  @override
+  String get repostRecipeAction => 'Repost';
+
+  @override
+  String get quoteWithPlateAction => 'Quote in a Post';
+
+  @override
+  String get sharePlateAction => 'Share post';
+
+  @override
+  String get plateAddPhotos => 'Add photos (optional)';
+
+  @override
+  String get plateEditTitle => 'Edit Post';
+
+  @override
+  String get plateRatingsAndPlates => 'Posts & Ratings';
+
+  @override
+  String get noPlatesYet => 'No posts or ratings yet';
+
+  @override
+  String get beFirstToPostPlate => 'Be the first to share a post or rating for this recipe.';
+
+  @override
+  String get homeFilterRecipes => 'Recipes';
+
+  @override
+  String get homeFilterPosts => 'Posts';
+
+  @override
+  String get createNewPost => 'New Post';
+
+  @override
+  String get postComposerHint => 'Ask for a recipe, share what you cooked, or post a tip...';
+
+  @override
+  String get postAttachRecipe => 'Attach recipe';
+
+  @override
+  String get postAddRating => 'Add star rating';
+
+  @override
+  String get commentAttachRecipe => 'Attach recipe';
+
+  @override
+  String get commentAttachPhoto => 'Attach photo';
+
+  @override
+  String get repostPostSuccess => 'Post reposted';
+
+  @override
+  String get savedPostsEmptyTitle => 'No saved posts yet';
+
+  @override
+  String get savedPostsEmptySubtitle => 'Bookmark posts and Q&A threads to find them here later.';
+
+  @override
+  String homeNudgeTodayPlan(String title) {
+    return 'Planned today: $title';
+  }
+
+  @override
+  String homeNudgeExpiring(String item) {
+    return '$item expires soon — cook it today';
+  }
+
+  @override
+  String ingredientCountLabel(int count) {
+    return '$count ingredients';
+  }
+
+  @override
+  String get removeFromSaved => 'Remove from Saved';
+
+  @override
+  String get saveToPhotos => 'Save to Photos';
 }

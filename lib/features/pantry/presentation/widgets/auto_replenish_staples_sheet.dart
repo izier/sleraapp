@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
+import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
@@ -25,6 +26,7 @@ class AutoReplenishStaplesSheet extends ConsumerStatefulWidget {
   const AutoReplenishStaplesSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
+    if (!requireSignedInContext(context)) return;
     if (!FeatureGate.checkContextOrPrompt(context, AppFeature.autoReplenish)) {
       return;
     }

@@ -10,7 +10,7 @@ const {setGlobalOptions} = require("firebase-functions/v2");
 setGlobalOptions({region: "us-central1"});
 
 module.exports = {
-  // Video Parsing (Heavy AI & Scraper dependencies isolated)
+  // Video & URL Recipe Parsing (ToS-safe metadata & user-media parsing; no third-party video scraping)
   get scrapevideometadata() {
     return require("./src/video").scrapevideometadata;
   },
@@ -52,15 +52,21 @@ module.exports = {
     return require("./src/household").deletehousehold;
   },
 
-  // AI Credits Ledger & Billing
+  // Slera Sparks Ledger & Billing (internal backend collection: ai_credit_accounts)
   get spendaicredit() {
     return require("./src/ai_credits").spendaicredit;
   },
   get refundaicredit() {
     return require("./src/ai_credits").refundaicredit;
   },
+  get admobssvcallback() {
+    return require("./src/ad_rewards").admobssvcallback;
+  },
   get verifysubscriptionpurchase() {
     return require("./src/billing").verifysubscriptionpurchase;
+  },
+  get revenuecatwebhook() {
+    return require("./src/billing").revenuecatwebhook;
   },
 
   // Recipes & Variations
@@ -88,21 +94,17 @@ module.exports = {
     return require("./src/social").onChatMessageCreated;
   },
 
-  // Crowdsourced Price Intelligence & Market Trends
+  // Market Trends (`getregionalmarketbasket`) parked in `deferred_features/market_radar/`.
+
+  // Crowdsourced Price Contributions (write triggers)
   get onProductMappingContributionCreated() {
     return require("./src/price_contributions").onProductMappingContributionCreated;
   },
   get onIngredientPriceContributionCreated() {
     return require("./src/price_contributions").onIngredientPriceContributionCreated;
   },
-  get getregionalmarketbasket() {
-    return require("./src/market_trends").getRegionalMarketBasket;
-  },
 
-  // Frictionless Receipt Ingestion Webhook (WhatsApp, Telegram, Direct)
-  get receiptwebhook() {
-    return require("./src/receipt_webhook").receiptwebhook;
-  },
+  // Messaging Receipt Forwarding Webhook parked in `deferred_features/messaging_receipt_bot/`.
 
   // Real-Time Social Aggregate Triggers
   get onRecipeRatingWritten() {
@@ -167,6 +169,42 @@ module.exports = {
   },
   get onVideoReportCreated() {
     return require("./src/social_triggers").onVideoReportCreated;
+  },
+  get onUserRepostCreated() {
+    return require("./src/social_triggers").onUserRepostCreated;
+  },
+  get onUserRepostDeleted() {
+    return require("./src/social_triggers").onUserRepostDeleted;
+  },
+  get onPostLikeCreated() {
+    return require("./src/social_triggers").onPostLikeCreated;
+  },
+  get onPostLikeDeleted() {
+    return require("./src/social_triggers").onPostLikeDeleted;
+  },
+  get onPostCommentCreated() {
+    return require("./src/social_triggers").onPostCommentCreated;
+  },
+  get onPostCommentDeleted() {
+    return require("./src/social_triggers").onPostCommentDeleted;
+  },
+  get onPostReplyCreated() {
+    return require("./src/social_triggers").onPostReplyCreated;
+  },
+  get onPostReplyDeleted() {
+    return require("./src/social_triggers").onPostReplyDeleted;
+  },
+  get onPostCommentLikeCreated() {
+    return require("./src/social_triggers").onPostCommentLikeCreated;
+  },
+  get onPostCommentLikeDeleted() {
+    return require("./src/social_triggers").onPostCommentLikeDeleted;
+  },
+  get onPostReplyLikeCreated() {
+    return require("./src/social_triggers").onPostReplyLikeCreated;
+  },
+  get onPostReplyLikeDeleted() {
+    return require("./src/social_triggers").onPostReplyLikeDeleted;
   },
 };
 

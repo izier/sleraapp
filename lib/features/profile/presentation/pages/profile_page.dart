@@ -7,23 +7,21 @@ import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../widgets/profile_collection_highlights.dart';
 import '../widgets/profile_header.dart';
+import '../widgets/profile_plates_tab.dart';
 import '../widgets/profile_reposts_tab.dart';
-import '../widgets/profile_user_bites_tab.dart';
 import '../widgets/profile_user_recipes_tab.dart';
 
 export '../widgets/profile_user_recipes_tab.dart'
@@ -49,41 +47,33 @@ class ProfilePage extends ConsumerWidget {
               scrolledUnderElevation: 0,
               title: Text(t.profile),
             ),
-            SliverFillRemaining(
-              child: Center(
-                child: authState.isLoading
-                    ? const AppleLoadingIndicator()
-                    : AppEmptyState(
-                        isFullPage: true,
-                        iconPair: AppIcons.profile,
-                        title: t.browseAsGuest,
-                        message: t.guestProfileDescription,
-                        action: SleraButton.filled(
-                          label: t.guestSignInAction,
-                          onPressed: () => context.push(RouteNames.auth),
-                        ),
-                      ),
+            if (authState.isLoading)
+              const AppleLoadingView(useSliver: true)
+            else
+              AppEmptyState.empty(
+                useSliver: true,
+                isFullPage: true,
+                iconPair: AppIcons.profile,
+                title: t.browseAsGuest,
+                message: t.guestProfileDescription,
+                action: SleraButton.filled(
+                  label: t.guestSignInAction,
+                  onPressed: () => context.push(RouteNames.auth),
+                ),
               ),
-            ),
           ],
         ),
       );
     }
 
     final recipesAsync = ref.watch(userRecipesProvider(user.id));
-    final showBites = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesVideoFeed),
-    );
-    final canUploadBite = ref.watch(
-      isFeatureGloballyEnabledProvider(AppFeature.bitesUpload),
-    );
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxWidth = profileUsesBoundedContentForWidth(screenWidth)
         ? null
         : double.infinity;
 
     return DefaultTabController(
-      length: showBites ? 3 : 2,
+      length: 3,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -99,29 +89,10 @@ class ProfilePage extends ConsumerWidget {
                   onPressed: () => context.push(RouteNames.saved),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                SleraHeaderPopupButton<String>(
+                SleraIconButton.tonal(
+                  appIcon: AppIcons.add,
                   tooltip: t.create,
-                  appIcon: AppIcons.addCircle,
-                  onSelected: (val) {
-                    if (val == 'recipe') {
-                      context.push(RouteNames.recipeEditor);
-                    } else if (val == 'bite') {
-                      context.push(RouteNames.bitesUpload);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    SleraPopupMenuItem<String>(
-                      value: 'recipe',
-                      text: t.createRecipe,
-                      appIcon: AppIcons.recipes,
-                    ),
-                    if (canUploadBite)
-                      SleraPopupMenuItem<String>(
-                        value: 'bite',
-                        text: t.uploadBite,
-                        appIcon: AppIcons.video,
-                      ),
-                  ],
+                  onPressed: () => showCreateContentSheet(context, ref),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 SleraIconButton.tonal(
@@ -172,14 +143,13 @@ class ProfilePage extends ConsumerWidget {
                     label: t.recipes,
                     iconPair: AppIcons.recipes,
                   ),
-                  if (showBites)
-                    SleraTabItem(
-                      value: 1,
-                      label: t.bites,
-                      iconPair: AppIcons.video,
-                    ),
                   SleraTabItem(
-                    value: showBites ? 2 : 1,
+                    value: 1,
+                    label: t.plates,
+                    iconPair: AppIcons.cook,
+                  ),
+                  SleraTabItem(
+                    value: 2,
                     label: t.reposts,
                     iconPair: AppIcons.repost,
                   ),
@@ -190,7 +160,7 @@ class ProfilePage extends ConsumerWidget {
           body: TabBarView(
             children: [
               UserRecipeListTab(userId: user.id),
-              if (showBites) UserBitesListTab(userId: user.id),
+              ProfilePlatesTab(userId: user.id, isSelf: true),
               ProfileRepostsTab(
                 userId: user.id,
                 userDisplayName: user.displayName,

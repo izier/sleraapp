@@ -383,8 +383,12 @@ class _ReviewItemCard extends StatelessWidget {
               SleraBadge(
                 label: source == 'receipt'
                     ? t.scanReceipt
-                    : t.batchReviewSourceVoice,
-                icon: source == 'receipt' ? AppIcons.docText : AppIcons.mic,
+                    : (source == 'text'
+                          ? t.batchReviewSourceText
+                          : t.batchReviewSourceVoice),
+                icon: source == 'receipt' || source == 'text'
+                    ? AppIcons.docText
+                    : AppIcons.mic,
                 tone: SleraBadgeTone.neutral,
               ),
             ],

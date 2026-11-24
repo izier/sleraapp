@@ -51,18 +51,46 @@ const Object _recipeCostUnset = Object();
 
 String _defaultCurrencyForRecipeRegion(String region) {
   final normalized = region.trim().toLowerCase();
-  if (normalized.contains('indonesia') || normalized.startsWith('id')) {
+  if (normalized.contains('indonesia') ||
+      normalized == 'id' ||
+      normalized.startsWith('id-')) {
     return 'IDR';
   }
-  if (normalized == 'usa' || normalized.contains('united states')) return 'USD';
-  if (normalized == 'uk' || normalized.contains('united kingdom')) return 'GBP';
-  if (normalized.contains('europe')) return 'EUR';
-  if (normalized.contains('australia')) return 'AUD';
-  if (normalized.contains('japan')) return 'JPY';
-  if (normalized.contains('korea')) return 'KRW';
-  if (normalized.contains('mexico')) return 'MXN';
-  if (normalized.contains('india')) return 'INR';
-  return 'IDR';
+  if (normalized == 'usa' ||
+      normalized == 'us' ||
+      normalized.startsWith('en-us') ||
+      normalized.contains('united states')) {
+    return 'USD';
+  }
+  if (normalized == 'canada' || normalized == 'ca') return 'CAD';
+  if (normalized == 'uk' ||
+      normalized == 'gb' ||
+      normalized.contains('united kingdom')) {
+    return 'GBP';
+  }
+  if (normalized.contains('europe') || normalized == 'eu') return 'EUR';
+  if (normalized.contains('australia') || normalized == 'au') return 'AUD';
+  if (normalized.contains('japan') || normalized == 'jp') return 'JPY';
+  if (normalized.contains('korea') || normalized == 'kr') return 'KRW';
+  if (normalized.contains('mexico') || normalized == 'mx') return 'MXN';
+  if (normalized.contains('india') || normalized == 'in') return 'INR';
+  return 'USD';
+}
+
+/// Regions backed by curated retail SKU price baselines in Slera today.
+/// Regions outside this set fall back to explicit estimate/currency messaging
+/// rather than mislabeled IDR figures.
+bool hasVerifiedRegionalPriceBaseline(String region) {
+  final normalized = region.trim().toLowerCase();
+  return normalized.isEmpty ||
+      normalized.contains('indonesia') ||
+      normalized == 'id' ||
+      normalized == 'usa' ||
+      normalized == 'us' ||
+      normalized.contains('united states') ||
+      normalized == 'uk' ||
+      normalized == 'gb' ||
+      normalized.contains('united kingdom');
 }
 
 class RecipeCostRequest {
@@ -166,6 +194,7 @@ class RecipeCostState {
     this.ingredientCosts = const {},
     this.ingredientResolutions = const {},
     this.missingPriceCount = 0,
+    this.hasRegionalBaseline = true,
     this.isGeneratingNationalEstimate = false,
     this.generationDeniedReason,
     this.generationRefunded = false,
@@ -180,6 +209,7 @@ class RecipeCostState {
   final Map<String, double> ingredientCosts;
   final Map<String, IngredientCostResolution> ingredientResolutions;
   final int missingPriceCount;
+  final bool hasRegionalBaseline;
   final bool isGeneratingNationalEstimate;
   final AiCreditDenialReason? generationDeniedReason;
   final bool generationRefunded;
@@ -197,6 +227,7 @@ class RecipeCostState {
     Map<String, double>? ingredientCosts,
     Map<String, IngredientCostResolution>? ingredientResolutions,
     int? missingPriceCount,
+    bool? hasRegionalBaseline,
     bool? isGeneratingNationalEstimate,
     Object? generationDeniedReason = _recipeCostUnset,
     bool? generationRefunded,
@@ -212,6 +243,7 @@ class RecipeCostState {
       ingredientResolutions:
           ingredientResolutions ?? this.ingredientResolutions,
       missingPriceCount: missingPriceCount ?? this.missingPriceCount,
+      hasRegionalBaseline: hasRegionalBaseline ?? this.hasRegionalBaseline,
       isGeneratingNationalEstimate:
           isGeneratingNationalEstimate ?? this.isGeneratingNationalEstimate,
       generationDeniedReason:
@@ -274,13 +306,26 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     );
 
     try {
+      final personalization =
+          ref.read(personalizationProvider).asData?.value ??
+          UserPersonalization.empty();
+      final scope = resolveRecipeCostScope(
+        region: personalization.region.trim().isNotEmpty
+            ? personalization.region
+            : initialRegion,
+        currency: personalization.currency.trim().isNotEmpty
+            ? personalization.currency
+            : initialCurrency,
+      );
+      final hasBaseline = hasVerifiedRegionalPriceBaseline(scope.region);
+
       final pantryLines = await ref.read(pantryLinesProvider.future);
       final pantryById = <String, PantryLine>{
         for (final line in pantryLines) line.id: line,
       };
       double total = 0;
       int count = 0;
-      String currency = initialCurrency.isNotEmpty ? initialCurrency : 'IDR';
+      String currency = scope.currency.isNotEmpty ? scope.currency : 'IDR';
       bool anyAi = false;
       int missingPriceCount = 0;
       int generatedPriceCount = 0;
@@ -326,23 +371,12 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       }
 
       if (missingPriceIngredients.isNotEmpty) {
-        final personalization =
-            ref.read(personalizationProvider).asData?.value ??
-            UserPersonalization.empty();
-        final scope = resolveRecipeCostScope(
-          region: personalization.region.trim().isNotEmpty
-              ? personalization.region
-              : initialRegion,
-          currency: personalization.currency.trim().isNotEmpty
-              ? personalization.currency
-              : initialCurrency,
-        );
-
         final resolutionResult = await _fetchResolutions(
           missingPriceIngredients,
           scope.region,
           scope.currency,
           allowAiGeneration: allowAiGeneration,
+          hasRegionalBaseline: hasBaseline,
         );
 
         missingPriceCount += resolutionResult.missingCount;
@@ -370,6 +404,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         isLoading: false,
         isGeneratingNationalEstimate: false,
         missingPriceCount: missingPriceCount,
+        hasRegionalBaseline: hasBaseline,
         generationDeniedReason: generationDeniedReason,
         generationRefunded: generationRefunded,
         ingredientCosts: ingredientCosts,
@@ -398,6 +433,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     String location,
     String currency, {
     bool allowAiGeneration = false,
+    bool hasRegionalBaseline = true,
   }) async {
     final List<IngredientCostResolution> results = [];
     final List<_PricingRequest> toFetchFromAi = [];
@@ -430,11 +466,13 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
               region: location,
               currency: currency,
             ),
-      sidecarService.getFreshPublicGeneratedSidecar(
-        recipe: recipe,
-        region: location,
-        currency: currency,
-      ),
+      hasRegionalBaseline
+          ? sidecarService.getFreshPublicGeneratedSidecar(
+              recipe: recipe,
+              region: location,
+              currency: currency,
+            )
+          : Future.value(null),
     ]);
     final sidecar = sidecarFutures[0];
     final publicGeneratedSidecar = sidecarFutures[1];
@@ -470,22 +508,28 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           ? ingredient.unit.trim()
           : (ingredient.quantity <= 0 ? 'secukupnya' : 'pcs');
 
-      final indexDocIds = RegionalPriceIndexService.candidateDocIds(
-        ingredientId: ingredientId,
-        region: location,
-        city: city,
-        venueId: venueId,
-        storeType: storeType,
-      );
+      final indexDocIds = hasRegionalBaseline
+          ? RegionalPriceIndexService.candidateDocIds(
+              ingredientId: ingredientId,
+              region: location,
+              city: city,
+              venueId: venueId,
+              storeType: storeType,
+            )
+          : const <String>[];
       allIndexDocIds.addAll(indexDocIds);
 
-      final legacyDocIds = <String>[
-        if (legacyRegion.isNotEmpty && legacyCity.isNotEmpty)
-          '${ingredientId}_${legacyRegion}_$legacyCity',
-        if (legacyRegion.isNotEmpty) '${ingredientId}_$legacyRegion',
-      ];
+      final legacyDocIds = hasRegionalBaseline
+          ? <String>[
+              if (legacyRegion.isNotEmpty && legacyCity.isNotEmpty)
+                '${ingredientId}_${legacyRegion}_$legacyCity',
+              if (legacyRegion.isNotEmpty) '${ingredientId}_$legacyRegion',
+            ]
+          : const <String>[];
 
-      final proxy = CommodityProxyRegistry.findProxy(ingredientId);
+      final proxy = hasRegionalBaseline
+          ? CommodityProxyRegistry.findProxy(ingredientId)
+          : null;
       final proxyDocIds = proxy != null
           ? RegionalPriceIndexService.candidateDocIds(
               ingredientId: proxy.targetIngredientId,
@@ -647,7 +691,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
             estimatedPrice: price,
             minPrice: price,
             maxPrice: price,
-            currency: data['currency']?.toString() ?? 'IDR',
+            currency: data['currency']?.toString() ?? currency,
             source: source,
             confidence: 0.45,
             sourceId: legacyDoc.id,

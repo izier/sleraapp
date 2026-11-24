@@ -24,6 +24,7 @@ Recipe buildRecipeEditorSnapshot({
   required List<String> editorImageUrls,
   required List<String> tags,
   required String languageCode,
+  String? visibility,
 }) {
   final normalizedImageUrls = _deduplicateNonEmpty(editorImageUrls);
   final mainImageUrl = normalizedImageUrls.isEmpty
@@ -54,7 +55,7 @@ Recipe buildRecipeEditorSnapshot({
     sourceUrl: existing?.sourceUrl,
     sourceAuthor: existing?.sourceAuthor,
     originalLanguage: existing?.originalLanguage ?? languageCode,
-    visibility: existing?.visibility ?? 'public',
+    visibility: visibility ?? existing?.visibility ?? 'public',
     imageUrls: List.unmodifiable(secondaryImageUrls),
     tags: List.unmodifiable(tags),
     mainImageUrl: mainImageUrl,

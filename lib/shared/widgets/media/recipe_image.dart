@@ -62,7 +62,7 @@ class RecipeImage extends StatelessWidget {
                     : AppIconSize.hero) *
                 0.4,
           ),
-          if (showSpinner) const AppleLoadingIndicator(size: AppIconSize.control),
+          if (showSpinner) const AppleLoadingIndicator.medium(),
         ],
       ),
     );

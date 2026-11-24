@@ -203,14 +203,8 @@ void main() {
       await tester.pump();
       expect(eatOneCalled, isTrue);
 
-      // Open popup menu and test Finished All
-      final popupFinder = find.byIcon(Icons.adaptive.more);
-      if (popupFinder.evaluate().isNotEmpty) {
-        await tester.tap(popupFinder);
-      } else {
-        // Find PopupMenuButton icon
-        await tester.tap(find.byType(PopupMenuButton<String>));
-      }
+      // Open Pantry-style action menu sheet and test Finished All
+      await tester.tap(find.byTooltip('Menu'));
       await tester.pumpAndSettle();
 
       final finishItem = find.text('Finished All');
