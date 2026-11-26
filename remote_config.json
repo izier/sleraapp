@@ -180,6 +180,62 @@
       },
       "valueType": "BOOLEAN",
       "description": "Global toggle for AdMob advertisements for Free tier (off during pre-release beta)"
+    },
+    "feature_reverse_trial_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for server-granted 14-day Plus Reverse Trial on eligible new accounts"
+    },
+    "reverse_trial_days": {
+      "defaultValue": {
+        "value": "14"
+      },
+      "valueType": "NUMBER",
+      "description": "Duration in days for the server-granted Plus Reverse Trial"
+    },
+    "iap_slera_plus_monthly": {
+      "defaultValue": {
+        "value": "slera_plus_monthly"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for Slera Plus monthly plan"
+    },
+    "iap_slera_plus_annual": {
+      "defaultValue": {
+        "value": "slera_plus_annual"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for Slera Plus annual plan"
+    },
+    "iap_slera_pro_monthly": {
+      "defaultValue": {
+        "value": "slera_pro_monthly"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for Slera Pro monthly plan"
+    },
+    "iap_slera_pro_annual": {
+      "defaultValue": {
+        "value": "slera_pro_annual"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for Slera Pro annual plan"
+    },
+    "iap_slera_credits_25": {
+      "defaultValue": {
+        "value": "slera_credits_25"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for +25 rollover Slera Sparks pack"
+    },
+    "iap_slera_credits_75": {
+      "defaultValue": {
+        "value": "slera_credits_75"
+      },
+      "valueType": "STRING",
+      "description": "Configurable store / RevenueCat SKU ID for +75 rollover Slera Sparks pack"
     }
   }
 }

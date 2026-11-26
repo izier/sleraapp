@@ -22,6 +22,8 @@ class AppUser extends Entity {
     this.subscriptionStatus = SubscriptionStatus.none,
     this.subscriptionExpiresAtMillis,
     this.subscriptionProductId,
+    this.subscriptionProvider,
+    this.subscriptionVerifiedAt,
   });
   final String id;
   final String email;
@@ -41,6 +43,8 @@ class AppUser extends Entity {
   final SubscriptionStatus subscriptionStatus;
   final int? subscriptionExpiresAtMillis;
   final String? subscriptionProductId;
+  final String? subscriptionProvider;
+  final DateTime? subscriptionVerifiedAt;
 
   SubscriptionTier effectiveSubscriptionTier({DateTime? now}) {
     return AiCreditPolicy.resolveEffectiveTier(
@@ -55,6 +59,22 @@ class AppUser extends Entity {
           subscriptionExpiresAtMillis! > 0
       ? DateTime.fromMillisecondsSinceEpoch(subscriptionExpiresAtMillis!)
       : null;
+
+  bool get isReverseTrial =>
+      subscriptionStatus == SubscriptionStatus.trialing &&
+      effectiveSubscriptionTier() != SubscriptionTier.free;
+
+  int? trialDaysRemaining({DateTime? now}) {
+    if (subscriptionStatus != SubscriptionStatus.trialing ||
+        subscriptionExpiresAtMillis == null ||
+        subscriptionExpiresAtMillis! <= 0) {
+      return null;
+    }
+    final currentMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final remainingMs = subscriptionExpiresAtMillis! - currentMs;
+    if (remainingMs <= 0) return 0;
+    return (remainingMs / Duration.millisecondsPerDay).ceil();
+  }
 
   AppUser copyWith({
     String? email,
@@ -74,6 +94,8 @@ class AppUser extends Entity {
     SubscriptionStatus? subscriptionStatus,
     int? subscriptionExpiresAtMillis,
     String? subscriptionProductId,
+    String? subscriptionProvider,
+    DateTime? subscriptionVerifiedAt,
   }) {
     return AppUser(
       id: id,
@@ -96,6 +118,9 @@ class AppUser extends Entity {
           subscriptionExpiresAtMillis ?? this.subscriptionExpiresAtMillis,
       subscriptionProductId:
           subscriptionProductId ?? this.subscriptionProductId,
+      subscriptionProvider: subscriptionProvider ?? this.subscriptionProvider,
+      subscriptionVerifiedAt:
+          subscriptionVerifiedAt ?? this.subscriptionVerifiedAt,
     );
   }
 
@@ -122,7 +147,9 @@ class AppUser extends Entity {
         other.subscriptionTier == subscriptionTier &&
         other.subscriptionStatus == subscriptionStatus &&
         other.subscriptionExpiresAtMillis == subscriptionExpiresAtMillis &&
-        other.subscriptionProductId == subscriptionProductId;
+        other.subscriptionProductId == subscriptionProductId &&
+        other.subscriptionProvider == subscriptionProvider &&
+        other.subscriptionVerifiedAt == subscriptionVerifiedAt;
   }
 
   @override
@@ -147,5 +174,7 @@ class AppUser extends Entity {
     subscriptionStatus,
     subscriptionExpiresAtMillis,
     subscriptionProductId,
+    subscriptionProvider,
+    subscriptionVerifiedAt,
   );
 }

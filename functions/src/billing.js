@@ -1,15 +1,307 @@
 const {onRequest} = require("firebase-functions/v2/https");
+const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {getRemoteConfig} = require("firebase-admin/remote-config");
 const crypto = require("crypto");
 const axios = require("axios");
 const {
   db,
+  auth,
   FieldValue,
   logger,
+  DAY_MS,
+  REVERSE_TRIAL_PRODUCT_ID,
+  REVERSE_TRIAL_PROVIDER,
   safeString,
   verifyServerAuth,
   resolveCreditPackGrant,
   resolveAiCreditAccount,
+  effectiveSubscriptionTier,
+  resolveReverseTrialConfig,
 } = require("./config");
+
+const REVERSE_TRIAL_RC_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedReverseTrialRcValues = null;
+let cachedReverseTrialRcAtMs = 0;
+
+/**
+ * Fetches Reverse Trial Remote Config values with a 5-minute TTL cache and
+ * silent fallback to config.js / env defaults when unavailable.
+ * @return {Promise<Object>}
+ */
+async function getReverseTrialRemoteConfig() {
+  const now = Date.now();
+  if (
+    cachedReverseTrialRcValues &&
+    now - cachedReverseTrialRcAtMs < REVERSE_TRIAL_RC_CACHE_TTL_MS
+  ) {
+    return cachedReverseTrialRcValues;
+  }
+
+  try {
+    const rc = getRemoteConfig();
+    const serverTemplate = await rc.getServerTemplate({
+      defaultConfig: {
+        feature_reverse_trial_enabled: "true",
+        reverse_trial_days: "14",
+      },
+    });
+    const evaluated = serverTemplate.evaluate();
+    const values = {
+      feature_reverse_trial_enabled: evaluated.getBoolean(
+          "feature_reverse_trial_enabled",
+      ),
+      reverse_trial_days: evaluated.getNumber("reverse_trial_days"),
+    };
+    cachedReverseTrialRcValues = values;
+    cachedReverseTrialRcAtMs = now;
+    return values;
+  } catch (_) {
+    return {};
+  }
+}
+
+/**
+ * Normalizes an email address prior to SHA-256 anti-abuse hashing.
+ * @param {*} email Raw email string.
+ * @return {string}
+ */
+function normalizeEmailForTrialHash(email) {
+  if (typeof email !== "string") return "";
+  return email.trim().toLowerCase().substring(0, 320);
+}
+
+/**
+ * Computes hex SHA-256 digest for an already-normalized email.
+ * @param {string} normalizedEmail Trimmed lowercase email.
+ * @return {string}
+ */
+function hashReverseTrialEmail(normalizedEmail) {
+  return crypto
+      .createHash("sha256")
+      .update(String(normalizedEmail || ""), "utf8")
+      .digest("hex");
+}
+
+/**
+ * Builds deterministic billing_events/ marker document IDs for Reverse Trial.
+ * Skips email marker generation for empty or anonymous accounts to avoid
+ * sha256("") collisions.
+ * @param {string} uid Firebase user ID.
+ * @param {string=} email Raw email address.
+ * @param {boolean=} isAnonymous Whether account is anonymous.
+ * @return {Object} Marker IDs and normalized email.
+ */
+function reverseTrialMarkerIds(uid, email = "", isAnonymous = false) {
+  const cleanUid = safeString(uid, 128);
+  const normalizedEmail = isAnonymous ? "" : normalizeEmailForTrialHash(email);
+  const hasValidEmail = Boolean(
+      normalizedEmail &&
+      normalizedEmail !== "anonymous" &&
+      normalizedEmail.includes("@"),
+  );
+  return {
+    uidMarkerId: cleanUid ? `reverse_trial_uid_${cleanUid}` : "",
+    emailMarkerId: hasValidEmail ?
+      `reverse_trial_email_${hashReverseTrialEmail(normalizedEmail)}` :
+      null,
+    normalizedEmail: hasValidEmail ? normalizedEmail : "",
+  };
+}
+
+/**
+ * Returns true if the user already holds an active paid subscription
+ * (e.g. RevenueCat or direct store) that must never be overwritten by a trial.
+ * @param {Object=} userData Private user document data.
+ * @param {number=} nowMs Current epoch timestamp in milliseconds.
+ * @return {boolean}
+ */
+function hasActivePaidSubscription(userData = {}, nowMs = Date.now()) {
+  if (!userData || typeof userData !== "object") return false;
+  const provider = safeString(userData.subscriptionProvider, 40).toLowerCase();
+  const effectiveTier = effectiveSubscriptionTier(userData, nowMs);
+  if (effectiveTier === "free") return false;
+  if (provider === REVERSE_TRIAL_PROVIDER) return false;
+  return true;
+}
+
+/**
+ * Atomically and idempotently grants a server-side 14-day Plus Reverse Trial
+ * on eligible user accounts using only client-immutable whitelisted fields.
+ * @param {Object} params User identity inputs.
+ * @param {Object=} deps Optional dependencies for testing.
+ * @return {Promise<Object>}
+ */
+async function grantReverseTrialForUser(
+    {uid, email = "", isAnonymous = false},
+    deps = {},
+) {
+  const dbInstance = deps.dbInstance || db;
+  const env = deps.env || process.env;
+  const nowMs = Number.isFinite(deps.nowMs) ? deps.nowMs : Date.now();
+  const timestampNow = deps.serverTimestamp ?
+    deps.serverTimestamp() :
+    FieldValue.serverTimestamp();
+  const requireUserDoc = deps.requireUserDoc !== false;
+
+  const rcOverrides = deps.reverseTrialConfig ||
+    (deps.skipRemoteConfig || deps.dbInstance ?
+      {} :
+      await getReverseTrialRemoteConfig());
+  const trialConfig = resolveReverseTrialConfig(env, rcOverrides);
+
+  if (!trialConfig.feature_reverse_trial_enabled) {
+    return {
+      ok: true,
+      status: 200,
+      granted: false,
+      reason: "reverse_trial_disabled",
+    };
+  }
+
+  const cleanUid = safeString(uid, 128);
+  if (!cleanUid) {
+    return {
+      ok: false,
+      status: 400,
+      granted: false,
+      reason: "invalid_uid",
+    };
+  }
+
+  const userRef = dbInstance.collection("users").doc(cleanUid);
+  const publicRef = dbInstance.collection("users_public").doc(cleanUid);
+
+  return dbInstance.runTransaction(async (transaction) => {
+    const userSnap = await transaction.get(userRef);
+    if (requireUserDoc && !userSnap.exists) {
+      return {
+        ok: false,
+        status: 404,
+        granted: false,
+        reason: "user_not_found",
+      };
+    }
+
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
+
+    if (hasActivePaidSubscription(userData, nowMs)) {
+      return {
+        ok: true,
+        status: 200,
+        granted: false,
+        reason: "active_subscription_exists",
+        subscriptionTier: effectiveSubscriptionTier(userData, nowMs),
+        subscriptionStatus: safeString(userData.subscriptionStatus, 40) || "active",
+        subscriptionExpiresAtMillis: userData.subscriptionExpiresAtMillis || null,
+      };
+    }
+
+    const resolvedEmail = isAnonymous ? "" : (email || userData.email || "");
+    const {
+      uidMarkerId,
+      emailMarkerId,
+      normalizedEmail,
+    } = reverseTrialMarkerIds(cleanUid, resolvedEmail, isAnonymous);
+
+    const uidMarkerRef = dbInstance.collection("billing_events").doc(uidMarkerId);
+    const uidMarkerSnap = await transaction.get(uidMarkerRef);
+    const provider = safeString(userData.subscriptionProvider, 40).toLowerCase();
+
+    if (uidMarkerSnap.exists || provider === REVERSE_TRIAL_PROVIDER) {
+      return {
+        ok: true,
+        status: 200,
+        granted: false,
+        alreadyClaimed: true,
+        reason: "already_claimed_uid",
+        subscriptionTier: effectiveSubscriptionTier(userData, nowMs),
+        subscriptionStatus: safeString(userData.subscriptionStatus, 40) || "none",
+        subscriptionExpiresAtMillis: userData.subscriptionExpiresAtMillis || null,
+      };
+    }
+
+    let emailMarkerRef = null;
+    if (emailMarkerId) {
+      emailMarkerRef = dbInstance.collection("billing_events").doc(emailMarkerId);
+      const emailMarkerSnap = await transaction.get(emailMarkerRef);
+      if (emailMarkerSnap.exists) {
+        return {
+          ok: true,
+          status: 200,
+          granted: false,
+          alreadyClaimed: true,
+          reason: "already_claimed_email",
+          subscriptionTier: effectiveSubscriptionTier(userData, nowMs),
+          subscriptionStatus: safeString(userData.subscriptionStatus, 40) || "none",
+          subscriptionExpiresAtMillis: userData.subscriptionExpiresAtMillis || null,
+        };
+      }
+    }
+
+    const expiresAtMillis = nowMs + trialConfig.reverse_trial_days * DAY_MS;
+
+    transaction.set(
+        userRef,
+        {
+          subscriptionTier: "plus",
+          subscriptionStatus: "trialing",
+          subscriptionProvider: REVERSE_TRIAL_PROVIDER,
+          subscriptionProductId: REVERSE_TRIAL_PRODUCT_ID,
+          subscriptionExpiresAtMillis: expiresAtMillis,
+          subscriptionVerifiedAt: timestampNow,
+          updatedAt: timestampNow,
+        },
+        {merge: true},
+    );
+
+    transaction.set(
+        publicRef,
+        {
+          subscriptionTier: "plus",
+          updatedAt: timestampNow,
+        },
+        {merge: true},
+    );
+
+    transaction.set(uidMarkerRef, {
+      eventId: uidMarkerId,
+      eventType: "REVERSE_TRIAL_GRANTED",
+      markerType: "uid",
+      userId: cleanUid,
+      productId: REVERSE_TRIAL_PRODUCT_ID,
+      trialDays: trialConfig.reverse_trial_days,
+      expiresAtMillis,
+      createdAt: timestampNow,
+    });
+
+    if (emailMarkerRef && emailMarkerId) {
+      transaction.set(emailMarkerRef, {
+        eventId: emailMarkerId,
+        eventType: "REVERSE_TRIAL_GRANTED",
+        markerType: "email",
+        userId: cleanUid,
+        emailHash: hashReverseTrialEmail(normalizedEmail),
+        productId: REVERSE_TRIAL_PRODUCT_ID,
+        trialDays: trialConfig.reverse_trial_days,
+        expiresAtMillis,
+        createdAt: timestampNow,
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      granted: true,
+      alreadyClaimed: false,
+      subscriptionTier: "plus",
+      subscriptionStatus: "trialing",
+      subscriptionProvider: REVERSE_TRIAL_PROVIDER,
+      subscriptionProductId: REVERSE_TRIAL_PRODUCT_ID,
+      subscriptionExpiresAtMillis: expiresAtMillis,
+      trialDays: trialConfig.reverse_trial_days,
+    };
+  });
+}
 
 /**
  * Resolves SubscriptionTier ID ("plus" | "pro") from a store product SKU.
@@ -764,9 +1056,82 @@ const revenuecatwebhook = onRequest(
     },
 );
 
+const onUserCreatedGrantReverseTrial = onDocumentCreated(
+    "users/{uid}",
+    async (event) => {
+      if (!event.data) return;
+      const uid = safeString(event.params && event.params.uid, 128);
+      if (!uid) return;
+      const data = event.data.data() || {};
+
+      let authEmail = "";
+      let isAnonymous = Boolean(data.isAnonymous);
+      try {
+        const authRecord = await auth.getUser(uid);
+        if (authRecord) {
+          authEmail = safeString(authRecord.email, 320);
+          const providers = Array.isArray(authRecord.providerData) ?
+            authRecord.providerData :
+            [];
+          if (!authEmail && providers.length === 0) {
+            isAnonymous = true;
+          }
+        }
+      } catch (_) {
+        // Auth lookup optional; fallback to user document email.
+      }
+
+      await grantReverseTrialForUser({
+        uid,
+        email: authEmail || data.email || "",
+        isAnonymous,
+      });
+    },
+);
+
+const claimreversetrial = onRequest(
+    {
+      cors: true,
+      region: "us-central1",
+      concurrency: 40,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({granted: false, reason: "method_not_allowed"});
+      }
+
+      const user = await verifyServerAuth(req, true);
+      if (!user) {
+        return res.status(401).json({granted: false, reason: "unauthenticated"});
+      }
+
+      try {
+        const isAnonymous = Boolean(
+            user.firebase &&
+            user.firebase.sign_in_provider === "anonymous",
+        );
+        const result = await grantReverseTrialForUser({
+          uid: user.uid,
+          email: user.email || "",
+          isAnonymous,
+        });
+        return res.status(result.status || 200).json(result);
+      } catch (error) {
+        logger.error("claimreversetrial failed", {
+          message: error && error.message ? error.message : String(error),
+          uid: user.uid,
+        });
+        return res.status(500).json({granted: false, reason: "internal"});
+      }
+    },
+);
+
 module.exports = {
   verifysubscriptionpurchase,
   revenuecatwebhook,
+  onUserCreatedGrantReverseTrial,
+  claimreversetrial,
   resolveTierFromProductId,
   verifyStorePurchase,
   verifyAndroidSubscription,
@@ -775,4 +1140,9 @@ module.exports = {
   resolveTierFromRevenueCatEvent,
   resolveRevenueCatAppUserId,
   processRevenueCatEvent,
+  normalizeEmailForTrialHash,
+  hashReverseTrialEmail,
+  reverseTrialMarkerIds,
+  hasActivePaidSubscription,
+  grantReverseTrialForUser,
 };

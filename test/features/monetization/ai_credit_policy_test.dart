@@ -8,22 +8,22 @@ void main() {
   group('AiCreditPolicy Domain Tests', () {
     test('resolves subscription tier entitlements accurately', () {
       final free = AiCreditPolicy.entitlementFor(SubscriptionTier.free);
-      expect(free.monthlyCredits, equals(10));
-      expect(free.dailyGuardrail, equals(3));
+      expect(free.monthlyCredits, equals(15));
+      expect(free.dailyGuardrail, equals(5));
       expect(free.maxAccounts, equals(1));
       expect(free.maxKitchens, equals(1));
       expect(free.isPooled, isFalse);
 
       final plus = AiCreditPolicy.entitlementFor(SubscriptionTier.plus);
-      expect(plus.monthlyCredits, equals(60));
-      expect(plus.dailyGuardrail, equals(15));
+      expect(plus.monthlyCredits, equals(120));
+      expect(plus.dailyGuardrail, equals(25));
       expect(plus.maxAccounts, equals(2));
       expect(plus.maxKitchens, equals(1));
       expect(plus.isPooled, isTrue);
 
       final pro = AiCreditPolicy.entitlementFor(SubscriptionTier.pro);
-      expect(pro.monthlyCredits, equals(180));
-      expect(pro.dailyGuardrail, equals(35));
+      expect(pro.monthlyCredits, equals(300));
+      expect(pro.dailyGuardrail, equals(50));
       expect(pro.maxAccounts, equals(6));
       expect(pro.maxKitchens, equals(2));
       expect(pro.isPooled, isTrue);
@@ -31,7 +31,7 @@ void main() {
 
     test('resolves AI action costs with free recipe translation', () {
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeTranslation), equals(0));
-      expect(AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport), equals(3));
+      expect(AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport), equals(2));
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeTextImport), equals(1));
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeWebImport), equals(1));
       expect(AiCreditPolicy.costFor(AiCreditAction.receiptOcr), equals(1));
@@ -140,8 +140,8 @@ void main() {
       expect(guest.isSignedIn, isFalse);
       expect(guest.isEstimated, isTrue);
       expect(guest.tier, equals(SubscriptionTier.free));
-      expect(guest.monthlyGranted, equals(10));
-      expect(guest.dailyGuardrail, equals(3));
+      expect(guest.monthlyGranted, equals(15));
+      expect(guest.dailyGuardrail, equals(5));
       expect(guest.monthlyUsed, equals(0));
     });
 
@@ -158,8 +158,8 @@ void main() {
 
       expect(snapshot.isSignedIn, isTrue);
       expect(snapshot.tier, equals(SubscriptionTier.pro));
-      expect(snapshot.monthlyGranted, equals(180));
-      expect(snapshot.dailyGuardrail, equals(35));
+      expect(snapshot.monthlyGranted, equals(300));
+      expect(snapshot.dailyGuardrail, equals(50));
       expect(snapshot.dailyUsed, equals(5));
       expect(snapshot.accountId, equals('user_usr_pro_01'));
       expect(snapshot.periodId, equals('2026-10'));
@@ -176,14 +176,14 @@ void main() {
       final snapshot = AiCreditSnapshot.fromPeriodDoc(
         user: soloPlus,
         now: now,
-        periodData: {'monthlyGranted': 60, 'monthlyUsed': 45, 'dailyUsed': 2, 'dailyDate': '2026-11-23'},
+        periodData: {'monthlyGranted': 120, 'monthlyUsed': 45, 'dailyUsed': 2, 'dailyDate': '2026-11-23'},
         accountData: {'bonusCredits': 25},
       );
 
       expect(snapshot.accountId, equals('user_usr_plus_solo'));
-      expect(snapshot.monthlyRemaining, equals(15));
+      expect(snapshot.monthlyRemaining, equals(75));
       expect(snapshot.bonusCredits, equals(25));
-      expect(snapshot.totalAvailableCredits, equals(40));
+      expect(snapshot.totalAvailableCredits, equals(100));
     });
   });
 }

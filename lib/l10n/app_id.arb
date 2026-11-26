@@ -163,8 +163,8 @@
   "billingPlanComparison": "Perbandingan paket",
   "billingPlanIncluded": "Termasuk saat ini",
   "billingFreePromise": "Free menjaga loop dapur inti tetap bisa dipakai.",
-  "billingPlusPromise": "Plus untuk masak rutin sendiri atau berdua.",
-  "billingProPromise": "Pro untuk rumah tangga yang koordinasi bersama.",
+  "billingPlusPromise": "Plus membuka AI Harian Leluasa / Tanpa Batas untuk masak sendiri atau berdua.",
+  "billingProPromise": "Pro membuka AI Harian Leluasa / Tanpa Batas untuk rumah tangga yang koordinasi bersama.",
   "settingsDataBoundaries": "Batas data",
   "settingsPublicProfileBoundary": "Profil publik: username, nama tampilan, avatar, bio, resep publik, dan jumlah sosial.",
   "settingsPrivateKitchenBoundary": "Dapur pribadi: stok dapur, belanja, struk, memasak, dan preferensi.",
@@ -1340,7 +1340,7 @@
   "aiCreditPooled": "Sparks Plus dan Pro dipakai bersama dalam dapur bersama.",
   "aiCreditSolo": "Sparks hanya untuk akun ini.",
   "aiCreditCostsTitle": "Pemakaian Spark umum",
-  "aiCreditCostSummary": "Impor teks, web, struk, adaptasi, dan estimasi harga memakai {basicCost} Spark. Impor video dan sosial memakai {videoCost} Spark.",
+  "aiCreditCostSummary": "Tautan web Schema.org dan cadangan memakai 0 Spark. Teks, web non-terstruktur, struk, adaptasi, dan estimasi harga memakai {basicCost} Spark. Impor video memakai {videoCost} Spark.",
   "aiCreditUpgradeCta": "Lihat opsi paket",
   "aiCreditUsageUnavailable": "Pemakaian Spark belum bisa dimuat saat ini.",
   "billingProviderNotConfigured": "Harga lokal akan tampil setelah produk App Store dan Play Store tersambung.",
@@ -1865,11 +1865,11 @@
     }
   },
   "billedMonthly": "Ditagih bulanan",
-  "planHighlightPlusCredits": "60 Sparks Bersama / bln",
+  "planHighlightPlusCredits": "AI Harian Leluasa / Tanpa Batas",
   "planHighlightPlusAccounts": "2 Akun Anggota Keluarga",
   "planHighlightAdFree": "100% Bebas Iklan",
   "planHighlightRecipeAdapt": "Adaptasi Resep & OCR Struk",
-  "planHighlightProCredits": "180 Sparks Bersama / bln",
+  "planHighlightProCredits": "AI Harian Leluasa / Tanpa Batas (Kuota Maks)",
   "planHighlightProAccounts": "6 Akun Anggota & 2 Dapur",
   "planHighlightPrioritySupport": "Dukungan Prioritas & Riwayat Lengkap",
   "storeBillingNotAvailable": "Pembayaran toko aplikasi tidak tersedia di perangkat ini.",
@@ -3879,13 +3879,13 @@
   "plateEmptySelfTitle": "Belum ada postingan",
   "plateEmptySelfSubtitle": "Bagikan masakanmu, tanya resep, atau tulis tips dapur.",
   "plateEmptyOtherSubtitle": "Belum ada postingan publik.",
-  "homeFeedForYou": "Untukmu",
-  "homeFeedFollowing": "Mengikuti",
-  "homeFollowingEmptyTitle": "Feed Mengikuti masih sepi",
+  "homeFeedForYou": "Jurnal Masak",
+  "homeFeedFollowing": "Sajian Teman",
+  "homeFollowingEmptyTitle": "Sajian Teman masih sepi",
   "homeFollowingEmptySubtitle": "Ikuti koki rumahan dan kreator untuk melihat resep dan postingan mereka di sini.",
   "homeFollowingGuestSubtitle": "Masuk untuk mengikuti kreator dan teman serta melihat apa yang mereka masak.",
-  "homeFollowingDiscoverAction": "Jelajahi Untukmu",
-  "homePlatesSectionTitle": "Postingan terbaru dari komunitas",
+  "homeFollowingDiscoverAction": "Jelajahi Jurnal Masak",
+  "homePlatesSectionTitle": "Jurnal Masak & Sajian Teman",
   "showMore": "Selengkapnya",
   "showLess": "Lebih sedikit",
   "seeTranslation": "Lihat terjemahan",
@@ -3936,5 +3936,81 @@
     }
   },
   "removeFromSaved": "Hapus dari simpanan",
-  "saveToPhotos": "Simpan ke Galeri Foto"
+  "saveToPhotos": "Simpan ke Galeri Foto",
+  "subscriptionStatusTrialing": "Uji Coba Plus 14 Hari",
+  "trialDaysRemainingBadge": "{days, plural, =0{Uji coba berakhir hari ini} =1{Sisa 1 hari uji coba} other{Sisa {days} hari uji coba}}",
+  "@trialDaysRemainingBadge": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallTrialBannerTitle": "Anda sedang dalam Uji Coba Plus 14 hari",
+  "paywallTrialBannerSubtitle": "{days, plural, =0{Berakhir hari ini — pertahankan AI Harian Leluasa sebelum kembali ke Free.} =1{Sisa 1 hari — lanjutkan Plus untuk AI Harian Leluasa.} other{Sisa {days} hari — pilih Plus kapan saja untuk AI Harian Leluasa.}}",
+  "@paywallTrialBannerSubtitle": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallKeepPlusCta": "Lanjutkan Plus setelah uji coba",
+  "planHighlightPlusFairUse": "120 Sparks / bln · batas wajar 25 / hari",
+  "planHighlightProFairUse": "300 Sparks / bln · batas wajar 50 / hari",
+  "homeSavedLibraryTitle": "Kotak Resep Anda",
+  "homeSavedLibrarySubtitle": "Resep tersimpan & impor pribadi, selalu siap",
+  "homeSavedLibraryEmpty": "Simpan atau impor resep pertama atau cadangan Paprika Anda di sini.",
+  "homeSocialSectionTitle": "Jurnal Masak & Sajian Teman",
+  "repeatCookBannerTitle": "{count, plural, =1{Anda sudah masak ini 1 kali} other{Anda sudah masak ini {count} kali}}",
+  "@repeatCookBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatCookLastTweakLabel": "Catatan ubahan terakhir: {note}",
+  "@repeatCookLastTweakLabel": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCookNoTweakNote": "Belum ada catatan ubahan — catat penyesuaian berikutnya saat masak lagi.",
+  "repeatCookRatingLabel": "Rating Anda: {rating}/5",
+  "@repeatCookRatingLabel": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCookLogAgainAction": "Catat Masak",
+  "importBackupButton": "Impor Cadangan Paprika / JSON (0 Spark)",
+  "importBackupHint": "Impor deterministik untuk file .paprikarecipes, .paprikarecipe, atau JSON Slera — tersimpan privat dengan 0 Spark.",
+  "importBackupSuccess": "{count, plural, =1{1 resep privat berhasil diimpor dengan 0 Spark} other{{count} resep privat berhasil diimpor dengan 0 Spark}}",
+  "@importBackupSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importBackupEmptyError": "Tidak ditemukan resep valid dalam file cadangan tersebut.",
+  "exportLibraryTitle": "Ekspor & Cadangkan Resep 1-Ketuk (0 Spark)",
+  "exportLibrarySubtitle": "Ekspor resep buatan, simpanan, dan impor pribadi Anda sebagai JSON atau Markdown portabel.",
+  "exportAsJsonAction": "Ekspor JSON",
+  "exportAsMarkdownAction": "Ekspor Markdown",
+  "exportRecipeAction": "Ekspor Resep (JSON / MD)",
+  "exportEmptyLibraryError": "Tambahkan atau simpan minimal satu resep sebelum mengekspor.",
+  "exportSuccessToast": "{count, plural, =1{Ekspor 1 resep siap dibagikan} other{Ekspor {count} resep siap dibagikan}}",
+  "@exportSuccessToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

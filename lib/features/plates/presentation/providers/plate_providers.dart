@@ -283,6 +283,17 @@ final followingPlatesProvider = FutureProvider.autoDispose<List<PlatePost>>((
   return ref.watch(plateRepositoryProvider).fetchFollowingPlates(filteredIds);
 });
 
+final userRecipePlatesProvider = StreamProvider.autoDispose
+    .family<List<PlatePost>, String>((ref, recipeId) {
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null || userId.isEmpty) {
+        return Stream.value(const <PlatePost>[]);
+      }
+      return ref
+          .watch(plateRepositoryProvider)
+          .watchUserRecipePlates(recipeId, userId);
+    });
+
 final followingRecipesProvider = FutureProvider.autoDispose<List<Recipe>>((
   ref,
 ) async {

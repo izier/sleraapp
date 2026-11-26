@@ -188,21 +188,21 @@ abstract final class FeatureEntitlementPolicy {
     return switch (tier) {
       SubscriptionTier.free => [
           'Basic pantry, voice item capture & shopping list management',
-          'Standard public recipe discovery',
-          'Step-by-step guided cooking mode with timers',
-          '10 monthly Slera Sparks (text, web, video & receipt trial)',
+          'Free deterministic Schema.org recipe & Paprika backup imports (0 Sparks)',
+          'Step-by-step guided cooking mode with timers & 1-tap JSON/MD export',
+          '15 monthly Slera Sparks (5 / day guardrail for AI text, web & OCR)',
           'Ad-supported experience',
         ],
       SubscriptionTier.plus => [
           '100% Ad-Free uninterrupted experience',
-          '60 shared monthly Slera Sparks (web, video, OCR & adaptation)',
+          'Generous / Unlimited Everyday AI (120 shared Sparks / mo, 25 / day)',
           'Couple Kitchen sharing (2 accounts, 1 shared kitchen)',
-          'Unlimited offline recipe caching',
-          'Automated pantry restock evaluator',
+          'Unlimited offline recipe caching & smart pantry restock',
+          'Free Schema.org web imports & 1-tap backup export',
         ],
       SubscriptionTier.pro => [
           'Everything in Slera Plus',
-          '180 shared monthly Slera Sparks',
+          'Generous / Unlimited Everyday AI (300 shared Sparks / mo, 50 / day)',
           'Multi-user Household Kitchen sharing (up to 6 accounts, 2 kitchens)',
           'Priority support & full cooking history',
           'Early access to upcoming kitchen planning capabilities',

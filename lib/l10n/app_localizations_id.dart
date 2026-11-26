@@ -473,10 +473,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get billingFreePromise => 'Free menjaga loop dapur inti tetap bisa dipakai.';
 
   @override
-  String get billingPlusPromise => 'Plus untuk masak rutin sendiri atau berdua.';
+  String get billingPlusPromise => 'Plus membuka AI Harian Leluasa / Tanpa Batas untuk masak sendiri atau berdua.';
 
   @override
-  String get billingProPromise => 'Pro untuk rumah tangga yang koordinasi bersama.';
+  String get billingProPromise => 'Pro membuka AI Harian Leluasa / Tanpa Batas untuk rumah tangga yang koordinasi bersama.';
 
   @override
   String get settingsDataBoundaries => 'Batas data';
@@ -3759,7 +3759,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String aiCreditCostSummary(num basicCost, num videoCost) {
-    return 'Impor teks, web, struk, adaptasi, dan estimasi harga memakai $basicCost Spark. Impor video dan sosial memakai $videoCost Spark.';
+    return 'Tautan web Schema.org dan cadangan memakai 0 Spark. Teks, web non-terstruktur, struk, adaptasi, dan estimasi harga memakai $basicCost Spark. Impor video memakai $videoCost Spark.';
   }
 
   @override
@@ -4749,7 +4749,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get billedMonthly => 'Ditagih bulanan';
 
   @override
-  String get planHighlightPlusCredits => '60 Sparks Bersama / bln';
+  String get planHighlightPlusCredits => 'AI Harian Leluasa / Tanpa Batas';
 
   @override
   String get planHighlightPlusAccounts => '2 Akun Anggota Keluarga';
@@ -4761,7 +4761,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get planHighlightRecipeAdapt => 'Adaptasi Resep & OCR Struk';
 
   @override
-  String get planHighlightProCredits => '180 Sparks Bersama / bln';
+  String get planHighlightProCredits => 'AI Harian Leluasa / Tanpa Batas (Kuota Maks)';
 
   @override
   String get planHighlightProAccounts => '6 Akun Anggota & 2 Dapur';
@@ -7689,13 +7689,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get plateEmptyOtherSubtitle => 'Belum ada postingan publik.';
 
   @override
-  String get homeFeedForYou => 'Untukmu';
+  String get homeFeedForYou => 'Jurnal Masak';
 
   @override
-  String get homeFeedFollowing => 'Mengikuti';
+  String get homeFeedFollowing => 'Sajian Teman';
 
   @override
-  String get homeFollowingEmptyTitle => 'Feed Mengikuti masih sepi';
+  String get homeFollowingEmptyTitle => 'Sajian Teman masih sepi';
 
   @override
   String get homeFollowingEmptySubtitle => 'Ikuti koki rumahan dan kreator untuk melihat resep dan postingan mereka di sini.';
@@ -7704,10 +7704,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeFollowingGuestSubtitle => 'Masuk untuk mengikuti kreator dan teman serta melihat apa yang mereka masak.';
 
   @override
-  String get homeFollowingDiscoverAction => 'Jelajahi Untukmu';
+  String get homeFollowingDiscoverAction => 'Jelajahi Jurnal Masak';
 
   @override
-  String get homePlatesSectionTitle => 'Postingan terbaru dari komunitas';
+  String get homePlatesSectionTitle => 'Jurnal Masak & Sajian Teman';
 
   @override
   String get showMore => 'Selengkapnya';
@@ -7804,4 +7804,131 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get saveToPhotos => 'Simpan ke Galeri Foto';
+
+  @override
+  String get subscriptionStatusTrialing => 'Uji Coba Plus 14 Hari';
+
+  @override
+  String trialDaysRemainingBadge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Sisa $days hari uji coba',
+      one: 'Sisa 1 hari uji coba',
+      zero: 'Uji coba berakhir hari ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialBannerTitle => 'Anda sedang dalam Uji Coba Plus 14 hari';
+
+  @override
+  String paywallTrialBannerSubtitle(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Sisa $days hari — pilih Plus kapan saja untuk AI Harian Leluasa.',
+      one: 'Sisa 1 hari — lanjutkan Plus untuk AI Harian Leluasa.',
+      zero: 'Berakhir hari ini — pertahankan AI Harian Leluasa sebelum kembali ke Free.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallKeepPlusCta => 'Lanjutkan Plus setelah uji coba';
+
+  @override
+  String get planHighlightPlusFairUse => '120 Sparks / bln · batas wajar 25 / hari';
+
+  @override
+  String get planHighlightProFairUse => '300 Sparks / bln · batas wajar 50 / hari';
+
+  @override
+  String get homeSavedLibraryTitle => 'Kotak Resep Anda';
+
+  @override
+  String get homeSavedLibrarySubtitle => 'Resep tersimpan & impor pribadi, selalu siap';
+
+  @override
+  String get homeSavedLibraryEmpty => 'Simpan atau impor resep pertama atau cadangan Paprika Anda di sini.';
+
+  @override
+  String get homeSocialSectionTitle => 'Jurnal Masak & Sajian Teman';
+
+  @override
+  String repeatCookBannerTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Anda sudah masak ini $count kali',
+      one: 'Anda sudah masak ini 1 kali',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String repeatCookLastTweakLabel(String note) {
+    return 'Catatan ubahan terakhir: $note';
+  }
+
+  @override
+  String get repeatCookNoTweakNote => 'Belum ada catatan ubahan — catat penyesuaian berikutnya saat masak lagi.';
+
+  @override
+  String repeatCookRatingLabel(String rating) {
+    return 'Rating Anda: $rating/5';
+  }
+
+  @override
+  String get repeatCookLogAgainAction => 'Catat Masak';
+
+  @override
+  String get importBackupButton => 'Impor Cadangan Paprika / JSON (0 Spark)';
+
+  @override
+  String get importBackupHint => 'Impor deterministik untuk file .paprikarecipes, .paprikarecipe, atau JSON Slera — tersimpan privat dengan 0 Spark.';
+
+  @override
+  String importBackupSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count resep privat berhasil diimpor dengan 0 Spark',
+      one: '1 resep privat berhasil diimpor dengan 0 Spark',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importBackupEmptyError => 'Tidak ditemukan resep valid dalam file cadangan tersebut.';
+
+  @override
+  String get exportLibraryTitle => 'Ekspor & Cadangkan Resep 1-Ketuk (0 Spark)';
+
+  @override
+  String get exportLibrarySubtitle => 'Ekspor resep buatan, simpanan, dan impor pribadi Anda sebagai JSON atau Markdown portabel.';
+
+  @override
+  String get exportAsJsonAction => 'Ekspor JSON';
+
+  @override
+  String get exportAsMarkdownAction => 'Ekspor Markdown';
+
+  @override
+  String get exportRecipeAction => 'Ekspor Resep (JSON / MD)';
+
+  @override
+  String get exportEmptyLibraryError => 'Tambahkan atau simpan minimal satu resep sebelum mengekspor.';
+
+  @override
+  String exportSuccessToast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ekspor $count resep siap dibagikan',
+      one: 'Ekspor 1 resep siap dibagikan',
+    );
+    return '$_temp0';
+  }
 }

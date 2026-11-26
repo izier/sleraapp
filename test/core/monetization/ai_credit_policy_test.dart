@@ -7,15 +7,27 @@ void main() {
     test('matches the Free Plus Pro monthly credit model', () {
       expect(
         AiCreditPolicy.entitlementFor(SubscriptionTier.free).monthlyCredits,
-        10,
+        15,
+      );
+      expect(
+        AiCreditPolicy.entitlementFor(SubscriptionTier.free).dailyGuardrail,
+        5,
       );
       expect(
         AiCreditPolicy.entitlementFor(SubscriptionTier.plus).monthlyCredits,
-        60,
+        120,
+      );
+      expect(
+        AiCreditPolicy.entitlementFor(SubscriptionTier.plus).dailyGuardrail,
+        25,
       );
       expect(
         AiCreditPolicy.entitlementFor(SubscriptionTier.pro).monthlyCredits,
-        180,
+        300,
+      );
+      expect(
+        AiCreditPolicy.entitlementFor(SubscriptionTier.pro).dailyGuardrail,
+        50,
       );
     });
 
@@ -37,7 +49,7 @@ void main() {
     test('keeps AI action costs in one policy table', () {
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeTextImport), 1);
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeWebImport), 1);
-      expect(AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport), 3);
+      expect(AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport), 2);
       expect(AiCreditPolicy.costFor(AiCreditAction.receiptOcr), 1);
       expect(AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate), 1);
       expect(AiCreditPolicy.costFor(AiCreditAction.pantryMealSuggestion), 1);
@@ -94,6 +106,40 @@ void main() {
         subscriptionStatus: SubscriptionStatus.revoked,
       );
       expect(revoked.effectiveSubscriptionTier(now: now), SubscriptionTier.free);
+
+      final activeTrial = AppUser(
+        id: 'u4',
+        email: 'trial@slera.app',
+        subscriptionTier: SubscriptionTier.plus,
+        subscriptionStatus: SubscriptionStatus.trialing,
+        subscriptionProvider: 'reverse_trial',
+        subscriptionExpiresAtMillis:
+            now.add(const Duration(days: 14)).millisecondsSinceEpoch,
+      );
+      expect(
+        activeTrial.effectiveSubscriptionTier(now: now),
+        SubscriptionTier.plus,
+      );
+      expect(activeTrial.trialDaysRemaining(now: now), 14);
+
+      final exactlyExpiredTrial = activeTrial.copyWith(
+        subscriptionExpiresAtMillis: now.millisecondsSinceEpoch,
+      );
+      expect(
+        exactlyExpiredTrial.effectiveSubscriptionTier(now: now),
+        SubscriptionTier.free,
+      );
+      expect(exactlyExpiredTrial.trialDaysRemaining(now: now), 0);
+
+      final oneMinutePastTrial = activeTrial.copyWith(
+        subscriptionExpiresAtMillis:
+            now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch,
+      );
+      expect(
+        oneMinutePastTrial.effectiveSubscriptionTier(now: now),
+        SubscriptionTier.free,
+      );
+      expect(SubscriptionStatus.trialing.isInGrace, isFalse);
     });
 
     test('uses UTC period and day ids to match backend ledgers', () {

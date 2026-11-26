@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:image_picker/image_picker.dart';
@@ -33,6 +34,7 @@ import '../../../recipe/presentation/widgets/editor_list_items.dart';
 import '../../../recipe/presentation/widgets/editor_section_header.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import '../../data/services/paprika_import_service.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../services/analytics/kitchen_metrics_tracker.dart';
@@ -123,6 +125,15 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     final t = AppLocalizations.of(context)!;
     if (!_ensureSignedIn(t)) return;
 
+    final backupPath = recipeImportBackupFilePathFromInput(trimmed);
+    if (backupPath != null ||
+        PaprikaImportService.looksLikeStructuredBackupJson(trimmed)) {
+      await ref
+          .read(recipeParserControllerProvider.notifier)
+          .parse(trimmed, locale: Localizations.localeOf(context).languageCode);
+      return;
+    }
+
     final localMedia = recipeImportLocalMediaFromInput(trimmed);
     if (localMedia != null) {
       await _parseLocalFilePathWithConfirmation(
@@ -141,27 +152,71 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
       return;
     }
 
-    final creditAction = sourceUrl == null
-        ? AiCreditAction.recipeTextImport
-        : (isVideoUrl
-              ? AiCreditAction.recipeVideoImport
-              : AiCreditAction.recipeWebImport);
-    final cost = AiCreditPolicy.costFor(creditAction);
     final snapshot = ref.read(aiCreditSnapshotProvider).asData?.value;
-    final confirmed = await confirmAiCreditSpend(
-      context,
-      t: t,
-      action: t.recipeParser,
-      cost: cost,
-      detail: t.recipeImportCreditHint(cost),
-      currentTier: snapshot?.tier,
-      remainingSparks: snapshot?.totalAvailableCredits,
-    );
-    if (!confirmed || !mounted) return;
+    final skipPromptForPossibleSchemaZeroCost =
+        sourceUrl != null &&
+        !isVideoUrl &&
+        (snapshot?.totalAvailableCredits ?? 1) <= 0;
+    if (!skipPromptForPossibleSchemaZeroCost) {
+      final creditAction = sourceUrl == null
+          ? AiCreditAction.recipeTextImport
+          : (isVideoUrl
+                ? AiCreditAction.recipeVideoImport
+                : AiCreditAction.recipeWebImport);
+      final cost = AiCreditPolicy.costFor(creditAction);
+      final confirmed = await confirmAiCreditSpend(
+        context,
+        t: t,
+        action: t.recipeParser,
+        cost: cost,
+        detail: t.recipeImportCreditHint(cost),
+        currentTier: snapshot?.tier,
+        remainingSparks: snapshot?.totalAvailableCredits,
+      );
+      if (!confirmed || !mounted) return;
+    }
 
     await ref
         .read(recipeParserControllerProvider.notifier)
         .parse(trimmed, locale: Localizations.localeOf(context).languageCode);
+  }
+
+  Future<void> _pickAndImportBackupFile() async {
+    final t = AppLocalizations.of(context)!;
+    if (!_ensureSignedIn(t)) return;
+
+    try {
+      final pickedFiles = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['paprikarecipes', 'paprikarecipe', 'json'],
+      );
+      if (pickedFiles.isEmpty || !mounted) return;
+      final picked = pickedFiles.first;
+      final bytes = await picked.xFile.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        SleraToast.error(context, t.importBackupEmptyError);
+        return;
+      }
+      final count = await ref
+          .read(recipeParserControllerProvider.notifier)
+          .parsePaprikaOrJsonBytes(
+            bytes: bytes,
+            fileName: picked.name,
+            locale: Localizations.localeOf(context).languageCode,
+          );
+      if (!mounted) return;
+      if (count > 0) {
+        SleraToast.success(context, t.importBackupSuccess(count));
+      } else {
+        SleraToast.error(context, t.importBackupEmptyError);
+      }
+    } catch (e, st) {
+      Logger.error('Backup file import failed', e, st);
+      if (mounted) {
+        SleraToast.error(context, t.importBackupEmptyError);
+      }
+    }
   }
 
   Future<void> _parseLocalFilePathWithConfirmation(
@@ -437,6 +492,15 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                     await _pickAndParsePhotos(source: source);
                   },
                 ),
+                SleraButton.tonal(
+                  size: SleraButtonSize.small,
+                  icon: const AppIcon(
+                    AppIcons.docText,
+                    size: AppIconSize.inline,
+                  ),
+                  label: t.importBackupButton,
+                  onPressed: _pickAndImportBackupFile,
+                ),
               ],
             ),
           ),
@@ -587,9 +651,19 @@ class _ImportStatus extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
 
     if (job == null || job!.status == RecipeImportStatus.idle) {
-      return Text(
-        t.recipeImportHint,
-        style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.recipeImportHint,
+            style: AppTypography.footnote.copyWith(color: ext.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            t.importBackupHint,
+            style: AppTypography.caption1.copyWith(color: ext.textTertiary),
+          ),
+        ],
       );
     }
 

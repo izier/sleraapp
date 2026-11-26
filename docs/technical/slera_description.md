@@ -1,5 +1,6 @@
 # slera
 
+> **Last verified against code: 2026-11-26**  
 > See it. Cook it. (Lihat. Masak.)
 
 SLERA is a **pre-release, international-first consumer kitchen companion** for planning, shopping, cooking, and organizing everyday food decisions. It connects recipes, pantry inventory, shopping lists, guided cooking, scoped household recipe-sharing chat, and AI assistance into one continuous kitchen loop.
@@ -97,16 +98,18 @@ flowchart LR
 
 ### Main App Surfaces
 
-> **Pre-Release B2C Navigation & Scope:** Bottom navigation uses a clean 4-tab `FloatingNavBar` (**Home**, **Kitchen**, **Activity**, **Profile**) with an iOS-style floating **Search** button beside it and **Household Chat** in the Home top bar (scoped strictly to sharing in-app recipes and lists). Landing includes **Guest Mode** (`Browse as Guest`). Experimental `Bites` feeds, live WebRTC calls, Market Radar, WhatsApp forwarder pairing, and B2B catering quotes stay disabled behind `false` feature flags until B2C retention is proven.
+`[Status: Implemented]`
+
+> **Pre-Release B2C Navigation & Scope:** Bottom navigation uses a clean 4-tab `FloatingNavBar` (**Home**, **Kitchen**, **Activity**, **Profile**) with an iOS-style floating **Search** button beside it and **Household Chat** in the Home top bar (scoped strictly to sharing in-app recipes and lists). Landing includes **Guest Mode** (`Browse as Guest`). Home leads with **Kitchen OS & Pantry Rescue** (`HomeDailyFocusCard`, `HomePantryRescueStrip`, `HomeKitchenPulseStrip`, `HomeQuickActionBar`, and Saved/Imported Recipes shelf) above **"Your Cook Log & Friends' Plates"**. Experimental `Bites` feeds, live WebRTC calls, Market Radar, WhatsApp forwarder pairing, and B2B catering quotes stay disabled behind `false` feature flags until B2C retention is proven.
 
 | Surface | Purpose |
 | :--- | :--- |
-| Home | Shows what to cook next, with pantry readiness reasons and top-bar Household Chat. |
-| Recipes & Search | Create, capture (TikTok/IG/YouTube official embeds & guided fallback), adapt, translate (`0` Sparks), and browse recipes. |
+| Home | Leads with single-player Kitchen OS, Pantry Rescue, and Saved/Imported Recipes above **"Your Cook Log & Friends' Plates"** and top-bar Household Chat. |
+| Recipes & Search | Create, capture (deterministic Schema.org `0`-Spark web import, `.paprikarecipes`/JSON `0`-Spark import, unstructured text/web `1`-Spark parse, video `2`-Spark parse with TikTok/IG/YouTube official embeds), adapt, translate (`0` Sparks), and export (`.json` / `.md` `0` Sparks). |
 | Pantry (Multi-Input) | Fill inventory effortlessly via onboarding starter staples, free voice capture, quick paste/text batch, barcode scan, manual entry, or optional 3-tier receipt OCR. |
 | Shopping | Convert recipe gaps into region-aware store searches or 1-tap full clipboard copy. |
-| Cooking Mode | Ad-free guided cooking with step video embeds, Metric/Imperial toggle, timers, checklists, and deduction review. |
-| Profile | Identity, Slera Sparks ledger, rewards, personalization, household settings, and subscription paywall. |
+| Cooking Mode | Ad-free guided cooking with step video embeds, Metric/Imperial toggle, timers, checklists, repeat-cook `tweakNote`/rating banner on Recipe Detail, and deduction review. |
+| Profile | Identity, Slera Sparks ledger, 14-day Reverse Trial / subscription status, 1-tap JSON/Markdown library backup export, rewards, personalization, household settings, and subscription paywall. |
 | Activity & Chat | Shared meal planning calendar and scoped top-bar chat for in-app recipe/list sharing. |
 
 ### App UX Principles
@@ -383,13 +386,15 @@ The user tier system should be easy to understand:
 
 ### Consumer Tiers
 
-The app currently models three consumer tiers: Free, Plus, and Pro.
+`[Status: Implemented]`
+
+The app models three consumer tiers: Free (plus an automatic no-card **14-day Plus Reverse Trial** on eligible new accounts), Plus (*Generous / Unlimited Everyday AI*), and Pro (*Generous / Unlimited Everyday AI*).
 
 | Tier | Primary User | Household Scope | Slera Sparks Budget | Core Promise |
 | --- | --- | --- | --- | --- |
-| Free | Curious solo cook, student, new user, light planner. | One private kitchen account. | Starter monthly allowance with daily limit: `10` monthly Slera Sparks, `3`/day limit, 1 account, 1 kitchen, not pooled (+ opt-in rewarded ads `+1` Spark, max `2`/day & `15`/month). | Try the complete kitchen loop: save recipes, track pantry basics (including free voice capture & onboarding staples), build shopping lists, cook ad-free with guidance, translate recipes for free, and spend Sparks when it matters. |
-| Plus | Regular home cook, couple, budget-conscious household starter. | Shared kitchen for up to two accounts. | Pooled monthly allowance: `60` monthly Slera Sparks, `15`/day limit, 2 accounts, 1 kitchen, pooled, ad-free. | Make SLERA a weekly habit: more recipe imports, receipt OCR, recipe adaptation, price estimates, pantry suggestions, unlimited offline cache, and shared kitchen Spark usage. |
-| Pro | Family, housemates, multi-cook household, power user. | Larger household sharing and multiple kitchen contexts. | Highest pooled consumer allowance: `180` monthly Slera Sparks, `35`/day limit, 6 accounts, 2 kitchens, pooled, ad-free. | Coordinate the whole household: shared pantry responsibility, more planning depth, more automation, richer history, and enough Sparks capacity for frequent cooking workflows. |
+| Free | Curious solo cook, student, new user, light planner. | One private kitchen account. | Starter monthly allowance with daily guardrail: `15` monthly Slera Sparks, `5`/day limit, 1 account, 1 kitchen, not pooled (+ opt-in rewarded ads `+1` Spark, max `2`/day & `15`/month; eligible new sign-ups start with a 14-day Plus Reverse Trial). | Try the complete kitchen loop without lock-in: save recipes, import deterministic Schema.org URLs & Paprika archives free (`0` Sparks), export full JSON/Markdown backups (`0` Sparks), track pantry basics (free voice capture & staples), cook ad-free with repeat-cook notes, translate free, and spend Sparks on heavy AI. |
+| Plus | Regular home cook, couple, budget-conscious household starter. | Shared kitchen for up to two accounts. | Pooled monthly allowance (**Generous / Unlimited Everyday AI**): `120` monthly Slera Sparks, `25`/day guardrail, 2 accounts, 1 kitchen, pooled, ad-free. | Make SLERA a weekly habit: generous everyday AI imports, receipt OCR, recipe adaptation, price estimates, pantry suggestions, unlimited offline cache, and shared kitchen Spark usage. |
+| Pro | Family, housemates, multi-cook household, power user. | Larger household sharing and multiple kitchen contexts. | Highest pooled consumer allowance (**Generous / Unlimited Everyday AI**): `300` monthly Slera Sparks, `50`/day guardrail, 6 accounts, 2 kitchens, pooled, ad-free. | Coordinate the whole household: shared pantry responsibility, more planning depth, more automation, richer history, and abundant Sparks capacity for frequent multi-cook workflows. |
 
 ### Tier Boundary
 
@@ -434,24 +439,28 @@ Free should remain a real product, not only a trial:
 
 This matters because SLERA needs kitchen trust before subscription pressure. A user who trusts Free is more likely to upgrade when household sharing, receipt OCR, price estimates, or frequent AI imports become part of daily life.
 
-### Slera Sparks (AI Allowance)
+### Slera Sparks (AI Allowance) & 14-Day Reverse Trial
 
-Slera Sparks are a monthly usage budget for costly AI actions (backed by the `ai_credit_accounts` Firestore ledger). They should be visible, explainable, and reversible when possible. Recipe translation and voice pantry entry are intentionally free in the current product model because understanding a recipe or logging ingredients by voice should not feel held hostage behind an upgrade wall.
+`[Status: Implemented]`
 
-- Recipe import.
-- Receipt OCR (3-tier universal fallback when on-device regex doesn't apply).
-- Recipe adaptation.
-- Price estimation.
-- Pantry-based meal suggestions.
+Slera Sparks are a monthly usage budget for costly AI actions (backed by the `ai_credit_accounts` Firestore ledger). They should be visible, explainable, and reversible when possible. Recipe translation, deterministic Schema.org/JSON-LD web imports (including CORS-blocked server `schemaOnly: true` checks via `scrapevideometadata`), deterministic Paprika/JSON imports, 1-tap JSON/Markdown backups, and voice pantry entry are intentionally free (`0` Sparks) so core kitchen memory never feels held hostage behind an upgrade wall.
 
-Daily limits (`3` Free / `15` Plus / `35` Pro) protect cost and abuse. Paid tiers pool Slera Sparks across household members so a shared kitchen feels like one account of cooking context instead of separate silos.
+- Deterministic Schema.org / JSON-LD web import (`0` Sparks, zero Gemini calls).
+- Paprika (`.paprikarecipes` / `.paprikarecipe`) & Slera JSON import (`0` Sparks, saved `private` by default) and 1-tap `.json` / `.md` backup export (`0` Sparks).
+- Unstructured web import, raw/bulk text import, photo scan, receipt OCR, adaptation, price estimation, pantry chef, voice cook help, and taste rescue (`1` Spark).
+- Video recipe import (`2` Sparks, lowered from `3`).
+- Translation (`0` Sparks).
+
+Daily guardrails (`5` Free / `25` Plus / `50` Pro) protect cost and abuse. Paid tiers pool Slera Sparks across household members so a shared kitchen feels like one account of cooking context instead of separate silos.
+
+Eligible new accounts also receive a **server-granted 14-day Plus Reverse Trial** (`onUserCreatedGrantReverseTrial` + idempotent `claimreversetrial`, toggled via `feature_reverse_trial_enabled` and `reverse_trial_days: 14` in `functions/src/config.js` and [`../../remote_config.json`](../../remote_config.json)) using client-immutable `users/{uid}` fields (`subscriptionStatus: "trialing"`, `subscriptionProvider: "reverse_trial"`, `subscriptionProductId: "slera_reverse_trial_14d"`), normalized-email SHA-256 & UID anti-abuse markers in `billing_events/` (skipped on empty/anonymous emails; never overwriting active paid RevenueCat/store subscriptions), and zero-grace reversion to `free` at `now >= subscriptionExpiresAtMillis`.
 
 Sparks design principles:
 
 - Show the Spark cost before spending (auto-confirm 1-Spark actions on paid tiers or balance `> 3`).
-- Check saved or cached results before charging.
+- Check deterministic Schema.org / cached results before charging or calling Gemini.
 - Refund automatically when generation returns no usable result.
-- Keep translation (`0` Sparks) and on-device receipt regex (`0` Sparks) free.
+- Keep translation (`0` Sparks), deterministic Schema.org (`0` Sparks), Paprika/JSON import & backup (`0` Sparks), and on-device receipt regex (`0` Sparks) free.
 - Never spend Sparks silently for safety-critical warnings.
 - Let rollover Spark packs (`+25` / `+75`) and opt-in rewarded ads grant bonus Sparks without changing subscription tier.
 

@@ -289,6 +289,71 @@ void main() {
       expect(en.householdMemberLimitReached(proMax), contains('6'));
       expect(id.householdMemberLimitReached(plusMax), contains('2'));
     });
+
+    testWidgets('renders Reverse Trial banner, Keep Plus CTA, and Generous Everyday AI copy when trialing', (
+      tester,
+    ) async {
+      final trialUser = AppUser(
+        id: 'user_trial',
+        email: 'trial@slera.app',
+        subscriptionTier: SubscriptionTier.plus,
+        subscriptionStatus: SubscriptionStatus.trialing,
+        subscriptionProvider: 'reverse_trial',
+        subscriptionExpiresAtMillis: DateTime.now()
+            .add(const Duration(days: 10))
+            .millisecondsSinceEpoch,
+      );
+
+      final gateway = _PaywallFakeGateway([
+        const StoreOfferProduct(
+          id: 'slera_plus_monthly',
+          title: 'Slera Plus Monthly',
+          description: 'Monthly plan',
+          priceString: '\$4.99',
+          priceAmount: 4.99,
+          currencyCode: 'USD',
+          isAnnual: false,
+          tier: SubscriptionTier.plus,
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authStateProvider.overrideWith((ref) => _MockAuthNotifier(trialUser)),
+            inAppBillingServiceProvider.overrideWith((ref) {
+              final service = InAppBillingService(
+                ref,
+                gateway: gateway,
+                androidApiKey: 'goog_test_key',
+                platformOverride: TargetPlatform.android,
+                isWebOverride: false,
+              );
+              service.syncAuthUser('user_trial');
+              return service;
+            }),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: [Locale('en')],
+            home: Scaffold(body: AppPaywallSheet()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("You're on your 14-day Plus Reverse Trial"),
+        findsOneWidget,
+      );
+      expect(find.text('Generous / Unlimited Everyday AI'), findsOneWidget);
+      expect(find.text('Keep Plus after trial'), findsOneWidget);
+    });
   });
 }
 

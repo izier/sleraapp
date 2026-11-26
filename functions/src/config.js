@@ -31,25 +31,115 @@ const SOURCE_IMPORT_AUTHOR_ID = "external_source";
 const SLERA_VARIATION_AUTHOR_ID = "slera_ai";
 
 const SUBSCRIPTION_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REVERSE_TRIAL_PRODUCT_ID = "slera_reverse_trial_14d";
+const REVERSE_TRIAL_PROVIDER = "reverse_trial";
+const DEFAULT_REVERSE_TRIAL_DAYS = 14;
+const FEATURE_REVERSE_TRIAL_ENABLED =
+  String(
+      process.env.FEATURE_REVERSE_TRIAL_ENABLED !== undefined ?
+        process.env.FEATURE_REVERSE_TRIAL_ENABLED :
+        (process.env.feature_reverse_trial_enabled !== undefined ?
+          process.env.feature_reverse_trial_enabled :
+          "true"),
+  ).trim().toLowerCase() !== "false";
+const REVERSE_TRIAL_DAYS = clampedIntValue(
+    process.env.REVERSE_TRIAL_DAYS !== undefined ?
+      process.env.REVERSE_TRIAL_DAYS :
+      process.env.reverse_trial_days,
+    1,
+    90,
+    DEFAULT_REVERSE_TRIAL_DAYS,
+);
+
+/**
+ * Bounded integer parser available before helper declarations.
+ * @param {*} value Raw value.
+ * @param {number} min Minimum value.
+ * @param {number} max Maximum value.
+ * @param {number} fallback Default value.
+ * @return {number}
+ */
+function clampedIntValue(value, min, max, fallback) {
+  const raw = value === undefined || value === null ? "" : String(value);
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
+}
+
+/**
+ * Parses a boolean-like config flag with default fallback.
+ * @param {*} value Raw flag value.
+ * @param {boolean} fallback Default boolean value.
+ * @return {boolean}
+ */
+function parseBooleanFlag(value, fallback) {
+  if (typeof value === "boolean") return value;
+  if (value === undefined || value === null || value === "") return fallback;
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === "true" || normalized === "1" || normalized === "yes") {
+    return true;
+  }
+  if (normalized === "false" || normalized === "0" || normalized === "no") {
+    return false;
+  }
+  return fallback;
+}
+
+/**
+ * Resolves Reverse Trial toggle and duration from overrides, env, and defaults.
+ * @param {Object=} env Environment map.
+ * @param {Object=} overrides Optional Remote Config or test overrides.
+ * @return {{feature_reverse_trial_enabled: boolean, reverse_trial_days: number}}
+ */
+function resolveReverseTrialConfig(env = process.env, overrides = {}) {
+  const sourceEnv = env || {};
+  const sourceOverrides = overrides || {};
+  const enabledRaw =
+    sourceOverrides.feature_reverse_trial_enabled !== undefined ?
+      sourceOverrides.feature_reverse_trial_enabled :
+      (sourceEnv.FEATURE_REVERSE_TRIAL_ENABLED !== undefined ?
+        sourceEnv.FEATURE_REVERSE_TRIAL_ENABLED :
+        sourceEnv.feature_reverse_trial_enabled);
+  const daysRaw =
+    sourceOverrides.reverse_trial_days !== undefined ?
+      sourceOverrides.reverse_trial_days :
+      (sourceEnv.REVERSE_TRIAL_DAYS !== undefined ?
+        sourceEnv.REVERSE_TRIAL_DAYS :
+        sourceEnv.reverse_trial_days);
+
+  return {
+    feature_reverse_trial_enabled: parseBooleanFlag(
+        enabledRaw,
+        FEATURE_REVERSE_TRIAL_ENABLED,
+    ),
+    reverse_trial_days: clampedIntValue(
+        daysRaw,
+        1,
+        90,
+        REVERSE_TRIAL_DAYS,
+    ),
+  };
+}
 
 const AI_TIERS = {
   free: {
-    monthlyCredits: 10,
-    dailyGuardrail: 3,
+    monthlyCredits: 15,
+    dailyGuardrail: 5,
     maxAccounts: 1,
     maxKitchens: 1,
     isPooled: false,
   },
   plus: {
-    monthlyCredits: 60,
-    dailyGuardrail: 15,
+    monthlyCredits: 120,
+    dailyGuardrail: 25,
     maxAccounts: 2,
     maxKitchens: 1,
     isPooled: true,
   },
   pro: {
-    monthlyCredits: 180,
-    dailyGuardrail: 35,
+    monthlyCredits: 300,
+    dailyGuardrail: 50,
     maxAccounts: 6,
     maxKitchens: 2,
     isPooled: true,
@@ -59,7 +149,7 @@ const AI_TIERS = {
 const AI_ACTION_COSTS = {
   recipe_text_import: 1,
   recipe_web_import: 1,
-  recipe_video_import: 3,
+  recipe_video_import: 2,
   receipt_ocr: 1,
   recipe_adaptation: 1,
   recipe_translation: 0,
@@ -398,6 +488,13 @@ function effectiveSubscriptionTier(userData = {}, nowMs = Date.now()) {
   }
 
   const expiresAt = Number(userData.subscriptionExpiresAtMillis || 0);
+  if (status === "trialing") {
+    if (!Number.isFinite(expiresAt) || expiresAt <= 0 || nowMs >= expiresAt) {
+      return "free";
+    }
+    return rawTier;
+  }
+
   if (Number.isFinite(expiresAt) && expiresAt > 0) {
     const graceBuffer =
       status === "grace_period" || status === "billing_retry" ?
@@ -655,6 +752,14 @@ module.exports = {
   AI_ACTION_COSTS,
   CREDIT_PACK_GRANTS,
   SUBSCRIPTION_GRACE_MS,
+  DAY_MS,
+  FEATURE_REVERSE_TRIAL_ENABLED,
+  REVERSE_TRIAL_DAYS,
+  REVERSE_TRIAL_PRODUCT_ID,
+  REVERSE_TRIAL_PROVIDER,
+  feature_reverse_trial_enabled: FEATURE_REVERSE_TRIAL_ENABLED,
+  reverse_trial_days: REVERSE_TRIAL_DAYS,
+  resolveReverseTrialConfig,
   safeString,
   normalizeUsername,
   validUsername,

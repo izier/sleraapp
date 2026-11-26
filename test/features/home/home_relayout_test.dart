@@ -3,9 +3,15 @@ import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalization
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:slera/features/auth/domain/entities/app_user.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/home/presentation/providers/home_filter_provider.dart';
+import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
+import 'package:slera/l10n/app_localizations_en.dart';
+import 'package:slera/l10n/app_localizations_id.dart';
 import 'package:slera/features/home/presentation/widgets/home_daily_focus_card.dart';
 import 'package:slera/features/home/presentation/widgets/home_kitchen_pulse_strip.dart';
 import 'package:slera/features/home/presentation/widgets/home_quick_action_bar.dart';
@@ -230,4 +236,93 @@ void main() {
       expect(find.text('Cook Now'), findsOneWidget);
     });
   });
+
+  group('Home positioning & Recipe Box shelf', () {
+    test('localizes Kitchen OS & Your Cook Log / Friends Plates copy in EN and ID', () {
+      final en = AppLocalizationsEn();
+      final id = AppLocalizationsId();
+
+      expect(en.homeSocialSectionTitle, "Your Cook Log & Friends' Plates");
+      expect(en.homeFeedForYou, 'Cook Log');
+      expect(en.homeFeedFollowing, "Friends' Plates");
+      expect(en.homeSavedLibraryTitle, 'Your Recipe Box');
+
+      expect(id.homeSocialSectionTitle, 'Jurnal Masak & Sajian Teman');
+      expect(id.homeFeedForYou, 'Jurnal Masak');
+      expect(id.homeFeedFollowing, 'Sajian Teman');
+      expect(id.homeSavedLibraryTitle, 'Kotak Resep Anda');
+    });
+
+    test('homeSavedAndImportedRecipesProvider deduplicates saved, authored, and imported recipes', () async {
+      Recipe makeRecipe(String id, DateTime createdAt, {String sourceType = 'user'}) {
+        return Recipe(
+          id: id,
+          title: 'Recipe $id',
+          description: '',
+          authorId: 'u1',
+          sourceType: sourceType,
+          originalLanguage: 'en',
+          servings: 2,
+          ingredients: const [],
+          steps: const [],
+          createdAt: createdAt,
+        );
+      }
+
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith(
+            (ref) => _StaticAuthNotifier(
+              const AppUser(id: 'u1', email: 'u1@slera.app'),
+            ),
+          ),
+          userImportedRecipesProvider('u1').overrideWith(
+            (ref) => Stream.value([
+              makeRecipe(
+                'rec_imp',
+                DateTime.utc(2026, 11, 25),
+                sourceType: 'imported',
+              ),
+            ]),
+          ),
+          userRecipesProvider('u1').overrideWith(
+            (ref) => Stream.value([
+              makeRecipe('rec_auth', DateTime.utc(2026, 11, 24)),
+            ]),
+          ),
+          savedRecipesProvider.overrideWith(
+            (ref) => Stream.value([
+              makeRecipe('rec_auth', DateTime.utc(2026, 11, 24)),
+              makeRecipe('rec_saved', DateTime.utc(2026, 11, 26)),
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(homeSavedAndImportedRecipesProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      await Future.wait([
+        container.read(userImportedRecipesProvider('u1').future),
+        container.read(userRecipesProvider('u1').future),
+        container.read(savedRecipesProvider.future),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      final state = container.read(homeSavedAndImportedRecipesProvider);
+      final list = state.asData!.value;
+      expect(list.map((r) => r.id).toList(), [
+        'rec_saved',
+        'rec_imp',
+        'rec_auth',
+      ]);
+    });
+  });
+}
+
+class _StaticAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
+    with Fake
+    implements AuthNotifier {
+  _StaticAuthNotifier(AppUser user) : super(AsyncData(user));
 }

@@ -90,6 +90,7 @@ import '../../../../shared/widgets/social/threaded_comments_sheet.dart';
 import '../../../plates/domain/entities/plate_post.dart';
 import '../../../plates/presentation/providers/plate_providers.dart';
 import '../../../plates/presentation/widgets/share_plate_sheet.dart';
+import '../../../recipe_parser/data/services/recipe_library_export_service.dart';
 import '../providers/recipe_adaptation_provider.dart';
 import '../providers/recipe_cost_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -1389,6 +1390,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
+                      RepeatCookBanner(recipe: recipe),
                       _SocialInteractionRow(recipe: recipe),
                       const SizedBox(height: AppSpacing.md),
                       _buildQuickSpecsRow(
@@ -2728,6 +2730,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
+                      RepeatCookBanner(recipe: recipe),
                       _SocialInteractionRow(recipe: recipe),
                           const SizedBox(height: AppSpacing.md),
                           _CookRatingsSection(recipe: recipe),
@@ -3352,6 +3355,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
             ),
             SleraListTile(
               contentPadding: EdgeInsets.zero,
+              leading: const AppIcon(AppIcons.docText, size: AppIconSize.nav),
+              title: t.exportRecipeAction,
+              onTap: () {
+                Navigator.pop(menuContext);
+                _showSingleRecipeExportSheet(context, activeDisplay);
+              },
+            ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const AppIcon(AppIcons.edit, size: AppIconSize.nav),
               title: t.editRecipe,
               onTap: () {
@@ -3483,6 +3495,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                   recipeId: recipe.id,
                   recipeTitle: recipe.title,
                 );
+              },
+            ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const AppIcon(AppIcons.docText, size: AppIconSize.nav),
+              title: t.exportRecipeAction,
+              onTap: () {
+                Navigator.pop(menuContext);
+                _showSingleRecipeExportSheet(context, activeDisplay);
               },
             ),
             if (canClaim)
@@ -6413,6 +6434,163 @@ class _CommercialServingsDialogContentState
             }).toList(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+Future<void> _showSingleRecipeExportSheet(
+  BuildContext context,
+  Recipe recipe,
+) async {
+  final t = AppLocalizations.of(context)!;
+  await AppBottomSheet.show<void>(
+    context: context,
+    title: t.exportRecipeAction,
+    child: Builder(
+      builder: (sheetCtx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t.exportLibrarySubtitle,
+            style: AppTypography.footnote.copyWith(
+              color: AppThemeExtension.of(sheetCtx).textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SleraButton.filled(
+            label: t.exportAsJsonAction,
+            icon: const AppIcon(AppIcons.docText, size: AppIconSize.control),
+            onPressed: () async {
+              Navigator.pop(sheetCtx);
+              await RecipeLibraryExportService.exportAndShare(
+                recipes: [recipe],
+                format: RecipeExportFormat.json,
+                subject: recipe.title,
+              );
+              if (context.mounted) {
+                SleraToast.success(context, t.exportSuccessToast(1));
+              }
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SleraButton.outlined(
+            label: t.exportAsMarkdownAction,
+            icon: const AppIcon(AppIcons.share, size: AppIconSize.control),
+            onPressed: () async {
+              Navigator.pop(sheetCtx);
+              await RecipeLibraryExportService.exportAndShare(
+                recipes: [recipe],
+                format: RecipeExportFormat.markdown,
+                subject: recipe.title,
+              );
+              if (context.mounted) {
+                SleraToast.success(context, t.exportSuccessToast(1));
+              }
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class RepeatCookBanner extends ConsumerWidget {
+  const RepeatCookBanner({required this.recipe, super.key});
+
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final platesAsync = ref.watch(userRecipePlatesProvider(recipe.id));
+    final plates = platesAsync.asData?.value ?? const <PlatePost>[];
+    if (plates.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final cookCount = plates.length;
+    PlatePost? latestTweakPlate;
+    PlatePost? latestRatingPlate;
+    for (final plate in plates) {
+      if (latestTweakPlate == null &&
+          plate.tweakNote != null &&
+          plate.tweakNote!.trim().isNotEmpty) {
+        latestTweakPlate = plate;
+      }
+      if (latestRatingPlate == null && (plate.rating ?? 0) > 0) {
+        latestRatingPlate = plate;
+      }
+      if (latestTweakPlate != null && latestRatingPlate != null) break;
+    }
+
+    final ratingValue = latestRatingPlate?.rating;
+    final formattedRating = ratingValue == null
+        ? null
+        : (ratingValue == ratingValue.roundToDouble()
+              ? ratingValue.toInt().toString()
+              : ratingValue.toStringAsFixed(1));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: SleraCard.tonal(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppIcon(
+                  AppIcons.cook,
+                  selected: true,
+                  color: ext.primaryText,
+                  size: AppIconSize.control,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    t.repeatCookBannerTitle(cookCount),
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                ),
+                if (formattedRating != null) ...[
+                  SleraBadge(
+                    icon: AppIcons.star,
+                    label: t.repeatCookRatingLabel(formattedRating),
+                    tone: SleraBadgeTone.primary,
+                    compact: true,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                SleraButton.tonal(
+                  size: SleraButtonSize.small,
+                  label: t.repeatCookLogAgainAction,
+                  onPressed: () {
+                    if (!requireSignedInUser(context, ref)) return;
+                    SharePlateSheet.show(
+                      context,
+                      recipeId: recipe.id,
+                      recipeTitle: recipe.title,
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              latestTweakPlate != null
+                  ? t.repeatCookLastTweakLabel(
+                      latestTweakPlate.tweakNote!.trim(),
+                    )
+                  : t.repeatCookNoTweakNote,
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+            ),
+          ],
+        ),
       ),
     );
   }

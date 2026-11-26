@@ -69,9 +69,9 @@ void main() {
       periodId: '2026-11',
       tier: SubscriptionTier.free,
       entitlement: AiCreditPolicy.entitlementFor(SubscriptionTier.free),
-      monthlyGranted: 10,
+      monthlyGranted: 15,
       monthlyUsed: 2,
-      dailyGuardrail: 3,
+      dailyGuardrail: 5,
       dailyUsed: 0,
       monthlyResetAt: DateTime.utc(2026, 12, 1),
       dailyResetAt: DateTime.utc(2026, 11, 16),
@@ -86,9 +86,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SleraBadge), findsOneWidget);
-      expect(find.text('8 of 10 monthly Sparks left'), findsOneWidget);
+      expect(find.text('13 of 15 monthly Sparks left'), findsOneWidget);
       expect(find.text('Paste link'), findsOneWidget);
       expect(find.text('From photo'), findsOneWidget);
+      expect(
+        find.text('Import Paprika / JSON Backup (0 Sparks)'),
+        findsOneWidget,
+      );
       expect(find.text('Video'), findsNothing);
     });
 
@@ -101,9 +105,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SleraBadge), findsOneWidget);
-      expect(find.text('8 dari 10 Sparks bulanan tersisa'), findsOneWidget);
+      expect(find.text('13 dari 15 Sparks bulanan tersisa'), findsOneWidget);
       expect(find.text('Tempel tautan'), findsOneWidget);
       expect(find.text('Dari foto'), findsOneWidget);
+      expect(
+        find.text('Impor Cadangan Paprika / JSON (0 Spark)'),
+        findsOneWidget,
+      );
       expect(find.text('Video'), findsNothing);
     });
 

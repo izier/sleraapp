@@ -162,8 +162,8 @@
   "billingPlanComparison": "Plan comparison",
   "billingPlanIncluded": "Included now",
   "billingFreePromise": "Free keeps the core kitchen loop usable.",
-  "billingPlusPromise": "Plus is for frequent solo or couple cooking.",
-  "billingProPromise": "Pro is for coordinated households.",
+  "billingPlusPromise": "Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.",
+  "billingProPromise": "Pro unlocks Generous / Unlimited Everyday AI for coordinated households.",
   "settingsDataBoundaries": "Data boundaries",
   "settingsPublicProfileBoundary": "Public profile: username, display name, avatar, bio, public recipes, and social counts.",
   "settingsPrivateKitchenBoundary": "Private kitchen: pantry, shopping, receipt, cooking, and preference data.",
@@ -1354,7 +1354,7 @@
   "aiCreditPooled": "Plus and Pro Sparks are shared across the household kitchen.",
   "aiCreditSolo": "Sparks are reserved for this account.",
   "aiCreditCostsTitle": "Typical Spark usage",
-  "aiCreditCostSummary": "Text, web imports, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video and social imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.",
+  "aiCreditCostSummary": "Schema.org web links and backups use 0 Sparks. Unstructured text, web, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.",
   "aiCreditUpgradeCta": "View plan options",
   "aiCreditUsageUnavailable": "Spark usage could not be loaded right now.",
   "billingProviderNotConfigured": "Localized billing prices will appear after App Store and Play Store products are connected.",
@@ -1879,11 +1879,11 @@
     }
   },
   "billedMonthly": "Billed monthly",
-  "planHighlightPlusCredits": "60 Shared Sparks / mo",
+  "planHighlightPlusCredits": "Generous / Unlimited Everyday AI",
   "planHighlightPlusAccounts": "2 Household Member Accounts",
   "planHighlightAdFree": "100% Ad-Free Companion",
   "planHighlightRecipeAdapt": "Recipe Adaptation & OCR",
-  "planHighlightProCredits": "180 Shared Sparks / mo",
+  "planHighlightProCredits": "Generous / Unlimited Everyday AI (Max Fair-Use)",
   "planHighlightProAccounts": "6 Member Accounts & 2 Kitchens",
   "planHighlightPrioritySupport": "Priority Support & History",
   "storeBillingNotAvailable": "Store billing is not available on this device.",
@@ -3893,13 +3893,13 @@
   "plateEmptySelfTitle": "No posts yet",
   "plateEmptySelfSubtitle": "Share what you cooked, ask for a recipe, or post a kitchen tip.",
   "plateEmptyOtherSubtitle": "No public posts yet.",
-  "homeFeedForYou": "For You",
-  "homeFeedFollowing": "Following",
-  "homeFollowingEmptyTitle": "Your Following feed is quiet",
+  "homeFeedForYou": "Cook Log",
+  "homeFeedFollowing": "Friends' Plates",
+  "homeFollowingEmptyTitle": "Friends' Plates is quiet",
   "homeFollowingEmptySubtitle": "Follow home cooks and creators to see their recipes and posts here.",
   "homeFollowingGuestSubtitle": "Sign in to follow creators and friends and see what they are cooking.",
-  "homeFollowingDiscoverAction": "Explore For You",
-  "homePlatesSectionTitle": "Fresh posts from the community",
+  "homeFollowingDiscoverAction": "Explore Cook Log",
+  "homePlatesSectionTitle": "Your Cook Log & Friends' Plates",
   "showMore": "Show more",
   "showLess": "Show less",
   "seeTranslation": "See translation",
@@ -3950,5 +3950,81 @@
     }
   },
   "removeFromSaved": "Remove from Saved",
-  "saveToPhotos": "Save to Photos"
+  "saveToPhotos": "Save to Photos",
+  "subscriptionStatusTrialing": "14-Day Plus Trial",
+  "trialDaysRemainingBadge": "{days, plural, =0{Trial ends today} =1{1 day left in trial} other{{days} days left in trial}}",
+  "@trialDaysRemainingBadge": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallTrialBannerTitle": "You're on your 14-day Plus Reverse Trial",
+  "paywallTrialBannerSubtitle": "{days, plural, =0{Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.} =1{1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.} other{{days} days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.}}",
+  "@paywallTrialBannerSubtitle": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallKeepPlusCta": "Keep Plus after trial",
+  "planHighlightPlusFairUse": "120 Sparks / mo · 25 / day fair-use guardrail",
+  "planHighlightProFairUse": "300 Sparks / mo · 50 / day fair-use guardrail",
+  "homeSavedLibraryTitle": "Your Recipe Box",
+  "homeSavedLibrarySubtitle": "Saved & imported private recipes, always ready",
+  "homeSavedLibraryEmpty": "Save or import your first recipe or Paprika backup to keep it here.",
+  "homeSocialSectionTitle": "Your Cook Log & Friends' Plates",
+  "repeatCookBannerTitle": "{count, plural, =1{You cooked this once} other{You cooked this {count} times}}",
+  "@repeatCookBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatCookLastTweakLabel": "Last tweak note: {note}",
+  "@repeatCookLastTweakLabel": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCookNoTweakNote": "No tweak note saved yet — log your next adjustment when cooking again.",
+  "repeatCookRatingLabel": "Your rating: {rating}/5",
+  "@repeatCookRatingLabel": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCookLogAgainAction": "Log Cook",
+  "importBackupButton": "Import Paprika / JSON Backup (0 Sparks)",
+  "importBackupHint": "Deterministic import for .paprikarecipes, .paprikarecipe, or Slera JSON files — saved privately with zero Sparks.",
+  "importBackupSuccess": "{count, plural, =1{Imported 1 private recipe with 0 Sparks} other{Imported {count} private recipes with 0 Sparks}}",
+  "@importBackupSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importBackupEmptyError": "No valid recipes were found in that backup file.",
+  "exportLibraryTitle": "1-Tap Recipe Backup & Export (0 Sparks)",
+  "exportLibrarySubtitle": "Export your authored, saved, and private imported recipes as portable JSON or Markdown.",
+  "exportAsJsonAction": "Export JSON",
+  "exportAsMarkdownAction": "Export Markdown",
+  "exportRecipeAction": "Export Recipe (JSON / MD)",
+  "exportEmptyLibraryError": "Add or save at least one recipe before exporting.",
+  "exportSuccessToast": "{count, plural, =1{Prepared 1 recipe export} other{Prepared {count} recipes export}}",
+  "@exportSuccessToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -21,6 +21,7 @@ class WebRecipeExtraction {
     this.metaImages,
     this.carouselImages,
     this.pageImages,
+    this.isDeterministicSchemaOrg = false,
   });
 
   final String sourceUrl;
@@ -38,6 +39,7 @@ class WebRecipeExtraction {
   final List<String>? metaImages;
   final List<String>? carouselImages;
   final List<Map<String, String>>? pageImages;
+  final bool isDeterministicSchemaOrg;
 
   bool get hasMultimodalMedia =>
       (videoUrl != null && videoUrl!.trim().isNotEmpty) ||
@@ -264,7 +266,9 @@ class WebRecipeExtractor {
       _metaNameContent(html, 'twitter:title'),
       _tagText(html, 'title'),
     ]);
-    final recipeJson = _extractStructuredRecipeData(html, title: title);
+    final structured = _extractStructuredRecipeResult(html, title: title);
+    final recipeJson = structured?.recipeJson;
+    final isDeterministicSchemaOrg = structured?.isDeterministicSchemaOrg ?? false;
     final author = _firstNonEmpty([
       _metaContent(html, 'article:author'),
       _metaNameContent(html, 'author'),
@@ -284,6 +288,7 @@ class WebRecipeExtractor {
 
     Logger.log(
       'PARSER: Scrape complete - structured=${recipeJson != null}, '
+      'deterministic=$isDeterministicSchemaOrg, '
       'textLen=${pageText?.length ?? 0}, '
       'metaImages=${metaImages.length}, pageImages=${pageImages.length}',
     );
@@ -298,17 +303,44 @@ class WebRecipeExtractor {
       embeddedYouTubeUrl: embeddedYouTubeUrl,
       metaImages: metaImages,
       pageImages: pageImages,
+      isDeterministicSchemaOrg: isDeterministicSchemaOrg,
     );
   }
 
-  Map<String, dynamic>? _extractStructuredRecipeData(
-    String html, {
-    String? title,
-  }) {
-    return _extractRecipeJsonLd(html) ??
-        _extractApplicationJsonRecipe(html) ??
-        _extractMicrodataRecipe(html, title: title) ??
-        _extractHeadingRecipe(html, title: title);
+  ({Map<String, dynamic> recipeJson, bool isDeterministicSchemaOrg})?
+  _extractStructuredRecipeResult(String html, {String? title}) {
+    final jsonLd = _extractRecipeJsonLd(html);
+    if (jsonLd != null) {
+      return (recipeJson: jsonLd, isDeterministicSchemaOrg: true);
+    }
+
+    final appSchemaJson = _extractApplicationJsonRecipe(
+      html,
+      includeHeuristicFallback: false,
+    );
+    if (appSchemaJson != null) {
+      return (recipeJson: appSchemaJson, isDeterministicSchemaOrg: true);
+    }
+
+    final microdata = _extractMicrodataRecipe(html, title: title);
+    if (microdata != null) {
+      return (recipeJson: microdata, isDeterministicSchemaOrg: true);
+    }
+
+    final appHeuristicJson = _extractApplicationJsonRecipe(
+      html,
+      includeHeuristicFallback: true,
+    );
+    if (appHeuristicJson != null) {
+      return (recipeJson: appHeuristicJson, isDeterministicSchemaOrg: false);
+    }
+
+    final headingFallback = _extractHeadingRecipe(html, title: title);
+    if (headingFallback != null) {
+      return (recipeJson: headingFallback, isDeterministicSchemaOrg: false);
+    }
+
+    return null;
   }
 
   Map<String, dynamic>? _extractRecipeJsonLd(String html) {
@@ -327,7 +359,10 @@ class WebRecipeExtractor {
     return null;
   }
 
-  Map<String, dynamic>? _extractApplicationJsonRecipe(String html) {
+  Map<String, dynamic>? _extractApplicationJsonRecipe(
+    String html, {
+    bool includeHeuristicFallback = true,
+  }) {
     final scripts = RegExp(
       r'''<script[^>]*(?:type=["']application\/json["']|id=["']__(?:NEXT|NUXT)_DATA__["'])[^>]*>(.*?)<\/script>''',
       caseSensitive: false,
@@ -337,7 +372,9 @@ class WebRecipeExtractor {
     for (final match in scripts) {
       final raw = _cleanJsonScript(match.group(1) ?? '');
       final decoded = _tryDecodeJson(raw);
-      final recipe = _findRecipeNode(decoded) ?? _findRecipeLikeMap(decoded);
+      final recipe =
+          _findRecipeNode(decoded) ??
+          (includeHeuristicFallback ? _findRecipeLikeMap(decoded) : null);
       if (recipe != null) return _normaliseRecipeNode(recipe);
     }
 
@@ -361,7 +398,9 @@ class WebRecipeExtractor {
       final jsonText = _balancedJsonObject(raw, objectStart);
       if (jsonText == null) continue;
       final decoded = _tryDecodeJson(jsonText);
-      final recipe = _findRecipeNode(decoded) ?? _findRecipeLikeMap(decoded);
+      final recipe =
+          _findRecipeNode(decoded) ??
+          (includeHeuristicFallback ? _findRecipeLikeMap(decoded) : null);
       if (recipe != null) return _normaliseRecipeNode(recipe);
     }
 

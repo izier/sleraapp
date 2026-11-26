@@ -54,5 +54,18 @@ void main() {
         'allowChatFrom': 'everyone',
       });
     });
+
+    test('UsersPublicSync omits subscriptionTier when stripped from signup seed', () {
+      final payload = UsersPublicSync.buildPublicDataFromPrivateMap({
+        'username': 'newcook',
+        'displayName': 'New Cook',
+      });
+
+      expect(payload, {
+        'username': 'newcook',
+        'displayName': 'New Cook',
+      });
+      expect(payload.containsKey('subscriptionTier'), isFalse);
+    });
   });
 }

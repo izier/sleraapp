@@ -3148,30 +3148,54 @@ function proxyDataToEvidence(proxyData) {
  * @param {Array<*>} jsonLdData Parsed JSON-LD objects.
  * @return {Object|null}
  */
+/**
+ * Returns true if a JSON-LD @type value represents a Schema.org Recipe.
+ * @param {*} typeValue Raw @type value.
+ * @return {boolean}
+ */
+function isSchemaRecipeType(typeValue) {
+  if (typeof typeValue === "string") {
+    const normalized = typeValue.trim().toLowerCase();
+    return (
+      normalized === "recipe" ||
+      normalized === "http://schema.org/recipe" ||
+      normalized === "https://schema.org/recipe"
+    );
+  }
+  if (Array.isArray(typeValue)) {
+    return typeValue.some(isSchemaRecipeType);
+  }
+  return false;
+}
+
+/**
+ * Finds Schema.org Recipe data from JSON-LD items, nested arrays, or @graph.
+ * @param {Array<*>} jsonLdData Parsed JSON-LD objects.
+ * @return {Object|null}
+ */
 function findRecipeJsonLd(jsonLdData) {
   if (!Array.isArray(jsonLdData)) return null;
-  for (const item of jsonLdData) {
-    if (!item) continue;
-    const itemType = item["@type"];
-    if (
-      itemType === "Recipe" ||
-      (Array.isArray(itemType) && itemType.includes("Recipe"))
-    ) {
-      return item;
+  const visit = (node, depth = 0) => {
+    if (!node || depth > 12) return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = visit(item, depth + 1);
+        if (found) return found;
+      }
+      return null;
     }
-    if (Array.isArray(item["@graph"])) {
-      const found = item["@graph"].find((x) => {
-        if (!x) return false;
-        const gType = x["@type"];
-        return (
-          gType === "Recipe" ||
-          (Array.isArray(gType) && gType.includes("Recipe"))
-        );
-      });
-      if (found) return found;
+    if (typeof node === "object") {
+      if (isSchemaRecipeType(node["@type"])) {
+        return node;
+      }
+      if (Array.isArray(node["@graph"])) {
+        const foundInGraph = visit(node["@graph"], depth + 1);
+        if (foundInGraph) return foundInGraph;
+      }
     }
-  }
-  return null;
+    return null;
+  };
+  return visit(jsonLdData);
 }
 
 /**
@@ -3633,9 +3657,11 @@ function extractEmbeddedVideosFromPage($, jsonLdData, baseUrl) {
 
 /**
  * @param {string} url URL.
+ * @param {Object=} options Optional fetch dependencies.
  * @return {Promise<Object>}
  */
-async function scrapeStandardPageEvidence(url) {
+async function scrapeStandardPageEvidence(url, options = {}) {
+  const httpClient = options.httpClient || axios;
   let targetUrl = url;
   if (
     url.includes("redd.it") ||
@@ -3657,7 +3683,7 @@ async function scrapeStandardPageEvidence(url) {
   let responseData = null;
   let responseContentType = "";
   try {
-    const response = await axios.get(directUrl, {
+    const response = await httpClient.get(directUrl, {
       timeout: 15000,
       maxContentLength: 10 * 1024 * 1024,
       headers: {
@@ -3781,23 +3807,39 @@ async function scrapeStandardPageEvidence(url) {
 
     let recipeLd = findRecipeJsonLd(jsonLdData);
     if (!recipeLd) {
+      const readItemPropText = (el) => {
+        const attr = $(el).attr("content") || $(el).attr("value") || "";
+        const raw = attr || $(el).text();
+        return String(raw || "").replace(/\s+/g, " ").trim();
+      };
       const microIngredients = [];
       $("[itemprop=\"recipeIngredient\"], [itemprop=\"ingredients\"]").each((_, el) => {
-        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        const txt = readItemPropText(el);
         if (txt) microIngredients.push(txt);
       });
       const microSteps = [];
       $("[itemprop=\"recipeInstructions\"]").each((_, el) => {
-        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        const txt = readItemPropText(el);
         if (txt) microSteps.push(txt);
       });
       if (microIngredients.length > 0 && microSteps.length > 0) {
+        const microName = readItemPropText($("[itemprop=\"name\"]").first()) || pageTitle;
+        const microAuthor = readItemPropText($("[itemprop=\"author\"]").first()) || "";
+        const microYield = readItemPropText($("[itemprop=\"recipeYield\"]").first()) || "";
+        const microImageEl = $("[itemprop=\"image\"]").first();
+        const microImage =
+          microImageEl.attr("content") ||
+          microImageEl.attr("src") ||
+          microImageEl.attr("href") ||
+          "";
         recipeLd = {
           "@type": "Recipe",
-          "name": $("[itemprop=\"name\"]").first().text().trim() || pageTitle,
-          "author": $("[itemprop=\"author\"]").first().text().trim() || "",
+          "name": microName,
+          "author": microAuthor,
           "recipeIngredient": microIngredients,
           "recipeInstructions": microSteps,
+          ...(microYield ? {recipeYield: microYield} : {}),
+          ...(microImage ? {image: microImage} : {}),
         };
       }
     }
@@ -4000,6 +4042,99 @@ async function invokeGeminiRecipeExtraction(genAI, parts, options) {
   }
 }
 
+/**
+ * Runs deterministic Schema.org / JSON-LD / microdata extraction without
+ * invoking Gemini, caching successful extractions via sendCachedSuccessResponse.
+ *
+ * @param {Object} params Request and canonical cache context.
+ * @param {Object=} deps Injectable dependencies for testing.
+ * @return {Promise<Object>}
+ */
+async function executeSchemaOnlyScrape(
+    {
+      url,
+      canonicalUrlForResponse,
+      initialCacheHashes = [],
+      cacheHashesToWrite = [],
+    },
+    deps = {},
+) {
+  const scrapeStandardPage = deps.scrapeStandardPage || scrapeStandardPageEvidence;
+  const readCache = deps.readCache || readParsedCacheByHashes;
+  const sendCachedSuccess = deps.sendCachedSuccessResponse;
+  const noSchemaPayload = {
+    needsMoreContent: true,
+    schemaOnly: true,
+    reason: "No deterministic Schema.org recipe found.",
+  };
+
+  if (isYouTubeUrl(url) || isVideoSocialUrl(url) || isDirectMediaUrl(url)) {
+    return {matched: false, payload: noSchemaPayload};
+  }
+
+  let nextCanonicalUrl = canonicalUrlForResponse;
+  let scrapedStandard = null;
+  try {
+    scrapedStandard = await scrapeStandardPage(url);
+  } catch (err) {
+    logger.warn("Schema-only standard page scraping failed", {
+      url,
+      message: err && err.message ? err.message : String(err),
+    });
+    return {matched: false, payload: noSchemaPayload};
+  }
+
+  if (scrapedStandard && scrapedStandard.resolvedUrl) {
+    const resolvedCanon = canonicalizeRecipeUrl(scrapedStandard.resolvedUrl);
+    if (resolvedCanon) {
+      nextCanonicalUrl = resolvedCanon.canonicalUrl || nextCanonicalUrl;
+      if (!cacheHashesToWrite.includes(resolvedCanon.cacheHash)) {
+        cacheHashesToWrite.push(resolvedCanon.cacheHash);
+      }
+      const postHashes = [resolvedCanon.cacheHash, resolvedCanon.legacyHash].filter(
+          (h) => h && !initialCacheHashes.includes(h),
+      );
+      if (postHashes.length > 0) {
+        const resolvedHit = await readCache(postHashes);
+        if (resolvedHit) {
+          return {
+            matched: true,
+            cacheHit: true,
+            payload: {
+              ...resolvedHit.data,
+              needsMoreContent: false,
+              canonicalUrl: resolvedHit.data.canonicalUrl || nextCanonicalUrl,
+              cacheHit: true,
+            },
+          };
+        }
+      }
+    }
+  }
+
+  if (
+    scrapedStandard &&
+    scrapedStandard.schemaRecipe &&
+    hasRecipeResult(scrapedStandard.schemaRecipe)
+  ) {
+    if (typeof sendCachedSuccess === "function") {
+      const responsePayload = await sendCachedSuccess(
+          scrapedStandard.schemaRecipe,
+          nextCanonicalUrl,
+      );
+      return {matched: true, cacheHit: false, payload: responsePayload};
+    }
+    return {
+      matched: true,
+      cacheHit: false,
+      schemaRecipe: scrapedStandard.schemaRecipe,
+      canonicalUrl: nextCanonicalUrl,
+    };
+  }
+
+  return {matched: false, payload: noSchemaPayload};
+}
+
 const scrapevideometadata = onRequest(
     {
       cors: true,
@@ -4019,7 +4154,8 @@ const scrapevideometadata = onRequest(
         });
       }
 
-      const {url, sharedText} = req.body || {};
+      const {url, sharedText, schemaOnly} = req.body || {};
+      const isSchemaOnly = schemaOnly === true;
 
       if (!url) {
         return res.status(400).json({
@@ -4050,6 +4186,55 @@ const scrapevideometadata = onRequest(
         });
       }
 
+      let isYouTube = isYouTubeUrl(url);
+      let videoId = isYouTube ? extractYouTubeVideoId(url) : "";
+      let normalizedUrl =
+        isYouTube && videoId ?
+          `https://www.youtube.com/watch?v=${videoId}` :
+          (initialCanonical && initialCanonical.canonicalUrl) || url;
+
+      let canonicalUrlForResponse = normalizedUrl;
+
+      const sendCachedSuccessResponse = async (payload, canonicalOverride = null) => {
+        const resolvedCanonical = canonicalOverride || canonicalUrlForResponse;
+        const finalPayload = Object.assign({}, payload, {
+          needsMoreContent: false,
+          canonicalUrl: resolvedCanonical,
+          cacheHit: false,
+        });
+        await writeParsedCacheByHashes(
+            cacheHashesToWrite,
+            finalPayload,
+            resolvedCanonical,
+        );
+        return res.status(200).json(finalPayload);
+      };
+
+      if (isSchemaOnly) {
+        logger.info(`Schema-only deterministic scrape requested for: ${url}`);
+        let sentViaCacheHelper = false;
+        const schemaOutcome = await executeSchemaOnlyScrape(
+            {
+              url,
+              canonicalUrlForResponse,
+              initialCacheHashes,
+              cacheHashesToWrite,
+            },
+            {
+              scrapeStandardPage: scrapeStandardPageEvidence,
+              readCache: readParsedCacheByHashes,
+              sendCachedSuccessResponse: async (recipePayload, resolvedCanonical) => {
+                sentViaCacheHelper = true;
+                return sendCachedSuccessResponse(recipePayload, resolvedCanonical);
+              },
+            },
+        );
+        if (sentViaCacheHelper) {
+          return schemaOutcome.payload;
+        }
+        return res.status(200).json(schemaOutcome.payload);
+      }
+
       const apiKey = geminiApiKey.value();
 
       if (!apiKey) {
@@ -4073,31 +4258,9 @@ const scrapevideometadata = onRequest(
       let scrapedStandard = null;
       let proxyData = null;
 
-      let isYouTube = isYouTubeUrl(url);
-      let videoId = isYouTube ? extractYouTubeVideoId(url) : "";
-      let normalizedUrl =
-        isYouTube && videoId ?
-          `https://www.youtube.com/watch?v=${videoId}` :
-          (initialCanonical && initialCanonical.canonicalUrl) || url;
-
-      let canonicalUrlForResponse = normalizedUrl;
       const socialUploadExtra = isVideoSocialUrl(url) ?
         {fallbackMode: "social_media_upload"} :
         null;
-
-      const sendCachedSuccessResponse = async (payload) => {
-        const finalPayload = Object.assign({}, payload, {
-          needsMoreContent: false,
-          canonicalUrl: canonicalUrlForResponse,
-          cacheHit: false,
-        });
-        await writeParsedCacheByHashes(
-            cacheHashesToWrite,
-            finalPayload,
-            canonicalUrlForResponse,
-        );
-        return res.status(200).json(finalPayload);
-      };
 
       const checkResolvedCanonicalCache = async (resolvedUrl) => {
         const resolvedCanon = canonicalizeRecipeUrl(resolvedUrl);
@@ -4337,7 +4500,7 @@ const scrapevideometadata = onRequest(
                 hasRecipeResult(scrapedStandard.schemaRecipe)
               ) {
                 logger.info("Direct Schema.org recipe successfully parsed from page evidence.");
-                return res.status(200).json(scrapedStandard.schemaRecipe);
+                return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
               }
             }
           } catch (scrapeError) {
@@ -4720,6 +4883,8 @@ function normalizeStepClips(rawSteps) {
 
 module.exports = {
   scrapevideometadata,
+  executeSchemaOnlyScrape,
+  isSchemaRecipeType,
   findRecipeJsonLd,
   extractRecipeItems,
   hasRecipeResult,

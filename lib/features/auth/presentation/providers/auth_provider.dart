@@ -110,6 +110,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   bool _isInitializing = false;
   int _authEventGeneration = 0;
   Completer<void>? _syncTask;
+  final Set<String> _trialClaimAttemptedUids = <String>{};
 
   void _init() {
     if (kIsWeb) {
@@ -123,6 +124,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       _userDocSubscription?.cancel();
 
       if (user == null) {
+        _trialClaimAttemptedUids.clear();
         UsersPublicSync.resetCache();
         RecipeSocialStateHydrator.clearCache();
         if (state.asData?.value != null || state.isLoading || state.hasError) {
@@ -247,6 +249,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         if (FirebaseAuth.instance.currentUser != null) {
           unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
         }
+        unawaited(_claimReverseTrialIfEligible(activeAuthUser, data));
       },
       onError: (e, st) {
         Logger.error('User doc subscription error', e, st);
@@ -350,7 +353,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         transaction.set(userRef, payload);
       });
 
-      await UsersPublicSync.mergeFromPrivateMap(user.uid, payload);
+      final publicSeed = Map<String, dynamic>.from(payload)
+        ..remove('subscriptionTier')
+        ..remove('subscriptiontier');
+      await UsersPublicSync.mergeFromPrivateMap(user.uid, publicSeed);
       _startUserDocSubscription(user, userRef);
       await refreshProfile();
     } catch (e, st) {
@@ -360,6 +366,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    _trialClaimAttemptedUids.clear();
     UsersPublicSync.resetCache();
     RecipeSocialStateHydrator.clearCache();
     state = const AsyncData(null);
@@ -789,7 +796,83 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       subscriptionStatus: status,
       subscriptionExpiresAtMillis: expiresAtMillis,
       subscriptionProductId: map['subscriptionProductId']?.toString(),
+      subscriptionProvider: map['subscriptionProvider']?.toString(),
+      subscriptionVerifiedAt: _dateTimeFromAny(map['subscriptionVerifiedAt']),
     );
+  }
+
+  Future<bool> claimReverseTrial() async {
+    final user = _auth.currentUser;
+    if (user == null ||
+        user.isAnonymous ||
+        CloudFunctionsConfig.baseUrl.trim().isEmpty) {
+      return false;
+    }
+    try {
+      final idToken = await user.getIdToken();
+      if (idToken == null || idToken.isEmpty) return false;
+      String? appCheckToken;
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken();
+      } catch (_) {}
+      final response = await DioClient.createDio().post<Map<String, dynamic>>(
+        CloudFunctionsConfig.endpoint('claimreversetrial'),
+        data: const <String, dynamic>{},
+        options: Options(
+          headers: <String, String>{
+            'Authorization': 'Bearer $idToken',
+            'Content-Type': 'application/json',
+            if (appCheckToken != null && appCheckToken.isNotEmpty)
+              'X-Firebase-AppCheck': appCheckToken,
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final body = response.data;
+      return response.statusCode == 200 && body?['granted'] == true;
+    } catch (e) {
+      Logger.log('Reverse trial claim check skipped: $e');
+      return false;
+    }
+  }
+
+  Future<void> _claimReverseTrialIfEligible(
+    User user,
+    Map<String, dynamic> data,
+  ) async {
+    if (user.isAnonymous ||
+        !mounted ||
+        CloudFunctionsConfig.baseUrl.trim().isEmpty ||
+        _trialClaimAttemptedUids.contains(user.uid)) {
+      return;
+    }
+    final rawTier = SubscriptionTier.fromUserMap(data);
+    final status = SubscriptionStatus.fromId(
+      data['subscriptionStatus']?.toString(),
+    );
+    final hasProvider =
+        data['subscriptionProvider']?.toString().trim().isNotEmpty == true;
+    final hasExpiry = data['subscriptionExpiresAtMillis'] != null;
+    if (rawTier != SubscriptionTier.free ||
+        status != SubscriptionStatus.none ||
+        hasProvider ||
+        hasExpiry) {
+      return;
+    }
+
+    _trialClaimAttemptedUids.add(user.uid);
+    // Allow onDocumentCreated trigger a brief moment on brand-new signups
+    // before issuing the idempotent claimreversetrial backfill call.
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!mounted || _auth.currentUser?.uid != user.uid) return;
+    final current = state.asData?.value;
+    if (current != null &&
+        (current.subscriptionTier != SubscriptionTier.free ||
+            current.subscriptionStatus != SubscriptionStatus.none ||
+            current.subscriptionProvider != null)) {
+      return;
+    }
+    await claimReverseTrial();
   }
 
   Map<String, String> _stringMapFromAny(dynamic value) {
@@ -1012,7 +1095,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
       // Auto-send verification email
       unawaited(newUser.sendEmailVerification());
 
-      await UsersPublicSync.mergeFromPrivateMap(newUser.uid, privateUser);
+      final publicSeed = Map<String, dynamic>.from(privateUser)
+        ..remove('subscriptionTier')
+        ..remove('subscriptiontier');
+      await UsersPublicSync.mergeFromPrivateMap(newUser.uid, publicSeed);
       state = const AsyncData(null);
     } on AuthException catch (e, st) {
       await _deletePartialRegistration(createdUser, reservedUsername);

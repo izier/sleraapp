@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../domain/entities/plate_post.dart';
 
@@ -159,9 +160,49 @@ class PlateRepository {
           final list = snapshot.docs
               .map((doc) => PlatePost.fromMap(doc.id, doc.data()))
               .toList();
-          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          return list;
+          return sortPlatesNewestFirst(list);
         });
+  }
+
+  /// Streams the signed-in user's own cook log / plates for [recipeId].
+  /// Intentionally omits Firestore `.orderBy('createdAt')` because
+  /// `firestore.indexes.json` has no `(recipeId, userId, createdAt)` index;
+  /// results are sorted client-side by `createdAt` descending.
+  Stream<List<PlatePost>> watchUserRecipePlates(
+    String recipeId,
+    String userId,
+  ) {
+    final parentId = normalizeParentRecipeId(recipeId);
+    final cleanUserId = userId.trim();
+    if (parentId.isEmpty || cleanUserId.isEmpty) {
+      return Stream.value(const <PlatePost>[]);
+    }
+
+    return _collection
+        .where('recipeId', isEqualTo: parentId)
+        .where('userId', isEqualTo: cleanUserId)
+        .limit(30)
+        .snapshots()
+        .map((snapshot) {
+          final list = snapshot.docs
+              .map((doc) => PlatePost.fromMap(doc.id, doc.data()))
+              .toList();
+          return sortPlatesNewestFirst(list);
+        });
+  }
+
+  @visibleForTesting
+  static String normalizeParentRecipeId(String recipeId) {
+    return recipeId.contains('_var_')
+        ? recipeId.split('_var_').first.trim()
+        : recipeId.trim();
+  }
+
+  @visibleForTesting
+  static List<PlatePost> sortPlatesNewestFirst(List<PlatePost> plates) {
+    final sorted = List<PlatePost>.from(plates);
+    sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return sorted;
   }
 
   Stream<bool> watchPlateLikedByMe(String plateId, String? userId) {

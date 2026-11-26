@@ -35,6 +35,7 @@
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
 | **[slera_description.md](./technical/slera_description.md)** | Brand, international B2C kitchen loop, Free/Plus/Pro tier boundaries (Slera Sparks), and multi-input pantry flows | `[Status: Active]` |
+| **[BUSINESS_STRATEGY_2027.md](./BUSINESS_STRATEGY_2027.md)** | 2027 global market research (vs. Instagram Meta Muse, ReciMe, Paprika, Samsung Food), codebase risk audit, monetization & localization blueprint, phased launch plan, and Gated Startup Swarm workflow | `[Status: Active — 2027 Launch Strategy]` |
 
 ---
 

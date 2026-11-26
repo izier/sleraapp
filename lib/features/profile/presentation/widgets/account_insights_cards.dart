@@ -15,6 +15,7 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/reward_summary_provider.dart';
 
 class AiCreditMeterCard extends ConsumerWidget {
@@ -24,13 +25,18 @@ class AiCreditMeterCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final snapshotAsync = ref.watch(aiCreditSnapshotProvider);
+    final user = ref.watch(authStateProvider).value;
 
     return _InsightCard(
       icon: AppIcons.aiSparkles,
       title: t.aiCreditMeterTitle,
       subtitle: t.aiCreditMeterSubtitle,
       child: snapshotAsync.when(
-        data: (snapshot) => _AiCreditMeter(snapshot: snapshot),
+        data: (snapshot) => _AiCreditMeter(
+          snapshot: snapshot,
+          isReverseTrial: user?.isReverseTrial == true,
+          trialDaysLeft: user?.trialDaysRemaining(),
+        ),
         loading: () => const Center(
           child: Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
@@ -74,9 +80,15 @@ class RewardSummaryCard extends ConsumerWidget {
 }
 
 class _AiCreditMeter extends StatelessWidget {
-  const _AiCreditMeter({required this.snapshot});
+  const _AiCreditMeter({
+    required this.snapshot,
+    this.isReverseTrial = false,
+    this.trialDaysLeft,
+  });
 
   final AiCreditSnapshot snapshot;
+  final bool isReverseTrial;
+  final int? trialDaysLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +117,14 @@ class _AiCreditMeter extends StatelessWidget {
                 ),
               ),
             ),
+            if (isReverseTrial) ...[
+              SleraBadge(
+                label: t.trialDaysRemainingBadge(trialDaysLeft ?? 0),
+                tone: SleraBadgeTone.ai,
+                compact: true,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
             if (snapshot.isEstimated)
               SleraBadge(
                 label: t.aiCreditEstimated,
@@ -256,6 +276,14 @@ class _PlanOptionRow extends StatelessWidget {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
+              if (tier == SubscriptionTier.plus || tier == SubscriptionTier.pro)
+                SleraBadge(
+                  label: tier == SubscriptionTier.plus
+                      ? t.planHighlightPlusCredits
+                      : t.planHighlightProCredits,
+                  tone: SleraBadgeTone.ai,
+                  compact: true,
+                ),
               SleraBadge(
                 label: t.planOptionCredits(entitlement.monthlyCredits),
                 compact: true,

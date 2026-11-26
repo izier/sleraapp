@@ -79,6 +79,7 @@ class HomeQuickActionBar extends ConsumerWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       clipBehavior: Clip.none,
       child: Row(
         children: actions.map((action) {

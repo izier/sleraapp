@@ -17,6 +17,8 @@ import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../home/presentation/providers/home_filter_provider.dart';
+import '../../../recipe_parser/data/services/recipe_library_export_service.dart';
 import 'settings_detail_pages.dart';
 
 final storageBreakdownProvider = FutureProvider.autoDispose<CacheSizeBreakdown>(
@@ -286,6 +288,101 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
               ),
               isLoading: _isClearing,
               onPressed: _isClearing ? null : () => _confirmClearAll(context),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Builder(
+              builder: (context) {
+                final libraryRecipes =
+                    ref
+                        .watch(homeSavedAndImportedRecipesProvider)
+                        .asData
+                        ?.value ??
+                    const [];
+                return SleraCard.elevated(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.exportLibraryTitle,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        t.exportLibrarySubtitle,
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          SleraButton.tonal(
+                            size: SleraButtonSize.small,
+                            label: t.exportAsJsonAction,
+                            icon: const AppIcon(
+                              AppIcons.docText,
+                              size: AppIconSize.inline,
+                            ),
+                            onPressed: () async {
+                              if (libraryRecipes.isEmpty) {
+                                SleraToast.info(
+                                  context,
+                                  t.exportEmptyLibraryError,
+                                );
+                                return;
+                              }
+                              await RecipeLibraryExportService.exportAndShare(
+                                recipes: libraryRecipes,
+                                format: RecipeExportFormat.json,
+                                subject: t.exportLibraryTitle,
+                              );
+                              if (context.mounted) {
+                                SleraToast.success(
+                                  context,
+                                  t.exportSuccessToast(libraryRecipes.length),
+                                );
+                              }
+                            },
+                          ),
+                          SleraButton.outlined(
+                            size: SleraButtonSize.small,
+                            label: t.exportAsMarkdownAction,
+                            icon: const AppIcon(
+                              AppIcons.share,
+                              size: AppIconSize.inline,
+                            ),
+                            onPressed: () async {
+                              if (libraryRecipes.isEmpty) {
+                                SleraToast.info(
+                                  context,
+                                  t.exportEmptyLibraryError,
+                                );
+                                return;
+                              }
+                              await RecipeLibraryExportService.exportAndShare(
+                                recipes: libraryRecipes,
+                                format: RecipeExportFormat.markdown,
+                                subject: t.exportLibraryTitle,
+                              );
+                              if (context.mounted) {
+                                SleraToast.success(
+                                  context,
+                                  t.exportSuccessToast(libraryRecipes.length),
+                                );
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.lg),
             SleraCard.elevated(

@@ -68,6 +68,12 @@ module.exports = {
   get revenuecatwebhook() {
     return require("./src/billing").revenuecatwebhook;
   },
+  get claimreversetrial() {
+    return require("./src/billing").claimreversetrial;
+  },
+  get onUserCreatedGrantReverseTrial() {
+    return require("./src/billing").onUserCreatedGrantReverseTrial;
+  },
 
   // Recipes & Variations
   get importparsedrecipe() {

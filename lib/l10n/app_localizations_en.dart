@@ -473,10 +473,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billingFreePromise => 'Free keeps the core kitchen loop usable.';
 
   @override
-  String get billingPlusPromise => 'Plus is for frequent solo or couple cooking.';
+  String get billingPlusPromise => 'Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.';
 
   @override
-  String get billingProPromise => 'Pro is for coordinated households.';
+  String get billingProPromise => 'Pro unlocks Generous / Unlimited Everyday AI for coordinated households.';
 
   @override
   String get settingsDataBoundaries => 'Data boundaries';
@@ -3843,7 +3843,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$videoCost Sparks',
       one: '1 Spark',
     );
-    return 'Text, web imports, receipts, adaptations, and price estimates use $_temp0. Video and social imports use $_temp1.';
+    return 'Schema.org web links and backups use 0 Sparks. Unstructured text, web, receipts, adaptations, and price estimates use $_temp0. Video imports use $_temp1.';
   }
 
   @override
@@ -4839,7 +4839,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billedMonthly => 'Billed monthly';
 
   @override
-  String get planHighlightPlusCredits => '60 Shared Sparks / mo';
+  String get planHighlightPlusCredits => 'Generous / Unlimited Everyday AI';
 
   @override
   String get planHighlightPlusAccounts => '2 Household Member Accounts';
@@ -4851,7 +4851,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
 
   @override
-  String get planHighlightProCredits => '180 Shared Sparks / mo';
+  String get planHighlightProCredits => 'Generous / Unlimited Everyday AI (Max Fair-Use)';
 
   @override
   String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
@@ -7821,13 +7821,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plateEmptyOtherSubtitle => 'No public posts yet.';
 
   @override
-  String get homeFeedForYou => 'For You';
+  String get homeFeedForYou => 'Cook Log';
 
   @override
-  String get homeFeedFollowing => 'Following';
+  String get homeFeedFollowing => 'Friends\' Plates';
 
   @override
-  String get homeFollowingEmptyTitle => 'Your Following feed is quiet';
+  String get homeFollowingEmptyTitle => 'Friends\' Plates is quiet';
 
   @override
   String get homeFollowingEmptySubtitle => 'Follow home cooks and creators to see their recipes and posts here.';
@@ -7836,10 +7836,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFollowingGuestSubtitle => 'Sign in to follow creators and friends and see what they are cooking.';
 
   @override
-  String get homeFollowingDiscoverAction => 'Explore For You';
+  String get homeFollowingDiscoverAction => 'Explore Cook Log';
 
   @override
-  String get homePlatesSectionTitle => 'Fresh posts from the community';
+  String get homePlatesSectionTitle => 'Your Cook Log & Friends\' Plates';
 
   @override
   String get showMore => 'Show more';
@@ -7936,4 +7936,131 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get saveToPhotos => 'Save to Photos';
+
+  @override
+  String get subscriptionStatusTrialing => '14-Day Plus Trial';
+
+  @override
+  String trialDaysRemainingBadge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left in trial',
+      one: '1 day left in trial',
+      zero: 'Trial ends today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialBannerTitle => 'You\'re on your 14-day Plus Reverse Trial';
+
+  @override
+  String paywallTrialBannerSubtitle(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.',
+      one: '1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.',
+      zero: 'Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallKeepPlusCta => 'Keep Plus after trial';
+
+  @override
+  String get planHighlightPlusFairUse => '120 Sparks / mo · 25 / day fair-use guardrail';
+
+  @override
+  String get planHighlightProFairUse => '300 Sparks / mo · 50 / day fair-use guardrail';
+
+  @override
+  String get homeSavedLibraryTitle => 'Your Recipe Box';
+
+  @override
+  String get homeSavedLibrarySubtitle => 'Saved & imported private recipes, always ready';
+
+  @override
+  String get homeSavedLibraryEmpty => 'Save or import your first recipe or Paprika backup to keep it here.';
+
+  @override
+  String get homeSocialSectionTitle => 'Your Cook Log & Friends\' Plates';
+
+  @override
+  String repeatCookBannerTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You cooked this $count times',
+      one: 'You cooked this once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String repeatCookLastTweakLabel(String note) {
+    return 'Last tweak note: $note';
+  }
+
+  @override
+  String get repeatCookNoTweakNote => 'No tweak note saved yet — log your next adjustment when cooking again.';
+
+  @override
+  String repeatCookRatingLabel(String rating) {
+    return 'Your rating: $rating/5';
+  }
+
+  @override
+  String get repeatCookLogAgainAction => 'Log Cook';
+
+  @override
+  String get importBackupButton => 'Import Paprika / JSON Backup (0 Sparks)';
+
+  @override
+  String get importBackupHint => 'Deterministic import for .paprikarecipes, .paprikarecipe, or Slera JSON files — saved privately with zero Sparks.';
+
+  @override
+  String importBackupSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count private recipes with 0 Sparks',
+      one: 'Imported 1 private recipe with 0 Sparks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importBackupEmptyError => 'No valid recipes were found in that backup file.';
+
+  @override
+  String get exportLibraryTitle => '1-Tap Recipe Backup & Export (0 Sparks)';
+
+  @override
+  String get exportLibrarySubtitle => 'Export your authored, saved, and private imported recipes as portable JSON or Markdown.';
+
+  @override
+  String get exportAsJsonAction => 'Export JSON';
+
+  @override
+  String get exportAsMarkdownAction => 'Export Markdown';
+
+  @override
+  String get exportRecipeAction => 'Export Recipe (JSON / MD)';
+
+  @override
+  String get exportEmptyLibraryError => 'Add or save at least one recipe before exporting.';
+
+  @override
+  String exportSuccessToast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Prepared $count recipes export',
+      one: 'Prepared 1 recipe export',
+    );
+    return '$_temp0';
+  }
 }

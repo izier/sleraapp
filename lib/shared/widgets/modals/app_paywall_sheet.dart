@@ -273,14 +273,18 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
       debugFallback: showDebugPreview ? previewConfig.proPlan : null,
     );
 
-    final isAlreadyCurrent = currentTier == _selectedTier;
+    final isTrialing = user?.isReverseTrial == true;
+    final trialDaysLeft = user?.trialDaysRemaining();
+    final isAlreadyCurrent = currentTier == _selectedTier && !isTrialing;
     final ctaLabel = isAlreadyCurrent
         ? t.paywallCurrentlySubscribed
-        : (selectedStoreProduct?.hasFreeTrial == true
-              ? t.paywallStartFreeTrial(
-                  selectedStoreProduct!.freeTrialLabel ?? '7-Day',
-                )
-              : t.paywallSubscribeNow);
+        : (isTrialing && _selectedTier == SubscriptionTier.plus
+              ? t.paywallKeepPlusCta
+              : (selectedStoreProduct?.hasFreeTrial == true
+                    ? t.paywallStartFreeTrial(
+                        selectedStoreProduct!.freeTrialLabel ?? '7-Day',
+                      )
+                    : t.paywallSubscribeNow));
 
     final canPurchaseSubscription =
         !isAlreadyCurrent && (selectedStoreProduct != null || kDebugMode);
@@ -289,10 +293,53 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 
     return SingleChildScrollView(
       controller: _scrollController,
+      physics: const BouncingScrollPhysics(),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isTrialing) ...[
+            SleraCard.tonal(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      AppIcon(
+                        AppIcons.aiSparkles,
+                        selected: true,
+                        size: AppIconSize.control,
+                        color: ext.primaryText,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          t.paywallTrialBannerTitle,
+                          style: AppTypography.footnoteEmphasized.copyWith(
+                            color: ext.primaryText,
+                          ),
+                        ),
+                      ),
+                      SleraBadge(
+                        label: t.subscriptionStatusTrialing,
+                        tone: SleraBadgeTone.ai,
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    t.paywallTrialBannerSubtitle(trialDaysLeft ?? 0),
+                    style: AppTypography.caption1.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           if (widget.reason != null && widget.reason!.trim().isNotEmpty) ...[
             SleraCard.tonal(
               padding: const EdgeInsets.symmetric(
@@ -402,11 +449,12 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                   billingPeriod: plusPeriod,
                   isPopular: true,
                   isSelected: _selectedTier == SubscriptionTier.plus,
-                  isCurrent: currentTier == SubscriptionTier.plus,
+                  isCurrent: currentTier == SubscriptionTier.plus && !isTrialing,
                   onTap: () =>
                       setState(() => _selectedTier = SubscriptionTier.plus),
                   highlights: [
                     t.planHighlightPlusCredits,
+                    t.planHighlightPlusFairUse,
                     t.planHighlightPlusAccounts,
                     t.planHighlightAdFree,
                     t.planHighlightRecipeAdapt,
@@ -427,6 +475,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                       setState(() => _selectedTier = SubscriptionTier.pro),
                   highlights: [
                     t.planHighlightProCredits,
+                    t.planHighlightProFairUse,
                     t.planHighlightProAccounts,
                     t.planHighlightAdFree,
                     t.planHighlightPrioritySupport,

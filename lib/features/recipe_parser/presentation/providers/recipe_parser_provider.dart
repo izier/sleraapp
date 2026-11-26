@@ -8,13 +8,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/canonical_recipe_url.dart';
@@ -35,9 +40,70 @@ import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
+import '../../data/services/paprika_import_service.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../domain/services/recipe_import_input.dart';
+
+final schemaOnlyLookupProvider =
+    Provider<Future<Map<String, dynamic>?> Function(String url)>((ref) {
+      return (String url) async {
+        if (CloudFunctionsConfig.baseUrl.trim().isEmpty) return null;
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) return null;
+          final idToken = await user.getIdToken();
+          if (idToken == null || idToken.isEmpty) return null;
+          String? appCheckToken;
+          try {
+            appCheckToken = await FirebaseAppCheck.instance.getToken();
+          } catch (_) {}
+          final response = await DioClient.createDio().post<Map<String, dynamic>>(
+            CloudFunctionsConfig.endpoint('scrapevideometadata'),
+            data: <String, dynamic>{'url': url, 'schemaOnly': true},
+            options: Options(
+              headers: <String, String>{
+                'Authorization': 'Bearer $idToken',
+                'Content-Type': 'application/json',
+                if (appCheckToken != null && appCheckToken.isNotEmpty)
+                  'X-Firebase-AppCheck': appCheckToken,
+              },
+              validateStatus: (status) => status != null && status < 500,
+            ),
+          );
+          if (response.statusCode == 200 && response.data != null) {
+            return Map<String, dynamic>.from(response.data!);
+          }
+        } catch (e) {
+          Logger.warn('Schema-only backend lookup skipped: $e');
+        }
+        return null;
+      };
+    });
+
+String? recipeImportBackupFilePathFromInput(String input) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty || trimmed.contains('\n')) return null;
+  if (recipeImportUrlFromInput(trimmed) != null) return null;
+
+  var candidate = trimmed;
+  if (candidate.startsWith('file://')) {
+    final parsed = Uri.tryParse(candidate);
+    candidate = parsed != null
+        ? Uri.decodeComponent(parsed.path)
+        : candidate.substring(7);
+    if (RegExp(r'^\/[A-Za-z]:[\\/]').hasMatch(candidate)) {
+      candidate = candidate.substring(1);
+    }
+  }
+  final lower = candidate.toLowerCase();
+  if (lower.endsWith('.paprikarecipes') ||
+      lower.endsWith('.paprikarecipe') ||
+      lower.endsWith('.json')) {
+    return candidate;
+  }
+  return null;
+}
 
 final recipeParserControllerProvider =
     AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
@@ -87,6 +153,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (state is AsyncLoading) return;
 
     final t = _localizationsFor(locale);
+    final backupPath = recipeImportBackupFilePathFromInput(trimmed);
+    if (backupPath != null) {
+      await parseLocalBackupFilePath(backupPath, locale: locale);
+      return;
+    }
+
     final localMedia = recipeImportLocalMediaFromInput(trimmed);
     if (localMedia != null) {
       await parseLocalFilePath(localMedia.path, locale: locale);
@@ -96,6 +168,24 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final sourceUrl = recipeImportUrlFromInput(trimmed);
 
     if (sourceUrl == null) {
+      if (PaprikaImportService.looksLikeStructuredBackupJson(trimmed)) {
+        final importedCount = await parsePaprikaOrJsonBytes(
+          bytes: Uint8List.fromList(utf8.encode(trimmed)),
+          fileName: 'pasted-backup.json',
+          locale: locale,
+        );
+        if (importedCount <= 0) {
+          await _rejectBeforeSpend(
+            user.id,
+            trimmed,
+            null,
+            t.errorNoRecipeContent,
+            status: RecipeImportStatus.error,
+          );
+        }
+        return;
+      }
+
       if (trimmed.length < 15) {
         await _rejectBeforeSpend(
           user.id,
@@ -298,7 +388,82 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    final requiredFeature = isVideoRecipeSourceUrl(sourceUrl)
+    final isVideoUrl = isVideoRecipeSourceUrl(sourceUrl);
+    WebRecipeExtraction? prefetchedExtraction;
+
+    // Deterministic Schema.org / JSON-LD check (0 Sparks) BEFORE spending credits.
+    if (!isVideoUrl) {
+      prefetchedExtraction = await ref
+          .read(webRecipeExtractorProvider)
+          .extract(sourceUrl);
+      if (prefetchedExtraction != null &&
+          prefetchedExtraction.isDeterministicSchemaOrg &&
+          prefetchedExtraction.recipeJson != null &&
+          _hasSufficientStructuredRecipe(prefetchedExtraction.recipeJson!)) {
+        final schemaResult = _recipeMapFromSchemaOrgJsonLd(
+          prefetchedExtraction.recipeJson!,
+          detectedSourceUrl: sourceUrl,
+          fallbackLanguage: locale ?? 'en',
+        );
+        final schemaRecipes = _recipesFromResult(
+          schemaResult,
+          input: trimmed,
+          detectedSourceUrl: sourceUrl,
+          fallbackVideoUrl: prefetchedExtraction.videoUrl,
+          fallbackLanguage: locale ?? 'en',
+          fallbackAuthor: prefetchedExtraction.author,
+          fallbackThumbUrl:
+              prefetchedExtraction.metaImages?.isNotEmpty == true
+              ? prefetchedExtraction.metaImages!.first
+              : null,
+        );
+        if (schemaRecipes.isNotEmpty) {
+          final jobId = await ref
+              .read(recipeImportServiceProvider)
+              .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+          await _completeParsedRecipesImport(
+            userId: user.id,
+            jobId: jobId,
+            recipes: schemaRecipes,
+            locale: locale,
+          );
+          return;
+        }
+      }
+
+      // If CORS-blocked or lacking client Schema.org, ask backend schemaOnly
+      // before spending any Spark or invoking Gemini.
+      final schemaBackend = await ref.read(schemaOnlyLookupProvider)(sourceUrl);
+      if (schemaBackend != null && schemaBackend['needsMoreContent'] != true) {
+        final effectiveUrl =
+            schemaBackend['canonicalUrl']?.toString().trim().isNotEmpty == true
+            ? schemaBackend['canonicalUrl'].toString().trim()
+            : sourceUrl;
+        final backendSchemaRecipes = _recipesFromResult(
+          schemaBackend,
+          input: trimmed,
+          detectedSourceUrl: effectiveUrl,
+          fallbackVideoUrl: schemaBackend['videoUrl']?.toString(),
+          fallbackLanguage: locale ?? 'en',
+          fallbackAuthor: schemaBackend['sourceAuthor']?.toString(),
+          fallbackThumbUrl: schemaBackend['mainImageUrl']?.toString(),
+        );
+        if (backendSchemaRecipes.isNotEmpty) {
+          final jobId = await ref
+              .read(recipeImportServiceProvider)
+              .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+          await _completeParsedRecipesImport(
+            userId: user.id,
+            jobId: jobId,
+            recipes: backendSchemaRecipes,
+            locale: locale,
+          );
+          return;
+        }
+      }
+    }
+
+    final requiredFeature = isVideoUrl
         ? AppFeature.aiRecipeParserVideo
         : AppFeature.aiRecipeParserWeb;
     final accessStatus = ref
@@ -357,8 +522,86 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         user.id,
         inputHash,
         creditResult.spend,
+        prefetchedExtraction: prefetchedExtraction,
       ),
     );
+  }
+
+  /// Deterministically imports a `.paprikarecipes`, `.paprikarecipe`, or Slera
+  /// JSON backup file with zero Sparks and zero AI calls. Imported recipes are
+  /// always saved privately (`visibility: 'private'`).
+  Future<int> parsePaprikaOrJsonBytes({
+    required Uint8List bytes,
+    String? fileName,
+    String? locale,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return 0;
+
+    final currentJob = state.asData?.value;
+    if (currentJob != null && currentJob.isBusy) return 0;
+    if (state is AsyncLoading) return 0;
+
+    final label = (fileName != null && fileName.trim().isNotEmpty)
+        ? 'Backup: ${fileName.trim()}'
+        : 'Recipe Backup';
+    final result = PaprikaImportService.parseBytes(
+      bytes,
+      authorId: user.id,
+      fileName: fileName,
+    );
+    if (result.recipes.isEmpty) {
+      await _rejectBeforeSpend(
+        user.id,
+        label,
+        null,
+        _localizationsFor(locale).importBackupEmptyError,
+        status: RecipeImportStatus.error,
+      );
+      return 0;
+    }
+
+    final service = ref.read(recipeImportServiceProvider);
+    final jobId = await service.createJob(
+      userId: user.id,
+      input: label,
+      sourceUrl: null,
+    );
+    await _completeParsedRecipesImport(
+      userId: user.id,
+      jobId: jobId,
+      recipes: result.recipes,
+      locale: locale,
+    );
+    return result.recipes.length;
+  }
+
+  Future<int> parseLocalBackupFilePath(
+    String filePath, {
+    String? locale,
+  }) async {
+    try {
+      final xFile = XFile(filePath);
+      final bytes = await xFile.readAsBytes();
+      return await parsePaprikaOrJsonBytes(
+        bytes: bytes,
+        fileName: xFile.name,
+        locale: locale,
+      );
+    } catch (e, st) {
+      Logger.error('Failed to read backup file for parsing', e, st);
+      final user = ref.read(authStateProvider).value;
+      if (user != null) {
+        await _rejectBeforeSpend(
+          user.id,
+          filePath,
+          null,
+          _localizationsFor(locale).importBackupEmptyError,
+          status: RecipeImportStatus.error,
+        );
+      }
+      return 0;
+    }
   }
 
   static const int maxLocalVideoBytes = 30 * 1024 * 1024;
@@ -370,6 +613,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     String? additionalContext,
     String? locale,
   }) async {
+    final backupPath = recipeImportBackupFilePathFromInput(filePath);
+    if (backupPath != null) {
+      await parseLocalBackupFilePath(backupPath, locale: locale);
+      return;
+    }
+
     final media = recipeImportLocalMediaFromInput(filePath);
     if (media == null) return;
 
@@ -892,8 +1141,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     String? locale,
     String userId,
     String inputHash,
-    AiCreditSpend? creditSpend,
-  ) async {
+    AiCreditSpend? creditSpend, {
+    WebRecipeExtraction? prefetchedExtraction,
+  }) async {
     final service = ref.read(recipeImportServiceProvider);
 
     try {
@@ -1121,9 +1371,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
 
       // Standard web page (or embedded-video blog, PDF, image, plain text):
-      final extraction = await ref
-          .read(webRecipeExtractorProvider)
-          .extract(sourceUrl);
+      final extraction =
+          prefetchedExtraction ??
+          await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
 
       Map<String, dynamic> result = const {'needsMoreContent': true};
       Map<String, dynamic>? backendResult;

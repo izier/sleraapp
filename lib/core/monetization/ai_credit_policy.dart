@@ -25,6 +25,7 @@ enum SubscriptionTier {
 enum SubscriptionStatus {
   none,
   active,
+  trialing,
   canceled,
   gracePeriod,
   billingRetry,
@@ -35,6 +36,7 @@ enum SubscriptionStatus {
     return switch (this) {
       SubscriptionStatus.none => 'none',
       SubscriptionStatus.active => 'active',
+      SubscriptionStatus.trialing => 'trialing',
       SubscriptionStatus.canceled => 'canceled',
       SubscriptionStatus.gracePeriod => 'grace_period',
       SubscriptionStatus.billingRetry => 'billing_retry',
@@ -42,6 +44,8 @@ enum SubscriptionStatus {
       SubscriptionStatus.revoked => 'revoked',
     };
   }
+
+  bool get isTrialing => this == SubscriptionStatus.trialing;
 
   bool get isInGrace =>
       this == SubscriptionStatus.gracePeriod ||
@@ -51,6 +55,7 @@ enum SubscriptionStatus {
     final normalized = value?.trim().toLowerCase();
     return switch (normalized) {
       'active' => SubscriptionStatus.active,
+      'trialing' => SubscriptionStatus.trialing,
       'canceled' || 'cancelled' => SubscriptionStatus.canceled,
       'grace_period' => SubscriptionStatus.gracePeriod,
       'billing_retry' => SubscriptionStatus.billingRetry,
@@ -142,24 +147,24 @@ class AiCreditPolicy {
   static const entitlements = {
     SubscriptionTier.free: AiTierEntitlement(
       tier: SubscriptionTier.free,
-      monthlyCredits: 10,
-      dailyGuardrail: 3,
+      monthlyCredits: 15,
+      dailyGuardrail: 5,
       maxAccounts: 1,
       maxKitchens: 1,
       isPooled: false,
     ),
     SubscriptionTier.plus: AiTierEntitlement(
       tier: SubscriptionTier.plus,
-      monthlyCredits: 60,
-      dailyGuardrail: 15,
+      monthlyCredits: 120,
+      dailyGuardrail: 25,
       maxAccounts: 2,
       maxKitchens: 1,
       isPooled: true,
     ),
     SubscriptionTier.pro: AiTierEntitlement(
       tier: SubscriptionTier.pro,
-      monthlyCredits: 180,
-      dailyGuardrail: 35,
+      monthlyCredits: 300,
+      dailyGuardrail: 50,
       maxAccounts: 6,
       maxKitchens: 2,
       isPooled: true,
@@ -169,7 +174,7 @@ class AiCreditPolicy {
   static const actionCosts = {
     AiCreditAction.recipeTextImport: 1,
     AiCreditAction.recipeWebImport: 1,
-    AiCreditAction.recipeVideoImport: 3,
+    AiCreditAction.recipeVideoImport: 2,
     AiCreditAction.receiptOcr: 1,
     AiCreditAction.recipeAdaptation: 1,
     AiCreditAction.recipeTranslation: 0,

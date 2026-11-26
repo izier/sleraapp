@@ -17,13 +17,17 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/ads/slera_native_ad_card.dart';
+import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_section_header.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
@@ -50,8 +54,12 @@ import '../../domain/entities/home_feed_item.dart';
 import '../../domain/services/home_feed_ranker.dart';
 import '../../domain/services/user_feed_affinity_service.dart';
 import '../providers/home_filter_provider.dart';
+import '../widgets/home_daily_focus_card.dart';
 import '../widgets/home_dashboard_widgets.dart'
     show nativeFeedAdInsertAfterRecipeIndices;
+import '../widgets/home_kitchen_pulse_strip.dart';
+import '../widgets/home_pantry_rescue_strip.dart';
+import '../widgets/home_quick_action_bar.dart';
 import '../widgets/recipe_card.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -513,6 +521,35 @@ class _HomePageState extends ConsumerState<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: AppSpacing.xs),
+                      HomeQuickActionBar(
+                        onReadyToCookTap: () {
+                          ref.read(homeFeedTabProvider.notifier).state =
+                              HomeFeedTab.forYou;
+                          ref.read(homeFilterProvider.notifier).state =
+                              HomeFilter.zeroSpend;
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      const HomeKitchenPulseStrip(),
+                      const SizedBox(height: AppSpacing.md),
+                      HomeDailyFocusCard(
+                        onExploreRecipes: () {
+                          ref.read(homeFeedTabProvider.notifier).state =
+                              HomeFeedTab.forYou;
+                          ref.read(homeFilterProvider.notifier).state =
+                              HomeFilter.recipes;
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      const HomePantryRescueStrip(),
+                      const SizedBox(height: AppSpacing.md),
+                      _HomeSavedLibraryShelf(isSignedIn: currentUserId != null),
+                      const SizedBox(height: AppSpacing.md),
+                      SleraSectionHeader(
+                        title: t.homeSocialSectionTitle,
+                        padding: EdgeInsets.zero,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
                       SleraTabBar<HomeFeedTab>(
                         selectedValue: feedTab,
                         onChanged: (next) {
@@ -701,6 +738,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       clipBehavior: Clip.none,
       child: Row(
         children: [
@@ -1010,6 +1048,163 @@ class _HomeContextNudge extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeSavedLibraryShelf extends ConsumerWidget {
+  const _HomeSavedLibraryShelf({required this.isSignedIn});
+
+  final bool isSignedIn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final libraryAsync = ref.watch(homeSavedAndImportedRecipesProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SleraSectionHeader(
+          title: t.homeSavedLibraryTitle,
+          subtitle: t.homeSavedLibrarySubtitle,
+          padding: EdgeInsets.zero,
+          actionLabel: isSignedIn ? t.saved : null,
+          onAction: isSignedIn ? () => context.push(RouteNames.saved) : null,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        libraryAsync.when(
+          loading: () => const SizedBox(
+            height: 92,
+            child: Center(child: AppleLoadingIndicator.small()),
+          ),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (recipes) {
+            if (!isSignedIn || recipes.isEmpty) {
+              return SleraCard.outlined(
+                onTap: () {
+                  if (!requireSignedInUser(context, ref)) return;
+                  RecipeImportSheet.show(context);
+                },
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.bookmark,
+                      size: AppIconSize.control,
+                      color: ext.primaryText,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        t.homeSavedLibraryEmpty,
+                        style: AppTypography.footnote.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    SleraBadge(
+                      label: t.homeQuickActionAiRecipe,
+                      tone: SleraBadgeTone.ai,
+                      compact: true,
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final visible = recipes.take(10).toList(growable: false);
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  for (var i = 0; i < visible.length; i++) ...[
+                    if (i > 0) const SizedBox(width: AppSpacing.sm),
+                    _HomeLibraryCard(recipe: visible[i]),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeLibraryCard extends StatelessWidget {
+  const _HomeLibraryCard({required this.recipe});
+
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final thumbUrl =
+        recipe.mainImageUrl ??
+        recipe.thumbnailUrl ??
+        (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null);
+    final isImported = recipe.sourceType == 'imported';
+    final isPrivate = recipe.visibility == 'private';
+
+    return SizedBox(
+      width: 248,
+      child: SleraCard.outlined(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+        child: Row(
+          children: [
+            RecipeImage(
+              url: thumbUrl,
+              width: 60,
+              height: 60,
+              borderRadius: AppRadius.smRadius,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recipe.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xxs,
+                    children: [
+                      SleraBadge(
+                        label: isPrivate ? t.visibilityPrivate : t.saved,
+                        tone: isImported
+                            ? SleraBadgeTone.ai
+                            : SleraBadgeTone.neutral,
+                        compact: true,
+                      ),
+                      Text(
+                        t.ingredientCountLabel(recipe.ingredients.length),
+                        style: AppTypography.caption2.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

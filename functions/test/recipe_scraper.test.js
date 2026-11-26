@@ -1,10 +1,13 @@
 const {describe, it} = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  executeSchemaOnlyScrape,
+  isSchemaRecipeType,
   findRecipeJsonLd,
   parseStructuredIngredientLine,
   extractTimersFromText,
   parseSchemaOrgRecipe,
+  scrapeStandardPageEvidence,
   isYouTubeUrl,
   isVideoSocialUrl,
   isDirectVideoFileUrl,
@@ -684,5 +687,210 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
         ),
         null,
     );
+  });
+
+  it("isSchemaRecipeType and findRecipeJsonLd detect schema.org URI variants and nested arrays", () => {
+    assert.equal(isSchemaRecipeType("https://schema.org/Recipe"), true);
+    assert.equal(isSchemaRecipeType("http://schema.org/Recipe"), true);
+    assert.equal(isSchemaRecipeType(["Article", "Recipe"]), true);
+    assert.equal(isSchemaRecipeType("WebPage"), false);
+
+    const nested = [
+      [
+        {"@type": "BreadcrumbList"},
+        {"@type": "https://schema.org/Recipe", "name": "Nasi Goreng Kampung"},
+      ],
+    ];
+    const found = findRecipeJsonLd(nested);
+    assert.ok(found);
+    assert.equal(found.name, "Nasi Goreng Kampung");
+  });
+
+  it("executeSchemaOnlyScrape extracts JSON-LD, caches via sendCachedSuccessResponse, and never calls Gemini", async () => {
+    const html = `
+      <html>
+        <head>
+          <title>Garlic Butter Noodles</title>
+          <script type="application/ld+json">
+            {
+              "@context": "https://schema.org",
+              "@type": "Recipe",
+              "name": "Garlic Butter Noodles",
+              "author": "Chef Schema",
+              "recipeYield": "2 servings",
+              "recipeIngredient": ["200 g noodles", "2 tbsp butter", "3 cloves garlic"],
+              "recipeInstructions": [
+                {"@type": "HowToStep", "text": "Boil noodles for 5 minutes."},
+                {"@type": "HowToStep", "text": "Toss with melted garlic butter."}
+              ]
+            }
+          </script>
+        </head>
+        <body><p>Blog intro text</p></body>
+      </html>
+    `;
+    let geminiCalls = 0;
+    let cachedWrites = 0;
+    const mockHttp = {
+      get: async () => ({
+        data: html,
+        headers: {"content-type": "text/html; charset=utf-8"},
+      }),
+    };
+
+    const outcome = await executeSchemaOnlyScrape(
+        {
+          url: "https://example.com/garlic-butter-noodles",
+          canonicalUrlForResponse: "https://example.com/garlic-butter-noodles",
+          initialCacheHashes: [],
+          cacheHashesToWrite: [],
+        },
+        {
+          scrapeStandardPage: (targetUrl) =>
+            scrapeStandardPageEvidence(targetUrl, {httpClient: mockHttp}),
+          readCache: async () => null,
+          sendCachedSuccessResponse: async (recipePayload, canonicalUrl) => {
+            cachedWrites += 1;
+            return {
+              ...recipePayload,
+              needsMoreContent: false,
+              canonicalUrl,
+              cacheHit: false,
+            };
+          },
+          invokeGemini: () => {
+            geminiCalls += 1;
+            throw new Error("Gemini must never be invoked in schemaOnly mode");
+          },
+        },
+    );
+
+    assert.equal(outcome.matched, true);
+    assert.equal(cachedWrites, 1);
+    assert.equal(geminiCalls, 0);
+    assert.equal(outcome.payload.needsMoreContent, false);
+    assert.equal(outcome.payload.title, "Garlic Butter Noodles");
+    assert.equal(outcome.payload.ingredients.length, 3);
+    assert.equal(outcome.payload.steps.length, 2);
+  });
+
+  it("executeSchemaOnlyScrape supports deterministic Schema.org microdata and skips heuristic headings without Gemini", async () => {
+    const microdataHtml = `
+      <html>
+        <body>
+          <div itemscope itemtype="https://schema.org/Recipe">
+            <h1 itemprop="name">Microdata Omelette</h1>
+            <span itemprop="recipeIngredient">2 eggs</span>
+            <span itemprop="recipeIngredient">1 tbsp butter</span>
+            <p itemprop="recipeInstructions">Whisk eggs with salt.</p>
+            <p itemprop="recipeInstructions">Cook in butter for 3 minutes.</p>
+          </div>
+        </body>
+      </html>
+    `;
+    let cachedPayload = null;
+    const microResult = await executeSchemaOnlyScrape(
+        {
+          url: "https://example.com/microdata-omelette",
+          canonicalUrlForResponse: "https://example.com/microdata-omelette",
+        },
+        {
+          scrapeStandardPage: (targetUrl) =>
+            scrapeStandardPageEvidence(targetUrl, {
+              httpClient: {
+                get: async () => ({
+                  data: microdataHtml,
+                  headers: {"content-type": "text/html"},
+                }),
+              },
+            }),
+          readCache: async () => null,
+          sendCachedSuccessResponse: async (recipePayload, canonicalUrl) => {
+            cachedPayload = {
+              ...recipePayload,
+              needsMoreContent: false,
+              canonicalUrl,
+              cacheHit: false,
+            };
+            return cachedPayload;
+          },
+        },
+    );
+    assert.equal(microResult.matched, true);
+    assert.ok(cachedPayload);
+    assert.equal(cachedPayload.title, "Microdata Omelette");
+    assert.equal(cachedPayload.ingredients.length, 2);
+    assert.equal(cachedPayload.steps.length, 2);
+
+    // Heuristic heading-only HTML (no JSON-LD, no Schema.org microdata) must NOT extract or call Gemini
+    const heuristicOnlyHtml = `
+      <html>
+        <body>
+          <h1>Unstructured Pasta</h1>
+          <h2>Ingredients</h2>
+          <ul><li>200g pasta</li><li>2 cloves garlic</li></ul>
+          <h2>Instructions</h2>
+          <ol><li>Boil pasta.</li><li>Toss with garlic.</li></ol>
+        </body>
+      </html>
+    `;
+    let heuristicCacheWrites = 0;
+    const heuristicResult = await executeSchemaOnlyScrape(
+        {
+          url: "https://example.com/unstructured-pasta",
+          canonicalUrlForResponse: "https://example.com/unstructured-pasta",
+        },
+        {
+          scrapeStandardPage: (targetUrl) =>
+            scrapeStandardPageEvidence(targetUrl, {
+              httpClient: {
+                get: async () => ({
+                  data: heuristicOnlyHtml,
+                  headers: {"content-type": "text/html"},
+                }),
+              },
+            }),
+          readCache: async () => null,
+          sendCachedSuccessResponse: async () => {
+            heuristicCacheWrites += 1;
+          },
+        },
+    );
+    assert.equal(heuristicResult.matched, false);
+    assert.equal(heuristicCacheWrites, 0);
+    assert.equal(heuristicResult.payload.needsMoreContent, true);
+    assert.equal(heuristicResult.payload.schemaOnly, true);
+  });
+
+  it("executeSchemaOnlyScrape returns cleanly on scrape error or social video URL without invoking Gemini", async () => {
+    const errorOutcome = await executeSchemaOnlyScrape(
+        {
+          url: "https://example.com/blocked",
+          canonicalUrlForResponse: "https://example.com/blocked",
+        },
+        {
+          scrapeStandardPage: async () => {
+            throw new Error("403 Forbidden");
+          },
+        },
+    );
+    assert.equal(errorOutcome.matched, false);
+    assert.equal(errorOutcome.payload.needsMoreContent, true);
+    assert.equal(errorOutcome.payload.schemaOnly, true);
+
+    const videoOutcome = await executeSchemaOnlyScrape(
+        {
+          url: "https://www.tiktok.com/@chef/video/12345",
+          canonicalUrlForResponse: "https://www.tiktok.com/@chef/video/12345",
+        },
+        {
+          scrapeStandardPage: async () => {
+            throw new Error("Should not scrape video social URL in schemaOnly mode");
+          },
+        },
+    );
+    assert.equal(videoOutcome.matched, false);
+    assert.equal(videoOutcome.payload.needsMoreContent, true);
+    assert.equal(videoOutcome.payload.schemaOnly, true);
   });
 });

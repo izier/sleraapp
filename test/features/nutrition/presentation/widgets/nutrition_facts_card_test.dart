@@ -20,15 +20,12 @@ void main() {
 
     testWidgets('renders calories and macro metrics properly', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
+          home: const Scaffold(
             body: SingleChildScrollView(
-              child: NutritionFactsCard(
-                nutrition: testNutrition,
-                servings: 2,
-              ),
+              child: NutritionFactsCard(nutrition: testNutrition, servings: 2),
             ),
           ),
         ),

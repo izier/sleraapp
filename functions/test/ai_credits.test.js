@@ -19,21 +19,26 @@ const {
 
 describe("AI Credits Policy, Expiry & Ledger Tests", () => {
   describe("Tier entitlements & action costs", () => {
-    it("enforces margin-safe 10 / 60 / 180 monthly credits", () => {
-      assert.equal(AI_TIERS.free.monthlyCredits, 10);
-      assert.equal(AI_TIERS.free.dailyGuardrail, 3);
-      assert.equal(AI_TIERS.plus.monthlyCredits, 60);
-      assert.equal(AI_TIERS.plus.dailyGuardrail, 15);
-      assert.equal(AI_TIERS.pro.monthlyCredits, 180);
-      assert.equal(AI_TIERS.pro.dailyGuardrail, 35);
+    it("enforces margin-safe 15 / 120 / 300 monthly credits and 5 / 25 / 50 daily guardrails", () => {
+      assert.equal(AI_TIERS.free.monthlyCredits, 15);
+      assert.equal(AI_TIERS.free.dailyGuardrail, 5);
+      assert.equal(AI_TIERS.plus.monthlyCredits, 120);
+      assert.equal(AI_TIERS.plus.dailyGuardrail, 25);
+      assert.equal(AI_TIERS.pro.monthlyCredits, 300);
+      assert.equal(AI_TIERS.pro.dailyGuardrail, 50);
     });
 
-    it("meters voice help, taste rescue, and pantry chef while keeping translation free", () => {
+    it("meters voice help, taste rescue, pantry chef, web/text (1) and video (2) while keeping translation free (0)", () => {
       assert.equal(AI_ACTION_COSTS.recipe_translation, 0);
+      assert.equal(AI_ACTION_COSTS.recipe_web_import, 1);
+      assert.equal(AI_ACTION_COSTS.recipe_text_import, 1);
+      assert.equal(AI_ACTION_COSTS.recipe_video_import, 2);
+      assert.equal(AI_ACTION_COSTS.receipt_ocr, 1);
+      assert.equal(AI_ACTION_COSTS.recipe_adaptation, 1);
+      assert.equal(AI_ACTION_COSTS.recipe_price_estimate, 1);
       assert.equal(AI_ACTION_COSTS.pantry_meal_suggestion, 1);
       assert.equal(AI_ACTION_COSTS.cooking_voice_help, 1);
       assert.equal(AI_ACTION_COSTS.taste_rescue_ai, 1);
-      assert.equal(AI_ACTION_COSTS.recipe_video_import, 3);
     });
 
     it("resolves consumable credit pack grants with env override support", () => {
@@ -104,7 +109,42 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
             subscriptionTier: "pro",
             subscriptionStatus: "expired",
           }, now).monthlyCredits,
-          10,
+          15,
+      );
+      // Reverse Trial ("trialing") grants Plus before expiry and reverts at exact expiry with zero grace buffer
+      assert.equal(
+          effectiveSubscriptionTier({
+            subscriptionTier: "plus",
+            subscriptionStatus: "trialing",
+            subscriptionProvider: "reverse_trial",
+            subscriptionExpiresAtMillis: now + 1,
+          }, now),
+          "plus",
+      );
+      assert.equal(
+          effectiveSubscriptionTier({
+            subscriptionTier: "plus",
+            subscriptionStatus: "trialing",
+            subscriptionProvider: "reverse_trial",
+            subscriptionExpiresAtMillis: now,
+          }, now),
+          "free",
+      );
+      assert.equal(
+          effectiveSubscriptionTier({
+            subscriptionTier: "plus",
+            subscriptionStatus: "trialing",
+            subscriptionProvider: "reverse_trial",
+            subscriptionExpiresAtMillis: now - 1,
+          }, now),
+          "free",
+      );
+      assert.equal(
+          effectiveSubscriptionTier({
+            subscriptionTier: "plus",
+            subscriptionStatus: "trialing",
+          }, now),
+          "free",
       );
     });
 
@@ -123,7 +163,8 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       assert.equal(soloPlus.accountId, "user_uid_solo");
       assert.equal(soloPlus.ownerType, "user");
       assert.equal(soloPlus.tier, "plus");
-      assert.equal(soloPlus.entitlement.monthlyCredits, 60);
+      assert.equal(soloPlus.entitlement.monthlyCredits, 120);
+      assert.equal(soloPlus.entitlement.dailyGuardrail, 25);
 
       const pooledPro = buildAiCreditAccountDescriptor(
           "uid_owner",
@@ -138,7 +179,8 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       assert.equal(pooledPro.accountId, "household_hh_1");
       assert.equal(pooledPro.ownerType, "household");
       assert.equal(pooledPro.tier, "pro");
-      assert.equal(pooledPro.entitlement.monthlyCredits, 180);
+      assert.equal(pooledPro.entitlement.monthlyCredits, 300);
+      assert.equal(pooledPro.entitlement.dailyGuardrail, 50);
 
       const invitedFreeMember = buildAiCreditAccountDescriptor(
           "uid_partner",
@@ -160,7 +202,7 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       assert.equal(invitedFreeMember.accountId, "household_hh_1");
       assert.equal(invitedFreeMember.ownerType, "household");
       assert.equal(invitedFreeMember.tier, "plus");
-      assert.equal(invitedFreeMember.entitlement.monthlyCredits, 60);
+      assert.equal(invitedFreeMember.entitlement.monthlyCredits, 120);
     });
   });
 
@@ -179,35 +221,53 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
         accountData: {bonusCredits: 25},
         periodData: {
           tier: "free",
-          monthlyGranted: 10,
-          monthlyUsed: 9,
+          monthlyGranted: 15,
+          monthlyUsed: 14,
           dailyUsed: 0,
           dailyDate: "2026-11-23",
         },
         periodExists: true,
-        cost: 3,
+        cost: 2,
         dayId: "2026-11-23",
         periodId: "2026-11",
       });
 
       assert.equal(outcome.allowed, true);
       assert.equal(outcome.monthlyCost, 1);
-      assert.equal(outcome.bonusCost, 2);
-      assert.equal(outcome.nextMonthlyUsed, 10);
-      assert.equal(outcome.nextBonusCredits, 23);
+      assert.equal(outcome.bonusCost, 1);
+      assert.equal(outcome.nextMonthlyUsed, 15);
+      assert.equal(outcome.nextBonusCredits, 24);
       assert.equal(outcome.remainingMonthly, 0);
-      assert.equal(outcome.bonusCredits, 23);
+      assert.equal(outcome.bonusCredits, 24);
     });
 
-    it("allows purchased bonusCredits to bypass Free 3/day guardrail up to floor", () => {
+    it("enforces Free 5/day guardrail on monthly credits and allows bonusCredits up to floor", () => {
+      const deniedMonthly = computeCreditSpend({
+        account: freeAccount,
+        accountData: {bonusCredits: 0},
+        periodData: {
+          tier: "free",
+          monthlyGranted: 15,
+          monthlyUsed: 5,
+          dailyUsed: 5,
+          dailyDate: "2026-11-23",
+        },
+        periodExists: true,
+        cost: 1,
+        dayId: "2026-11-23",
+        periodId: "2026-11",
+      });
+      assert.equal(deniedMonthly.allowed, false);
+      assert.equal(deniedMonthly.reason, "daily_guardrail");
+
       const outcome = computeCreditSpend({
         account: freeAccount,
         accountData: {bonusCredits: 10},
         periodData: {
           tier: "free",
-          monthlyGranted: 10,
-          monthlyUsed: 10,
-          dailyUsed: 3,
+          monthlyGranted: 15,
+          monthlyUsed: 15,
+          dailyUsed: 5,
           dailyDate: "2026-11-23",
         },
         periodExists: true,
@@ -220,7 +280,7 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       assert.equal(outcome.monthlyCost, 0);
       assert.equal(outcome.bonusCost, 1);
       assert.equal(outcome.nextBonusCredits, 9);
-      assert.equal(outcome.remainingDaily, BONUS_DAILY_CAP_FLOOR - 4);
+      assert.equal(outcome.remainingDaily, BONUS_DAILY_CAP_FLOOR - 6);
     });
 
     it("denies when both monthly and bonusCredits are exhausted", () => {
@@ -229,13 +289,13 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
         accountData: {bonusCredits: 1},
         periodData: {
           tier: "free",
-          monthlyGranted: 10,
-          monthlyUsed: 10,
+          monthlyGranted: 15,
+          monthlyUsed: 15,
           dailyUsed: 0,
           dailyDate: "2026-11-23",
         },
         periodExists: true,
-        cost: 3,
+        cost: 2,
         dayId: "2026-11-23",
         periodId: "2026-11",
       });
@@ -257,8 +317,8 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
         accountData: {bonusCredits: 0},
         periodData: {
           tier: "free",
-          monthlyGranted: 10,
-          monthlyUsed: 10,
+          monthlyGranted: 15,
+          monthlyUsed: 15,
           dailyUsed: 2,
           dailyDate: "2026-11-23",
         },
@@ -269,8 +329,8 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       });
 
       assert.equal(outcome.allowed, true);
-      assert.equal(outcome.nextMonthlyUsed, 11);
-      assert.equal(outcome.remainingMonthly, 49);
+      assert.equal(outcome.nextMonthlyUsed, 16);
+      assert.equal(outcome.remainingMonthly, 104);
     });
   });
 

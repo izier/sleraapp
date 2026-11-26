@@ -1000,9 +1000,24 @@ class BillingPlansSettingsPage extends ConsumerWidget {
             children: [
               Text(t.billingCurrentPlan, style: AppTypography.headline),
               const SizedBox(height: AppSpacing.xs),
-              Text(
-                t.subscriptionTierLabel(settingsTierLabel(t, currentTier)),
-                style: AppTypography.footnoteEmphasized,
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    t.subscriptionTierLabel(settingsTierLabel(t, currentTier)),
+                    style: AppTypography.footnoteEmphasized,
+                  ),
+                  if (user?.isReverseTrial == true)
+                    SleraBadge(
+                      label: t.trialDaysRemainingBadge(
+                        user?.trialDaysRemaining() ?? 0,
+                      ),
+                      tone: SleraBadgeTone.ai,
+                      compact: true,
+                    ),
+                ],
               ),
               if (statusLabel != null) ...[
                 const SizedBox(height: AppSpacing.xs),
@@ -1069,8 +1084,15 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: _SettingsPlanCard(
                     tier: tier,
-                    isCurrent: tier == currentTier,
-                    onTap: tier == currentTier || tier == SubscriptionTier.free
+                    isCurrent:
+                        tier == currentTier &&
+                        !(user?.isReverseTrial == true &&
+                            tier == SubscriptionTier.plus),
+                    onTap:
+                        (tier == currentTier &&
+                                !(user?.isReverseTrial == true &&
+                                    tier == SubscriptionTier.plus)) ||
+                            tier == SubscriptionTier.free
                         ? null
                         : () => AppPaywallSheet.show(context, initialTier: tier),
                   ),
@@ -1160,6 +1182,14 @@ class _SettingsPlanCard extends StatelessWidget {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
+              if (tier == SubscriptionTier.plus || tier == SubscriptionTier.pro)
+                SleraBadge(
+                  label: tier == SubscriptionTier.plus
+                      ? t.planHighlightPlusCredits
+                      : t.planHighlightProCredits,
+                  tone: SleraBadgeTone.ai,
+                  compact: true,
+                ),
               SleraBadge(
                 label: t.planOptionCredits(entitlement.monthlyCredits),
                 compact: true,
@@ -1242,6 +1272,9 @@ String? _billingStatusText(
       : '';
   return switch (status) {
     SubscriptionStatus.active => t.subscriptionStatusActive,
+    SubscriptionStatus.trialing => formattedDate.isNotEmpty
+        ? '${t.subscriptionStatusTrialing} · ${t.trialDaysRemainingBadge(user.trialDaysRemaining() ?? 0)} ($formattedDate)'
+        : t.subscriptionStatusTrialing,
     SubscriptionStatus.canceled => t.subscriptionStatusCanceled(formattedDate),
     SubscriptionStatus.gracePeriod ||
     SubscriptionStatus.billingRetry => t.subscriptionStatusGracePeriod,

@@ -311,6 +311,8 @@ class AiCreditSnapshot {
     final effectiveTier = user.effectiveSubscriptionTier(now: now);
     final entitlement = AiCreditPolicy.entitlementFor(effectiveTier);
     final data = periodData ?? const <String, dynamic>{};
+    final docTier = data['tier']?.toString().trim().toLowerCase();
+    final sameTierGrant = docTier == null || docTier == effectiveTier.id;
     final dailyDate = data['dailyDate']?.toString();
     final today = AiCreditPolicy.dayId(now);
     final dailyUsed = dailyDate == today ? _intFromAny(data['dailyUsed']) : 0;
@@ -320,19 +322,23 @@ class AiCreditSnapshot {
     final rewardedAdsUsedToday = _rewardedAdsFromAccount(accountData, now);
     final rewardedAdsUsedThisMonth =
         _rewardedAdsMonthFromAccount(accountData, now);
+    final rawMonthlyGranted =
+        sameTierGrant ? _intFromAny(data['monthlyGranted']) : 0;
+    final rawDailyGuardrail =
+        sameTierGrant ? _intFromAny(data['dailyGuardrail']) : 0;
 
     return AiCreditSnapshot(
       accountId: accountIdForUser(user, now: now),
       periodId: AiCreditPolicy.periodId(now),
       tier: effectiveTier,
       entitlement: entitlement,
-      monthlyGranted: _intFromAny(data['monthlyGranted']) == 0
+      monthlyGranted: rawMonthlyGranted == 0
           ? entitlement.monthlyCredits
-          : _intFromAny(data['monthlyGranted']),
+          : rawMonthlyGranted,
       monthlyUsed: _intFromAny(data['monthlyUsed']),
-      dailyGuardrail: _intFromAny(data['dailyGuardrail']) == 0
+      dailyGuardrail: rawDailyGuardrail == 0
           ? entitlement.dailyGuardrail
-          : _intFromAny(data['dailyGuardrail']),
+          : rawDailyGuardrail,
       dailyUsed: dailyUsed,
       bonusCredits: bonusCredits,
       rewardedAdsUsedToday: rewardedAdsUsedToday,

@@ -371,5 +371,43 @@ describe("Billing Verification & Tier Resolution Tests", () => {
       assert.equal(retry.duplicate, true);
       assert.equal(mockDb.store.get("ai_credit_accounts/user_uid_2").bonusCredits, 30);
     });
+
+    it("upgrades an active Reverse Trial user to paid RevenueCat active subscription cleanly", async () => {
+      const now = 1780000000000;
+      const mockDb = createMockFirestore({
+        "users/uid_trial": {
+          username: "trial_cook",
+          subscriptionTier: "plus",
+          subscriptionStatus: "trialing",
+          subscriptionProvider: "reverse_trial",
+          subscriptionProductId: "slera_reverse_trial_14d",
+          subscriptionExpiresAtMillis: now + 7 * 86400000,
+        },
+        "users_public/uid_trial": {username: "trial_cook", subscriptionTier: "plus"},
+      });
+      const fakeTs = () => "SERVER_TS";
+      const paidExp = now + 365 * 86400000;
+
+      const res = await processRevenueCatEvent(
+          {
+            id: "evt_upgrade_from_trial",
+            type: "INITIAL_PURCHASE",
+            app_user_id: "uid_trial",
+            entitlement_ids: ["pro"],
+            product_id: "slera_pro_annual",
+            store: "APP_STORE",
+            transaction_id: "AP.999",
+            expiration_at_ms: paidExp,
+          },
+          {dbInstance: mockDb, serverTimestamp: fakeTs, nowMs: now},
+      );
+      assert.equal(res.ok, true);
+      assert.equal(res.subscriptionTier, "pro");
+      assert.equal(mockDb.store.get("users/uid_trial").subscriptionTier, "pro");
+      assert.equal(mockDb.store.get("users/uid_trial").subscriptionStatus, "active");
+      assert.equal(mockDb.store.get("users/uid_trial").subscriptionProvider, "revenuecat");
+      assert.equal(mockDb.store.get("users/uid_trial").subscriptionExpiresAtMillis, paidExp);
+      assert.equal(mockDb.store.get("users_public/uid_trial").subscriptionTier, "pro");
+    });
   });
 });

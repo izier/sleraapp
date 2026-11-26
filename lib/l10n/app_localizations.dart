@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:intl/intl.dart' as intl;
+import 'package:material_ui/material_ui.dart';
 
 import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
@@ -82,7 +83,7 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -992,13 +993,13 @@ abstract class AppLocalizations {
   /// No description provided for @billingPlusPromise.
   ///
   /// In en, this message translates to:
-  /// **'Plus is for frequent solo or couple cooking.'**
+  /// **'Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.'**
   String get billingPlusPromise;
 
   /// No description provided for @billingProPromise.
   ///
   /// In en, this message translates to:
-  /// **'Pro is for coordinated households.'**
+  /// **'Pro unlocks Generous / Unlimited Everyday AI for coordinated households.'**
   String get billingProPromise;
 
   /// No description provided for @settingsDataBoundaries.
@@ -7070,7 +7071,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditCostSummary.
   ///
   /// In en, this message translates to:
-  /// **'Text, web imports, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video and social imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.'**
+  /// **'Schema.org web links and backups use 0 Sparks. Unstructured text, web, receipts, adaptations, and price estimates use {basicCost, plural, =1{1 Spark} other{{basicCost} Sparks}}. Video imports use {videoCost, plural, =1{1 Spark} other{{videoCost} Sparks}}.'**
   String aiCreditCostSummary(num basicCost, num videoCost);
 
   /// No description provided for @aiCreditUpgradeCta.
@@ -8912,7 +8913,7 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusCredits.
   ///
   /// In en, this message translates to:
-  /// **'60 Shared Sparks / mo'**
+  /// **'Generous / Unlimited Everyday AI'**
   String get planHighlightPlusCredits;
 
   /// No description provided for @planHighlightPlusAccounts.
@@ -8936,7 +8937,7 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightProCredits.
   ///
   /// In en, this message translates to:
-  /// **'180 Shared Sparks / mo'**
+  /// **'Generous / Unlimited Everyday AI (Max Fair-Use)'**
   String get planHighlightProCredits;
 
   /// No description provided for @planHighlightProAccounts.
@@ -14180,19 +14181,19 @@ abstract class AppLocalizations {
   /// No description provided for @homeFeedForYou.
   ///
   /// In en, this message translates to:
-  /// **'For You'**
+  /// **'Cook Log'**
   String get homeFeedForYou;
 
   /// No description provided for @homeFeedFollowing.
   ///
   /// In en, this message translates to:
-  /// **'Following'**
+  /// **'Friends\' Plates'**
   String get homeFeedFollowing;
 
   /// No description provided for @homeFollowingEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your Following feed is quiet'**
+  /// **'Friends\' Plates is quiet'**
   String get homeFollowingEmptyTitle;
 
   /// No description provided for @homeFollowingEmptySubtitle.
@@ -14210,13 +14211,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeFollowingDiscoverAction.
   ///
   /// In en, this message translates to:
-  /// **'Explore For You'**
+  /// **'Explore Cook Log'**
   String get homeFollowingDiscoverAction;
 
   /// No description provided for @homePlatesSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Fresh posts from the community'**
+  /// **'Your Cook Log & Friends\' Plates'**
   String get homePlatesSectionTitle;
 
   /// No description provided for @showMore.
@@ -14398,6 +14399,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save to Photos'**
   String get saveToPhotos;
+
+  /// No description provided for @subscriptionStatusTrialing.
+  ///
+  /// In en, this message translates to:
+  /// **'14-Day Plus Trial'**
+  String get subscriptionStatusTrialing;
+
+  /// No description provided for @trialDaysRemainingBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Trial ends today} =1{1 day left in trial} other{{days} days left in trial}}'**
+  String trialDaysRemainingBadge(int days);
+
+  /// No description provided for @paywallTrialBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re on your 14-day Plus Reverse Trial'**
+  String get paywallTrialBannerTitle;
+
+  /// No description provided for @paywallTrialBannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.} =1{1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.} other{{days} days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.}}'**
+  String paywallTrialBannerSubtitle(int days);
+
+  /// No description provided for @paywallKeepPlusCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Plus after trial'**
+  String get paywallKeepPlusCta;
+
+  /// No description provided for @planHighlightPlusFairUse.
+  ///
+  /// In en, this message translates to:
+  /// **'120 Sparks / mo · 25 / day fair-use guardrail'**
+  String get planHighlightPlusFairUse;
+
+  /// No description provided for @planHighlightProFairUse.
+  ///
+  /// In en, this message translates to:
+  /// **'300 Sparks / mo · 50 / day fair-use guardrail'**
+  String get planHighlightProFairUse;
+
+  /// No description provided for @homeSavedLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Recipe Box'**
+  String get homeSavedLibraryTitle;
+
+  /// No description provided for @homeSavedLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved & imported private recipes, always ready'**
+  String get homeSavedLibrarySubtitle;
+
+  /// No description provided for @homeSavedLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Save or import your first recipe or Paprika backup to keep it here.'**
+  String get homeSavedLibraryEmpty;
+
+  /// No description provided for @homeSocialSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Cook Log & Friends\' Plates'**
+  String get homeSocialSectionTitle;
+
+  /// No description provided for @repeatCookBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You cooked this once} other{You cooked this {count} times}}'**
+  String repeatCookBannerTitle(int count);
+
+  /// No description provided for @repeatCookLastTweakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last tweak note: {note}'**
+  String repeatCookLastTweakLabel(String note);
+
+  /// No description provided for @repeatCookNoTweakNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No tweak note saved yet — log your next adjustment when cooking again.'**
+  String get repeatCookNoTweakNote;
+
+  /// No description provided for @repeatCookRatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rating: {rating}/5'**
+  String repeatCookRatingLabel(String rating);
+
+  /// No description provided for @repeatCookLogAgainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Cook'**
+  String get repeatCookLogAgainAction;
+
+  /// No description provided for @importBackupButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Paprika / JSON Backup (0 Sparks)'**
+  String get importBackupButton;
+
+  /// No description provided for @importBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Deterministic import for .paprikarecipes, .paprikarecipe, or Slera JSON files — saved privately with zero Sparks.'**
+  String get importBackupHint;
+
+  /// No description provided for @importBackupSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imported 1 private recipe with 0 Sparks} other{Imported {count} private recipes with 0 Sparks}}'**
+  String importBackupSuccess(int count);
+
+  /// No description provided for @importBackupEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid recipes were found in that backup file.'**
+  String get importBackupEmptyError;
+
+  /// No description provided for @exportLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Tap Recipe Backup & Export (0 Sparks)'**
+  String get exportLibraryTitle;
+
+  /// No description provided for @exportLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export your authored, saved, and private imported recipes as portable JSON or Markdown.'**
+  String get exportLibrarySubtitle;
+
+  /// No description provided for @exportAsJsonAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get exportAsJsonAction;
+
+  /// No description provided for @exportAsMarkdownAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Markdown'**
+  String get exportAsMarkdownAction;
+
+  /// No description provided for @exportRecipeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Recipe (JSON / MD)'**
+  String get exportRecipeAction;
+
+  /// No description provided for @exportEmptyLibraryError.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or save at least one recipe before exporting.'**
+  String get exportEmptyLibraryError;
+
+  /// No description provided for @exportSuccessToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Prepared 1 recipe export} other{Prepared {count} recipes export}}'**
+  String exportSuccessToast(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
