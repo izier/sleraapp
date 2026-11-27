@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/cooking/presentation/widgets/cooking_pip_overlay.dart';
@@ -15,6 +16,8 @@ import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart' as recipe_step;
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 
 class _FakeCookingNotifier extends StateNotifier<CookingState>
     with Fake
@@ -483,6 +486,138 @@ void main() {
       await tester.tap(expandIcon);
       await tester.pump();
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CookingPipOverlay hides while modal bottom sheet is open on 390x844, clears cookingPipRectProvider, allows modal taps, and reappears on pop',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        WebEmbedPointerGuard.resetForTest();
+      });
+
+      final recipe = Recipe(
+        id: 'recipe-pip-modal',
+        title: 'Sayap Ayam',
+        description: 'Savory wings',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(index: 0, instruction: 'Sear.', timers: [60]),
+          recipe_step.Step(index: 1, instruction: 'Glaze.'),
+        ],
+        authorId: 'user-1',
+        createdAt: DateTime(2026, 1, 1),
+        servings: 2,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+        visibility: 'public',
+      );
+
+      final initialState = CookingState(
+        activeRecipeId: recipe.id,
+        sessions: {
+          recipe.id: RecipeCookingState(
+            recipe: recipe,
+            currentStepIndex: 0,
+            timers: const [
+              StepTimer(id: 'timer-1', duration: 60, remaining: 60),
+            ],
+            updatedAt: DateTime(2026, 1, 1),
+          ),
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          cookingProvider.overrideWith(
+            (ref) => _FakeCookingNotifier(initialState),
+          ),
+          cookingPipVisibleProvider.overrideWith((ref) => true),
+          isCookingPageActiveProvider.overrideWith((ref) => false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      var attachTapped = false;
+      late BuildContext pageContext;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            navigatorObservers: [WebModalRouteObserver()],
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) {
+              return Stack(
+                children: [
+                  child ?? const SizedBox(),
+                  const CookingPipOverlay(),
+                ],
+              );
+            },
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  pageContext = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      expect(find.text('Sayap Ayam'), findsOneWidget);
+      expect(container.read(cookingPipRectProvider), isNotNull);
+
+      // Open modal bottom sheet with an action placed in the PiP's overlap region
+      AppBottomSheet.show<void>(
+        context: pageContext,
+        title: 'Share Plate',
+        child: SizedBox(
+          height: 280,
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16, bottom: 24),
+              child: ElevatedButton(
+                onPressed: () {
+                  attachTapped = true;
+                  Navigator.of(pageContext).pop();
+                },
+                child: const Text('Attach recipe'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(WebEmbedPointerGuard.modalOpen.value, isTrue);
+      expect(find.text('Sayap Ayam'), findsNothing);
+      expect(container.read(cookingPipRectProvider), isNull);
+
+      await tester.tap(find.text('Attach recipe'));
+      await tester.pumpAndSettle();
+
+      expect(attachTapped, isTrue);
+      expect(WebEmbedPointerGuard.modalOpen.value, isFalse);
+      expect(find.text('Sayap Ayam'), findsOneWidget);
     },
   );
 }

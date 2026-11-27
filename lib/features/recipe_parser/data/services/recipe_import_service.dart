@@ -154,6 +154,45 @@ class RecipeImportService {
         .delete();
   }
 
+  Future<void> deleteBusyJobs(String userId, {String? includeJobId}) async {
+    final collection = _db
+        .collection('users')
+        .doc(userId)
+        .collection('recipe_imports');
+    final busyStatuses = <String>[
+      RecipeImportStatus.checkingDuplicate.name,
+      RecipeImportStatus.processing.name,
+      RecipeImportStatus.importing.name,
+    ];
+    final snapshot = await collection
+        .where('status', whereIn: busyStatuses)
+        .get();
+
+    final refs = <DocumentReference<Map<String, dynamic>>>[
+      for (final doc in snapshot.docs) doc.reference,
+    ];
+    final cleanIncludeId = includeJobId?.trim();
+    if (cleanIncludeId != null &&
+        cleanIncludeId.isNotEmpty &&
+        !snapshot.docs.any((doc) => doc.id == cleanIncludeId)) {
+      refs.add(collection.doc(cleanIncludeId));
+    }
+    if (refs.isEmpty) return;
+
+    const maxBatchSize = 450;
+    for (var i = 0; i < refs.length; i += maxBatchSize) {
+      final chunk = refs.sublist(
+        i,
+        i + maxBatchSize > refs.length ? refs.length : i + maxBatchSize,
+      );
+      final batch = _db.batch();
+      for (final ref in chunk) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  }
+
   Future<String> importParsedRecipe(
     Recipe recipe, {
     List<GeneratedIngredientPriceEstimate> nationalPriceEstimates = const [],

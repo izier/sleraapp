@@ -5,12 +5,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/router/app_router.dart';
 import 'package:slera/app/router/route_names.dart';
+import 'package:slera/app/shell/pages/app_shell.dart';
+import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/pages/auth_page.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/chat/domain/entities/chat_message.dart';
+import 'package:slera/features/chat/presentation/providers/chat_provider.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe_parser/domain/entities/recipe_import_job.dart';
+import 'package:slera/features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/services/firebase/notification_service.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 
 class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
     implements AuthNotifier {
@@ -474,6 +483,200 @@ void main() {
       expect(find.text('HOME_SCREEN'), findsOneWidget);
     },
   );
+
+  group('shell navigation guards and StatefulShellRoute transitions', () {
+    test('isShellBranchLocation distinguishes shell branches from top-level routes', () {
+      expect(isShellBranchLocation(RouteNames.home), isTrue);
+      expect(isShellBranchLocation(RouteNames.kitchen), isTrue);
+      expect(isShellBranchLocation('${RouteNames.kitchen}?tab=pantry'), isTrue);
+      expect(isShellBranchLocation(RouteNames.pantry), isTrue);
+      expect(isShellBranchLocation(RouteNames.shopping), isTrue);
+      expect(isShellBranchLocation('${RouteNames.activity}?tab=history'), isTrue);
+      expect(isShellBranchLocation(RouteNames.profile), isTrue);
+
+      expect(isShellBranchLocation(RouteNames.saved), isFalse);
+      expect(isShellBranchLocation(RouteNames.profileMenu), isFalse);
+      expect(isShellBranchLocation(RouteNames.storageSettings), isFalse);
+      expect(isShellBranchLocation(RouteNames.recipeDetailPath('r1')), isFalse);
+      expect(isShellBranchLocation(RouteNames.auth), isFalse);
+    });
+
+    testWidgets(
+      'rapid go() shell exit/re-entry and navigateToAppLocation never trigger Duplicate GlobalKey',
+      (tester) async {
+        final fakeAuth = _FakeAuthNotifier();
+        fakeAuth.emitUser(
+          const AppUser(
+            id: 'user-shell',
+            email: 'chef@example.com',
+            username: 'chef',
+            emailVerified: true,
+          ),
+        );
+        late GoRouter router;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authStateProvider.overrideWith((_) => fakeAuth),
+              recipeParserControllerProvider.overrideWith(
+                _FakeRecipeParserController.new,
+              ),
+              chatRoomsProvider.overrideWith(
+                (_) => Stream.value(const <ChatRoom>[]),
+              ),
+              notificationCountProvider.overrideWith((_) => 0),
+              localeProvider.overrideWith((_) => const Locale('en')),
+            ],
+            child: Builder(
+              builder: (context) {
+                router = GoRouter(
+                  navigatorKey: rootNavigatorKey,
+                  initialLocation: RouteNames.home,
+                  routes: [
+                    GoRoute(
+                      path: '${RouteNames.recipeDetail}/:id',
+                      builder: (_, state) => Scaffold(
+                        body: Text('RECIPE_${state.pathParameters['id']}'),
+                      ),
+                    ),
+                    StatefulShellRoute.indexedStack(
+                      pageBuilder: (context, state, navigationShell) =>
+                          buildAppShellPage(
+                            state,
+                            AppShell(navigationShell: navigationShell),
+                          ),
+                      branches: [
+                        StatefulShellBranch(
+                          routes: [
+                            GoRoute(
+                              path: RouteNames.home,
+                              builder: (_, _) => const Center(child: Text('HOME_TAB')),
+                            ),
+                          ],
+                        ),
+                        StatefulShellBranch(
+                          routes: [
+                            GoRoute(
+                              path: RouteNames.kitchen,
+                              builder: (_, _) => const Center(child: Text('KITCHEN_TAB')),
+                              routes: [
+                                GoRoute(
+                                  path: 'pantry',
+                                  builder: (_, _) => const Center(child: Text('PANTRY_TAB')),
+                                ),
+                                GoRoute(
+                                  path: 'shopping',
+                                  builder: (_, _) => const Center(child: Text('SHOPPING_TAB')),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        StatefulShellBranch(
+                          routes: [
+                            GoRoute(
+                              path: RouteNames.activity,
+                              builder: (_, _) => const Center(child: Text('ACTIVITY_TAB')),
+                            ),
+                          ],
+                        ),
+                        StatefulShellBranch(
+                          routes: [
+                            GoRoute(
+                              path: RouteNames.profile,
+                              builder: (_, _) => const Center(child: Text('PROFILE_TAB')),
+                              routes: [
+                                GoRoute(
+                                  path: 'menu',
+                                  parentNavigatorKey: rootNavigatorKey,
+                                  builder: (_, _) => const Scaffold(body: Text('MENU_PAGE')),
+                                ),
+                                GoRoute(
+                                  path: 'saved',
+                                  parentNavigatorKey: rootNavigatorKey,
+                                  builder: (_, _) => const Scaffold(body: Text('SAVED_PAGE')),
+                                ),
+                                GoRoute(
+                                  path: 'storage',
+                                  parentNavigatorKey: rootNavigatorKey,
+                                  builder: (_, _) => const Scaffold(body: Text('STORAGE_PAGE')),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+
+                return MaterialApp.router(
+                  theme: appLightTheme.copyWith(
+                    extensions: [AppThemeExtension.light],
+                  ),
+                  localizationsDelegates: AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  routerConfig: router,
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('HOME_TAB'), findsOneWidget);
+
+        // Open and dismiss a root-navigator modal bottom sheet while on shell
+        final modalContext = rootNavigatorKey.currentContext!;
+        AppBottomSheet.show<void>(
+          context: modalContext,
+          title: 'Test Sheet',
+          child: const Text('SHEET_CONTENT'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('SHEET_CONTENT'), findsOneWidget);
+        Navigator.of(modalContext, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+
+        // Push a top-level route and pop back
+        router.push(RouteNames.saved);
+        await tester.pumpAndSettle();
+        expect(find.text('SAVED_PAGE'), findsOneWidget);
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('HOME_TAB'), findsOneWidget);
+
+        // Rapid go() transitions across shell & full-screen /profile/* routes within <300ms
+        router.go(RouteNames.storageSettings);
+        await tester.pump();
+        router.go(RouteNames.home);
+        await tester.pump();
+        router.go(RouteNames.profileMenu);
+        await tester.pump(const Duration(milliseconds: 50));
+        router.go(RouteNames.profile);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('PROFILE_TAB'), findsOneWidget);
+
+        // navigateToAppLocation routes shell branches with go() instead of stacking shells
+        navigateToAppLocation(router, RouteNames.home);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('HOME_TAB'), findsOneWidget);
+
+        navigateToAppLocation(router, RouteNames.shopping);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('SHOPPING_TAB'), findsOneWidget);
+      },
+    );
+  });
+}
+
+class _FakeRecipeParserController extends RecipeParserController {
+  @override
+  Future<RecipeImportJob?> build() async => null;
 }
 
 Recipe _recipe(String id) {

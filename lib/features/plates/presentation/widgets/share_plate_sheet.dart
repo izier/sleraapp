@@ -17,10 +17,16 @@ import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
+import '../../../pantry/domain/entities/pantry_line.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/recipe_rating.dart';
+import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../social/presentation/widgets/recipe_picker_sheet.dart';
 import '../../domain/entities/plate_post.dart';
 import '../providers/plate_providers.dart';
+import 'slera_cook_card_canvas.dart';
 
 /// Unified social post composer supporting standalone text/photo posts and
 /// recipe-attached posts with optional star ratings and cooking tweak notes.
@@ -165,6 +171,62 @@ class _SharePlateSheetState extends ConsumerState<SharePlateSheet> {
         _includeRating = true;
       }
     });
+  }
+
+  Future<void> _openCookCardPreview() async {
+    final t = AppLocalizations.of(context)!;
+    final user = ref.read(authStateProvider).value;
+    final personalization = ref.read(personalizationProvider).asData?.value;
+    final pantryLines =
+        ref.read(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
+
+    Recipe? attachedRecipe;
+    RecipeCostState? recipeCost;
+    if (_hasAttachedRecipe) {
+      try {
+        attachedRecipe = await ref.read(
+          quotedRecipeProvider(_attachedRecipeId!).future,
+        );
+      } catch (_) {}
+      if (attachedRecipe != null) {
+        final costReq = RecipeCostRequest.forRecipe(
+          attachedRecipe,
+          region: personalization?.region,
+          currency: personalization?.currency,
+        );
+        recipeCost = ref.read(recipeCostProvider(costReq));
+      }
+    }
+
+    if (!mounted) return;
+    final authorName = user != null
+        ? (user.displayName.trim().isNotEmpty
+              ? user.displayName.trim()
+              : (user.username.trim().isNotEmpty
+                    ? user.username.trim()
+                    : 'Chef'))
+        : null;
+    final captionText = _captionController.text.trim();
+    final tweakText = _tweakController.text.trim();
+
+    final cardData = buildInMemoryCookCardData(
+      t: t,
+      fallbackTitle: _attachedRecipeTitle?.trim().isNotEmpty == true
+          ? _attachedRecipeTitle!.trim()
+          : (captionText.isNotEmpty ? captionText : t.cookCardPreviewTitle),
+      photoUrl: _photoItems.isNotEmpty ? _photoItems.first : null,
+      recipe: attachedRecipe,
+      recipeCost: recipeCost,
+      pantryLines: pantryLines,
+      personalization: personalization,
+      rating: _hasAttachedRecipe && _includeRating ? _rating.toDouble() : null,
+      tweakNote: tweakText.isNotEmpty ? tweakText : null,
+      authorName: authorName,
+      sharePlateId: widget.initialPlate?.id,
+      shareCaption: captionText.isNotEmpty ? captionText : null,
+    );
+
+    await SleraCookCardPreviewSheet.show(context, data: cardData);
   }
 
   Future<void> _submit() async {
@@ -503,6 +565,15 @@ class _SharePlateSheetState extends ConsumerState<SharePlateSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (canSubmit) ...[
+          SleraButton.tonal(
+            label: t.shareCookCardAction,
+            icon: const AppIcon(AppIcons.camera, size: AppIconSize.inline),
+            width: double.infinity,
+            onPressed: _isSubmitting ? null : _openCookCardPreview,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         SleraButton.filled(
           label: t.platePostAction,
           isLoading: _isSubmitting,

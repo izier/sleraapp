@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
@@ -14561,6 +14562,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Prepared 1 recipe export} other{Prepared {count} recipes export}}'**
   String exportSuccessToast(int count);
+
+  /// No description provided for @storeInstacartMultiItemDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-item Instacart recipe cart'**
+  String get storeInstacartMultiItemDesc;
+
+  /// No description provided for @shoppingCartOpeningMultiItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {platform} with your full list'**
+  String shoppingCartOpeningMultiItem(String platform);
+
+  /// No description provided for @shoppingInStoreMode.
+  ///
+  /// In en, this message translates to:
+  /// **'In-Store'**
+  String get shoppingInStoreMode;
+
+  /// No description provided for @shoppingInCartSection.
+  ///
+  /// In en, this message translates to:
+  /// **'In Cart'**
+  String get shoppingInCartSection;
+
+  /// No description provided for @shoppingLogPriceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Price'**
+  String get shoppingLogPriceShort;
+
+  /// No description provided for @shoppingCapturePriceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Log actual price'**
+  String get shoppingCapturePriceAction;
+
+  /// No description provided for @shoppingActualPriceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Actual Price'**
+  String get shoppingActualPriceTitle;
+
+  /// No description provided for @shoppingActualPriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual price paid'**
+  String get shoppingActualPriceLabel;
+
+  /// No description provided for @shoppingActualPriceInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid price above 0'**
+  String get shoppingActualPriceInvalid;
+
+  /// No description provided for @shoppingStoreNameOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store name (optional)'**
+  String get shoppingStoreNameOptionalLabel;
+
+  /// No description provided for @shoppingStoreNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Trader Joe\'s, Superindo'**
+  String get shoppingStoreNameHint;
+
+  /// No description provided for @shoppingSaveAndCheckOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Check Off'**
+  String get shoppingSaveAndCheckOff;
+
+  /// No description provided for @shoppingPriceCapturedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved price and checked off {item}'**
+  String shoppingPriceCapturedToast(String item);
+
+  /// No description provided for @shareCookCardAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share 9:16 Cook Card'**
+  String get shareCookCardAction;
+
+  /// No description provided for @cookCardPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera Cook Card'**
+  String get cookCardPreviewTitle;
+
+  /// No description provided for @cookCardShareStoryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Story Card'**
+  String get cookCardShareStoryAction;
+
+  /// No description provided for @cookCardShareLinkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Link'**
+  String get cookCardShareLinkAction;
+
+  /// No description provided for @cookCardPerServingCost.
+  ///
+  /// In en, this message translates to:
+  /// **'{cost}/serving'**
+  String cookCardPerServingCost(String cost);
+
+  /// No description provided for @cookCardSavingsEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Est. {savings} saved vs. takeout'**
+  String cookCardSavingsEstimate(String savings);
+
+  /// No description provided for @cookCardRescuedIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescued from pantry'**
+  String get cookCardRescuedIngredients;
+
+  /// No description provided for @cookCardFooterTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'See it. Cook it.'**
+  String get cookCardFooterTagline;
+
+  /// No description provided for @cookCardExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate Cook Card image'**
+  String get cookCardExportFailed;
+
+  /// No description provided for @cookCardDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook Card downloaded'**
+  String get cookCardDownloaded;
+
+  /// No description provided for @kitchenSavingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Month in Your Kitchen'**
+  String get kitchenSavingsTitle;
+
+  /// No description provided for @kitchenSavingsEstimateBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get kitchenSavingsEstimateBadge;
+
+  /// No description provided for @kitchenSavingsWithEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'This month: {meals} meals cooked · {rescued} items rescued · Est. {savings} saved vs. delivery'**
+  String kitchenSavingsWithEstimate(int meals, int rescued, String savings);
+
+  /// No description provided for @kitchenSavingsNoPriceSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'This month: {meals} meals cooked · {rescued} items rescued'**
+  String kitchenSavingsNoPriceSummary(int meals, int rescued);
+
+  /// No description provided for @kitchenSavingsTapPricesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap prices while shopping to estimate delivery savings.'**
+  String get kitchenSavingsTapPricesHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

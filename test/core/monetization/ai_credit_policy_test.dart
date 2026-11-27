@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/monetization/ai_credit_snapshot_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 
 void main() {
@@ -167,6 +168,29 @@ void main() {
         SubscriptionTier.free,
       );
       expect(SubscriptionTier.fromUserMap(null), SubscriptionTier.free);
+    });
+
+    test('resolves solo Plus/Pro user with synthetic private_ householdId to user_<uid> instead of household_private_<uid>', () {
+      const soloPlus = AppUser(
+        id: 'uid_solo',
+        email: 'solo@slera.app',
+        subscriptionTier: SubscriptionTier.plus,
+        subscriptionStatus: SubscriptionStatus.trialing,
+        currentHouseholdId: 'private_uid_solo',
+      );
+      const sharedPlus = AppUser(
+        id: 'uid_shared',
+        email: 'shared@slera.app',
+        subscriptionTier: SubscriptionTier.plus,
+        subscriptionStatus: SubscriptionStatus.active,
+        currentHouseholdId: 'hh_real_123',
+      );
+
+      expect(AiCreditSnapshot.accountIdForUser(soloPlus), 'user_uid_solo');
+      expect(
+        AiCreditSnapshot.accountIdForUser(sharedPlus),
+        'household_hh_real_123',
+      );
     });
   });
 }

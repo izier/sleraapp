@@ -7931,4 +7931,100 @@ class AppLocalizationsId extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get storeInstacartMultiItemDesc => 'Keranjang resep multi-item Instacart';
+
+  @override
+  String shoppingCartOpeningMultiItem(String platform) {
+    return 'Membuka $platform dengan daftar lengkap Anda';
+  }
+
+  @override
+  String get shoppingInStoreMode => 'Di Toko';
+
+  @override
+  String get shoppingInCartSection => 'Di Keranjang';
+
+  @override
+  String get shoppingLogPriceShort => '+ Harga';
+
+  @override
+  String get shoppingCapturePriceAction => 'Catat harga aktual';
+
+  @override
+  String get shoppingActualPriceTitle => 'Catat Harga Aktual';
+
+  @override
+  String get shoppingActualPriceLabel => 'Harga aktual dibayar';
+
+  @override
+  String get shoppingActualPriceInvalid => 'Masukkan harga valid lebih dari 0';
+
+  @override
+  String get shoppingStoreNameOptionalLabel => 'Nama toko (opsional)';
+
+  @override
+  String get shoppingStoreNameHint => 'cth. Superindo, Pasar Modern';
+
+  @override
+  String get shoppingSaveAndCheckOff => 'Simpan & Centang';
+
+  @override
+  String shoppingPriceCapturedToast(String item) {
+    return 'Harga disimpan dan $item dicentang';
+  }
+
+  @override
+  String get shareCookCardAction => 'Bagikan Kartu Masak 9:16';
+
+  @override
+  String get cookCardPreviewTitle => 'Kartu Masak Slera';
+
+  @override
+  String get cookCardShareStoryAction => 'Bagikan Kartu Story';
+
+  @override
+  String get cookCardShareLinkAction => 'Bagikan Tautan';
+
+  @override
+  String cookCardPerServingCost(String cost) {
+    return '$cost/porsi';
+  }
+
+  @override
+  String cookCardSavingsEstimate(String savings) {
+    return 'Est. hemat $savings vs. pesan antar';
+  }
+
+  @override
+  String get cookCardRescuedIngredients => 'Diselamatkan dari dapur';
+
+  @override
+  String get cookCardFooterTagline => 'Lihat. Masak.';
+
+  @override
+  String get cookCardExportFailed => 'Gagal membuat gambar Kartu Masak';
+
+  @override
+  String get cookCardDownloaded => 'Kartu Masak diunduh';
+
+  @override
+  String get kitchenSavingsTitle => 'Bulan Ini di Dapur Anda';
+
+  @override
+  String get kitchenSavingsEstimateBadge => 'Estimasi';
+
+  @override
+  String kitchenSavingsWithEstimate(int meals, int rescued, String savings) {
+    return 'Bulan ini: $meals kali masak · $rescued bahan terselamatkan · Est. hemat $savings vs. pesan antar';
+  }
+
+  @override
+  String kitchenSavingsNoPriceSummary(int meals, int rescued) {
+    return 'Bulan ini: $meals kali masak · $rescued bahan terselamatkan';
+  }
+
+  @override
+  String get kitchenSavingsTapPricesHint => 'Ketuk harga saat belanja untuk melihat estimasi hemat pesan antar.';
 }

@@ -5,6 +5,7 @@ import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
@@ -22,14 +23,19 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../../../../shared/widgets/list_items/slera_swipe_card.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../domain/entities/regional_price_index.dart';
 import '../../domain/entities/shopping_item.dart';
+import '../../domain/services/shopping_aisle_sorter.dart';
+import '../providers/market_trends_provider.dart';
 import '../providers/shopping_list_provider.dart';
 import '../providers/shopping_price_estimate_provider.dart';
 import '../providers/shopping_selection_provider.dart';
@@ -42,6 +48,10 @@ import '../../../search/domain/entities/search_history_entry.dart';
 import '../../../search/presentation/providers/search_history_provider.dart';
 import '../../../kitchen/presentation/utils/kitchen_voice_add_helper.dart';
 import '../../../../services/audio/sound_service.dart';
+
+final shoppingInStoreModeProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
 
 String _shoppingErrorMessage(Object error, AppLocalizations t) {
   if (error is ShoppingListConflictException) {
@@ -116,9 +126,20 @@ class _ShoppingListTabContentState
   final _searchController = TextEditingController();
   var _isPuttingAway = false;
   var _isDeletingSelected = false;
-  String _groupBy = 'Status'; // 'Status', 'Category', 'Storage', 'Recipe'
+  String _groupBy = 'Status'; // 'Status', 'InStore', 'Category', 'Storage', 'Recipe'
   String _searchQuery = '';
   final Set<String> _collapsedSections = {};
+
+  void _selectGroupBy(String nextGroup) {
+    setState(() {
+      _groupBy = nextGroup;
+      if (nextGroup == 'InStore') {
+        _collapsedSections.add('instore:in_cart');
+      }
+    });
+    ref.read(shoppingInStoreModeProvider.notifier).state =
+        nextGroup == 'InStore';
+  }
 
   @override
   void dispose() {
@@ -172,6 +193,18 @@ class _ShoppingListTabContentState
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    ref.listen<bool>(shoppingInStoreModeProvider, (_, next) {
+      if (next && _groupBy != 'InStore') {
+        setState(() {
+          _groupBy = 'InStore';
+          _collapsedSections.add('instore:in_cart');
+        });
+      } else if (!next && _groupBy == 'InStore') {
+        setState(() => _groupBy = 'Status');
+      }
+    });
+    final inStoreActive = ref.watch(shoppingInStoreModeProvider);
+    final effectiveGroupBy = inStoreActive ? 'InStore' : _groupBy;
     ref.listen<AsyncValue<List<ShoppingListItem>>>(shoppingListProvider, (
       _,
       next,
@@ -202,6 +235,7 @@ class _ShoppingListTabContentState
         'Dairy' => t.categoryDairy,
         'Frozen' => t.categoryFrozen,
         'Beverages' => t.categoryBeverages,
+        'Other' => t.categoryOther,
         'Fridge' => t.storageFridge,
         'Dry' => t.storageDry,
         _ => key,
@@ -414,38 +448,42 @@ class _ShoppingListTabContentState
                   const SizedBox(height: AppSpacing.sm),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
                     child: Row(
                       children: [
                         SleraFilterChip(
                           label: t.shoppingToBuy,
                           appIcon: AppIcons.check,
-                          selected: _groupBy == 'Status',
-                          onSelected: () =>
-                              setState(() => _groupBy = 'Status'),
+                          selected: effectiveGroupBy == 'Status',
+                          onSelected: () => _selectGroupBy('Status'),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        SleraFilterChip(
+                          label: t.shoppingInStoreMode,
+                          appIcon: AppIcons.store,
+                          selected: effectiveGroupBy == 'InStore',
+                          onSelected: () => _selectGroupBy('InStore'),
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         SleraFilterChip(
                           label: t.pantryGroupCategory,
                           appIcon: AppIcons.grid,
-                          selected: _groupBy == 'Category',
-                          onSelected: () =>
-                              setState(() => _groupBy = 'Category'),
+                          selected: effectiveGroupBy == 'Category',
+                          onSelected: () => _selectGroupBy('Category'),
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         SleraFilterChip(
                           label: t.pantryGroupStorage,
                           appIcon: AppIcons.kitchen,
-                          selected: _groupBy == 'Storage',
-                          onSelected: () =>
-                              setState(() => _groupBy = 'Storage'),
+                          selected: effectiveGroupBy == 'Storage',
+                          onSelected: () => _selectGroupBy('Storage'),
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         SleraFilterChip(
                           label: t.plan,
                           appIcon: AppIcons.calendar,
-                          selected: _groupBy == 'Recipe',
-                          onSelected: () =>
-                              setState(() => _groupBy = 'Recipe'),
+                          selected: effectiveGroupBy == 'Recipe',
+                          onSelected: () => _selectGroupBy('Recipe'),
                         ),
                       ],
                     ),
@@ -609,7 +647,44 @@ class _ShoppingListTabContentState
               ),
             ),
           );
-        } else if (_groupBy == 'Status') {
+        } else if (effectiveGroupBy == 'InStore') {
+          final layout = ShoppingAisleSorter.groupForInStoreMode(filteredItems);
+          for (var i = 0; i < layout.aisleGroups.length; i++) {
+            final group = layout.aisleGroups[i];
+            addSectionSlivers(
+              sectionKey: 'instore:${group.aisle}',
+              title: getLabel(group.aisle),
+              sectionItems: group.items,
+              trailing: SleraBadge(
+                label: '${group.items.length}',
+                tone: SleraBadgeTone.neutral,
+                compact: true,
+              ),
+              bottomSpacing:
+                  (i < layout.aisleGroups.length - 1 ||
+                      layout.inCartItems.isNotEmpty)
+                  ? AppSpacing.lg
+                  : 0,
+            );
+          }
+          if (layout.inCartItems.isNotEmpty) {
+            addSectionSlivers(
+              sectionKey: 'instore:in_cart',
+              title: t.shoppingInCartSection,
+              sectionItems: layout.inCartItems,
+              trailing: SleraButton.ghost(
+                size: SleraButtonSize.small,
+                isLoading: _isPuttingAway,
+                onPressed: _isPuttingAway ? null : () => _clearBought(t),
+                icon: const AppIcon(
+                  AppIcons.downloadDoc,
+                  size: AppIconSize.inline,
+                ),
+                label: t.shoppingPutAwayBought,
+              ),
+            );
+          }
+        } else if (effectiveGroupBy == 'Status') {
           if (unchecked.isNotEmpty) {
             addSectionSlivers(
               sectionKey: 'status:to_buy',
@@ -640,7 +715,7 @@ class _ShoppingListTabContentState
           for (var i = 0; i < groups.length; i++) {
             final group = groups[i];
             addSectionSlivers(
-              sectionKey: '$_groupBy:${group.key}',
+              sectionKey: '$effectiveGroupBy:${group.key}',
               title: getLabel(group.key),
               sectionItems: group.value,
               bottomSpacing: i < groups.length - 1 ? AppSpacing.lg : 0,
@@ -656,7 +731,13 @@ class _ShoppingListTabContentState
           ),
         );
 
-        return CustomScrollView(primary: widget.primary, slivers: slivers);
+        return CustomScrollView(
+          primary: widget.primary,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: slivers,
+        );
       },
     );
   }
@@ -744,6 +825,8 @@ class _ShoppingItemTile extends ConsumerStatefulWidget {
 
 class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
   bool? _optimisticChecked;
+  double? _optimisticPrice;
+  String? _optimisticCurrency;
 
   @override
   void didUpdateWidget(_ShoppingItemTile oldWidget) {
@@ -752,12 +835,20 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         oldWidget.item.isChecked != widget.item.isChecked) {
       _optimisticChecked = null;
     }
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.price != widget.item.price ||
+        oldWidget.item.currency != widget.item.currency) {
+      _optimisticPrice = null;
+      _optimisticCurrency = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     final isChecked = _optimisticChecked ?? item.isChecked;
+    final effectiveItemPrice = _optimisticPrice ?? item.price;
+    final effectiveItemCurrency = _optimisticCurrency ?? item.currency;
     final t = AppLocalizations.of(context)!;
     final personalization = widget.personalization;
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -766,11 +857,13 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
 
     final estimatedPrice = widget.priceEstimate?.estimatedPrice ?? 0;
     final estimatedCurrency = widget.priceEstimate?.currency ?? 'IDR';
-    final double basePrice = item.price != null && item.price! > 0
-        ? item.price!
+    final double basePrice =
+        effectiveItemPrice != null && effectiveItemPrice > 0
+        ? effectiveItemPrice
         : (estimatedPrice > 0 ? estimatedPrice.toDouble() : 0.0);
-    final String baseCurrency = item.price != null && item.price! > 0
-        ? item.currency
+    final String baseCurrency =
+        effectiveItemPrice != null && effectiveItemPrice > 0
+        ? effectiveItemCurrency
         : estimatedCurrency;
 
     final String? priceLabel;
@@ -821,6 +914,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         'Dairy' => t.categoryDairy,
         'Frozen' => t.categoryFrozen,
         'Beverages' => t.categoryBeverages,
+        'Other' => t.categoryOther,
         'Fridge' => t.storageFridge,
         'Dry' => t.storageDry,
         _ => t.categoryOther,
@@ -891,7 +985,6 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         appIcon: isChecked ? AppIcons.check : AppIcons.shopping,
         statusLabel: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
         statusColor: statusColor,
-        priceLabel: priceLabel,
         attributionLabel: attributionLabel,
         attributionAppIcon: attributionAppIcon,
         attributionIconSelected: attributionIconSelected,
@@ -904,6 +997,17 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!widget.selectionMode) ...[
+              _CompactPricePill(
+                key: ValueKey('shopping_price_pill_${item.id}'),
+                label: priceLabel ?? t.shoppingLogPriceShort,
+                hasRecordedPrice:
+                    effectiveItemPrice != null && effectiveItemPrice > 0,
+                tooltip: t.shoppingCapturePriceAction,
+                onTap: () => _showActualPriceSheet(context, ref, t),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
             if (widget.selectionMode)
               Checkbox(
                 value: widget.isSelected,
@@ -1012,6 +1116,15 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
             ),
             SleraListTile(
               contentPadding: EdgeInsets.zero,
+              leadingIcon: AppIcons.tag,
+              title: t.shoppingCapturePriceAction,
+              onTap: () {
+                Navigator.of(menuContext).pop();
+                _showActualPriceSheet(context, ref, t);
+              },
+            ),
+            SleraListTile(
+              contentPadding: EdgeInsets.zero,
               leadingIcon: AppIcons.edit,
               title: t.edit,
               onTap: () {
@@ -1053,6 +1166,30 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         ),
       ),
     );
+  }
+
+  Future<void> _showActualPriceSheet(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations t,
+  ) async {
+    final result = await AppBottomSheet.show<({double price, String currency})?>(
+      context: context,
+      title: t.shoppingActualPriceTitle,
+      useNavbarPadding: true,
+      child: _ActualPriceCaptureSheet(
+        item: widget.item,
+        personalization: widget.personalization,
+        priceEstimate: widget.priceEstimate,
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _optimisticChecked = true;
+        _optimisticPrice = result.price;
+        _optimisticCurrency = result.currency;
+      });
+    }
   }
 
   void _showProductMappingSheet(
@@ -1210,3 +1347,288 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
 
 // Extracted sub-widgets (ShoppingSummaryCard, ProductMappingSheet, formatShoppingCurrency)
 // are imported from subwidgets/shopping_summary_card.dart and subwidgets/shopping_product_mapping_sheet.dart
+
+class _CompactPricePill extends StatelessWidget {
+  const _CompactPricePill({
+    super.key,
+    required this.label,
+    required this.hasRecordedPrice,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool hasRecordedPrice;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final bgColor = hasRecordedPrice ? ext.tonalBg : ext.surfaceAltColor;
+    final borderColor =
+        hasRecordedPrice ? ext.tonalBorder : ext.borderHairline;
+    final textColor = hasRecordedPrice ? ext.priceColor : ext.textSecondary;
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bgColor,
+        shape: SleraShapes.pill(side: BorderSide(color: borderColor, width: 0.8)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: SleraShapes.pill(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 96, minHeight: 30),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption1Emphasized
+                      .copyWith(color: textColor)
+                      .tabularFigures(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActualPriceCaptureSheet extends ConsumerStatefulWidget {
+  const _ActualPriceCaptureSheet({
+    required this.item,
+    required this.personalization,
+    this.priceEstimate,
+  });
+
+  final ShoppingListItem item;
+  final UserPersonalization personalization;
+  final ShoppingItemPriceEstimate? priceEstimate;
+
+  @override
+  ConsumerState<_ActualPriceCaptureSheet> createState() =>
+      _ActualPriceCaptureSheetState();
+}
+
+class _ActualPriceCaptureSheetState
+    extends ConsumerState<_ActualPriceCaptureSheet> {
+  late final TextEditingController _priceController;
+  late final TextEditingController _storeController;
+  String? _errorText;
+  bool _isSaving = false;
+
+  late final String _resolvedCurrency;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    final estimate = widget.priceEstimate;
+    final persCurrency = widget.personalization.currency.trim().toUpperCase();
+
+    if (item.price != null &&
+        item.price! > 0 &&
+        item.currency.trim().isNotEmpty) {
+      _resolvedCurrency = item.currency.trim().toUpperCase();
+    } else if (estimate != null && estimate.currency.trim().isNotEmpty) {
+      _resolvedCurrency = estimate.currency.trim().toUpperCase();
+    } else if (persCurrency.isNotEmpty) {
+      _resolvedCurrency = persCurrency;
+    } else {
+      _resolvedCurrency = 'IDR';
+    }
+
+    final double? prefill = (item.price != null && item.price! > 0)
+        ? item.price
+        : ((estimate != null && estimate.estimatedPrice > 0)
+              ? estimate.estimatedPrice.toDouble()
+              : null);
+
+    _priceController = TextEditingController(
+      text: prefill == null ? '' : _formatInitialNumericPrice(prefill),
+    );
+    _storeController = TextEditingController(text: item.storeName ?? '');
+  }
+
+  String _formatInitialNumericPrice(double value) {
+    if (value == value.roundToDouble()) {
+      return value.round().toString();
+    }
+    return value.toStringAsFixed(2);
+  }
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    _storeController.dispose();
+    super.dispose();
+  }
+
+  String get _currencyPrefix {
+    switch (_resolvedCurrency) {
+      case 'IDR':
+        return 'Rp';
+      case 'USD':
+        return '\$';
+      case 'GBP':
+        return '£';
+      case 'EUR':
+        return '€';
+      default:
+        return _resolvedCurrency;
+    }
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) return;
+    final t = AppLocalizations.of(context)!;
+    var raw = _priceController.text.trim().replaceAll(' ', '');
+    if (raw.contains(',') && !raw.contains('.')) {
+      raw = raw.replaceAll(',', '.');
+    } else if (raw.contains(',') && raw.contains('.')) {
+      raw = raw.replaceAll(',', '');
+    }
+    final parsedPrice = double.tryParse(raw);
+    if (parsedPrice == null || !parsedPrice.isFinite || parsedPrice <= 0) {
+      setState(() => _errorText = t.shoppingActualPriceInvalid);
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+      _isSaving = true;
+    });
+
+    final item = widget.item;
+    final trimmedStore = _storeController.text.trim();
+    final user = ref.read(authStateProvider).value;
+    final userName = user != null
+        ? (user.displayName.isNotEmpty ? user.displayName : user.username)
+        : null;
+
+    final updated = item.copyWith(
+      price: parsedPrice,
+      currency: _resolvedCurrency,
+      isChecked: true,
+      storeName: trimmedStore.isNotEmpty ? trimmedStore : item.storeName,
+      boughtByUserId: user?.id ?? item.boughtByUserId,
+      boughtByName: userName ?? item.boughtByName,
+    );
+
+    try {
+      await ref.read(shoppingListControllerProvider).updateItem(updated);
+
+      final ingredientId = (item.ingredientId?.trim().isNotEmpty ?? false)
+          ? item.ingredientId!.trim()
+          : PantryIngredientIds.localFromDisplayName(item.name);
+      final parsedQty = IntegratedIngredient.parseQuantity(item.quantity);
+      final unit = item.quantityUnit.trim().isNotEmpty
+          ? item.quantityUnit.trim()
+          : (parsedQty.unit.trim().isNotEmpty ? parsedQty.unit.trim() : 'unit');
+
+      ref
+          .read(localPriceObservationsProvider.notifier)
+          .recordObservation(
+            UserPriceObservation(
+              ingredientId: ingredientId,
+              price: parsedPrice,
+              unit: unit,
+              timestamp: DateTime.now(),
+              storeName: trimmedStore.isNotEmpty ? trimmedStore : item.storeName,
+              storeType: item.storeType ?? 'supermarket',
+            ),
+          );
+
+      ref
+          .read(soundServiceProvider)
+          .play(SleraSound.actionPop, haptic: SleraHaptic.selection);
+
+      if (!mounted) return;
+      Navigator.of(context).pop((price: parsedPrice, currency: _resolvedCurrency));
+      SleraToast.success(
+        context,
+        t.shoppingPriceCapturedToast(item.name.capitalizeAll()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      SleraToast.error(context, _shoppingErrorMessage(e, t));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final item = widget.item;
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final qtyLabel = item.quantity.isEmpty
+        ? ''
+        : CulinaryQuantityFormatter.displayStoredQuantity(
+            quantity: item.quantity,
+            isMetric: widget.personalization.isMetric,
+            region: widget.personalization.region,
+            languageCode: languageCode,
+            style: widget.personalization.quantityDisplayStyle,
+          );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          qtyLabel.isNotEmpty
+              ? '${item.name.capitalizeAll()} · $qtyLabel'
+              : item.name.capitalizeAll(),
+          style: AppTypography.subheadlineEmphasized.copyWith(
+            color: ext.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          key: ValueKey('actual_price_field_${item.id}'),
+          controller: _priceController,
+          labelText: t.shoppingActualPriceLabel,
+          prefixText: '$_currencyPrefix ',
+          errorText: _errorText,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.next,
+          autofocus: true,
+          onChanged: (_) {
+            if (_errorText != null) {
+              setState(() => _errorText = null);
+            }
+          },
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppTextField(
+          key: ValueKey('actual_price_store_field_${item.id}'),
+          controller: _storeController,
+          labelText: t.shoppingStoreNameOptionalLabel,
+          hintText: t.shoppingStoreNameHint,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SleraButton.filled(
+          key: ValueKey('actual_price_save_${item.id}'),
+          label: t.shoppingSaveAndCheckOff,
+          isLoading: _isSaving,
+          width: double.infinity,
+          onPressed: _isSaving ? null : _save,
+        ),
+      ],
+    );
+  }
+}

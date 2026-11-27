@@ -272,6 +272,9 @@ class _SavedRecipesList extends ConsumerWidget {
         return RefreshIndicator.adaptive(
           onRefresh: () async => ref.refresh(savedRecipesProvider),
           child: ListView.separated(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             padding: const EdgeInsets.symmetric(
               vertical: AppSpacing.screenPadding,
             ),
@@ -392,6 +395,9 @@ class _SavedCollectionsGrid extends ConsumerWidget {
         return RefreshIndicator.adaptive(
           onRefresh: () async => ref.refresh(userListsProvider),
           child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(

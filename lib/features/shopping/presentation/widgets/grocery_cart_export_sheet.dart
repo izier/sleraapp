@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../services/grocery/grocery_ecommerce_service.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
@@ -138,6 +140,13 @@ class GroceryCartExportSheet extends ConsumerWidget {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     final locale = Localizations.localeOf(context);
+    final instacartIdpEnabled = ref.watch(
+      isFeatureEnabledProvider(AppFeature.instacartIdp),
+    );
+    final inNorthAmerica = GroceryEcommerceService.isNorthAmericaRegion(
+      region: personalization.region,
+      countryCode: locale.countryCode,
+    );
     final allowedPlatforms = GroceryEcommerceService.platformsForRegion(
       region: personalization.region,
       countryCode: locale.countryCode,
@@ -179,22 +188,30 @@ class GroceryCartExportSheet extends ConsumerWidget {
                 leadingIcon: p.icon,
                 leadingTone: p.color,
                 title: p.title,
-                subtitle: p.subtitle,
+                subtitle:
+                    p.platform == GroceryEcommercePlatform.instacart &&
+                        inNorthAmerica &&
+                        instacartIdpEnabled
+                    ? t.storeInstacartMultiItemDesc
+                    : p.subtitle,
                 showChevron: true,
                 onTap: () async {
-                  final success = await service.exportCart(
+                  final result = await service.exportCartWithResult(
                     context,
                     p.platform,
                     items,
+                    region: personalization.region,
+                    countryCode: locale.countryCode,
+                    instacartIdpEnabled: instacartIdpEnabled,
                   );
                   if (context.mounted) {
                     Navigator.pop(context);
-                    SleraToast.success(
-                      context,
-                      success
-                          ? t.shoppingCartCopiedOpening(p.title)
-                          : t.shoppingCartCopied,
-                    );
+                    final message = result.usedMultiItemIdp
+                        ? t.shoppingCartOpeningMultiItem(p.title)
+                        : (result.launched
+                              ? t.shoppingCartCopiedOpening(p.title)
+                              : t.shoppingCartCopied);
+                    SleraToast.success(context, message);
                   }
                 },
               ),

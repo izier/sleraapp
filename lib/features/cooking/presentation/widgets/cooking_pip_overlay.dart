@@ -10,6 +10,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/media/web_embed_pointer_guard.dart';
 import '../providers/cooking_provider.dart';
 
 class CookingPipOverlay extends ConsumerStatefulWidget {
@@ -141,21 +142,24 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final ext = AppThemeExtension.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isVisible = ref.watch(cookingPipVisibleProvider);
-    final isCookingPageActive = ref.watch(isCookingPageActiveProvider);
-    final hasSessions = ref.watch(
-      cookingProvider.select((s) => s.sessions.isNotEmpty),
-    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: WebEmbedPointerGuard.modalOpen,
+      builder: (context, isModalOpen, _) {
+        final t = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
+        final ext = AppThemeExtension.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final isVisible = ref.watch(cookingPipVisibleProvider);
+        final isCookingPageActive = ref.watch(isCookingPageActiveProvider);
+        final hasSessions = ref.watch(
+          cookingProvider.select((s) => s.sessions.isNotEmpty),
+        );
 
-    if (!hasSessions || !isVisible || isCookingPageActive) {
-      _syncAlarmState(false);
-      _syncReportedPipRect(visible: false);
-      return const SizedBox.shrink();
-    }
+        if (!hasSessions || !isVisible || isCookingPageActive || isModalOpen) {
+          _syncAlarmState(false);
+          _syncReportedPipRect(visible: false);
+          return const SizedBox.shrink();
+        }
 
     final isExpanded = ref.watch(cookingPipExpandedProvider);
     final session = ref.watch(
@@ -586,6 +590,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
           ),
         ),
       ),
+    );
+      },
     );
   }
 

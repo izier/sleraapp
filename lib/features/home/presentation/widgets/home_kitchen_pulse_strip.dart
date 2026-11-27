@@ -48,6 +48,7 @@ class HomeKitchenPulseStrip extends ConsumerWidget {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
               clipBehavior: Clip.none,
               child: Row(
                 children: [

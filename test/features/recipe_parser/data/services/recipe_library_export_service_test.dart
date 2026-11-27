@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:slera/features/recipe/data/models/recipe_model.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
@@ -137,6 +140,119 @@ void main() {
       expect(jsonFile.uri.pathSegments.last, 'slera-recipes-20261126-140509.json');
       expect(mdFile.existsSync(), isTrue);
       expect(mdFile.uri.pathSegments.last, 'slera-recipes-20261126-140509.md');
+    });
+
+    test('exportAndShare on Web exports JSON and Markdown in-memory without path_provider', () async {
+      final downloads = <({String fileName, String mimeType, Uint8List bytes})>[];
+      final now = DateTime.utc(2026, 11, 26, 15, 0, 0);
+      final recipes = [makeRecipe(id: 'r_web', title: 'Web Pancakes')];
+
+      final jsonRes = await RecipeLibraryExportService.exportAndShare(
+        recipes: recipes,
+        format: RecipeExportFormat.json,
+        subject: 'Backup',
+        now: now,
+        isWebOverride: true,
+        shareDelegate: (ShareParams params) async {
+          expect(params.files, hasLength(1));
+          expect(params.files!.single.mimeType, 'application/json');
+          throw UnsupportedError('Desktop headless browser');
+        },
+        webDownloadDelegate: ({
+          required bytes,
+          required fileName,
+          required mimeType,
+        }) {
+          downloads.add((
+            fileName: fileName,
+            mimeType: mimeType,
+            bytes: bytes,
+          ));
+          return true;
+        },
+      );
+
+      final mdRes = await RecipeLibraryExportService.exportAndShare(
+        recipes: recipes,
+        format: RecipeExportFormat.markdown,
+        subject: 'Backup MD',
+        now: now,
+        isWebOverride: true,
+        shareDelegate: (ShareParams params) async {
+          expect(params.files, hasLength(1));
+          expect(params.files!.single.mimeType, 'text/markdown');
+          throw UnsupportedError('Desktop headless browser');
+        },
+        webDownloadDelegate: ({
+          required bytes,
+          required fileName,
+          required mimeType,
+        }) {
+          downloads.add((
+            fileName: fileName,
+            mimeType: mimeType,
+            bytes: bytes,
+          ));
+          return true;
+        },
+      );
+
+      expect(jsonRes, isNull);
+      expect(mdRes, isNull);
+      expect(downloads, hasLength(2));
+      expect(downloads[0].fileName, 'slera-recipes-20261126-150000.json');
+      expect(downloads[0].mimeType, 'application/json');
+      expect(utf8.decode(downloads[0].bytes), contains('Web Pancakes'));
+      expect(downloads[1].fileName, 'slera-recipes-20261126-150000.md');
+      expect(downloads[1].mimeType, 'text/markdown');
+      expect(utf8.decode(downloads[1].bytes), contains('## Web Pancakes'));
+    });
+
+    test('exportAndShare on Web falls back to webDownloadDelegate when ShareResultStatus is unavailable', () async {
+      final downloads = <String>[];
+      final recipes = [makeRecipe(id: 'r_unavail', title: 'Unavailable Share Dish')];
+
+      await RecipeLibraryExportService.exportAndShare(
+        recipes: recipes,
+        format: RecipeExportFormat.json,
+        isWebOverride: true,
+        shareDelegate: (_) async =>
+            const ShareResult('unavailable', ShareResultStatus.unavailable),
+        webDownloadDelegate: ({
+          required bytes,
+          required fileName,
+          required mimeType,
+        }) {
+          downloads.add(fileName);
+          return true;
+        },
+      );
+
+      expect(downloads, hasLength(1));
+      expect(downloads.single, endsWith('.json'));
+    });
+
+    test('exportAndShare on Web falls back to webDownloadDelegate if shareDelegate hangs past timeout', () async {
+      final downloads = <String>[];
+      final recipes = [makeRecipe(id: 'r_hang', title: 'Timeout Share Dish')];
+
+      await RecipeLibraryExportService.exportAndShare(
+        recipes: recipes,
+        format: RecipeExportFormat.markdown,
+        isWebOverride: true,
+        shareDelegate: (_) => Completer<ShareResult>().future,
+        webDownloadDelegate: ({
+          required bytes,
+          required fileName,
+          required mimeType,
+        }) {
+          downloads.add(fileName);
+          return true;
+        },
+      );
+
+      expect(downloads, hasLength(1));
+      expect(downloads.single, endsWith('.md'));
     });
   });
 }

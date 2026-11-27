@@ -133,5 +133,27 @@ void main() {
       expect(result.cost, 1);
       expect(result.remainingMonthly, 999);
     });
+
+    test('does not mask HTTP 401/403 badResponse errors in debug mode', () async {
+      fakeDio.postHandler = (path, data, options) async {
+        throw DioException(
+          requestOptions: RequestOptions(path: path),
+          type: DioExceptionType.badResponse,
+          response: Response<Map<String, dynamic>>(
+            requestOptions: RequestOptions(path: path),
+            statusCode: 401,
+            data: {'error': 'App Check verification failed'},
+          ),
+        );
+      };
+
+      final result = await creditService.spend(
+        user: testAppUser,
+        action: AiCreditAction.recipeWebImport,
+      );
+
+      expect(result.allowed, isFalse);
+      expect(result.reason, AiCreditDenialReason.unavailable);
+    });
   });
 }

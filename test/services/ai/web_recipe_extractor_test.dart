@@ -414,6 +414,34 @@ void main() {
         contains('EMBEDDED VIDEO URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
       );
     });
+
+    test('skips direct blog HTTP GET on Web to avoid CORS console errors', () async {
+      final dio = Dio();
+      var getCalled = false;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            getCalled = true;
+            handler.reject(
+              DioException(requestOptions: options),
+            );
+          },
+        ),
+      );
+      final extractor = WebRecipeExtractor(dio, isWebOverride: true);
+
+      final blogResult = await extractor.extract(
+        'https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/',
+      );
+      expect(blogResult, isNull);
+      expect(getCalled, isFalse);
+
+      final ytResult = await extractor.extract(
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(ytResult?.videoPlatform, 'youtube');
+      expect(getCalled, isFalse);
+    });
   });
 }
 

@@ -4026,5 +4026,84 @@
         "type": "int"
       }
     }
-  }
+  },
+  "storeInstacartMultiItemDesc": "Multi-item Instacart recipe cart",
+  "shoppingCartOpeningMultiItem": "Opening {platform} with your full list",
+  "@shoppingCartOpeningMultiItem": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingInStoreMode": "In-Store",
+  "shoppingInCartSection": "In Cart",
+  "shoppingLogPriceShort": "+ Price",
+  "shoppingCapturePriceAction": "Log actual price",
+  "shoppingActualPriceTitle": "Log Actual Price",
+  "shoppingActualPriceLabel": "Actual price paid",
+  "shoppingActualPriceInvalid": "Enter a valid price above 0",
+  "shoppingStoreNameOptionalLabel": "Store name (optional)",
+  "shoppingStoreNameHint": "e.g. Trader Joe's, Superindo",
+  "shoppingSaveAndCheckOff": "Save & Check Off",
+  "shoppingPriceCapturedToast": "Saved price and checked off {item}",
+  "@shoppingPriceCapturedToast": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "shareCookCardAction": "Share 9:16 Cook Card",
+  "cookCardPreviewTitle": "Slera Cook Card",
+  "cookCardShareStoryAction": "Share Story Card",
+  "cookCardShareLinkAction": "Share Link",
+  "cookCardPerServingCost": "{cost}/serving",
+  "@cookCardPerServingCost": {
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "cookCardSavingsEstimate": "Est. {savings} saved vs. takeout",
+  "@cookCardSavingsEstimate": {
+    "placeholders": {
+      "savings": {
+        "type": "String"
+      }
+    }
+  },
+  "cookCardRescuedIngredients": "Rescued from pantry",
+  "cookCardFooterTagline": "See it. Cook it.",
+  "cookCardExportFailed": "Could not generate Cook Card image",
+  "cookCardDownloaded": "Cook Card downloaded",
+  "kitchenSavingsTitle": "This Month in Your Kitchen",
+  "kitchenSavingsEstimateBadge": "Estimate",
+  "kitchenSavingsWithEstimate": "This month: {meals} meals cooked · {rescued} items rescued · Est. {savings} saved vs. delivery",
+  "@kitchenSavingsWithEstimate": {
+    "placeholders": {
+      "meals": {
+        "type": "int"
+      },
+      "rescued": {
+        "type": "int"
+      },
+      "savings": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenSavingsNoPriceSummary": "This month: {meals} meals cooked · {rescued} items rescued",
+  "@kitchenSavingsNoPriceSummary": {
+    "placeholders": {
+      "meals": {
+        "type": "int"
+      },
+      "rescued": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenSavingsTapPricesHint": "Tap prices while shopping to estimate delivery savings."
 }

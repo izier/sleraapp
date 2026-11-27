@@ -304,6 +304,108 @@ describe('H5 Firestore data contract mismatch rules', function () {
     );
   });
 
+  it('allows multi-recipe backup import parsedRecipes and importedRecipeIds while rejecting invalid schemas and createdAt mutations', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+    const jobRef = doc(aliceDb, 'users/alice/recipe_imports/job_backup');
+
+    await assertSucceeds(
+      setDoc(
+        jobRef,
+        recipeImportJob({
+          id: 'job_backup',
+          input: 'Backup: sunday.paprikarecipe',
+          sourceUrl: null,
+        }),
+      ),
+    );
+
+    // Multi-recipe importing & imported updates with parsedRecipes + importedRecipeIds
+    await assertSucceeds(
+      updateDoc(jobRef, {
+        status: 'importing',
+        parsedRecipe: parsedRecipeSnapshot({title: 'Curry'}),
+        parsedRecipes: [
+          parsedRecipeSnapshot({title: 'Curry'}),
+          parsedRecipeSnapshot({title: 'Toast'}),
+        ],
+        reusedExistingRecipe: false,
+        updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(jobRef, {
+        status: 'imported',
+        parsedRecipe: parsedRecipeSnapshot({title: 'Curry'}),
+        parsedRecipes: [
+          parsedRecipeSnapshot({title: 'Curry'}),
+          parsedRecipeSnapshot({title: 'Toast'}),
+        ],
+        importedRecipeId: 'rec_1',
+        importedRecipeIds: ['rec_1', 'rec_2'],
+        reusedExistingRecipe: false,
+        updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:02:00Z')),
+      }),
+    );
+
+    // Extraneous unknown field rejected
+    await assertFails(
+      updateDoc(jobRef, {
+        extraField: 'bad',
+      }),
+    );
+
+    // Wrong element types rejected
+    await assertFails(
+      updateDoc(jobRef, {
+        parsedRecipes: ['not-a-map'],
+      }),
+    );
+    await assertFails(
+      updateDoc(jobRef, {
+        importedRecipeIds: [123],
+      }),
+    );
+    await assertFails(
+      updateDoc(jobRef, {
+        importedRecipeIds: [''],
+      }),
+    );
+
+    // Oversized lists (>100) rejected
+    await assertFails(
+      updateDoc(jobRef, {
+        parsedRecipes: Array.from({length: 101}, (_, i) =>
+          parsedRecipeSnapshot({title: `Dish ${i}`}),
+        ),
+      }),
+    );
+    await assertFails(
+      updateDoc(jobRef, {
+        importedRecipeIds: Array.from({length: 101}, (_, i) => `rec_${i}`),
+      }),
+    );
+
+    // Immutable createdAt cannot be modified on update
+    await assertFails(
+      updateDoc(jobRef, {
+        createdAt: Timestamp.fromDate(new Date('2026-06-05T00:00:00Z')),
+      }),
+    );
+
+    // Cross-user write & userId spoofing rejected
+    await assertFails(
+      updateDoc(doc(bobDb, 'users/alice/recipe_imports/job_backup'), {
+        status: 'error',
+      }),
+    );
+    await assertFails(
+      updateDoc(jobRef, {
+        userId: 'bob',
+      }),
+    );
+  });
+
   it('blocks direct client writes to parsed_cache to prevent cache poisoning', async () => {
     const aliceDb = authed('alice');
     const cacheHash = 'a'.repeat(64);
@@ -503,6 +605,28 @@ describe('H5 Firestore data contract mismatch rules', function () {
     );
     await assertFails(
       getDocs(collection(bobDb, 'ai_credit_accounts/user_alice/periods')),
+    );
+  });
+
+  it('allows users to read their own AI credit account doc before bootstrap while denying others', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+    const unauthDb = testEnv.unauthenticatedContext().firestore();
+
+    await assertSucceeds(
+      getDoc(doc(aliceDb, 'ai_credit_accounts/user_alice')),
+    );
+    await assertFails(
+      getDoc(doc(bobDb, 'ai_credit_accounts/user_alice')),
+    );
+    await assertFails(
+      getDoc(doc(unauthDb, 'ai_credit_accounts/user_alice')),
+    );
+    await assertFails(
+      getDoc(doc(aliceDb, 'ai_credit_accounts/user_bob')),
+    );
+    await assertFails(
+      getDoc(doc(aliceDb, 'ai_credit_accounts/household_hh_missing')),
     );
   });
 

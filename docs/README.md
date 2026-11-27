@@ -1,8 +1,8 @@
 # Slera Master Documentation Index
 
-> **Status:** Active Documentation Portal (Last Aligned: November 2026 — **Pre-Release B2C International Beta**)
->
-> **Reality Check:** Slera is in **pre-release B2C development** targeting international home cooks. B2B catering, DaaS, government analytics, Bites feeds, and live chat calls are **disabled / future phases** in [`remote_config.json`](../remote_config.json) and [`feature_flags.dart`](../lib/app/config/feature_flags.dart).
+> **Status:** Active Documentation Portal (Last Aligned: November 27, 2026 — **Pre-Release B2C International Beta**)<br>
+> **Last verified against code: 2026-11-27**<br>
+> **Reality Check:** Slera is in **pre-release B2C development** targeting an early-to-mid 2027 global home-cook launch. Phase 1 & Phase 2 consumer workflows are implemented and live-verified against `sleraapp` (pending human-only vendor keys/SKUs), while Phase 3 prioritizes global localization & competitor-inspired UX polish. B2B catering, DaaS, government analytics, Bites feeds, and live chat calls remain **disabled / future phases** in [`remote_config.json`](../remote_config.json) and [`feature_flags.dart`](../lib/app/config/feature_flags.dart).
 >
 > **Quick Navigation:** Always keep this index as your starting point before modifying product code or writing new docs.
 
@@ -10,15 +10,19 @@
 
 ## Strategic & Product Foundations
 
+`[Status: Active]`
+
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
-| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Consumer-first international kitchen loop, personas (with Guest browse), core app surfaces, Slera Sparks monetization, and future-horizon exclusions | `[Status: Active — Pre-Release B2C]` |
-| **[MASTER_ROADMAP.md](./master/MASTER_ROADMAP.md)** | Honest separation of Current Phases (Phase 0–2 Consumer Kitchen) vs. Future Goals (Phase 3–4 B2B, Bites, DaaS) | `[Status: Active]` |
+| **[MASTER_PRODUCT.md](./master/MASTER_PRODUCT.md)** | Consumer-first international kitchen loop, personas (with Guest browse), core app surfaces, Slera Sparks (`15/120/300`) & 14-day Reverse Trial, and future-horizon exclusions | `[Status: Active — Pre-Release B2C]` |
+| **[MASTER_ROADMAP.md](./master/MASTER_ROADMAP.md)** | Reconciled status across Phase 0–2 (Implemented), Phase 3 (Global Localization & Competitor UX Polish), and Future Goals (B2B, Bites, DaaS) | `[Status: Active]` |
 | **[MASTER_RIGHTS_RISK.md](./master/MASTER_RIGHTS_RISK.md)** | Copyright policy, scraper removal, official YouTube/TikTok/Instagram embeds, guided fallback, and planned DMCA intake | `[Status: Active]` |
 
 ---
 
 ## Technical Architecture & Engineering Specs
+
+`[Status: Active]`
 
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
@@ -32,14 +36,18 @@
 
 ## Strategy & Product Reference
 
+`[Status: Active]`
+
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
-| **[slera_description.md](./technical/slera_description.md)** | Brand, international B2C kitchen loop, Free/Plus/Pro tier boundaries (Slera Sparks), and multi-input pantry flows | `[Status: Active]` |
-| **[BUSINESS_STRATEGY_2027.md](./BUSINESS_STRATEGY_2027.md)** | 2027 global market research (vs. Instagram Meta Muse, ReciMe, Paprika, Samsung Food), codebase risk audit, monetization & localization blueprint, phased launch plan, and Gated Startup Swarm workflow | `[Status: Active — 2027 Launch Strategy]` |
+| **[slera_description.md](./technical/slera_description.md)** | Brand, international B2C kitchen loop, Free/Plus/Pro tier boundaries (`15/120/300` Sparks + 14-day Reverse Trial), and multi-input pantry flows | `[Status: Active]` |
+| **[BUSINESS_STRATEGY_2027.md](./BUSINESS_STRATEGY_2027.md)** | 2026–2027 13-competitor UI/UX synthesis & gap analysis, M1 live Chrome mobile QA & `sleraapp` verification findings, global localization roadmap (Phase 3), phased 2027 solo-dev launch plan, and Gated Startup Swarm workflow | `[Status: Active — 2027 Launch Strategy]` |
 
 ---
 
 ## Archived / Historical Memos
+
+`[Status: Archived]`
 
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
@@ -51,9 +59,11 @@
 
 ## Operational & Developer Logs
 
+`[Status: Active]`
+
 | Document | Scope & Purpose | Status |
 | :--- | :--- | :--- |
-| **[AI_CONTEXT.md](./AI_CONTEXT.md)** | Agent constraints, reusable widgets, core services, active debt, and current priorities | `[Status: Active]` |
+| **[AI_CONTEXT.md](./AI_CONTEXT.md)** | Agent constraints, reusable widgets, core services, M1/M2 QA & localization debt, and current priorities | `[Status: Active]` |
 | **[APP_CHECK_TROUBLESHOOTING.md](./APP_CHECK_TROUBLESHOOTING.md)** | Device Play Integrity & App Check token setup guide | `[Status: Implemented]` |
 | **[AUDIT.md](./AUDIT.md)** | Living security audit history log and remediation checks | `[Status: Implemented]` |
 | **[CHANGELOG.md](./CHANGELOG.md)** | Version release history and change logs | `[Status: Implemented]` |
@@ -66,6 +76,8 @@
 
 ## Documentation Standards
 
-1. **Explicit Status Labels**: Every roadmap item, feature section, and blueprint capability MUST carry an explicit status tag (`[Status: Implemented]`, `[Status: Implemented — Feature-Gated Off in Phase 1]`, `[Status: Planned]`, `[Status: Planned — Future Goal]`, `[Status: Blocked / Decision Needed]`).
+`[Status: Implemented]`
+
+1. **Explicit Status Labels**: Every roadmap item, feature section, and blueprint capability MUST carry an explicit status tag (`[Status: Implemented]`, `[Status: Implemented — Feature-Gated / Human-Key Pending]`, `[Status: Planned]`, `[Status: Planned — Future Goal]`, `[Status: Blocked / Decision Needed]`).
 2. **Relative Markdown Links**: Always link across docs using relative paths (`[Label](./path/file.md)`).
 3. **Current Phase vs. Future Goal Discipline**: Never describe gated, stubbed, or future-horizon features as active shipped functionality.

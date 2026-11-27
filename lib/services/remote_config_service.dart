@@ -54,6 +54,7 @@ class RemoteConfigService {
     AppFeature.basketOptimization,
     AppFeature.storePriceComparison,
     AppFeature.ads,
+    AppFeature.instacartIdp,
   };
 
   /// Default local Remote Config flag state before server activation.
@@ -72,7 +73,7 @@ class RemoteConfigService {
         aiModelFastKey: 'gemini-flash-lite-latest',
         aiModelBalancedKey: 'gemini-flash-latest',
         aiModelMultimodalKey: 'gemini-flash-latest',
-        aiModelFallbackChainKey: 'gemini-2.5-flash-lite,gemini-2.5-flash',
+        aiModelFallbackChainKey: 'gemini-3.5-flash-lite,gemini-3.8-flash',
       };
 
       // Register feature flag defaults aligned with Phase 1 Customer-First rollout.
@@ -138,7 +139,7 @@ class RemoteConfigService {
     try {
       return _remoteConfig.getBool(feature.remoteConfigKey);
     } catch (_) {
-      return true; // Safe default
+      return defaultFeatureEnabled(feature);
     }
   }
 
@@ -188,7 +189,7 @@ class RemoteConfigService {
 
   String get aiModelFallbackChain => _readString(
     aiModelFallbackChainKey,
-    'gemini-2.5-flash-lite,gemini-2.5-flash',
+    'gemini-3.5-flash-lite,gemini-3.8-flash',
   );
 
   String get recipeParserTemplateId {

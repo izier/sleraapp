@@ -23,6 +23,7 @@ class RecipeImage extends StatelessWidget {
     this.enableFullscreen = false,
     this.galleryUrls,
     this.memCacheWidthOverride,
+    this.usePlatformViewOnWeb = true,
   });
 
   final String? url;
@@ -33,6 +34,7 @@ class RecipeImage extends StatelessWidget {
   final bool enableFullscreen;
   final List<String>? galleryUrls;
   final int? memCacheWidthOverride;
+  final bool usePlatformViewOnWeb;
 
   bool _isLocalUrl(String value) =>
       !value.startsWith('http') && !value.startsWith('blob:');
@@ -110,12 +112,26 @@ class RecipeImage extends StatelessWidget {
           return _buildPlaceholder(theme, radius, showSpinner: false);
         },
       );
-    } else if (kIsWeb && imageUrl.startsWith('http')) {
+    } else if (kIsWeb && usePlatformViewOnWeb && imageUrl.startsWith('http')) {
       content = web_image.WebRecipeImage(
         url: imageUrl,
         width: width,
         height: height,
         fit: fit,
+      );
+    } else if (kIsWeb &&
+        (imageUrl.startsWith('blob:') || imageUrl.startsWith('data:'))) {
+      content = Image.network(
+        imageUrl,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) {
+          if (kDebugMode) {
+            print('[RecipeImage] Web local URL Error: $error');
+          }
+          return _buildPlaceholder(theme, radius, showSpinner: false);
+        },
       );
     } else {
       final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);

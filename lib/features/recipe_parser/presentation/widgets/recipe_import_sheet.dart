@@ -557,6 +557,7 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                     const SizedBox(height: AppSpacing.sm),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
                       child: Row(
                         children: [
                           for (var i = 0; i < recipes.length; i++) ...[

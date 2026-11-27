@@ -197,6 +197,39 @@ String? appRedirectLocation({
   return null;
 }
 
+bool isShellBranchLocation(String location) {
+  final path = Uri.tryParse(location)?.path ?? location;
+  return path == RouteNames.home ||
+      path == RouteNames.kitchen ||
+      path == RouteNames.pantry ||
+      path == RouteNames.shopping ||
+      path == RouteNames.activity ||
+      path == RouteNames.profile;
+}
+
+void navigateToAppLocation(
+  GoRouter router,
+  String location, {
+  Object? extra,
+}) {
+  if (isShellBranchLocation(location)) {
+    router.go(location, extra: extra);
+  } else {
+    router.push(location, extra: extra);
+  }
+}
+
+@visibleForTesting
+Page<void> buildAppShellPage(
+  GoRouterState state,
+  Widget child,
+) {
+  return NoTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+  );
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final routerNotifier = _AuthRouterNotifier(ref);
 
@@ -283,11 +316,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UsernameSetupPage(),
       ),
       GoRoute(
-        path: RouteNames.notifications,
-        name: 'notifications',
-        builder: (context, state) => const NotificationPage(),
-      ),
-      GoRoute(
         path: RouteNames.verifyEmail,
         builder: (context, state) => const VerificationWaitingPage(),
       ),
@@ -299,80 +327,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: RouteNames.profileMenu,
-        builder: (context, state) => const ProfileMenuPage(),
-      ),
-      GoRoute(
-        path: RouteNames.saved,
-        builder: (context, state) => const SavedRecipesPage(),
-      ),
-      GoRoute(
-        path: RouteNames.editProfile,
-        builder: (context, state) => const EditProfilePage(),
-      ),
-      GoRoute(
-        path: RouteNames.householdSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
         path: RouteNames.householdJoin,
         builder: (context, state) {
           final joinId = state.uri.queryParameters['id'];
           return HouseholdSettingsPage(joinHouseholdId: joinId);
         },
-      ),
-      GoRoute(
-        path: RouteNames.accountSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.preferencesSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.aiCreditsSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.sleraPointsSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.privacySafetySettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.notificationSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.billingPlansSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.storageSettings,
-        builder: (context, state) =>
-            profileSettingsPageForRoute(state.matchedLocation),
-      ),
-      GoRoute(
-        path: RouteNames.blockedUsers,
-        builder: (context, state) => const BlockedUsersPage(),
-      ),
-      GoRoute(
-        path: RouteNames.reports,
-        builder: (context, state) => const ReportsPage(),
-      ),
-      GoRoute(
-        path: RouteNames.privacyPolicy,
-        builder: (context, state) => const PrivacyPolicyPage(),
       ),
       GoRoute(
         path: RouteNames.onboarding,
@@ -381,40 +340,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.personalization,
         builder: (context, state) => const OnboardingFlowPage(),
-      ),
-      GoRoute(
-        path: '/profile/followers/:userId',
-        builder: (context, state) {
-          final userId = state.pathParameters['userId']!;
-          final title = state.uri.queryParameters['title'] ?? '';
-          return SocialUserListPage(
-            title: title,
-            userId: userId,
-            type: SocialListType.followers,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/profile/following/:userId',
-        builder: (context, state) {
-          final userId = state.pathParameters['userId']!;
-          final title = state.uri.queryParameters['title'] ?? '';
-          return SocialUserListPage(
-            title: title,
-            userId: userId,
-            type: SocialListType.following,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/profile/:userId',
-        builder: (context, state) {
-          final userId = state.pathParameters['userId']!;
-          final profile = state.extra is UserProfile
-              ? state.extra as UserProfile
-              : null;
-          return UserProfileDetailPage(userId: userId, profile: profile);
-        },
       ),
       GoRoute(
         path: RouteNames.search,
@@ -435,11 +360,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: RouteNames.notifications,
+        name: 'notifications',
+        builder: (context, state) => const NotificationPage(),
+      ),
 
       // ───────── SHELL ─────────
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+        pageBuilder: (context, state, navigationShell) => buildAppShellPage(
+          state,
+          AppShell(navigationShell: navigationShell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -472,6 +404,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RouteNames.activity,
                 builder: (context, state) => const ActivityPage(),
+                routes: [
+                  GoRoute(
+                    path: 'stats',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const ActivityStatsPage(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -480,6 +419,132 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RouteNames.profile,
                 builder: (context, state) => const ProfilePage(),
+                routes: [
+                  GoRoute(
+                    path: 'menu',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const ProfileMenuPage(),
+                  ),
+                  GoRoute(
+                    path: 'saved',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const SavedRecipesPage(),
+                  ),
+                  GoRoute(
+                    path: 'edit',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const EditProfilePage(),
+                  ),
+                  GoRoute(
+                    path: 'household',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'account',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'preferences',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'ai-credits',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'slera-points',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'privacy-safety',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'notification-settings',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'billing-plans',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'storage',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        profileSettingsPageForRoute(state.matchedLocation),
+                  ),
+                  GoRoute(
+                    path: 'blocked-users',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const BlockedUsersPage(),
+                  ),
+                  GoRoute(
+                    path: 'reports',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const ReportsPage(),
+                  ),
+                  GoRoute(
+                    path: 'privacy-policy',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const PrivacyPolicyPage(),
+                  ),
+                  GoRoute(
+                    path: 'followers/:userId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final userId = state.pathParameters['userId']!;
+                      final title = state.uri.queryParameters['title'] ?? '';
+                      return SocialUserListPage(
+                        title: title,
+                        userId: userId,
+                        type: SocialListType.followers,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'following/:userId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final userId = state.pathParameters['userId']!;
+                      final title = state.uri.queryParameters['title'] ?? '';
+                      return SocialUserListPage(
+                        title: title,
+                        userId: userId,
+                        type: SocialListType.following,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: ':userId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final userId = state.pathParameters['userId']!;
+                      final profile = state.extra is UserProfile
+                          ? state.extra as UserProfile
+                          : null;
+                      return UserProfileDetailPage(
+                        userId: userId,
+                        profile: profile,
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -490,10 +555,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.chat,
         builder: (context, state) => const ChatPage(),
-      ),
-      GoRoute(
-        path: RouteNames.activityStats,
-        builder: (context, state) => const ActivityStatsPage(),
       ),
       GoRoute(
         path: '${RouteNames.recipeDetail}/:id',

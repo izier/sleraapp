@@ -170,6 +170,7 @@ class AdaptiveDialog extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Flexible(
                 child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
                   child: DefaultTextStyle.merge(
                     style: AppTypography.subheadline.copyWith(
                       color: ext.textSecondary,

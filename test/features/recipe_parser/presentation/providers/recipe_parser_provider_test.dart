@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:slera/core/feature_flags/app_features.dart';
@@ -8,6 +12,7 @@ import 'package:slera/core/monetization/ai_credit_service.dart';
 import 'package:slera/core/monetization/feature_entitlement_policy.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/recipe_parser/data/services/recipe_import_service.dart';
 import 'package:slera/features/recipe_parser/domain/entities/recipe_import_job.dart';
 import 'package:slera/features/recipe_parser/domain/services/recipe_import_input.dart';
@@ -16,8 +21,11 @@ import 'package:slera/features/pantry/domain/services/pantry_ingredient.dart';
 import 'package:slera/features/recipe/presentation/providers/recipe_cost_provider.dart';
 import 'package:slera/features/recipe/data/models/recipe_model.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
-import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/recipe/domain/usecases/find_recipe_by_url.dart';
+import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
 import 'package:slera/features/recipe/domain/services/recipe_pantry_matcher.dart';
 import 'package:slera/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import 'package:slera/l10n/app_localizations_en.dart';
@@ -731,6 +739,284 @@ void main() {
       expect(importService.lastStatus, RecipeImportStatus.needsMoreContent);
     });
   });
+
+  group('RecipeParserController.stop() single-tap cancellation', () {
+    const freeUser = AppUser(
+      id: 'user_stop',
+      email: 'stop@slera.app',
+      subscriptionTier: SubscriptionTier.free,
+    );
+
+    test('stop() clears state immediately, calls deleteBusyJobs, and ignores cancelled mid-flight jobs', () async {
+      final importService = _FakeRecipeImportService();
+      final creditService = _AllowingFakeAiCreditService();
+      final completer = Completer<Map<String, dynamic>>();
+      final aiService = _CompleterAiService(completer);
+      final jobController = StreamController<RecipeImportJob?>.broadcast();
+      addTearDown(jobController.close);
+
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+          latestRecipeImportJobProvider('user_stop').overrideWith(
+            (ref) => jobController.stream,
+          ),
+          recipeImportServiceProvider.overrideWithValue(importService),
+          aiCreditServiceProvider.overrideWithValue(creditService),
+          featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+          aiServiceProvider.overrideWithValue(aiService),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(recipeParserControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      jobController.add(null);
+      await container.read(recipeParserControllerProvider.future);
+      jobController.add(null);
+      await Future<void>.delayed(Duration.zero);
+
+      final controller = container.read(recipeParserControllerProvider.notifier);
+      const recipeText = '250g flour, 2 eggs, 300ml milk, mix and bake 20 min.';
+      await controller.parse(recipeText, locale: 'en');
+      await Future<void>.delayed(Duration.zero);
+
+      // Emit the active busy job into stream
+      final busyJob = RecipeImportJob(
+        id: 'job_1',
+        userId: 'user_stop',
+        input: recipeText,
+        status: RecipeImportStatus.processing,
+        createdAt: DateTime.utc(2026, 11, 27),
+      );
+      jobController.add(busyJob);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(recipeParserControllerProvider).asData?.value?.isBusy, isTrue);
+
+      final updatesBeforeStop = importService.statusUpdates.length;
+
+      // Single tap stop()
+      await controller.stop();
+
+      expect(container.read(recipeParserControllerProvider).asData?.value, isNull);
+      expect(importService.deleteBusyJobsCalls, 1);
+      expect(importService.lastDeletedIncludeJobId, 'job_1');
+
+      // Even if stream re-emits the cancelled job ID, controller ignores it
+      jobController.add(busyJob);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(recipeParserControllerProvider).asData?.value, isNull);
+
+      // Complete the mid-flight AI future; cancelled job must short-circuit without writing status
+      completer.complete({'needsMoreContent': true, 'reason': 'late'});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(importService.statusUpdates.length, updatesBeforeStop);
+    });
+  });
+
+  group('Backup import & stranded-job resilience', () {
+    const freeUser = AppUser(
+      id: 'user_backup',
+      email: 'backup@slera.app',
+      subscriptionTier: SubscriptionTier.free,
+    );
+
+    test(
+      'parsePaprikaOrJsonBytes imports .paprikarecipe and .json backups with 0 Sparks spent',
+      () async {
+        final importService = _FakeRecipeImportService();
+        final creditService = _FakeAiCreditService();
+        final container = ProviderContainer(
+          overrides: [
+            authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+            latestRecipeImportJobProvider('user_backup').overrideWith(
+              (ref) => Stream.value(null),
+            ),
+            recipeImportServiceProvider.overrideWithValue(importService),
+            aiCreditServiceProvider.overrideWithValue(creditService),
+            featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+            personalizationProvider.overrideWith(() => _FakePersonalizationNotifier()),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(recipeParserControllerProvider.future);
+        final controller = container.read(recipeParserControllerProvider.notifier);
+
+        final paprikaJson = jsonEncode({
+          'uid': 'pap-toast-1',
+          'name': 'Garlic Butter Toast',
+          'ingredients': '2 slices bread\n1 tbsp butter',
+          'directions': '1. Toast bread for 3 minutes.',
+          'servings': 1,
+        });
+        final gzipped = Uint8List.fromList(
+          const GZipEncoder().encode(utf8.encode(paprikaJson)),
+        );
+        final paprikaCount = await controller.parsePaprikaOrJsonBytes(
+          bytes: gzipped,
+          fileName: 'toast.paprikarecipe',
+          locale: 'en',
+        );
+
+        expect(paprikaCount, 1);
+        expect(creditService.spentActions, isEmpty);
+        expect(importService.importedRecipeTitles, ['Garlic Butter Toast']);
+        expect(importService.statusUpdates, [
+          RecipeImportStatus.importing,
+          RecipeImportStatus.imported,
+        ]);
+        expect(importService.lastParsedRecipesCount, 1);
+        expect(importService.lastImportedRecipeIds, ['imported_rec_1']);
+
+        final jsonBackup = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'recipes': [
+                {
+                  'title': 'Honey Oat Bowl',
+                  'ingredients': [
+                    {'name': 'oats', 'displayName': '50 g oats', 'quantity': 50, 'unit': 'g'},
+                  ],
+                  'steps': [
+                    {'index': 0, 'instruction': 'Simmer oats for 5 minutes.'},
+                  ],
+                  'servings': 1,
+                },
+                {
+                  'title': 'Iced Matcha',
+                  'ingredients': [
+                    {'name': 'matcha', 'displayName': '1 tsp matcha', 'quantity': 1, 'unit': 'tsp'},
+                  ],
+                  'steps': [
+                    {'index': 0, 'instruction': 'Whisk matcha with cold milk.'},
+                  ],
+                  'servings': 1,
+                },
+              ],
+            }),
+          ),
+        );
+        final jsonCount = await controller.parsePaprikaOrJsonBytes(
+          bytes: jsonBackup,
+          fileName: 'slera-backup.json',
+          locale: 'en',
+        );
+
+        expect(jsonCount, 2);
+        expect(creditService.spentActions, isEmpty);
+        expect(
+          importService.importedRecipeTitles,
+          ['Garlic Butter Toast', 'Honey Oat Bowl', 'Iced Matcha'],
+        );
+        expect(importService.lastParsedRecipesCount, 2);
+        expect(
+          importService.lastImportedRecipeIds,
+          ['imported_rec_2', 'imported_rec_3'],
+        );
+      },
+    );
+
+    test(
+      'parsePaprikaOrJsonBytes never strands checkingDuplicate job when updateJobStatus throws permission-denied',
+      () async {
+        final importService = _FakeRecipeImportService()
+          ..throwPermissionDeniedWhenParsedRecipesPresent = true;
+        final creditService = _FakeAiCreditService();
+        final container = ProviderContainer(
+          overrides: [
+            authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+            latestRecipeImportJobProvider('user_backup').overrideWith(
+              (ref) => Stream.value(null),
+            ),
+            recipeImportServiceProvider.overrideWithValue(importService),
+            aiCreditServiceProvider.overrideWithValue(creditService),
+            featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+            personalizationProvider.overrideWith(() => _FakePersonalizationNotifier()),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(recipeParserControllerProvider.future);
+        final controller = container.read(recipeParserControllerProvider.notifier);
+
+        final jsonBackup = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'title': 'Permission Denied Soup',
+              'ingredients': '1 cup broth',
+              'directions': 'Boil broth.',
+            }),
+          ),
+        );
+
+        final count = await controller.parsePaprikaOrJsonBytes(
+          bytes: jsonBackup,
+          fileName: 'soup.json',
+          locale: 'en',
+        );
+
+        expect(count, 0);
+        // First update (importing with parsedRecipes) threw, rich importError threw,
+        // fallback importError without parsedRecipes succeeded cleanly.
+        expect(importService.statusUpdates, [RecipeImportStatus.importError]);
+        expect(importService.lastStatus, RecipeImportStatus.importError);
+        expect(importService.lastError, isNotEmpty);
+      },
+    );
+
+    test(
+      'parse() duplicate-URL fast path and _rejectBeforeSpend handle updateJobStatus failures without stranding',
+      () async {
+        final importService = _FakeRecipeImportService()
+          ..throwPermissionDeniedOnAllUpdates = true;
+        final creditService = _FakeAiCreditService();
+        final existingRecipe = _recipeModel().copyWith(
+          id: 'existing_1',
+          sourceUrl: 'https://example.com/lemon-tea',
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+            latestRecipeImportJobProvider('user_backup').overrideWith(
+              (ref) => Stream.value(null),
+            ),
+            recipeImportServiceProvider.overrideWithValue(importService),
+            aiCreditServiceProvider.overrideWithValue(creditService),
+            featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+            findRecipeByUrlProvider.overrideWithValue(
+              _FakeFindRecipeByUrl(existingRecipe),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final sub = container.listen(recipeParserControllerProvider, (_, _) {});
+        addTearDown(sub.close);
+
+        await container.read(recipeParserControllerProvider.future);
+        final controller = container.read(recipeParserControllerProvider.notifier);
+
+        // Duplicate URL fast path throws on updateJobStatus -> sets AsyncError instead of unhandled throw
+        await controller.parse('https://example.com/lemon-tea', locale: 'en');
+        expect(importService.createdInputs, ['https://example.com/lemon-tea']);
+        expect(container.read(recipeParserControllerProvider).hasError, isTrue);
+
+        // Reset state cleanly before testing _rejectBeforeSpend resilience
+        importService.throwPermissionDeniedOnAllUpdates = false;
+        await controller.reset();
+        importService.throwPermissionDeniedOnAllUpdates = true;
+
+        await controller.parse('short', locale: 'en');
+        expect(
+          importService.createdInputs,
+          ['https://example.com/lemon-tea', 'short'],
+        );
+        expect(container.read(recipeParserControllerProvider).hasError, isTrue);
+      },
+    );
+  });
 }
 
 RecipeModel _recipeModel({
@@ -785,10 +1071,35 @@ class _FakeAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakePersonalizationNotifier extends PersonalizationNotifier {
+  @override
+  Future<UserPersonalization> build() async => UserPersonalization.empty();
+}
+
+class _FakeFindRecipeByUrl implements FindRecipeByUrl {
+  _FakeFindRecipeByUrl(this.recipe);
+
+  final Recipe? recipe;
+
+  @override
+  Future<Recipe?> call(String url) async => recipe;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeRecipeImportService implements RecipeImportService {
   final List<String> createdInputs = [];
+  final List<RecipeImportStatus> statusUpdates = [];
+  final List<String> importedRecipeTitles = [];
+  int deleteBusyJobsCalls = 0;
+  String? lastDeletedIncludeJobId;
   RecipeImportStatus? lastStatus;
   String? lastError;
+  int? lastParsedRecipesCount;
+  List<String>? lastImportedRecipeIds;
+  bool throwPermissionDeniedWhenParsedRecipesPresent = false;
+  bool throwPermissionDeniedOnAllUpdates = false;
 
   @override
   Future<String> createJob({
@@ -814,12 +1125,68 @@ class _FakeRecipeImportService implements RecipeImportService {
     List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
     Map<String, dynamic>? priceEstimateSummary,
   }) async {
+    if (throwPermissionDeniedOnAllUpdates ||
+        (throwPermissionDeniedWhenParsedRecipesPresent &&
+            parsedRecipes != null)) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'Missing or insufficient permissions.',
+      );
+    }
+    statusUpdates.add(status);
     lastStatus = status;
     lastError = error;
+    if (parsedRecipes != null) {
+      lastParsedRecipesCount = parsedRecipes.length;
+    }
+    if (importedRecipeIds != null) {
+      lastImportedRecipeIds = List<String>.from(importedRecipeIds);
+    }
+  }
+
+  @override
+  Future<String> importParsedRecipe(
+    Recipe recipe, {
+    List<GeneratedIngredientPriceEstimate> nationalPriceEstimates = const [],
+    String? sourceJobId,
+    String? region,
+    String? currency,
+  }) async {
+    importedRecipeTitles.add(recipe.title);
+    return 'imported_rec_${importedRecipeTitles.length}';
+  }
+
+  @override
+  Future<void> deleteJob(String userId, String jobId) async {}
+
+  @override
+  Future<void> deleteBusyJobs(String userId, {String? includeJobId}) async {
+    deleteBusyJobsCalls++;
+    lastDeletedIncludeJobId = includeJobId;
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CompleterAiService extends AIService {
+  _CompleterAiService(this.completer);
+
+  final Completer<Map<String, dynamic>> completer;
+
+  @override
+  Future<Map<String, dynamic>> process(
+    String input, {
+    String? locale,
+    bool allowSearchGrounding = true,
+  }) => completer.future;
+
+  @override
+  Future<List<String>> generateTags(
+    String recipeTitle,
+    String recipeDescription,
+  ) async => const [];
 }
 
 class _FakeAiCreditService implements AiCreditService {

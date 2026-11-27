@@ -144,6 +144,13 @@
       "valueType": "BOOLEAN",
       "description": "Future Phase 2/3: Global toggle for traditional market vs supermarket price comparison"
     },
+    "feature_instacart_idp_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Phase 2 US/CA toggle for Instacart IDP multi-item recipe link proxy (off until IDP credentials are provisioned)"
+    },
 
     "feature_multi_kitchen_household": {
       "defaultValue": {

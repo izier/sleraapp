@@ -144,6 +144,13 @@ abstract final class FeatureEntitlementPolicy {
     AppFeature.ads: {
       SubscriptionTier.free,
     },
+
+    // Multi-item Instacart IDP cart handoff (US/CA): Available to all tiers
+    AppFeature.instacartIdp: {
+      SubscriptionTier.free,
+      SubscriptionTier.plus,
+      SubscriptionTier.pro,
+    },
   };
 
   /// Returns true if [tier] is entitled to use [feature].

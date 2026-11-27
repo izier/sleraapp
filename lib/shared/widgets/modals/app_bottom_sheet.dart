@@ -209,6 +209,7 @@ class AppBottomSheet extends StatelessWidget {
     if (scrollable) {
       sheetChild = Flexible(
         child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: child,
         ),

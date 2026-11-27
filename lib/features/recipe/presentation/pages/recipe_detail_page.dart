@@ -193,6 +193,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   double _activeHeroFullHeight = 0.0;
 
   void _probeHeroImageAspectRatio(String url) {
+    if (kIsWeb) return;
     final trimmed = url.trim();
     if (trimmed.isEmpty || _probedHeroUrls.contains(trimmed)) return;
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
@@ -910,6 +911,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 body: NotificationListener<ScrollNotification>(
                   onNotification: _handleScrollNotification,
                   child: NestedScrollView(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
                     headerSliverBuilder: (context, innerBoxIsScrolled) => [
                       SliverLayoutBuilder(
                         builder: (context, sliverConstraints) {
@@ -966,6 +970,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                           children: [
                                             PageView.builder(
                                               controller: _headerController,
+                                              physics:
+                                                  const BouncingScrollPhysics(),
                                               itemCount: allImages.length,
                                               onPageChanged: (index) {
                                                 if (sharedVideoUrl == null &&
@@ -4392,6 +4398,7 @@ class _StepItem extends ConsumerWidget {
                     height: 200,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
                       clipBehavior: Clip.none,
                       itemCount: step.imageUrls.length,
                       itemBuilder: (context, i) {
@@ -6393,6 +6400,7 @@ class _CommercialServingsDialogContentState
     ];
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

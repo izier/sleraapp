@@ -146,7 +146,7 @@ class HistoryItemBubble extends StatelessWidget {
               ),
               label: t.viewActivityAction,
               onPressed: () {
-                context.push(RouteNames.activity);
+                context.go(RouteNames.activity);
               },
             ),
           ],

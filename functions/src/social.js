@@ -22,13 +22,99 @@ function escapeHtml(value) {
 }
 
 /**
+ * Checks whether a candidate URL contains control characters, whitespace, or
+ * quote/angle-bracket characters.
+ * @param {string} str Candidate URL string.
+ * @return {boolean}
+ */
+function hasUnsafeUrlChars(str) {
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (code <= 32 || code === 127) return true;
+  }
+  return /["'<>]/.test(str);
+}
+
+/**
  * Accepts only bounded HTTPS image URLs for OpenGraph share previews.
+ * Rejects control characters, non-HTTPS schemes, quotes, and malformed URLs.
  * @param {string} rawUrl Candidate image URL.
  * @return {string} Sanitized HTTPS URL or empty string.
  */
 function sanitizeHttpsImageUrl(rawUrl) {
   const clean = safeString(rawUrl, 1000);
-  return /^https:\/\//i.test(clean) ? clean : "";
+  if (!clean || hasUnsafeUrlChars(clean)) return "";
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== "https:" || !parsed.hostname) {
+      return "";
+    }
+    return parsed.toString();
+  } catch (_) {
+    return "";
+  }
+}
+
+/**
+ * Computes rounded total cook/prep duration in minutes from explicit minute
+ * fields or by summing positive `step.timers` (stored in seconds).
+ * @param {Object=} recipeData Recipe document data.
+ * @return {number|null}
+ */
+function computeCookTimeMinutes(recipeData = {}) {
+  if (!recipeData || typeof recipeData !== "object") return null;
+
+  const totalExplicit = Number(recipeData.totalTimeMinutes);
+  if (Number.isFinite(totalExplicit) && totalExplicit > 0) {
+    return Math.round(totalExplicit);
+  }
+
+  const prepMins = Number(recipeData.prepTimeMinutes);
+  const cookMins = Number(recipeData.cookTimeMinutes);
+  const validPrep = Number.isFinite(prepMins) && prepMins > 0 ? prepMins : 0;
+  const validCook = Number.isFinite(cookMins) && cookMins > 0 ? cookMins : 0;
+  if (validPrep + validCook > 0) {
+    return Math.round(validPrep + validCook);
+  }
+
+  if (Array.isArray(recipeData.steps)) {
+    let totalSeconds = 0;
+    for (const step of recipeData.steps) {
+      if (!step || !Array.isArray(step.timers)) continue;
+      for (const sec of step.timers) {
+        const parsed = Number(sec);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          totalSeconds += parsed;
+        }
+      }
+    }
+    if (totalSeconds > 0) {
+      return Math.max(1, Math.round(totalSeconds / 60));
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Extracts up to 6 concise ingredient strings from a recipe document.
+ * @param {Array<Object>=} ingredients Raw recipe ingredients array.
+ * @return {Array<string>}
+ */
+function extractIngredientsPreview(ingredients) {
+  if (!Array.isArray(ingredients)) return [];
+  return ingredients
+      .slice(0, 6)
+      .map((ing) => {
+        if (!ing || typeof ing !== "object") return "";
+        const qtyNum = Number(ing.quantity);
+        const qty = Number.isFinite(qtyNum) && qtyNum > 0 ? `${qtyNum} ` : "";
+        const unit = ing.unit ? `${safeString(ing.unit, 20)} ` : "";
+        const name = safeString(ing.name, 80);
+        if (!name) return "";
+        return safeString(`${qty}${unit}${name}`, 140);
+      })
+      .filter(Boolean);
 }
 
 /**
@@ -45,6 +131,7 @@ function buildShareCardHtml({
   authorName = "",
   servings = null,
   stepCount = null,
+  cookTimeMinutes = null,
   ingredientsPreview = [],
   rating = null,
   tweakNote = "",
@@ -61,6 +148,7 @@ function buildShareCardHtml({
   const deepLinkUrl = targetRecipeId ?
     `https://slera.app/recipe/${encodeURIComponent(targetRecipeId)}` :
     "https://slera.app";
+  const safeDeepLinkUrl = escapeHtml(deepLinkUrl);
 
   const ogImageMeta = safeImage ?
     `  <meta property="og:image" content="${safeImage}">\n` :
@@ -75,13 +163,17 @@ function buildShareCardHtml({
   const isPostLike = type === "post" || type === "plate";
   const pills = [];
   if (isPostLike && Number.isFinite(Number(rating)) && Number(rating) > 0) {
-    pills.push(`★ ${Number(rating).toFixed(0)}/5`);
+    const clampedRating = Math.min(Math.max(Number(rating), 1), 5);
+    pills.push(`★ ${clampedRating.toFixed(0)}/5`);
+  }
+  if (Number.isFinite(Number(cookTimeMinutes)) && Number(cookTimeMinutes) > 0) {
+    pills.push(`${Math.round(Number(cookTimeMinutes))} min`);
   }
   if (Number.isFinite(Number(servings)) && Number(servings) > 0) {
-    pills.push(`${Number(servings)} servings`);
+    pills.push(`${Math.round(Number(servings))} servings`);
   }
   if (Number.isFinite(Number(stepCount)) && Number(stepCount) > 0) {
-    pills.push(`${Number(stepCount)} steps`);
+    pills.push(`${Math.round(Number(stepCount))} steps`);
   }
   if (safeAuthor) {
     pills.push(`by ${safeAuthor}`);
@@ -97,7 +189,7 @@ function buildShareCardHtml({
     `    <div class="tweak"><strong>Tweak:</strong> ${safeTweak}</div>\n` :
     "";
   const previewList = Array.isArray(ingredientsPreview) ?
-    ingredientsPreview.map((item) => escapeHtml(item)).filter(Boolean).slice(0, 6) :
+    ingredientsPreview.map((item) => escapeHtml(safeString(item, 140))).filter(Boolean).slice(0, 6) :
     [];
   const ingredientsHtml = previewList.length > 0 ?
     `    <div class="ingredients"><h3>Ingredients preview</h3><ul>${previewList.map((item) => `<li>${item}</li>`).join("")}</ul></div>\n` :
@@ -112,6 +204,7 @@ function buildShareCardHtml({
   <meta property="og:site_name" content="Slera">
   <meta property="og:title" content="${safeTitle}">
   <meta property="og:description" content="${safeDesc}">
+  <meta property="og:url" content="${safeDeepLinkUrl}">
 ${ogImageMeta}  <meta property="og:type" content="article">
   <meta name="twitter:card" content="${safeImage ? "summary_large_image" : "summary"}">
   <meta name="twitter:title" content="${safeTitle}">
@@ -140,7 +233,7 @@ ${twitterImageMeta}  <style>
     <div class="brand">Slera</div>
 ${bodyImageTag}${linkedRecipeHtml}    <h1>${safeTitle}</h1>
     <p class="desc">${safeDesc}</p>
-${pillsHtml}${tweakHtml}${ingredientsHtml}    <a class="cta" href="${escapeHtml(deepLinkUrl)}">Open in Slera</a>
+${pillsHtml}${tweakHtml}${ingredientsHtml}    <a class="cta" href="${safeDeepLinkUrl}">Open in Slera</a>
     <div class="stores">
       <a href="https://play.google.com/store/apps/details?id=app.slera">Google Play</a>
       <a href="https://slera.app">App Store</a>
@@ -150,6 +243,155 @@ ${pillsHtml}${tweakHtml}${ingredientsHtml}    <a class="cta" href="${escapeHtml(
 </html>`;
 }
 
+/**
+ * Core HTTP handler for `rendersharecard` with injectable Firestore instance
+ * for deterministic offline testing.
+ * @param {Object} req HTTP request.
+ * @param {Object} res HTTP response.
+ * @param {Object=} deps Optional dependencies (`db`).
+ * @return {Promise<*>}
+ */
+async function handleRenderShareCard(req, res, deps = {}) {
+  const dbInstance = deps.db || db;
+  const query = req.query || {};
+  const body = req.body || {};
+  const id = safeString(query.id || body.id, 180);
+  const type = safeString(query.type || body.type, 30) || "recipe";
+
+  if (!id) {
+    return res.status(400).send("Missing item ID.");
+  }
+
+  let title = "Slera Cooking";
+  let description = "AI-powered cooking companion and social recipe kitchen.";
+  let imageUrl = "";
+  let authorName = "";
+  let servings = null;
+  let stepCount = null;
+  let cookTimeMinutes = null;
+  let ingredientsPreview = [];
+  let rating = null;
+  let tweakNote = "";
+  let recipeTitle = "";
+  let recipeId = "";
+
+  try {
+    if (type === "post" || type === "plate") {
+      const doc = await dbInstance.collection("posts").doc(id).get();
+      const data = doc.exists ? (doc.data() || {}) : null;
+      if (!data || data.visibility !== "public") {
+        return res.status(404).send("Post not found.");
+      }
+      recipeTitle = safeString(data.recipeTitle, 140);
+      recipeId = safeString(data.recipeId, 128);
+      authorName = safeString(data.authorName, 80);
+      const captionPreview = safeString(data.caption, 120);
+      title = recipeTitle ?
+        `${recipeTitle} — Post by ${authorName || "Chef"}` :
+        (captionPreview || `Post by ${authorName || "Chef"}` || "Slera Post");
+      description = safeString(data.caption, 300) ||
+        "Fresh from a home kitchen on Slera.";
+      const firstPhoto = Array.isArray(data.photoUrls) ?
+        data.photoUrls[0] :
+        null;
+      imageUrl = sanitizeHttpsImageUrl(firstPhoto || data.photoUrl);
+      rating = Number(data.rating) || null;
+      tweakNote = safeString(data.tweakNote, 300);
+
+      if (recipeId) {
+        try {
+          const recipeDoc = await dbInstance
+              .collection("recipes")
+              .doc(recipeId)
+              .get();
+          if (recipeDoc.exists) {
+            const recipeData = recipeDoc.data() || {};
+            // Strictly require visibility === "public" so "draft", "private",
+            // and "unlisted" recipes never leak onto public share cards.
+            if (recipeData.visibility === "public") {
+              if (!recipeTitle) {
+                recipeTitle = safeString(recipeData.title, 140);
+              }
+              const parsedServings = Number(recipeData.servings);
+              servings = Number.isFinite(parsedServings) && parsedServings > 0 ?
+                Math.round(parsedServings) :
+                null;
+              stepCount = Array.isArray(recipeData.steps) && recipeData.steps.length > 0 ?
+                recipeData.steps.length :
+                null;
+              cookTimeMinutes = computeCookTimeMinutes(recipeData);
+              ingredientsPreview = extractIngredientsPreview(recipeData.ingredients);
+              if (!imageUrl) {
+                const fallbackRecipeImage = recipeData.mainImageUrl ||
+                  (Array.isArray(recipeData.imageUrls) ? recipeData.imageUrls[0] : null);
+                imageUrl = sanitizeHttpsImageUrl(fallbackRecipeImage);
+              }
+            }
+          }
+        } catch (_) {
+          // Graceful fallback: still render the public post card without recipe enrichment.
+        }
+      }
+    } else if (type === "bite") {
+      const doc = await dbInstance.collection("video_posts").doc(id).get();
+      if (doc.exists) {
+        const data = doc.data() || {};
+        title = safeString(data.caption, 100) || `Bite by ${safeString(data.creatorName, 50) || "Chef"}`;
+        authorName = safeString(data.creatorName, 60);
+        description = `Watch cooking bite by ${authorName || "Chef"} on Slera!`;
+        imageUrl = sanitizeHttpsImageUrl(data.thumbnail || data.creatorAvatar);
+      }
+    } else {
+      const doc = await dbInstance.collection("recipes").doc(id).get();
+      if (doc.exists) {
+        const data = doc.data() || {};
+        if (data.visibility === "public") {
+          title = safeString(data.title, 120) || "Recipe on Slera";
+          description = safeString(data.description, 300) ||
+            "Check out this recipe and pantry checklist on Slera.";
+          const rawImage = data.mainImageUrl ||
+            (Array.isArray(data.imageUrls) ? data.imageUrls[0] : null);
+          imageUrl = sanitizeHttpsImageUrl(rawImage);
+          authorName = safeString(data.authorName || data.sourceAuthor, 80);
+          const parsedServings = Number(data.servings);
+          servings = Number.isFinite(parsedServings) && parsedServings > 0 ?
+            Math.round(parsedServings) :
+            null;
+          stepCount = Array.isArray(data.steps) && data.steps.length > 0 ?
+            data.steps.length :
+            null;
+          cookTimeMinutes = computeCookTimeMinutes(data);
+          recipeId = id;
+          ingredientsPreview = extractIngredientsPreview(data.ingredients);
+        }
+      }
+    }
+  } catch (_) {
+    // Fallback to defaults on error
+  }
+
+  const html = buildShareCardHtml({
+    type,
+    id,
+    title,
+    description,
+    imageUrl,
+    authorName,
+    servings,
+    stepCount,
+    cookTimeMinutes,
+    ingredientsPreview,
+    rating,
+    tweakNote,
+    recipeTitle,
+    recipeId,
+  });
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
+  return res.status(200).send(html);
+}
+
 const rendersharecard = onRequest(
     {
       cors: true,
@@ -157,111 +399,7 @@ const rendersharecard = onRequest(
       concurrency: 80,
       maxInstances: 20,
     },
-    async (req, res) => {
-      const id = safeString(req.query.id || (req.body && req.body.id), 180);
-      const type = safeString(req.query.type || (req.body && req.body.type), 30) || "recipe";
-
-      if (!id) {
-        return res.status(400).send("Missing item ID.");
-      }
-
-      let title = "Slera Cooking";
-      let description = "AI-powered cooking companion and social recipe kitchen.";
-      let imageUrl = "";
-      let authorName = "";
-      let servings = null;
-      let stepCount = null;
-      let ingredientsPreview = [];
-      let rating = null;
-      let tweakNote = "";
-      let recipeTitle = "";
-      let recipeId = "";
-
-      try {
-        if (type === "post" || type === "plate") {
-          const doc = await db.collection("posts").doc(id).get();
-          const data = doc.exists ? (doc.data() || {}) : null;
-          if (!data || data.visibility !== "public") {
-            return res.status(404).send("Post not found.");
-          }
-          recipeTitle = safeString(data.recipeTitle, 140);
-          recipeId = safeString(data.recipeId, 128);
-          authorName = safeString(data.authorName, 80);
-          const captionPreview = safeString(data.caption, 120);
-          title = recipeTitle ?
-            `${recipeTitle} — Post by ${authorName || "Chef"}` :
-            (captionPreview || `Post by ${authorName || "Chef"}` || "Slera Post");
-          description = safeString(data.caption, 300) ||
-            "Fresh from a home kitchen on Slera.";
-          const firstPhoto = Array.isArray(data.photoUrls) ?
-            data.photoUrls[0] :
-            null;
-          imageUrl = sanitizeHttpsImageUrl(firstPhoto || data.photoUrl);
-          rating = Number(data.rating) || null;
-          tweakNote = safeString(data.tweakNote, 300);
-        } else if (type === "bite") {
-          const doc = await db.collection("video_posts").doc(id).get();
-          if (doc.exists) {
-            const data = doc.data() || {};
-            title = safeString(data.caption, 100) || `Bite by ${safeString(data.creatorName, 50) || "Chef"}`;
-            authorName = safeString(data.creatorName, 60);
-            description = `Watch cooking bite by ${authorName || "Chef"} on Slera!`;
-            imageUrl = sanitizeHttpsImageUrl(data.thumbnail || data.creatorAvatar);
-          }
-        } else {
-          const doc = await db.collection("recipes").doc(id).get();
-          if (doc.exists) {
-            const data = doc.data() || {};
-            if (data.visibility !== "private") {
-              title = safeString(data.title, 120) || "Recipe on Slera";
-              description = safeString(data.description, 300) ||
-                "Check out this recipe and pantry checklist on Slera.";
-              const rawImage = data.mainImageUrl ||
-                (Array.isArray(data.imageUrls) ? data.imageUrls[0] : null);
-              imageUrl = sanitizeHttpsImageUrl(rawImage);
-              authorName = safeString(data.authorName || data.sourceAuthor, 80);
-              servings = Number(data.servings) || null;
-              stepCount = Array.isArray(data.steps) ? data.steps.length : null;
-              recipeId = id;
-              if (Array.isArray(data.ingredients)) {
-                ingredientsPreview = data.ingredients
-                    .slice(0, 6)
-                    .map((ing) => {
-                      if (!ing || typeof ing !== "object") return "";
-                      const qty = Number(ing.quantity) > 0 ? `${ing.quantity} ` : "";
-                      const unit = ing.unit ? `${safeString(ing.unit, 20)} ` : "";
-                      const name = safeString(ing.name, 80);
-                      return `${qty}${unit}${name}`.trim();
-                    })
-                    .filter(Boolean);
-              }
-            }
-          }
-        }
-      } catch (_) {
-        // Fallback to defaults on error
-      }
-
-      const html = buildShareCardHtml({
-        type,
-        id,
-        title,
-        description,
-        imageUrl,
-        authorName,
-        servings,
-        stepCount,
-        ingredientsPreview,
-        rating,
-        tweakNote,
-        recipeTitle,
-        recipeId,
-      });
-
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
-      return res.status(200).send(html);
-    },
+    (req, res) => handleRenderShareCard(req, res),
 );
 
 const onFollowCreated = onDocumentCreated(
@@ -353,9 +491,13 @@ const onChatMessageCreated = onDocumentCreated(
 
 module.exports = {
   rendersharecard,
+  handleRenderShareCard,
   onFollowCreated,
   onChatMessageCreated,
   escapeHtml,
+  sanitizeHttpsImageUrl,
+  computeCookTimeMinutes,
+  extractIngredientsPreview,
   buildShareCardHtml,
 };
 

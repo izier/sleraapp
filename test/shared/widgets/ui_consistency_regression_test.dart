@@ -10,6 +10,7 @@ import 'package:slera/features/recipe/domain/entities/step.dart' as recipe_step;
 import 'package:slera/features/recipe_parser/domain/entities/recipe_import_job.dart';
 import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:slera/shared/widgets/inputs/smart_parser_field.dart';
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
 
@@ -169,5 +170,48 @@ void main() {
 
     expect(job.allParsedRecipes.length, 2);
     expect(job.allImportedRecipeIds, ['r1', 'r2']);
+  });
+
+  testWidgets('AppBottomSheet and AdaptiveDialog enforce BouncingScrollPhysics', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+        home: const Scaffold(
+          body: AppBottomSheet(
+            title: 'Scrollable Sheet',
+            scrollable: true,
+            child: Text('Body'),
+          ),
+        ),
+      ),
+    );
+
+    final sheetScroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    expect(sheetScroll.physics, isA<BouncingScrollPhysics>());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+        home: Scaffold(
+          body: AdaptiveDialog(
+            title: 'Dialog',
+            content: 'Body',
+            actions: [
+              AdaptiveDialogAction(
+                onPressed: () {},
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final dialogScroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    expect(dialogScroll.physics, isA<BouncingScrollPhysics>());
   });
 }

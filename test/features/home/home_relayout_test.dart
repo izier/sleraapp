@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -317,6 +318,61 @@ void main() {
         'rec_imp',
         'rec_auth',
       ]);
+    });
+
+    test('homeSavedAndImportedRecipesProvider stays AsyncLoading when streams are partially loaded and empty', () async {
+      final savedController = StreamController<List<Recipe>>();
+      final authoredController = StreamController<List<Recipe>>();
+      final importedController = StreamController<List<Recipe>>();
+      addTearDown(() async {
+        await savedController.close();
+        await authoredController.close();
+        await importedController.close();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith(
+            (ref) => _StaticAuthNotifier(
+              const AppUser(id: 'u1', email: 'u1@slera.app'),
+            ),
+          ),
+          savedRecipesProvider.overrideWith((ref) => savedController.stream),
+          userRecipesProvider('u1').overrideWith(
+            (ref) => authoredController.stream,
+          ),
+          userImportedRecipesProvider('u1').overrideWith(
+            (ref) => importedController.stream,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(homeSavedAndImportedRecipesProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      // Saved stream resolves empty while authored & imported are still loading
+      savedController.add(const []);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(homeSavedAndImportedRecipesProvider).isLoading,
+        isTrue,
+      );
+
+      // Authored resolves empty while imported is still loading
+      authoredController.add(const []);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(homeSavedAndImportedRecipesProvider).isLoading,
+        isTrue,
+      );
+
+      // All resolved -> transitions to AsyncData([])
+      importedController.add(const []);
+      await Future<void>.delayed(Duration.zero);
+      final finalState = container.read(homeSavedAndImportedRecipesProvider);
+      expect(finalState.isLoading, isFalse);
+      expect(finalState.asData?.value, isEmpty);
     });
   });
 }

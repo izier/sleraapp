@@ -10,24 +10,24 @@ void main() {
         router.resolveModels(AiModelTask.fast),
         [
           'gemini-flash-lite-latest',
-          'gemini-2.5-flash-lite',
-          'gemini-2.5-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
         ],
       );
       expect(
         router.resolveModels(AiModelTask.balanced),
         [
           'gemini-flash-latest',
-          'gemini-2.5-flash-lite',
-          'gemini-2.5-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
         ],
       );
       expect(
         router.resolveModels(AiModelTask.multimodal),
         [
           'gemini-flash-latest',
-          'gemini-2.5-flash-lite',
-          'gemini-2.5-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
         ],
       );
     });
@@ -84,15 +84,15 @@ void main() {
         },
       );
 
-      expect(output, 'ok:gemini-2.5-flash-lite');
-      expect(attempted, ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite']);
+      expect(output, 'ok:gemini-3.5-flash-lite');
+      expect(attempted, ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']);
       expect(
         router.demotedModelsForTesting,
         contains('gemini-flash-lite-latest'),
       );
       expect(
         router.resolveModels(AiModelTask.fast).first,
-        'gemini-2.5-flash-lite',
+        'gemini-3.5-flash-lite',
       );
     });
 
@@ -100,6 +100,14 @@ void main() {
       expect(
         AiModelRouter.isUnsupportedModelError(
           Exception('HTTP 404: models/foo not found'),
+        ),
+        isTrue,
+      );
+      expect(
+        AiModelRouter.isUnsupportedModelError(
+          Exception(
+            'This model models/gemini-2.5-flash-lite is no longer available to new users.',
+          ),
         ),
         isTrue,
       );

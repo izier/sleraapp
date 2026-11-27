@@ -4012,5 +4012,84 @@
         "type": "int"
       }
     }
-  }
+  },
+  "storeInstacartMultiItemDesc": "Keranjang resep multi-item Instacart",
+  "shoppingCartOpeningMultiItem": "Membuka {platform} dengan daftar lengkap Anda",
+  "@shoppingCartOpeningMultiItem": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingInStoreMode": "Di Toko",
+  "shoppingInCartSection": "Di Keranjang",
+  "shoppingLogPriceShort": "+ Harga",
+  "shoppingCapturePriceAction": "Catat harga aktual",
+  "shoppingActualPriceTitle": "Catat Harga Aktual",
+  "shoppingActualPriceLabel": "Harga aktual dibayar",
+  "shoppingActualPriceInvalid": "Masukkan harga valid lebih dari 0",
+  "shoppingStoreNameOptionalLabel": "Nama toko (opsional)",
+  "shoppingStoreNameHint": "cth. Superindo, Pasar Modern",
+  "shoppingSaveAndCheckOff": "Simpan & Centang",
+  "shoppingPriceCapturedToast": "Harga disimpan dan {item} dicentang",
+  "@shoppingPriceCapturedToast": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "shareCookCardAction": "Bagikan Kartu Masak 9:16",
+  "cookCardPreviewTitle": "Kartu Masak Slera",
+  "cookCardShareStoryAction": "Bagikan Kartu Story",
+  "cookCardShareLinkAction": "Bagikan Tautan",
+  "cookCardPerServingCost": "{cost}/porsi",
+  "@cookCardPerServingCost": {
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "cookCardSavingsEstimate": "Est. hemat {savings} vs. pesan antar",
+  "@cookCardSavingsEstimate": {
+    "placeholders": {
+      "savings": {
+        "type": "String"
+      }
+    }
+  },
+  "cookCardRescuedIngredients": "Diselamatkan dari dapur",
+  "cookCardFooterTagline": "Lihat. Masak.",
+  "cookCardExportFailed": "Gagal membuat gambar Kartu Masak",
+  "cookCardDownloaded": "Kartu Masak diunduh",
+  "kitchenSavingsTitle": "Bulan Ini di Dapur Anda",
+  "kitchenSavingsEstimateBadge": "Estimasi",
+  "kitchenSavingsWithEstimate": "Bulan ini: {meals} kali masak · {rescued} bahan terselamatkan · Est. hemat {savings} vs. pesan antar",
+  "@kitchenSavingsWithEstimate": {
+    "placeholders": {
+      "meals": {
+        "type": "int"
+      },
+      "rescued": {
+        "type": "int"
+      },
+      "savings": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenSavingsNoPriceSummary": "Bulan ini: {meals} kali masak · {rescued} bahan terselamatkan",
+  "@kitchenSavingsNoPriceSummary": {
+    "placeholders": {
+      "meals": {
+        "type": "int"
+      },
+      "rescued": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenSavingsTapPricesHint": "Ketuk harga saat belanja untuk melihat estimasi hemat pesan antar."
 }

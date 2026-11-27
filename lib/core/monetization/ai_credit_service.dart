@@ -213,7 +213,14 @@ class AiCreditService {
         remainingDaily: remainingDaily,
       );
     } catch (e, st) {
-      if (kDebugMode) {
+      const allowDebugBypass = bool.fromEnvironment(
+        'SLERA_DEBUG_BYPASS_AI_CREDITS',
+      );
+      final isTransientNetworkError =
+          e is DioException &&
+          (e.type == DioExceptionType.connectionError ||
+              e.type == DioExceptionType.connectionTimeout);
+      if (kDebugMode && (allowDebugBypass || isTransientNetworkError)) {
         Logger.warn('AiCreditService.spend using debug fallback: $e');
         return AiCreditSpendResult.allowed(
           action: action,

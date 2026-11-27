@@ -8063,4 +8063,100 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get storeInstacartMultiItemDesc => 'Multi-item Instacart recipe cart';
+
+  @override
+  String shoppingCartOpeningMultiItem(String platform) {
+    return 'Opening $platform with your full list';
+  }
+
+  @override
+  String get shoppingInStoreMode => 'In-Store';
+
+  @override
+  String get shoppingInCartSection => 'In Cart';
+
+  @override
+  String get shoppingLogPriceShort => '+ Price';
+
+  @override
+  String get shoppingCapturePriceAction => 'Log actual price';
+
+  @override
+  String get shoppingActualPriceTitle => 'Log Actual Price';
+
+  @override
+  String get shoppingActualPriceLabel => 'Actual price paid';
+
+  @override
+  String get shoppingActualPriceInvalid => 'Enter a valid price above 0';
+
+  @override
+  String get shoppingStoreNameOptionalLabel => 'Store name (optional)';
+
+  @override
+  String get shoppingStoreNameHint => 'e.g. Trader Joe\'s, Superindo';
+
+  @override
+  String get shoppingSaveAndCheckOff => 'Save & Check Off';
+
+  @override
+  String shoppingPriceCapturedToast(String item) {
+    return 'Saved price and checked off $item';
+  }
+
+  @override
+  String get shareCookCardAction => 'Share 9:16 Cook Card';
+
+  @override
+  String get cookCardPreviewTitle => 'Slera Cook Card';
+
+  @override
+  String get cookCardShareStoryAction => 'Share Story Card';
+
+  @override
+  String get cookCardShareLinkAction => 'Share Link';
+
+  @override
+  String cookCardPerServingCost(String cost) {
+    return '$cost/serving';
+  }
+
+  @override
+  String cookCardSavingsEstimate(String savings) {
+    return 'Est. $savings saved vs. takeout';
+  }
+
+  @override
+  String get cookCardRescuedIngredients => 'Rescued from pantry';
+
+  @override
+  String get cookCardFooterTagline => 'See it. Cook it.';
+
+  @override
+  String get cookCardExportFailed => 'Could not generate Cook Card image';
+
+  @override
+  String get cookCardDownloaded => 'Cook Card downloaded';
+
+  @override
+  String get kitchenSavingsTitle => 'This Month in Your Kitchen';
+
+  @override
+  String get kitchenSavingsEstimateBadge => 'Estimate';
+
+  @override
+  String kitchenSavingsWithEstimate(int meals, int rescued, String savings) {
+    return 'This month: $meals meals cooked · $rescued items rescued · Est. $savings saved vs. delivery';
+  }
+
+  @override
+  String kitchenSavingsNoPriceSummary(int meals, int rescued) {
+    return 'This month: $meals meals cooked · $rescued items rescued';
+  }
+
+  @override
+  String get kitchenSavingsTapPricesHint => 'Tap prices while shopping to estimate delivery savings.';
 }

@@ -100,6 +100,11 @@ module.exports = {
     return require("./src/social").onChatMessageCreated;
   },
 
+  // Grocery E-Commerce & Instacart IDP
+  get createinstacartrecipelink() {
+    return require("./src/instacart").createinstacartrecipelink;
+  },
+
   // Market Trends (`getregionalmarketbasket`) parked in `deferred_features/market_radar/`.
 
   // Crowdsourced Price Contributions (write triggers)

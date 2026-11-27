@@ -538,6 +538,64 @@ service cloud.firestore {
         && validOptionalTimestamp('blockedAt');
     }
 
+    // Assumed Data Model for users/{userId}/recipe_imports/{jobId}:
+    // - id: string (required, == jobId, immutable)
+    // - userId: string (required, == userId, immutable)
+    // - input: string (required, 1..20000 chars)
+    // - sourceUrl: string|null (optional, <= 1500 chars)
+    // - status: string enum (required)
+    // - createdAt: timestamp|null (optional, immutable on update)
+    // - updatedAt: timestamp|null (optional)
+    // - error: string|null (optional, <= 1000 chars)
+    // - parsedRecipe: map|null (optional, <= 40 keys)
+    // - parsedRecipes: list<map>|null (optional, <= 100 entries, each <= 40 keys & title <= 500)
+    // - importedRecipeId: string|null (optional, <= 160 chars)
+    // - importedRecipeIds: list<string>|null (optional, <= 100 entries, each 1..160 chars)
+    // - reusedExistingRecipe: bool|null (optional)
+    // - nationalPriceEstimates: list|null (optional, <= 120 entries)
+    // - priceEstimateSummary: map|null (optional, <= 20 keys)
+    function validRecipeImportParsedRecipeEntry(entry) {
+      return entry is map
+        && entry.keys().size() <= 40
+        && (!('title' in entry) || entry.title == null || (entry.title is string && entry.title.size() <= 500));
+    }
+
+    function validRecipeImportParsedRecipesList() {
+      return request.resource.data.get('parsedRecipes', null) == null ||
+        (
+          request.resource.data.parsedRecipes is list &&
+          request.resource.data.parsedRecipes.size() <= 100 &&
+          (
+            request.resource.data.parsedRecipes.size() == 0 ||
+            (
+              validRecipeImportParsedRecipeEntry(request.resource.data.parsedRecipes[0]) &&
+              validRecipeImportParsedRecipeEntry(
+                request.resource.data.parsedRecipes[request.resource.data.parsedRecipes.size() - 1]
+              )
+            )
+          )
+        );
+    }
+
+    function validRecipeImportIdList() {
+      return request.resource.data.get('importedRecipeIds', null) == null ||
+        (
+          request.resource.data.importedRecipeIds is list &&
+          request.resource.data.importedRecipeIds.size() <= 100 &&
+          (
+            request.resource.data.importedRecipeIds.size() == 0 ||
+            (
+              request.resource.data.importedRecipeIds[0] is string &&
+              request.resource.data.importedRecipeIds[0].size() > 0 &&
+              request.resource.data.importedRecipeIds[0].size() <= 160 &&
+              request.resource.data.importedRecipeIds[request.resource.data.importedRecipeIds.size() - 1] is string &&
+              request.resource.data.importedRecipeIds[request.resource.data.importedRecipeIds.size() - 1].size() > 0 &&
+              request.resource.data.importedRecipeIds[request.resource.data.importedRecipeIds.size() - 1].size() <= 160
+            )
+          )
+        );
+    }
+
     function validRecipeImportJob(userId, jobId) {
       return request.resource.data.keys().hasOnly([
           'id',
@@ -549,7 +607,9 @@ service cloud.firestore {
           'updatedAt',
           'error',
           'parsedRecipe',
+          'parsedRecipes',
           'importedRecipeId',
+          'importedRecipeIds',
           'reusedExistingRecipe',
           'nationalPriceEstimates',
           'priceEstimateSummary'
@@ -570,10 +630,13 @@ service cloud.firestore {
           'needsMoreContent'
         ]
         && validOptionalTimestamp('createdAt')
+        && (resource == null || request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null))
         && validOptionalTimestamp('updatedAt')
         && validString('error', 1000)
         && validOptionalMap('parsedRecipe', 40)
+        && validRecipeImportParsedRecipesList()
         && validString('importedRecipeId', 160)
+        && validRecipeImportIdList()
         && validOptionalBool('reusedExistingRecipe')
         && validOptionalList('nationalPriceEstimates', 120)
         && validOptionalMap('priceEstimateSummary', 20);
@@ -1877,24 +1940,33 @@ service cloud.firestore {
         && optionalNumberInRange('schemaVersion', 1, 20);
     }
 
+    function isSelfUserAiCreditAccount(accountId) {
+      return signedIn() && accountId == 'user_' + request.auth.uid;
+    }
+
     function canReadAiCreditAccount(accountId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/ai_credit_accounts/$(accountId))
         && (
           (
-            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'user'
-            && get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', '') == request.auth.uid
+            !exists(/databases/$(database)/documents/ai_credit_accounts/$(accountId))
+            && isSelfUserAiCreditAccount(accountId)
           )
           ||
           (
-            get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'household'
-            && isHouseholdMember(get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', ''))
+            exists(/databases/$(database)/documents/ai_credit_accounts/$(accountId))
+            && (
+              (
+                get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'user'
+                && get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', '') == request.auth.uid
+              )
+              ||
+              (
+                get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerType', '') == 'household'
+                && isHouseholdMember(get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.get('ownerId', ''))
+              )
+            )
           )
         );
-    }
-
-    function isSelfUserAiCreditAccount(accountId) {
-      return signedIn() && accountId == 'user_' + request.auth.uid;
     }
 
     function canReadAiCreditPeriod(accountId) {

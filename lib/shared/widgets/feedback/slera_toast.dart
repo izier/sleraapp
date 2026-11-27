@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
-import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
@@ -267,17 +266,7 @@ class SleraToast {
       }
 
       final router = GoRouter.of(navContext);
-      final isShellBranchRoot =
-          route == RouteNames.home ||
-          route.startsWith('${RouteNames.kitchen}?') ||
-          route == RouteNames.kitchen ||
-          route == RouteNames.activity ||
-          route == RouteNames.profile;
-      if (isShellBranchRoot) {
-        router.go(route, extra: extra);
-      } else {
-        router.push(route, extra: extra);
-      }
+      navigateToAppLocation(router, route, extra: extra);
     } catch (e) {
       debugPrint('SleraToast _navigateToRoute failed: $e');
     }

@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +10,7 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../lists/domain/entities/slera_list.dart';
 import '../../../lists/presentation/providers/lists_provider.dart';
 import '../../../lists/presentation/widgets/create_list_dialog.dart';
@@ -169,14 +169,13 @@ class ProfileCollectionHighlights extends ConsumerWidget {
                     padding: const EdgeInsets.all(2.5),
                     child: ClipOval(
                       child: hasCover
-                          ? CachedNetworkImage(
-                              imageUrl: collection.coverImageUrl!,
+                          ? RecipeImage(
+                              url: collection.coverImageUrl!,
+                              width: 57,
+                              height: 57,
                               fit: BoxFit.cover,
-                              memCacheWidth: 160,
-                              memCacheHeight: 160,
-                              placeholder: (_, _) =>
-                                  Container(color: ext.surfaceAltColor),
-                              errorWidget: (_, _, _) => _fallbackCover(ext),
+                              borderRadius: BorderRadius.circular(31),
+                              memCacheWidthOverride: 160,
                             )
                           : _fallbackCover(ext),
                     ),

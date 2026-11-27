@@ -6,11 +6,15 @@ import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/features/activity/presentation/providers/activity_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/pantry/presentation/providers/pantry_economy_provider.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/plates/presentation/providers/plate_providers.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
+import 'package:slera/features/profile/presentation/widgets/kitchen_savings_card.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_header.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_reposts_tab.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_user_recipes_tab.dart';
@@ -49,6 +53,15 @@ class MockAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class MockPersonalizationNotifier extends PersonalizationNotifier {
+  MockPersonalizationNotifier([this.value]);
+  final UserPersonalization? value;
+
+  @override
+  Future<UserPersonalization> build() async =>
+      value ?? UserPersonalization.empty();
 }
 
 void main() {
@@ -91,11 +104,25 @@ void main() {
     ),
   ];
 
-  Widget createTestWidget({required AsyncValue<AppUser?> authState}) {
+  Widget createTestWidget({
+    required AsyncValue<AppUser?> authState,
+    List<Map<String, dynamic>> cookingHistory = const [],
+    HouseholdPantryEconomy? pantryEconomy,
+    UserPersonalization? personalization,
+  }) {
     return ProviderScope(
       overrides: [
         appSettingsProvider.overrideWith(() => MockAppSettingsNotifier()),
         authStateProvider.overrideWith((ref) => MockAuthNotifier(authState)),
+        personalizationProvider.overrideWith(
+          () => MockPersonalizationNotifier(personalization),
+        ),
+        cookingHistoryProvider.overrideWith(
+          (ref) => Stream.value(cookingHistory),
+        ),
+        pantryEconomyProvider.overrideWithValue(
+          pantryEconomy ?? HouseholdPantryEconomy.empty(currency: 'USD'),
+        ),
         userRecipesProvider(
           'user-1',
         ).overrideWith((ref) => Stream.value(sampleRecipes)),
@@ -160,6 +187,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileHeader), findsOneWidget);
+        expect(find.byType(KitchenSavingsCard), findsOneWidget);
         expect(find.text('Edit profile'), findsOneWidget);
         final editButtonBox = tester.getSize(
           find.ancestor(
@@ -182,6 +210,111 @@ void main() {
         expect(find.byType(UserRecipeListTab), findsOneWidget);
         expect(find.text('Spaghetti Carbonara'), findsOneWidget);
         expect(find.text('Nasi Goreng Spesial'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'KitchenSavingsCard shows estimated delivery savings when priced cooking history exists',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime.now();
+        final economyWithRescues = HouseholdPantryEconomy(
+          totalEstimatedValue: 40,
+          totalItemCount: 3,
+          rescuedValue: 12,
+          rescuedServingsCount: 3,
+          currency: 'USD',
+          riceStaple: HouseholdPantryEconomy.empty().riceStaple,
+          eggStaple: HouseholdPantryEconomy.empty().eggStaple,
+          oilStaple: HouseholdPantryEconomy.empty().oilStaple,
+        );
+
+        await tester.pumpWidget(
+          createTestWidget(
+            authState: const AsyncValue.data(sampleUser),
+            personalization: UserPersonalization.empty().copyWith(
+              region: 'USA',
+              currency: 'USD',
+            ),
+            pantryEconomy: economyWithRescues,
+            cookingHistory: [
+              {
+                'completedAt': now,
+                'costTotal': 12.0,
+                'costCurrency': 'USD',
+                'costServings': 2,
+              },
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Estimate'), findsOneWidget);
+        expect(
+          find.text(
+            'This month: 1 meals cooked · 3 items rescued · Est. \$24.00 saved vs. delivery',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'KitchenSavingsCard degrades honestly without "\$0 saved" when no price data exists',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime.now();
+        final economyWithRescues = HouseholdPantryEconomy(
+          totalEstimatedValue: 0,
+          totalItemCount: 2,
+          rescuedValue: 0,
+          rescuedServingsCount: 2,
+          currency: 'USD',
+          riceStaple: HouseholdPantryEconomy.empty().riceStaple,
+          eggStaple: HouseholdPantryEconomy.empty().eggStaple,
+          oilStaple: HouseholdPantryEconomy.empty().oilStaple,
+        );
+
+        await tester.pumpWidget(
+          createTestWidget(
+            authState: const AsyncValue.data(sampleUser),
+            personalization: UserPersonalization.empty().copyWith(
+              region: 'USA',
+              currency: 'USD',
+            ),
+            pantryEconomy: economyWithRescues,
+            cookingHistory: [
+              {'completedAt': now, 'costTotal': 0.0, 'costServings': 2},
+              {'completedAt': now, 'costTotal': 0.0, 'costServings': 1},
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('\$0 saved'), findsNothing);
+        expect(find.textContaining('0 saved'), findsNothing);
+        expect(
+          find.text('This month: 2 meals cooked · 2 items rescued'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Tap prices while shopping to estimate delivery savings.',
+          ),
+          findsOneWidget,
+        );
       },
     );
 

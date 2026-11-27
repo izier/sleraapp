@@ -292,12 +292,13 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
             const SizedBox(height: AppSpacing.lg),
             Builder(
               builder: (context) {
-                final libraryRecipes =
-                    ref
-                        .watch(homeSavedAndImportedRecipesProvider)
-                        .asData
-                        ?.value ??
-                    const [];
+                final libraryAsync = ref.watch(
+                  homeSavedAndImportedRecipesProvider,
+                );
+                final isLibraryLoading = libraryAsync.isLoading;
+                final hasLibraryError =
+                    libraryAsync.hasError && !libraryAsync.hasValue;
+                final libraryRecipes = libraryAsync.asData?.value ?? const [];
                 return SleraCard.elevated(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
@@ -324,58 +325,82 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                           SleraButton.tonal(
                             size: SleraButtonSize.small,
                             label: t.exportAsJsonAction,
+                            isLoading: isLibraryLoading,
                             icon: const AppIcon(
                               AppIcons.docText,
                               size: AppIconSize.inline,
                             ),
-                            onPressed: () async {
-                              if (libraryRecipes.isEmpty) {
-                                SleraToast.info(
-                                  context,
-                                  t.exportEmptyLibraryError,
-                                );
-                                return;
-                              }
-                              await RecipeLibraryExportService.exportAndShare(
-                                recipes: libraryRecipes,
-                                format: RecipeExportFormat.json,
-                                subject: t.exportLibraryTitle,
-                              );
-                              if (context.mounted) {
-                                SleraToast.success(
-                                  context,
-                                  t.exportSuccessToast(libraryRecipes.length),
-                                );
-                              }
-                            },
+                            onPressed: isLibraryLoading
+                                ? null
+                                : () async {
+                                    if (hasLibraryError) {
+                                      SleraToast.error(
+                                        context,
+                                        t.errorSomethingWentWrong,
+                                      );
+                                      return;
+                                    }
+                                    if (libraryRecipes.isEmpty) {
+                                      SleraToast.info(
+                                        context,
+                                        t.exportEmptyLibraryError,
+                                      );
+                                      return;
+                                    }
+                                    await RecipeLibraryExportService.exportAndShare(
+                                      recipes: libraryRecipes,
+                                      format: RecipeExportFormat.json,
+                                      subject: t.exportLibraryTitle,
+                                    );
+                                    if (context.mounted) {
+                                      SleraToast.success(
+                                        context,
+                                        t.exportSuccessToast(
+                                          libraryRecipes.length,
+                                        ),
+                                      );
+                                    }
+                                  },
                           ),
                           SleraButton.outlined(
                             size: SleraButtonSize.small,
                             label: t.exportAsMarkdownAction,
+                            isLoading: isLibraryLoading,
                             icon: const AppIcon(
                               AppIcons.share,
                               size: AppIconSize.inline,
                             ),
-                            onPressed: () async {
-                              if (libraryRecipes.isEmpty) {
-                                SleraToast.info(
-                                  context,
-                                  t.exportEmptyLibraryError,
-                                );
-                                return;
-                              }
-                              await RecipeLibraryExportService.exportAndShare(
-                                recipes: libraryRecipes,
-                                format: RecipeExportFormat.markdown,
-                                subject: t.exportLibraryTitle,
-                              );
-                              if (context.mounted) {
-                                SleraToast.success(
-                                  context,
-                                  t.exportSuccessToast(libraryRecipes.length),
-                                );
-                              }
-                            },
+                            onPressed: isLibraryLoading
+                                ? null
+                                : () async {
+                                    if (hasLibraryError) {
+                                      SleraToast.error(
+                                        context,
+                                        t.errorSomethingWentWrong,
+                                      );
+                                      return;
+                                    }
+                                    if (libraryRecipes.isEmpty) {
+                                      SleraToast.info(
+                                        context,
+                                        t.exportEmptyLibraryError,
+                                      );
+                                      return;
+                                    }
+                                    await RecipeLibraryExportService.exportAndShare(
+                                      recipes: libraryRecipes,
+                                      format: RecipeExportFormat.markdown,
+                                      subject: t.exportLibraryTitle,
+                                    );
+                                    if (context.mounted) {
+                                      SleraToast.success(
+                                        context,
+                                        t.exportSuccessToast(
+                                          libraryRecipes.length,
+                                        ),
+                                      );
+                                    }
+                                  },
                           ),
                         ],
                       ),

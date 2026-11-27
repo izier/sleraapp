@@ -234,6 +234,22 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                       items[i].iconPair != null;
                   final canCollapse = shouldCollapse && hasIcon;
 
+                  if (!shouldCollapse) {
+                    return Expanded(
+                      child: SizedBox(
+                        height: double.infinity,
+                        child: _buildTabItem(
+                          context,
+                          item: items[i],
+                          index: i,
+                          activation: tabActivation,
+                          canCollapse: canCollapse,
+                          ext: ext,
+                          controller: controller,
+                        ),
+                      ),
+                    );
+                  }
                   if (controller != null) {
                     return SizedBox(
                       width: getItemWidth(i),

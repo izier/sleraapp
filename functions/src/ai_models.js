@@ -9,7 +9,7 @@ const DEFAULT_TASK_MODELS = {
 };
 
 const DEFAULT_FALLBACK_CHAIN =
-  "gemini-2.5-flash-lite,gemini-2.5-flash";
+  "gemini-3.5-flash-lite,gemini-3.8-flash";
 
 const REMOTE_CONFIG_DEFAULTS = {
   ai_model_fast: DEFAULT_TASK_MODELS.fast,
@@ -211,6 +211,7 @@ function isUnsupportedModelError(err) {
   const msg = String(err.message || err).toLowerCase();
   return (
     msg.includes("not found for api version") ||
+    msg.includes("no longer available") ||
     msg.includes("models/") && msg.includes("not found") ||
     msg.includes("404") ||
     msg.includes("unsupported model") ||

@@ -81,6 +81,12 @@ final homeSavedAndImportedRecipesProvider =
         authoredAsync.asData?.value ?? const <Recipe>[],
         savedAsync.asData?.value ?? const <Recipe>[],
       ]);
+      if (merged.isEmpty &&
+          (savedAsync.isLoading ||
+              authoredAsync.isLoading ||
+              importedAsync.isLoading)) {
+        return const AsyncLoading();
+      }
       merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return AsyncData(merged);
     });

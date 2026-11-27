@@ -104,7 +104,7 @@ class _SleraAppState extends ConsumerState<SleraApp> {
     final route = KitchenHomeWidgetService.resolveRouteFromUri(uri);
     if (route != null) {
       try {
-        ref.read(appRouterProvider).push(route);
+        navigateToAppLocation(ref.read(appRouterProvider), route);
       } catch (_) {}
     }
   }

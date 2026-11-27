@@ -26,11 +26,17 @@ import '../../../cooking/presentation/widgets/step_youtube_embed.dart';
 import '../../../home/domain/services/user_feed_affinity_service.dart';
 import '../../../home/presentation/widgets/recipe_card.dart'
     show recipeTotalDurationLabel;
+import '../../../pantry/domain/entities/pantry_line.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../social/presentation/providers/repost_provider.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 import '../../domain/entities/plate_post.dart';
 import '../providers/plate_providers.dart';
 import 'share_plate_sheet.dart';
+import 'slera_cook_card_canvas.dart';
 
 /// Social Post card supporting standalone text/photo updates & Q&A, optional
 /// quoted recipe box, optional star rating, Like, Comment, Repost (public only),
@@ -59,6 +65,58 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
   void dispose() {
     _photoController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openCookCardPreview(
+    BuildContext context,
+    PlatePost plate,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final personalization = ref.read(personalizationProvider).asData?.value;
+    final pantryLines =
+        ref.read(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
+
+    Recipe? quoted;
+    RecipeCostState? recipeCost;
+    if (plate.hasAttachedRecipe) {
+      quoted = ref.read(quotedRecipeProvider(plate.recipeId!)).asData?.value;
+      if (quoted == null) {
+        try {
+          quoted = await ref.read(quotedRecipeProvider(plate.recipeId!).future);
+        } catch (_) {}
+      }
+      if (quoted != null) {
+        final costReq = RecipeCostRequest.forRecipe(
+          quoted,
+          region: personalization?.region,
+          currency: personalization?.currency,
+        );
+        recipeCost = ref.read(recipeCostProvider(costReq));
+      }
+    }
+
+    if (!context.mounted) return;
+    final photos = plate.effectivePhotoUrls;
+    final cardData = buildInMemoryCookCardData(
+      t: t,
+      fallbackTitle: plate.recipeTitle?.trim().isNotEmpty == true
+          ? plate.recipeTitle!.trim()
+          : (plate.caption.trim().isNotEmpty
+                ? plate.caption.trim()
+                : plate.authorName),
+      photoUrl: photos.isNotEmpty ? photos.first : null,
+      recipe: quoted,
+      recipeCost: recipeCost,
+      pantryLines: pantryLines,
+      personalization: personalization,
+      rating: plate.hasRating ? plate.rating : null,
+      tweakNote: plate.tweakNote,
+      authorName: plate.authorName,
+      sharePlateId: plate.isPublic ? plate.id : null,
+      shareCaption: plate.caption.trim().isNotEmpty ? plate.caption.trim() : null,
+    );
+
+    await SleraCookCardPreviewSheet.show(context, data: cardData);
   }
 
   @override
@@ -185,6 +243,12 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                           authorName: plate.authorName,
                           caption: plate.caption,
                         ),
+                      ),
+                    if (plate.isPublic || isOwner)
+                      SleraActionSheetItem(
+                        title: t.shareCookCardAction,
+                        appIcon: AppIcons.camera,
+                        onTap: () => _openCookCardPreview(context, plate),
                       ),
                     if (isOwner) ...[
                       SleraActionSheetItem(

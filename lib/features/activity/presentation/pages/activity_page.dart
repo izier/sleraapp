@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
@@ -1212,7 +1213,11 @@ class _CalendarEntryTile extends StatelessWidget {
                     if (recipe is Recipe) {
                       context.push(RouteNames.cooking, extra: recipe);
                     } else if (item.route != null) {
-                      context.push(item.route!, extra: item.extra);
+                      if (isShellBranchLocation(item.route!)) {
+                        context.go(item.route!, extra: item.extra);
+                      } else {
+                        context.push(item.route!, extra: item.extra);
+                      }
                     }
                   },
                 )
@@ -1229,7 +1234,7 @@ class _CalendarEntryTile extends StatelessWidget {
                   final recipe = item.extra['recipe'];
                   if (item.route == RouteNames.cooking && recipe is Recipe) {
                     context.push(RouteNames.cooking, extra: recipe);
-                  } else if (item.route!.startsWith('/kitchen')) {
+                  } else if (isShellBranchLocation(item.route!)) {
                     context.go(item.route!, extra: item.extra);
                   } else {
                     context.push(item.route!, extra: item.extra);

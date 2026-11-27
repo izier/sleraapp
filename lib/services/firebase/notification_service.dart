@@ -216,7 +216,7 @@ class NotificationService {
         }
       } else {
         if (payload.contains('recipe')) {
-          rootNavigatorKey.currentContext?.push(RouteNames.home);
+          rootNavigatorKey.currentContext?.go(RouteNames.home);
         }
       }
     } catch (_) {}
@@ -236,7 +236,7 @@ class NotificationService {
     );
     if (target == null) return;
 
-    if (target.replace) {
+    if (target.replace || isShellBranchLocation(target.location)) {
       context.go(target.location, extra: target.extra);
     } else {
       context.push(target.location, extra: target.extra);

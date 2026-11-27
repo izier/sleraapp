@@ -107,4 +107,28 @@ describe("ai_models Remote Config router", () => {
     assert.equal(nextCandidates[nextCandidates.length - 1], "gemini-retired-model");
     assert.equal(isUnsupportedModelError({status: 404}), true);
   });
+
+  it("treats 'no longer available' errors as unsupported model errors and demotes them", async () => {
+    setRemoteConfigFetcherForTesting(async () => ({
+      ai_model_fast: "gemini-legacy-retired",
+      ai_model_fallback_chain: "gemini-flash-latest,gemini-3.8-flash",
+    }));
+
+    assert.equal(
+        isUnsupportedModelError(new Error("This model is no longer available for new users.")),
+        true,
+    );
+
+    const attempted = [];
+    const {modelName} = await runWithModelFallback("fast", async (candidate) => {
+      attempted.push(candidate);
+      if (candidate === "gemini-legacy-retired") {
+        throw new Error("gemini-legacy-retired is no longer available");
+      }
+      return "ok";
+    });
+
+    assert.equal(modelName, "gemini-flash-lite-latest");
+    assert.deepEqual(attempted, ["gemini-legacy-retired", "gemini-flash-lite-latest"]);
+  });
 });

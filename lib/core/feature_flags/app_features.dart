@@ -145,6 +145,14 @@ enum AppFeature {
     remoteConfigKey: 'feature_ads_enabled',
     displayName: 'In-App Advertisements',
     isBudgetCritical: false,
+  ),
+
+  // --- Commerce Integrations ---
+  /// Multi-item Instacart IDP Recipe Page link export (US/CA).
+  instacartIdp(
+    remoteConfigKey: 'feature_instacart_idp_enabled',
+    displayName: 'Instacart Multi-Item Cart',
+    isBudgetCritical: false,
   );
 
   const AppFeature({

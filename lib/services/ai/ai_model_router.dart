@@ -29,7 +29,7 @@ class AiModelRouter {
   static const String defaultBalancedModel = 'gemini-flash-latest';
   static const String defaultMultimodalModel = 'gemini-flash-latest';
   static const String defaultFallbackChain =
-      'gemini-2.5-flash-lite,gemini-2.5-flash';
+      'gemini-3.5-flash-lite,gemini-3.8-flash';
 
   final RemoteConfigService? _remoteConfig;
   final Map<String, String> Function()? _configOverridesProvider;
@@ -137,6 +137,7 @@ class AiModelRouter {
     return msg.contains('404') ||
         msg.contains('not found for api version') ||
         (msg.contains('models/') && msg.contains('not found')) ||
+        msg.contains('no longer available') ||
         msg.contains('unsupported model') ||
         msg.contains('unknown model') ||
         msg.contains('model is not supported') ||

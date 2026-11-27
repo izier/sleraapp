@@ -119,6 +119,11 @@ final latestRecipeImportJobProvider = StreamProvider.autoDispose
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
 class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
+  final Set<String> _cancelledJobIds = <String>{};
+  bool _isStopping = false;
+
+  bool _isJobCancelled(String jobId) => _cancelledJobIds.contains(jobId);
+
   @override
   Future<RecipeImportJob?> build() async {
     final userId = ref.watch(currentUserIdProvider);
@@ -130,7 +135,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       next,
     ) {
       if (next.hasValue) {
-        state = AsyncData(next.value);
+        final job = next.value;
+        if (job != null &&
+            (_isJobCancelled(job.id) || (_isStopping && job.isBusy))) {
+          return;
+        }
+        state = AsyncData(job);
         return;
       }
       if (next.hasError) {
@@ -138,7 +148,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
     }, fireImmediately: true);
 
-    return ref.read(latestJobProvider).asData?.value;
+    final initial = ref.read(latestJobProvider).asData?.value;
+    if (initial != null && _isJobCancelled(initial.id)) {
+      return null;
+    }
+    return initial;
   }
 
   Future<void> parse(String input, {String? locale}) async {
@@ -174,7 +188,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           fileName: 'pasted-backup.json',
           locale: locale,
         );
-        if (importedCount <= 0) {
+        if (importedCount <= 0 &&
+            state.asData?.value?.status != RecipeImportStatus.importError &&
+            !state.hasError) {
           await _rejectBeforeSpend(
             user.id,
             trimmed,
@@ -267,66 +283,86 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       Logger.warn('Recipe duplicate check by URL skipped: $e');
     }
     if (existing != null) {
-      final jobId = await ref
-          .read(recipeImportServiceProvider)
-          .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-      await ref
-          .read(recipeImportServiceProvider)
-          .updateJobStatus(
-            user.id,
-            jobId,
-            RecipeImportStatus.imported,
-            parsedRecipe: existing is RecipeModel
-                ? existing
-                : RecipeModel.fromMap(existing.id, {
-                    'title': existing.title,
-                    'description': existing.description,
-                    'ingredients': existing.ingredients
-                        .map(
-                          (e) => {
-                            'id': e.id,
-                            'name': e.name,
-                            'displayName': e.displayName,
-                            'quantity': e.quantity,
-                            'unit': e.unit,
-                            'note': e.note,
-                            'ingredientId': e.ingredientId,
-                          },
-                        )
-                        .toList(),
-                    'steps': existing.steps
-                        .map(
-                          (e) => {
-                            'index': e.index,
-                            'instruction': e.instruction,
-                            'timers': e.timers,
-                            'imageUrls': e.imageUrls,
-                            'videoUrls': e.videoUrls,
-                            'videoTimestamp': e.videoTimestamp,
-                            'videoEndTimestamp': e.videoEndTimestamp,
-                          },
-                        )
-                        .toList(),
-                    'authorId': existing.authorId,
-                    'createdAt': existing.createdAt,
-                    'servings': existing.servings,
-                    'sourceType': existing.sourceType,
-                    'sourceUrl': existing.sourceUrl,
-                    'sourceAuthor': existing.sourceAuthor,
-                    'originalLanguage': existing.originalLanguage,
-                    'tags': existing.tags,
-                    'imageUrls': existing.imageUrls,
-                    'videoUrl': existing.videoUrl,
-                    'mainImageUrl': existing.mainImageUrl,
-                    'thumbnailUrl': existing.thumbnailUrl,
-                    'translations': existing.translations,
-                  }),
-            importedRecipeId: existing.id,
-            reusedExistingRecipe: true,
-          );
+      final service = ref.read(recipeImportServiceProvider);
+      final jobId = await service.createJob(
+        userId: user.id,
+        input: trimmed,
+        sourceUrl: sourceUrl,
+      );
+      try {
+        await service.updateJobStatus(
+          user.id,
+          jobId,
+          RecipeImportStatus.imported,
+          parsedRecipe: existing is RecipeModel
+              ? existing
+              : RecipeModel.fromMap(existing.id, {
+                  'title': existing.title,
+                  'description': existing.description,
+                  'ingredients': existing.ingredients
+                      .map(
+                        (e) => {
+                          'id': e.id,
+                          'name': e.name,
+                          'displayName': e.displayName,
+                          'quantity': e.quantity,
+                          'unit': e.unit,
+                          'note': e.note,
+                          'ingredientId': e.ingredientId,
+                        },
+                      )
+                      .toList(),
+                  'steps': existing.steps
+                      .map(
+                        (e) => {
+                          'index': e.index,
+                          'instruction': e.instruction,
+                          'timers': e.timers,
+                          'imageUrls': e.imageUrls,
+                          'videoUrls': e.videoUrls,
+                          'videoTimestamp': e.videoTimestamp,
+                          'videoEndTimestamp': e.videoEndTimestamp,
+                        },
+                      )
+                      .toList(),
+                  'authorId': existing.authorId,
+                  'createdAt': existing.createdAt,
+                  'servings': existing.servings,
+                  'sourceType': existing.sourceType,
+                  'sourceUrl': existing.sourceUrl,
+                  'sourceAuthor': existing.sourceAuthor,
+                  'originalLanguage': existing.originalLanguage,
+                  'tags': existing.tags,
+                  'imageUrls': existing.imageUrls,
+                  'videoUrl': existing.videoUrl,
+                  'mainImageUrl': existing.mainImageUrl,
+                  'thumbnailUrl': existing.thumbnailUrl,
+                  'translations': existing.translations,
+                }),
+          importedRecipeId: existing.id,
+          reusedExistingRecipe: true,
+        );
+      } catch (e, st) {
+        Logger.error(
+          'RecipeParserController: Duplicate URL fast-path update failed',
+          e,
+          st,
+        );
+        await _markJobErrorSafely(
+          service: service,
+          userId: user.id,
+          jobId: jobId,
+          message: _importErrorMessage(e),
+          originalError: e,
+          originalStackTrace: st,
+        );
+      }
       return;
     }
 
+    // `parsed_cache` is server-only (`TECH_SECURITY_RULES.md`); compute
+    // `inputHash` for job tracking while backend `scrapevideometadata` checks
+    // `parsed_cache` authoritatively during schemaOnly lookup.
     final canonical = canonicalizeRecipeUrl(sourceUrl);
     final inputHash =
         canonical?.cacheHash ??
@@ -340,53 +376,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               ),
             )
             .toString();
-    final legacyHash = canonical?.legacyHash;
-    DocumentSnapshot<Map<String, dynamic>>? cachedDoc;
-    try {
-      cachedDoc = await FirebaseFirestore.instance
-          .collection('parsed_cache')
-          .doc(inputHash)
-          .get();
-      if (!cachedDoc.exists &&
-          legacyHash != null &&
-          legacyHash != inputHash) {
-        final legacyDoc = await FirebaseFirestore.instance
-            .collection('parsed_cache')
-            .doc(legacyHash)
-            .get();
-        if (legacyDoc.exists) {
-          cachedDoc = legacyDoc;
-        }
-      }
-    } catch (e) {
-      Logger.warn('Parser cache read skipped: $e');
-    }
-
-    if (cachedDoc != null && cachedDoc.exists && cachedDoc.data() != null) {
-      final data = cachedDoc.data()!;
-      final jobId = await ref
-          .read(recipeImportServiceProvider)
-          .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-      final cachedRawRecipes = data['recipes'];
-      final cachedRecipes = cachedRawRecipes is List && cachedRawRecipes.isNotEmpty
-          ? cachedRawRecipes
-                .whereType<Map>()
-                .map(
-                  (entry) => RecipeModel.fromMap(
-                    '',
-                    Map<String, dynamic>.from(entry),
-                  ).copyWith(authorId: user.id),
-                )
-                .toList()
-          : [RecipeModel.fromMap('', data).copyWith(authorId: user.id)];
-      await _completeParsedRecipesImport(
-        userId: user.id,
-        jobId: jobId,
-        recipes: cachedRecipes,
-        locale: locale,
-      );
-      return;
-    }
 
     final isVideoUrl = isVideoRecipeSourceUrl(sourceUrl);
     WebRecipeExtraction? prefetchedExtraction;
@@ -567,13 +556,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       input: label,
       sourceUrl: null,
     );
-    await _completeParsedRecipesImport(
+    return await _completeParsedRecipesImport(
       userId: user.id,
       jobId: jobId,
       recipes: result.recipes,
       locale: locale,
     );
-    return result.recipes.length;
   }
 
   Future<int> parseLocalBackupFilePath(
@@ -874,6 +862,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     String? tempUploadedUrl;
 
     try {
+      if (_isJobCancelled(jobId)) return;
       await service.updateJobStatus(
         userId,
         jobId,
@@ -899,6 +888,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           mimeType: mimeType,
           extension: ext,
         );
+        if (_isJobCancelled(jobId)) return;
         result = await service.scrapeVideoMetadata(
           tempUploadedUrl,
           sharedText: additionalContext,
@@ -909,9 +899,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           ..['sourceUrl'] = null;
       }
 
+      if (_isJobCancelled(jobId)) return;
       if (result['needsMoreContent'] == true) {
         final reason = result['reason']?.toString();
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -929,6 +921,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
       if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -945,6 +938,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         locale: locale,
       );
     } catch (e, st) {
+      if (_isJobCancelled(jobId)) return;
       Logger.error('Local video recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
       await _markJobErrorSafely(
@@ -978,6 +972,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final parser = ref.read(aiServiceProvider);
 
     try {
+      if (_isJobCancelled(jobId)) return;
       await service.updateJobStatus(
         userId,
         jobId,
@@ -986,6 +981,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       final optimizedParts = <RecipeMediaPart>[];
       for (final img in images) {
+        if (_isJobCancelled(jobId)) return;
         try {
           final opt = await optimizer.optimizeRecipeImage(img.bytes);
           optimizedParts.add(
@@ -996,15 +992,18 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         }
       }
 
+      if (_isJobCancelled(jobId)) return;
       final result = await parser.processMedia(
         mediaParts: optimizedParts,
         additionalContext: additionalContext,
         locale: locale,
       );
 
+      if (_isJobCancelled(jobId)) return;
       if (result['needsMoreContent'] == true) {
         final reason = result['reason']?.toString();
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1022,6 +1021,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
       if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1038,6 +1038,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         locale: locale,
       );
     } catch (e, st) {
+      if (_isJobCancelled(jobId)) return;
       Logger.error('Local image recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
       await _markJobErrorSafely(
@@ -1058,12 +1059,33 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     String message, {
     RecipeImportStatus status = RecipeImportStatus.needsMoreContent,
   }) async {
-    final jobId = await ref
-        .read(recipeImportServiceProvider)
-        .createJob(userId: userId, input: input, sourceUrl: sourceUrl);
-    await ref
-        .read(recipeImportServiceProvider)
-        .updateJobStatus(userId, jobId, status, error: message);
+    final service = ref.read(recipeImportServiceProvider);
+    final jobId = await service.createJob(
+      userId: userId,
+      input: input,
+      sourceUrl: sourceUrl,
+    );
+    try {
+      await service.updateJobStatus(userId, jobId, status, error: message);
+    } catch (e, st) {
+      Logger.error(
+        'RecipeParserController: _rejectBeforeSpend updateJobStatus failed',
+        e,
+        st,
+      );
+      if (status != RecipeImportStatus.error) {
+        await _markJobErrorSafely(
+          service: service,
+          userId: userId,
+          jobId: jobId,
+          message: message,
+          originalError: e,
+          originalStackTrace: st,
+        );
+      } else {
+        state = AsyncError(e, st);
+      }
+    }
   }
 
   Future<void> _runTextParsingJob(
@@ -1077,6 +1099,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final service = ref.read(recipeImportServiceProvider);
 
     try {
+      if (_isJobCancelled(jobId)) return;
       await service.updateJobStatus(
         userId,
         jobId,
@@ -1085,9 +1108,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       final parser = ref.read(aiServiceProvider);
       final result = await parser.process(trimmed, locale: locale);
+      if (_isJobCancelled(jobId)) return;
       if (result['needsMoreContent'] == true) {
         final reason = result['reason']?.toString();
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1105,6 +1130,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
       if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1121,6 +1147,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         locale: locale,
       );
     } catch (e, st) {
+      if (_isJobCancelled(jobId)) return;
       Logger.error('Text recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
       await _markJobErrorSafely(
@@ -1147,6 +1174,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final service = ref.read(recipeImportServiceProvider);
 
     try {
+      if (_isJobCancelled(jobId)) return;
       var parserInput = trimmed;
       final sharedText = recipeImportAdditionalContextFromInput(trimmed);
       Map<String, dynamic>? jsonLd;
@@ -1157,6 +1185,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         jobId,
         RecipeImportStatus.processing,
       );
+      if (_isJobCancelled(jobId)) return;
 
       if (_isVideoOnlyRecipeSource(sourceUrl)) {
         final isYouTubeSource =
@@ -1254,11 +1283,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
         // 2. Cloud Function universal video pipeline (YouTube, Shorts, TikTok, Instagram,
         // Facebook, X, Reddit video+audio, Pinterest, Vimeo, Dailymotion, Streamable, direct MP4).
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
           RecipeImportStatus.processing,
         );
+        if (_isJobCancelled(jobId)) return;
         Map<String, dynamic> result;
         var backendCacheHit = false;
         try {
@@ -1303,11 +1334,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           } catch (_) {}
         }
 
+        if (_isJobCancelled(jobId)) return;
         if (result['needsMoreContent'] == true) {
           final reason = result['reason']?.toString();
           final fallback = _localizationsFor(locale).errorLinkUnavailable;
 
           await _refundCredit(creditSpend);
+          if (_isJobCancelled(jobId)) return;
           await service.updateJobStatus(
             userId,
             jobId,
@@ -1340,6 +1373,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
         if (recipes.isEmpty) {
           await _refundCredit(creditSpend);
+          if (_isJobCancelled(jobId)) return;
           await service.updateJobStatus(
             userId,
             jobId,
@@ -1545,11 +1579,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         }
       }
 
+      if (_isJobCancelled(jobId)) return;
       if (result['needsMoreContent'] == true) {
         final reason = result['reason']?.toString();
         final fallback = _localizationsFor(locale).errorLinkUnavailable;
 
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1573,6 +1609,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       if (recipes.isEmpty) {
         await _refundCredit(creditSpend);
+        if (_isJobCancelled(jobId)) return;
         await service.updateJobStatus(
           userId,
           jobId,
@@ -1605,6 +1642,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         skipWrite: backendCacheHit,
       );
     } catch (e, st) {
+      if (_isJobCancelled(jobId)) return;
       Logger.error('Recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
       var errorMessage = e.toString();
@@ -1626,10 +1664,15 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         errorMessage = loc.errorTooManyAttemptsRateLimit;
       } else if (errorMessage.contains('permission-denied') ||
           errorMessage.contains('PERMISSION_DENIED')) {
-        // If we have a parsed recipe, it means the main operation succeeded but a background task failed.
-        // We should only show this error if we don't have a result yet.
+        // Only ignore as a non-fatal background permission error if THIS job
+        // has already transitioned out of busy state with a parsed recipe.
         final currentJob = state.asData?.value;
-        if (currentJob?.parsedRecipe == null) {
+        final isSameJobCompleted =
+            currentJob != null &&
+            currentJob.id == jobId &&
+            !currentJob.isBusy &&
+            currentJob.parsedRecipe != null;
+        if (!isSameJobCompleted) {
           errorMessage = loc.errorAiQuotaPermissionDenied;
         } else {
           // Silent failure for background tasks if main parsing succeeded
@@ -1716,26 +1759,26 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     await ref.read(aiCreditServiceProvider).refund(creditSpend);
   }
 
-  Future<void> _completeParsedRecipesImport({
+  Future<int> _completeParsedRecipesImport({
     required String userId,
     required String jobId,
     required List<RecipeModel> recipes,
     required String? locale,
   }) async {
-    if (recipes.isEmpty) return;
+    if (recipes.isEmpty || _isJobCancelled(jobId)) return 0;
     final service = ref.read(recipeImportServiceProvider);
     final primary = recipes.first;
 
-    await service.updateJobStatus(
-      userId,
-      jobId,
-      RecipeImportStatus.importing,
-      parsedRecipe: primary,
-      parsedRecipes: recipes,
-      reusedExistingRecipe: false,
-    );
-
     try {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.importing,
+        parsedRecipe: primary,
+        parsedRecipes: recipes,
+        reusedExistingRecipe: false,
+      );
+
       final personalization =
           ref.read(personalizationProvider).asData?.value ??
           UserPersonalization.empty();
@@ -1749,6 +1792,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final importedIds = <String>[];
       final importedRecipes = <RecipeModel>[];
       for (final recipe in recipes) {
+        if (_isJobCancelled(jobId)) return 0;
         final recipeId = await service.importParsedRecipe(
           recipe,
           sourceJobId: jobId,
@@ -1759,6 +1803,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         importedRecipes.add(recipe.copyWith(id: recipeId));
       }
 
+      if (_isJobCancelled(jobId)) return 0;
       final primaryImported = importedRecipes.first;
       final primaryId = importedIds.first;
       await service.updateJobStatus(
@@ -1818,16 +1863,39 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           }
         }
       }
-    } catch (e) {
-      await service.updateJobStatus(
-        userId,
-        jobId,
-        RecipeImportStatus.importError,
-        error: _importErrorMessage(e),
-        parsedRecipe: primary,
-        parsedRecipes: recipes,
-        reusedExistingRecipe: false,
-      );
+      return importedIds.length;
+    } catch (e, st) {
+      if (_isJobCancelled(jobId)) return 0;
+      final errorMessage = _importErrorMessage(e);
+      try {
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.importError,
+          error: errorMessage,
+          parsedRecipe: primary,
+          parsedRecipes: recipes,
+          reusedExistingRecipe: false,
+        );
+      } catch (_) {
+        try {
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.importError,
+            error: errorMessage,
+            reusedExistingRecipe: false,
+          );
+        } catch (fallbackError, fallbackSt) {
+          Logger.error(
+            'RecipeParserController: Failed to transition import job to importError',
+            fallbackError,
+            fallbackSt,
+          );
+          state = AsyncError(e, st);
+        }
+      }
+      return 0;
     }
   }
 
@@ -1853,10 +1921,22 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (user == null) return;
 
     final currentJob = state.asData?.value;
-    if (currentJob != null && currentJob.isBusy) {
+    final includeJobId =
+        (currentJob != null && currentJob.isBusy) ? currentJob.id : null;
+    if (includeJobId != null) {
+      _cancelledJobIds.add(includeJobId);
+    }
+    state = const AsyncData(null);
+
+    _isStopping = true;
+    try {
       await ref
           .read(recipeImportServiceProvider)
-          .deleteJob(user.id, currentJob.id);
+          .deleteBusyJobs(user.id, includeJobId: includeJobId);
+    } catch (e) {
+      if (kDebugMode) print('RecipeParserController: Job stop failed: $e');
+    } finally {
+      _isStopping = false;
     }
   }
 

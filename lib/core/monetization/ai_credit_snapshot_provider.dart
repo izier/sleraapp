@@ -451,8 +451,11 @@ class AiCreditSnapshot {
   static String accountIdForUser(AppUser user, {DateTime? now}) {
     final effectiveTier = user.effectiveSubscriptionTier(now: now);
     final entitlement = AiCreditPolicy.entitlementFor(effectiveTier);
-    final householdId = user.currentHouseholdId;
-    if (entitlement.isPooled && householdId != null && householdId.isNotEmpty) {
+    final householdId = user.currentHouseholdId?.trim();
+    if (entitlement.isPooled &&
+        householdId != null &&
+        householdId.isNotEmpty &&
+        !householdId.startsWith('private_')) {
       return 'household_$householdId';
     }
     return 'user_${user.id}';

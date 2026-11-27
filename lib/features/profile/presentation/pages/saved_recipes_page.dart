@@ -23,8 +23,13 @@ class SavedRecipesPage extends ConsumerWidget {
 
   Future<void> _showExportSheet(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final recipes =
-        ref.read(homeSavedAndImportedRecipesProvider).asData?.value ?? const [];
+    final recipesAsync = ref.read(homeSavedAndImportedRecipesProvider);
+    if (recipesAsync.isLoading) return;
+    if (recipesAsync.hasError && !recipesAsync.hasValue) {
+      SleraToast.error(context, t.errorSomethingWentWrong);
+      return;
+    }
+    final recipes = recipesAsync.asData?.value ?? const [];
     if (recipes.isEmpty) {
       SleraToast.info(context, t.exportEmptyLibraryError);
       return;
@@ -92,6 +97,7 @@ class SavedRecipesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
+    final recipesAsync = ref.watch(homeSavedAndImportedRecipesProvider);
 
     return Scaffold(
       body: NestedScrollView(
@@ -110,7 +116,9 @@ class SavedRecipesPage extends ConsumerWidget {
               SleraIconButton.ghost(
                 appIcon: AppIcons.share,
                 tooltip: t.exportLibraryTitle,
-                onPressed: () => _showExportSheet(context, ref),
+                onPressed: recipesAsync.isLoading
+                    ? null
+                    : () => _showExportSheet(context, ref),
               ),
             ],
           ),

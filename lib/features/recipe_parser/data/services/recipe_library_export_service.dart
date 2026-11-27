@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../shared/utils/web_download_helper.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/step.dart';
@@ -207,7 +210,7 @@ class RecipeLibraryExportService {
     return file.writeAsString(content, flush: true);
   }
 
-  static Future<File> exportAndShare({
+  static Future<File?> exportAndShare({
     required List<Recipe> recipes,
     required RecipeExportFormat format,
     String? subject,
@@ -215,7 +218,58 @@ class RecipeLibraryExportService {
     DateTime? now,
     String prefix = 'slera-recipes',
     Future<ShareResult> Function(ShareParams params)? shareDelegate,
+    bool Function({
+      required Uint8List bytes,
+      required String fileName,
+      required String mimeType,
+    })?
+    webDownloadDelegate,
+    bool? isWebOverride,
   }) async {
+    final mimeType = format == RecipeExportFormat.json
+        ? 'application/json'
+        : 'text/markdown';
+    final isWeb = isWebOverride ?? kIsWeb;
+
+    if (isWeb && directory == null) {
+      final fileName = fileNameFor(format: format, now: now, prefix: prefix);
+      final content = format == RecipeExportFormat.json
+          ? buildJsonExport(recipes, exportedAt: now)
+          : buildMarkdownExport(recipes, exportedAt: now);
+      final bytes = Uint8List.fromList(utf8.encode(content));
+      final resolvedSubject = subject ?? fileName;
+      final xFile = XFile.fromData(bytes, mimeType: mimeType, name: fileName);
+      final params = ShareParams(
+        files: [xFile],
+        subject: resolvedSubject,
+      );
+      Future<void> triggerFallbackDownload() async {
+        final downloader = webDownloadDelegate ?? triggerWebFileDownload;
+        final downloaded = downloader(
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+        );
+        if (!downloaded) {
+          await Clipboard.setData(ClipboardData(text: content));
+        }
+      }
+
+      try {
+        final result = shareDelegate != null
+            ? await shareDelegate(params).timeout(const Duration(seconds: 4))
+            : await SharePlus.instance
+                  .share(params)
+                  .timeout(const Duration(seconds: 4));
+        if (result.status == ShareResultStatus.unavailable) {
+          await triggerFallbackDownload();
+        }
+      } catch (_) {
+        await triggerFallbackDownload();
+      }
+      return null;
+    }
+
     final file = await writeExportFile(
       recipes: recipes,
       format: format,
@@ -223,9 +277,6 @@ class RecipeLibraryExportService {
       now: now,
       prefix: prefix,
     );
-    final mimeType = format == RecipeExportFormat.json
-        ? 'application/json'
-        : 'text/markdown';
     final xFile = XFile(file.path, mimeType: mimeType);
     final params = ShareParams(
       files: [xFile],

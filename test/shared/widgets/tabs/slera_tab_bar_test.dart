@@ -290,5 +290,33 @@ void main() {
         expect(find.text('Lists'), findsNothing);
       },
     );
+
+    testWidgets(
+      'does not overflow when container width shrinks abruptly on 2-tab bar',
+      (tester) async {
+        Widget buildSized(double width) => buildTestApp(
+          SizedBox(
+            width: width,
+            child: SleraTabBar<int>(
+              selectedValue: 0,
+              onChanged: (_) {},
+              items: const [
+                SleraTabItem(value: 0, label: 'Cook Log'),
+                SleraTabItem(value: 1, label: "Friends' Plates"),
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildSized(520));
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(buildSized(350));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

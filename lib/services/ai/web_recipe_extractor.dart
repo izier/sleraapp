@@ -174,9 +174,10 @@ class WebRecipeExtraction {
 }
 
 class WebRecipeExtractor {
-  WebRecipeExtractor(this._dio);
+  WebRecipeExtractor(this._dio, {this.isWebOverride});
 
   final Dio _dio;
+  final bool? isWebOverride;
 
   static const _maxPageTextLength = 12000;
   static const _maxRegionLength = 36000;
@@ -202,6 +203,12 @@ class WebRecipeExtractor {
           videoPlatform: videoPlatformForUrl(url),
           videoId: _videoIdFromUrl(url),
         );
+      }
+
+      // On Flutter Web, direct browser GET requests to third-party recipe blogs
+      // trigger CORS console errors before the backend `schemaOnly` lookup runs.
+      if (isWebOverride ?? kIsWeb) {
+        return null;
       }
 
       final candidateUrls = <String>[url];

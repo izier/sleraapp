@@ -33,6 +33,9 @@ class ShoppingPage extends ConsumerWidget {
       }
       return Scaffold(
         body: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
           slivers: [
             SliverAppBar.large(
               leadingWidth: SleraBackButton.appBarLeadingWidth,
@@ -62,6 +65,7 @@ class ShoppingPage extends ConsumerWidget {
 
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = shoppingStandaloneUsesBoundedContentForWidth(width);
+    final inStoreMode = ref.watch(shoppingInStoreModeProvider);
 
     return Scaffold(
       body: CustomScrollView(
@@ -79,6 +83,16 @@ class ShoppingPage extends ConsumerWidget {
             surfaceTintColor: AppColors.transparent,
             scrolledUnderElevation: 0,
             actions: [
+              SleraIconButton.tonal(
+                appIcon: AppIcons.store,
+                selected: inStoreMode,
+                tooltip: t.shoppingInStoreMode,
+                onPressed: () {
+                  ref.read(shoppingInStoreModeProvider.notifier).state =
+                      !inStoreMode;
+                },
+              ),
+              const SizedBox(width: AppSpacing.xs6),
               SleraIconButton.tonal(
                 appIcon: AppIcons.add,
                 tooltip: t.shoppingAddItem,

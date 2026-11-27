@@ -554,6 +554,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               backgroundColor: ext.cardColor,
                               body: PageView.builder(
                                 controller: _pageController,
+                                physics: const BouncingScrollPhysics(),
                                 itemCount: steps.length,
                                 onPageChanged: (index) {
                                   setState(() {
@@ -564,6 +565,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                   return LayoutBuilder(
                                     builder: (context, constraints) {
                                       return SingleChildScrollView(
+                                        physics: const BouncingScrollPhysics(),
                                         padding: const EdgeInsets.all(
                                           AppSpacing.md,
                                         ),
@@ -624,6 +626,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
+                physics: const BouncingScrollPhysics(),
                 itemCount: steps.length,
                 onPageChanged: (index) {
                   setState(() {
@@ -642,6 +645,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           return SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
                                 minHeight: constraints.maxHeight,
