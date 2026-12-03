@@ -32,9 +32,21 @@ class ZeroWasteExpiryService {
 
   String getExpiryBadgeLabel(DateTime expirationDate, {DateTime? now}) {
     final referenceDate = now ?? DateTime.now();
-    final diffDays = expirationDate.difference(referenceDate).inDays;
+    final today = DateTime(
+      referenceDate.year,
+      referenceDate.month,
+      referenceDate.day,
+    );
+    final expiryDay = DateTime(
+      expirationDate.year,
+      expirationDate.month,
+      expirationDate.day,
+    );
+    final diffDays = expiryDay.difference(today).inDays;
 
-    if (diffDays <= 0) {
+    if (diffDays < 0) {
+      return '🔴 Expired';
+    } else if (diffDays == 0) {
       return '🔴 Expires Today';
     } else if (diffDays == 1) {
       return '🔴 Expires Tomorrow';

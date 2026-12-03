@@ -116,6 +116,7 @@ class RecipeCookingState {
     this.checkedIngredients = const {},
     this.adjustedQuantities = const {},
     required this.updatedAt,
+    this.startedAt,
     this.alarmActive = false,
     this.handsFreeMode = false,
     this.largeTypeMode = false,
@@ -127,6 +128,7 @@ class RecipeCookingState {
   final Set<String> checkedIngredients;
   final Map<String, double> adjustedQuantities;
   final DateTime updatedAt;
+  final DateTime? startedAt;
   final bool alarmActive;
   final bool handsFreeMode;
   final bool largeTypeMode;
@@ -138,6 +140,7 @@ class RecipeCookingState {
     Set<String>? checkedIngredients,
     Map<String, double>? adjustedQuantities,
     DateTime? updatedAt,
+    DateTime? startedAt,
     bool? alarmActive,
     bool? handsFreeMode,
     bool? largeTypeMode,
@@ -149,6 +152,7 @@ class RecipeCookingState {
       checkedIngredients: checkedIngredients ?? this.checkedIngredients,
       adjustedQuantities: adjustedQuantities ?? this.adjustedQuantities,
       updatedAt: updatedAt ?? this.updatedAt,
+      startedAt: startedAt ?? this.startedAt,
       alarmActive: alarmActive ?? this.alarmActive,
       handsFreeMode: handsFreeMode ?? this.handsFreeMode,
       largeTypeMode: largeTypeMode ?? this.largeTypeMode,
@@ -163,6 +167,7 @@ class RecipeCookingState {
       'checkedIngredients': checkedIngredients.toList(),
       'adjustedQuantities': adjustedQuantities,
       'updatedAt': Timestamp.fromDate(updatedAt),
+      if (startedAt != null) 'startedAt': Timestamp.fromDate(startedAt!),
       'alarmActive': alarmActive,
       'handsFreeMode': handsFreeMode,
       'largeTypeMode': largeTypeMode,
@@ -179,6 +184,7 @@ class RecipeCookingState {
       'checkedIngredients': checkedIngredients.toList(),
       'adjustedQuantities': adjustedQuantities,
       'updatedAtMillis': updatedAt.millisecondsSinceEpoch,
+      if (startedAt != null) 'startedAtMillis': startedAt!.millisecondsSinceEpoch,
       'alarmActive': alarmActive,
       'handsFreeMode': handsFreeMode,
       'largeTypeMode': largeTypeMode,
@@ -610,12 +616,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
       return;
     }
 
+    final now = DateTime.now();
     final newSession = RecipeCookingState(
       recipe: recipe,
       currentStepIndex: 0,
       timers: _createTimersForStep(recipe, 0),
       checkedIngredients: {},
-      updatedAt: DateTime.now(),
+      updatedAt: now,
+      startedAt: now,
     );
 
     state = state.copyWith(
@@ -891,14 +899,26 @@ class CookingNotifier extends StateNotifier<CookingState> {
           }
         }
 
+        final postCookByLineId = <String, ({double quantity, bool wasDeleted})>{};
         for (final entry in workingLines.entries) {
           final lineRef = lineRefs[entry.key];
           if (lineRef == null) continue;
           final lineQty = _doubleFromAny(entry.value['quantity']?['value']);
           if (entry.value['status'] == 'empty' || lineQty <= 0) {
+            postCookByLineId[entry.key] = (quantity: 0.0, wasDeleted: true);
             transaction.delete(lineRef);
           } else {
+            entry.value['lastModifiedByCookId'] = historyRef.id;
+            postCookByLineId[entry.key] = (quantity: lineQty, wasDeleted: false);
             transaction.set(lineRef, entry.value, SetOptions(merge: false));
+          }
+        }
+        for (final restoration in pantryRestorations) {
+          final lineId = restoration['lineId']?.toString() ?? '';
+          final postState = postCookByLineId[lineId];
+          if (postState != null) {
+            restoration['postCookQuantity'] = postState.quantity;
+            restoration['wasDeleted'] = postState.wasDeleted;
           }
         }
 
@@ -964,13 +984,17 @@ class CookingNotifier extends StateNotifier<CookingState> {
     }
 
     try {
+      final rawElapsed = session.startedAt != null
+          ? DateTime.now().difference(session.startedAt!)
+          : Duration.zero;
+      final elapsedMinutes = rawElapsed.inMinutes.clamp(0, 720);
       ref
           .read(kitchenMetricsTrackerProvider)
           .trackMealCookedCompleted(
             recipeId: recipeId,
             householdId: householdId,
             servings: recipe.servings,
-            duration: const Duration(minutes: 30),
+            duration: Duration(minutes: elapsedMinutes),
           );
     } catch (_) {}
 
@@ -1084,7 +1108,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
         stackTrace: st,
       );
       Logger.error('recordLeftovers failed for $recipeId', e, st);
-      return false;
+      rethrow;
     }
   }
 
@@ -1149,11 +1173,17 @@ class CookingNotifier extends StateNotifier<CookingState> {
         final restorations = history['pantryRestorations'];
         if (householdId.isEmpty || restorations is! List) return false;
 
-        var restoredAny = false;
+        final pendingRestores =
+            <({
+              DocumentReference<Map<String, dynamic>> ref,
+              Map<String, dynamic> restoration,
+              Map<String, dynamic> data,
+            })>[];
         for (final raw in restorations) {
           if (raw is! Map) continue;
-          final lineId = raw['lineId']?.toString() ?? '';
-          final data = raw['data'];
+          final restoration = Map<String, dynamic>.from(raw);
+          final lineId = restoration['lineId']?.toString() ?? '';
+          final data = restoration['data'];
           if (lineId.isEmpty || data is! Map) continue;
 
           final lineRef = firestore
@@ -1161,9 +1191,35 @@ class CookingNotifier extends StateNotifier<CookingState> {
               .doc(householdId)
               .collection('pantry_lines')
               .doc(lineId);
+          pendingRestores.add((
+            ref: lineRef,
+            restoration: restoration,
+            data: Map<String, dynamic>.from(data),
+          ));
+        }
+
+        if (pendingRestores.isEmpty) return false;
+
+        // Read all current pantry lines before issuing any writes in the transaction.
+        final currentSnapshots = await Future.wait(
+          pendingRestores.map((item) => transaction.get(item.ref)),
+        );
+
+        var restoredAny = false;
+        for (var i = 0; i < pendingRestores.length; i++) {
+          final item = pendingRestores[i];
+          final currentSnap = currentSnapshots[i];
+          if (!canSafelyRestorePantryLine(
+            restoration: item.restoration,
+            historyId: historyId,
+            currentlyExists: currentSnap.exists,
+            currentData: currentSnap.data(),
+          )) {
+            continue;
+          }
           transaction.set(
-            lineRef,
-            Map<String, dynamic>.from(data),
+            item.ref,
+            item.data,
             SetOptions(merge: false),
           );
           restoredAny = true;
@@ -2137,10 +2193,51 @@ RecipeCookingState _cookingStateFromMap({
       data['adjustedQuantities'],
     ),
     updatedAt: updatedAt,
+    startedAt: dateTimeFromCookingValue(
+      data['startedAt'] ?? data['startedAtMillis'],
+    ),
     alarmActive: data['alarmActive'] == true,
     handsFreeMode: data['handsFreeMode'] == true,
     largeTypeMode: data['largeTypeMode'] == true,
   );
+}
+
+@visibleForTesting
+bool canSafelyRestorePantryLine({
+  required Map<String, dynamic> restoration,
+  required String historyId,
+  required bool currentlyExists,
+  Map<String, dynamic>? currentData,
+}) {
+  final wasDeleted = restoration['wasDeleted'] == true;
+  if (wasDeleted) {
+    // If the line was deleted during the cook but now exists again,
+    // another member restocked or re-added it.
+    return !currentlyExists;
+  }
+
+  if (!currentlyExists || currentData == null) {
+    // Line was depleted/deleted after the cook.
+    return false;
+  }
+
+  final lastCookId = currentData['lastModifiedByCookId']?.toString();
+  if (lastCookId != historyId) {
+    return false;
+  }
+
+  if (restoration.containsKey('postCookQuantity')) {
+    final expectedQty = (restoration['postCookQuantity'] as num?)?.toDouble();
+    final currentQty =
+        ((currentData['quantity'] as Map?)?['value'] as num?)?.toDouble();
+    if (expectedQty != null &&
+        currentQty != null &&
+        (currentQty - expectedQty).abs() > 1e-6) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 Map<String, dynamic> _normalizeCookingMap(Map raw) {

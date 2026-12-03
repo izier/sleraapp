@@ -51,7 +51,7 @@ class ShoppingPage extends ConsumerWidget {
               useSliver: true,
               isFullPage: true,
               iconPair: AppIcons.shopping,
-              title: t.browseAsGuest,
+              title: t.guestShoppingTitle,
               message: t.guestKitchenDescription,
               action: SleraButton.filled(
                 label: t.guestSignInAction,

@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -113,11 +113,54 @@ String _dayKey(DateTime date) {
   return '${local.year}-$month-$day';
 }
 
+@visibleForTesting
+tz.Location resolveLocalTimeZoneLocation({
+  DateTime? now,
+}) {
+  final sample = now ?? DateTime.now();
+  final locations = tz.timeZoneDatabase.locations;
+  final rawName = sample.timeZoneName.trim();
+  if (rawName.isNotEmpty && locations.containsKey(rawName)) {
+    return locations[rawName]!;
+  }
+
+  const preferredByOffsetHours = <int, List<String>>{
+    7: ['Asia/Jakarta', 'Asia/Bangkok'],
+    8: ['Asia/Singapore', 'Asia/Makassar', 'Asia/Hong_Kong'],
+    9: ['Asia/Tokyo', 'Asia/Seoul'],
+    0: ['UTC', 'Europe/London'],
+    -5: ['America/New_York'],
+    -8: ['America/Los_Angeles'],
+    1: ['Europe/Berlin', 'Europe/Paris'],
+    10: ['Australia/Sydney'],
+  };
+  final preferred =
+      preferredByOffsetHours[sample.timeZoneOffset.inHours] ?? const <String>[];
+  for (final candidate in preferred) {
+    final loc = locations[candidate];
+    if (loc != null &&
+        loc.currentTimeZone.offset == sample.timeZoneOffset) {
+      return loc;
+    }
+  }
+
+  for (final loc in locations.values) {
+    if (loc.currentTimeZone.offset == sample.timeZoneOffset) {
+      return loc;
+    }
+  }
+  return tz.UTC;
+}
+
 void _ensureTimeZonesInitialized() {
   if (_timeZonesInitialized) return;
   tz_data.initializeTimeZones();
+  tz.setLocalLocation(resolveLocalTimeZoneLocation());
   _timeZonesInitialized = true;
 }
+
+@visibleForTesting
+void ensureTimeZonesInitializedForTest() => _ensureTimeZonesInitialized();
 
 class PantryExpiryNotificationScheduler {
   PantryExpiryNotificationScheduler({

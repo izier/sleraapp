@@ -7,17 +7,24 @@ import 'package:slera/features/recipe/data/models/recipe_model.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/services/feature_flags/feature_flag_service.dart';
 
+import '../../features/auth/presentation/providers/auth_provider.dart';
+
 const String kOfflineRecipeBoxName = 'saved_recipes_offline_cache';
 const int kFreeTierOfflineRecipeLimit = 5;
 
 final offlineRecipeCacheServiceProvider = Provider((ref) {
-  return OfflineRecipeCacheService(ref);
+  return OfflineRecipeCacheService(
+    ref,
+    () => ref.read(currentUserIdProvider),
+  );
 });
 
 class OfflineRecipeCacheService {
-  OfflineRecipeCacheService([this._ref]);
+  OfflineRecipeCacheService([this._ref, String? Function()? currentUserId])
+    : _currentUserId = currentUserId;
 
   final Ref? _ref;
+  final String? Function()? _currentUserId;
   Box? _box;
 
   Future<Box> _getBox() async {
@@ -63,8 +70,10 @@ class OfflineRecipeCacheService {
       }
       final model = recipe is RecipeModel ? recipe : RecipeModel.fromRecipe(recipe);
       final sanitizedData = _sanitizeForHive(model.toMap());
+      final ownerUid = _currentUserId?.call()?.trim();
       await box.put(recipe.id, {
         'cachedAt': DateTime.now().millisecondsSinceEpoch,
+        if (ownerUid != null && ownerUid.isNotEmpty) 'ownerUid': ownerUid,
         'data': sanitizedData,
       });
       Logger.log('OFFLINE_CACHE: Cached recipe ${recipe.id} - ${recipe.title}');
@@ -97,11 +106,20 @@ class OfflineRecipeCacheService {
     return value;
   }
 
+  bool _isVisibleToCurrentUser(Map entry) {
+    final activeUid = _currentUserId?.call()?.trim();
+    if (activeUid == null || activeUid.isEmpty) return true;
+    final entryOwner = entry['ownerUid']?.toString().trim();
+    if (entryOwner == null || entryOwner.isEmpty) return false;
+    return entryOwner == activeUid;
+  }
+
   Future<Recipe?> getCachedRecipe(String recipeId) async {
     try {
       final box = await _getBox();
       final entry = box.get(recipeId);
       if (entry is! Map) return null;
+      if (!_isVisibleToCurrentUser(entry)) return null;
       final data = entry['data'];
       if (data is! Map) return null;
       return RecipeModel.fromMap(recipeId, Map<String, dynamic>.from(data));
@@ -117,7 +135,9 @@ class OfflineRecipeCacheService {
       final recipes = <Recipe>[];
       for (final key in box.keys) {
         final entry = box.get(key);
-        if (entry is Map && entry['data'] is Map) {
+        if (entry is Map &&
+            _isVisibleToCurrentUser(entry) &&
+            entry['data'] is Map) {
           final recipe = RecipeModel.fromMap(
             key.toString(),
             Map<String, dynamic>.from(entry['data'] as Map),

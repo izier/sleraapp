@@ -726,6 +726,125 @@ const deletehousehold = onRequest(
     },
 );
 
+/**
+ * Deletes all documents in a Firestore collection in batches.
+ * @param {FirebaseFirestore.CollectionReference} collectionRef
+ * @return {Promise<number>}
+ */
+async function deleteCollectionDocs(collectionRef) {
+  const snapshot = await collectionRef.get();
+  if (snapshot.empty) return 0;
+  const maxBatchSize = 400;
+  for (let i = 0; i < snapshot.docs.length; i += maxBatchSize) {
+    const chunk = snapshot.docs.slice(i, i + maxBatchSize);
+    const batch = db.batch();
+    for (const doc of chunk) {
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
+  }
+  return snapshot.size;
+}
+
+const prepareaccountdeletion = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 40,
+      maxInstances: 10,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyServerAuth(req, true);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const uid = decoded.uid;
+      const householdsLeft = [];
+      const householdsTransferred = [];
+      const householdsDeleted = [];
+
+      const memberHouseholdsSnap = await db
+          .collection("households")
+          .where("memberIds", "array-contains", uid)
+          .get();
+
+      const candidateIds = new Set(memberHouseholdsSnap.docs.map((d) => d.id));
+      candidateIds.add(`private_${uid}`);
+
+      for (const householdId of candidateIds) {
+        const householdRef = db.collection("households").doc(householdId);
+        const outcome = await db.runTransaction(async (transaction) => {
+          const snapshot = await transaction.get(householdRef);
+          if (!snapshot.exists) {
+            return {action: "missing"};
+          }
+          const data = snapshot.data() || {};
+          const memberIds = Array.isArray(data.memberIds) ?
+            data.memberIds.map((id) => safeString(id, 128)).filter(Boolean) :
+            [];
+          const remainingMembers = memberIds.filter((id) => id !== uid);
+
+          if (remainingMembers.length > 0 && !householdId.startsWith("private_")) {
+            const updates = {
+              memberIds: remainingMembers,
+              updatedAt: FieldValue.serverTimestamp(),
+            };
+            const transferred = safeString(data.ownerId, 128) === uid;
+            if (transferred) {
+              updates.ownerId = remainingMembers[0];
+            }
+            transaction.update(householdRef, updates);
+            return {action: "left", transferred};
+          }
+
+          return {action: "delete"};
+        });
+
+        if (outcome.action === "left") {
+          householdsLeft.push(householdId);
+          if (outcome.transferred) {
+            householdsTransferred.push(householdId);
+          }
+        } else if (outcome.action === "delete") {
+          await deleteCollectionDocs(householdRef.collection("pantry_lines"));
+          await deleteCollectionDocs(householdRef.collection("pantry_events"));
+          const listRef = db.collection("shopping_lists").doc(householdId);
+          await deleteCollectionDocs(listRef.collection("items"));
+          await listRef.delete();
+          await householdRef.delete();
+          householdsDeleted.push(householdId);
+        }
+      }
+
+      // Erase client-immutable user_metrics events and parent doc
+      const metricsRef = db.collection("user_metrics").doc(uid);
+      await deleteCollectionDocs(metricsRef.collection("events"));
+      await metricsRef.delete();
+
+      await db.collection("account_deletion_requests").doc(uid).set({
+        uid,
+        status: "completed",
+        requestedAt: FieldValue.serverTimestamp(),
+        completedAt: FieldValue.serverTimestamp(),
+        householdsLeft,
+        householdsTransferred,
+        householdsDeleted,
+      }, {merge: true});
+
+      return res.status(200).json({
+        ok: true,
+        householdsLeft,
+        householdsTransferred,
+        householdsDeleted,
+      });
+    },
+);
+
 module.exports = {
   invitehouseholdmember,
   removehouseholdmember,
@@ -736,5 +855,6 @@ module.exports = {
   createhousehold,
   switchhousehold,
   deletehousehold,
+  prepareaccountdeletion,
 };
 

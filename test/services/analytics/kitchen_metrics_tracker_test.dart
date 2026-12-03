@@ -32,7 +32,8 @@ void main() {
 
       expect(mockAnalytics.loggedEvents.length, equals(1));
       expect(mockAnalytics.loggedEvents.first['name'], equals('recipe_import_started'));
-      expect(mockAnalytics.loggedEvents.first['params']['url'], equals('https://youtube.com/watch?v=12345'));
+      expect(mockAnalytics.loggedEvents.first['params']['sourceType'], equals('youtube'));
+      expect(mockAnalytics.loggedEvents.first['params'].containsKey('url'), isFalse);
     });
 
     test('Metric 1: trackImportCompleted logs recipe_import_completed', () async {

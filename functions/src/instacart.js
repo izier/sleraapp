@@ -51,7 +51,7 @@ function resolvePartnerLinkbackUrl(rawUrl) {
     const host = (parsed.hostname || "").toLowerCase();
     if (
       parsed.protocol === "https:" &&
-      (host === "slera.app" || host.endsWith(".slera.app"))
+      (host === "slera.web.app" || host === "slera.app" || host.endsWith(".slera.app"))
     ) {
       return parsed.toString();
     }

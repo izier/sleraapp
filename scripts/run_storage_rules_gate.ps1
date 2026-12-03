@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$port = 9199
+$storagePort = 9199
+$firestorePort = 8085
 $projectId = 'sleraapp'
 
 function Get-ListeningProcessIds {
@@ -16,8 +17,11 @@ function Get-ListeningProcessIds {
   return @($connections | Select-Object -ExpandProperty OwningProcess -Unique)
 }
 
-function Stop-StorageEmulator {
-  param([int] $Port)
+function Stop-EmulatorPort {
+  param(
+    [int] $Port,
+    [string] $Kind
+  )
 
   foreach ($processId in Get-ListeningProcessIds -Port $Port) {
     if (-not $processId -or $processId -eq 0) {
@@ -26,12 +30,12 @@ function Stop-StorageEmulator {
 
     $process = Get-CimInstance Win32_Process -Filter "ProcessId = $processId"
     $commandLine = $process.CommandLine
-    $isStorageEmulator =
-      $commandLine -like '*storage-emulator*' -or
+    $isEmulator =
+      $commandLine -like "*$Kind-emulator*" -or
       ($process.Name -eq 'java.exe' -and $commandLine -like "*--port $Port*" -and $commandLine -like "*$projectId*")
 
-    if (-not $isStorageEmulator) {
-      throw "Port $Port is already used by PID $processId ($($process.Name)); refusing to stop a non-Storage-emulator process."
+    if (-not $isEmulator) {
+      throw "Port $Port is already used by PID $processId ($($process.Name)); refusing to stop a non-emulator process."
     }
 
     Stop-Process -Id $processId -Force
@@ -41,13 +45,15 @@ function Stop-StorageEmulator {
 
 Push-Location $repoRoot
 try {
-  Stop-StorageEmulator -Port $port
+  Stop-EmulatorPort -Port $storagePort -Kind 'storage'
+  Stop-EmulatorPort -Port $firestorePort -Kind 'cloud-firestore'
 
-  & npx.cmd -y firebase-tools@latest emulators:exec --only storage "mocha test/firestore_rules/storage_rules.test.cjs"
+  & npx.cmd -y firebase-tools@latest emulators:exec --only firestore,storage "mocha test/firestore_rules/storage_rules.test.cjs"
   $testExitCode = $LASTEXITCODE
 }
 finally {
-  Stop-StorageEmulator -Port $port
+  Stop-EmulatorPort -Port $storagePort -Kind 'storage'
+  Stop-EmulatorPort -Port $firestorePort -Kind 'cloud-firestore'
   Pop-Location
 }
 

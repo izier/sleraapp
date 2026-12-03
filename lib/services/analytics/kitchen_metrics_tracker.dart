@@ -10,40 +10,53 @@ class KitchenMetricsTracker {
   // Metric 1: Import-to-Recipe Completion
   // --------------------
   Future<void> trackImportStarted({
-    required String url,
+    String? url,
     required String sourceType,
+    String? attemptId,
+    bool? isGuest,
   }) async {
     await _analyticsService.logEvent('recipe_import_started', params: {
-      'url': url,
       'sourceType': sourceType,
+      if (attemptId != null && attemptId.isNotEmpty) 'attemptId': attemptId,
+      'isGuest': ?isGuest,
     });
   }
 
   Future<void> trackImportCompleted({
-    required String url,
+    String? url,
     required String recipeId,
     required Duration duration,
     int ingredientCount = 0,
     int stepCount = 0,
+    String? attemptId,
+    String? sourceType,
+    bool? isGuest,
   }) async {
+    if (recipeId.trim().isEmpty || recipeId == 'scraped_recipe') return;
     await _analyticsService.logEvent('recipe_import_completed', params: {
-      'url': url,
       'recipeId': recipeId,
-      'durationMs': duration.inMilliseconds,
+      'durationMs': duration.inMilliseconds.clamp(0, 86400000),
       'ingredientCount': ingredientCount,
       'stepCount': stepCount,
+      if (attemptId != null && attemptId.isNotEmpty) 'attemptId': attemptId,
+      if (sourceType != null && sourceType.isNotEmpty) 'sourceType': sourceType,
+      'isGuest': ?isGuest,
     });
   }
 
   Future<void> trackImportFailed({
-    required String url,
-    required String reason,
+    String? url,
+    String? reason,
     String? errorCode,
+    String? attemptId,
+    String? sourceType,
+    bool? isGuest,
   }) async {
     await _analyticsService.logEvent('recipe_import_failed', params: {
-      'url': url,
-      'reason': reason,
       'errorCode': errorCode ?? 'unknown',
+      if (attemptId != null && attemptId.isNotEmpty) 'attemptId': attemptId,
+      if (sourceType != null && sourceType.isNotEmpty) 'sourceType': sourceType,
+      'isGuest': ?isGuest,
     });
   }
 

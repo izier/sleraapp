@@ -39,7 +39,7 @@ List<Widget> buildIngredientTiles({
                   AppIcons.docText,
                   size: AppIconSize.inline,
                 ),
-                label: 'Paste / Note',
+                label: t.pasteNoteAction,
                 size: SleraButtonSize.small,
               )
             : null,
@@ -90,7 +90,7 @@ List<Widget> buildStepTiles({
                   AppIcons.docText,
                   size: AppIconSize.inline,
                 ),
-                label: 'Paste / Note',
+                label: t.pasteNoteAction,
                 size: SleraButtonSize.small,
               )
             : null,

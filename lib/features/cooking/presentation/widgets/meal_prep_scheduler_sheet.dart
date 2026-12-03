@@ -26,7 +26,7 @@ class MealPrepSchedulerSheet extends ConsumerStatefulWidget {
     required List<Recipe> initialRecipes,
   }) {
     final t = AppLocalizations.of(context);
-    final title = t?.mealPrepBatchTitle ?? '🍱 Meal Prep Batch & Order';
+    final title = t?.mealPrepBatchTitle ?? 'Meal Prep Batch & Order';
     return AppBottomSheet.show<void>(
       context: context,
       title: title,
@@ -266,7 +266,17 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               // Phase Header
               Row(
                 children: [
-                  Text(phase.emoji, style: AppTypography.headline),
+                  AppIcon(
+                    switch (phase) {
+                      MealPrepPhaseType.miseEnPlace => AppIcons.edit,
+                      MealPrepPhaseType.marinateAndSeason => AppIcons.recipes,
+                      MealPrepPhaseType.longCookKickoff => AppIcons.timer,
+                      MealPrepPhaseType.activeCooking => AppIcons.cook,
+                      MealPrepPhaseType.portionAndStore => AppIcons.pantry,
+                    },
+                    size: AppIconSize.control,
+                    color: ext.primaryText,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(

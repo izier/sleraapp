@@ -274,7 +274,7 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                               await AdaptiveDialog.showConfirmation(
                                 context: context,
                                 title: t.delete,
-                                message: t.plateDeletedSuccess,
+                                message: t.deletePostConfirmation,
                                 confirmText: t.delete,
                                 isDestructive: true,
                               );

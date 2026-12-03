@@ -25,6 +25,29 @@ const {
 } = require("./config");
 
 /**
+ * Derives a human-readable source attribution fallback from a recipe URL.
+ * @param {string|null|undefined} sourceUrl Canonical source URL.
+ * @return {string|null}
+ */
+function sourceAuthorFallbackFromUrl(sourceUrl) {
+  const clean = safeHttpUrl(sourceUrl);
+  if (!clean) return null;
+  try {
+    const host = new URL(clean).hostname.toLowerCase().replace(/^www\./, "");
+    if (!host) return null;
+    if (host.includes("youtube.com") || host === "youtu.be") return "YouTube";
+    if (host.includes("tiktok.com")) return "TikTok";
+    if (host.includes("instagram.com") || host === "instagr.am") {
+      return "Instagram";
+    }
+    if (host.includes("facebook.com") || host === "fb.watch") return "Facebook";
+    return host;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
  * @param {*} raw Raw recipe payload from the client preview.
  * @param {Object=} options Author and visibility defaults.
  * @return {Object}
@@ -32,6 +55,7 @@ const {
 function cleanParsedRecipeImport(raw, options = {}) {
   const authorId = safeString(options.authorId, 128) || SOURCE_IMPORT_AUTHOR_ID;
   const visibility = options.visibility === "public" ? "public" : "private";
+  const importedBy = safeString(options.importedBy, 128);
   const source = raw && typeof raw === "object" ? raw : {};
   const rawSourceUrl = safeHttpUrl(source.sourceUrl) || null;
   const canonicalSource = rawSourceUrl ? canonicalizeRecipeUrl(rawSourceUrl) : null;
@@ -53,21 +77,32 @@ function cleanParsedRecipeImport(raw, options = {}) {
     imageUrls.filter((url) => url !== mainImageUrl) :
     imageUrls;
 
+  const videoDurationNum = Number(source.videoDurationSeconds);
+  const videoDurationSeconds =
+    Number.isFinite(videoDurationNum) && videoDurationNum > 0 ?
+      Math.min(86400, Math.floor(videoDurationNum)) :
+      null;
+
   const recipe = {
     title,
     description: safeString(source.description, 3000),
     ingredients,
     steps,
     authorId,
+    ...(importedBy ? {importedBy} : {}),
     createdAt: FieldValue.serverTimestamp(),
     servings: clampedInt(source.servings, 1, 100, 1),
-    sourceType: "imported",
+    sourceType: safeString(options.sourceType, 32) || (sourceUrl ? "imported" : "manual"),
     sourceUrl,
-    sourceAuthor: safeString(source.sourceAuthor, 300) || null,
+    sourceAuthor:
+      safeString(source.sourceAuthor, 300) ||
+      sourceAuthorFallbackFromUrl(sourceUrl) ||
+      null,
     originalLanguage: safeString(source.originalLanguage, 100) || "en",
     tags: cleanStringList(source.tags, 30, 50).map((tag) => tag.toLowerCase()),
     imageUrls: remainingImageUrls.slice(0, 29),
     videoUrl: safeHttpUrl(source.videoUrl),
+    ...(videoDurationSeconds ? {videoDurationSeconds} : {}),
     mainImageUrl,
     thumbnailUrl: safeHttpUrl(source.thumbnailUrl),
     notes: safeString(source.notes, 3000) || null,
@@ -530,9 +565,16 @@ const importparsedrecipe = onRequest(
 
       const body = req.body || {};
       const payload = body.recipe || body;
-      const cleaned = cleanParsedRecipeImport(payload, {
+      const hasPublicSourceUrl = Boolean(safeHttpUrl(payload && payload.sourceUrl));
+      const cleaned = cleanParsedRecipeImport(payload, hasPublicSourceUrl ? {
+        authorId: SOURCE_IMPORT_AUTHOR_ID,
+        visibility: "public",
+        importedBy: decoded.uid,
+        sourceType: "imported",
+      } : {
         authorId: decoded.uid,
         visibility: "private",
+        sourceType: "manual",
       });
       if (cleaned.error || !cleaned.recipe) {
         return res.status(400).json({error: cleaned.error || "invalid_recipe"});

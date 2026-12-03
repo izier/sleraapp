@@ -109,4 +109,27 @@ describe("Creator Recipe Claim Validation Tests", () => {
     assert.equal(cleaned.recipe.visibility, "private");
     assert.equal(cleaned.recipe.sourceUrl, "https://example.com/noodles");
   });
+
+  it("cleanParsedRecipeImport credits external_source, sets public visibility, and derives sourceAuthor for URL imports", () => {
+    const cleaned = cleanParsedRecipeImport(
+        {
+          title: "Garlic Butter Spaghetti",
+          ingredients: [{name: "spaghetti", quantity: 200, unit: "g"}],
+          steps: [{stepNumber: 1, instruction: "Toss pasta in garlic butter"}],
+          sourceUrl: "https://www.youtube.com/watch?v=abc123",
+        },
+        {
+          authorId: "external_source",
+          visibility: "public",
+          importedBy: "uid_importer",
+        },
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.ok(cleaned.recipe);
+    assert.equal(cleaned.recipe.authorId, "external_source");
+    assert.equal(cleaned.recipe.importedBy, "uid_importer");
+    assert.equal(cleaned.recipe.visibility, "public");
+    assert.equal(cleaned.recipe.sourceAuthor, "YouTube");
+  });
 });

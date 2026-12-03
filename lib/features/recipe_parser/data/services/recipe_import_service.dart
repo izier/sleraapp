@@ -206,6 +206,7 @@ class RecipeImportService {
       throw StateError('not-authenticated');
     }
 
+    final startTime = DateTime.now();
     final response = await _dio.post<Map<String, dynamic>>(
       CloudFunctionsConfig.endpoint('importparsedrecipe'),
       data: {
@@ -229,6 +230,19 @@ class RecipeImportService {
     if (recipeId == null || recipeId.isEmpty) {
       throw StateError('recipe-import-failed');
     }
+    final sourceUrl = recipe.sourceUrl?.trim() ?? '';
+    final sourceType = sourceUrl.isEmpty
+        ? 'manual_or_backup'
+        : (WebRecipeExtractor.videoPlatformForUrl(sourceUrl) ?? 'web');
+    await _metricsTracker?.trackImportCompleted(
+      recipeId: recipeId,
+      duration: DateTime.now().difference(startTime),
+      ingredientCount: recipe.ingredients.length,
+      stepCount: recipe.steps.length,
+      attemptId: sourceJobId,
+      sourceType: sourceType,
+      isGuest: _auth.currentUser?.isAnonymous ?? false,
+    );
     for (final entry in _estimateGroups(nationalPriceEstimates).entries) {
       final groupRegion = entry.key.$1;
       final groupCurrency = entry.key.$2;
@@ -253,20 +267,19 @@ class RecipeImportService {
     String url, {
     String? sharedText,
   }) async {
-    final startTime = DateTime.now();
     final detectedPlatform =
         WebRecipeExtractor.videoPlatformForUrl(url) ?? 'web';
     await _metricsTracker?.trackImportStarted(
-      url: url,
       sourceType: detectedPlatform,
+      isGuest: _auth.currentUser?.isAnonymous ?? false,
     );
 
     final idToken = await _auth.currentUser?.getIdToken();
     if (idToken == null || idToken.isEmpty) {
       await _metricsTracker?.trackImportFailed(
-        url: url,
-        reason: 'not-authenticated',
         errorCode: 'UNAUTHENTICATED',
+        sourceType: detectedPlatform,
+        isGuest: _auth.currentUser?.isAnonymous ?? false,
       );
       throw StateError('not-authenticated');
     }
@@ -289,24 +302,18 @@ class RecipeImportService {
       final data = response.data ?? const {};
       if (data['needsMoreContent'] == true) {
         await _metricsTracker?.trackImportFailed(
-          url: url,
-          reason: data['reason']?.toString() ?? 'insufficient-evidence',
           errorCode: 'NEEDS_MORE_CONTENT',
-        );
-      } else {
-        await _metricsTracker?.trackImportCompleted(
-          url: url,
-          recipeId: data['id']?.toString() ?? 'scraped_recipe',
-          duration: DateTime.now().difference(startTime),
+          sourceType: detectedPlatform,
+          isGuest: _auth.currentUser?.isAnonymous ?? false,
         );
       }
 
       return data;
     } catch (e) {
       await _metricsTracker?.trackImportFailed(
-        url: url,
-        reason: e.toString(),
         errorCode: 'HTTP_ERROR',
+        sourceType: detectedPlatform,
+        isGuest: _auth.currentUser?.isAnonymous ?? false,
       );
       rethrow;
     }
@@ -441,6 +448,8 @@ class RecipeImportService {
       'tags': recipe.tags,
       'imageUrls': recipe.imageUrls,
       'videoUrl': recipe.videoUrl,
+      if (recipe.videoDurationSeconds != null)
+        'videoDurationSeconds': recipe.videoDurationSeconds,
       'mainImageUrl': recipe.mainImageUrl,
       'thumbnailUrl': recipe.thumbnailUrl,
       'notes': recipe.notes,

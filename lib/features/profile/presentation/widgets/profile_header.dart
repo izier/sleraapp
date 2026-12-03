@@ -148,7 +148,7 @@ class ProfileHeader extends ConsumerWidget {
                     ? user.username
                     : user.id;
                 Clipboard.setData(
-                  ClipboardData(text: 'https://slera.app/@$handle'),
+                  ClipboardData(text: 'https://slera.web.app/@$handle'),
                 );
                 SleraToast.success(context, t.profileLinkCopied);
               },

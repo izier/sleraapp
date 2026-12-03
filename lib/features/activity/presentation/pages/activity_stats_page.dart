@@ -22,6 +22,7 @@ import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../profile/presentation/widgets/kitchen_savings_card.dart';
 import '../providers/activity_provider.dart';
 import 'activity_page.dart';
 
@@ -100,7 +101,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
               useSliver: true,
               isFullPage: true,
               iconPair: AppIcons.chartBar,
-              title: t.browseAsGuest,
+              title: t.guestActivityTitle,
               message: t.guestActivityDescription,
               action: SleraButton.filled(
                 label: t.guestSignInAction,
@@ -317,6 +318,8 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                       );
                     },
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  KitchenSavingsCard(referenceMonth: _selectedMonth),
                   const SizedBox(height: AppSpacing.md),
 
                   if (!hasAnyActivity) ...[

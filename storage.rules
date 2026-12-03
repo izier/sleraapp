@@ -2,11 +2,17 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function isChatParticipant(roomId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/chat_rooms/$(roomId))
+        && request.auth.uid in firestore.get(/databases/(default)/documents/chat_rooms/$(roomId)).data.participantIds;
+    }
+
     // --------------------
-    // User Bites Video Uploads
+    // User Bites Video Uploads (owner-only while feature_bites_video_feed is off)
     // --------------------
     match /bites/{userId}/{fileName} {
-      allow read: if true;
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.size < 100 * 1024 * 1024
@@ -16,19 +22,27 @@ service firebase.storage {
     }
 
     // --------------------
-    // User Profile Assets
+    // User Profile & Private Temp Assets
     // --------------------
     match /users/{userId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Recipe Image Uploads
     // --------------------
-    match /recipes/{userId}/{allPaths=**} {
+    match /recipes/{userId}/private/{allPaths=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /recipes/{userId}/public/{allPaths=**} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Legacy flat recipe image path: restrict SDK reads/writes to owner
+    match /recipes/{userId}/{fileName} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
@@ -43,19 +57,19 @@ service firebase.storage {
     // Household & Chat Shared Assets
     // --------------------
     match /chat_rooms/{roomId}/{userId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isChatParticipant(roomId);
+      allow create, update: if isChatParticipant(roomId)
                             && request.auth.uid == userId
                             && request.resource.size < 50 * 1024 * 1024;
-      allow delete: if request.auth != null
+      allow delete: if isChatParticipant(roomId)
                     && request.auth.uid == userId;
     }
 
     match /chat_rooms/{roomId}/{fileName} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isChatParticipant(roomId);
+      allow create, update: if isChatParticipant(roomId)
                             && request.resource.size < 50 * 1024 * 1024;
-      allow delete: if request.auth != null;
+      allow delete: if isChatParticipant(roomId);
     }
   }
 }

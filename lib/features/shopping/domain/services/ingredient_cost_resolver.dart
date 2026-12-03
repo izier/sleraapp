@@ -109,7 +109,7 @@ class IngredientCostResolver {
       estimatedPrice: resolvedPrice,
       minPrice: resolvedPrice,
       maxPrice: resolvedPrice,
-      currency: currency.isEmpty ? 'IDR' : currency,
+      currency: currency.trim().toUpperCase(),
       source: IngredientCostSource.manualShopping,
       confidence: 1,
     );
@@ -307,7 +307,7 @@ class IngredientCostResolver {
         maxPrice <= 0 ? estimatedPrice : maxPrice,
         conversion.scale,
       ),
-      currency: currency.isEmpty ? 'IDR' : currency,
+      currency: currency.trim().toUpperCase(),
       source: source,
       confidence: conversion.confidence,
       sourceId: sourceId,

@@ -17,9 +17,24 @@ class IngredientPriceRequest {
   final double quantity;
   final String unit;
 
+  static String sanitizeIngredientName(String raw) {
+    return raw
+        .trim()
+        .replaceFirst(
+          RegExp(
+            r'^/\s*\d+(?:[.,/]\d+)?\s*(?:lb|lbs|pounds?|oz|ounces?|cups?|g|gram|kg|ml|l|liter|tbsp|tsp)\b\s*',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'\(\s*,?\s*'), '(')
+        .trim();
+  }
+
   Map<String, dynamic> toPromptMap() {
+    final cleanedName = sanitizeIngredientName(name);
     return {
-      'ingredient': name,
+      'ingredient': cleanedName.isEmpty ? name : cleanedName,
       'quantity': quantity,
       'unit': unit.isEmpty ? 'pcs' : unit,
     };
@@ -106,6 +121,7 @@ class RecipePriceEstimatorService {
     required String location,
     required String currency,
     int? servings,
+    String shoppingFrequency = 'Weekly Standard',
   }) async {
     try {
       final response = await _model.generateContent(
@@ -117,6 +133,7 @@ class RecipePriceEstimatorService {
           'location': location,
           'currency': currency,
           'servings': (servings ?? '').toString(),
+          'shoppingFrequency': shoppingFrequency,
         },
       );
 

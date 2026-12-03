@@ -105,10 +105,9 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         recipe.id.isNotEmpty ? recipe.id : recipeId,
       );
       final publicRecipe = recipe.visibility == 'public';
-      final resolvedVisibility =
-          (visibility == 'public' || visibility == 'private')
-          ? visibility!
-          : (publicRecipe ? 'public' : 'private');
+      final resolvedVisibility = visibility == 'public'
+          ? 'public'
+          : 'private';
       final publishPublicly = publicRecipe && resolvedVisibility == 'public';
       if (publishPublicly && variationKind == 'template') {
         final publicVariation = await _readPublicVariation(

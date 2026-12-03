@@ -98,7 +98,8 @@ class _PriceContributionSheetState
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider).asData?.value;
-    final currency = personalization?.currency ?? 'IDR';
+    final rawCurrency = personalization?.currency.trim() ?? '';
+    final currency = rawCurrency.isNotEmpty ? rawCurrency : 'IDR';
 
     final enteredPrice = double.tryParse(_priceController.text.replaceAll(',', '.'));
     final ingredientId = PantryIngredientIds.localFromDisplayName(widget.ingredientName);

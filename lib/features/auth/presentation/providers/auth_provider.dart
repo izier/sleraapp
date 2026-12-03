@@ -18,6 +18,7 @@ import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../services/offline/offline_recipe_cache_service.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -369,6 +370,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     _trialClaimAttemptedUids.clear();
     UsersPublicSync.resetCache();
     RecipeSocialStateHydrator.clearCache();
+    try {
+      await _ref.read(offlineRecipeCacheServiceProvider).clearCache();
+    } catch (_) {}
     state = const AsyncData(null);
     _ref.invalidate(signInStateProvider);
 
@@ -415,23 +419,56 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
+  Future<void> _prepareServerAccountDeletion(User user) async {
+    final baseUrl = CloudFunctionsConfig.baseUrl.trim();
+    if (baseUrl.isEmpty) {
+      throw const AuthException(AuthErrorType.network);
+    }
+    final idToken = await user.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      throw const AuthException(AuthErrorType.requiresRecentLogin);
+    }
+    String? appCheckToken;
+    try {
+      appCheckToken = await FirebaseAppCheck.instance.getToken();
+    } catch (_) {}
+    final response = await DioClient.createDio().post<Map<String, dynamic>>(
+      CloudFunctionsConfig.endpoint('prepareaccountdeletion'),
+      data: const <String, dynamic>{},
+      options: Options(
+        headers: <String, String>{
+          'Authorization': 'Bearer $idToken',
+          'Content-Type': 'application/json',
+          if (appCheckToken != null && appCheckToken.isNotEmpty)
+            'X-Firebase-AppCheck': appCheckToken,
+        },
+        validateStatus: (status) => status != null && status < 500,
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['ok'] != true) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+  }
+
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user == null) return;
+
+    // Require recent authentication BEFORE deleting any Firestore or Storage data.
+    final lastSignIn = user.metadata.lastSignInTime;
+    if (lastSignIn != null &&
+        DateTime.now().difference(lastSignIn) > const Duration(minutes: 5)) {
+      throw const AuthException(AuthErrorType.requiresRecentLogin);
+    }
 
     state = const AsyncLoading();
     try {
       final uid = user.uid;
       final appUser = state.value;
 
-      // Retrieve the user's active household ID (with direct Firestore fallback)
-      String? householdId = appUser?.currentHouseholdId;
-      if (householdId == null || householdId.isEmpty) {
-        try {
-          final userDoc = await _firestore.collection('users').doc(uid).get();
-          householdId = userDoc.data()?['currentHouseholdId']?.toString();
-        } catch (_) {}
-      }
+      // 0. Server-authoritative household departure / ownership transfer,
+      // solo household cleanup, metrics erasure, and durable deletion audit.
+      await _prepareServerAccountDeletion(user);
 
       // 1. Delete User's Recipes and Storage Files
       try {
@@ -487,12 +524,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         Logger.error('Error during bites deletion in account cleanup', e, st);
       }
 
-      // 3. Delete All User Storage Folders (avatars, recipes, bites)
+      // 3. Delete All User Storage Folders (avatars, recipes, bites, private temp uploads)
       try {
         final storage = _ref.read(storageServiceProvider);
         await storage.deleteFolder('avatars/$uid');
         await storage.deleteFolder('recipes/$uid');
         await storage.deleteFolder('bites/$uid');
+        await storage.deleteFolder('users/$uid');
       } catch (e, st) {
         Logger.error(
           'Error during storage folder purge in account cleanup',
@@ -533,53 +571,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         );
       }
 
-      // 5. Delete Private Households, Pantries, & Shared Lists
-      if (householdId != null && householdId.isNotEmpty) {
-        // Delete pantry lines subcollection
-        try {
-          final lines = await _firestore
-              .collection('households')
-              .doc(householdId)
-              .collection('pantry_lines')
-              .get();
-          for (final doc in lines.docs) {
-            await doc.reference.delete();
-          }
-        } catch (e, st) {
-          Logger.error(
-            'Error deleting pantry lines in household cleanup',
-            e,
-            st,
-          );
-        }
-
-        // Delete pantry events subcollection
-        try {
-          final events = await _firestore
-              .collection('households')
-              .doc(householdId)
-              .collection('pantry_events')
-              .get();
-          for (final doc in events.docs) {
-            await doc.reference.delete();
-          }
-        } catch (e, st) {
-          Logger.error(
-            'Error deleting pantry events in household cleanup',
-            e,
-            st,
-          );
-        }
-
-        await _deleteShoppingListTree(householdId, 'household shopping list');
-
-        // Delete household document itself
-        try {
-          await _firestore.collection('households').doc(householdId).delete();
-        } catch (e, st) {
-          Logger.error('Error deleting household document in cleanup', e, st);
-        }
-      }
+      // 5. Shared and solo household cleanup handled server-side in step 0
+      // via prepareaccountdeletion so shared member data is never wiped.
 
       // 6. Delete Social Follows, Comments, and Ratings
       try {
@@ -732,6 +725,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         }
         rethrow;
       }
+
+      try {
+        await _ref.read(offlineRecipeCacheServiceProvider).clearCache();
+      } catch (_) {}
 
       state = const AsyncData(null);
     } catch (e, st) {
@@ -1139,39 +1136,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
 
   Future<String> _emailForIdentifier(String identifier) async {
     final value = identifier.trim();
-    if (value.contains('@')) return value;
-    final username = UsernamePolicy.normalize(value);
-    if (!UsernamePolicy.isValid(username)) {
-      throw const AuthException(AuthErrorType.userNotFound);
+    if (!value.contains('@')) {
+      throw const AuthException(AuthErrorType.invalidEmail);
     }
-
-    try {
-      final appCheckToken = await FirebaseAppCheck.instance.getToken();
-      final response = await DioClient.createDio().post<Map<String, dynamic>>(
-        CloudFunctionsConfig.endpoint('resolveusername'),
-        data: {'username': username},
-        options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-            if (appCheckToken != null && appCheckToken.isNotEmpty)
-              'X-Firebase-AppCheck': appCheckToken,
-          },
-        ),
-      );
-
-      final email = response.data?['email']?.toString() ?? '';
-      if (!email.contains('@')) {
-        throw const AuthException(AuthErrorType.userNotFound);
-      }
-      return email;
-    } on AuthException {
-      rethrow;
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 404) {
-        throw const AuthException(AuthErrorType.userNotFound);
-      }
-      throw const AuthException(AuthErrorType.network);
-    }
+    return value;
   }
 
   Future<void> signInGoogle() async {

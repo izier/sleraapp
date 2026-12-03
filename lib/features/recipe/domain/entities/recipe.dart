@@ -23,6 +23,7 @@ class Recipe {
     this.tags = const [],
     this.imageUrls = const [],
     this.videoUrl,
+    this.videoDurationSeconds,
     this.mainImageUrl,
     this.thumbnailUrl,
     this.notes,
@@ -71,6 +72,7 @@ class Recipe {
   final List<String> tags;
   final List<String> imageUrls;
   final String? videoUrl;
+  final int? videoDurationSeconds;
   final String? mainImageUrl;
   final String? thumbnailUrl;
   final String? notes;
@@ -119,6 +121,7 @@ class Recipe {
     List<String>? tags,
     List<String>? imageUrls,
     String? videoUrl,
+    int? videoDurationSeconds,
     String? mainImageUrl,
     String? thumbnailUrl,
     String? notes,
@@ -167,6 +170,7 @@ class Recipe {
       tags: tags ?? this.tags,
       imageUrls: imageUrls ?? this.imageUrls,
       videoUrl: videoUrl ?? this.videoUrl,
+      videoDurationSeconds: videoDurationSeconds ?? this.videoDurationSeconds,
       mainImageUrl: mainImageUrl ?? this.mainImageUrl,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       notes: notes ?? this.notes,
@@ -197,5 +201,37 @@ class Recipe {
           inspiredByVariationRequest ?? this.inspiredByVariationRequest,
       nutrition: nutrition ?? this.nutrition,
     );
+  }
+
+  /// Whether this recipe is an externally imported third-party recipe rather
+  /// than an original Slera user-authored recipe.
+  bool get isExternalImport =>
+      authorId == 'external_source' ||
+      (sourceType == 'imported' && (sourceUrl?.trim().isNotEmpty ?? false));
+
+  /// Human-readable original creator or source label for imported recipes.
+  /// Returns `null` for non-imported user-authored recipes without [sourceAuthor].
+  String? get resolvedSourceAuthor {
+    final explicit = sourceAuthor?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    if (sourceType != 'imported' && authorId != 'external_source') {
+      return null;
+    }
+    final rawUrl = sourceUrl?.trim() ?? '';
+    if (rawUrl.isNotEmpty) {
+      final uri = Uri.tryParse(rawUrl);
+      final host = (uri?.host ?? '').toLowerCase().replaceFirst('www.', '');
+      if (host.contains('youtube.com') || host == 'youtu.be') return 'YouTube';
+      if (host.contains('tiktok.com')) return 'TikTok';
+      if (host.contains('instagram.com') || host == 'instagr.am') {
+        return 'Instagram';
+      }
+      if (host.contains('facebook.com') || host == 'fb.watch') {
+        return 'Facebook';
+      }
+      if (host.isNotEmpty) return host;
+    }
+    if (visibility == 'private') return null;
+    return 'External Source';
   }
 }

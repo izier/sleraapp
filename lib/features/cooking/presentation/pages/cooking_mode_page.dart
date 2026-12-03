@@ -1160,10 +1160,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
 
     return PopScope(
-      canPop: true,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           ref.read(isCookingPageActiveProvider.notifier).state = false;
+        } else {
+          _showCancelDialog(context, ref);
         }
       },
       child: Scaffold(
@@ -1177,7 +1179,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 ? AppColors.textOnPrimary.withValues(alpha: 0.18)
                 : null,
             color: isAlarmActive ? AppColors.textOnPrimary : null,
-            onPressed: () => context.pop(),
+            onPressed: () => _showCancelDialog(context, ref),
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

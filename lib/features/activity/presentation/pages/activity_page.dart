@@ -82,7 +82,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               useSliver: true,
               isFullPage: true,
               iconPair: AppIcons.activity,
-              title: t.browseAsGuest,
+              title: t.guestActivityTitle,
               message: t.guestActivityDescription,
               action: SleraButton.filled(
                 label: t.guestSignInAction,

@@ -45,7 +45,7 @@ Push-Location $repoRoot
 try {
   Stop-FirestoreEmulator -Port $port
 
-  & npx.cmd -y firebase-tools@latest emulators:exec --only firestore "mocha test/firestore_rules/h2_price_rules.test.cjs test/firestore_rules/h4_variation_rules.test.cjs test/firestore_rules/h5_data_mismatch_rules.test.cjs test/firestore_rules/preferences_rules.test.cjs test/firestore_rules/security_audit_hardening.test.cjs"
+  & npx.cmd -y firebase-tools@latest emulators:exec --only firestore "mocha test/firestore_rules/h2_price_rules.test.cjs test/firestore_rules/h4_variation_rules.test.cjs test/firestore_rules/h5_data_mismatch_rules.test.cjs test/firestore_rules/plates_rules.test.cjs test/firestore_rules/preferences_rules.test.cjs test/firestore_rules/security_audit_hardening.test.cjs"
   $testExitCode = $LASTEXITCODE
 }
 finally {

@@ -63,8 +63,10 @@ CRITICAL RULES:
 9. TIMESTAMPS & STEP CLIPS: For video sources or timestamped transcripts (e.g. [42s]),
    populate each step's "videoTimestamp" (clip start in integer seconds) and
    "videoEndTimestamp" (clip end in integer seconds) whenever the evidence supports it,
-   ensuring videoEndTimestamp > videoTimestamp. Do not invent timestamps. For plain text
-   or image-only recipes without a video timeline, leave both null.
+   ensuring videoEndTimestamp > videoTimestamp and NEVER exceeding the video duration.
+   Do not invent timestamps. For plain text or image-only recipes without a video
+   timeline, leave both null. Write concise, paraphrased functional cooking steps
+   (do not copy verbatim blog stories or prose).
 10. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
     Extract other high-level finished dish images into root-level "imageUrls".
     Extract step-by-step preparation or cooking instruction images strictly into
@@ -480,8 +482,24 @@ async function fetchCaptionTrackText(baseUrl) {
 }
 
 /**
+ * Parses an ISO-8601 duration string (e.g. "PT4M12S") into integer seconds.
+ * @param {string|null|undefined} iso ISO-8601 duration string.
+ * @return {number|null}
+ */
+function parseIsoDurationSeconds(iso) {
+  if (typeof iso !== "string" || !iso.trim()) return null;
+  const match = iso.trim().match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  if (!match) return null;
+  const hours = Number(match[1] || 0);
+  const minutes = Number(match[2] || 0);
+  const seconds = Number(match[3] || 0);
+  const total = hours * 3600 + minutes * 60 + seconds;
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
+/**
  * @param {string} videoId YouTube video ID.
- * @return {Promise<{title: string, description: string, transcript: string, author: string}>}
+ * @return {Promise<Object>}
  */
 async function fetchYouTubeMetadataHtmlFallback(videoId) {
   try {
@@ -533,11 +551,74 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
       }
     }
 
+    let durationSeconds = null;
+    const rawLengthSeconds = Number(details.lengthSeconds);
+    if (Number.isFinite(rawLengthSeconds) && rawLengthSeconds > 0) {
+      durationSeconds = Math.floor(rawLengthSeconds);
+    } else {
+      const approxMatch = html.match(/"approxDurationMs"\s*:\s*"(\d+)"/);
+      if (approxMatch) {
+        const ms = Number(approxMatch[1]);
+        if (Number.isFinite(ms) && ms > 0) {
+          durationSeconds = Math.ceil(ms / 1000);
+        }
+      }
+      if (!durationSeconds) {
+        const metaMatch = html.match(
+            /<meta[^>]+itemprop=["']duration["'][^>]+content=["']([^"']+)["']/i,
+        );
+        if (metaMatch) {
+          durationSeconds = parseIsoDurationSeconds(metaMatch[1]);
+        }
+      }
+    }
+
+    if (!durationSeconds) {
+      try {
+        const innertubeRes = await axios.post(
+            "https://www.youtube.com/youtubei/v1/player",
+            {
+              videoId,
+              context: {
+                client: {
+                  clientName: "ANDROID",
+                  clientVersion: "19.09.37",
+                },
+              },
+            },
+            {
+              timeout: 8000,
+              headers: {
+                "Content-Type": "application/json",
+                "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 11) gzip",
+              },
+            },
+        );
+        const innertubeDetails =
+          (innertubeRes.data && innertubeRes.data.videoDetails) || {};
+        const lenSec = Number(innertubeDetails.lengthSeconds);
+        if (Number.isFinite(lenSec) && lenSec > 0) {
+          durationSeconds = Math.floor(lenSec);
+        }
+        if (!details.title && innertubeDetails.title) {
+          details.title = innertubeDetails.title;
+        }
+        if (!details.author && innertubeDetails.author) {
+          details.author = innertubeDetails.author;
+        }
+      } catch (innertubeErr) {
+        logger.warn("YouTube innertube duration fallback failed", {
+          message: innertubeErr.message,
+        });
+      }
+    }
+
     return {
       title: details.title || "",
       author: details.author || "",
       description: details.shortDescription || "",
       transcript,
+      durationSeconds,
     };
   } catch (error) {
     logger.warn("HTML fallback for YouTube metadata failed", {
@@ -549,6 +630,7 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
       author: "",
       description: "",
       transcript: "",
+      durationSeconds: null,
     };
   }
 }
@@ -656,6 +738,7 @@ async function fetchYouTubeMetadataAndTranscript(videoId) {
         author: "",
         description: "",
         transcript: "",
+        durationSeconds: null,
       };
 
   if (!transcript && htmlData.transcript) {
@@ -665,10 +748,27 @@ async function fetchYouTubeMetadataAndTranscript(videoId) {
     );
   }
 
+  let durationSeconds =
+    typeof htmlData.durationSeconds === "number" && htmlData.durationSeconds > 0 ?
+      htmlData.durationSeconds :
+      null;
+  if (!durationSeconds && transcript) {
+    const matches = transcript.match(/\[(\d+)s\]/g) || [];
+    let maxSec = 0;
+    for (const m of matches) {
+      const sec = Number(m.replace(/[^\d]/g, ""));
+      if (Number.isFinite(sec) && sec > maxSec) maxSec = sec;
+    }
+    if (maxSec > 0) {
+      durationSeconds = maxSec + 10;
+    }
+  }
+
   logger.info("YouTube metadata result", {
     title: Boolean(htmlData.title),
     descriptionChars: htmlData.description.length,
     transcriptChars: transcript.length,
+    durationSeconds,
   });
 
   return {
@@ -676,6 +776,7 @@ async function fetchYouTubeMetadataAndTranscript(videoId) {
     author: htmlData.author || "",
     description: htmlData.description || "",
     transcript,
+    durationSeconds,
   };
 }
 
@@ -3321,6 +3422,10 @@ function parseStructuredIngredientLine(line) {
     const qtyStr = (match[1] || "").trim();
     const unit = (match[2] || "").trim();
     let name = (match[3] || "").trim();
+    name = name.replace(
+        /^\/\s*\d+(?:[.,/]\d+)?\s*(?:lb|lbs|pounds?|oz|ounces?|cups?|g|gram|kg|ml|l|liter|tbsp|tsp)\b\s*/i,
+        "",
+    ).trim();
     if (!name) name = trimmed;
 
     const quantity = qtyStr ? parseQuantityString(qtyStr) : 0.0;
@@ -3375,6 +3480,72 @@ function extractTimersFromText(text) {
  * @param {*} rawImage Raw Schema.org image field.
  * @return {Array<string>}
  */
+/**
+ * Normalizes an image URL to its canonical identity by stripping common
+ * resize/crop query parameters and WordPress dimension suffixes.
+ *
+ * @param {string} rawUrl Candidate image URL.
+ * @return {string}
+ */
+function canonicalImageIdentity(rawUrl) {
+  const cleaned = String(rawUrl || "").trim();
+  if (!cleaned) return "";
+  try {
+    const parsed = new URL(cleaned);
+    const stripParams = [
+      "resize",
+      "w",
+      "h",
+      "fit",
+      "quality",
+      "q",
+      "ssl",
+      "strip",
+      "crop",
+      "auto",
+    ];
+    for (const key of stripParams) {
+      parsed.searchParams.delete(key);
+    }
+    parsed.pathname = parsed.pathname.replace(
+        /-\d+x\d+(?=\.(?:jpe?g|png|webp|avif|gif)$)/i,
+        "",
+    );
+    return parsed.toString();
+  } catch (_) {
+    return cleaned;
+  }
+}
+
+/**
+ * Deduplicates image URLs by canonical identity, preferring unresized URLs.
+ *
+ * @param {Array<string>} urls Candidate image URLs.
+ * @return {Array<string>}
+ */
+function dedupeCanonicalImageUrls(urls) {
+  if (!Array.isArray(urls)) return [];
+  const byIdentity = new Map();
+  for (const raw of urls) {
+    const url = String(raw || "").trim();
+    if (!url || !url.startsWith("http")) continue;
+    const identity = canonicalImageIdentity(url);
+    const existing = byIdentity.get(identity);
+    if (!existing) {
+      byIdentity.set(identity, url);
+    } else if (url === identity && existing !== identity) {
+      byIdentity.set(identity, url);
+    }
+  }
+  return Array.from(byIdentity.values());
+}
+
+/**
+ * Extracts image URLs from Schema.org image fields.
+ *
+ * @param {*} rawImage Raw Schema.org image field.
+ * @return {Array<string>}
+ */
 function extractSchemaStepImages(rawImage) {
   const images = [];
   if (typeof rawImage === "string" && rawImage.startsWith("http")) {
@@ -3389,7 +3560,7 @@ function extractSchemaStepImages(rawImage) {
       images.push(u.trim());
     }
   }
-  return dedupeStrings(images);
+  return dedupeCanonicalImageUrls(images);
 }
 
 /**
@@ -3918,6 +4089,7 @@ function buildParsedCachePayload(result, canonicalUrl) {
     "tags",
     "imageUrls",
     "videoUrl",
+    "videoDurationSeconds",
     "mainImageUrl",
     "thumbnailUrl",
     "notes",
@@ -3936,6 +4108,13 @@ function buildParsedCachePayload(result, canonicalUrl) {
     copy.description = String(entry.description || "").trim().substring(0, 3000);
     copy.ingredients = Array.isArray(entry.ingredients) ? entry.ingredients.slice(0, 120) : [];
     copy.steps = Array.isArray(entry.steps) ? entry.steps.slice(0, 100) : [];
+    const dedupedImages = dedupeCanonicalImageUrls(entry.imageUrls);
+    const mainIdentity = copy.mainImageUrl ?
+      canonicalImageIdentity(copy.mainImageUrl) :
+      "";
+    copy.imageUrls = mainIdentity ?
+      dedupedImages.filter((u) => canonicalImageIdentity(u) !== mainIdentity) :
+      dedupedImages;
     const servingsNum = Number(entry.servings);
     copy.servings = Number.isFinite(servingsNum) ?
       Math.max(1, Math.min(100, Math.round(servingsNum))) :
@@ -4175,11 +4354,45 @@ const scrapevideometadata = onRequest(
       const preScrapeCacheHit = await readParsedCacheByHashes(initialCacheHashes);
       if (preScrapeCacheHit) {
         logger.info(`Server parsed_cache hit for URL before scrape: ${url}`);
+        const cachedData = Object.assign({}, preScrapeCacheHit.data);
+        if (isYouTubeUrl(url)) {
+          let cachedDuration =
+            typeof cachedData.videoDurationSeconds === "number" &&
+            cachedData.videoDurationSeconds > 0 ?
+              cachedData.videoDurationSeconds :
+              null;
+          const hasUnclampedSteps =
+            Array.isArray(cachedData.steps) &&
+            cachedData.steps.some((s) => {
+              const ts = Number(s && s.videoTimestamp);
+              return Number.isFinite(ts) && (cachedDuration === null || ts >= cachedDuration);
+            });
+          if (cachedDuration === null || hasUnclampedSteps) {
+            const ytVidId = extractYouTubeVideoId(url);
+            if (ytVidId && cachedDuration === null) {
+              const ytMeta = await fetchYouTubeMetadataHtmlFallback(ytVidId);
+              if (ytMeta && ytMeta.durationSeconds > 0) {
+                cachedDuration = ytMeta.durationSeconds;
+              }
+            }
+            if (cachedDuration !== null) {
+              cachedData.videoDurationSeconds = cachedDuration;
+              cachedData.steps = normalizeStepClips(cachedData.steps, cachedDuration);
+              if (Array.isArray(cachedData.recipes)) {
+                cachedData.recipes = cachedData.recipes.map((item) => ({
+                  ...item,
+                  videoDurationSeconds: cachedDuration,
+                  steps: normalizeStepClips(item.steps, cachedDuration),
+                }));
+              }
+            }
+          }
+        }
         return res.status(200).json({
-          ...preScrapeCacheHit.data,
+          ...cachedData,
           needsMoreContent: false,
           canonicalUrl:
-            preScrapeCacheHit.data.canonicalUrl ||
+            cachedData.canonicalUrl ||
             (initialCanonical && initialCanonical.canonicalUrl) ||
             url,
           cacheHit: true,
@@ -4285,6 +4498,8 @@ const scrapevideometadata = onRequest(
         const candidateAudioUrls = [];
         const candidateCarouselImages = [];
         let resolvedPlayableVideoUrl = "";
+        let resolvedVideoDurationSeconds = null;
+        let ytAuthor = "";
         const directPdfUrl = isDirectPdfFileUrl(url) ? url : "";
         const directAudioUrl = isDirectAudioFileUrl(url) ? url : "";
         const directImageUrl = isDirectImageFileUrl(url) ? url : "";
@@ -4341,8 +4556,20 @@ const scrapevideometadata = onRequest(
               hasReadableEvidence = true;
             }
             if (ytData.author) {
+              ytAuthor = ytData.author;
               promptEvidence += `AUTHOR: ${ytData.author}\n`;
               hasReadableEvidence = true;
+            }
+            if (
+              typeof ytData.durationSeconds === "number" &&
+              ytData.durationSeconds > 0
+            ) {
+              resolvedVideoDurationSeconds = ytData.durationSeconds;
+              promptEvidence +=
+                `VIDEO DURATION: ${resolvedVideoDurationSeconds} seconds ` +
+                `(STRICT RULE: every step videoTimestamp and videoEndTimestamp ` +
+                `MUST be <= ${resolvedVideoDurationSeconds}; never invent ` +
+                `timestamps past the end of the video).\n`;
             }
             if (ytData.description) {
               promptEvidence += `DESCRIPTION:\n${ytData.description}\n`;
@@ -4360,6 +4587,9 @@ const scrapevideometadata = onRequest(
             if (oEmbed.title && !promptEvidence.includes("TITLE:")) {
               promptEvidence += `TITLE: ${oEmbed.title}\n`;
               hasReadableEvidence = true;
+            }
+            if (oEmbed.author_name && !ytAuthor) {
+              ytAuthor = String(oEmbed.author_name).trim();
             }
             if (oEmbed.author_name && !promptEvidence.includes("AUTHOR:")) {
               promptEvidence += `AUTHOR: ${oEmbed.author_name}\n`;
@@ -4743,6 +4973,7 @@ const scrapevideometadata = onRequest(
 
           const resolvedAuthor =
             recipeJson.sourceAuthor ||
+            ytAuthor ||
             (proxyData && (proxyData.author || proxyData.author_name)) ||
             (scrapedStandard && scrapedStandard.author) ||
             null;
@@ -4764,10 +4995,14 @@ const scrapevideometadata = onRequest(
             return {
               ...entry,
               videoUrl: itemVideo,
+              videoDurationSeconds: resolvedVideoDurationSeconds || null,
               sourceAuthor: entry.sourceAuthor || resolvedAuthor,
               mainImageUrl: entry.mainImageUrl || fallbackThumb,
               thumbnailUrl: entry.thumbnailUrl || fallbackThumb,
-              steps: normalizeStepClips(entry.steps),
+              steps: normalizeStepClips(
+                  entry.steps,
+                  resolvedVideoDurationSeconds,
+              ),
             };
           });
 
@@ -4831,25 +5066,50 @@ const scrapevideometadata = onRequest(
 );
 
 /**
- * Normalizes per-step clip bounds so end timestamps strictly follow starts.
+ * Normalizes per-step clip bounds so end timestamps strictly follow starts
+ * and never exceed [maxDurationSeconds] when the video duration is known.
  * When a step has a start timestamp without an explicit end timestamp, falls
  * back to the next step's start timestamp if strictly greater.
  *
  * @param {Array<Object>=} rawSteps Parsed steps array.
+ * @param {number|null=} maxDurationSeconds Optional upper bound in seconds.
  * @return {Array<Object>}
  */
-function normalizeStepClips(rawSteps) {
+function normalizeStepClips(rawSteps, maxDurationSeconds = null) {
   if (!Array.isArray(rawSteps)) return [];
+
+  const maxSec =
+    typeof maxDurationSeconds === "number" &&
+    Number.isFinite(maxDurationSeconds) &&
+    maxDurationSeconds > 0 ?
+      Math.floor(maxDurationSeconds) :
+      null;
 
   const cleaned = rawSteps.map((step) => {
     if (!step || typeof step !== "object") return step;
     const rawStart = Number(step.videoTimestamp);
     const hasStart = Number.isFinite(rawStart) && rawStart >= 0;
-    const start = hasStart ? Math.floor(rawStart) : null;
+    let start = hasStart ? Math.floor(rawStart) : null;
+    if (start !== null && maxSec !== null && start >= maxSec) {
+      if (start >= 600 && start % 100 > 0 && start % 100 < 60) {
+        const mmss = Math.floor(start / 100) * 60 + (start % 100);
+        start = mmss < maxSec ? mmss : null;
+      } else {
+        start = null;
+      }
+    }
     const rawEnd = Number(step.videoEndTimestamp);
     const hasEnd =
       start !== null && Number.isFinite(rawEnd) && rawEnd > start;
-    const end = hasEnd ? Math.floor(rawEnd) : null;
+    let end = hasEnd ? Math.floor(rawEnd) : null;
+    if (end !== null && maxSec !== null && end > maxSec) {
+      if (end >= 600 && end % 100 > 0 && end % 100 < 60) {
+        const mmssEnd = Math.floor(end / 100) * 60 + (end % 100);
+        end = mmssEnd <= maxSec && mmssEnd > start ? mmssEnd : maxSec;
+      } else {
+        end = maxSec > start ? maxSec : null;
+      }
+    }
     return Object.assign({}, step, {
       videoTimestamp: start,
       videoEndTimestamp: end,
@@ -4870,7 +5130,8 @@ function normalizeStepClips(rawSteps) {
       const nextStart = next && next.videoTimestamp;
       if (
         typeof nextStart === "number" &&
-        nextStart > cur.videoTimestamp
+        nextStart > cur.videoTimestamp &&
+        (maxSec === null || nextStart <= maxSec)
       ) {
         cur.videoEndTimestamp = nextStart;
         break;
@@ -4889,6 +5150,9 @@ module.exports = {
   extractRecipeItems,
   hasRecipeResult,
   normalizeStepClips,
+  dedupeCanonicalImageUrls,
+  canonicalImageIdentity,
+  parseIsoDurationSeconds,
   parseStructuredIngredientLine,
   extractTimersFromText,
   parseSchemaOrgRecipe,

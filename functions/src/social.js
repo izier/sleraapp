@@ -146,8 +146,8 @@ function buildShareCardHtml({
   const safeRecipeTitle = escapeHtml(recipeTitle);
   const targetRecipeId = safeString(recipeId || (type === "recipe" ? id : ""), 180);
   const deepLinkUrl = targetRecipeId ?
-    `https://slera.app/recipe/${encodeURIComponent(targetRecipeId)}` :
-    "https://slera.app";
+    `https://slera.web.app/recipe/${encodeURIComponent(targetRecipeId)}` :
+    "https://slera.web.app";
   const safeDeepLinkUrl = escapeHtml(deepLinkUrl);
 
   const ogImageMeta = safeImage ?
@@ -236,7 +236,7 @@ ${bodyImageTag}${linkedRecipeHtml}    <h1>${safeTitle}</h1>
 ${pillsHtml}${tweakHtml}${ingredientsHtml}    <a class="cta" href="${safeDeepLinkUrl}">Open in Slera</a>
     <div class="stores">
       <a href="https://play.google.com/store/apps/details?id=app.slera">Google Play</a>
-      <a href="https://slera.app">App Store</a>
+      <a href="https://slera.web.app">App Store</a>
     </div>
   </main>
 </body>

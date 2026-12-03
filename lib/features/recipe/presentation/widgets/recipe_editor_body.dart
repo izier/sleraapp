@@ -245,7 +245,7 @@ class RecipeEditorBody extends StatelessWidget {
           EditorSectionHeader(
             title: t.ingredients,
             count: ingredients.length,
-            tooltip: 'Note / Paste Ingredients',
+            tooltip: t.notePasteIngredients,
             onAdd: isSaving ? null : onAddIngredient,
           ),
           const SizedBox(height: AppSpacing.base),
@@ -261,7 +261,7 @@ class RecipeEditorBody extends StatelessWidget {
           EditorSectionHeader(
             title: t.steps,
             count: steps.length,
-            tooltip: 'Note / Paste Steps',
+            tooltip: t.notePasteSteps,
             onAdd: isSaving ? null : onAddStep,
           ),
           const SizedBox(height: AppSpacing.base),

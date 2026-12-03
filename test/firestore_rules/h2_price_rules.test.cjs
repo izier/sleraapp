@@ -285,6 +285,18 @@ describe('H2 Firestore price and history rules', function () {
         pantryDeductionUndoneAt: serverTimestamp(),
       }),
     );
+    await assertSucceeds(
+      setDoc(
+        historyRef,
+        {
+          leftoversRecorded: true,
+          leftoverLineId: 'leftover_line_1',
+          leftoverServings: 2,
+          leftoversRecordedAt: serverTimestamp(),
+        },
+        { merge: true },
+      ),
+    );
     await assertFails(updateDoc(historyRef, { costTotal: 24000 }));
 
     const bobDb = authed('bob');

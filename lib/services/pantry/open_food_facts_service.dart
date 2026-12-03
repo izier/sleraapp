@@ -49,52 +49,27 @@ class OpenFoodFactsService {
       return response.data;
     }
 
-    // On Flutter Web:
-    // 1. Direct targetUrl first (OpenFoodFacts API v2 endpoints natively supply Access-Control-Allow-Origin: *)
-    // 2. AllOrigins JSON get endpoint (returns { "contents": "<json>" } with reliable CORS headers)
-    // 3. CodeTabs CORS proxy
-    final encoded = Uri.encodeComponent(targetUrl);
-    final candidateUrls = [
-      targetUrl,
-      'https://api.allorigins.win/get?url=$encoded',
-      'https://api.codetabs.com/v1/proxy?quest=$encoded',
-    ];
-
-    for (final candidate in candidateUrls) {
-      try {
-        final isAllOriginsGet = candidate.contains('api.allorigins.win/get');
-        final response = await _dio.get(
-          candidate,
-          options: Options(
-            responseType: isAllOriginsGet ? ResponseType.json : ResponseType.plain,
-            receiveTimeout: const Duration(seconds: 12),
-            validateStatus: (status) => status != null && status < 500,
-          ),
-        );
-        if (response.statusCode != 200 || response.data == null) continue;
-
-        dynamic raw = response.data;
-        if (isAllOriginsGet && raw is Map<String, dynamic>) {
-          final contents = raw['contents'];
-          if (contents is String && contents.trim().isNotEmpty) {
-            try {
-              final parsed = jsonDecode(contents);
-              if (parsed is Map<String, dynamic>) return parsed;
-            } catch (_) {}
-          }
-          continue;
-        }
-
-        if (raw is Map<String, dynamic>) return raw;
-        if (raw is String && raw.trim().isNotEmpty) {
-          try {
-            final parsed = jsonDecode(raw);
-            if (parsed is Map<String, dynamic>) return parsed;
-          } catch (_) {}
-        }
-      } catch (e) {
-        if (kDebugMode) print('OpenFoodFacts proxy attempt failed ($candidate): $e');
+    // On Flutter Web, OpenFoodFacts API v2 endpoints natively supply
+    // Access-Control-Allow-Origin: *, so call targetUrl directly with a clean timeout.
+    try {
+      final response = await _dio.get(
+        targetUrl,
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 10),
+          sendTimeout: const Duration(seconds: 10),
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      if (response.statusCode != 200 || response.data == null) return null;
+      final raw = response.data;
+      if (raw is Map<String, dynamic>) return raw;
+      if (raw is String && raw.trim().isNotEmpty) {
+        final parsed = jsonDecode(raw);
+        if (parsed is Map<String, dynamic>) return parsed;
       }
+    } catch (e) {
+      if (kDebugMode) print('OpenFoodFacts Web request failed ($targetUrl): $e');
     }
     return null;
   }

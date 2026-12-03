@@ -82,6 +82,36 @@ class RecipeAdaptationService {
     }
 
     final result = json.decode(text) as Map<String, dynamic>;
+    return buildAdaptedRecipe(recipe, result, goal);
+  }
+
+  /// Validates and maps raw Gemini JSON into an adapted [Recipe].
+  static Recipe validateAndBuildAdaptedRecipe(
+    Recipe recipe,
+    Map<String, dynamic> result,
+    String goal,
+  ) {
+    final helper = _AdaptationMapper();
+    return helper._buildAdaptedRecipe(recipe, result, goal);
+  }
+
+  Recipe buildAdaptedRecipe(
+    Recipe recipe,
+    Map<String, dynamic> result,
+    String goal,
+  ) => validateAndBuildAdaptedRecipe(recipe, result, goal);
+}
+
+class _AdaptationMapper {
+  static const _relationshipGrades = RecipeAdaptationService._relationshipGrades;
+
+  Recipe _buildAdaptedRecipe(
+    Recipe recipe,
+    Map<String, dynamic> result,
+    String goal,
+  ) {
+    _validateDishIdentity(recipe, result, goal);
+
     final relationshipGrade =
         _normalizedRelationshipGrade(result['relationshipGrade']) ??
         _fallbackRelationshipGrade(recipe, result, goal);
@@ -102,6 +132,89 @@ class RecipeAdaptationService {
     );
   }
 
+  static const Set<String> _dishIdentityStopwords = {
+    'the',
+    'and',
+    'with',
+    'for',
+    'from',
+    'style',
+    'recipe',
+    'version',
+    'easy',
+    'best',
+    'homemade',
+    'classic',
+    'halal',
+    'vegan',
+    'vegetarian',
+    'budget',
+    'cheap',
+    'low',
+    'calorie',
+    'calories',
+    'gluten',
+    'dairy',
+    'free',
+    'high',
+    'protein',
+    'resep',
+    'versi',
+    'dan',
+    'dengan',
+    'untuk',
+    'ala',
+  };
+
+  Set<String> _meaningfulTitleTokens(String title) {
+    return title
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .split(RegExp(r'\s+'))
+        .where(
+          (token) =>
+              token.length >= 2 && !_dishIdentityStopwords.contains(token),
+        )
+        .toSet();
+  }
+
+  void _validateDishIdentity(
+    Recipe original,
+    Map<String, dynamic> result,
+    String goal,
+  ) {
+    final normalizedGoal = goal.toLowerCase();
+    final isIdentityPreservingGoal =
+        _isTemplateGoal(goal) ||
+        normalizedGoal.contains('vegetarian') ||
+        normalizedGoal.contains('gluten') ||
+        normalizedGoal.contains('dairy') ||
+        normalizedGoal.contains('protein');
+    if (!isIdentityPreservingGoal || _hasNewRecipeLanguage(goal)) {
+      return;
+    }
+
+    final originalTokens = _meaningfulTitleTokens(original.title);
+    final nextTitle = result['title']?.toString() ?? '';
+    final nextTokens = _meaningfulTitleTokens(nextTitle);
+    if (originalTokens.isEmpty || nextTokens.isEmpty) return;
+
+    final titleOverlap = originalTokens.intersection(nextTokens).length;
+    final ingOverlap = _ingredientOverlap(
+      original.ingredients.map((ingredient) => ingredient.name),
+      (result['ingredients'] as List? ?? const []).map(
+        (ingredient) => ingredient is Map ? ingredient['name'] : null,
+      ),
+    );
+
+    if (titleOverlap == 0 &&
+        (original.ingredients.length < 2 || ingOverlap < 0.20)) {
+      throw const FormatException(
+        'Adapted recipe drifted from source dish identity',
+      );
+    }
+  }
+
   List<Ingredient> _adaptedIngredients(
     Map<String, dynamic> result,
     Recipe fallback,
@@ -119,19 +232,27 @@ class RecipeAdaptationService {
   }
 
   Ingredient _ingredientFromMap(Map raw, Ingredient? fallback) {
+    final rawName = raw['name']?.toString().trim();
+    final hasNewName = rawName != null && rawName.isNotEmpty;
+    final matchesFallback =
+        hasNewName &&
+        fallback != null &&
+        rawName.toLowerCase() == fallback.name.trim().toLowerCase();
+    final safeFallback = (!hasNewName || matchesFallback) ? fallback : null;
+
     return Ingredient(
       id:
           raw['id']?.toString() ??
           (fallback?.id ?? DateTime.now().millisecondsSinceEpoch.toString()),
-      name: raw['name']?.toString() ?? (fallback?.name ?? ''),
+      name: hasNewName ? rawName : (fallback?.name ?? ''),
       displayName:
-          raw['displayName']?.toString() ?? (fallback?.displayName ?? ''),
+          raw['displayName']?.toString() ?? (safeFallback?.displayName ?? ''),
       quantity: raw['quantity'] is num
           ? (raw['quantity'] as num).toDouble()
-          : (fallback?.quantity ?? 0.0),
-      unit: raw['unit']?.toString() ?? (fallback?.unit ?? ''),
-      note: raw['note']?.toString() ?? (fallback?.note ?? ''),
-      ingredientId: raw['ingredientId']?.toString() ?? fallback?.ingredientId,
+          : (safeFallback?.quantity ?? 0.0),
+      unit: raw['unit']?.toString() ?? (safeFallback?.unit ?? ''),
+      note: raw['note']?.toString() ?? (safeFallback?.note ?? ''),
+      ingredientId: raw['ingredientId']?.toString() ?? safeFallback?.ingredientId,
     );
   }
 

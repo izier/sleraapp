@@ -229,31 +229,63 @@ function recipeSlug(value) {
       .replace(/^-+|-+$/g, "");
 }
 
+const RECIPE_SEARCH_STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "only",
+  "very", "your", "you", "are", "was", "were", "make", "made", "takes",
+  "without", "then", "than", "some", "more", "most", "all", "can", "will",
+  "just", "like", "over", "such", "have", "has", "had", "not", "but",
+  "dan", "yang", "dengan", "untuk", "dari", "ini", "itu", "atau", "pada",
+  "dalam", "bisa", "saja", "juga", "lagi", "akan", "agar", "karena",
+  "secukupnya", "sesuai", "selera",
+]);
+
+const CJK_TOKEN_REGEX = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+
+/**
+ * Extracts normalized whole-word tokens preserving Unicode letters/numbers.
+ * @param {string} text Raw text.
+ * @return {Array<string>}
+ */
+function extractRecipeWords(text) {
+  const normalized = safeString(text, 10000).toLowerCase();
+  if (!normalized) return [];
+  const matches = normalized.match(/[\p{L}\p{N}]+/gu) || [];
+  return matches.filter((word) => {
+    if (RECIPE_SEARCH_STOPWORDS.has(word)) return false;
+    if (CJK_TOKEN_REGEX.test(word)) return word.length > 0;
+    return word.length >= 2;
+  });
+}
+
 /**
  * @param {string} text Searchable text.
  * @param {number=} maxTokens Token cap.
+ * @param {string=} prefixText Optional priority text for prefix expansion.
  * @return {Array<string>}
  */
-function recipeTokensForText(text, maxTokens = 80) {
-  const normalized = safeString(text, 10000)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-  if (!normalized) return [];
+function recipeTokensForText(text, maxTokens = 80, prefixText = null) {
+  const primaryWords = extractRecipeWords(text);
+  if (primaryWords.length === 0) return [];
 
   const tokens = new Set();
-  for (const word of normalized.split(/\s+/)) {
-    if (word.length < 2) continue;
+  for (const word of primaryWords) {
     tokens.add(word);
+    if (tokens.size >= maxTokens) break;
+  }
 
-    if (word.length >= 4) {
-      const prefixLimit = Math.min(word.length, 12);
+  if (tokens.size < maxTokens) {
+    const prefixWords = prefixText !== null ?
+      extractRecipeWords(prefixText) :
+      primaryWords;
+    for (const word of prefixWords) {
+      if (tokens.size >= maxTokens) break;
+      if (word.length < 4 || CJK_TOKEN_REGEX.test(word)) continue;
+      const prefixLimit = Math.min(word.length, 8);
       for (let end = 3; end <= prefixLimit; end++) {
         tokens.add(word.substring(0, end));
+        if (tokens.size >= maxTokens) break;
       }
     }
-
-    if (tokens.size >= maxTokens) break;
   }
 
   return Array.from(tokens).slice(0, maxTokens);
@@ -282,20 +314,23 @@ function recipeSearchIndexFields(data) {
   const ingredients = Array.isArray(data.ingredients) ?
     data.ingredients.map((ingredient) => safeString(ingredient.name, 160)) :
     [];
-  const searchableText = [
+  const primaryText = [
     data.title,
-    data.description,
+    ...ingredients,
+    ...tags,
     data.sourceAuthor,
     data.originRegion,
-    data.originalLanguage,
-    ...tags,
     ...hardware,
+  ].filter(Boolean).join(" ");
+  const prefixText = [
+    data.title,
+    ...tags,
     ...ingredients,
   ].filter(Boolean).join(" ");
 
   return {
     titleLower: safeString(data.title, 240).toLowerCase(),
-    searchTokens: recipeTokensForText(searchableText, 120),
+    searchTokens: recipeTokensForText(primaryText, 100, prefixText),
     tagSlugs: Array.from(new Set(tags.map(recipeSlug))).filter(Boolean)
         .slice(0, 40),
     hardwareSlugs: Array.from(new Set(hardware.map(recipeSlug)))
@@ -622,7 +657,7 @@ function buildAiCreditAccountDescriptor(
 
   const entitlement = AI_TIERS[effectiveTier] || AI_TIERS.free;
 
-  if (entitlement.isPooled && isMember) {
+  if (entitlement.isPooled && isMember && !householdId.startsWith("private_")) {
     return {
       accountId: `household_${householdId}`,
       ownerType: "household",

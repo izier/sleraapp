@@ -893,4 +893,82 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(videoOutcome.payload.needsMoreContent, true);
     assert.equal(videoOutcome.payload.schemaOnly, true);
   });
+
+  it("normalizeStepClips clamps ends and drops out-of-range starts beyond video duration", () => {
+    const {normalizeStepClips, parseIsoDurationSeconds} = require("../src/video");
+    assert.equal(parseIsoDurationSeconds("PT4M12S"), 252);
+    assert.equal(parseIsoDurationSeconds("PT1H2M3S"), 3723);
+
+    const steps = normalizeStepClips([
+      {instruction: "Prep garlic", videoTimestamp: 10, videoEndTimestamp: 60},
+      {instruction: "Boil pasta", videoTimestamp: 120, videoEndTimestamp: 260},
+      {instruction: "Simmer sauce", videoTimestamp: 300, videoEndTimestamp: 340},
+      {instruction: "Serve hot", videoTimestamp: 350, videoEndTimestamp: null},
+    ], 240);
+
+    assert.equal(steps[0].videoTimestamp, 10);
+    assert.equal(steps[0].videoEndTimestamp, 60);
+    assert.equal(steps[1].videoTimestamp, 120);
+    assert.equal(steps[1].videoEndTimestamp, 240);
+    assert.equal(steps[2].videoTimestamp, null);
+    assert.equal(steps[2].videoEndTimestamp, null);
+    assert.equal(steps[3].videoTimestamp, null);
+    assert.equal(steps[3].videoEndTimestamp, null);
+  });
+
+  it("normalizeStepClips converts colon-dropped MM:SS literals within video duration", () => {
+    const {normalizeStepClips} = require("../src/video");
+    const steps = normalizeStepClips([
+      {instruction: "Step 10", videoTimestamp: 608, videoEndTimestamp: 929},
+    ], 587);
+
+    // 608 -> 6*60 + 8 = 368s (<= 587s); 929 -> 9*60 + 29 = 569s (<= 587s)
+    assert.equal(steps[0].videoTimestamp, 368);
+    assert.equal(steps[0].videoEndTimestamp, 569);
+  });
+
+  it("dedupeCanonicalImageUrls collapses WordPress resize variants to 1 canonical URL", () => {
+    const {dedupeCanonicalImageUrls} = require("../src/video");
+    const deduped = dedupeCanonicalImageUrls([
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Breast_5-SQ.jpg",
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Breast_5-SQ.jpg?resize=500%2C500",
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Breast_5-SQ.jpg?resize=500%2C375",
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Breast_5-SQ.jpg?resize=480%2C270",
+    ]);
+
+    assert.deepEqual(deduped, [
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Breast_5-SQ.jpg",
+    ]);
+  });
+
+  it("parseStructuredIngredientLine strips dual-unit slash prefix", () => {
+    const {parseStructuredIngredientLine} = require("../src/video");
+    const parsed = parseStructuredIngredientLine(
+        "500 g / 1 lb chicken breast, boneless and skinless",
+    );
+    assert.equal(parsed.quantity, 500);
+    assert.equal(parsed.unit, "g");
+    assert.equal(parsed.name, "chicken breast, boneless and skinless");
+  });
+
+  it("recipeSearchIndexFields indexes CJK title and ingredients without stopword truncation", () => {
+    const {recipeSearchIndexFields} = require("../src/config");
+    const fields = recipeSearchIndexFields({
+      title: "The Best Chinese Egg Fried Rice (鸡蛋炒饭)",
+      description:
+        "A quick and classic recipe that only takes minutes to make without sticking in a hot wok.",
+      sourceAuthor: "Mandy Souped Up Recipes",
+      originalLanguage: "en",
+      tags: ["beginner", "budget", "vegetarian"],
+      ingredients: [{name: "jasmine rice"}, {name: "sesame oil"}],
+      visibility: "public",
+    });
+
+    assert.ok(fields.searchTokens.length <= 100);
+    assert.equal(fields.searchTokens.includes("鸡蛋炒饭"), true);
+    assert.equal(fields.searchTokens.includes("jasmine"), true);
+    assert.equal(fields.searchTokens.includes("sesame"), true);
+    assert.equal(fields.searchTokens.includes("the"), false);
+    assert.equal(fields.searchTokens.includes("without"), false);
+  });
 });

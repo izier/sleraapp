@@ -142,7 +142,7 @@ Your data is retained for as long as your account remains active. When you delet
 You have the absolute right to delete your account and all associated data at any time:
 1. **In-App**: Navigate to **Settings > Account Settings > Delete Account**.
 2. **Web / Email**: Send a request to **support@slera.app** with the subject **"Delete my Slera account"** from your registered email address.
-3. **Web Portal**: Visit **https://slera.app/account-deletion**.
+3. **Web Portal**: Visit **https://slera.web.app/account-deletion**.
 
 ---
 
@@ -277,7 +277,7 @@ Data Anda disimpan selama akun Anda aktif. Saat akun dihapus, data pribadi, rese
 Anda berhak menghapus akun dan seluruh data terkait kapan saja:
 1. **Di Dalam Aplikasi**: Buka menu **Pengaturan > Pengaturan Akun > Hapus Akun**.
 2. **Melalui Email**: Kirim email ke **support@slera.app** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
-3. **Portal Web**: Kunjungi **https://slera.app/account-deletion**.
+3. **Portal Web**: Kunjungi **https://slera.web.app/account-deletion**.
 
 ---
 

@@ -1072,9 +1072,13 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
 
                       final router = GoRouter.of(context);
                       final navigator = Navigator.of(context);
+                      final isPublicUrlImport =
+                          (recipe.sourceUrl?.trim().isNotEmpty ?? false);
                       SleraToast.success(
                         context,
-                        t.recipeImported,
+                        isPublicUrlImport
+                            ? t.recipeImported
+                            : t.recipeSavedPrivately,
                         actionLabel: t.openRecipe,
                         openRoute: RouteNames.recipeDetailPath(id),
                       );
@@ -1092,7 +1096,9 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
               ),
               label: isImported || reusedExistingRecipe
                   ? t.openRecipe
-                  : t.importToCommunity,
+                  : ((recipe.sourceUrl?.trim().isNotEmpty ?? false)
+                        ? t.importToCommunity
+                        : t.saveToMyRecipes),
               width: double.infinity,
             ),
           ],

@@ -215,7 +215,6 @@
   "errorEmptySteps": "Your recipe needs at least one step.",
   "loading": "Loading...",
   "errorSomethingWentWrong": "Something went wrong",
-  "emailOrUsernameLogin": "Email or username",
   "username": "Username",
   "claimUsernameTitle": "Choose your Slera username",
   "claimUsernameSubtitle": "This is how other cooks find and recognize you.",
@@ -3893,12 +3892,12 @@
   "plateEmptySelfTitle": "No posts yet",
   "plateEmptySelfSubtitle": "Share what you cooked, ask for a recipe, or post a kitchen tip.",
   "plateEmptyOtherSubtitle": "No public posts yet.",
-  "homeFeedForYou": "Cook Log",
-  "homeFeedFollowing": "Friends' Plates",
-  "homeFollowingEmptyTitle": "Friends' Plates is quiet",
+  "homeFeedForYou": "For You",
+  "homeFeedFollowing": "Following",
+  "homeFollowingEmptyTitle": "No recipes or posts from followed cooks yet",
   "homeFollowingEmptySubtitle": "Follow home cooks and creators to see their recipes and posts here.",
   "homeFollowingGuestSubtitle": "Sign in to follow creators and friends and see what they are cooking.",
-  "homeFollowingDiscoverAction": "Explore Cook Log",
+  "homeFollowingDiscoverAction": "Explore For You",
   "homePlatesSectionTitle": "Your Cook Log & Friends' Plates",
   "showMore": "Show more",
   "showLess": "Show less",
@@ -4105,5 +4104,34 @@
       }
     }
   },
-  "kitchenSavingsTapPricesHint": "Tap prices while shopping to estimate delivery savings."
+  "kitchenSavingsTapPricesHint": "Tap prices while shopping to estimate delivery savings.",
+  "notePasteIngredients": "Note / Paste Ingredients",
+  "notePasteSteps": "Note / Paste Steps",
+  "pasteNoteAction": "Paste / Note",
+  "addedIngredientsFromNotes": "Added {count} ingredients from notes",
+  "@addedIngredientsFromNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addedStepsFromNotes": "Added {count} steps from notes",
+  "@addedStepsFromNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveToMyRecipes": "Save to My Recipes",
+  "recipeSavedPrivately": "Recipe saved privately to your collection",
+  "deletePostConfirmation": "Delete this post permanently? This cannot be undone.",
+  "homeForYouEmptyTitle": "No community recipes yet",
+  "homeForYouEmptySubtitle": "Import your first recipe from a link or paste notes to start cooking.",
+  "guestPantryTitle": "Track Your Pantry",
+  "guestShoppingTitle": "Smart Shopping Lists",
+  "guestActivityTitle": "Meal Plans & Cook Stats",
+  "guestChatTitle": "Cook Together in Chat",
+  "guestProfileTitle": "Your Cooking Profile"
 }

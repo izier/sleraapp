@@ -18,6 +18,7 @@ class StorageService {
   Future<String> uploadRecipeImage({
     required String userId,
     required String filePath,
+    bool isPublic = false,
   }) async {
     if (filePath.isEmpty) {
       throw Exception('Cannot upload recipe image: filePath is empty');
@@ -31,7 +32,8 @@ class StorageService {
     );
 
     final fileName = '${const Uuid().v4()}.${optimized.extension}';
-    final ref = _storage.ref().child('recipes/$userId/$fileName');
+    final scope = isPublic ? 'public' : 'private';
+    final ref = _storage.ref().child('recipes/$userId/$scope/$fileName');
 
     final metadata = SettableMetadata(contentType: optimized.mimeType);
     await ref.putData(optimized.bytes, metadata);

@@ -375,7 +375,7 @@ class ShareCardService {
     final message =
         'Join my kitchen household "$householdName" on Slera!\n'
         'Household Code: $householdId\n'
-        'https://slera.app/household/join?id=$householdId';
+        'https://slera.web.app/household/join?id=$householdId';
 
     try {
       final box = context.findRenderObject() as RenderBox?;

@@ -10,7 +10,7 @@ void main() {
       expect(KitchenSavingsCalculator.takeoutBaselinePerServing('EUR'), 15.0);
       expect(KitchenSavingsCalculator.takeoutBaselinePerServing('AUD'), 22.0);
       expect(KitchenSavingsCalculator.takeoutBaselinePerServing('IDR'), 45000.0);
-      expect(KitchenSavingsCalculator.takeoutBaselinePerServing('JPY'), 15.0);
+      expect(KitchenSavingsCalculator.takeoutBaselinePerServing('JPY'), isNull);
     });
 
     test('calculateCookSavings computes max(0, baseline*servings - homeCostTotal)', () {
@@ -116,6 +116,57 @@ void main() {
       expect(result.estimatedSavings, equals(0.0));
       expect(result.hasPriceData, isFalse);
       expect(result.hasEstimatedSavings, isFalse);
+    });
+
+    test('excludes incomplete pricing, unsupported currency, and nets negative meal deltas', () {
+      final refMonth = DateTime(2027, 2, 15);
+      final history = <Map<String, dynamic>>[
+        // Incomplete pricing should not inflate savings
+        {
+          'completedAt': DateTime(2027, 2, 4),
+          'costTotal': 2.0,
+          'costCurrency': 'USD',
+          'costServings': 4,
+          'missingPriceCount': 3,
+        },
+        // Complete meal that saved $10 (baseline $18 - $8 = +$10)
+        {
+          'completedAt': DateTime(2027, 2, 5),
+          'costTotal': 8.0,
+          'costCurrency': 'USD',
+          'costServings': 1,
+          'hasCompletePricing': true,
+        },
+        // Complete meal that cost MORE than takeout (baseline $18 - $24 = -$6)
+        {
+          'completedAt': DateTime(2027, 2, 6),
+          'costTotal': 24.0,
+          'costCurrency': 'USD',
+          'costServings': 1,
+          'hasCompletePricing': true,
+        },
+      ];
+
+      final result = KitchenSavingsCalculator.calculateMonthly(
+        cookingHistory: history,
+        rescuedItemsCount: 0,
+        currency: 'USD',
+        referenceMonth: refMonth,
+      );
+
+      expect(result.mealsCooked, equals(3));
+      expect(result.homeCostTotal, equals(32.0));
+      expect(result.takeoutComparisonTotal, equals(36.0));
+      expect(result.estimatedSavings, equals(4.0)); // +10 - 6 = 4
+
+      expect(
+        KitchenSavingsCalculator.calculateCookSavings(
+          homeCostTotal: 500.0,
+          servings: 2,
+          currency: 'JPY',
+        ),
+        equals(0.0),
+      );
     });
   });
 }

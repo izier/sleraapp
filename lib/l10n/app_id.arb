@@ -216,7 +216,6 @@
   "errorEmptySteps": "Resepmu butuh minimal satu langkah.",
   "loading": "Memuat...",
   "errorSomethingWentWrong": "Terjadi kesalahan",
-  "emailOrUsernameLogin": "Email atau username",
   "username": "Username",
   "claimUsernameTitle": "Pilih username Slera kamu",
   "claimUsernameSubtitle": "Ini nama yang dipakai pengguna lain untuk menemukan dan mengenalimu.",
@@ -3879,12 +3878,12 @@
   "plateEmptySelfTitle": "Belum ada postingan",
   "plateEmptySelfSubtitle": "Bagikan masakanmu, tanya resep, atau tulis tips dapur.",
   "plateEmptyOtherSubtitle": "Belum ada postingan publik.",
-  "homeFeedForYou": "Jurnal Masak",
-  "homeFeedFollowing": "Sajian Teman",
-  "homeFollowingEmptyTitle": "Sajian Teman masih sepi",
+  "homeFeedForYou": "Untuk Anda",
+  "homeFeedFollowing": "Mengikuti",
+  "homeFollowingEmptyTitle": "Belum ada resep atau postingan dari koki yang diikuti",
   "homeFollowingEmptySubtitle": "Ikuti koki rumahan dan kreator untuk melihat resep dan postingan mereka di sini.",
   "homeFollowingGuestSubtitle": "Masuk untuk mengikuti kreator dan teman serta melihat apa yang mereka masak.",
-  "homeFollowingDiscoverAction": "Jelajahi Jurnal Masak",
+  "homeFollowingDiscoverAction": "Jelajahi Untuk Anda",
   "homePlatesSectionTitle": "Jurnal Masak & Sajian Teman",
   "showMore": "Selengkapnya",
   "showLess": "Lebih sedikit",
@@ -4091,5 +4090,34 @@
       }
     }
   },
-  "kitchenSavingsTapPricesHint": "Ketuk harga saat belanja untuk melihat estimasi hemat pesan antar."
+  "kitchenSavingsTapPricesHint": "Ketuk harga saat belanja untuk melihat estimasi hemat pesan antar.",
+  "notePasteIngredients": "Catat / Tempel Bahan",
+  "notePasteSteps": "Catat / Tempel Langkah",
+  "pasteNoteAction": "Tempel / Catat",
+  "addedIngredientsFromNotes": "{count} bahan ditambahkan dari catatan",
+  "@addedIngredientsFromNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addedStepsFromNotes": "{count} langkah ditambahkan dari catatan",
+  "@addedStepsFromNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveToMyRecipes": "Simpan ke Resep Saya",
+  "recipeSavedPrivately": "Resep disimpan secara pribadi ke koleksi Anda",
+  "deletePostConfirmation": "Hapus postingan ini secara permanen? Tindakan ini tidak dapat dibatalkan.",
+  "homeForYouEmptyTitle": "Belum ada resep komunitas",
+  "homeForYouEmptySubtitle": "Impor resep pertama Anda dari tautan atau tempel catatan untuk mulai memasak.",
+  "guestPantryTitle": "Pantau Isi Dapur Anda",
+  "guestShoppingTitle": "Daftar Belanja Pintar",
+  "guestActivityTitle": "Rencana Makan & Statistik",
+  "guestChatTitle": "Masak Bersama di Chat",
+  "guestProfileTitle": "Profil Memasak Anda"
 }

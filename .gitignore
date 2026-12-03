@@ -1,7 +1,6 @@
 # Flutter / Dart
 .dart_tool/
 build/
-pubspec.lock
 
 # IDE
 .vscode/

@@ -2224,7 +2224,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       ingredients: ingredients.map((ingredient) => ingredient.name),
     );
 
-    final resolvedSteps = normalizeParsedStepClips(steps);
+    final maxDurationSeconds =
+        (result['videoDurationSeconds'] as num?)?.toInt();
+    final resolvedSteps = normalizeParsedStepClips(
+      steps,
+      maxDurationSeconds: maxDurationSeconds,
+    );
     final videoUrlRaw = result['videoUrl']?.toString().trim() ?? '';
     final fallbackYouTubeVideoUrl = sourceUrl != null
         ? _normalizedYouTubeWatchUrl(sourceUrl)
@@ -2269,6 +2274,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           : (effectiveVideoUrl.length > 1500
                 ? effectiveVideoUrl.substring(0, 1500)
                 : effectiveVideoUrl),
+      videoDurationSeconds: maxDurationSeconds,
       mainImageUrl: finalMainImg,
       thumbnailUrl: thumbnailUrlRaw.isEmpty
           ? null
@@ -2515,9 +2521,17 @@ String? _normalizedYouTubeWatchUrl(String url) {
 }
 
 /// Normalizes extracted step video clip bounds so each timestamped step has a
-/// valid `[videoTimestamp, videoEndTimestamp]` range when possible.
-List<Step> normalizeParsedStepClips(List<Step> steps) {
+/// valid `[videoTimestamp, videoEndTimestamp]` range within [maxDurationSeconds].
+List<Step> normalizeParsedStepClips(
+  List<Step> steps, {
+  int? maxDurationSeconds,
+}) {
   if (steps.isEmpty) return steps;
+
+  final maxSec =
+      maxDurationSeconds != null && maxDurationSeconds > 0
+          ? maxDurationSeconds
+          : null;
 
   final updated = <Step>[
     for (var i = 0; i < steps.length; i++) steps[i],
@@ -2525,15 +2539,33 @@ List<Step> normalizeParsedStepClips(List<Step> steps) {
 
   for (var i = 0; i < updated.length; i++) {
     final step = updated[i];
-    final start = step.videoTimestamp;
-    if (start == null || start < 0) continue;
+    final rawStart = step.videoTimestamp;
+    if (rawStart == null || rawStart < 0) continue;
+    if (maxSec != null && rawStart >= maxSec) {
+      updated[i] = Step(
+        index: step.index,
+        instruction: step.instruction,
+        timers: step.timers,
+        imageUrls: step.imageUrls,
+        videoUrls: step.videoUrls,
+        videoTimestamp: null,
+        videoEndTimestamp: null,
+      );
+      continue;
+    }
+    final start = rawStart;
 
     var end = step.videoEndTimestamp;
+    if (end != null && maxSec != null && end > maxSec) {
+      end = maxSec > start ? maxSec : null;
+    }
     if (end == null || end <= start) {
       end = null;
       for (var j = i + 1; j < updated.length; j++) {
         final nextStart = updated[j].videoTimestamp;
-        if (nextStart != null && nextStart > start) {
+        if (nextStart != null &&
+            nextStart > start &&
+            (maxSec == null || nextStart <= maxSec)) {
           end = nextStart;
           break;
         }

@@ -21,6 +21,7 @@
     }
   },
   "hosting": {
+    "target": "slera",
     "public": "build/web",
     "ignore": [
       "firebase.json",

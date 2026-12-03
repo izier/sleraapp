@@ -42,6 +42,25 @@ void main() {
       expect(ids, contains('id_dki_jakarta_shallot'));
     });
 
+    test('does not fall back to Jakarta prices for non-Indonesian regions', () {
+      final ids = RegionalPriceIndexService.candidateDocIds(
+        ingredientId: 'shallot',
+        region: 'United States',
+        city: 'Austin',
+      );
+
+      expect(ids.any((id) => id.startsWith('id_dki_jakarta')), isFalse);
+      expect(
+        RegionalPriceIndexService.manualEstimate(
+          itemId: '1',
+          itemName: 'shallot',
+          price: 2.5,
+          currency: '',
+        ).currency,
+        '',
+      );
+    });
+
     test('maps preferred store text to canonical store types', () {
       expect(
         RegionalPriceIndexService.storeTypeFromPreference('Pasar Minggu'),

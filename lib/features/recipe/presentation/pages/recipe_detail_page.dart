@@ -713,7 +713,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           );
         }
 
-        final isOwner = currentUser?.id == recipe.authorId;
+        final isExternalImport = recipe.isExternalImport;
+        final isOwner = !isExternalImport && currentUser?.id == recipe.authorId;
         final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
         final personalization =
             personalizationAsync.asData?.value ?? UserPersonalization.empty();
@@ -1185,14 +1186,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         style: AppTypography.title2Emphasized,
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      if (recipe.sourceAuthor != null) ...[
+                      if (recipe.resolvedSourceAuthor != null) ...[
                         Text(
-                          t.byAuthor(recipe.sourceAuthor!),
+                          t.byAuthor(recipe.resolvedSourceAuthor!),
                           style: AppTypography.subheadlineEmphasized.copyWith(
                             color: AppThemeExtension.of(context).primaryText,
                           ),
                         ),
-                      ] else if (recipe.authorId != 'external_source') ...[
+                      ] else if (recipe.authorId != 'external_source' &&
+                          recipe.sourceType != 'imported') ...[
                         isOwner && currentUser != null
                             ? InkWell(
                                 onTap: () => context.push(
@@ -2509,14 +2511,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             style: AppTypography.title2Emphasized,
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          if (recipe.sourceAuthor != null) ...[
+                          if (recipe.resolvedSourceAuthor != null) ...[
                             Text(
-                              t.byAuthor(recipe.sourceAuthor!),
+                              t.byAuthor(recipe.resolvedSourceAuthor!),
                               style: AppTypography.subheadlineEmphasized.copyWith(
                                 color: ext.primaryText,
                               ),
                             ),
-                          ] else if (recipe.authorId != 'external_source') ...[
+                          ] else if (recipe.authorId != 'external_source' &&
+                              recipe.sourceType != 'imported') ...[
                             isOwner && currentUser != null
                                 ? InkWell(
                                     onTap: () => context.push(

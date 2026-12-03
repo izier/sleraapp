@@ -251,7 +251,7 @@ class RegionalPriceIndexService {
       if (canCity != null) {
         ids.add('${canReg}_${canCity}_wholesale_$normalizedIngredientId');
       }
-      if (canReg != 'id_dki_jakarta') {
+      if (canReg.startsWith('id_') && canReg != 'id_dki_jakarta') {
         ids.add('id_dki_jakarta_$normalizedIngredientId');
       }
     }
@@ -270,7 +270,7 @@ class RegionalPriceIndexService {
       itemId: itemId,
       itemName: itemName,
       price: resolvedPrice,
-      currency: currency.isEmpty ? 'IDR' : currency,
+      currency: currency.trim().toUpperCase(),
     ).toShoppingEstimate();
   }
 

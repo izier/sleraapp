@@ -247,8 +247,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
-              leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
-              leading: canPop ? const SleraBackButton() : null,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: SleraBackButton(
+                onPressed: () {
+                  if (canPop) {
+                    context.pop();
+                  } else {
+                    context.go(RouteNames.home);
+                  }
+                },
+              ),
               title: Text(t.chat),
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
@@ -258,7 +266,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               useSliver: true,
               isFullPage: true,
               iconPair: AppIcons.chat,
-              title: t.browseAsGuest,
+              title: t.guestChatTitle,
               message: t.guestChatDescription,
               action: SleraButton.filled(
                 label: t.guestSignInAction,
@@ -361,8 +369,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             )
           else
             SliverAppBar.large(
-              leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
-              leading: canPop ? const SleraBackButton() : null,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: SleraBackButton(
+                onPressed: () {
+                  if (canPop) {
+                    context.pop();
+                  } else {
+                    context.go(RouteNames.home);
+                  }
+                },
+              ),
               title: Text(t.chat),
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,

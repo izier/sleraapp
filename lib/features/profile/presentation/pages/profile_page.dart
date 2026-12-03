@@ -18,7 +18,6 @@ import '../../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-import '../widgets/kitchen_savings_card.dart';
 import '../widgets/profile_collection_highlights.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_plates_tab.dart';
@@ -58,7 +57,7 @@ class ProfilePage extends ConsumerWidget {
                 useSliver: true,
                 isFullPage: true,
                 iconPair: AppIcons.profile,
-                title: t.browseAsGuest,
+                title: t.guestProfileTitle,
                 message: t.guestProfileDescription,
                 action: SleraButton.filled(
                   label: t.guestSignInAction,
@@ -122,20 +121,6 @@ class ProfilePage extends ConsumerWidget {
                   user: user,
                   recipeCount: recipesAsync.value?.length ?? 0,
                 ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: maxWidth,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    screenWidth,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
-                ),
-                child: const KitchenSavingsCard(),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),

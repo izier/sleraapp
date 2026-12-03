@@ -133,7 +133,8 @@ class RecipeCard extends ConsumerWidget {
           ? translated
           : translated[0].toUpperCase() + translated.substring(1).toLowerCase();
     }).toList();
-    final authorAsync = recipe.sourceAuthor == null && authorProfile == null
+    final resolvedSourceAuthor = recipe.resolvedSourceAuthor;
+    final authorAsync = resolvedSourceAuthor == null && authorProfile == null
         ? ref.watch(userProfileProvider(recipe.authorId))
         : const AsyncData<UserProfile?>(null);
 
@@ -203,11 +204,11 @@ class RecipeCard extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xxs),
-                if (recipe.sourceAuthor != null)
+                if (recipe.resolvedSourceAuthor != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
                     child: Text(
-                      t.byAuthor(recipe.sourceAuthor!),
+                      t.byAuthor(recipe.resolvedSourceAuthor!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption2Emphasized.copyWith(
@@ -500,33 +501,35 @@ class _StandardRecipeMenu extends ConsumerWidget {
       title: t.share,
       scrollable: false,
       useNavbarPadding: true,
-      child: SleraGroupedSection(
-        children: [
-          SleraListTile(
-            leadingIcon: AppIcons.chat,
-            leadingTone: ext.primaryText,
-            title: t.chatShareToSlera,
-            onTap: () {
-              Navigator.pop(context);
-              _showChatSelectionSheet(context, ref);
-            },
-          ),
-          SleraListTile(
-            leadingIcon: AppIcons.share,
-            leadingTone: ext.warningText,
-            title: t.chatShareToOther,
-            onTap: () {
-              Navigator.pop(context);
-              SharePlus.instance.share(
-                ShareParams(
-                  text:
-                      'Check out this recipe on Slera: ${recipe.title}\n\nDownload Slera to see more!',
-                  subject: recipe.title,
-                ),
-              );
-            },
-          ),
-        ],
+      child: Builder(
+        builder: (sheetContext) => SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.chat,
+              leadingTone: ext.primaryText,
+              title: t.chatShareToSlera,
+              onTap: () {
+                Navigator.of(sheetContext, rootNavigator: true).pop();
+                _showChatSelectionSheet(context, ref);
+              },
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.share,
+              leadingTone: ext.warningText,
+              title: t.chatShareToOther,
+              onTap: () {
+                Navigator.of(sheetContext, rootNavigator: true).pop();
+                SharePlus.instance.share(
+                  ShareParams(
+                    text:
+                        'Check out this recipe on Slera: ${recipe.title}\n\nDownload Slera to see more!',
+                    subject: recipe.title,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -534,65 +537,72 @@ class _StandardRecipeMenu extends ConsumerWidget {
   void _showChatSelectionSheet(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
-    final roomsAsync = ref.watch(chatRoomsProvider);
-    final currentUser = ref.read(authStateProvider).value;
+    final rootChatController = ref.read(chatControllerProvider);
 
     AppBottomSheet.show(
       context: context,
       title: t.chatSendTo,
       useNavbarPadding: true,
-      child: roomsAsync.when(
-        data: (rooms) => SleraGroupedSection(
-          children: [
-            SleraListTile(
-              leadingIcon: AppIcons.add,
-              leadingTone: ext.primaryText,
-              title: t.newMessage,
-              onTap: () {
-                Navigator.pop(context);
-                _showNewChatSearch(context);
-              },
-            ),
-            ...rooms.map((room) {
-              final otherParticipantId = room.participantIds.firstWhere(
-                (id) => id != currentUser?.id,
-                orElse: () => '',
-              );
-              final otherParticipantName =
-                  room.participantNames[otherParticipantId] ?? 'Unknown';
+      child: Consumer(
+        builder: (sheetContext, sheetRef, _) {
+          final roomsAsync = sheetRef.watch(chatRoomsProvider);
+          final currentUser = sheetRef.watch(authStateProvider).value;
 
-              return SleraListTile(
-                leading: const UserAvatar(radius: 20, url: null),
-                title: otherParticipantName,
-                trailing: AppIcon(
-                  AppIcons.send,
-                  size: AppIconSize.control,
-                  color: ext.textSecondary,
+          return roomsAsync.when(
+            data: (rooms) => SleraGroupedSection(
+              children: [
+                SleraListTile(
+                  leadingIcon: AppIcons.add,
+                  leadingTone: ext.primaryText,
+                  title: t.newMessage,
+                  onTap: () {
+                    Navigator.of(sheetContext, rootNavigator: true).pop();
+                    _showNewChatSearch(context);
+                  },
                 ),
-                onTap: () async {
-                  Navigator.pop(context);
-                  await ref
-                      .read(chatControllerProvider)
-                      .sendRecipe(roomId: room.id, recipe: recipe);
-                  if (context.mounted) {
-                    SleraToast.success(
-                      context,
-                      t.chatSharedToChat,
-                      actionLabel: t.openChat,
-                      openRoute: RouteNames.chatRoom,
-                      openExtra: {
-                        'roomId': room.id,
-                        'otherParticipantName': otherParticipantName,
-                      },
-                    );
-                  }
-                },
-              );
-            }),
-          ],
-        ),
-        loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (e, _) => Text(e.toString()),
+                ...rooms.map((room) {
+                  final otherParticipantId = room.participantIds.firstWhere(
+                    (id) => id != currentUser?.id,
+                    orElse: () => '',
+                  );
+                  final otherParticipantName =
+                      room.participantNames[otherParticipantId] ?? 'Unknown';
+
+                  return SleraListTile(
+                    leading: const UserAvatar(radius: 20, url: null),
+                    title: otherParticipantName,
+                    trailing: AppIcon(
+                      AppIcons.send,
+                      size: AppIconSize.control,
+                      color: ext.textSecondary,
+                    ),
+                    onTap: () async {
+                      Navigator.of(sheetContext, rootNavigator: true).pop();
+                      await rootChatController.sendRecipe(
+                        roomId: room.id,
+                        recipe: recipe,
+                      );
+                      if (context.mounted) {
+                        SleraToast.success(
+                          context,
+                          t.chatSharedToChat,
+                          actionLabel: t.openChat,
+                          openRoute: RouteNames.chatRoom,
+                          openExtra: {
+                            'roomId': room.id,
+                            'otherParticipantName': otherParticipantName,
+                          },
+                        );
+                      }
+                    },
+                  );
+                }),
+              ],
+            ),
+            loading: () => const Center(child: AppleLoadingIndicator()),
+            error: (e, _) => Text(e.toString()),
+          );
+        },
       ),
     );
   }
@@ -860,15 +870,16 @@ class _SocialExpandedRecipeCardState
 
     final dateLabel = DateFormat.MMMd().format(recipe.createdAt);
     final author = widget.authorProfile;
-    final authorLabel = recipe.sourceAuthor?.isNotEmpty == true
-        ? recipe.sourceAuthor!
-        : (author?.displayName.isNotEmpty == true
-              ? author!.displayName
-              : (recipe.authorName?.isNotEmpty == true
-                    ? recipe.authorName!
-                    : 'Slera'));
+    final resolvedSourceAuthor = recipe.resolvedSourceAuthor;
+    final authorLabel =
+        resolvedSourceAuthor ??
+        (author?.displayName.isNotEmpty == true
+            ? author!.displayName
+            : (recipe.authorName?.isNotEmpty == true
+                  ? recipe.authorName!
+                  : 'Slera'));
     final canOpenProfile =
-        recipe.sourceAuthor == null &&
+        resolvedSourceAuthor == null &&
         recipe.authorId.isNotEmpty &&
         recipe.authorId != 'external_source';
 

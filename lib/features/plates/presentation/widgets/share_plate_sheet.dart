@@ -252,6 +252,7 @@ class _SharePlateSheetState extends ConsumerState<SharePlateSheet> {
           final uploaded = await storage.uploadRecipeImage(
             userId: user.id,
             filePath: item,
+            isPublic: _isPublic,
           );
           if (uploaded.isNotEmpty) {
             uploadedUrls.add(uploaded);

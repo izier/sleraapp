@@ -105,12 +105,32 @@ bool isGuestAllowedRoute(String location) {
       location == RouteNames.pantry ||
       location == RouteNames.shopping ||
       location == RouteNames.activity ||
+      location == RouteNames.activityStats ||
       location == RouteNames.chat ||
       location == RouteNames.profile ||
       location == RouteNames.search ||
       location == RouteNames.cooking ||
       location == RouteNames.privacyPolicy) {
     return true;
+  }
+  if (location.startsWith('${RouteNames.profile}/')) {
+    const protectedProfileSubroutes = {
+      RouteNames.profileMenu,
+      RouteNames.saved,
+      RouteNames.editProfile,
+      RouteNames.householdSettings,
+      RouteNames.accountSettings,
+      RouteNames.preferencesSettings,
+      RouteNames.aiCreditsSettings,
+      RouteNames.sleraPointsSettings,
+      RouteNames.privacySafetySettings,
+      RouteNames.notificationSettings,
+      RouteNames.billingPlansSettings,
+      RouteNames.storageSettings,
+      RouteNames.blockedUsers,
+      RouteNames.reports,
+    };
+    return !protectedProfileSubroutes.contains(location);
   }
   return location.startsWith('${RouteNames.recipeDetail}/') ||
       location == RouteNames.recipeDetail ||
@@ -153,6 +173,10 @@ String? appRedirectLocation({
       return RouteNames.auth;
     }
     if (isLanding) return null;
+    if (location.startsWith('${RouteNames.recipeDetail}/') ||
+        location.startsWith('${RouteNames.listDetail}/')) {
+      return null;
+    }
     return RouteNames.landing;
   }
 
@@ -723,18 +747,47 @@ class _RouteFallbackPage extends ConsumerWidget {
   }
 }
 
-class _CookingRoutePage extends ConsumerWidget {
+class _CookingRoutePage extends ConsumerStatefulWidget {
   const _CookingRoutePage({required this.recipe});
 
   final Recipe? recipe;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final activeRecipe =
-        recipe ??
-        ref.watch(cookingProvider.select((s) => s.activeSession?.recipe));
+  ConsumerState<_CookingRoutePage> createState() => _CookingRoutePageState();
+}
+
+class _CookingRoutePageState extends ConsumerState<_CookingRoutePage> {
+  Recipe? _stickyRecipe;
+
+  @override
+  void initState() {
+    super.initState();
+    _stickyRecipe = widget.recipe;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CookingRoutePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.recipe != null) {
+      _stickyRecipe = widget.recipe;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionRecipe = ref.watch(
+      cookingProvider.select((s) => s.activeSession?.recipe),
+    );
+    if (sessionRecipe != null &&
+        (_stickyRecipe == null || _stickyRecipe!.id == sessionRecipe.id)) {
+      _stickyRecipe = sessionRecipe;
+    }
+
+    final activeRecipe = widget.recipe ?? _stickyRecipe ?? sessionRecipe;
     if (activeRecipe == null) {
-      return const ActivityPage();
+      return const Scaffold(
+        body: Center(child: AppleLoadingIndicator()),
+      );
     }
 
     return PopScope(

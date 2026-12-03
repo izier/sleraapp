@@ -109,6 +109,7 @@ void main() {
     List<Map<String, dynamic>> cookingHistory = const [],
     HouseholdPantryEconomy? pantryEconomy,
     UserPersonalization? personalization,
+    Widget? home,
   }) {
     return ProviderScope(
       overrides: [
@@ -145,7 +146,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
-        home: const ProfilePage(),
+        home: home ?? const ProfilePage(),
       ),
     );
   }
@@ -167,7 +168,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Profile'), findsAtLeast(1));
-      expect(find.text('Browse as Guest'), findsOneWidget);
+      expect(find.text('Your Cooking Profile'), findsOneWidget);
       expect(find.text('Sign In / Create Account'), findsOneWidget);
     });
 
@@ -187,7 +188,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileHeader), findsOneWidget);
-        expect(find.byType(KitchenSavingsCard), findsOneWidget);
+        expect(find.byType(KitchenSavingsCard), findsNothing);
         expect(find.text('Edit profile'), findsOneWidget);
         final editButtonBox = tester.getSize(
           find.ancestor(
@@ -237,6 +238,7 @@ void main() {
 
         await tester.pumpWidget(
           createTestWidget(
+            home: const Scaffold(body: KitchenSavingsCard()),
             authState: const AsyncValue.data(sampleUser),
             personalization: UserPersonalization.empty().copyWith(
               region: 'USA',
@@ -289,6 +291,7 @@ void main() {
 
         await tester.pumpWidget(
           createTestWidget(
+            home: const Scaffold(body: KitchenSavingsCard()),
             authState: const AsyncValue.data(sampleUser),
             personalization: UserPersonalization.empty().copyWith(
               region: 'USA',

@@ -224,10 +224,15 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         mainMatchesOriginalIndex == -1;
 
     // Upload headline images, step images, and standalone main image concurrently
+    final isPublicRecipe = recipe.visibility.trim().toLowerCase() == 'public';
     final headlineFuture = Future.wait(
       recipe.imageUrls.map((url) async {
         if (_isLocalPath(url)) {
-          return storage.uploadRecipeImage(userId: user.id, filePath: url);
+          return storage.uploadRecipeImage(
+            userId: user.id,
+            filePath: url,
+            isPublic: isPublicRecipe,
+          );
         }
         return url.trim().isNotEmpty ? url : null;
       }),
@@ -238,7 +243,11 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         final nextStepImageUrls = await Future.wait(
           step.imageUrls.map((url) async {
             if (_isLocalPath(url)) {
-              return storage.uploadRecipeImage(userId: user.id, filePath: url);
+              return storage.uploadRecipeImage(
+                userId: user.id,
+                filePath: url,
+                isPublic: isPublicRecipe,
+              );
             }
             return url;
           }),
@@ -256,7 +265,11 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     );
 
     final standaloneMainFuture = needsSeparateMainUpload
-        ? storage.uploadRecipeImage(userId: user.id, filePath: rawMainImage)
+        ? storage.uploadRecipeImage(
+            userId: user.id,
+            filePath: rawMainImage,
+            isPublic: isPublicRecipe,
+          )
         : Future<String?>.value(rawMainImage);
 
     final results = await Future.wait<Object?>([

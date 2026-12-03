@@ -109,6 +109,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                     appIcon: AppIcons.close,
                     iconColor: AppColors.textOnDark,
                     size: SleraIconButtonSize.large,
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: () => Navigator.pop(context),
                   ),
                   if (widget.urls.length > 1)

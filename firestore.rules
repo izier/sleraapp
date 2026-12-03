@@ -216,6 +216,7 @@ service cloud.firestore {
         && request.resource.data.steps is list
         && request.resource.data.steps.size() <= 100
         && validString('notes', 3000)
+        && optionalNumberInRange('videoDurationSeconds', 0, 86400)
         && request.resource.data.visibility in ['public', 'private', 'draft']
         && (
           !('variationKind' in request.resource.data) ||
@@ -247,6 +248,7 @@ service cloud.firestore {
           'tags',
           'imageUrls',
           'videoUrl',
+          'videoDurationSeconds',
           'mainImageUrl',
           'thumbnailUrl',
           'notes',
@@ -290,6 +292,7 @@ service cloud.firestore {
           'tags',
           'imageUrls',
           'videoUrl',
+          'videoDurationSeconds',
           'mainImageUrl',
           'thumbnailUrl',
           'notes',
@@ -1508,20 +1511,24 @@ service cloud.firestore {
     }
 
     function validCookingHistoryUndoUpdate() {
-      return validCookingHistory()
-        && onlyChanges(['pantryDeductionUndone', 'pantryDeductionUndoneAt'])
-        && request.resource.data.pantryDeductionUndone == true;
+      return onlyChanges(['pantryDeductionUndone', 'pantryDeductionUndoneAt'])
+        && resource.data.get('pantryDeductionUndone', false) != true
+        && request.resource.data.pantryDeductionUndone == true
+        && validOptionalTimestamp('pantryDeductionUndoneAt');
     }
 
     function validCookingHistoryLeftoverUpdate() {
-      return validCookingHistory()
-        && onlyChanges([
+      return onlyChanges([
           'leftoversRecorded',
           'leftoverLineId',
           'leftoverServings',
           'leftoversRecordedAt'
         ])
-        && request.resource.data.leftoversRecorded == true;
+        && resource.data.get('leftoversRecorded', false) != true
+        && request.resource.data.leftoversRecorded == true
+        && validString('leftoverLineId', 160)
+        && optionalNumberInRange('leftoverServings', 0, 100)
+        && validOptionalTimestamp('leftoversRecordedAt');
     }
 
     // Collection: posts/{postId}
@@ -3287,7 +3294,18 @@ service cloud.firestore {
 
       match /events/{eventId} {
         allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-        allow create: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn()
+                      && request.auth.uid == userId
+                      && request.resource.data.keys().hasOnly(['eventName', 'params', 'timestamp', 'deviceTime'])
+                      && request.resource.data.eventName is string
+                      && request.resource.data.eventName.size() > 0
+                      && request.resource.data.eventName.size() <= 64
+                      && request.resource.data.params is map
+                      && request.resource.data.params.size() <= 16
+                      && request.resource.data.deviceTime is string
+                      && request.resource.data.deviceTime.size() > 0
+                      && request.resource.data.deviceTime.size() <= 40
+                      && request.resource.data.timestamp is timestamp;
         allow update, delete: if false;
       }
     }
@@ -3329,6 +3347,14 @@ service cloud.firestore {
     match /market_trends_aggregated/{docId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Account Deletion Requests (Self-Read Status)
+    // --------------------
+    match /account_deletion_requests/{userId} {
+      allow read: if isSelf(userId);
+      allow write: if false;
     }
   }
 }

@@ -58,6 +58,10 @@ void main() {
 
     test('formats badge labels by urgency', () {
       expect(
+        service.getExpiryBadgeLabel(now.subtract(const Duration(days: 1)), now: now),
+        contains('Expired'),
+      );
+      expect(
         service.getExpiryBadgeLabel(now, now: now),
         contains('Expires Today'),
       );

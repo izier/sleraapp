@@ -407,4 +407,48 @@ describe("AI Credits Policy, Expiry & Ledger Tests", () => {
       assert.equal(capped.reason, "refund_limit_reached");
     });
   });
+
+  describe("buildAiCreditAccountDescriptor", () => {
+    const {buildAiCreditAccountDescriptor} = require("../src/config");
+
+    it("resolves private_<uid> households to user_<uid> instead of pooled household", () => {
+      const ctx = buildAiCreditAccountDescriptor(
+          "u_solo",
+          {
+            subscriptionTier: "plus",
+            currentHouseholdId: "private_u_solo",
+          },
+          {
+            ownerId: "u_solo",
+            memberIds: ["u_solo"],
+          },
+          Date.now(),
+          {subscriptionTier: "plus"},
+      );
+
+      assert.equal(ctx.accountId, "user_u_solo");
+      assert.equal(ctx.ownerType, "user");
+      assert.equal(ctx.ownerId, "u_solo");
+    });
+
+    it("resolves shared non-private households to pooled household_<id>", () => {
+      const ctx = buildAiCreditAccountDescriptor(
+          "u_member",
+          {
+            subscriptionTier: "free",
+            currentHouseholdId: "fam_123",
+          },
+          {
+            ownerId: "u_owner",
+            memberIds: ["u_owner", "u_member"],
+          },
+          Date.now(),
+          {subscriptionTier: "plus"},
+      );
+
+      assert.equal(ctx.accountId, "household_fam_123");
+      assert.equal(ctx.ownerType, "household");
+      assert.equal(ctx.ownerId, "fam_123");
+    });
+  });
 });

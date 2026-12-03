@@ -250,9 +250,10 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                   final cat = categories[index];
                   final isSelected = cat.problem == _selectedProblem;
                   return SleraFilterChip(
-                    leading: Text(
-                      cat.emoji,
-                      style: AppTypography.subheadline,
+                    leading: AppIcon(
+                      AppIcons.aiSparkles,
+                      size: AppIconSize.inline,
+                      color: isSelected ? ext.primaryText : ext.textSecondary,
                     ),
                     label: cat.label,
                     selected: isSelected,

@@ -244,13 +244,13 @@ void main() {
       final id = AppLocalizationsId();
 
       expect(en.homeSocialSectionTitle, "Your Cook Log & Friends' Plates");
-      expect(en.homeFeedForYou, 'Cook Log');
-      expect(en.homeFeedFollowing, "Friends' Plates");
+      expect(en.homeFeedForYou, 'For You');
+      expect(en.homeFeedFollowing, 'Following');
       expect(en.homeSavedLibraryTitle, 'Your Recipe Box');
 
       expect(id.homeSocialSectionTitle, 'Jurnal Masak & Sajian Teman');
-      expect(id.homeFeedForYou, 'Jurnal Masak');
-      expect(id.homeFeedFollowing, 'Sajian Teman');
+      expect(id.homeFeedForYou, 'Untuk Anda');
+      expect(id.homeFeedFollowing, 'Mengikuti');
       expect(id.homeSavedLibraryTitle, 'Kotak Resep Anda');
     });
 

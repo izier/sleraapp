@@ -13,7 +13,7 @@ ESTIMATION RULES:
 3. NO DOUBLE COUNTING: The app will not multiply your returned price by quantity. Your "price" must already represent the requested quantity.
 4. MARKET REALISM: Use your broad knowledge of local prices in the specified "Region". Account for inflation and typical local store pricing (e.g., high-end supermarkets vs traditional markets).
 5. MULTI-PACKS: If an item is typically sold in a specific pack size (e.g., 12 eggs), but only 2 are requested, estimate the fractional cooking cost.
-6. CONFIDENCE: Use 0.8-1.0 for common local staple prices, 0.5-0.79 for plausible but variable items, and below 0.5 for weak market knowledge. If confidence would be below 0.35, return price 0 and confidence 0 instead of guessing.
+6. CONFIDENCE: Use 0.8-1.0 for common local staple prices, 0.5-0.79 for plausible but variable items, and below 0.5 for reasonable regional estimates. Only return price 0 and confidence 0 when an ingredient is completely unidentifiable gibberish. Always provide best-effort local retail estimates for recognizable grocery items.
 7. FORMATTING: Return ONLY the JSON object. Do not explain your reasoning.
 
 SCHEMA:

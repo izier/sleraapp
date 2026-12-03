@@ -31,8 +31,6 @@ class MonthlyKitchenSavings {
 class KitchenSavingsCalculator {
   const KitchenSavingsCalculator._();
 
-  static const double fallbackTakeoutPerServing = 15.0;
-
   static const Map<String, double> takeoutBaselineByCurrency = {
     'USD': 18.0,
     'CAD': 22.0,
@@ -42,22 +40,24 @@ class KitchenSavingsCalculator {
     'IDR': 45000.0,
   };
 
-  static double takeoutBaselinePerServing(String currency) {
+  static double? takeoutBaselinePerServing(String currency) {
     final normalized = currency.trim().toUpperCase();
-    return takeoutBaselineByCurrency[normalized] ?? fallbackTakeoutPerServing;
+    return takeoutBaselineByCurrency[normalized];
   }
 
   /// Estimates savings for a single cooked meal:
   /// `max(0, (baselinePerServing * servings) - homeCostTotal)`.
-  /// Returns `0` when [homeCostTotal] is zero or missing.
+  /// Returns `0` when [homeCostTotal] is zero/missing or currency is unsupported.
   static double calculateCookSavings({
     required double homeCostTotal,
     required int servings,
     required String currency,
   }) {
     if (homeCostTotal <= 0) return 0.0;
+    final baseline = takeoutBaselinePerServing(currency);
+    if (baseline == null) return 0.0;
     final safeServings = servings <= 0 ? 1 : servings;
-    final baselineTotal = takeoutBaselinePerServing(currency) * safeServings;
+    final baselineTotal = baseline * safeServings;
     return math.max(0.0, baselineTotal - homeCostTotal);
   }
 
@@ -91,14 +91,11 @@ class KitchenSavingsCalculator {
     DateTime? referenceMonth,
   }) {
     final targetMonth = referenceMonth ?? DateTime.now();
-    final defaultCurrency = currency.trim().isEmpty
-        ? 'IDR'
-        : currency.trim().toUpperCase();
+    final defaultCurrency = currency.trim().toUpperCase();
 
     var mealsCooked = 0;
     var homeCostTotal = 0.0;
     var takeoutComparisonTotal = 0.0;
-    var estimatedSavings = 0.0;
     String? pricedCurrency;
 
     for (final entry in cookingHistory) {
@@ -113,6 +110,10 @@ class KitchenSavingsCalculator {
 
       mealsCooked++;
 
+      if (entry['hasCompletePricing'] == false) continue;
+      final missingPriceCount = (entry['missingPriceCount'] as num?)?.toInt() ?? 0;
+      if (missingPriceCount > 0) continue;
+
       final entryCost = (entry['costTotal'] as num?)?.toDouble() ?? 0.0;
       if (entryCost <= 0) continue;
 
@@ -120,6 +121,9 @@ class KitchenSavingsCalculator {
       final entryCurrency = (rawCurrency != null && rawCurrency.isNotEmpty)
           ? rawCurrency
           : defaultCurrency;
+      final baselinePerServing = takeoutBaselinePerServing(entryCurrency);
+      if (baselinePerServing == null) continue;
+
       pricedCurrency ??= entryCurrency;
 
       // Keep currency totals consistent when a user has mixed historical entries.
@@ -127,13 +131,13 @@ class KitchenSavingsCalculator {
 
       final rawServings = (entry['costServings'] as num?)?.toInt() ?? 1;
       final servings = rawServings <= 0 ? 1 : rawServings;
-      final baselineTotal =
-          takeoutBaselinePerServing(entryCurrency) * servings;
+      final baselineTotal = baselinePerServing * servings;
 
       homeCostTotal += entryCost;
       takeoutComparisonTotal += baselineTotal;
-      estimatedSavings += math.max(0.0, baselineTotal - entryCost);
     }
+
+    final estimatedSavings = math.max(0.0, takeoutComparisonTotal - homeCostTotal);
 
     return MonthlyKitchenSavings(
       mealsCooked: mealsCooked,

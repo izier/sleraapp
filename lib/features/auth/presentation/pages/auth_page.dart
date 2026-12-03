@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -230,17 +229,13 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    // EMAIL/USERNAME FIELD
+                                    // EMAIL FIELD
                                     _buildTextField(
                                       controller: _emailController,
-                                      labelText: _isLogin
-                                          ? t.emailOrUsernameLogin
-                                          : t.email,
+                                      labelText: t.email,
                                       errorText: _emailError,
                                       icon: AppIcons.mail,
-                                      keyboardType: _isLogin
-                                          ? TextInputType.text
-                                          : TextInputType.emailAddress,
+                                      keyboardType: TextInputType.emailAddress,
                                       onChanged: (_) {
                                         if (_emailError != null) {
                                           setState(() => _emailError = null);
@@ -418,24 +413,30 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             },
                                           ),
                                           Expanded(
-                                            child: Text.rich(
-                                              TextSpan(
-                                                style: AppTypography.caption1
-                                                    .copyWith(
-                                                      color: ext.textSecondary,
-                                                    ),
-                                                children: [
-                                                  TextSpan(
-                                                    text:
-                                                        locale.languageCode ==
-                                                            'id'
-                                                        ? 'Saya menyetujui '
-                                                        : 'I agree to the ',
-                                                  ),
-                                                  TextSpan(
-                                                    text:
-                                                        locale.languageCode ==
-                                                            'id'
+                                            child: Wrap(
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  locale.languageCode == 'id'
+                                                      ? 'Saya menyetujui '
+                                                      : 'I agree to the ',
+                                                  style: AppTypography.caption1
+                                                      .copyWith(
+                                                        color:
+                                                            ext.textSecondary,
+                                                      ),
+                                                ),
+                                                GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onTap: () =>
+                                                      _showTermsOfService(
+                                                        context,
+                                                        locale,
+                                                      ),
+                                                  child: Text(
+                                                    locale.languageCode == 'id'
                                                         ? 'Ketentuan Layanan'
                                                         : 'Terms of Service',
                                                     style: AppTypography
@@ -447,26 +448,28 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                                               TextDecoration
                                                                   .underline,
                                                         ),
-                                                    recognizer:
-                                                        TapGestureRecognizer()
-                                                          ..onTap = () {
-                                                            _showTermsOfService(
-                                                              context,
-                                                              locale,
-                                                            );
-                                                          },
                                                   ),
-                                                  TextSpan(
-                                                    text:
-                                                        locale.languageCode ==
-                                                            'id'
-                                                        ? ' dan '
-                                                        : ' and ',
-                                                  ),
-                                                  TextSpan(
-                                                    text:
-                                                        locale.languageCode ==
-                                                            'id'
+                                                ),
+                                                Text(
+                                                  locale.languageCode == 'id'
+                                                      ? ' dan '
+                                                      : ' and ',
+                                                  style: AppTypography.caption1
+                                                      .copyWith(
+                                                        color:
+                                                            ext.textSecondary,
+                                                      ),
+                                                ),
+                                                GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onTap: () =>
+                                                      _showPrivacyPolicy(
+                                                        context,
+                                                        locale,
+                                                      ),
+                                                  child: Text(
+                                                    locale.languageCode == 'id'
                                                         ? 'Kebijakan Privasi'
                                                         : 'Privacy Policy',
                                                     style: AppTypography
@@ -478,18 +481,17 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                                               TextDecoration
                                                                   .underline,
                                                         ),
-                                                    recognizer:
-                                                        TapGestureRecognizer()
-                                                          ..onTap = () {
-                                                            _showPrivacyPolicy(
-                                                              context,
-                                                              locale,
-                                                            );
-                                                          },
                                                   ),
-                                                  const TextSpan(text: '.'),
-                                                ],
-                                              ),
+                                                ),
+                                                Text(
+                                                  '.',
+                                                  style: AppTypography.caption1
+                                                      .copyWith(
+                                                        color:
+                                                            ext.textSecondary,
+                                                      ),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ],
@@ -732,7 +734,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     if (email.isEmpty) {
       _emailError = t.errorEmailEmpty;
       hasError = true;
-    } else if (!_isLogin && !email.contains('@')) {
+    } else if (!email.contains('@')) {
       _emailError = t.errorInvalidEmail;
       hasError = true;
     } else {

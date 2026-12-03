@@ -45,7 +45,7 @@ class StepYouTubeEmbedImpl extends StatefulWidget {
 }
 
 class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
-  static const _appOrigin = 'https://sleraapp.web.app';
+  static const _appOrigin = 'https://slera.web.app';
   static const _fullscreenRecognizers = <Factory<OneSequenceGestureRecognizer>>{
     Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
   };

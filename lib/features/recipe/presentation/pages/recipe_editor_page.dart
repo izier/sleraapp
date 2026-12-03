@@ -247,11 +247,12 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   Future<void> _openBulkNoteIngredients() async {
     final results = await RecipeBulkNoteSheet.showIngredients(context);
     if (!mounted || results == null || results.isEmpty) return;
+    final t = AppLocalizations.of(context)!;
     setState(() {
       ingredients = [...ingredients, ...results];
     });
     _updateDraft();
-    SleraToast.success(context, 'Added ${results.length} ingredients from notes');
+    SleraToast.success(context, t.addedIngredientsFromNotes(results.length));
   }
 
   Future<void> _openBulkNoteSteps() async {
@@ -260,11 +261,12 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       startStepIndex: steps.length,
     );
     if (!mounted || results == null || results.isEmpty) return;
+    final t = AppLocalizations.of(context)!;
     setState(() {
       steps = normalizedSteps([...steps, ...results]);
     });
     _updateDraft();
-    SleraToast.success(context, 'Added ${results.length} steps from notes');
+    SleraToast.success(context, t.addedStepsFromNotes(results.length));
   }
 
   Future<void> _saveRecipe(AppLocalizations t, String authorId) async {

@@ -253,7 +253,22 @@ class _SearchPageState extends ConsumerState<SearchPage>
             .get();
       }
       final userId = ref.read(currentUserIdProvider);
-      final parsedBatch = snapshot.docs
+      final privateDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      if (clear && userId != null && userId.isNotEmpty) {
+        try {
+          final privateSnap = await FirebaseFirestore.instance
+              .collection('recipes')
+              .where('authorId', isEqualTo: userId)
+              .where('visibility', isEqualTo: 'private')
+              .limit(30)
+              .get();
+          privateDocs.addAll(privateSnap.docs);
+        } catch (_) {}
+      }
+      final parsedBatch = [
+        ...snapshot.docs,
+        ...privateDocs,
+      ]
           .map(
             (doc) => RecipeModel.fromMap(
               doc.id,

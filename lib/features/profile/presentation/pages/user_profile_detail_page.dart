@@ -462,7 +462,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                       ? profile.username
                       : profile.id;
                   Clipboard.setData(
-                    ClipboardData(text: 'https://slera.app/@$handle'),
+                    ClipboardData(text: 'https://slera.web.app/@$handle'),
                   );
                   SleraToast.success(context, t.profileLinkCopied);
                 },

@@ -234,6 +234,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                               (path) => storage.uploadRecipeImage(
                                 userId: user.id,
                                 filePath: path,
+                                isPublic: true,
                               ),
                             ),
                           );

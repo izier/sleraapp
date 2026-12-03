@@ -51,6 +51,9 @@ module.exports = {
   get deletehousehold() {
     return require("./src/household").deletehousehold;
   },
+  get prepareaccountdeletion() {
+    return require("./src/household").prepareaccountdeletion;
+  },
 
   // Slera Sparks Ledger & Billing (internal backend collection: ai_credit_accounts)
   get spendaicredit() {

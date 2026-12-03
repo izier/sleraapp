@@ -646,9 +646,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorSomethingWentWrong => 'Terjadi kesalahan';
 
   @override
-  String get emailOrUsernameLogin => 'Email atau username';
-
-  @override
   String get username => 'Username';
 
   @override
@@ -7689,13 +7686,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get plateEmptyOtherSubtitle => 'Belum ada postingan publik.';
 
   @override
-  String get homeFeedForYou => 'Jurnal Masak';
+  String get homeFeedForYou => 'Untuk Anda';
 
   @override
-  String get homeFeedFollowing => 'Sajian Teman';
+  String get homeFeedFollowing => 'Mengikuti';
 
   @override
-  String get homeFollowingEmptyTitle => 'Sajian Teman masih sepi';
+  String get homeFollowingEmptyTitle => 'Belum ada resep atau postingan dari koki yang diikuti';
 
   @override
   String get homeFollowingEmptySubtitle => 'Ikuti koki rumahan dan kreator untuk melihat resep dan postingan mereka di sini.';
@@ -7704,7 +7701,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeFollowingGuestSubtitle => 'Masuk untuk mengikuti kreator dan teman serta melihat apa yang mereka masak.';
 
   @override
-  String get homeFollowingDiscoverAction => 'Jelajahi Jurnal Masak';
+  String get homeFollowingDiscoverAction => 'Jelajahi Untuk Anda';
 
   @override
   String get homePlatesSectionTitle => 'Jurnal Masak & Sajian Teman';
@@ -8027,4 +8024,53 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get kitchenSavingsTapPricesHint => 'Ketuk harga saat belanja untuk melihat estimasi hemat pesan antar.';
+
+  @override
+  String get notePasteIngredients => 'Catat / Tempel Bahan';
+
+  @override
+  String get notePasteSteps => 'Catat / Tempel Langkah';
+
+  @override
+  String get pasteNoteAction => 'Tempel / Catat';
+
+  @override
+  String addedIngredientsFromNotes(int count) {
+    return '$count bahan ditambahkan dari catatan';
+  }
+
+  @override
+  String addedStepsFromNotes(int count) {
+    return '$count langkah ditambahkan dari catatan';
+  }
+
+  @override
+  String get saveToMyRecipes => 'Simpan ke Resep Saya';
+
+  @override
+  String get recipeSavedPrivately => 'Resep disimpan secara pribadi ke koleksi Anda';
+
+  @override
+  String get deletePostConfirmation => 'Hapus postingan ini secara permanen? Tindakan ini tidak dapat dibatalkan.';
+
+  @override
+  String get homeForYouEmptyTitle => 'Belum ada resep komunitas';
+
+  @override
+  String get homeForYouEmptySubtitle => 'Impor resep pertama Anda dari tautan atau tempel catatan untuk mulai memasak.';
+
+  @override
+  String get guestPantryTitle => 'Pantau Isi Dapur Anda';
+
+  @override
+  String get guestShoppingTitle => 'Daftar Belanja Pintar';
+
+  @override
+  String get guestActivityTitle => 'Rencana Makan & Statistik';
+
+  @override
+  String get guestChatTitle => 'Masak Bersama di Chat';
+
+  @override
+  String get guestProfileTitle => 'Profil Memasak Anda';
 }

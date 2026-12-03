@@ -646,9 +646,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorSomethingWentWrong => 'Something went wrong';
 
   @override
-  String get emailOrUsernameLogin => 'Email or username';
-
-  @override
   String get username => 'Username';
 
   @override
@@ -7821,13 +7818,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plateEmptyOtherSubtitle => 'No public posts yet.';
 
   @override
-  String get homeFeedForYou => 'Cook Log';
+  String get homeFeedForYou => 'For You';
 
   @override
-  String get homeFeedFollowing => 'Friends\' Plates';
+  String get homeFeedFollowing => 'Following';
 
   @override
-  String get homeFollowingEmptyTitle => 'Friends\' Plates is quiet';
+  String get homeFollowingEmptyTitle => 'No recipes or posts from followed cooks yet';
 
   @override
   String get homeFollowingEmptySubtitle => 'Follow home cooks and creators to see their recipes and posts here.';
@@ -7836,7 +7833,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFollowingGuestSubtitle => 'Sign in to follow creators and friends and see what they are cooking.';
 
   @override
-  String get homeFollowingDiscoverAction => 'Explore Cook Log';
+  String get homeFollowingDiscoverAction => 'Explore For You';
 
   @override
   String get homePlatesSectionTitle => 'Your Cook Log & Friends\' Plates';
@@ -8159,4 +8156,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kitchenSavingsTapPricesHint => 'Tap prices while shopping to estimate delivery savings.';
+
+  @override
+  String get notePasteIngredients => 'Note / Paste Ingredients';
+
+  @override
+  String get notePasteSteps => 'Note / Paste Steps';
+
+  @override
+  String get pasteNoteAction => 'Paste / Note';
+
+  @override
+  String addedIngredientsFromNotes(int count) {
+    return 'Added $count ingredients from notes';
+  }
+
+  @override
+  String addedStepsFromNotes(int count) {
+    return 'Added $count steps from notes';
+  }
+
+  @override
+  String get saveToMyRecipes => 'Save to My Recipes';
+
+  @override
+  String get recipeSavedPrivately => 'Recipe saved privately to your collection';
+
+  @override
+  String get deletePostConfirmation => 'Delete this post permanently? This cannot be undone.';
+
+  @override
+  String get homeForYouEmptyTitle => 'No community recipes yet';
+
+  @override
+  String get homeForYouEmptySubtitle => 'Import your first recipe from a link or paste notes to start cooking.';
+
+  @override
+  String get guestPantryTitle => 'Track Your Pantry';
+
+  @override
+  String get guestShoppingTitle => 'Smart Shopping Lists';
+
+  @override
+  String get guestActivityTitle => 'Meal Plans & Cook Stats';
+
+  @override
+  String get guestChatTitle => 'Cook Together in Chat';
+
+  @override
+  String get guestProfileTitle => 'Your Cooking Profile';
 }

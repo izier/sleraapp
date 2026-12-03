@@ -26,6 +26,10 @@ import 'theme/tokens/app_icons.dart';
 import 'theme/tokens/app_spacing.dart';
 import 'theme/tokens/app_typography.dart';
 
+const String _kWebAppCheckDebugToken = String.fromEnvironment(
+  'SLERA_WEB_APP_CHECK_DEBUG_TOKEN',
+);
+
 base class _FirestoreProviderPermissionObserver extends ProviderObserver {
   const _FirestoreProviderPermissionObserver();
 
@@ -160,7 +164,9 @@ Future<ProviderContainer> _initializeServices() async {
           ? const AppleDebugProvider()
           : const AppleAppAttestProvider(),
       providerWeb: kDebugMode
-          ? WebDebugProvider(debugToken: 'E4A09CA9-042A-4A5C-8C65-F1333938392D')
+          ? (_kWebAppCheckDebugToken.isNotEmpty
+                ? WebDebugProvider(debugToken: _kWebAppCheckDebugToken)
+                : WebDebugProvider())
           : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
     ),
   ]);

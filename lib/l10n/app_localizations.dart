@@ -84,7 +84,8 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -1308,12 +1309,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong'**
   String get errorSomethingWentWrong;
-
-  /// No description provided for @emailOrUsernameLogin.
-  ///
-  /// In en, this message translates to:
-  /// **'Email or username'**
-  String get emailOrUsernameLogin;
 
   /// No description provided for @username.
   ///
@@ -14182,19 +14177,19 @@ abstract class AppLocalizations {
   /// No description provided for @homeFeedForYou.
   ///
   /// In en, this message translates to:
-  /// **'Cook Log'**
+  /// **'For You'**
   String get homeFeedForYou;
 
   /// No description provided for @homeFeedFollowing.
   ///
   /// In en, this message translates to:
-  /// **'Friends\' Plates'**
+  /// **'Following'**
   String get homeFeedFollowing;
 
   /// No description provided for @homeFollowingEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Friends\' Plates is quiet'**
+  /// **'No recipes or posts from followed cooks yet'**
   String get homeFollowingEmptyTitle;
 
   /// No description provided for @homeFollowingEmptySubtitle.
@@ -14212,7 +14207,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFollowingDiscoverAction.
   ///
   /// In en, this message translates to:
-  /// **'Explore Cook Log'**
+  /// **'Explore For You'**
   String get homeFollowingDiscoverAction;
 
   /// No description provided for @homePlatesSectionTitle.
@@ -14730,6 +14725,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap prices while shopping to estimate delivery savings.'**
   String get kitchenSavingsTapPricesHint;
+
+  /// No description provided for @notePasteIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Note / Paste Ingredients'**
+  String get notePasteIngredients;
+
+  /// No description provided for @notePasteSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Note / Paste Steps'**
+  String get notePasteSteps;
+
+  /// No description provided for @pasteNoteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste / Note'**
+  String get pasteNoteAction;
+
+  /// No description provided for @addedIngredientsFromNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} ingredients from notes'**
+  String addedIngredientsFromNotes(int count);
+
+  /// No description provided for @addedStepsFromNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} steps from notes'**
+  String addedStepsFromNotes(int count);
+
+  /// No description provided for @saveToMyRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to My Recipes'**
+  String get saveToMyRecipes;
+
+  /// No description provided for @recipeSavedPrivately.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe saved privately to your collection'**
+  String get recipeSavedPrivately;
+
+  /// No description provided for @deletePostConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this post permanently? This cannot be undone.'**
+  String get deletePostConfirmation;
+
+  /// No description provided for @homeForYouEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No community recipes yet'**
+  String get homeForYouEmptyTitle;
+
+  /// No description provided for @homeForYouEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import your first recipe from a link or paste notes to start cooking.'**
+  String get homeForYouEmptySubtitle;
+
+  /// No description provided for @guestPantryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track Your Pantry'**
+  String get guestPantryTitle;
+
+  /// No description provided for @guestShoppingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Shopping Lists'**
+  String get guestShoppingTitle;
+
+  /// No description provided for @guestActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal Plans & Cook Stats'**
+  String get guestActivityTitle;
+
+  /// No description provided for @guestChatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook Together in Chat'**
+  String get guestChatTitle;
+
+  /// No description provided for @guestProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Cooking Profile'**
+  String get guestProfileTitle;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

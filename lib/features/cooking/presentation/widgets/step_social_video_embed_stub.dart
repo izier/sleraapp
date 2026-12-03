@@ -291,12 +291,12 @@ class _StepSocialVideoEmbedImplState extends State<StepSocialVideoEmbedImpl> {
       if (widget.videoRef.platform == SocialVideoPlatform.tiktok) {
         controller.loadHtmlString(
           _tikTokWrapperHtml(embedUrl),
-          baseUrl: 'https://slera.app',
+          baseUrl: 'https://slera.web.app',
         );
       } else {
         controller.loadRequest(
           Uri.parse(embedUrl),
-          headers: const {'Referer': 'https://slera.app/'},
+          headers: const {'Referer': 'https://slera.web.app/'},
         );
       }
     } on Object {

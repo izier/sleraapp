@@ -17,32 +17,12 @@ const resolveusername = onRequest(
       maxInstances: 20,
     },
     async (req, res) => {
+      res.set("Cache-Control", "no-store");
       if (req.method !== "POST") {
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const username = normalizeUsername(req.body && req.body.username);
-
-      if (!validUsername(username)) {
-        return res.status(400).json({error: "invalid-username"});
-      }
-
-      const reservationDoc = await db.collection("usernames").doc(username).get();
-      const reservation = reservationDoc.data() || {};
-      const userId = safeString(reservation.userId, 128);
-
-      if (!reservationDoc.exists || !userId) {
-        return res.status(404).json({error: "username-not-found"});
-      }
-
-      const userDoc = await db.collection("users").doc(userId).get();
-      const email = safeString((userDoc.data() || {}).email, 320);
-      if (!email.includes("@")) {
-        return res.status(404).json({error: "email-not-found"});
-      }
-
-      res.set("Cache-Control", "public, max-age=60, s-maxage=120");
-      return res.status(200).json({email});
+      return res.status(410).json({error: "username-login-disabled"});
     },
 );
 

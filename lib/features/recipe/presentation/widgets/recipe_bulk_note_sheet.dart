@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' hide Step;
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/step_timer_parser.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
@@ -27,9 +28,10 @@ class RecipeBulkNoteSheet extends StatefulWidget {
   static Future<List<Ingredient>?> showIngredients(
     BuildContext context,
   ) async {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<List<Ingredient>>(
       context: context,
-      title: 'Note / Paste Ingredients',
+      title: t.notePasteIngredients,
       child: const RecipeBulkNoteSheet(mode: RecipeBulkNoteMode.ingredients),
     );
   }
@@ -38,9 +40,10 @@ class RecipeBulkNoteSheet extends StatefulWidget {
     BuildContext context, {
     int startStepIndex = 0,
   }) async {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<List<Step>>(
       context: context,
-      title: 'Note / Paste Steps',
+      title: t.notePasteSteps,
       child: RecipeBulkNoteSheet(
         mode: RecipeBulkNoteMode.steps,
         startStepIndex: startStepIndex,

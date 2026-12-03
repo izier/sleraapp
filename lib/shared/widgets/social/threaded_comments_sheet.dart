@@ -370,6 +370,7 @@ class _ThreadedCommentsSheetState extends State<ThreadedCommentsSheet> {
                                       .uploadRecipeImage(
                                         userId: user.id,
                                         filePath: photoPath,
+                                        isPublic: true,
                                       );
                                 }
                               }

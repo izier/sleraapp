@@ -61,7 +61,7 @@ class PantryPage extends ConsumerWidget {
               useSliver: true,
               isFullPage: true,
               iconPair: AppIcons.pantry,
-              title: t.browseAsGuest,
+              title: t.guestPantryTitle,
               message: t.guestKitchenDescription,
               action: SleraButton.filled(
                 label: t.guestSignInAction,

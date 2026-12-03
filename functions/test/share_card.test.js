@@ -77,7 +77,7 @@ describe("Share Card HTML Generator", () => {
     assert.equal(html.includes("<script>"), false);
     assert.equal(html.includes("javascript:alert"), false);
     assert.equal(html.includes("<img"), false);
-    assert.equal(html.includes("https://slera.app/recipe/r1"), true);
+    assert.equal(html.includes("https://slera.web.app/recipe/r1"), true);
   });
 
   it("renders rich public recipe card with servings, steps, and ingredient preview", () => {
@@ -97,7 +97,7 @@ describe("Share Card HTML Generator", () => {
     assert.equal(html.includes("4 steps"), true);
     assert.equal(html.includes("2 plate cooked rice"), true);
     assert.equal(html.includes("Open in Slera"), true);
-    assert.equal(html.includes("https://slera.app/recipe/rec_123"), true);
+    assert.equal(html.includes("https://slera.web.app/recipe/rec_123"), true);
   });
 
   it("renders public Post card with star rating, linked recipe, and tweak note", () => {
@@ -116,7 +116,7 @@ describe("Share Card HTML Generator", () => {
     assert.equal(html.includes("★ 5/5"), true);
     assert.equal(html.includes("Added spinach and chili flakes"), true);
     assert.equal(html.includes("Cooked: Tuscan Chicken"), true);
-    assert.equal(html.includes("https://slera.app/recipe/rec_tuscan"), true);
+    assert.equal(html.includes("https://slera.web.app/recipe/rec_tuscan"), true);
   });
 
   it("supports standalone post share cards without linked recipe", () => {
@@ -176,7 +176,7 @@ describe("Share Card HTML Generator", () => {
       assert.equal(res.body.includes("400 g wheat noodles"), true);
       assert.equal(res.body.includes("6 cloves garlic"), true);
       assert.equal(res.body.includes("Extra chili crisp"), true);
-      assert.equal(res.body.includes("https://slera.app/recipe/rec_pub"), true);
+      assert.equal(res.body.includes("https://slera.web.app/recipe/rec_pub"), true);
     }
 
     assert.equal(computeCookTimeMinutes({prepTimeMinutes: 10, cookTimeMinutes: 15}), 25);
@@ -288,6 +288,6 @@ describe("Share Card HTML Generator", () => {
     assert.equal(res.body.includes("&lt;img src=x onerror=alert(4)&gt;"), true);
     assert.equal(res.body.includes("&lt;script&gt;steal()&lt;/script&gt;"), true);
     assert.equal(res.body.includes("&lt;b onclick=x&gt;tsp&lt;/b&gt;"), true);
-    assert.equal(res.body.includes("https://slera.app/recipe/rec_xss%22%20onclick%3D%22alert(2)"), true);
+    assert.equal(res.body.includes("https://slera.web.app/recipe/rec_xss%22%20onclick%3D%22alert(2)"), true);
   });
 });

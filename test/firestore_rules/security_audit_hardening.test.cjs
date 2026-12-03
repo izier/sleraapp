@@ -916,5 +916,71 @@ describe('Security Audit Hardening Tests (Claude Review Findings)', function () 
       await assertFails(deleteDoc(doc(db, 'ad_reward_events/tx_reward_1')));
     }
   });
+
+  it('User metrics events: Enforces strict field allowlist, sizes, and types on create', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+
+    // Valid analytics event succeeds
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'user_metrics/alice/events/ev_valid'), {
+        eventName: 'recipe_import_completed',
+        params: {
+          recipeId: 'rec_1',
+          sourceType: 'web',
+          durationMs: 420,
+          ingredientCount: 6,
+          stepCount: 4,
+        },
+        timestamp: Timestamp.now(),
+        deviceTime: '2026-12-01T20:00:00.000Z',
+      }),
+    );
+
+    // Cross-user create is denied
+    await assertFails(
+      setDoc(doc(bobDb, 'user_metrics/alice/events/ev_cross'), {
+        eventName: 'recipe_import_completed',
+        params: {},
+        timestamp: Timestamp.now(),
+        deviceTime: '2026-12-01T20:00:00.000Z',
+      }),
+    );
+
+    // Extra unexpected fields are denied
+    await assertFails(
+      setDoc(doc(aliceDb, 'user_metrics/alice/events/ev_extra'), {
+        eventName: 'recipe_import_completed',
+        params: {},
+        timestamp: Timestamp.now(),
+        deviceTime: '2026-12-01T20:00:00.000Z',
+        arbitraryPayload: 'bloated',
+      }),
+    );
+
+    // Oversized eventName (> 64 chars) is denied
+    await assertFails(
+      setDoc(doc(aliceDb, 'user_metrics/alice/events/ev_long_name'), {
+        eventName: 'x'.repeat(65),
+        params: {},
+        timestamp: Timestamp.now(),
+        deviceTime: '2026-12-01T20:00:00.000Z',
+      }),
+    );
+
+    // Oversized params map (> 16 keys) is denied
+    const tooManyParams = {};
+    for (let i = 0; i < 17; i++) {
+      tooManyParams[`k${i}`] = i;
+    }
+    await assertFails(
+      setDoc(doc(aliceDb, 'user_metrics/alice/events/ev_many_params'), {
+        eventName: 'recipe_import_completed',
+        params: tooManyParams,
+        timestamp: Timestamp.now(),
+        deviceTime: '2026-12-01T20:00:00.000Z',
+      }),
+    );
+  });
 });
 

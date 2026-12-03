@@ -26,6 +26,7 @@ class RecipeModel extends Recipe {
     super.tags = const [],
     super.imageUrls = const [],
     super.videoUrl,
+    super.videoDurationSeconds,
     super.mainImageUrl,
     super.thumbnailUrl,
     super.notes,
@@ -75,6 +76,7 @@ class RecipeModel extends Recipe {
       tags: recipe.tags,
       imageUrls: recipe.imageUrls,
       videoUrl: recipe.videoUrl,
+      videoDurationSeconds: recipe.videoDurationSeconds,
       mainImageUrl: recipe.mainImageUrl,
       thumbnailUrl: recipe.thumbnailUrl,
       notes: recipe.notes,
@@ -152,6 +154,9 @@ class RecipeModel extends Recipe {
           .map((e) => e.toString())
           .toList(),
       videoUrl: map['videoUrl']?.toString(),
+      videoDurationSeconds: map['videoDurationSeconds'] != null
+          ? NumberUtils.safeParseInt(map['videoDurationSeconds'])
+          : null,
       mainImageUrl: map['mainImageUrl']?.toString(),
       thumbnailUrl: map['thumbnailUrl']?.toString(),
       notes: map['notes']?.toString(),
@@ -226,6 +231,7 @@ class RecipeModel extends Recipe {
     List<String>? tags,
     List<String>? imageUrls,
     String? videoUrl,
+    int? videoDurationSeconds,
     String? mainImageUrl,
     String? thumbnailUrl,
     String? notes,
@@ -274,6 +280,7 @@ class RecipeModel extends Recipe {
       tags: tags ?? this.tags,
       imageUrls: imageUrls ?? this.imageUrls,
       videoUrl: videoUrl ?? this.videoUrl,
+      videoDurationSeconds: videoDurationSeconds ?? this.videoDurationSeconds,
       mainImageUrl: mainImageUrl ?? this.mainImageUrl,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       notes: notes ?? this.notes,
@@ -322,6 +329,8 @@ class RecipeModel extends Recipe {
       'tags': tags,
       'imageUrls': imageUrls,
       'videoUrl': videoUrl,
+      if (videoDurationSeconds != null)
+        'videoDurationSeconds': videoDurationSeconds,
       'mainImageUrl': mainImageUrl,
       'thumbnailUrl': thumbnailUrl,
       'notes': notes,
