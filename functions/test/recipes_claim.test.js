@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
-const {evaluateRecipeClaim, cleanParsedRecipeImport} = require("../src/recipes");
+const {
+  evaluateRecipeClaim,
+  cleanParsedRecipeImport,
+  cleanPublicVariationRecipe,
+} = require("../src/recipes");
 
 describe("Creator Recipe Claim Validation Tests", () => {
   it("rejects claiming a recipe not authored by external_source", () => {
@@ -131,5 +135,63 @@ describe("Creator Recipe Claim Validation Tests", () => {
     assert.equal(cleaned.recipe.importedBy, "uid_importer");
     assert.equal(cleaned.recipe.visibility, "public");
     assert.equal(cleaned.recipe.sourceAuthor, "YouTube");
+  });
+
+  it("cleanParsedRecipeImport deduplicates resized and query variants of mainImageUrl from imageUrls", () => {
+    const cleaned = cleanParsedRecipeImport(
+        {
+          title: "Honey Garlic Chicken",
+          ingredients: [{name: "chicken breast", quantity: 500, unit: "g"}],
+          steps: [{instruction: "Sear chicken in pan."}],
+          mainImageUrl:
+            "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken.jpg?resize=1200%2C800",
+          imageUrls: [
+            "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken.jpg",
+            "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-500x500.jpg",
+            "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Step1.jpg?w=600",
+            "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Step1.jpg",
+          ],
+        },
+        {authorId: "uid_importer", visibility: "private"},
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.deepEqual(cleaned.recipe.imageUrls, [
+      "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-Step1.jpg",
+    ]);
+  });
+
+  it("cleanPublicVariationRecipe deduplicates canonical image variants against mainImageUrl", () => {
+    const cleaned = cleanPublicVariationRecipe(
+        {
+          title: "Halal Honey Garlic Chicken",
+          ingredients: [{name: "chicken", quantity: 500, unit: "g"}],
+          steps: [{instruction: "Cook chicken thoroughly."}],
+          mainImageUrl: "https://cdn.example.com/dish-main.jpg?w=1080",
+          imageUrls: [
+            "https://cdn.example.com/dish-main.jpg",
+            "https://cdn.example.com/dish-main-300x300.jpg?quality=80",
+            "https://cdn.example.com/dish-side.jpg?resize=640,480",
+            "https://cdn.example.com/dish-side.jpg",
+          ],
+        },
+        {
+          servings: 4,
+          originalLanguage: "en",
+          mainImageUrl: "https://cdn.example.com/dish-main.jpg",
+          imageUrls: [],
+        },
+        {
+          parentRecipeId: "parent_123",
+          variationKind: "template",
+          goalKey: "halal",
+          goal: "Halal",
+        },
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.deepEqual(cleaned.recipe.imageUrls, [
+      "https://cdn.example.com/dish-side.jpg",
+    ]);
   });
 });

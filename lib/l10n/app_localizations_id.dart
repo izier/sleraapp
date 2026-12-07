@@ -8073,4 +8073,34 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get guestProfileTitle => 'Profil Memasak Anda';
+
+  @override
+  String get exploreTags => 'Jelajahi Tag';
+
+  @override
+  String get quickActionsTitle => 'Aksi Cepat';
+
+  @override
+  String get pantryReadySummaryTitle => 'Siap dari Dapur';
+
+  @override
+  String get pantryReadySummarySubtitle => 'Filter beranda sesuai bahan di dapurmu';
+
+  @override
+  String get kitchenSearchShort => 'Cari';
+
+  @override
+  String get kitchenAddShort => 'Tambah';
+
+  @override
+  String get kitchenAiChefShort => 'Chef AI';
+
+  @override
+  String get kitchenToolsShort => 'Alat';
+
+  @override
+  String get chatSelectConversationTitle => 'Pilih percakapan';
+
+  @override
+  String get chatSelectConversationBody => 'Pilih obrolan di kiri atau mulai pesan baru.';
 }

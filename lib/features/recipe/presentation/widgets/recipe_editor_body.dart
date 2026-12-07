@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/inputs/app_dropdown.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
@@ -111,59 +112,70 @@ class RecipeEditorBody extends StatelessWidget {
             hintText: t.descriptionHint,
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 2,
-                child: Builder(
-                  builder: (context) {
-                    final effectiveServings = servings < 1 ? 1 : servings;
-                    return AppDropdown<int>(
-                      key: ValueKey(effectiveServings),
+          Builder(
+            builder: (context) {
+              final isMini = SleraBreakpoints.of(context).isMini;
+              final effectiveServings = servings < 1 ? 1 : servings;
+              final servingsDropdown = AppDropdown<int>(
+                key: ValueKey(effectiveServings),
+                value: effectiveServings,
+                labelText: t.servings,
+                items: [
+                  for (var i = 1; i <= 4; i++)
+                    DropdownMenuItem(value: i, child: Text(i.toString())),
+                  if (effectiveServings > 4)
+                    DropdownMenuItem(
                       value: effectiveServings,
-                      labelText: t.servings,
-                      items: [
-                        for (var i = 1; i <= 4; i++)
-                          DropdownMenuItem(value: i, child: Text(i.toString())),
-                        if (effectiveServings > 4)
-                          DropdownMenuItem(
-                            value: effectiveServings,
-                            child: Text(effectiveServings.toString()),
-                          ),
-                        DropdownMenuItem(
-                          value: -1,
-                          child: Text(t.customServings),
-                        ),
-                      ],
-                      onChanged: isSaving
-                          ? null
-                          : (v) {
-                              if (v == null) return;
-                              if (v == -1) {
-                                _showCustomServingsDialog(
-                                  context,
-                                  effectiveServings,
-                                  onServingsChanged,
-                                );
-                              } else {
-                                onServingsChanged(v);
-                              }
-                            },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                flex: 3,
-                child: AppTextFormField(
-                  controller: portionSizeController,
-                  labelText: t.portionSize,
-                  hintText: t.portionSizeHint,
-                ),
-              ),
-            ],
+                      child: Text(effectiveServings.toString()),
+                    ),
+                  DropdownMenuItem(
+                    value: -1,
+                    child: Text(
+                      t.customServings,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                onChanged: isSaving
+                    ? null
+                    : (v) {
+                        if (v == null) return;
+                        if (v == -1) {
+                          _showCustomServingsDialog(
+                            context,
+                            effectiveServings,
+                            onServingsChanged,
+                          );
+                        } else {
+                          onServingsChanged(v);
+                        }
+                      },
+              );
+              final portionSizeField = AppTextFormField(
+                controller: portionSizeController,
+                labelText: t.portionSize,
+                hintText: t.portionSizeHint,
+              );
+              if (isMini) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    servingsDropdown,
+                    const SizedBox(height: AppSpacing.md),
+                    portionSizeField,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: servingsDropdown),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(flex: 3, child: portionSizeField),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextFormField(
@@ -202,15 +214,27 @@ class RecipeEditorBody extends StatelessWidget {
                       if (canShowPublic)
                         DropdownMenuItem(
                           value: 'public',
-                          child: Text(t.visibilityPublic),
+                          child: Text(
+                            t.visibilityPublic,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       DropdownMenuItem(
                         value: 'private',
-                        child: Text(t.visibilityPrivate),
+                        child: Text(
+                          t.visibilityPrivate,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       DropdownMenuItem(
                         value: 'draft',
-                        child: Text(t.visibilityDraft),
+                        child: Text(
+                          t.visibilityDraft,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                     onChanged: isSaving
@@ -323,6 +347,7 @@ class _ImagePickerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final tileSize = SleraBreakpoints.of(context).isMini ? 88.0 : 100.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,8 +365,8 @@ class _ImagePickerSection extends StatelessWidget {
                     children: [
                       RecipeImage(
                         url: entry.value,
-                        width: 100,
-                        height: 100,
+                        width: tileSize,
+                        height: tileSize,
                         borderRadius: AppRadius.mdRadius,
                         enableFullscreen: true,
                         galleryUrls: imageUrls,
@@ -374,8 +399,8 @@ class _ImagePickerSection extends StatelessWidget {
                 );
               }),
               SleraCard.outlined(
-                width: 100,
-                height: 100,
+                width: tileSize,
+                height: tileSize,
                 borderRadius: AppRadius.card,
                 padding: EdgeInsets.zero,
                 onTap: onAdd,
@@ -389,6 +414,8 @@ class _ImagePickerSection extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       t.upload,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.footnoteEmphasized.copyWith(
                         color: ext.primaryText,
                       ),
@@ -434,7 +461,12 @@ class _TagsSection extends StatelessWidget {
                   ? tag
                   : tag[0].toUpperCase() + tag.substring(1);
               return InputChip(
-                label: Text(capitalized, style: AppTypography.footnote),
+                label: Text(
+                  capitalized,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.footnote,
+                ),
                 onDeleted: () => onRemove(entry.key),
                 deleteIconColor: ext.errorText,
                 visualDensity: VisualDensity.compact,

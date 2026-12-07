@@ -82,13 +82,17 @@ class SleraFilterChip extends StatelessWidget {
                   Icon(icon, size: AppIconSize.inline, color: foregroundColor),
                   const SizedBox(width: AppSpacing.xs6),
                 ],
-                Text(
-                  label,
-                  style:
-                      (selected
-                              ? AppTypography.subheadlineEmphasized
-                              : AppTypography.subheadline)
-                          .copyWith(color: foregroundColor),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        (selected
+                                ? AppTypography.subheadlineEmphasized
+                                : AppTypography.subheadline)
+                            .copyWith(color: foregroundColor),
+                  ),
                 ),
                 if (badge != null) ...[
                   const SizedBox(width: AppSpacing.xs),

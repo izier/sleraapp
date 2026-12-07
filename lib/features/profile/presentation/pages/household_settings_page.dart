@@ -118,22 +118,30 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                 MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            const _IncomingHouseholdInvitesSection(),
-            AppEmptyState.empty(
-              iconPair: AppIcons.home,
-              title: t.householdNoHousehold,
-              message: t.householdNoHouseholdMessage,
-              compact: isEmbedded,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SleraButton.outlined(
-              label: t.joinHousehold,
-              icon: const AppIcon(
-                AppIcons.cloudDownload,
-                size: AppIconSize.control,
+            AdaptiveContentWidth(
+              maxWidth: 680,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _IncomingHouseholdInvitesSection(),
+                  AppEmptyState.empty(
+                    iconPair: AppIcons.home,
+                    title: t.householdNoHousehold,
+                    message: t.householdNoHouseholdMessage,
+                    compact: isEmbedded,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  SleraButton.outlined(
+                    label: t.joinHousehold,
+                    icon: const AppIcon(
+                      AppIcons.cloudDownload,
+                      size: AppIconSize.control,
+                    ),
+                    width: double.infinity,
+                    onPressed: () => _showJoinCodeDialog(),
+                  ),
+                ],
               ),
-              width: double.infinity,
-              onPressed: () => _showJoinCodeDialog(),
             ),
           ],
         ),
@@ -185,230 +193,243 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                   (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
                       MediaQuery.paddingOf(context).bottom,
                 ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // Incoming Invites
-                    const _IncomingHouseholdInvitesSection(),
+                sliver: SliverToBoxAdapter(
+                  child: AdaptiveContentWidth(
+                    maxWidth: 680,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Incoming Invites
+                        const _IncomingHouseholdInvitesSection(),
 
-                    // Household Info Card
-                    SleraCard.elevated(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.householdName,
-                            style: AppTypography.footnote.copyWith(
-                              color: AppThemeExtension.of(
-                                context,
-                              ).textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
+                        // Household Info Card
+                        SleraCard.elevated(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  householdName,
-                                  style: AppTypography.headline.copyWith(
-                                    color: AppThemeExtension.of(
-                                      context,
-                                    ).textPrimary,
-                                  ),
+                              Text(
+                                t.householdName,
+                                style: AppTypography.footnote.copyWith(
+                                  color: AppThemeExtension.of(
+                                    context,
+                                  ).textSecondary,
                                 ),
                               ),
-                              if (user.id == ownerId)
-                                SleraIconButton.ghost(
-                                  appIcon: AppIcons.edit,
-                                  size: SleraIconButtonSize.small,
-                                  tooltip: t.renameHousehold,
-                                  onPressed: () => _showRenameDialog(
+                              const SizedBox(height: AppSpacing.xs),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      householdName,
+                                      style: AppTypography.headline.copyWith(
+                                        color: AppThemeExtension.of(
+                                          context,
+                                        ).textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (user.id == ownerId)
+                                    SleraIconButton.ghost(
+                                      appIcon: AppIcons.edit,
+                                      size: SleraIconButtonSize.small,
+                                      tooltip: t.renameHousehold,
+                                      onPressed: () => _showRenameDialog(
+                                        user.currentHouseholdId!,
+                                        householdName,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+
+                        // Members Section
+                        SleraGroupedSection(
+                          header: t.members,
+                          dividerIndent: AppSpacing.xxl + AppSpacing.md,
+                          children: [
+                            for (final memberId in memberIds)
+                              _MemberTile(
+                                memberId: memberId,
+                                isOwner: memberId == ownerId,
+                                currentUserId: user.id,
+                                canRemove:
+                                    user.id == ownerId && memberId != ownerId,
+                                onRemove: () => _removeMember(
+                                  user.currentHouseholdId!,
+                                  memberId,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+
+                        // Outgoing Pending Invites (Owner Only)
+                        if (user.id == ownerId) ...[
+                          _OutgoingHouseholdInvitesCard(
+                            householdId: user.currentHouseholdId!,
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
+
+                        // Invite Section (Owner Only)
+                        if (user.id == ownerId) ...[
+                          SleraSectionHeader(
+                            title: t.inviteMember,
+                            dense: true,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          SleraCard.elevated(
+                            child: Column(
+                              children: [
+                                AppTextField(
+                                  controller: _inviteController,
+                                  hintText: t.inviteHint,
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                SleraButton.filled(
+                                  label: t.invite,
+                                  width: double.infinity,
+                                  isLoading: _isInviting,
+                                  icon: const AppIcon(
+                                    AppIcons.personAdd,
+                                    size: AppIconSize.control,
+                                  ),
+                                  onPressed: _isInviting
+                                      ? null
+                                      : () => _inviteMember(
+                                          user.currentHouseholdId!,
+                                          memberIds,
+                                          user.subscriptionTier,
+                                        ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: SleraButton.outlined(
+                                        label: t.shareInviteLink,
+                                        width: double.infinity,
+                                        icon: const AppIcon(
+                                          AppIcons.share,
+                                          size: AppIconSize.inline,
+                                        ),
+                                        onPressed: () {
+                                          final code = data['inviteCode']
+                                              ?.toString()
+                                              .trim();
+                                          final shareId =
+                                              (code != null && code.isNotEmpty)
+                                              ? code
+                                              : user.currentHouseholdId!;
+                                          ShareCardService.shareHouseholdInvite(
+                                            context,
+                                            householdId: shareId,
+                                            householdName: householdName,
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    SleraIconButton.outlined(
+                                      appIcon: AppIcons.copy,
+                                      tooltip: t.copyInviteCode,
+                                      onPressed: () {
+                                        final code = data['inviteCode']
+                                            ?.toString()
+                                            .trim();
+                                        final copyCode =
+                                            (code != null && code.isNotEmpty)
+                                            ? code
+                                            : user.currentHouseholdId!;
+                                        Clipboard.setData(
+                                          ClipboardData(text: copyCode),
+                                        );
+                                        SleraToast.success(
+                                          context,
+                                          t.householdCodeCopied,
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (user.id != ownerId) ...[
+                          const SizedBox(height: AppSpacing.xl),
+                          SleraButton.destructive(
+                            label: t.leaveHousehold,
+                            width: double.infinity,
+                            icon: const AppIcon(
+                              AppIcons.logout,
+                              size: AppIconSize.control,
+                            ),
+                            onPressed: () => _confirmLeaveHousehold(
+                              user.currentHouseholdId!,
+                              user.id,
+                            ),
+                          ),
+                        ],
+                        if (user.id == ownerId) ...[
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final households =
+                                  ref.watch(userHouseholdsProvider).value ??
+                                  const [];
+                              final ownedCount = households
+                                  .where((h) => h.isOwner(user.id))
+                                  .length;
+                              if (ownedCount <= 1) {
+                                return const SizedBox.shrink();
+                              }
+
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.lg,
+                                ),
+                                child: SleraButton.destructive(
+                                  label: t.deleteKitchen,
+                                  width: double.infinity,
+                                  icon: const AppIcon(
+                                    AppIcons.delete,
+                                    size: AppIconSize.control,
+                                  ),
+                                  onPressed: () => _confirmDeleteKitchen(
                                     user.currentHouseholdId!,
                                     householdName,
                                   ),
                                 ),
-                            ],
+                              );
+                            },
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Members Section
-                    SleraGroupedSection(
-                      header: t.members,
-                      dividerIndent: AppSpacing.xxl + AppSpacing.md,
-                      children: [
-                        for (final memberId in memberIds)
-                          _MemberTile(
-                            memberId: memberId,
-                            isOwner: memberId == ownerId,
-                            currentUserId: user.id,
-                            canRemove:
-                                user.id == ownerId && memberId != ownerId,
-                            onRemove: () => _removeMember(
-                              user.currentHouseholdId!,
-                              memberId,
-                            ),
+                        const SizedBox(height: AppSpacing.lg),
+                        SleraButton.outlined(
+                          label: t.switchKitchen,
+                          width: double.infinity,
+                          icon: const AppIcon(
+                            AppIcons.refresh,
+                            size: AppIconSize.control,
                           ),
+                          onPressed: () => KitchenSwitcherSheet.show(context),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SleraButton.outlined(
+                          label: t.joinHousehold,
+                          width: double.infinity,
+                          icon: const AppIcon(
+                            AppIcons.cloudDownload,
+                            size: AppIconSize.control,
+                          ),
+                          onPressed: () => _showJoinCodeDialog(),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Outgoing Pending Invites (Owner Only)
-                    if (user.id == ownerId) ...[
-                      _OutgoingHouseholdInvitesCard(
-                        householdId: user.currentHouseholdId!,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
-
-                    // Invite Section (Owner Only)
-                    if (user.id == ownerId) ...[
-                      SleraSectionHeader(title: t.inviteMember, dense: true),
-                      const SizedBox(height: AppSpacing.sm),
-                      SleraCard.elevated(
-                        child: Column(
-                          children: [
-                            AppTextField(
-                              controller: _inviteController,
-                              hintText: t.inviteHint,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            SleraButton.filled(
-                              label: t.invite,
-                              width: double.infinity,
-                              isLoading: _isInviting,
-                              icon: const AppIcon(
-                                AppIcons.personAdd,
-                                size: AppIconSize.control,
-                              ),
-                              onPressed: _isInviting
-                                  ? null
-                                  : () => _inviteMember(
-                                      user.currentHouseholdId!,
-                                      memberIds,
-                                      user.subscriptionTier,
-                                    ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SleraButton.outlined(
-                                    label: t.shareInviteLink,
-                                    width: double.infinity,
-                                    icon: const AppIcon(
-                                      AppIcons.share,
-                                      size: AppIconSize.inline,
-                                    ),
-                                    onPressed: () {
-                                      final code = data['inviteCode']
-                                          ?.toString()
-                                          .trim();
-                                      final shareId =
-                                          (code != null && code.isNotEmpty)
-                                          ? code
-                                          : user.currentHouseholdId!;
-                                      ShareCardService.shareHouseholdInvite(
-                                        context,
-                                        householdId: shareId,
-                                        householdName: householdName,
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                SleraIconButton.outlined(
-                                  appIcon: AppIcons.copy,
-                                  tooltip: t.copyInviteCode,
-                                  onPressed: () {
-                                    final code = data['inviteCode']
-                                        ?.toString()
-                                        .trim();
-                                    final copyCode =
-                                        (code != null && code.isNotEmpty)
-                                        ? code
-                                        : user.currentHouseholdId!;
-                                    Clipboard.setData(
-                                      ClipboardData(text: copyCode),
-                                    );
-                                    SleraToast.success(
-                                      context,
-                                      t.householdCodeCopied,
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (user.id != ownerId) ...[
-                      const SizedBox(height: AppSpacing.xl),
-                      SleraButton.destructive(
-                        label: t.leaveHousehold,
-                        width: double.infinity,
-                        icon: const AppIcon(
-                          AppIcons.logout,
-                          size: AppIconSize.control,
-                        ),
-                        onPressed: () => _confirmLeaveHousehold(
-                          user.currentHouseholdId!,
-                          user.id,
-                        ),
-                      ),
-                    ],
-                    if (user.id == ownerId) ...[
-                      Consumer(
-                        builder: (context, ref, _) {
-                          final households =
-                              ref.watch(userHouseholdsProvider).value ??
-                              const [];
-                          final ownedCount = households
-                              .where((h) => h.isOwner(user.id))
-                              .length;
-                          if (ownedCount <= 1) return const SizedBox.shrink();
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.lg),
-                            child: SleraButton.destructive(
-                              label: t.deleteKitchen,
-                              width: double.infinity,
-                              icon: const AppIcon(
-                                AppIcons.delete,
-                                size: AppIconSize.control,
-                              ),
-                              onPressed: () => _confirmDeleteKitchen(
-                                user.currentHouseholdId!,
-                                householdName,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    SleraButton.outlined(
-                      label: t.switchKitchen,
-                      width: double.infinity,
-                      icon: const AppIcon(
-                        AppIcons.refresh,
-                        size: AppIconSize.control,
-                      ),
-                      onPressed: () => KitchenSwitcherSheet.show(context),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SleraButton.outlined(
-                      label: t.joinHousehold,
-                      width: double.infinity,
-                      icon: const AppIcon(
-                        AppIcons.cloudDownload,
-                        size: AppIconSize.control,
-                      ),
-                      onPressed: () => _showJoinCodeDialog(),
-                    ),
-                  ]),
+                  ),
                 ),
               ),
             ],
@@ -735,7 +756,8 @@ class _HouseholdSettingsShell extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
+          AdaptiveContentWidth(
+            maxWidth: 680,
             padding: EdgeInsets.fromLTRB(
               sidePadding,
               AppSpacing.xl,
@@ -764,7 +786,7 @@ class _HouseholdSettingsShell extends StatelessWidget {
               title: Text(title),
             )
           : null,
-      body: Center(child: AdaptiveContentWidth(child: child)),
+      body: child,
     );
   }
 }
@@ -835,10 +857,14 @@ class _IncomingHouseholdInvitesSection extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Text(
-              t.pendingInvitations,
-              style: AppTypography.title3Emphasized.copyWith(
-                color: ext.textPrimary,
+            Flexible(
+              child: Text(
+                t.pendingInvitations,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
@@ -980,6 +1006,9 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
               Expanded(
                 child: SleraButton.outlined(
                   label: t.declineInvite,
+                  size: SleraBreakpoints.of(context).isMini
+                      ? SleraButtonSize.small
+                      : SleraButtonSize.regular,
                   onPressed: _isProcessing ? null : _decline,
                 ),
               ),
@@ -987,6 +1016,9 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
               Expanded(
                 child: SleraButton.filled(
                   label: t.acceptInvite,
+                  size: SleraBreakpoints.of(context).isMini
+                      ? SleraButtonSize.small
+                      : SleraButtonSize.regular,
                   onPressed: _isProcessing ? null : _accept,
                 ),
               ),

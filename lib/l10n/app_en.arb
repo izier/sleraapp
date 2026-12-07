@@ -4133,5 +4133,15 @@
   "guestShoppingTitle": "Smart Shopping Lists",
   "guestActivityTitle": "Meal Plans & Cook Stats",
   "guestChatTitle": "Cook Together in Chat",
-  "guestProfileTitle": "Your Cooking Profile"
+  "guestProfileTitle": "Your Cooking Profile",
+  "exploreTags": "Explore Tags",
+  "quickActionsTitle": "Quick Actions",
+  "pantryReadySummaryTitle": "Pantry Ready",
+  "pantryReadySummarySubtitle": "Filter feed by ingredients you already have",
+  "kitchenSearchShort": "Search",
+  "kitchenAddShort": "Add",
+  "kitchenAiChefShort": "AI Chef",
+  "kitchenToolsShort": "Tools",
+  "chatSelectConversationTitle": "Select a conversation",
+  "chatSelectConversationBody": "Choose a chat on the left or start a new message."
 }

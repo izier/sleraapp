@@ -22,10 +22,24 @@ enum SleraNavigationMode { bottom, rail, extendedRail }
 class SleraBreakpoints {
   const SleraBreakpoints._();
 
-  static const double miniMax = 319;
+  static const double miniMax = 359;
   static const double compactMax = 599;
   static const double mediumMax = 839;
   static const double expandedMax = 1199;
+
+  static const double dialogMaxWidth = 440.0;
+  static const double bottomSheetMaxWidth = 600.0;
+
+  static const double feedColumnMaxWidth = 600.0;
+  static const double rightSidebarWidth = 300.0;
+  static const double homeContainerMaxWidth = 1000.0;
+  static const double searchExploreMaxWidth = 1180.0;
+  static const double profileMaxWidth = 935.0;
+  static const double workspaceMaxWidth = 1200.0;
+  static const double searchBarMaxWidth = 560.0;
+  static const double desktopModalMaxWidth = 540.0;
+
+  static bool isDesktop(double width) => classifyWidth(width).isExpandedUp;
 
   static SleraScreenClass classifyWidth(double width) {
     final normalized = width.isFinite ? math.max(0, width) : 0.0;
@@ -38,6 +52,10 @@ class SleraBreakpoints {
 
   static SleraScreenClass of(BuildContext context) {
     return classifyWidth(MediaQuery.sizeOf(context).width);
+  }
+
+  static bool isMediumUp(double width) {
+    return classifyWidth(width).isMediumUp;
   }
 
   static SleraNavigationMode navigationModeForWidth(double width) {

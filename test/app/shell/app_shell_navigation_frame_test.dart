@@ -131,6 +131,96 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('0'), findsOneWidget);
   });
+
+  testWidgets('desktop extended sidebar renders brand, search, shortcuts with badges, and create CTA cleanly', (
+    tester,
+  ) async {
+    var notificationsTapped = false;
+    var chatTapped = false;
+    var createTapped = false;
+    var searchTapped = false;
+
+    await _pumpAtSize(
+      tester,
+      const Size(1440, 900),
+      AppShellNavigationFrame(
+        body: const Text('body'),
+        items: _items,
+        currentIndex: 0,
+        onTap: (_) {},
+        brandTitle: 'Slera',
+        onSearchTap: () => searchTapped = true,
+        searchTooltip: 'Search',
+        onNotificationsTap: () => notificationsTapped = true,
+        notificationsTooltip: 'Notifications',
+        unreadNotificationsCount: 3,
+        onChatTap: () => chatTapped = true,
+        chatTooltip: 'Chat',
+        unreadChatsCount: 7,
+        onCreateTap: () => createTapped = true,
+        createLabel: 'Create',
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).extended, isTrue);
+    expect(find.text('Slera'), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Create'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Search'));
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.tap(find.byTooltip('Chat'));
+    await tester.tap(find.text('Create'));
+    await tester.pump();
+
+    expect(searchTapped, isTrue);
+    expect(notificationsTapped, isTrue);
+    expect(chatTapped, isTrue);
+    expect(createTapped, isTrue);
+  });
+
+  testWidgets('collapsed rail with shortcuts fits 768x1024 and 1024x768 without overflow', (
+    tester,
+  ) async {
+    for (final size in [const Size(768, 1024), const Size(1024, 768)]) {
+      await _pumpAtSize(
+        tester,
+        size,
+        AppShellNavigationFrame(
+          body: const Text('body'),
+          items: _items,
+          currentIndex: 0,
+          onTap: (_) {},
+          brandTitle: 'Slera',
+          onSearchTap: () {},
+          searchTooltip: 'Search recipes',
+          onNotificationsTap: () {},
+          notificationsTooltip: 'Notifications',
+          unreadNotificationsCount: 2,
+          onChatTap: () {},
+          chatTooltip: 'Chat',
+          unreadChatsCount: 4,
+          onCreateTap: () {},
+          createLabel: 'Create',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+        isFalse,
+      );
+      expect(find.byTooltip('Search recipes'), findsOneWidget);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      expect(find.byTooltip('Chat'), findsOneWidget);
+      expect(find.byTooltip('Create'), findsOneWidget);
+    }
+  });
 }
 
 const _items = [

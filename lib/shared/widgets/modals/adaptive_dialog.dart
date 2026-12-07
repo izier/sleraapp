@@ -8,6 +8,7 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../buttons/slera_button.dart';
+import '../layout/slera_breakpoints.dart';
 
 class AdaptiveDialog extends StatelessWidget {
   const AdaptiveDialog({
@@ -140,6 +141,12 @@ class AdaptiveDialog extends StatelessWidget {
 
     final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final horizontalInset = isMini ? AppSpacing.md : AppSpacing.lg;
+    final verticalInset = isMini ? AppSpacing.md20 : AppSpacing.lg;
+    final innerHorizontal = isMini ? AppSpacing.md : AppSpacing.lg;
+    final innerVertical = isMini ? AppSpacing.md20 : AppSpacing.lg;
+
     return Dialog(
       shape:
           theme.dialogTheme.shape ??
@@ -149,14 +156,19 @@ class AdaptiveDialog extends StatelessWidget {
           ),
       backgroundColor:
           theme.dialogTheme.backgroundColor ?? ext.surfaceElevatedColor,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.lg,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: horizontalInset,
+        vertical: verticalInset,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(
+          maxWidth: SleraBreakpoints.dialogMaxWidth,
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: EdgeInsets.symmetric(
+            horizontal: innerHorizontal,
+            vertical: innerVertical,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,18 +225,33 @@ class SleraDialogActionBar extends StatelessWidget {
     if (actions.length == 2) {
       final first = actions[0];
       final second = actions[1];
-      return Row(
-        children: [
-          Expanded(
-            flex: first.flexWeight(peer: second),
-            child: _MaterialDialogActionButton(action: first),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            flex: second.flexWeight(peer: first),
-            child: _MaterialDialogActionButton(action: second),
-          ),
-        ],
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.hasBoundedWidth && constraints.maxWidth < 220) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _MaterialDialogActionButton(action: first),
+                const SizedBox(height: AppSpacing.sm),
+                _MaterialDialogActionButton(action: second),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(
+                flex: first.flexWeight(peer: second),
+                child: _MaterialDialogActionButton(action: first),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: second.flexWeight(peer: first),
+                child: _MaterialDialogActionButton(action: second),
+              ),
+            ],
+          );
+        },
       );
     }
 
@@ -319,12 +346,15 @@ class _MaterialDialogActionButton extends StatelessWidget {
               (action.child as Text).textSpan?.toPlainText())
         : null;
 
+    final isMini = SleraBreakpoints.of(context).isMini;
     return SleraButton(
       onPressed: onPressed,
       variant: variant,
       size: SleraButtonSize.regular,
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMini ? AppSpacing.base : AppSpacing.md,
+      ),
       semanticLabel: labelText,
       child: FittedBox(fit: BoxFit.scaleDown, child: action.child),
     );

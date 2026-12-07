@@ -54,6 +54,13 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
     final currentUserId = ref.watch(currentUserIdProvider);
     final isSelf = currentUserId == widget.userId;
     final repostsAsync = ref.watch(userRepostsProvider(widget.userId));
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(screenWidth);
+    final tabMaxWidth = isDesktop
+        ? SleraBreakpoints.profileMaxWidth
+        : (profileUsesBoundedContentForWidth(screenWidth)
+              ? null
+              : double.infinity);
 
     return repostsAsync.when(
       loading: () => const Center(child: AppleLoadingIndicator()),
@@ -83,32 +90,45 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
             ),
             slivers: [
               if (reposts.isNotEmpty || _query.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: AdaptiveContentWidth(
-                    maxWidth:
-                        profileUsesBoundedContentForWidth(
-                          MediaQuery.sizeOf(context).width,
-                        )
-                        ? null
-                        : double.infinity,
-                    padding: EdgeInsets.fromLTRB(
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final sidePadding =
+                        SleraBreakpoints.contentSidePaddingForWidth(
+                          isDesktop ? constraints.crossAxisExtent : screenWidth,
+                          compactPadding: AppSpacing.screenPadding,
+                        );
+                    return SliverToBoxAdapter(
+                      child: AdaptiveContentWidth(
+                        maxWidth: tabMaxWidth,
+                        padding: EdgeInsets.fromLTRB(
+                          sidePadding,
+                          isDesktop ? AppSpacing.md : AppSpacing.sm,
+                          sidePadding,
+                          AppSpacing.sm,
+                        ),
+                        child: isDesktop
+                            ? Align(
+                                alignment: Alignment.center,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 480.0,
+                                  ),
+                                  child: AppSearchBar(
+                                    controller: _searchController,
+                                    hintText: t.searchReposts,
+                                    onChanged: (v) =>
+                                        setState(() => _query = v),
+                                  ),
+                                ),
+                              )
+                            : AppSearchBar(
+                                controller: _searchController,
+                                hintText: t.searchReposts,
+                                onChanged: (v) => setState(() => _query = v),
+                              ),
                       ),
-                      AppSpacing.sm,
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
-                      ),
-                      AppSpacing.sm,
-                    ),
-                    child: AppSearchBar(
-                      controller: _searchController,
-                      hintText: t.searchReposts,
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               if (filtered.isEmpty && _query.isNotEmpty)
                 AppEmptyState.searchEmpty(
@@ -132,16 +152,67 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
                           widget.userDisplayName ?? 'Chef',
                         ),
                 )
+              else if (isDesktop)
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final sidePadding =
+                        SleraBreakpoints.contentSidePaddingForWidth(
+                          constraints.crossAxisExtent,
+                          compactPadding: AppSpacing.screenPadding,
+                        );
+                    const columnCount = 2;
+                    final rowCount = (filtered.length / columnCount).ceil();
+                    return SliverPadding(
+                      padding: EdgeInsets.only(
+                        top: AppSpacing.sm,
+                        bottom:
+                            AppSpacing.xxl +
+                            MediaQuery.paddingOf(context).bottom,
+                      ),
+                      sliver: SliverList.separated(
+                        itemCount: rowCount,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (context, rowIndex) {
+                          final start = rowIndex * columnCount;
+                          return AdaptiveContentWidth(
+                            maxWidth: SleraBreakpoints.profileMaxWidth,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: sidePadding,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var col = 0; col < columnCount; col++) ...[
+                                  if (col > 0)
+                                    const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: start + col < filtered.length
+                                        ? _RepostCard(
+                                            repost: filtered[start + col],
+                                            isSelf: isSelf,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                )
               else
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     SleraBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
+                      screenWidth,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                     AppSpacing.xs,
                     SleraBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
+                      screenWidth,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                     AppSpacing.xxl,
@@ -152,12 +223,7 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
                         child: AdaptiveContentWidth(
-                          maxWidth:
-                              profileUsesBoundedContentForWidth(
-                                MediaQuery.sizeOf(context).width,
-                              )
-                              ? null
-                              : double.infinity,
+                          maxWidth: tabMaxWidth,
                           child: _RepostCard(repost: repost, isSelf: isSelf),
                         ),
                       );

@@ -14815,6 +14815,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your Cooking Profile'**
   String get guestProfileTitle;
+
+  /// No description provided for @exploreTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Tags'**
+  String get exploreTags;
+
+  /// No description provided for @quickActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Actions'**
+  String get quickActionsTitle;
+
+  /// No description provided for @pantryReadySummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry Ready'**
+  String get pantryReadySummaryTitle;
+
+  /// No description provided for @pantryReadySummarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter feed by ingredients you already have'**
+  String get pantryReadySummarySubtitle;
+
+  /// No description provided for @kitchenSearchShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get kitchenSearchShort;
+
+  /// No description provided for @kitchenAddShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get kitchenAddShort;
+
+  /// No description provided for @kitchenAiChefShort.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Chef'**
+  String get kitchenAiChefShort;
+
+  /// No description provided for @kitchenToolsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get kitchenToolsShort;
+
+  /// No description provided for @chatSelectConversationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a conversation'**
+  String get chatSelectConversationTitle;
+
+  /// No description provided for @chatSelectConversationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a chat on the left or start a new message.'**
+  String get chatSelectConversationBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

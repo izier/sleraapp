@@ -29,6 +29,7 @@ class ProfilePlatesTab extends ConsumerWidget {
       userPlatesProvider((userId: userId, includePrivate: isSelf)),
     );
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(screenWidth);
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
       screenWidth,
       compactPadding: AppSpacing.screenPadding,
@@ -36,6 +37,16 @@ class ProfilePlatesTab extends ConsumerWidget {
     final maxWidth = profileUsesBoundedContentForWidth(screenWidth)
         ? null
         : double.infinity;
+
+    VoidCallback? buildOnDelete(String plateId) {
+      if (!isSelf) return null;
+      return () async {
+        await ref.read(plateRepositoryProvider).deletePlate(plateId);
+        if (context.mounted) {
+          SleraToast.info(context, t.plateDeletedSuccess);
+        }
+      };
+    }
 
     return platesAsync.when(
       loading: () => const Center(child: AppleLoadingIndicator()),
@@ -69,6 +80,60 @@ class ProfilePlatesTab extends ConsumerWidget {
                       ? t.plateEmptySelfSubtitle
                       : t.plateEmptyOtherSubtitle,
                 )
+              else if (isDesktop)
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final desktopSidePadding =
+                        SleraBreakpoints.contentSidePaddingForWidth(
+                          constraints.crossAxisExtent,
+                          compactPadding: AppSpacing.screenPadding,
+                        );
+                    const columnCount = 3;
+                    final rowCount = (plates.length / columnCount).ceil();
+                    return SliverPadding(
+                      padding: EdgeInsets.only(
+                        top: AppSpacing.md,
+                        bottom:
+                            AppSpacing.xxl +
+                            MediaQuery.paddingOf(context).bottom,
+                      ),
+                      sliver: SliverList.separated(
+                        itemCount: rowCount,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (context, rowIndex) {
+                          final start = rowIndex * columnCount;
+                          return AdaptiveContentWidth(
+                            maxWidth: SleraBreakpoints.profileMaxWidth,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: desktopSidePadding,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var col = 0; col < columnCount; col++) ...[
+                                  if (col > 0)
+                                    const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: start + col < plates.length
+                                        ? PlateFeedCard(
+                                            plate: plates[start + col],
+                                            compact: true,
+                                            onDelete: buildOnDelete(
+                                              plates[start + col].id,
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                )
               else
                 SliverPadding(
                   padding: EdgeInsets.symmetric(
@@ -85,19 +150,7 @@ class ProfilePlatesTab extends ConsumerWidget {
                         maxWidth: maxWidth,
                         child: PlateFeedCard(
                           plate: plate,
-                          onDelete: isSelf
-                              ? () async {
-                                  await ref
-                                      .read(plateRepositoryProvider)
-                                      .deletePlate(plate.id);
-                                  if (context.mounted) {
-                                    SleraToast.info(
-                                      context,
-                                      t.plateDeletedSuccess,
-                                    );
-                                  }
-                                }
-                              : null,
+                          onDelete: buildOnDelete(plate.id),
                         ),
                       );
                     },

@@ -52,6 +52,7 @@ class AppDropdown<T> extends StatelessWidget {
           items: items,
           onChanged: onChanged,
           validator: validator,
+          isExpanded: true,
           style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
           dropdownColor: ext.surfaceElevatedColor,
           borderRadius: AppRadius.lgRadius,

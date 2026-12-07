@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
@@ -19,6 +20,8 @@ import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart' as recipe_step;
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
+import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+import 'package:slera/shared/widgets/layout/slera_breakpoints.dart';
 
 Recipe _buildSampleRecipe() {
   return Recipe(
@@ -88,13 +91,17 @@ void main() {
   group('cookingUsesWideStationForWidth', () {
     test('keeps phone and medium widths in the sheet-based layout', () {
       expect(cookingUsesWideStationForWidth(320), isFalse);
+      expect(cookingUsesWideStationForWidth(390), isFalse);
       expect(cookingUsesWideStationForWidth(599), isFalse);
+      expect(cookingUsesWideStationForWidth(768), isFalse);
       expect(cookingUsesWideStationForWidth(839), isFalse);
     });
 
     test('uses the wide cooking station on expanded widths and above', () {
       expect(cookingUsesWideStationForWidth(840), isTrue);
+      expect(cookingUsesWideStationForWidth(1024), isTrue);
       expect(cookingUsesWideStationForWidth(1200), isTrue);
+      expect(cookingUsesWideStationForWidth(1440), isTrue);
     });
   });
 
@@ -503,6 +510,200 @@ void main() {
         );
       },
     );
+  });
+
+  group('CookingPage mini (320x568) and large (1440x900) adaptive rendering', () {
+    final configs = [
+      (
+        locale: const Locale('en'),
+        theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+        label: 'EN-Light',
+      ),
+      (
+        locale: const Locale('en'),
+        theme: appDarkTheme.copyWith(extensions: [AppThemeExtension.dark]),
+        label: 'EN-Dark',
+      ),
+      (
+        locale: const Locale('id'),
+        theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+        label: 'ID-Light',
+      ),
+      (
+        locale: const Locale('id'),
+        theme: appDarkTheme.copyWith(extensions: [AppThemeExtension.dark]),
+        label: 'ID-Dark',
+      ),
+    ];
+
+    for (final cfg in configs) {
+      testWidgets(
+        'renders 320x568 isMini layout cleanly with overflow menu (${cfg.label})',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          expect(SleraBreakpoints.classifyWidth(320).isMini, isTrue);
+
+          final recipe = Recipe(
+            id: 'recipe-mini-320',
+            title: 'Caramelized Garlic Butter Salmon',
+            description: 'Quick pan seared dinner',
+            ingredients: _buildSampleRecipe().ingredients,
+            steps: const [
+              recipe_step.Step(
+                index: 0,
+                instruction: 'Pat salmon fillets dry and season generously.',
+                timers: [120],
+              ),
+              recipe_step.Step(
+                index: 1,
+                instruction: 'Sear skin-side down until crisp and golden.',
+                timers: [240],
+              ),
+            ],
+            authorId: 'user-1',
+            createdAt: DateTime(2026, 1, 1),
+            servings: 2,
+            sourceType: 'manual',
+            originalLanguage: cfg.locale.languageCode,
+            visibility: 'public',
+          );
+
+          final notifier = _FakeTestCookingNotifier(
+            CookingState(
+              activeRecipeId: recipe.id,
+              sessions: {
+                recipe.id: RecipeCookingState(
+                  recipe: recipe,
+                  currentStepIndex: 0,
+                  timers: const [
+                    StepTimer(
+                      id: 'timer-1',
+                      duration: 120,
+                      remaining: 90,
+                      isRunning: false,
+                    ),
+                  ],
+                  alarmActive: true,
+                  updatedAt: DateTime(2026, 1, 1),
+                ),
+              },
+            ),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+                cookingProvider.overrideWith((ref) => notifier),
+                personalizationProvider.overrideWith(
+                  () => _FakePersonalizationNotifier(_buildPersonalization()),
+                ),
+              ],
+              child: MaterialApp(
+                theme: cfg.theme,
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: cfg.locale,
+                home: CookingPage(recipe: recipe),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byType(SleraHeaderPopupButton<String>),
+            findsOneWidget,
+          );
+          expect(find.byType(CookingIngredientsSheet), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'renders 1440x900 isLarge wide two-pane cooking station cleanly (${cfg.label})',
+        (tester) async {
+          tester.view.physicalSize = const Size(1440, 900);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          expect(SleraBreakpoints.classifyWidth(1440).isLarge, isTrue);
+
+          final recipe = _buildSampleRecipe();
+          final notifier = _FakeTestCookingNotifier(
+            CookingState(
+              activeRecipeId: recipe.id,
+              sessions: {
+                recipe.id: RecipeCookingState(
+                  recipe: recipe,
+                  currentStepIndex: 0,
+                  timers: const [
+                    StepTimer(
+                      id: 'timer-1',
+                      duration: 1800,
+                      remaining: 1800,
+                    ),
+                  ],
+                  updatedAt: DateTime(2026, 1, 1),
+                ),
+              },
+            ),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+                cookingProvider.overrideWith((ref) => notifier),
+                personalizationProvider.overrideWith(
+                  () => _FakePersonalizationNotifier(_buildPersonalization()),
+                ),
+              ],
+              child: MaterialApp(
+                theme: cfg.theme,
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: cfg.locale,
+                home: CookingPage(recipe: recipe),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(tester.takeException(), isNull);
+
+          final t = AppLocalizations.of(
+            tester.element(find.byType(CookingPage)),
+          )!;
+          // Wide station shows both step instruction and side ingredients list simultaneously without bottom sheet.
+          expect(find.byType(CookingIngredientsSheet), findsNothing);
+          expect(find.text(t.ingredients), findsOneWidget);
+          expect(find.textContaining('Mix batter'), findsOneWidget);
+          expect(find.textContaining('Flour'), findsOneWidget);
+          expect(find.textContaining('Oreo'), findsAtLeastNWidgets(2));
+        },
+      );
+    }
   });
 }
 

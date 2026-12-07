@@ -111,7 +111,11 @@ class SavedRecipesPage extends ConsumerWidget {
             scrolledUnderElevation: 0,
             leadingWidth: SleraBackButton.appBarLeadingWidth,
             leading: const SleraBackButton(),
-            title: Text(t.saved),
+            title: Text(
+              t.saved,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             actions: [
               SleraIconButton.ghost(
                 appIcon: AppIcons.share,
@@ -120,6 +124,7 @@ class SavedRecipesPage extends ConsumerWidget {
                     ? null
                     : () => _showExportSheet(context, ref),
               ),
+              const SizedBox(width: AppSpacing.sm),
             ],
           ),
         ],

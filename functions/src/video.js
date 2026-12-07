@@ -10,6 +10,10 @@ const os = require("os");
 const {YoutubeTranscript} = require("youtube-transcript");
 const {db, Timestamp, logger, geminiApiKey, verifyServerAuth} = require("./config");
 const {canonicalizeRecipeUrl} = require("./canonical_url");
+const {
+  canonicalImageIdentity,
+  dedupeCanonicalImageUrls,
+} = require("./image_url");
 const {runWithModelFallback} = require("./ai_models");
 
 const INSUFFICIENT_REASON =
@@ -61,11 +65,14 @@ CRITICAL RULES:
 8. IMAGE / CAROUSEL / PDF RULE: When images or a PDF are attached, read ALL text
    across every slide/page in order (ingredient lists, steps, tips, serving sizes).
 9. TIMESTAMPS & STEP CLIPS: For video sources or timestamped transcripts (e.g. [42s]),
-   populate each step's "videoTimestamp" (clip start in integer seconds) and
-   "videoEndTimestamp" (clip end in integer seconds) whenever the evidence supports it,
-   ensuring videoEndTimestamp > videoTimestamp and NEVER exceeding the video duration.
-   Do not invent timestamps. For plain text or image-only recipes without a video
-   timeline, leave both null. Write concise, paraphrased functional cooking steps
+   populate each step's "videoTimestamp" (clip start) and "videoEndTimestamp" (clip end)
+   strictly as TOTAL INTEGER SECONDS (MM * 60 + SS, e.g. 6:08 -> 368, 1:05 -> 65; NEVER
+   drop the colon like 608 or 105) whenever the evidence supports it.
+   Every timestamped step MUST progress chronologically through the video and satisfy
+   0 <= videoTimestamp < videoDurationSeconds, and when videoEndTimestamp is provided
+   satisfy videoTimestamp < videoEndTimestamp <= videoDurationSeconds (or null when end
+   time is unknown). Do not invent timestamps. For plain text or image-only recipes
+   without a video timeline, leave both null. Write concise, paraphrased functional cooking steps
    (do not copy verbatim blog stories or prose).
 10. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
     Extract other high-level finished dish images into root-level "imageUrls".
@@ -498,12 +505,92 @@ function parseIsoDurationSeconds(iso) {
 }
 
 /**
+ * Extracts positive duration in integer seconds from a YouTube player payload.
+ *
+ * @param {*} playerPayload Parsed Innertube or ytInitialPlayerResponse object.
+ * @return {number|null}
+ */
+function extractDurationFromPlayerPayload(playerPayload) {
+  if (!playerPayload || typeof playerPayload !== "object") return null;
+
+  const details = playerPayload.videoDetails;
+  if (details && typeof details === "object") {
+    const len = Number(details.lengthSeconds);
+    if (Number.isFinite(len) && len > 0) {
+      return Math.floor(len);
+    }
+  }
+
+  const micro =
+    playerPayload.microformat &&
+    playerPayload.microformat.playerMicroformatRenderer;
+  if (micro && typeof micro === "object") {
+    const len = Number(micro.lengthSeconds);
+    if (Number.isFinite(len) && len > 0) {
+      return Math.floor(len);
+    }
+  }
+
+  const streaming = playerPayload.streamingData;
+  if (streaming && typeof streaming === "object") {
+    const formats = []
+        .concat(Array.isArray(streaming.formats) ? streaming.formats : [])
+        .concat(
+          Array.isArray(streaming.adaptiveFormats) ?
+            streaming.adaptiveFormats :
+            [],
+        );
+    for (const fmt of formats) {
+      const ms = Number(fmt && fmt.approxDurationMs);
+      if (Number.isFinite(ms) && ms > 0) {
+        return Math.ceil(ms / 1000);
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Fetches YouTube video metadata and resolves `durationSeconds` via watch HTML
+ * followed by a multi-client fallback chain (`ANDROID`, `WEB`,
+ * `TVHTML5_SIMPLY_EMBEDDED_PLAYER`, `/embed/` HTML, and optional `YOUTUBE_API_KEY`).
+ *
  * @param {string} videoId YouTube video ID.
+ * @param {Object=} deps Optional injectable dependencies for unit tests.
  * @return {Promise<Object>}
  */
-async function fetchYouTubeMetadataHtmlFallback(videoId) {
+async function fetchYouTubeMetadataHtmlFallback(videoId, deps = {}) {
+  const httpClient = (deps && deps.httpClient) || axios;
+  const envApiKey =
+    deps && deps.youtubeApiKey !== undefined ?
+      deps.youtubeApiKey :
+      process.env.YOUTUBE_API_KEY;
+
+  const details = {
+    title: "",
+    author: "",
+    shortDescription: "",
+  };
+  let transcript = "";
+  let durationSeconds = null;
+
+  const mergeDetails = (candidate) => {
+    if (!candidate || typeof candidate !== "object") return;
+    if (!details.title && candidate.title) {
+      details.title = String(candidate.title);
+    }
+    if (!details.author && candidate.author) {
+      details.author = String(candidate.author);
+    }
+    if (!details.shortDescription && candidate.shortDescription) {
+      details.shortDescription = String(candidate.shortDescription);
+    }
+  };
+
+  // Strategy 0: Standard watch page HTML + captionTracks
   try {
-    const response = await axios.get(
+    const response = await httpClient.get(
         `https://www.youtube.com/watch?v=${videoId}`,
         {
           timeout: 15000,
@@ -515,12 +602,12 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
         },
     );
 
-    const html = typeof response.data === "string" ? response.data : "";
+    const html =
+      response && typeof response.data === "string" ? response.data : "";
     const playerResponse =
       extractJsonAfterMarker(html, "ytInitialPlayerResponse") || {};
-    const details = playerResponse.videoDetails || {};
+    mergeDetails(playerResponse.videoDetails);
 
-    let transcript = "";
     const captions = playerResponse.captions;
     const renderer = captions ?
       captions.playerCaptionsTracklistRenderer :
@@ -551,11 +638,8 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
       }
     }
 
-    let durationSeconds = null;
-    const rawLengthSeconds = Number(details.lengthSeconds);
-    if (Number.isFinite(rawLengthSeconds) && rawLengthSeconds > 0) {
-      durationSeconds = Math.floor(rawLengthSeconds);
-    } else {
+    durationSeconds = extractDurationFromPlayerPayload(playerResponse);
+    if (!durationSeconds && html) {
       const approxMatch = html.match(/"approxDurationMs"\s*:\s*"(\d+)"/);
       if (approxMatch) {
         const ms = Number(approxMatch[1]);
@@ -572,67 +656,182 @@ async function fetchYouTubeMetadataHtmlFallback(videoId) {
         }
       }
     }
-
-    if (!durationSeconds) {
-      try {
-        const innertubeRes = await axios.post(
-            "https://www.youtube.com/youtubei/v1/player",
-            {
-              videoId,
-              context: {
-                client: {
-                  clientName: "ANDROID",
-                  clientVersion: "19.09.37",
-                },
-              },
-            },
-            {
-              timeout: 8000,
-              headers: {
-                "Content-Type": "application/json",
-                "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 11) gzip",
-              },
-            },
-        );
-        const innertubeDetails =
-          (innertubeRes.data && innertubeRes.data.videoDetails) || {};
-        const lenSec = Number(innertubeDetails.lengthSeconds);
-        if (Number.isFinite(lenSec) && lenSec > 0) {
-          durationSeconds = Math.floor(lenSec);
-        }
-        if (!details.title && innertubeDetails.title) {
-          details.title = innertubeDetails.title;
-        }
-        if (!details.author && innertubeDetails.author) {
-          details.author = innertubeDetails.author;
-        }
-      } catch (innertubeErr) {
-        logger.warn("YouTube innertube duration fallback failed", {
-          message: innertubeErr.message,
-        });
-      }
-    }
-
-    return {
-      title: details.title || "",
-      author: details.author || "",
-      description: details.shortDescription || "",
-      transcript,
-      durationSeconds,
-    };
   } catch (error) {
-    logger.warn("HTML fallback for YouTube metadata failed", {
-      message: error.message,
+    logger.warn("HTML fallback for YouTube watch page failed", {
+      message: error && error.message ? error.message : String(error),
     });
-
-    return {
-      title: "",
-      author: "",
-      description: "",
-      transcript: "",
-      durationSeconds: null,
-    };
   }
+
+  // Innertube multi-client fallbacks: ANDROID -> WEB -> TVHTML5_SIMPLY_EMBEDDED_PLAYER
+  const innertubeClients = [
+    {
+      name: "ANDROID",
+      body: {
+        videoId,
+        context: {
+          client: {
+            clientName: "ANDROID",
+            clientVersion: "19.09.37",
+          },
+        },
+      },
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 11) gzip",
+      },
+    },
+    {
+      name: "WEB",
+      body: {
+        videoId,
+        context: {
+          client: {
+            clientName: "WEB",
+            clientVersion: "2.20241126.01.00",
+          },
+        },
+      },
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": BROWSER_USER_AGENT,
+      },
+    },
+    {
+      name: "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+      body: {
+        videoId,
+        context: {
+          client: {
+            clientName: "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            clientVersion: "2.0",
+          },
+          thirdParty: {
+            embedUrl: "https://www.youtube.com/",
+          },
+        },
+      },
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": BROWSER_USER_AGENT,
+      },
+    },
+  ];
+
+  for (const clientCfg of innertubeClients) {
+    if (durationSeconds && durationSeconds > 0) break;
+    try {
+      const innertubeRes = await httpClient.post(
+          "https://www.youtube.com/youtubei/v1/player",
+          clientCfg.body,
+          {
+            timeout: 8000,
+            headers: clientCfg.headers,
+          },
+      );
+      const data = innertubeRes && innertubeRes.data;
+      if (data && typeof data === "object") {
+        mergeDetails(data.videoDetails);
+        const extracted = extractDurationFromPlayerPayload(data);
+        if (extracted && extracted > 0) {
+          durationSeconds = extracted;
+        }
+      }
+    } catch (innertubeErr) {
+      logger.warn(`YouTube ${clientCfg.name} innertube duration fallback failed`, {
+        message: innertubeErr && innertubeErr.message ?
+          innertubeErr.message :
+          String(innertubeErr),
+      });
+    }
+  }
+
+  // Fallback 3: YouTube embed HTML page
+  if (!durationSeconds) {
+    try {
+      const embedRes = await httpClient.get(
+          `https://www.youtube.com/embed/${videoId}`,
+          {
+            timeout: 8000,
+            headers: {
+              "User-Agent": BROWSER_USER_AGENT,
+              "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+            },
+          },
+      );
+      const embedHtml =
+        embedRes && typeof embedRes.data === "string" ? embedRes.data : "";
+      if (embedHtml) {
+        const embedPlayer =
+          extractJsonAfterMarker(embedHtml, "ytInitialPlayerResponse") || {};
+        mergeDetails(embedPlayer.videoDetails);
+        durationSeconds = extractDurationFromPlayerPayload(embedPlayer);
+        if (!durationSeconds) {
+          const lenMatch = embedHtml.match(/"lengthSeconds"\s*:\s*"(\d+)"/);
+          if (lenMatch) {
+            const len = Number(lenMatch[1]);
+            if (Number.isFinite(len) && len > 0) {
+              durationSeconds = Math.floor(len);
+            }
+          }
+        }
+        if (!durationSeconds) {
+          const approxMatch = embedHtml.match(/"approxDurationMs"\s*:\s*"(\d+)"/);
+          if (approxMatch) {
+            const ms = Number(approxMatch[1]);
+            if (Number.isFinite(ms) && ms > 0) {
+              durationSeconds = Math.ceil(ms / 1000);
+            }
+          }
+        }
+      }
+    } catch (embedErr) {
+      logger.warn("YouTube embed duration fallback failed", {
+        message: embedErr && embedErr.message ? embedErr.message : String(embedErr),
+      });
+    }
+  }
+
+  // Fallback 4: Optional YouTube Data API v3 (only if YOUTUBE_API_KEY is configured)
+  const trimmedApiKey = typeof envApiKey === "string" ? envApiKey.trim() : "";
+  if (!durationSeconds && trimmedApiKey) {
+    try {
+      const apiUrl =
+        "https://www.googleapis.com/youtube/v3/videos" +
+        `?part=contentDetails&id=${encodeURIComponent(videoId)}` +
+        `&key=${encodeURIComponent(trimmedApiKey)}`;
+      const apiRes = await httpClient.get(apiUrl, {timeout: 8000});
+      const items =
+        apiRes && apiRes.data && Array.isArray(apiRes.data.items) ?
+          apiRes.data.items :
+          [];
+      const isoDuration =
+        items[0] &&
+        items[0].contentDetails &&
+        items[0].contentDetails.duration;
+      const parsedIso = parseIsoDurationSeconds(isoDuration);
+      if (parsedIso && parsedIso > 0) {
+        durationSeconds = parsedIso;
+      }
+    } catch (apiErr) {
+      logger.warn("YouTube Data API duration fallback failed", {
+        status:
+          apiErr && apiErr.response && apiErr.response.status ?
+            apiErr.response.status :
+            undefined,
+      });
+    }
+  }
+
+  return {
+    title: details.title || "",
+    author: details.author || "",
+    description: details.shortDescription || "",
+    transcript,
+    durationSeconds:
+      typeof durationSeconds === "number" && durationSeconds > 0 ?
+        Math.floor(durationSeconds) :
+        null,
+  };
 }
 
 /**
@@ -3394,6 +3593,36 @@ function parseQuantityString(qtyStr) {
 }
 
 /**
+ * Strips leading dual-unit measurement prefixes (such as `"/ 1 lb ground beef"`,
+ * `"/ 1/2 cup flour"`, or `"/ ½ lb chicken"`) from an ingredient name.
+ *
+ * @param {string} rawName Ingredient name.
+ * @return {string}
+ */
+function stripDualUnitPrefix(rawName) {
+  const original = String(rawName || "").trim();
+  if (!original) return "";
+  const qtyPattern =
+    "(?:\\d+(?:\\s+\\d+\\s*\\/\\s*\\d+|\\s*[.,\\/]\\s*\\d+)?|[½¼¾⅓⅔⅛])" +
+    "(?:\\s*-\\s*(?:\\d+(?:\\s*[.,\\/]\\s*\\d+)?|[½¼¾⅓⅔⅛]))?";
+  const unitPattern =
+    "(?:lbs|lb|pounds?|oz|ounces?|cups?|grams?|gr|g|kilograms?|kg|ml|" +
+    "liters?|litres?|l|tablespoons?|tbsp|teaspoons?|tsp|sdm|sdt|ons|" +
+    "pieces?|pcs|cans?|cloves?|bunches|bunch)\\b";
+  const dualUnitRegex = new RegExp(
+      `^\\/\\s*${qtyPattern}\\s*${unitPattern}\\.?\\s*(?:of\\s+)?`,
+      "i",
+  );
+  let cleaned = original.replace(dualUnitRegex, "").replace(/\s+/g, " ").trim();
+  let next = cleaned.replace(dualUnitRegex, "").replace(/\s+/g, " ").trim();
+  while (next !== cleaned && next) {
+    cleaned = next;
+    next = cleaned.replace(dualUnitRegex, "").replace(/\s+/g, " ").trim();
+  }
+  return cleaned || original;
+}
+
+/**
  * @param {string} line Raw ingredient text.
  * @return {{name: string, quantity: number, unit: string, note: string, ingredientId: string}|null}
  */
@@ -3421,11 +3650,7 @@ function parseStructuredIngredientLine(line) {
   if (match) {
     const qtyStr = (match[1] || "").trim();
     const unit = (match[2] || "").trim();
-    let name = (match[3] || "").trim();
-    name = name.replace(
-        /^\/\s*\d+(?:[.,/]\d+)?\s*(?:lb|lbs|pounds?|oz|ounces?|cups?|g|gram|kg|ml|l|liter|tbsp|tsp)\b\s*/i,
-        "",
-    ).trim();
+    let name = stripDualUnitPrefix(match[3] || "");
     if (!name) name = trimmed;
 
     const quantity = qtyStr ? parseQuantityString(qtyStr) : 0.0;
@@ -3472,72 +3697,6 @@ function extractTimersFromText(text) {
     }
   }
   return timers;
-}
-
-/**
- * Extracts image URLs from a Schema.org step image value (string, object, or array).
- *
- * @param {*} rawImage Raw Schema.org image field.
- * @return {Array<string>}
- */
-/**
- * Normalizes an image URL to its canonical identity by stripping common
- * resize/crop query parameters and WordPress dimension suffixes.
- *
- * @param {string} rawUrl Candidate image URL.
- * @return {string}
- */
-function canonicalImageIdentity(rawUrl) {
-  const cleaned = String(rawUrl || "").trim();
-  if (!cleaned) return "";
-  try {
-    const parsed = new URL(cleaned);
-    const stripParams = [
-      "resize",
-      "w",
-      "h",
-      "fit",
-      "quality",
-      "q",
-      "ssl",
-      "strip",
-      "crop",
-      "auto",
-    ];
-    for (const key of stripParams) {
-      parsed.searchParams.delete(key);
-    }
-    parsed.pathname = parsed.pathname.replace(
-        /-\d+x\d+(?=\.(?:jpe?g|png|webp|avif|gif)$)/i,
-        "",
-    );
-    return parsed.toString();
-  } catch (_) {
-    return cleaned;
-  }
-}
-
-/**
- * Deduplicates image URLs by canonical identity, preferring unresized URLs.
- *
- * @param {Array<string>} urls Candidate image URLs.
- * @return {Array<string>}
- */
-function dedupeCanonicalImageUrls(urls) {
-  if (!Array.isArray(urls)) return [];
-  const byIdentity = new Map();
-  for (const raw of urls) {
-    const url = String(raw || "").trim();
-    if (!url || !url.startsWith("http")) continue;
-    const identity = canonicalImageIdentity(url);
-    const existing = byIdentity.get(identity);
-    if (!existing) {
-      byIdentity.set(identity, url);
-    } else if (url === identity && existing !== identity) {
-      byIdentity.set(identity, url);
-    }
-  }
-  return Array.from(byIdentity.values());
 }
 
 /**
@@ -4108,13 +4267,10 @@ function buildParsedCachePayload(result, canonicalUrl) {
     copy.description = String(entry.description || "").trim().substring(0, 3000);
     copy.ingredients = Array.isArray(entry.ingredients) ? entry.ingredients.slice(0, 120) : [];
     copy.steps = Array.isArray(entry.steps) ? entry.steps.slice(0, 100) : [];
-    const dedupedImages = dedupeCanonicalImageUrls(entry.imageUrls);
-    const mainIdentity = copy.mainImageUrl ?
-      canonicalImageIdentity(copy.mainImageUrl) :
-      "";
-    copy.imageUrls = mainIdentity ?
-      dedupedImages.filter((u) => canonicalImageIdentity(u) !== mainIdentity) :
-      dedupedImages;
+    copy.imageUrls = dedupeCanonicalImageUrls(
+        entry.imageUrls,
+        copy.mainImageUrl ? [copy.mainImageUrl] : [],
+    );
     const servingsNum = Number(entry.servings);
     copy.servings = Number.isFinite(servingsNum) ?
       Math.max(1, Math.min(100, Math.round(servingsNum))) :
@@ -4165,6 +4321,219 @@ async function readParsedCacheByHashes(hashes) {
     }
   }
   return null;
+}
+
+/**
+ * Normalizes a cached recipe payload (both top-level fields and `recipes[]`
+ * entries) by deduplicating `imageUrls` against `mainImageUrl`, stripping
+ * dual-unit prefixes from ingredient names with `ingredientId` refresh, and
+ * normalizing step clip timestamps against video duration.
+ *
+ * @param {Object} cachedData Raw cached Firestore document data.
+ * @param {Object=} options Optional `{videoDurationSeconds}` override.
+ * @return {{normalizedData: Object, changed: boolean}}
+ */
+function normalizeCachedRecipePayload(cachedData, {videoDurationSeconds = null} = {}) {
+  if (!cachedData || typeof cachedData !== "object") {
+    return {normalizedData: cachedData, changed: false};
+  }
+
+  const overrideDuration =
+    typeof videoDurationSeconds === "number" &&
+    Number.isFinite(videoDurationSeconds) &&
+    videoDurationSeconds > 0 ?
+      Math.floor(videoDurationSeconds) :
+      null;
+
+  const normalizeEntry = (entry, fallbackDuration = null) => {
+    if (!entry || typeof entry !== "object") {
+      return {normalizedEntry: entry, entryChanged: false};
+    }
+
+    const next = Object.assign({}, entry);
+    let entryChanged = false;
+
+    const entryDuration =
+      typeof entry.videoDurationSeconds === "number" &&
+      Number.isFinite(entry.videoDurationSeconds) &&
+      entry.videoDurationSeconds > 0 ?
+        Math.floor(entry.videoDurationSeconds) :
+        null;
+    const effectiveDuration = overrideDuration || fallbackDuration || entryDuration;
+
+    if (effectiveDuration !== null && entry.videoDurationSeconds !== effectiveDuration) {
+      next.videoDurationSeconds = effectiveDuration;
+      entryChanged = true;
+    }
+
+    if (Array.isArray(entry.imageUrls)) {
+      const mainImg = typeof entry.mainImageUrl === "string" ? entry.mainImageUrl.trim() : "";
+      const dedupedImages = dedupeCanonicalImageUrls(
+          entry.imageUrls,
+          mainImg ? [mainImg] : [],
+      );
+      const imagesChanged =
+        dedupedImages.length !== entry.imageUrls.length ||
+        dedupedImages.some((u, idx) => u !== entry.imageUrls[idx]);
+      if (imagesChanged) {
+        next.imageUrls = dedupedImages;
+        entryChanged = true;
+      }
+    }
+
+    if (Array.isArray(entry.ingredients)) {
+      let ingredientsChanged = false;
+      const cleanedIngredients = entry.ingredients.map((ing) => {
+        if (!ing || typeof ing !== "object") return ing;
+        const origName = typeof ing.name === "string" ? ing.name : "";
+        if (!origName) return ing;
+        const cleanedName = stripDualUnitPrefix(origName);
+        if (cleanedName !== origName) {
+          ingredientsChanged = true;
+          const nextSlug = slugifyIngredient(cleanedName);
+          return Object.assign({}, ing, {
+            name: cleanedName,
+            ingredientId: nextSlug || ing.ingredientId || "",
+          });
+        }
+        return ing;
+      });
+      if (ingredientsChanged) {
+        next.ingredients = cleanedIngredients;
+        entryChanged = true;
+      }
+    }
+
+    if (Array.isArray(entry.steps)) {
+      const normalizedSteps = normalizeStepClips(entry.steps, effectiveDuration);
+      const stepsChanged =
+        normalizedSteps.length === entry.steps.length &&
+        normalizedSteps.some((normStep, idx) => {
+          const origStep = entry.steps[idx];
+          if (!origStep || typeof origStep !== "object") return false;
+          const origStart = origStep.videoTimestamp === undefined ? null : origStep.videoTimestamp;
+          const normStart =
+            normStep && normStep.videoTimestamp !== undefined ? normStep.videoTimestamp : null;
+          const origEnd =
+            origStep.videoEndTimestamp === undefined ? null : origStep.videoEndTimestamp;
+          const normEnd =
+            normStep && normStep.videoEndTimestamp !== undefined ? normStep.videoEndTimestamp : null;
+          return origStart !== normStart || origEnd !== normEnd;
+        });
+      if (stepsChanged) {
+        next.steps = normalizedSteps;
+        entryChanged = true;
+      }
+    }
+
+    return {normalizedEntry: next, entryChanged};
+  };
+
+  const topResult = normalizeEntry(cachedData, overrideDuration);
+  const normalizedData = topResult.normalizedEntry;
+  let changed = topResult.entryChanged;
+
+  if (Array.isArray(cachedData.recipes)) {
+    const topDuration =
+      typeof normalizedData.videoDurationSeconds === "number" &&
+      normalizedData.videoDurationSeconds > 0 ?
+        normalizedData.videoDurationSeconds :
+        overrideDuration;
+    let recipesChanged = false;
+    const nextRecipes = cachedData.recipes.map((item) => {
+      const itemResult = normalizeEntry(item, topDuration);
+      if (itemResult.entryChanged) {
+        recipesChanged = true;
+      }
+      return itemResult.normalizedEntry;
+    });
+    if (recipesChanged) {
+      normalizedData.recipes = nextRecipes;
+      changed = true;
+    }
+  }
+
+  return {normalizedData, changed};
+}
+
+/**
+ * Safely writes back normalized cache fields to `parsed_cache` without ever
+ * breaking the caller response if Firestore fails.
+ *
+ * @param {string} hash `parsed_cache` document ID.
+ * @param {Object} normalizedData Normalized cache payload.
+ * @param {Function=} customWriter Optional injected writer for unit tests.
+ * @return {Promise<void>}
+ */
+async function persistNormalizedCacheHit(hash, normalizedData, customWriter = null) {
+  if (!hash || !normalizedData) return;
+  try {
+    const payloadToPersist = Object.assign({}, normalizedData, (
+      Timestamp && typeof Timestamp.now === "function" ?
+        {cachedAt: Timestamp.now()} :
+        {}
+    ));
+    if (typeof customWriter === "function") {
+      await customWriter(hash, payloadToPersist);
+      return;
+    }
+    if (db && typeof db.collection === "function") {
+      await db.collection("parsed_cache").doc(hash).set(payloadToPersist, {merge: true});
+    }
+  } catch (err) {
+    logger.warn("Failed to refresh normalized parsed_cache doc", {
+      hashPrefix: String(hash).substring(0, 8),
+      message: err && err.message ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * Normalizes a `parsed_cache` hit (including resolving YouTube duration when
+ * missing) and refreshes the Firestore cache document if anything changed.
+ *
+ * @param {{hash: string, data: Object}} hit Cache hit returned by `readParsedCacheByHashes`.
+ * @param {Object=} options Optional `{url, fetchYouTubeMetadata, writeCacheHit}`.
+ * @return {Promise<{normalizedData: Object, changed: boolean}>}
+ */
+async function normalizeAndRefreshCacheHit(hit, options = {}) {
+  if (!hit || !hit.data) return {normalizedData: null, changed: false};
+  const targetUrl = options.url || hit.data.canonicalUrl || hit.data.sourceUrl || "";
+  const fetchYtMeta = options.fetchYouTubeMetadata || fetchYouTubeMetadataHtmlFallback;
+  let videoDurationSeconds =
+    typeof hit.data.videoDurationSeconds === "number" &&
+    Number.isFinite(hit.data.videoDurationSeconds) &&
+    hit.data.videoDurationSeconds > 0 ?
+      Math.floor(hit.data.videoDurationSeconds) :
+      null;
+
+  if (!videoDurationSeconds && targetUrl && isYouTubeUrl(targetUrl)) {
+    const ytVidId = extractYouTubeVideoId(targetUrl);
+    if (ytVidId) {
+      try {
+        const ytMeta = await fetchYtMeta(ytVidId);
+        if (ytMeta && typeof ytMeta.durationSeconds === "number" && ytMeta.durationSeconds > 0) {
+          videoDurationSeconds = Math.floor(ytMeta.durationSeconds);
+        }
+      } catch (_) {
+        // Ignore YouTube metadata lookup failures on cache hits.
+      }
+    }
+  }
+
+  const {normalizedData, changed} = normalizeCachedRecipePayload(hit.data, {
+    videoDurationSeconds,
+  });
+
+  if (changed) {
+    await persistNormalizedCacheHit(
+        hit.hash,
+        normalizedData,
+        options.writeCacheHit,
+    );
+  }
+
+  return {normalizedData, changed};
 }
 
 /**
@@ -4276,13 +4645,18 @@ async function executeSchemaOnlyScrape(
       if (postHashes.length > 0) {
         const resolvedHit = await readCache(postHashes);
         if (resolvedHit) {
+          const {normalizedData} = await normalizeAndRefreshCacheHit(resolvedHit, {
+            url: scrapedStandard.resolvedUrl || url,
+            fetchYouTubeMetadata: deps.fetchYouTubeMetadata,
+            writeCacheHit: deps.writeCacheHit,
+          });
           return {
             matched: true,
             cacheHit: true,
             payload: {
-              ...resolvedHit.data,
+              ...normalizedData,
               needsMoreContent: false,
-              canonicalUrl: resolvedHit.data.canonicalUrl || nextCanonicalUrl,
+              canonicalUrl: normalizedData.canonicalUrl || nextCanonicalUrl,
               cacheHit: true,
             },
           };
@@ -4354,45 +4728,12 @@ const scrapevideometadata = onRequest(
       const preScrapeCacheHit = await readParsedCacheByHashes(initialCacheHashes);
       if (preScrapeCacheHit) {
         logger.info(`Server parsed_cache hit for URL before scrape: ${url}`);
-        const cachedData = Object.assign({}, preScrapeCacheHit.data);
-        if (isYouTubeUrl(url)) {
-          let cachedDuration =
-            typeof cachedData.videoDurationSeconds === "number" &&
-            cachedData.videoDurationSeconds > 0 ?
-              cachedData.videoDurationSeconds :
-              null;
-          const hasUnclampedSteps =
-            Array.isArray(cachedData.steps) &&
-            cachedData.steps.some((s) => {
-              const ts = Number(s && s.videoTimestamp);
-              return Number.isFinite(ts) && (cachedDuration === null || ts >= cachedDuration);
-            });
-          if (cachedDuration === null || hasUnclampedSteps) {
-            const ytVidId = extractYouTubeVideoId(url);
-            if (ytVidId && cachedDuration === null) {
-              const ytMeta = await fetchYouTubeMetadataHtmlFallback(ytVidId);
-              if (ytMeta && ytMeta.durationSeconds > 0) {
-                cachedDuration = ytMeta.durationSeconds;
-              }
-            }
-            if (cachedDuration !== null) {
-              cachedData.videoDurationSeconds = cachedDuration;
-              cachedData.steps = normalizeStepClips(cachedData.steps, cachedDuration);
-              if (Array.isArray(cachedData.recipes)) {
-                cachedData.recipes = cachedData.recipes.map((item) => ({
-                  ...item,
-                  videoDurationSeconds: cachedDuration,
-                  steps: normalizeStepClips(item.steps, cachedDuration),
-                }));
-              }
-            }
-          }
-        }
+        const {normalizedData} = await normalizeAndRefreshCacheHit(preScrapeCacheHit, {url});
         return res.status(200).json({
-          ...cachedData,
+          ...normalizedData,
           needsMoreContent: false,
           canonicalUrl:
-            cachedData.canonicalUrl ||
+            normalizedData.canonicalUrl ||
             (initialCanonical && initialCanonical.canonicalUrl) ||
             url,
           cacheHit: true,
@@ -4567,9 +4908,11 @@ const scrapevideometadata = onRequest(
               resolvedVideoDurationSeconds = ytData.durationSeconds;
               promptEvidence +=
                 `VIDEO DURATION: ${resolvedVideoDurationSeconds} seconds ` +
-                `(STRICT RULE: every step videoTimestamp and videoEndTimestamp ` +
-                `MUST be <= ${resolvedVideoDurationSeconds}; never invent ` +
-                `timestamps past the end of the video).\n`;
+                `(STRICT RULE: output videoTimestamp and videoEndTimestamp as TOTAL ` +
+                `INTEGER SECONDS using MM*60+SS, e.g. 6:08 -> 368 NOT 608; every step ` +
+                `MUST progress chronologically with 0 <= videoTimestamp < ${resolvedVideoDurationSeconds} ` +
+                `and videoTimestamp < videoEndTimestamp <= ${resolvedVideoDurationSeconds} or null; ` +
+                `never invent timestamps past the end of the video).\n`;
             }
             if (ytData.description) {
               promptEvidence += `DESCRIPTION:\n${ytData.description}\n`;
@@ -4615,10 +4958,13 @@ const scrapevideometadata = onRequest(
             const resolvedHit = await checkResolvedCanonicalCache(proxyData.resolvedUrl);
             if (resolvedHit) {
               logger.info(`Server parsed_cache hit after shortlink resolution: ${proxyData.resolvedUrl}`);
+              const {normalizedData} = await normalizeAndRefreshCacheHit(resolvedHit, {
+                url: proxyData.resolvedUrl,
+              });
               return res.status(200).json({
-                ...resolvedHit.data,
+                ...normalizedData,
                 needsMoreContent: false,
-                canonicalUrl: resolvedHit.data.canonicalUrl || canonicalUrlForResponse,
+                canonicalUrl: normalizedData.canonicalUrl || canonicalUrlForResponse,
                 cacheHit: true,
               });
             }
@@ -4654,6 +5000,18 @@ const scrapevideometadata = onRequest(
                   nativeYouTubeUrl = normalizedUrl;
                   hasMultimodalEvidence = true;
                   const ytData = await fetchYouTubeMetadataAndTranscript(outYtId);
+                  if (
+                    typeof ytData.durationSeconds === "number" &&
+                    ytData.durationSeconds > 0
+                  ) {
+                    resolvedVideoDurationSeconds = ytData.durationSeconds;
+                    promptEvidence +=
+                      `VIDEO DURATION: ${resolvedVideoDurationSeconds} seconds ` +
+                      `(STRICT RULE: output videoTimestamp and videoEndTimestamp as TOTAL ` +
+                      `INTEGER SECONDS using MM*60+SS, e.g. 6:08 -> 368 NOT 608; every step ` +
+                      `MUST progress chronologically with 0 <= videoTimestamp < ${resolvedVideoDurationSeconds} ` +
+                      `and videoTimestamp < videoEndTimestamp <= ${resolvedVideoDurationSeconds} or null).\n`;
+                  }
                   if (ytData.description) promptEvidence += `\nLINKED VIDEO DESCRIPTION:\n${ytData.description}\n`;
                   if (ytData.transcript) promptEvidence += `\nVIDEO TRANSCRIPT:\n${ytData.transcript}\n`;
                   hasReadableEvidence = true;
@@ -5066,10 +5424,66 @@ const scrapevideometadata = onRequest(
 );
 
 /**
- * Normalizes per-step clip bounds so end timestamps strictly follow starts
- * and never exceed [maxDurationSeconds] when the video duration is known.
- * When a step has a start timestamp without an explicit end timestamp, falls
- * back to the next step's start timestamp if strictly greater.
+ * Parses a numeric or `"HH:MM:SS"` / `"MM:SS"` / `"42s"` timestamp into
+ * integer seconds along with whether colon notation was used.
+ *
+ * @param {*} rawVal Raw timestamp value.
+ * @return {Object}
+ */
+function parseStepTimestampSeconds(rawVal) {
+  if (rawVal === null || rawVal === undefined || rawVal === "" || typeof rawVal === "boolean") {
+    return {seconds: null, fromColon: false};
+  }
+  if (typeof rawVal === "number") {
+    return Number.isFinite(rawVal) && rawVal >= 0 ?
+      {seconds: Math.floor(rawVal), fromColon: false} :
+      {seconds: null, fromColon: false};
+  }
+  if (typeof rawVal === "string") {
+    const str = rawVal.trim();
+    if (!str) return {seconds: null, fromColon: false};
+    if (/^\d+(?:\.\d+)?$/.test(str)) {
+      const n = Number(str);
+      return Number.isFinite(n) && n >= 0 ?
+        {seconds: Math.floor(n), fromColon: false} :
+        {seconds: null, fromColon: false};
+    }
+    const hmsMatch = str.match(/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.\d+)?$/);
+    if (hmsMatch) {
+      const h = Number(hmsMatch[1]);
+      const m = Number(hmsMatch[2]);
+      const s = Number(hmsMatch[3]);
+      if (m < 60 && s < 60) {
+        return {seconds: h * 3600 + m * 60 + s, fromColon: true};
+      }
+      return {seconds: null, fromColon: true};
+    }
+    const msMatch = str.match(/^(\d{1,3}):(\d{1,2})(?:\.\d+)?$/);
+    if (msMatch) {
+      const m = Number(msMatch[1]);
+      const s = Number(msMatch[2]);
+      if (s < 60) {
+        return {seconds: m * 60 + s, fromColon: true};
+      }
+      return {seconds: null, fromColon: true};
+    }
+    const secSuffixMatch = str.match(/^(\d+(?:\.\d+)?)\s*s$/i);
+    if (secSuffixMatch) {
+      const n = Number(secSuffixMatch[1]);
+      return Number.isFinite(n) && n >= 0 ?
+        {seconds: Math.floor(n), fromColon: false} :
+        {seconds: null, fromColon: false};
+    }
+  }
+  return {seconds: null, fromColon: false};
+}
+
+/**
+ * Normalizes per-step clip bounds so end timestamps strictly follow starts,
+ * converts colon-dropped `MMSS` integers (including exact-minute `MM00`),
+ * cleans up backwards jumps, and clamps against `maxDurationSeconds` when known.
+ * When a step has a valid start timestamp without an explicit end timestamp,
+ * falls back to the next chronologically valid step's start timestamp or `null`.
  *
  * @param {Array<Object>=} rawSteps Parsed steps array.
  * @param {number|null=} maxDurationSeconds Optional upper bound in seconds.
@@ -5085,32 +5499,116 @@ function normalizeStepClips(rawSteps, maxDurationSeconds = null) {
       Math.floor(maxDurationSeconds) :
       null;
 
-  const cleaned = rawSteps.map((step) => {
-    if (!step || typeof step !== "object") return step;
-    const rawStart = Number(step.videoTimestamp);
-    const hasStart = Number.isFinite(rawStart) && rawStart >= 0;
-    let start = hasStart ? Math.floor(rawStart) : null;
+  const toMmSs = (val) => {
+    if (val === null || !Number.isInteger(val) || val < 100 || val % 100 >= 60) {
+      return null;
+    }
+    const converted = Math.floor(val / 100) * 60 + (val % 100);
+    return converted < val ? converted : null;
+  };
+
+  const parsed = rawSteps.map((step) => {
+    if (!step || typeof step !== "object") {
+      return {step, nonObject: true};
+    }
+    const startParsed = parseStepTimestampSeconds(step.videoTimestamp);
+    const endParsed = parseStepTimestampSeconds(step.videoEndTimestamp);
+    return {
+      step,
+      nonObject: false,
+      start: startParsed.seconds,
+      startFromColon: startParsed.fromColon,
+      startWasMmSs: false,
+      end: endParsed.seconds,
+      endFromColon: endParsed.fromColon,
+    };
+  });
+
+  for (let i = 0; i < parsed.length; i++) {
+    const item = parsed[i];
+    if (item.nonObject) continue;
+
+    if (item.start !== null && !item.startFromColon) {
+      const mmssStart = toMmSs(item.start);
+      if (mmssStart !== null && (maxSec === null || mmssStart < maxSec)) {
+        let prevValidStart = null;
+        for (let k = i - 1; k >= 0; k--) {
+          const cand = parsed[k];
+          if (!cand.nonObject && cand.start !== null && (maxSec === null || cand.start < maxSec)) {
+            prevValidStart = cand.start;
+            break;
+          }
+        }
+        let nextValidStart = null;
+        for (let k = i + 1; k < parsed.length; k++) {
+          const cand = parsed[k];
+          if (!cand.nonObject && cand.start !== null && (maxSec === null || cand.start < maxSec)) {
+            nextValidStart = cand.start;
+            break;
+          }
+        }
+        const exceedsMax = maxSec !== null && item.start >= maxSec;
+        const breaksOrderWithNext =
+          nextValidStart !== null &&
+          item.start > nextValidStart &&
+          mmssStart <= nextValidStart &&
+          (prevValidStart === null || mmssStart >= prevValidStart);
+        if ((exceedsMax && item.start >= 600) || breaksOrderWithNext) {
+          item.start = mmssStart;
+          item.startWasMmSs = true;
+        }
+      }
+    }
+
+    if (item.start !== null && item.end !== null && !item.endFromColon) {
+      const mmssEnd = toMmSs(item.end);
+      const exceedsMax = maxSec !== null && item.end > maxSec;
+      if (
+        mmssEnd !== null &&
+        mmssEnd > item.start &&
+        (maxSec === null || mmssEnd <= maxSec) &&
+        ((exceedsMax && (item.end >= 600 || item.startWasMmSs)) ||
+          (maxSec === null && item.startWasMmSs))
+      ) {
+        item.end = mmssEnd;
+      }
+    }
+  }
+
+  let prevStart = null;
+  const cleaned = parsed.map((item) => {
+    if (item.nonObject) return item.step;
+
+    let start = item.start;
+    let end = item.end;
+
     if (start !== null && maxSec !== null && start >= maxSec) {
-      if (start >= 600 && start % 100 > 0 && start % 100 < 60) {
-        const mmss = Math.floor(start / 100) * 60 + (start % 100);
-        start = mmss < maxSec ? mmss : null;
-      } else {
+      start = null;
+      end = null;
+    } else if (start !== null && prevStart !== null) {
+      if (start < prevStart - 2) {
         start = null;
+        end = null;
+      } else if (start < prevStart) {
+        start = prevStart;
       }
     }
-    const rawEnd = Number(step.videoEndTimestamp);
-    const hasEnd =
-      start !== null && Number.isFinite(rawEnd) && rawEnd > start;
-    let end = hasEnd ? Math.floor(rawEnd) : null;
-    if (end !== null && maxSec !== null && end > maxSec) {
-      if (end >= 600 && end % 100 > 0 && end % 100 < 60) {
-        const mmssEnd = Math.floor(end / 100) * 60 + (end % 100);
-        end = mmssEnd <= maxSec && mmssEnd > start ? mmssEnd : maxSec;
-      } else {
-        end = maxSec > start ? maxSec : null;
+
+    if (start === null) {
+      end = null;
+    } else {
+      prevStart = start;
+      if (end !== null) {
+        if (maxSec !== null && end > maxSec) {
+          end = maxSec;
+        }
+        if (end <= start) {
+          end = null;
+        }
       }
     }
-    return Object.assign({}, step, {
+
+    return Object.assign({}, item.step, {
       videoTimestamp: start,
       videoEndTimestamp: end,
     });
@@ -5150,6 +5648,10 @@ module.exports = {
   extractRecipeItems,
   hasRecipeResult,
   normalizeStepClips,
+  normalizeCachedRecipePayload,
+  normalizeAndRefreshCacheHit,
+  stripDualUnitPrefix,
+  fetchYouTubeMetadataHtmlFallback,
   dedupeCanonicalImageUrls,
   canonicalImageIdentity,
   parseIsoDurationSeconds,

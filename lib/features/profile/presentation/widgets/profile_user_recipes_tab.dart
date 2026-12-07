@@ -29,9 +29,11 @@ class UserRecipeListTab extends ConsumerStatefulWidget {
     super.key,
     required this.userId,
     this.isSelf = true,
+    this.bottomPadding = 0,
   });
   final String userId;
   final bool isSelf;
+  final double bottomPadding;
 
   @override
   ConsumerState<UserRecipeListTab> createState() => _UserRecipeListTabState();
@@ -51,6 +53,13 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(userRecipesProvider(widget.userId));
     final t = AppLocalizations.of(context)!;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(screenWidth);
+    final tabMaxWidth = isDesktop
+        ? SleraBreakpoints.profileMaxWidth
+        : (profileUsesBoundedContentForWidth(screenWidth)
+              ? null
+              : double.infinity);
 
     return recipesAsync.when(
       data: (recipes) {
@@ -67,106 +76,183 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
             ),
             slivers: [
               if (recipes.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: AdaptiveContentWidth(
-                    maxWidth:
-                        profileUsesBoundedContentForWidth(
-                          MediaQuery.sizeOf(context).width,
-                        )
-                        ? null
-                        : double.infinity,
-                    padding: EdgeInsets.fromLTRB(
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final sidePadding =
+                        SleraBreakpoints.contentSidePaddingForWidth(
+                          isDesktop ? constraints.crossAxisExtent : screenWidth,
+                          compactPadding: AppSpacing.screenPadding,
+                        );
+                    return SliverToBoxAdapter(
+                      child: AdaptiveContentWidth(
+                        maxWidth: tabMaxWidth,
+                        padding: EdgeInsets.fromLTRB(
+                          sidePadding,
+                          isDesktop ? AppSpacing.md : AppSpacing.sm,
+                          sidePadding,
+                          AppSpacing.sm,
+                        ),
+                        child: isDesktop
+                            ? Align(
+                                alignment: Alignment.center,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 480.0,
+                                  ),
+                                  child: AppSearchBar(
+                                    controller: _searchController,
+                                    hintText: t.searchForRecipe,
+                                    onChanged: (v) =>
+                                        setState(() => _query = v),
+                                  ),
+                                ),
+                              )
+                            : AppSearchBar(
+                                controller: _searchController,
+                                hintText: t.searchForRecipe,
+                                onChanged: (v) => setState(() => _query = v),
+                              ),
                       ),
-                      AppSpacing.sm,
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
-                      ),
-                      AppSpacing.sm,
-                    ),
-                    child: AppSearchBar(
-                      controller: _searchController,
-                      hintText: t.searchForRecipe,
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
+                    );
+                  },
                 ),
 
               if (filtered.isEmpty && _query.isNotEmpty)
-                AppEmptyState.searchEmpty(
-                  useSliver: true,
-                  query: _query,
-                  title: t.noRecipesFound,
-                  message: t.tryAnotherSearchOrAddRecipe,
-                  onClear: () {
-                    _searchController.clear();
-                    setState(() => _query = '');
-                  },
+                SliverPadding(
+                  padding: EdgeInsets.only(bottom: widget.bottomPadding),
+                  sliver: AppEmptyState.searchEmpty(
+                    useSliver: true,
+                    query: _query,
+                    title: t.noRecipesFound,
+                    message: t.tryAnotherSearchOrAddRecipe,
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
                 )
               else if (recipes.isEmpty)
-                AppEmptyState.empty(
-                  useSliver: true,
-                  iconPair: AppIcons.docText,
-                  title: widget.isSelf
-                      ? t.profileNoRecipesYetTitle
-                      : t.profileUserNoRecipesTitle,
-                  message: widget.isSelf
-                      ? t.profileNoRecipesYetBody
-                      : t.profileUserNoRecipesBody,
-                  action: widget.isSelf
-                      ? SleraButton.outlined(
-                          onPressed: () => context.push(RouteNames.recipeEditor),
-                          icon: const AppIcon(
-                            AppIcons.add,
-                            size: AppIconSize.inline,
-                          ),
-                          label: t.createRecipe,
-                        )
-                      : null,
+                SliverPadding(
+                  padding: EdgeInsets.only(bottom: widget.bottomPadding),
+                  sliver: AppEmptyState.empty(
+                    useSliver: true,
+                    iconPair: AppIcons.docText,
+                    title: widget.isSelf
+                        ? t.profileNoRecipesYetTitle
+                        : t.profileUserNoRecipesTitle,
+                    message: widget.isSelf
+                        ? t.profileNoRecipesYetBody
+                        : t.profileUserNoRecipesBody,
+                    action: widget.isSelf
+                        ? SleraButton.outlined(
+                            onPressed: () =>
+                                context.push(RouteNames.recipeEditor),
+                            icon: const AppIcon(
+                              AppIcons.add,
+                              size: AppIconSize.inline,
+                            ),
+                            label: t.createRecipe,
+                          )
+                        : null,
+                  ),
                 )
               else
-                SliverPadding(
-                  padding: const EdgeInsets.only(
-                    top: AppSpacing.screenPadding,
-                    bottom: AppSpacing.screenPadding,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final recipe = filtered[index];
-                      return AdaptiveContentWidth(
-                        maxWidth:
-                            profileUsesBoundedContentForWidth(
-                              MediaQuery.sizeOf(context).width,
-                            )
-                            ? null
-                            : double.infinity,
-                        padding: EdgeInsets.fromLTRB(
-                          SleraBreakpoints.contentSidePaddingForWidth(
-                            MediaQuery.sizeOf(context).width,
-                            compactPadding: AppSpacing.screenPadding,
-                          ),
-                          0,
-                          SleraBreakpoints.contentSidePaddingForWidth(
-                            MediaQuery.sizeOf(context).width,
-                            compactPadding: AppSpacing.screenPadding,
-                          ),
-                          AppSpacing.md,
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final availableWidth = constraints.crossAxisExtent;
+                    final sidePadding =
+                        SleraBreakpoints.contentSidePaddingForWidth(
+                          isDesktop ? availableWidth : screenWidth,
+                          compactPadding: AppSpacing.screenPadding,
+                        );
+                    final bottomInset =
+                        widget.bottomPadding +
+                        AppSpacing.screenPadding +
+                        MediaQuery.paddingOf(context).bottom;
+
+                    if (!isDesktop) {
+                      return SliverPadding(
+                        padding: EdgeInsets.only(
+                          top: AppSpacing.screenPadding,
+                          bottom: bottomInset,
                         ),
-                        child: RecipeCard(
-                          recipe: recipe,
-                          onTap: () => context.push(
-                            RouteNames.recipeDetailPath(recipe.id),
-                          ),
-                          trailing: widget.isSelf
-                              ? _UserRecipeMenuButton(recipe: recipe)
-                              : null,
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((context, index) {
+                            final recipe = filtered[index];
+                            return AdaptiveContentWidth(
+                              maxWidth: tabMaxWidth,
+                              padding: EdgeInsets.fromLTRB(
+                                sidePadding,
+                                0,
+                                sidePadding,
+                                AppSpacing.md,
+                              ),
+                              child: RecipeCard(
+                                recipe: recipe,
+                                onTap: () => context.push(
+                                  RouteNames.recipeDetailPath(recipe.id),
+                                ),
+                                trailing: widget.isSelf
+                                    ? _UserRecipeMenuButton(recipe: recipe)
+                                    : null,
+                              ),
+                            );
+                          }, childCount: filtered.length),
                         ),
                       );
-                    }, childCount: filtered.length),
-                  ),
+                    }
+
+                    const columnCount = 3;
+                    final rowCount = (filtered.length / columnCount).ceil();
+                    return SliverPadding(
+                      padding: EdgeInsets.only(
+                        top: AppSpacing.md,
+                        bottom: bottomInset,
+                      ),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, rowIdx) {
+                          final start = rowIdx * columnCount;
+                          return AdaptiveContentWidth(
+                            maxWidth: SleraBreakpoints.profileMaxWidth,
+                            padding: EdgeInsets.fromLTRB(
+                              sidePadding,
+                              0,
+                              sidePadding,
+                              AppSpacing.md,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var col = 0; col < columnCount; col++) ...[
+                                  if (col > 0)
+                                    const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: start + col < filtered.length
+                                        ? RecipeCard(
+                                            recipe: filtered[start + col],
+                                            gridLayout: true,
+                                            onTap: () => context.push(
+                                              RouteNames.recipeDetailPath(
+                                                filtered[start + col].id,
+                                              ),
+                                            ),
+                                            trailing: widget.isSelf
+                                                ? _UserRecipeMenuButton(
+                                                    recipe:
+                                                        filtered[start + col],
+                                                  )
+                                                : null,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        }, childCount: rowCount),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),

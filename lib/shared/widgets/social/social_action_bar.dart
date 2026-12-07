@@ -36,12 +36,8 @@ class SocialActionBar extends StatelessWidget {
     this.onRepostTap,
     required this.isSaved,
     required this.onSaveTap,
-    this.padding = const EdgeInsets.fromLTRB(
-      AppSpacing.cardPadding,
-      AppSpacing.xs,
-      AppSpacing.cardPadding,
-      AppSpacing.sm,
-    ),
+    this.padding,
+    this.compact = false,
   });
 
   final bool isLiked;
@@ -58,42 +54,88 @@ class SocialActionBar extends StatelessWidget {
   final bool isSaved;
   final VoidCallback onSaveTap;
 
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final resolvedPadding = padding ??
+        (compact
+            ? const EdgeInsets.fromLTRB(
+                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              )
+            : const EdgeInsets.fromLTRB(
+                AppSpacing.cardPadding,
+                AppSpacing.xs,
+                AppSpacing.cardPadding,
+                AppSpacing.sm,
+              ));
+    final gap = compact ? AppSpacing.sm : AppSpacing.md;
+    final iconSize = compact ? AppIconSize.inline : AppIconSize.control;
+
+    final leftActions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SocialBarButton(
+          svgAsset: isLiked ? SleraIcons.heartFill : SleraIcons.heart,
+          label: '$likesCount',
+          color: isLiked ? ext.errorText : null,
+          iconSize: iconSize,
+          compact: compact,
+          onTap: onLikeTap,
+        ),
+        SizedBox(width: gap),
+        _SocialBarButton(
+          svgAsset: SleraIcons.chat_bubble,
+          label: '$commentsCount',
+          iconSize: iconSize,
+          compact: compact,
+          onTap: onCommentTap,
+        ),
+        if (onRepostTap != null) ...[
+          SizedBox(width: gap),
+          _SocialBarButton(
+            svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
+            label: '$repostsCount',
+            color: isReposted ? ext.successText : null,
+            iconSize: iconSize,
+            compact: compact,
+            onTap: onRepostTap!,
+          ),
+        ],
+      ],
+    );
 
     return Padding(
-      padding: padding,
+      padding: resolvedPadding,
       child: Row(
         children: [
-          _SocialBarButton(
-            svgAsset: isLiked ? SleraIcons.heartFill : SleraIcons.heart,
-            label: '$likesCount',
-            color: isLiked ? ext.errorText : null,
-            onTap: onLikeTap,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          _SocialBarButton(
-            svgAsset: SleraIcons.chat_bubble,
-            label: '$commentsCount',
-            onTap: onCommentTap,
-          ),
-          if (onRepostTap != null) ...[
-            const SizedBox(width: AppSpacing.md),
-            _SocialBarButton(
-              svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
-              label: '$repostsCount',
-              color: isReposted ? ext.successText : null,
-              onTap: onRepostTap!,
+          if (compact) ...[
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: leftActions,
+                ),
+              ),
             ),
+            const SizedBox(width: AppSpacing.xs),
+          ] else ...[
+            leftActions,
+            const Spacer(),
           ],
-          const Spacer(),
           _SocialBarButton(
             svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
             label: '',
             color: isSaved ? ext.primaryText : null,
+            iconSize: iconSize,
+            compact: compact,
             onTap: onSaveTap,
           ),
         ],
@@ -107,12 +149,16 @@ class _SocialBarButton extends StatelessWidget {
     required this.svgAsset,
     required this.label,
     this.color,
+    required this.iconSize,
+    required this.compact,
     required this.onTap,
   });
 
   final String svgAsset;
   final String label;
   final Color? color;
+  final double iconSize;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -122,8 +168,8 @@ class _SocialBarButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: AppRadius.smRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? AppSpacing.xxs : AppSpacing.xs,
           vertical: AppSpacing.xxs,
         ),
         child: Row(
@@ -131,14 +177,16 @@ class _SocialBarButton extends StatelessWidget {
           children: [
             AppIcon.svg(
               svgAsset,
-              size: AppIconSize.control,
+              size: iconSize,
               color: color ?? ext.textSecondary,
             ),
             if (label.isNotEmpty) ...[
-              const SizedBox(width: AppSpacing.xs),
+              SizedBox(width: compact ? AppSpacing.xxs : AppSpacing.xs),
               Text(
                 label,
-                style: AppTypography.labelMedium
+                style: (compact
+                        ? AppTypography.labelSmall
+                        : AppTypography.labelMedium)
                     .copyWith(
                       color: color ?? ext.textSecondary,
                       fontWeight: FontWeight.w600,

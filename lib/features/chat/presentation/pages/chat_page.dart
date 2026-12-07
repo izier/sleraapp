@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,8 +21,10 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -36,6 +39,14 @@ import '../widgets/create_group_sheet.dart';
 import '../widgets/chat_delete_modal.dart';
 import '../widgets/chat_mute_modal.dart';
 import '../../domain/entities/chat_message.dart';
+import 'chat_room_page.dart';
+
+typedef ChatRoomSelectedCallback = void Function({
+  required String roomId,
+  required String otherParticipantName,
+  String? otherParticipantId,
+  String? targetMessageId,
+});
 
 bool chatUsesBoundedListForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -51,6 +62,24 @@ class ChatPage extends ConsumerStatefulWidget {
 class _ChatPageState extends ConsumerState<ChatPage> {
   bool _isSelectionMode = false;
   final Set<String> _selectedRoomIds = <String>{};
+  String? _selectedRoomId;
+  String? _selectedOtherParticipantName;
+  String? _selectedOtherParticipantId;
+  String? _selectedTargetMessageId;
+
+  void _selectRoomInSplitInbox({
+    required String roomId,
+    required String otherParticipantName,
+    String? otherParticipantId,
+    String? targetMessageId,
+  }) {
+    setState(() {
+      _selectedRoomId = roomId;
+      _selectedOtherParticipantName = otherParticipantName;
+      _selectedOtherParticipantId = otherParticipantId;
+      _selectedTargetMessageId = targetMessageId;
+    });
+  }
 
   void _enterSelectionMode(String initialRoomId) {
     setState(() {
@@ -262,15 +291,22 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
             ),
-            AppEmptyState.empty(
-              useSliver: true,
-              isFullPage: true,
-              iconPair: AppIcons.chat,
-              title: t.guestChatTitle,
-              message: t.guestChatDescription,
-              action: SleraButton.filled(
-                label: t.guestSignInAction,
-                onPressed: () => context.push(RouteNames.auth),
+            SliverPadding(
+              padding: EdgeInsets.only(
+                bottom: canPop
+                    ? MediaQuery.paddingOf(context).bottom
+                    : FloatingNavBar.totalHeight(context),
+              ),
+              sliver: AppEmptyState.empty(
+                useSliver: true,
+                isFullPage: true,
+                iconPair: AppIcons.chat,
+                title: t.guestChatTitle,
+                message: t.guestChatDescription,
+                action: SleraButton.filled(
+                  label: t.guestSignInAction,
+                  onPressed: () => context.push(RouteNames.auth),
+                ),
               ),
             ),
           ],
@@ -281,8 +317,69 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUserId = ref.watch(currentUserIdProvider) ?? '';
     final width = MediaQuery.sizeOf(context).width;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
     final allRooms = roomsAsync.value ?? const <ChatRoom>[];
+    final isDesktopSplit = width >= 960.0;
+
+    if (isDesktopSplit) {
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
+          leading: canPop ? const SleraBackButton() : null,
+          title: Text(t.chat),
+          backgroundColor: ext.bgColor,
+          surfaceTintColor: AppColors.transparent,
+          scrolledUnderElevation: 0,
+        ),
+        body: SafeArea(
+          top: false,
+          child: AdaptiveContentWidth(
+            maxWidth: SleraBreakpoints.workspaceMaxWidth,
+            padding: EdgeInsets.fromLTRB(
+              sidePadding,
+              AppSpacing.md,
+              sidePadding,
+              AppSpacing.md,
+            ),
+            child: SleraCard.elevated(
+              padding: EdgeInsets.zero,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 340.0,
+                    child: _buildDesktopInboxPane(
+                      context: context,
+                      t: t,
+                      ext: ext,
+                      roomsAsync: roomsAsync,
+                      allRooms: allRooms,
+                      currentUserId: currentUserId,
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: ext.dividerColor,
+                  ),
+                  Expanded(
+                    child: _buildDesktopDetailPane(
+                      context: context,
+                      t: t,
+                      ext: ext,
+                      allRooms: allRooms,
+                      currentUserId: currentUserId,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -302,29 +399,36 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 '${_selectedRoomIds.length} selected',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.headline.copyWith(
                   color: ext.textPrimary,
                 ),
               ),
+              actionsPadding: EdgeInsetsDirectional.only(
+                end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+              ),
               actions: [
-                SleraIconButton.tonal(
-                  appIcon: AppIcons.pin,
-                  tooltip: t.pinUnpinAction,
-                  onPressed: () => _batchPin(allRooms),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SleraIconButton.tonal(
-                  appIcon: AppIcons.bellSlash,
-                  tooltip: t.muteAction,
-                  onPressed: () => _batchMute(allRooms),
-                ),
-                const SizedBox(width: AppSpacing.sm),
+                if (!isMini) ...[
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.pin,
+                    tooltip: t.pinUnpinAction,
+                    onPressed: () => _batchPin(allRooms),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.bellSlash,
+                    tooltip: t.muteAction,
+                    onPressed: () => _batchMute(allRooms),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
                 SleraIconButton.tonal(
                   appIcon: AppIcons.checkCircle,
                   tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.more,
                   tooltip: t.chatOptions,
@@ -383,19 +487,22 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
+              actionsPadding: EdgeInsetsDirectional.only(
+                end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+              ),
               actions: [
                 SleraIconButton.tonal(
                   appIcon: AppIcons.people,
                   tooltip: t.chatNewGroup,
                   onPressed: () => CreateGroupSheet.show(context),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.search,
                   tooltip: t.chatSearchMessages,
                   onPressed: () => _showChatSearch(context),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.edit,
                   tooltip: t.newMessage,
@@ -411,7 +518,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 sidePadding,
                 canPop
                     ? MediaQuery.paddingOf(context).bottom + AppSpacing.md
-                    : FloatingNavBar.totalHeight(context),
+                    : FloatingNavBar.totalHeight(context) + AppSpacing.md,
               ),
               sliver: rooms.isEmpty
                   ? AppEmptyState.initial(
@@ -523,27 +630,31 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                         UserAvatar(
                                           url: room.groupAvatarUrl,
                                           isGroup: true,
-                                          radius: 28,
+                                          radius: isMini ? 24 : 28,
                                         )
                                       else
                                         otherAvatarAsync.when(
                                           data: (p) => UserAvatar(
                                             url: p?.avatarUrl,
-                                            radius: 28,
+                                            radius: isMini ? 24 : 28,
                                           ),
                                           loading: () => CircleAvatar(
-                                            radius: 28,
+                                            radius: isMini ? 24 : 28,
                                             backgroundColor: ext.surfaceAltColor,
                                             child: const AppleLoadingIndicator(
                                               size: 16,
                                             ),
                                           ),
-                                          error: (_, _) => const UserAvatar(
+                                          error: (_, _) => UserAvatar(
                                             url: null,
-                                            radius: 28,
+                                            radius: isMini ? 24 : 28,
                                           ),
                                         ),
-                                      const SizedBox(width: AppSpacing.md),
+                                      SizedBox(
+                                        width: isMini
+                                            ? AppSpacing.sm
+                                            : AppSpacing.md,
+                                      ),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
@@ -623,7 +734,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                           ],
                                         ),
                                       ),
-                                      const SizedBox(width: AppSpacing.md),
+                                      SizedBox(
+                                        width: isMini
+                                            ? AppSpacing.sm
+                                            : AppSpacing.md,
+                                      ),
                                       _RoomMeta(
                                         time: effectiveLastMessageTime == null
                                             ? null
@@ -638,7 +753,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                 ),
                                 if (index < rooms.length - 1)
                                   Divider(
-                                    indent: 72,
+                                    indent: isMini ? 60 : 72,
                                     color: ext.dividerColor,
                                   ),
                               ],
@@ -657,6 +772,493 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopInboxPane({
+    required BuildContext context,
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required AsyncValue<List<ChatRoom>> roomsAsync,
+    required List<ChatRoom> allRooms,
+    required String currentUserId,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: _isSelectionMode
+              ? Row(
+                  children: [
+                    SleraIconButton.ghost(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.close,
+                      onPressed: _exitSelectionMode,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        '${_selectedRoomIds.length} selected',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.checkCircle,
+                      tooltip: t.markReadUnread,
+                      onPressed: () =>
+                          _batchToggleRead(allRooms, currentUserId),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.more,
+                      tooltip: t.chatOptions,
+                      onPressed: () {
+                        AppBottomSheet.showActionMenu(
+                          context: context,
+                          items: [
+                            SleraActionSheetItem(
+                              title: t.pinUnpinAction,
+                              appIcon: AppIcons.pin,
+                              onTap: () => _batchPin(allRooms),
+                            ),
+                            SleraActionSheetItem(
+                              title: t.muteAction,
+                              appIcon: AppIcons.bellSlash,
+                              onTap: () => _batchMute(allRooms),
+                            ),
+                            SleraActionSheetItem(
+                              title: t.markReadUnread,
+                              appIcon: AppIcons.checkCircle,
+                              onTap: () =>
+                                  _batchToggleRead(allRooms, currentUserId),
+                            ),
+                            SleraActionSheetItem(
+                              title: t.chatClearHistory,
+                              appIcon: AppIcons.undo,
+                              iconColor: ext.warningText,
+                              showDividerBefore: true,
+                              onTap: () => _batchClear(allRooms),
+                            ),
+                            SleraActionSheetItem(
+                              title: t.delete,
+                              appIcon: AppIcons.delete,
+                              destructive: true,
+                              onTap: () => _batchDelete(allRooms),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t.chat,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.title3Emphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.people,
+                      tooltip: t.chatNewGroup,
+                      onPressed: () => CreateGroupSheet.show(context),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.search,
+                      tooltip: t.chatSearchMessages,
+                      onPressed: () =>
+                          _showChatSearch(context, isDesktopSplit: true),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      appIcon: AppIcons.edit,
+                      tooltip: t.newMessage,
+                      onPressed: () =>
+                          _showUserSearch(context, ref, isDesktopSplit: true),
+                    ),
+                  ],
+                ),
+        ),
+        Divider(height: 1, thickness: 0.5, color: ext.borderHairline),
+        Expanded(
+          child: roomsAsync.when(
+            data: (rooms) {
+              if (rooms.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: AppEmptyState.initial(
+                      iconPair: AppIcons.chat,
+                      title: t.chatNoMessagesYet,
+                      message: t.chatNoMessagesYetMessage,
+                      compact: true,
+                    ),
+                  ),
+                );
+              }
+              return ListView.builder(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                itemCount: rooms.length,
+                itemBuilder: (context, index) {
+                  final room = rooms[index];
+                  final isGroup = room.isGroup;
+                  final otherParticipantId = room.participantIds.firstWhere(
+                    (id) => id != currentUserId,
+                    orElse: () => '',
+                  );
+                  final displayTitle = isGroup
+                      ? (room.groupName ?? t.chatGroupChat)
+                      : (room.participantNames[otherParticipantId] ??
+                            t.unknownUser);
+                  final otherAvatarAsync =
+                      (!isGroup && otherParticipantId.isNotEmpty)
+                      ? ref.watch(userProfileProvider(otherParticipantId))
+                      : const AsyncValue<UserProfile?>.data(null);
+
+                  final unreadCount = room.unreadCountFor(currentUserId);
+                  final effectiveLastMessage = room.lastMessageFor(
+                    currentUserId,
+                  );
+                  final effectiveLastMessageTime = room.lastMessageTimeFor(
+                    currentUserId,
+                  );
+                  final lastSenderId = room.lastMessageSenderIdFor(
+                    currentUserId,
+                  );
+                  final lastSenderName = room.lastMessageSenderNameFor(
+                    currentUserId,
+                  );
+                  final isLastSenderMe =
+                      lastSenderId != null && lastSenderId == currentUserId;
+                  final isLastMessageRead = isGroup
+                      ? false
+                      : (otherParticipantId.isNotEmpty &&
+                            (room.unreadCounts[otherParticipantId] ?? 0) == 0);
+
+                  final isPinned = room.pinnedByUsers.contains(currentUserId);
+                  final isMuted = room.isMutedFor(currentUserId);
+                  final isSelected = _selectedRoomIds.contains(room.id);
+                  final isActiveRoom = _selectedRoomId == room.id;
+
+                  return Material(
+                    color: isActiveRoom ? ext.tonalBg : AppColors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        if (_isSelectionMode) {
+                          _toggleRoomSelection(room.id);
+                        } else {
+                          _selectRoomInSplitInbox(
+                            roomId: room.id,
+                            otherParticipantName: displayTitle,
+                            otherParticipantId: isGroup
+                                ? null
+                                : otherParticipantId,
+                          );
+                        }
+                      },
+                      onLongPress: () {
+                        if (_isSelectionMode) {
+                          _toggleRoomSelection(room.id);
+                        } else {
+                          _showRoomContextMenu(
+                            context,
+                            ref,
+                            room: room,
+                            displayTitle: displayTitle,
+                            isPinned: isPinned,
+                            isMuted: isMuted,
+                            unreadCount: unreadCount,
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (_isSelectionMode) ...[
+                                    Checkbox(
+                                      value: isSelected,
+                                      onChanged: (_) =>
+                                          _toggleRoomSelection(room.id),
+                                      shape: const CircleBorder(),
+                                      activeColor: AppColors.primary,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                  ],
+                                  if (isGroup)
+                                    UserAvatar(
+                                      url: room.groupAvatarUrl,
+                                      isGroup: true,
+                                      radius: 24,
+                                    )
+                                  else
+                                    otherAvatarAsync.when(
+                                      data: (p) => UserAvatar(
+                                        url: p?.avatarUrl,
+                                        radius: 24,
+                                      ),
+                                      loading: () => CircleAvatar(
+                                        radius: 24,
+                                        backgroundColor: ext.surfaceAltColor,
+                                        child: const AppleLoadingIndicator(
+                                          size: 16,
+                                        ),
+                                      ),
+                                      error: (_, _) => const UserAvatar(
+                                        url: null,
+                                        radius: 24,
+                                      ),
+                                    ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                displayTitle,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.headline
+                                                    .copyWith(
+                                                      color: ext.textPrimary,
+                                                    ),
+                                              ),
+                                            ),
+                                            if (isMuted) ...[
+                                              const SizedBox(
+                                                width: AppSpacing.xs,
+                                              ),
+                                              AppIcon(
+                                                AppIcons.bellSlash,
+                                                selected: true,
+                                                size: AppIconSize.xs,
+                                                color: ext.textTertiary,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Row(
+                                          children: [
+                                            if (isLastSenderMe) ...[
+                                              AppIcon(
+                                                isLastMessageRead
+                                                    ? AppIcons.checkCircle
+                                                    : AppIcons.check,
+                                                selected: isLastMessageRead,
+                                                size: 13,
+                                                color: isLastMessageRead
+                                                    ? ext.primaryText
+                                                    : ext.textTertiary,
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.xs,
+                                              ),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                _formatRoomLastMessage(
+                                                  effectiveLastMessage,
+                                                  t,
+                                                  isGroup: isGroup,
+                                                  lastSenderId: lastSenderId,
+                                                  lastSenderName:
+                                                      lastSenderName,
+                                                  currentUserId: currentUserId,
+                                                  participantNames:
+                                                      room.participantNames,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style:
+                                                    (unreadCount > 0
+                                                            ? AppTypography
+                                                                  .subheadlineEmphasized
+                                                            : AppTypography
+                                                                  .subheadline)
+                                                        .copyWith(
+                                                          color: unreadCount > 0
+                                                              ? ext.textPrimary
+                                                              : ext
+                                                                    .textSecondary,
+                                                        ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  _RoomMeta(
+                                    time: effectiveLastMessageTime == null
+                                        ? null
+                                        : _formatTime(effectiveLastMessageTime),
+                                    unreadCount: unreadCount,
+                                    isPinned: isPinned,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (index < rooms.length - 1)
+                              Divider(
+                                height: 1,
+                                indent: 56,
+                                color: ext.dividerColor,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+            loading: () => const Center(child: AppleLoadingIndicator()),
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: AppEmptyState.error(title: e.toString(), compact: true),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopDetailPane({
+    required BuildContext context,
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required List<ChatRoom> allRooms,
+    required String currentUserId,
+  }) {
+    ChatRoom? selectedRoom;
+    if (_selectedRoomId != null) {
+      for (final r in allRooms) {
+        if (r.id == _selectedRoomId) {
+          selectedRoom = r;
+          break;
+        }
+      }
+    }
+
+    if (selectedRoom != null) {
+      final isGroup = selectedRoom.isGroup;
+      final otherParticipantId = selectedRoom.participantIds.firstWhere(
+        (id) => id != currentUserId,
+        orElse: () => '',
+      );
+      final resolvedTitle = isGroup
+          ? (selectedRoom.groupName ?? t.chatGroupChat)
+          : (_selectedOtherParticipantName ??
+                selectedRoom.participantNames[otherParticipantId] ??
+                t.unknownUser);
+      final resolvedOtherId = isGroup
+          ? null
+          : (_selectedOtherParticipantId ??
+                (otherParticipantId.isNotEmpty ? otherParticipantId : null));
+
+      return ChatRoomPage(
+        key: ValueKey('$_selectedRoomId:${_selectedTargetMessageId ?? ''}'),
+        roomId: selectedRoom.id,
+        otherParticipantName: resolvedTitle,
+        otherParticipantId: resolvedOtherId,
+        targetMessageId: _selectedTargetMessageId,
+        embedded: true,
+        onRoomClosed: () {
+          if (mounted) {
+            setState(() {
+              _selectedRoomId = null;
+              _selectedTargetMessageId = null;
+            });
+          }
+        },
+      );
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: AppSpacing.xxxl,
+                height: AppSpacing.xxxl,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ext.tonalBg,
+                  border: Border.all(color: ext.tonalBorder, width: 0.5),
+                ),
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.chat,
+                    size: AppIconSize.feature,
+                    color: ext.primaryText,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                t.chatSelectConversationTitle,
+                textAlign: TextAlign.center,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                t.chatSelectConversationBody,
+                textAlign: TextAlign.center,
+                style: AppTypography.subheadline.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              SleraButton.tonal(
+                icon: const AppIcon(AppIcons.edit, size: AppIconSize.inline),
+                label: t.newMessage,
+                onPressed: () =>
+                    _showUserSearch(context, ref, isDesktopSplit: true),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1011,26 +1613,36 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  void _showUserSearch(BuildContext context, WidgetRef ref) {
+  void _showUserSearch(
+    BuildContext context,
+    WidgetRef ref, {
+    bool isDesktopSplit = false,
+  }) {
     AppBottomSheet.show(
       context: context,
       title: AppLocalizations.of(context)!.newMessage,
       useNavbarPadding: true,
-      child: const UserSearchSheet(),
+      child: UserSearchSheet(
+        onRoomSelected: isDesktopSplit ? _selectRoomInSplitInbox : null,
+      ),
     );
   }
 
-  void _showChatSearch(BuildContext context) {
+  void _showChatSearch(BuildContext context, {bool isDesktopSplit = false}) {
     AppBottomSheet.show<void>(
       context: context,
       title: AppLocalizations.of(context)!.chatSearchMessages,
-      child: const _ChatSearchSheet(),
+      child: _ChatSearchSheet(
+        onRoomSelected: isDesktopSplit ? _selectRoomInSplitInbox : null,
+      ),
     );
   }
 }
 
 class _ChatSearchSheet extends ConsumerStatefulWidget {
-  const _ChatSearchSheet();
+  const _ChatSearchSheet({this.onRoomSelected});
+
+  final ChatRoomSelectedCallback? onRoomSelected;
 
   @override
   ConsumerState<_ChatSearchSheet> createState() => _ChatSearchSheetState();
@@ -1054,8 +1666,15 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
     final ext = AppThemeExtension.of(context);
     final resultsAsync = ref.watch(chatSearchResultsProvider(_query));
 
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final sheetListHeight = math.max(
+      160.0,
+      math.min(screenHeight * 0.62, screenHeight - viewInsetBottom - 160),
+    );
+
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.62,
+      height: sheetListHeight,
       child: Column(
         children: [
           AppSearchBar(
@@ -1123,17 +1742,27 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
                             ),
                             onTap: () {
                               Navigator.pop(context);
-                              context.push(
-                                RouteNames.chatRoom,
-                                extra: {
-                                  'roomId': result.roomId,
-                                  'otherParticipantName':
+                              if (widget.onRoomSelected != null) {
+                                widget.onRoomSelected!(
+                                  roomId: result.roomId,
+                                  otherParticipantName:
                                       result.otherParticipantName,
-                                  'otherParticipantId':
-                                      result.otherParticipantId,
-                                  'targetMessageId': result.messageId,
-                                },
-                              );
+                                  otherParticipantId: result.otherParticipantId,
+                                  targetMessageId: result.messageId,
+                                );
+                              } else {
+                                context.push(
+                                  RouteNames.chatRoom,
+                                  extra: {
+                                    'roomId': result.roomId,
+                                    'otherParticipantName':
+                                        result.otherParticipantName,
+                                    'otherParticipantId':
+                                        result.otherParticipantId,
+                                    'targetMessageId': result.messageId,
+                                  },
+                                );
+                              }
                             },
                           );
                         },
@@ -1178,7 +1807,10 @@ class _ChatListContentWidth extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: SleraBreakpoints.contentMaxWidthForWidth(width),
+          maxWidth: math.min(
+            760.0,
+            SleraBreakpoints.contentMaxWidthForWidth(width),
+          ),
         ),
         child: child,
       ),
@@ -1200,24 +1832,29 @@ class _RoomMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
     final hasUnread = unreadCount > 0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (time != null)
-          Text(
-            time!,
-            style:
-                (hasUnread
-                        ? AppTypography.caption1Emphasized
-                        : AppTypography.caption1)
-                    .copyWith(
-                      color: hasUnread ? ext.textPrimary : ext.textSecondary,
-                    )
-                    .tabularFigures(),
-          ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: isMini ? 84 : 104),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (time != null)
+            Text(
+              time!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  (hasUnread
+                          ? AppTypography.caption1Emphasized
+                          : AppTypography.caption1)
+                      .copyWith(
+                        color: hasUnread ? ext.textPrimary : ext.textSecondary,
+                      )
+                      .tabularFigures(),
+            ),
         const SizedBox(height: AppSpacing.xs),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -1249,13 +1886,16 @@ class _RoomMeta extends StatelessWidget {
               ),
           ],
         ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class UserSearchSheet extends ConsumerStatefulWidget {
-  const UserSearchSheet({super.key});
+  const UserSearchSheet({super.key, this.onRoomSelected});
+
+  final ChatRoomSelectedCallback? onRoomSelected;
 
   @override
   ConsumerState<UserSearchSheet> createState() => _UserSearchSheetState();
@@ -1297,7 +1937,15 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
         ),
         const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.5,
+          height: math.max(
+            140.0,
+            math.min(
+              MediaQuery.sizeOf(context).height * 0.5,
+              MediaQuery.sizeOf(context).height -
+                  MediaQuery.viewInsetsOf(context).bottom -
+                  180,
+            ),
+          ),
           child: profilesAsync.when(
             data: (profiles) {
               final filtered = profiles.where((p) {
@@ -1329,7 +1977,10 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {
                   final profile = filtered[index];
-                  return _UserTile(profile: profile);
+                  return _UserTile(
+                    profile: profile,
+                    onRoomSelected: widget.onRoomSelected,
+                  );
                 },
               );
             },
@@ -1346,8 +1997,9 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
 }
 
 class _UserTile extends ConsumerWidget {
-  const _UserTile({required this.profile});
+  const _UserTile({required this.profile, this.onRoomSelected});
   final UserProfile profile;
+  final ChatRoomSelectedCallback? onRoomSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1385,14 +2037,22 @@ class _UserTile extends ConsumerWidget {
         );
         if (context.mounted) {
           Navigator.pop(context);
-          context.push(
-            RouteNames.chatRoom,
-            extra: {
-              'roomId': roomId,
-              'otherParticipantName': profile.displayName,
-              'otherParticipantId': profile.id,
-            },
-          );
+          if (onRoomSelected != null) {
+            onRoomSelected!(
+              roomId: roomId,
+              otherParticipantName: profile.displayName,
+              otherParticipantId: profile.id,
+            );
+          } else {
+            context.push(
+              RouteNames.chatRoom,
+              extra: {
+                'roomId': roomId,
+                'otherParticipantName': profile.displayName,
+                'otherParticipantId': profile.id,
+              },
+            );
+          }
         }
       },
     );

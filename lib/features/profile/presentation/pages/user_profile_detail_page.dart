@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,6 +58,9 @@ class UserProfileDetailPage extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final currentUserId = ref.watch(currentUserIdProvider);
     final isMe = currentUserId == userId;
+    final isDesktop = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
 
     if (profile != null) {
       return _ProfileDetailContent(profile: profile!, isMe: isMe, t: t);
@@ -63,64 +68,65 @@ class UserProfileDetailPage extends ConsumerWidget {
 
     final profileAsync = ref.watch(userProfileProvider(userId));
 
-    return profileAsync.when(
-      data: (profile) {
-        if (profile == null) {
-          return Scaffold(
-            body: CustomScrollView(
-              slivers: [
-                SliverAppBar.medium(
+    Widget buildFallbackScaffold(Widget bodyChild) {
+      if (isDesktop) {
+        final canPop = Navigator.of(context).canPop();
+        return Scaffold(
+          appBar: canPop
+              ? AppBar(
                   backgroundColor: ext.bgColor,
                   surfaceTintColor: AppColors.transparent,
                   scrolledUnderElevation: 0,
                   leadingWidth: SleraBackButton.appBarLeadingWidth,
                   leading: const SleraBackButton(),
-                ),
-                SliverFillRemaining(
-                  child: AppEmptyState(
-                    iconPair: AppIcons.profile,
-                    title: t.errorSomethingWentWrong,
-                  ),
-                ),
-              ],
+                )
+              : null,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              child: AdaptiveContentWidth(
+                maxWidth: SleraBreakpoints.profileMaxWidth,
+                child: bodyChild,
+              ),
+            ),
+          ),
+        );
+      }
+      return Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.medium(
+              backgroundColor: ext.bgColor,
+              surfaceTintColor: AppColors.transparent,
+              scrolledUnderElevation: 0,
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: const SleraBackButton(),
+            ),
+            SliverFillRemaining(child: bodyChild),
+          ],
+        ),
+      );
+    }
+
+    return profileAsync.when(
+      data: (profile) {
+        if (profile == null) {
+          return buildFallbackScaffold(
+            AppEmptyState(
+              iconPair: AppIcons.profile,
+              title: t.errorSomethingWentWrong,
             ),
           );
         }
         return _ProfileDetailContent(profile: profile, isMe: isMe, t: t);
       },
-      loading: () => Scaffold(
-        body: CustomScrollView(
-          slivers: [
-            SliverAppBar.medium(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              leading: const SleraBackButton(),
-            ),
-            const SliverFillRemaining(
-              child: Center(child: AppleLoadingIndicator()),
-            ),
-          ],
-        ),
+      loading: () => buildFallbackScaffold(
+        const Center(child: AppleLoadingIndicator()),
       ),
-      error: (err, _) => Scaffold(
-        body: CustomScrollView(
-          slivers: [
-            SliverAppBar.medium(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              leading: const SleraBackButton(),
-            ),
-            SliverFillRemaining(
-              child: AppEmptyState.error(
-                title: t.errorSomethingWentWrong,
-                message: err.toString(),
-              ),
-            ),
-          ],
+      error: (err, _) => buildFallbackScaffold(
+        AppEmptyState.error(
+          title: t.errorSomethingWentWrong,
+          message: err.toString(),
         ),
       ),
     );
@@ -140,99 +146,190 @@ class _ProfileDetailContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
+    final isDesktop = SleraBreakpoints.isDesktop(width);
     final isBounded = userProfileDetailUsesBoundedContentForWidth(width);
     final recipesAsync = ref.watch(userRecipesProvider(profile.id));
     final ext = AppThemeExtension.of(context);
     final isSignedIn = ref.watch(currentUserIdProvider) != null;
+    final bottomPadding =
+        MediaQuery.paddingOf(context).bottom + AppSpacing.screenPadding;
+    final canPop = Navigator.of(context).canPop();
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar.large(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(profile.displayName),
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              leading: const SleraBackButton(),
-              actions: [
-                if (isMe)
-                  SleraIconButton.tonal(
-                    appIcon: AppIcons.bookmark,
-                    tooltip: t.saved,
-                    onPressed: () => context.push(RouteNames.saved),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : width;
+            final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+              availableWidth,
+              compactPadding: AppSpacing.screenPadding,
+            );
+            final boundedMaxWidth = isBounded
+                ? SleraBreakpoints.contentMaxWidthForWidth(availableWidth)
+                : double.infinity;
+            final tabHorizontalPadding =
+                boundedMaxWidth.isFinite && availableWidth > boundedMaxWidth
+                ? math.max(sidePadding, (availableWidth - boundedMaxWidth) / 2)
+                : sidePadding;
+            final effectiveMaxWidth = isDesktop
+                ? SleraBreakpoints.profileMaxWidth
+                : (isBounded ? null : double.infinity);
+
+            final nestedScrollView = NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                if (isDesktop)
+                  SliverToBoxAdapter(
+                    child: canPop
+                        ? AdaptiveContentWidth(
+                            maxWidth: SleraBreakpoints.profileMaxWidth,
+                            padding: EdgeInsets.fromLTRB(
+                              sidePadding,
+                              AppSpacing.md,
+                              sidePadding,
+                              AppSpacing.sm,
+                            ),
+                            child: const Align(
+                              alignment: Alignment.centerLeft,
+                              child: SleraBackButton(),
+                            ),
+                          )
+                        : const SizedBox(height: AppSpacing.lg),
+                  )
+                else
+                  SliverAppBar.large(
+                    backgroundColor: ext.bgColor,
+                    surfaceTintColor: AppColors.transparent,
+                    scrolledUnderElevation: 0,
+                    title: Text(profile.displayName),
+                    leadingWidth: SleraBackButton.appBarLeadingWidth,
+                    leading: const SleraBackButton(),
+                    actionsPadding: EdgeInsetsDirectional.only(
+                      end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+                    ),
+                    actions: [
+                      if (isMe)
+                        SleraIconButton.tonal(
+                          appIcon: AppIcons.bookmark,
+                          tooltip: t.saved,
+                          onPressed: () => context.push(RouteNames.saved),
+                        ),
+                      if (!isMe && isSignedIn)
+                        _ProfileMenuButton(userId: profile.id),
+                    ],
                   ),
-                if (!isMe && isSignedIn)
-                  _ProfileMenuButton(userId: profile.id),
+                SliverToBoxAdapter(
+                  child: AdaptiveContentWidth(
+                    maxWidth: effectiveMaxWidth,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop
+                          ? sidePadding
+                          : SleraBreakpoints.contentSidePaddingForWidth(
+                              width,
+                              compactPadding: AppSpacing.screenPadding,
+                            ),
+                    ),
+                    child: _PublicProfileHeader(
+                      profile: profile,
+                      recipeCount: recipesAsync.value?.length ?? 0,
+                      isMe: isMe,
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: isDesktop ? AppSpacing.lg : AppSpacing.sm,
+                  ),
+                ),
+
+                // Collection Highlights
+                SliverToBoxAdapter(
+                  child: AdaptiveContentWidth(
+                    maxWidth: effectiveMaxWidth,
+                    child: ProfileCollectionHighlights(
+                      userId: profile.id,
+                      isSelf: isMe,
+                      padding: isDesktop
+                          ? EdgeInsets.symmetric(horizontal: sidePadding)
+                          : null,
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: isDesktop ? AppSpacing.sm : AppSpacing.xs,
+                  ),
+                ),
+
+                if (isDesktop)
+                  SliverToBoxAdapter(
+                    child: AdaptiveContentWidth(
+                      maxWidth: SleraBreakpoints.profileMaxWidth,
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      child: Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: ext.borderHairline,
+                      ),
+                    ),
+                  ),
+
+                // Pinned Tab Bar
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: SliverSleraTabBarDelegate(
+                    tabController: null,
+                    isScrollable: false,
+                    maxWidth: isDesktop
+                        ? SleraBreakpoints.profileMaxWidth
+                        : null,
+                    desktopAlignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? sidePadding : tabHorizontalPadding,
+                    ),
+                    items: [
+                      SleraTabItem(
+                        value: 0,
+                        label: t.recipes,
+                        iconPair: AppIcons.recipes,
+                      ),
+                      SleraTabItem(
+                        value: 1,
+                        label: t.plates,
+                        iconPair: AppIcons.cook,
+                      ),
+                      SleraTabItem(
+                        value: 2,
+                        label: t.reposts,
+                        iconPair: AppIcons.repost,
+                      ),
+                    ],
+                  ),
+                ),
               ],
-            ),
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: isBounded ? null : double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    width,
-                    compactPadding: AppSpacing.screenPadding,
+              body: TabBarView(
+                children: [
+                  UserRecipeListTab(
+                    userId: profile.id,
+                    isSelf: isMe,
+                    bottomPadding: bottomPadding,
                   ),
-                ),
-                child: _PublicProfileHeader(
-                  profile: profile,
-                  recipeCount: recipesAsync.value?.length ?? 0,
-                  isMe: isMe,
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-
-            // Collection Highlights
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: isBounded ? null : double.infinity,
-                child: ProfileCollectionHighlights(
-                  userId: profile.id,
-                  isSelf: isMe,
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xs)),
-
-            // Pinned Tab Bar
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: SliverSleraTabBarDelegate(
-                tabController: null,
-                isScrollable: false,
-                items: [
-                  SleraTabItem(
-                    value: 0,
-                    label: t.recipes,
-                    iconPair: AppIcons.recipes,
-                  ),
-                  SleraTabItem(
-                    value: 1,
-                    label: t.plates,
-                    iconPair: AppIcons.cook,
-                  ),
-                  SleraTabItem(
-                    value: 2,
-                    label: t.reposts,
-                    iconPair: AppIcons.repost,
+                  ProfilePlatesTab(userId: profile.id, isSelf: isMe),
+                  ProfileRepostsTab(
+                    userId: profile.id,
+                    userDisplayName: profile.displayName,
                   ),
                 ],
               ),
-            ),
-          ],
-          body: TabBarView(
-            children: [
-              UserRecipeListTab(userId: profile.id, isSelf: isMe),
-              ProfilePlatesTab(userId: profile.id, isSelf: isMe),
-              ProfileRepostsTab(
-                userId: profile.id,
-                userDisplayName: profile.displayName,
-              ),
-            ],
-          ),
+            );
+
+            return isDesktop
+                ? SafeArea(bottom: false, child: nestedScrollView)
+                : nestedScrollView;
+          },
         ),
       ),
     );
@@ -249,13 +346,83 @@ class _PublicProfileHeader extends ConsumerWidget {
   final int recipeCount;
   final bool isMe;
 
+  void _copyProfileLink(BuildContext context, AppLocalizations t) {
+    final handle = profile.username.isNotEmpty ? profile.username : profile.id;
+    Clipboard.setData(
+      ClipboardData(text: 'https://slera.web.app/@$handle'),
+    );
+    SleraToast.success(context, t.profileLinkCopied);
+  }
+
+  Future<void> _openChat(BuildContext context, WidgetRef ref) async {
+    final t = AppLocalizations.of(context)!;
+    final currentUser = ref.read(authStateProvider).value;
+    if (currentUser == null) return;
+
+    final blockedIds = ref.read(blockedUsersProvider).value ?? {};
+    if (blockedIds.contains(profile.id)) {
+      SleraToast.warning(
+        context,
+        t.youHaveBlockedUser,
+        actionLabel: t.blockedUsers,
+        openRoute: RouteNames.blockedUsers,
+      );
+      return;
+    }
+
+    if (profile.allowChatFrom == 'followed') {
+      final followDoc = await FirebaseFirestore.instance
+          .collection('follows')
+          .doc(
+            followDocId(
+              followerId: profile.id,
+              followingId: currentUser.id,
+            ),
+          )
+          .get();
+      if (!followDoc.exists) {
+        if (context.mounted) {
+          AdaptiveDialog.showAlert(
+            context: context,
+            title: t.messagesRestricted,
+            message: t.messagesRestrictedFromUser(
+              profile.displayName.isNotEmpty
+                  ? profile.displayName
+                  : profile.username,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    final roomId = await ref
+        .read(chatControllerProvider)
+        .getOrCreateRoom(profile.id, profile.displayName);
+    if (context.mounted) {
+      context.push(
+        RouteNames.chatRoom,
+        extra: {
+          'roomId': roomId,
+          'otherParticipantName': profile.displayName,
+          'otherParticipantId': profile.id,
+        },
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final ext = AppThemeExtension.of(context);
     final currentUserId = ref.watch(currentUserIdProvider);
 
     final statsAsync = ref.watch(userStatsProvider(profile.id));
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final isDesktopViewport = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
 
     AsyncValue<bool>? isFollowingAsync;
     if (!isMe && currentUserId != null) {
@@ -267,210 +434,393 @@ class _PublicProfileHeader extends ConsumerWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ── TOP ROW: Avatar on left, Stats on right ──────────────────────────
-        Row(
-          children: [
-            Hero(
-              tag: 'user_profile_avatar_${profile.id}',
-              child: UserAvatar(
-                url: profile.avatarUrl,
-                radius: 40,
-                onTap: UserAvatar.hasImage(profile.avatarUrl)
-                    ? () => ProfilePictureViewerPage.show(
-                        context,
-                        imageUrl: profile.avatarUrl!.trim(),
-                        heroTag: 'user_profile_avatar_${profile.id}',
-                        title: profile.displayName.isNotEmpty
-                            ? profile.displayName
-                            : profile.username,
-                      )
-                    : null,
+    final displayName = profile.displayName.isNotEmpty
+        ? profile.displayName
+        : profile.username;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopLayout =
+            isDesktopViewport &&
+            (!constraints.hasBoundedWidth || constraints.maxWidth >= 620);
+
+        if (isDesktopLayout) {
+          final avatarRadius =
+              (!constraints.hasBoundedWidth || constraints.maxWidth >= 760)
+              ? 68.0
+              : 56.0;
+          final gap =
+              (!constraints.hasBoundedWidth || constraints.maxWidth >= 760)
+              ? AppSpacing.xxl
+              : AppSpacing.xl;
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hero(
+                tag: 'user_profile_avatar_${profile.id}',
+                child: UserAvatar(
+                  url: profile.avatarUrl,
+                  radius: avatarRadius,
+                  onTap: UserAvatar.hasImage(profile.avatarUrl)
+                      ? () => ProfilePictureViewerPage.show(
+                          context,
+                          imageUrl: profile.avatarUrl!.trim(),
+                          heroTag: 'user_profile_avatar_${profile.id}',
+                          title: displayName,
+                        )
+                      : null,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(
-              child: statsAsync.when(
-                data: (stats) => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+              SizedBox(width: gap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _StatItem(
-                      label: t.statRecipes,
-                      value: recipeCount,
-                      onTap: null,
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.title2Emphasized.copyWith(
+                                  color: ext.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            UserTierBadge(
+                              tier: profile.subscriptionTier,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        if (isMe) ...[
+                          SleraButton.tonal(
+                            label: t.editProfile,
+                            size: SleraButtonSize.small,
+                            onPressed: () => context.push(RouteNames.editProfile),
+                          ),
+                          Tooltip(
+                            message: t.saved,
+                            child: SleraButton.tonal(
+                              label: t.saved,
+                              size: SleraButtonSize.small,
+                              icon: AppIcon(
+                                AppIcons.bookmark,
+                                size: AppIconSize.inline,
+                                color: ext.primaryText,
+                              ),
+                              onPressed: () => context.push(RouteNames.saved),
+                            ),
+                          ),
+                        ] else if (currentUserId != null &&
+                            isFollowingAsync != null) ...[
+                          isFollowingAsync.when(
+                            data: (isFollowing) => isFollowing
+                                ? SleraButton.tonal(
+                                    label: t.following,
+                                    size: SleraButtonSize.small,
+                                    onPressed: () => ref
+                                        .read(socialServiceProvider)
+                                        .toggleFollow(
+                                          followerId: currentUserId,
+                                          followingId: profile.id,
+                                          currentlyFollowing: isFollowing,
+                                        ),
+                                  )
+                                : SleraButton.filled(
+                                    label: t.follow,
+                                    size: SleraButtonSize.small,
+                                    onPressed: () => ref
+                                        .read(socialServiceProvider)
+                                        .toggleFollow(
+                                          followerId: currentUserId,
+                                          followingId: profile.id,
+                                          currentlyFollowing: isFollowing,
+                                        ),
+                                  ),
+                            loading: () => const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: Center(child: AppleLoadingIndicator()),
+                            ),
+                            error: (_, _) => const SizedBox.shrink(),
+                          ),
+                          Tooltip(
+                            message: t.chat,
+                            child: SleraButton.tonal(
+                              label: t.chat,
+                              size: SleraButtonSize.small,
+                              icon: AppIcon(
+                                AppIcons.chat,
+                                size: AppIconSize.inline,
+                                color: ext.primaryText,
+                              ),
+                              onPressed: () => _openChat(context, ref),
+                            ),
+                          ),
+                        ],
+                        SleraIconButton.tonal(
+                          appIcon: AppIcons.share,
+                          size: SleraIconButtonSize.small,
+                          tooltip: t.shareProfile,
+                          onPressed: () => _copyProfileLink(context, t),
+                        ),
+                        if (!isMe && currentUserId != null)
+                          _ProfileMenuButton(
+                            userId: profile.id,
+                            size: SleraIconButtonSize.small,
+                          ),
+                      ],
                     ),
-                    _StatItem(
-                      label: t.statFollowers,
-                      value: stats.followers,
-                      onTap: () => context.push(
-                        '/profile/followers/${profile.id}?title=${t.statFollowers}',
+                    if (profile.username.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '@${profile.username}',
+                        style: AppTypography.subheadline.copyWith(
+                          color: ext.textSecondary,
+                        ),
                       ),
-                    ),
-                    _StatItem(
-                      label: t.statFollowing,
-                      value: stats.following,
-                      onTap: () => context.push(
-                        '/profile/following/${profile.id}?title=${t.statFollowing}',
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    statsAsync.when(
+                      data: (stats) => Wrap(
+                        spacing: AppSpacing.xl,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _PublicDesktopInlineStat(
+                            value: recipeCount,
+                            label: t.statRecipes,
+                          ),
+                          _PublicDesktopInlineStat(
+                            value: stats.followers,
+                            label: t.statFollowers,
+                            onTap: () => context.push(
+                              '/profile/followers/${profile.id}?title=${t.statFollowers}',
+                            ),
+                          ),
+                          _PublicDesktopInlineStat(
+                            value: stats.following,
+                            label: t.statFollowing,
+                            onTap: () => context.push(
+                              '/profile/following/${profile.id}?title=${t.statFollowing}',
+                            ),
+                          ),
+                        ],
                       ),
+                      loading: () => const SizedBox(height: 24),
+                      error: (_, _) => const SizedBox.shrink(),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    _PublicProfileDetails(profile: profile),
                   ],
                 ),
-                loading: () => const SizedBox(height: 36),
-                error: (_, _) => const SizedBox.shrink(),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // ── PROFILE DETAILS: Name, Tier Badge, @username, Bio, Links ─────────
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                profile.displayName.isNotEmpty
-                    ? profile.displayName
-                    : profile.username,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headline,
-              ),
-            ),
-            const SizedBox(width: 4),
-            UserTierBadge(tier: profile.subscriptionTier, size: 18),
-          ],
-        ),
-        if (profile.username.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            '@${profile.username}',
-            style: AppTypography.caption1.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.xs),
-        _PublicProfileDetails(profile: profile),
-
-        // ── ACTIONS ROW: Follow / Following + Chat + Share ───────────────────
-        if (!isMe && currentUserId != null && isFollowingAsync != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: isFollowingAsync.when(
-                  data: (isFollowing) => isFollowing
-                      ? SleraButton.tonal(
-                          label: t.following,
-                          size: SleraButtonSize.regular,
-                          width: double.infinity,
-                          onPressed: () => ref
-                              .read(socialServiceProvider)
-                              .toggleFollow(
-                                followerId: currentUserId,
-                                followingId: profile.id,
-                                currentlyFollowing: isFollowing,
-                              ),
-                        )
-                      : SleraButton.filled(
-                          label: t.follow,
-                          size: SleraButtonSize.regular,
-                          width: double.infinity,
-                          onPressed: () => ref
-                              .read(socialServiceProvider)
-                              .toggleFollow(
-                                followerId: currentUserId,
-                                followingId: profile.id,
-                                currentlyFollowing: isFollowing,
-                              ),
-                        ),
-                  loading: () => const Center(child: AppleLoadingIndicator()),
-                  error: (_, _) => const SizedBox.shrink(),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              SleraIconButton.tonal(
-                appIcon: AppIcons.chat,
-                selected: true,
-                size: SleraIconButtonSize.medium,
-                tooltip: t.chat,
-                onPressed: () async {
-                  final currentUser = ref.read(authStateProvider).value;
-                  if (currentUser == null) return;
-
-                  final blockedIds = ref.read(blockedUsersProvider).value ?? {};
-                  if (blockedIds.contains(profile.id)) {
-                    SleraToast.warning(
-                      context,
-                      t.youHaveBlockedUser,
-                      actionLabel: t.blockedUsers,
-                      openRoute: RouteNames.blockedUsers,
-                    );
-                    return;
-                  }
-
-                  if (profile.allowChatFrom == 'followed') {
-                    final followDoc = await FirebaseFirestore.instance
-                        .collection('follows')
-                        .doc(
-                          followDocId(
-                            followerId: profile.id,
-                            followingId: currentUser.id,
-                          ),
-                        )
-                        .get();
-                    if (!followDoc.exists) {
-                      if (context.mounted) {
-                        AdaptiveDialog.showAlert(
-                          context: context,
-                          title: t.messagesRestricted,
-                          message: t.messagesRestrictedFromUser(
-                            profile.displayName.isNotEmpty
-                                ? profile.displayName
-                                : profile.username,
-                          ),
-                        );
-                      }
-                      return;
-                    }
-                  }
-
-                  final roomId = await ref
-                      .read(chatControllerProvider)
-                      .getOrCreateRoom(profile.id, profile.displayName);
-                  if (context.mounted) {
-                    context.push(
-                      RouteNames.chatRoom,
-                      extra: {
-                        'roomId': roomId,
-                        'otherParticipantName': profile.displayName,
-                        'otherParticipantId': profile.id,
-                      },
-                    );
-                  }
-                },
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              SleraIconButton.tonal(
-                appIcon: AppIcons.share,
-                size: SleraIconButtonSize.medium,
-                tooltip: t.shareProfile,
-                onPressed: () {
-                  final handle = profile.username.isNotEmpty
-                      ? profile.username
-                      : profile.id;
-                  Clipboard.setData(
-                    ClipboardData(text: 'https://slera.web.app/@$handle'),
-                  );
-                  SleraToast.success(context, t.profileLinkCopied);
-                },
               ),
             ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── TOP ROW: Avatar on left, Stats on right ──────────────────────
+            Row(
+              children: [
+                Hero(
+                  tag: 'user_profile_avatar_${profile.id}',
+                  child: UserAvatar(
+                    url: profile.avatarUrl,
+                    radius: isMini ? 34 : 40,
+                    onTap: UserAvatar.hasImage(profile.avatarUrl)
+                        ? () => ProfilePictureViewerPage.show(
+                            context,
+                            imageUrl: profile.avatarUrl!.trim(),
+                            heroTag: 'user_profile_avatar_${profile.id}',
+                            title: displayName,
+                          )
+                        : null,
+                  ),
+                ),
+                SizedBox(width: isMini ? AppSpacing.md : AppSpacing.lg),
+                Expanded(
+                  child: statsAsync.when(
+                    data: (stats) => Row(
+                      children: [
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statRecipes,
+                            value: recipeCount,
+                            onTap: null,
+                          ),
+                        ),
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statFollowers,
+                            value: stats.followers,
+                            onTap: () => context.push(
+                              '/profile/followers/${profile.id}?title=${t.statFollowers}',
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statFollowing,
+                            value: stats.following,
+                            onTap: () => context.push(
+                              '/profile/following/${profile.id}?title=${t.statFollowing}',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    loading: () => const SizedBox(height: 36),
+                    error: (_, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // ── PROFILE DETAILS: Name, Tier Badge, @username, Bio, Links ─────
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.headline,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                UserTierBadge(tier: profile.subscriptionTier, size: 18),
+              ],
+            ),
+            if (profile.username.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                '@${profile.username}',
+                style: AppTypography.caption1.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            _PublicProfileDetails(profile: profile),
+
+            // ── ACTIONS ROW: Follow / Following + Chat + Share ───────────────
+            if (!isMe && currentUserId != null && isFollowingAsync != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: isFollowingAsync.when(
+                      data: (isFollowing) => isFollowing
+                          ? SleraButton.tonal(
+                              label: t.following,
+                              size: SleraButtonSize.regular,
+                              width: double.infinity,
+                              onPressed: () => ref
+                                  .read(socialServiceProvider)
+                                  .toggleFollow(
+                                    followerId: currentUserId,
+                                    followingId: profile.id,
+                                    currentlyFollowing: isFollowing,
+                                  ),
+                            )
+                          : SleraButton.filled(
+                              label: t.follow,
+                              size: SleraButtonSize.regular,
+                              width: double.infinity,
+                              onPressed: () => ref
+                                  .read(socialServiceProvider)
+                                  .toggleFollow(
+                                    followerId: currentUserId,
+                                    followingId: profile.id,
+                                    currentlyFollowing: isFollowing,
+                                  ),
+                            ),
+                      loading: () =>
+                          const Center(child: AppleLoadingIndicator()),
+                      error: (_, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.chat,
+                    selected: true,
+                    size: SleraIconButtonSize.medium,
+                    tooltip: t.chat,
+                    onPressed: () => _openChat(context, ref),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.share,
+                    size: SleraIconButtonSize.medium,
+                    tooltip: t.shareProfile,
+                    onPressed: () => _copyProfileLink(context, t),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PublicDesktopInlineStat extends StatelessWidget {
+  const _PublicDesktopInlineStat({
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final int value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final child = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$value',
+            style: AppTypography.calloutEmphasized
+                .copyWith(color: ext.textPrimary)
+                .tabularFigures(),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            label,
+            style: AppTypography.callout.copyWith(color: ext.textSecondary),
           ),
         ],
-      ],
+      ),
+    );
+    if (onTap == null) return child;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.smRadius,
+      child: child,
     );
   }
 }
@@ -696,28 +1046,39 @@ class _StatItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.smRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
+        padding: EdgeInsets.symmetric(
+          horizontal: isMini ? AppSpacing.xs : AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '$value',
-              style: AppTypography.title3Emphasized.copyWith(
-                color: ext.textPrimary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$value',
+                maxLines: 1,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+              ),
             ),
           ],
         ),
@@ -727,8 +1088,12 @@ class _StatItem extends StatelessWidget {
 }
 
 class _ProfileMenuButton extends ConsumerWidget {
-  const _ProfileMenuButton({required this.userId});
+  const _ProfileMenuButton({
+    required this.userId,
+    this.size = SleraIconButtonSize.medium,
+  });
   final String userId;
+  final SleraIconButtonSize size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -739,6 +1104,7 @@ class _ProfileMenuButton extends ConsumerWidget {
 
     return SleraIconButton.tonal(
       appIcon: AppIcons.more,
+      size: size,
       tooltip: t.menu,
       onPressed: () => AppBottomSheet.showActionMenu(
         context: context,

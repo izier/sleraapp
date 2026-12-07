@@ -2,11 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
+import '../../theme/app_theme_extension.dart';
+import '../../theme/tokens/app_colors.dart';
 import '../../theme/tokens/app_icons.dart';
+import '../../theme/tokens/app_radius.dart';
 import '../../theme/tokens/app_spacing.dart';
+import '../../theme/tokens/app_typography.dart';
+import '../../../shared/utils/auth_action_guard.dart';
+import '../../../shared/widgets/buttons/slera_button.dart';
 import '../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../shared/widgets/modals/create_content_sheet.dart';
+import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../features/recipe_parser/domain/entities/recipe_import_job.dart';
 import '../../../shared/widgets/feedback/slera_toast.dart';
@@ -133,6 +142,10 @@ class _AppShellNavContainer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final notificationCount = ref.watch(notificationCountProvider);
+    final unreadNotificationsCount = ref.watch(
+      unreadNotificationsCountProvider,
+    );
+    final unreadChatsCount = ref.watch(unreadChatsCountProvider);
 
     return AppShellNavigationFrame(
       currentIndex: currentIndex,
@@ -143,6 +156,21 @@ class _AppShellNavContainer extends ConsumerWidget {
       ),
       onSearchTap: () => GoRouter.of(context).push(RouteNames.search),
       searchTooltip: t.searchTitle,
+      onNotificationsTap: () {
+        if (!requireSignedInUser(context, ref)) return;
+        GoRouter.of(context).pushNamed('notifications');
+      },
+      notificationsTooltip: t.notifications,
+      unreadNotificationsCount: unreadNotificationsCount,
+      onChatTap: () => GoRouter.of(context).push(RouteNames.chat),
+      chatTooltip: t.chat,
+      unreadChatsCount: unreadChatsCount,
+      onCreateTap: () {
+        if (!requireSignedInUser(context, ref)) return;
+        showCreateContentSheet(context, ref);
+      },
+      createLabel: t.create,
+      brandTitle: t.appName,
       body: body,
     );
   }
@@ -193,6 +221,15 @@ class AppShellNavigationFrame extends StatelessWidget {
     required this.onTap,
     this.onSearchTap,
     this.searchTooltip,
+    this.onNotificationsTap,
+    this.notificationsTooltip,
+    this.unreadNotificationsCount = 0,
+    this.onChatTap,
+    this.chatTooltip,
+    this.unreadChatsCount = 0,
+    this.onCreateTap,
+    this.createLabel,
+    this.brandTitle,
   });
 
   final Widget body;
@@ -201,6 +238,15 @@ class AppShellNavigationFrame extends StatelessWidget {
   final ValueChanged<int> onTap;
   final VoidCallback? onSearchTap;
   final String? searchTooltip;
+  final VoidCallback? onNotificationsTap;
+  final String? notificationsTooltip;
+  final int unreadNotificationsCount;
+  final VoidCallback? onChatTap;
+  final String? chatTooltip;
+  final int unreadChatsCount;
+  final VoidCallback? onCreateTap;
+  final String? createLabel;
+  final String? brandTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -226,33 +272,225 @@ class AppShellNavigationFrame extends StatelessWidget {
       );
     }
 
+    final ext = AppThemeExtension.of(context);
+    final isExtended = navigationMode == SleraNavigationMode.extendedRail;
+    final slotWidth = isExtended ? 212.0 : 56.0;
+    final hasTrailing =
+        onNotificationsTap != null || onChatTap != null || onCreateTap != null;
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: Row(
         children: [
           SafeArea(
+            right: false,
             child: NavigationRail(
               selectedIndex: safeIndex,
-              extended: navigationMode == SleraNavigationMode.extendedRail,
-              labelType: navigationMode == SleraNavigationMode.rail
-                  ? NavigationRailLabelType.selected
-                  : NavigationRailLabelType.none,
-              leading: onSearchTap != null
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: SleraIconButton.tonal(
-                        appIcon: AppIcons.search,
-                        tooltip: searchTooltip ?? 'Search',
-                        onPressed: onSearchTap,
-                      ),
+              extended: isExtended,
+              minWidth: 80.0,
+              minExtendedWidth: 244.0,
+              backgroundColor: ext.cardColor,
+              useIndicator: true,
+              indicatorColor: ext.tonalBg,
+              labelType: isExtended
+                  ? NavigationRailLabelType.none
+                  : NavigationRailLabelType.selected,
+              leading: _buildRailLeading(
+                ext: ext,
+                isExtended: isExtended,
+                slotWidth: slotWidth,
+              ),
+              trailing: hasTrailing
+                  ? _buildRailTrailing(
+                      ext: ext,
+                      isExtended: isExtended,
+                      slotWidth: slotWidth,
                     )
                   : null,
               onDestinationSelected: onTap,
               destinations: items.map(_railDestinationForItem).toList(),
             ),
           ),
-          const VerticalDivider(width: 1),
+          VerticalDivider(width: 1, thickness: 0.5, color: ext.borderHairline),
           Expanded(child: body),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRailLeading({
+    required AppThemeExtension ext,
+    required bool isExtended,
+    required double slotWidth,
+  }) {
+    final resolvedBrandTitle = brandTitle ?? AppConstants.appName;
+    final resolvedSearchLabel = searchTooltip ?? 'Search';
+    final logo = ClipRRect(
+      borderRadius: AppRadius.xsRadius,
+      child: Image.asset(
+        AppConstants.logo,
+        width: 28,
+        height: 28,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const AppIcon(
+          AppIcons.cook,
+          size: AppIconSize.nav,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+
+    return SizedBox(
+      width: slotWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: isExtended
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: AppSpacing.xs),
+          if (isExtended)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Row(
+                children: [
+                  logo,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      resolvedBrandTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title3Emphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Center(child: logo),
+          if (onSearchTap != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            if (isExtended)
+              Tooltip(
+                message: resolvedSearchLabel,
+                child: Material(
+                  color: ext.surfaceAltColor,
+                  shape: SleraShapes.pill(
+                    side: BorderSide(color: ext.borderHairline, width: 0.6),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onSearchTap,
+                    customBorder: const StadiumBorder(),
+                    child: SizedBox(
+                      height: 40,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.base,
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              AppIcons.search,
+                              size: AppIconSize.inline,
+                              color: ext.textSecondary,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                resolvedSearchLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: ext.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              SleraIconButton.tonal(
+                appIcon: AppIcons.search,
+                size: SleraIconButtonSize.medium,
+                tooltip: resolvedSearchLabel,
+                onPressed: onSearchTap,
+              ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRailTrailing({
+    required AppThemeExtension ext,
+    required bool isExtended,
+    required double slotWidth,
+  }) {
+    final resolvedNotificationsLabel = notificationsTooltip ?? 'Notifications';
+    final resolvedChatLabel = chatTooltip ?? 'Chat';
+    final resolvedCreateLabel = createLabel ?? 'Create';
+
+    return SizedBox(
+      width: slotWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: isExtended
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: AppSpacing.xs),
+          Divider(height: 1, thickness: 0.5, color: ext.dividerColor),
+          const SizedBox(height: AppSpacing.sm),
+          if (onNotificationsTap != null) ...[
+            _RailShortcutButton(
+              appIcon: AppIcons.bell,
+              label: resolvedNotificationsLabel,
+              badgeCount: unreadNotificationsCount,
+              isExtended: isExtended,
+              ext: ext,
+              onTap: onNotificationsTap!,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (onChatTap != null) ...[
+            _RailShortcutButton(
+              appIcon: AppIcons.chat,
+              label: resolvedChatLabel,
+              badgeCount: unreadChatsCount,
+              isExtended: isExtended,
+              ext: ext,
+              onTap: onChatTap!,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (onCreateTap != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            if (isExtended)
+              SleraButton.filled(
+                width: slotWidth,
+                size: SleraButtonSize.regular,
+                icon: const AppIcon(AppIcons.add),
+                label: resolvedCreateLabel,
+                onPressed: onCreateTap,
+              )
+            else
+              SleraIconButton.filled(
+                appIcon: AppIcons.add,
+                size: SleraIconButtonSize.medium,
+                tooltip: resolvedCreateLabel,
+                onPressed: onCreateTap,
+              ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
         ],
       ),
     );
@@ -265,6 +503,84 @@ class AppShellNavigationFrame extends StatelessWidget {
       icon: item.icon,
       selectedIcon: item.activeIcon,
       label: Text(item.label ?? '', maxLines: 1, overflow: TextOverflow.fade),
+    );
+  }
+}
+
+class _RailShortcutButton extends StatelessWidget {
+  const _RailShortcutButton({
+    required this.appIcon,
+    required this.label,
+    required this.badgeCount,
+    required this.isExtended,
+    required this.ext,
+    required this.onTap,
+  });
+
+  final AppIconPair appIcon;
+  final String label;
+  final int badgeCount;
+  final bool isExtended;
+  final AppThemeExtension ext;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isExtended) {
+      return Badge.count(
+        count: badgeCount,
+        isLabelVisible: badgeCount > 0,
+        offset: const Offset(-2, 2),
+        child: SleraIconButton.ghost(
+          appIcon: appIcon,
+          size: SleraIconButtonSize.small,
+          tooltip: label,
+          onPressed: onTap,
+        ),
+      );
+    }
+
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: AppColors.transparent,
+        borderRadius: AppRadius.smRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.smRadius,
+          child: SizedBox(
+            height: 40,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+              child: Row(
+                children: [
+                  Badge.count(
+                    count: badgeCount,
+                    isLabelVisible: badgeCount > 0,
+                    child: AppIcon(
+                      appIcon,
+                      size: AppIconSize.control,
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.base),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

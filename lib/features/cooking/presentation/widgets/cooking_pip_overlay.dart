@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/web_embed_pointer_guard.dart';
 import '../providers/cooking_provider.dart';
 
@@ -26,6 +28,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   static const double _cardWidthExpanded = 328;
   static const double _touchPadding = AppSpacing.sm;
 
+  double _estimateCardHeight(bool expanded, {required bool hasTimer}) {
+    if (expanded) return hasTimer ? 316.0 : 276.0;
+    return hasTimer ? 128.0 : 108.0;
+  }
+
   Offset? _offset;
   bool _dockedLeft = false;
   bool _isDragging = false;
@@ -34,6 +41,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   final _cardKey = GlobalKey();
   Rect? _lastReportedRect;
   String? _lastPipGeometrySignature;
+
+  double _bottomClearance(BuildContext context, EdgeInsets padding) {
+    final navHeight = FloatingNavBar.totalHeight(context);
+    return navHeight > 0
+        ? navHeight + AppSpacing.sm
+        : padding.bottom + AppSpacing.md;
+  }
 
   void _syncReportedPipRect({
     required bool visible,
@@ -70,12 +84,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         if (screenSize.isEmpty) return;
         final actualTotalHeight = nextRect.height + (_touchPadding * 2);
         final topBound = mediaPadding.top + AppSpacing.md;
+        final bottomClearance = _bottomClearance(context, mediaPadding);
         final bottomBound = math.max(
           topBound,
-          screenSize.height -
-              mediaPadding.bottom -
-              actualTotalHeight -
-              AppSpacing.md,
+          screenSize.height - actualTotalHeight - bottomClearance,
         );
         final alignedTop = (_anchoredBottomY! - actualTotalHeight).clamp(
           topBound,
@@ -174,31 +186,49 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     final isAlarmActive = session.alarmActive;
     _syncAlarmState(isAlarmActive);
 
-    final cardWidth = isExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
-    final estimatedHeight = isExpanded ? 270.0 : 96.0;
-
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.sizeOf(context);
     if (screenSize.isEmpty) {
       _syncReportedPipRect(visible: false);
       return const SizedBox.shrink();
     }
+    final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
+      (t) => t?.isRunning == true,
+      orElse: () => null,
+    );
+    final displayTimer =
+        activeTimer ??
+        (session.timers.isNotEmpty ? session.timers.first : null);
+    final hasTimer = displayTimer != null;
+
     final padding = MediaQuery.paddingOf(context);
+    final isMini = SleraBreakpoints.classifyWidth(screenSize.width).isMini;
+    final baseWidth = isExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
+    final cardWidth = math.max(
+      0.0,
+      math.min(baseWidth, screenSize.width - 24.0),
+    );
+    final estimatedHeight = _estimateCardHeight(isExpanded, hasTimer: hasTimer);
 
     final topBound = padding.top + AppSpacing.md;
+    final bottomClearance = _bottomClearance(context, padding);
     final bottomBound = math.max(
       topBound,
-      screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md,
+      screenSize.height - estimatedHeight - bottomClearance,
     );
-    const leftBound = AppSpacing.md;
+    final horizontalMargin = isMini ? AppSpacing.xs : AppSpacing.md;
+    final leftBound = padding.left + horizontalMargin;
     final rightBound = math.max(
       leftBound,
-      screenSize.width - cardWidth - AppSpacing.md,
+      screenSize.width -
+          padding.right -
+          cardWidth -
+          ((_touchPadding * 2) + horizontalMargin),
     );
 
     final defaultOffset = Offset(
       rightBound,
-      (screenSize.height - padding.bottom - estimatedHeight - 102).clamp(
+      (screenSize.height - estimatedHeight - bottomClearance).clamp(
         topBound,
         bottomBound,
       ),
@@ -216,14 +246,6 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       snappedDx,
       rawOffset.dy.clamp(topBound, bottomBound),
     );
-
-    final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
-      (t) => t?.isRunning == true,
-      orElse: () => null,
-    );
-    final displayTimer =
-        activeTimer ??
-        (session.timers.isNotEmpty ? session.timers.first : null);
 
     final stepIndex = session.currentStepIndex;
     final geometrySignature =
@@ -321,7 +343,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   child: SizedBox(
-                    width: cardWidth - (AppSpacing.md * 2),
+                    width: math.max(0.0, cardWidth - (AppSpacing.md * 2)),
                     child: Stack(
                       children: [
                         if (isAlarmActive)
@@ -375,6 +397,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                         screenSize,
                                         padding,
                                         isExpanded,
+                                        hasTimer: hasTimer,
                                       );
                                     },
                                     icon: AppIcon(
@@ -705,13 +728,17 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                   color: ext.primaryText,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  _formatTimer(displayTimer.currentRemaining),
-                  style: AppTypography.subheadlineEmphasized
-                      .tabularFigures()
-                      .copyWith(color: primaryTextColor),
+                Expanded(
+                  child: Text(
+                    _formatTimer(displayTimer.currentRemaining),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.subheadlineEmphasized
+                        .tabularFigures()
+                        .copyWith(color: primaryTextColor),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.xs),
                 // Play / Pause button
                 InkWell(
                   onTap: () {
@@ -880,32 +907,51 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   void _toggleExpand(
     Size screenSize,
     EdgeInsets padding,
-    bool currentlyExpanded,
-  ) {
+    bool currentlyExpanded, {
+    required bool hasTimer,
+  }) {
     final nextExpanded = !currentlyExpanded;
     ref.read(cookingPipExpandedProvider.notifier).state = nextExpanded;
 
-    final nextWidth = nextExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
-    final prevEstimatedHeight = currentlyExpanded ? 235.0 : 120.0;
-    final nextEstimatedHeight = nextExpanded ? 235.0 : 120.0;
+    final isMini = SleraBreakpoints.classifyWidth(screenSize.width).isMini;
+    final nextBaseWidth = nextExpanded
+        ? _cardWidthExpanded
+        : _cardWidthCollapsed;
+    final nextWidth = math.max(
+      0.0,
+      math.min(nextBaseWidth, screenSize.width - 24.0),
+    );
+    final prevEstimatedHeight = _estimateCardHeight(
+      currentlyExpanded,
+      hasTimer: hasTimer,
+    );
+    final nextEstimatedHeight = _estimateCardHeight(
+      nextExpanded,
+      hasTimer: hasTimer,
+    );
     final renderedBox = _cardKey.currentContext?.findRenderObject() as RenderBox?;
     final currentHeight = (renderedBox != null && renderedBox.hasSize)
         ? renderedBox.size.height + (_touchPadding * 2)
         : prevEstimatedHeight;
 
     final topBound = padding.top + AppSpacing.md;
+    final bottomClearance = _bottomClearance(context, padding);
     final prevBottomBound = math.max(
       topBound,
-      screenSize.height - padding.bottom - currentHeight - AppSpacing.md,
+      screenSize.height - currentHeight - bottomClearance,
     );
     final nextBottomBound = math.max(
       topBound,
-      screenSize.height - padding.bottom - nextEstimatedHeight - AppSpacing.md,
+      screenSize.height - nextEstimatedHeight - bottomClearance,
     );
-    const leftBound = AppSpacing.md;
+    final horizontalMargin = isMini ? AppSpacing.xs : AppSpacing.md;
+    final leftBound = padding.left + horizontalMargin;
     final nextRightBound = math.max(
       leftBound,
-      screenSize.width - nextWidth - AppSpacing.md,
+      screenSize.width -
+          padding.right -
+          nextWidth -
+          ((_touchPadding * 2) + horizontalMargin),
     );
 
     final globalOffset = ref.read(cookingPipOffsetProvider);
@@ -914,7 +960,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         globalOffset ??
         Offset(
           nextRightBound,
-          (screenSize.height - currentHeight - 100).clamp(
+          (screenSize.height - currentHeight - bottomClearance).clamp(
             topBound,
             prevBottomBound,
           ),

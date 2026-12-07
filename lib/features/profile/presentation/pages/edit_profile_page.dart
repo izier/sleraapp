@@ -23,6 +23,7 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -105,7 +106,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               scrolledUnderElevation: 0,
               leadingWidth: SleraBackButton.appBarLeadingWidth,
               leading: const SleraBackButton(),
-              title: Text(t.editProfile),
+              title: Text(
+                t.editProfile,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             SliverFillRemaining(
               child: Center(
@@ -132,9 +137,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             scrolledUnderElevation: 0,
             leadingWidth: SleraBackButton.appBarLeadingWidth,
             leading: const SleraBackButton(),
-            title: Text(t.editProfile),
+            title: Text(
+              t.editProfile,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             actions: [
-              if (!user.emailVerified) ...[
+              if (!user.emailVerified && isBounded) ...[
                 SleraButton.ghost(
                   label: t.verifyEmail,
                   size: SleraButtonSize.small,
@@ -164,7 +173,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ),
           SliverToBoxAdapter(
             child: AdaptiveContentWidth(
-              maxWidth: isBounded ? null : double.infinity,
+              maxWidth: isBounded ? 680 : double.infinity,
               padding: EdgeInsets.fromLTRB(
                 SleraBreakpoints.contentSidePaddingForWidth(
                   MediaQuery.sizeOf(context).width,
@@ -180,6 +189,71 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (!user.emailVerified && !isBounded) ...[
+                    SleraCard.tonal(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isCompactBanner =
+                              constraints.hasBoundedWidth &&
+                              constraints.maxWidth < 300;
+                          final verifyButton = SleraButton.ghost(
+                            label: t.verifyEmail,
+                            size: SleraButtonSize.small,
+                            onPressed: () {
+                              ref
+                                  .read(signInStateProvider.notifier)
+                                  .sendEmailVerification();
+                              SleraToast.info(context, t.verificationEmailSent);
+                            },
+                          );
+                          final emailRow = Row(
+                            children: [
+                              AppIcon(
+                                AppIcons.warning,
+                                size: AppIconSize.control,
+                                color: ext.warningText,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  user.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.footnote.copyWith(
+                                    color: ext.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (!isCompactBanner) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                verifyButton,
+                              ],
+                            ],
+                          );
+
+                          if (!isCompactBanner) return emailRow;
+
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              emailRow,
+                              const SizedBox(height: AppSpacing.xs),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: verifyButton,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   Center(
                     child: Stack(
                       children: [

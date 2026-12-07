@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
@@ -21,6 +22,7 @@ import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
@@ -301,442 +303,596 @@ class _ShoppingListTabContentState
           );
         }
 
-        final slivers = <Widget>[
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            final screenClass = SleraBreakpoints.classifyWidth(availableWidth);
+            final isMini = screenClass.isMini;
+            final isCompact = screenClass.isCompact;
+            final horizontalPadding = math.max(
               AppSpacing.screenPadding,
-              AppSpacing.md,
-              AppSpacing.screenPadding,
-              0,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (items.isNotEmpty && _searchQuery.isEmpty) ...[
-                    ShoppingSummaryCard(items: items),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppSearchBar(
-                          controller: _searchController,
-                          hintText: t.searchTitle,
-                          onChanged: (value) =>
-                              setState(() => _searchQuery = value),
-                          onSubmitted: (value) {
-                            final trimmed = value.trim();
-                            if (trimmed.isNotEmpty) {
-                              ref
-                                  .read(
-                                    searchHistoryProvider(
-                                      SearchScope.shopping,
-                                    ).notifier,
-                                  )
-                                  .addQuery(trimmed);
-                            }
-                          },
-                          onClear: () => setState(() => _searchQuery = ''),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      if (isSelectionMode) ...[
-                        SleraButton.ghost(
-                          size: SleraButtonSize.small,
-                          label: t.cancel,
-                          onPressed: _isDeletingSelected
-                              ? null
-                              : () {
-                                  ref
-                                          .read(
-                                            selectedShoppingItemIdsProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      {};
-                                },
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.send,
-                          tooltip: t.shareListToChat,
-                          onPressed: selectedIds.isEmpty
-                              ? null
-                              : () {
-                                  final selectedItems = items
-                                      .where((i) => selectedIds.contains(i.id))
-                                      .map(
-                                        (i) => i.quantity.isNotEmpty
-                                            ? '${i.quantity} ${i.name}'
-                                            : i.name,
-                                      )
-                                      .toList();
-                                  ShareToChatSheet.show(
-                                    context,
-                                    content: ShareableShoppingListContent(
-                                      title: t.householdShoppingListTitle,
-                                      items: selectedItems,
-                                    ),
-                                  );
-                                },
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.delete,
-                          iconColor: ext.errorText,
-                          tooltip: t.delete,
-                          onPressed: _isDeletingSelected
-                              ? null
-                              : _deleteSelected,
-                        ),
-                      ] else ...[
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.mic,
-                          tooltip: t.voiceItemTitle,
-                          onPressed: () => runKitchenVoiceAddFlow(
-                            context,
-                            ref,
-                            isShopping: true,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.docText,
-                          tooltip: t.textBatchAddTitle,
-                          onPressed: () => runKitchenTextBatchAddFlow(
-                            context,
-                            ref,
-                            isShopping: true,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.send,
-                          tooltip: t.shareListToChat,
-                          onPressed: items.isEmpty
-                              ? null
-                              : () {
-                                  ShareToChatSheet.show(
-                                    context,
-                                    content: ShareableShoppingListContent(
-                                      title: t.householdShoppingListTitle,
-                                      items: items
-                                          .map(
-                                            (i) => i.quantity.isNotEmpty
-                                                ? '${i.quantity} ${i.name}'
-                                                : i.name,
-                                          )
-                                          .toList(),
-                                      estimatedCost:
-                                          tripEstimate?.totalEstimated,
-                                      currency: tripEstimate?.currency ?? '\$',
-                                    ),
-                                  );
-                                },
-                        ),
-                        const SizedBox(width: AppSpacing.xs6),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.add,
-                          tooltip: t.shoppingAddItem,
-                          onPressed: () =>
-                              ShoppingListTabContent.showAddSheet(context, ref),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: [
-                        SleraFilterChip(
-                          label: t.shoppingToBuy,
-                          appIcon: AppIcons.check,
-                          selected: effectiveGroupBy == 'Status',
-                          onSelected: () => _selectGroupBy('Status'),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        SleraFilterChip(
-                          label: t.shoppingInStoreMode,
-                          appIcon: AppIcons.store,
-                          selected: effectiveGroupBy == 'InStore',
-                          onSelected: () => _selectGroupBy('InStore'),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        SleraFilterChip(
-                          label: t.pantryGroupCategory,
-                          appIcon: AppIcons.grid,
-                          selected: effectiveGroupBy == 'Category',
-                          onSelected: () => _selectGroupBy('Category'),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        SleraFilterChip(
-                          label: t.pantryGroupStorage,
-                          appIcon: AppIcons.kitchen,
-                          selected: effectiveGroupBy == 'Storage',
-                          onSelected: () => _selectGroupBy('Storage'),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        SleraFilterChip(
-                          label: t.plan,
-                          appIcon: AppIcons.calendar,
-                          selected: effectiveGroupBy == 'Recipe',
-                          onSelected: () => _selectGroupBy('Recipe'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-              ),
-            ),
-          ),
-        ];
+              (availableWidth - 760.0) / 2,
+            );
+            final actionButtonSize = (isMini || isCompact)
+                ? SleraIconButtonSize.small
+                : SleraIconButtonSize.medium;
+            final actionGap = (isMini || isCompact)
+                ? AppSpacing.xs
+                : AppSpacing.xs6;
 
-        void addSectionSlivers({
-          required String sectionKey,
-          required String title,
-          required List<ShoppingListItem> sectionItems,
-          Widget? trailing,
-          double bottomSpacing = 0,
-        }) {
-          final isExpanded = !_collapsedSections.contains(sectionKey);
-          slivers.add(
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenPadding,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InkWell(
-                      onTap: () => setState(() {
-                        if (isExpanded) {
-                          _collapsedSections.add(sectionKey);
-                        } else {
-                          _collapsedSections.remove(sectionKey);
-                        }
-                      }),
-                      borderRadius: AppRadius.smRadius,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xs,
-                        ),
-                        child: Row(
-                          children: [
-                            AppIcon(
-                              isExpanded
-                                  ? AppIcons.chevronDown
-                                  : AppIcons.forward,
-                              size: AppIconSize.xs,
-                              color: ext.textSecondary,
+            Widget buildSearchField() {
+              return AppSearchBar(
+                controller: _searchController,
+                hintText: t.searchTitle,
+                onChanged: (value) => setState(() => _searchQuery = value),
+                onSubmitted: (value) {
+                  final trimmed = value.trim();
+                  if (trimmed.isNotEmpty) {
+                    ref
+                        .read(
+                          searchHistoryProvider(SearchScope.shopping).notifier,
+                        )
+                        .addQuery(trimmed);
+                  }
+                },
+                onClear: () => setState(() => _searchQuery = ''),
+              );
+            }
+
+            List<Widget> buildSelectionActions() {
+              return [
+                SleraButton.ghost(
+                  size: SleraButtonSize.small,
+                  label: t.cancel,
+                  onPressed: _isDeletingSelected
+                      ? null
+                      : () {
+                          ref
+                                  .read(
+                                    selectedShoppingItemIdsProvider.notifier,
+                                  )
+                                  .state =
+                              {};
+                        },
+                ),
+                SizedBox(width: actionGap),
+                SleraIconButton.tonal(
+                  size: actionButtonSize,
+                  appIcon: AppIcons.send,
+                  tooltip: t.shareListToChat,
+                  onPressed: selectedIds.isEmpty
+                      ? null
+                      : () {
+                          final selectedItems = items
+                              .where((i) => selectedIds.contains(i.id))
+                              .map(
+                                (i) => i.quantity.isNotEmpty
+                                    ? '${i.quantity} ${i.name}'
+                                    : i.name,
+                              )
+                              .toList();
+                          ShareToChatSheet.show(
+                            context,
+                            content: ShareableShoppingListContent(
+                              title: t.householdShoppingListTitle,
+                              items: selectedItems,
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: AppTypography.footnoteEmphasized
-                                    .copyWith(
-                                      color: ext.textSecondary,
-                                      letterSpacing: 0.4,
+                          );
+                        },
+                ),
+                SizedBox(width: actionGap),
+                SleraIconButton.tonal(
+                  size: actionButtonSize,
+                  appIcon: AppIcons.delete,
+                  iconColor: ext.errorText,
+                  tooltip: t.delete,
+                  onPressed: _isDeletingSelected ? null : _deleteSelected,
+                ),
+              ];
+            }
+
+            final slivers = <Widget>[
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  AppSpacing.md,
+                  horizontalPadding,
+                  0,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (items.isNotEmpty && _searchQuery.isEmpty) ...[
+                        ShoppingSummaryCard(items: items),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      if (isMini && isSelectionMode) ...[
+                        buildSearchField(),
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: buildSelectionActions(),
+                        ),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: buildSearchField()),
+                            SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
+                            if (isSelectionMode)
+                              ...buildSelectionActions()
+                            else if (isMini) ...[
+                              SleraIconButton.tonal(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.add,
+                                tooltip: t.shoppingAddItem,
+                                onPressed: () =>
+                                    ShoppingListTabContent.showAddSheet(
+                                      context,
+                                      ref,
                                     ),
                               ),
-                            ),
-                            ?trailing,
-                            if (!isExpanded && sectionItems.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.sm,
-                                ),
-                                child: SleraBadge(
-                                  label: '${sectionItems.length}',
-                                  tone: SleraBadgeTone.primary,
-                                  compact: true,
+                              const SizedBox(width: AppSpacing.xs),
+                              SleraHeaderPopupButton<String>(
+                                size: SleraIconButtonSize.small,
+                                appIcon: AppIcons.more,
+                                tooltip: t.menu,
+                                onSelected: (value) {
+                                  switch (value) {
+                                    case 'voice':
+                                      runKitchenVoiceAddFlow(
+                                        context,
+                                        ref,
+                                        isShopping: true,
+                                      );
+                                      break;
+                                    case 'batch':
+                                      runKitchenTextBatchAddFlow(
+                                        context,
+                                        ref,
+                                        isShopping: true,
+                                      );
+                                      break;
+                                    case 'share':
+                                      if (items.isNotEmpty) {
+                                        ShareToChatSheet.show(
+                                          context,
+                                          content: ShareableShoppingListContent(
+                                            title: t.householdShoppingListTitle,
+                                            items: items
+                                                .map(
+                                                  (i) => i.quantity.isNotEmpty
+                                                      ? '${i.quantity} ${i.name}'
+                                                      : i.name,
+                                                )
+                                                .toList(),
+                                            estimatedCost:
+                                                tripEstimate?.totalEstimated,
+                                            currency:
+                                                tripEstimate?.currency ?? '\$',
+                                          ),
+                                        );
+                                      }
+                                      break;
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem<String>(
+                                    value: 'voice',
+                                    child: Row(
+                                      children: [
+                                        AppIcon(
+                                          AppIcons.mic,
+                                          size: AppIconSize.inline,
+                                          color: ext.textPrimary,
+                                        ),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            t.voiceItemTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  PopupMenuItem<String>(
+                                    value: 'batch',
+                                    child: Row(
+                                      children: [
+                                        AppIcon(
+                                          AppIcons.docText,
+                                          size: AppIconSize.inline,
+                                          color: ext.textPrimary,
+                                        ),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            t.textBatchAddTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (items.isNotEmpty)
+                                    PopupMenuItem<String>(
+                                      value: 'share',
+                                      child: Row(
+                                        children: [
+                                          AppIcon(
+                                            AppIcons.send,
+                                            size: AppIconSize.inline,
+                                            color: ext.textPrimary,
+                                          ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                          Expanded(
+                                            child: Text(
+                                              t.shareListToChat,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ] else ...[
+                              SleraIconButton.tonal(
+                                size: actionButtonSize,
+                                appIcon: AppIcons.mic,
+                                tooltip: t.voiceItemTitle,
+                                onPressed: () => runKitchenVoiceAddFlow(
+                                  context,
+                                  ref,
+                                  isShopping: true,
                                 ),
                               ),
+                              SizedBox(width: actionGap),
+                              SleraIconButton.tonal(
+                                size: actionButtonSize,
+                                appIcon: AppIcons.docText,
+                                tooltip: t.textBatchAddTitle,
+                                onPressed: () => runKitchenTextBatchAddFlow(
+                                  context,
+                                  ref,
+                                  isShopping: true,
+                                ),
+                              ),
+                              SizedBox(width: actionGap),
+                              SleraIconButton.tonal(
+                                size: actionButtonSize,
+                                appIcon: AppIcons.send,
+                                tooltip: t.shareListToChat,
+                                onPressed: items.isEmpty
+                                    ? null
+                                    : () {
+                                        ShareToChatSheet.show(
+                                          context,
+                                          content: ShareableShoppingListContent(
+                                            title: t.householdShoppingListTitle,
+                                            items: items
+                                                .map(
+                                                  (i) => i.quantity.isNotEmpty
+                                                      ? '${i.quantity} ${i.name}'
+                                                      : i.name,
+                                                )
+                                                .toList(),
+                                            estimatedCost:
+                                                tripEstimate?.totalEstimated,
+                                            currency:
+                                                tripEstimate?.currency ?? '\$',
+                                          ),
+                                        );
+                                      },
+                              ),
+                              SizedBox(width: actionGap),
+                              SleraIconButton.tonal(
+                                size: actionButtonSize,
+                                appIcon: AppIcons.add,
+                                tooltip: t.shoppingAddItem,
+                                onPressed: () =>
+                                    ShoppingListTabContent.showAddSheet(
+                                      context,
+                                      ref,
+                                    ),
+                              ),
+                            ],
                           ],
                         ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          SleraFilterChip(
+                            label: t.shoppingToBuy,
+                            appIcon: AppIcons.check,
+                            selected: effectiveGroupBy == 'Status',
+                            onSelected: () => _selectGroupBy('Status'),
+                          ),
+                          SleraFilterChip(
+                            label: t.shoppingInStoreMode,
+                            appIcon: AppIcons.store,
+                            selected: effectiveGroupBy == 'InStore',
+                            onSelected: () => _selectGroupBy('InStore'),
+                          ),
+                          SleraFilterChip(
+                            label: t.pantryGroupCategory,
+                            appIcon: AppIcons.grid,
+                            selected: effectiveGroupBy == 'Category',
+                            onSelected: () => _selectGroupBy('Category'),
+                          ),
+                          SleraFilterChip(
+                            label: t.pantryGroupStorage,
+                            appIcon: AppIcons.kitchen,
+                            selected: effectiveGroupBy == 'Storage',
+                            onSelected: () => _selectGroupBy('Storage'),
+                          ),
+                          SleraFilterChip(
+                            label: t.plan,
+                            appIcon: AppIcons.calendar,
+                            selected: effectiveGroupBy == 'Recipe',
+                            onSelected: () => _selectGroupBy('Recipe'),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                  ],
-                ),
-              ),
-            ),
-          );
-
-          if (isExpanded && sectionItems.isNotEmpty) {
-            slivers.add(
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                sliver: SliverList.builder(
-                  itemCount: sectionItems.length,
-                  itemBuilder: (_, index) => buildTile(sectionItems[index]),
-                ),
-              ),
-            );
-          }
-
-          if (bottomSpacing > 0) {
-            slivers.add(
-              SliverToBoxAdapter(child: SizedBox(height: bottomSpacing)),
-            );
-          }
-        }
-
-        if (items.isEmpty) {
-          slivers.add(
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenPadding,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: AppEmptyState.empty(
-                  iconPair: AppIcons.shopping,
-                  title: t.shoppingEmptyTitle,
-                  message: t.shoppingEmptyMessage,
-                  isFullPage: true,
-                  action: SleraButton.filled(
-                    onPressed: () async {
-                      if (!requireSignedInUser(context, ref)) {
-                        return;
-                      }
-                      try {
-                        await ref
-                            .read(shoppingListControllerProvider)
-                            .seedEssentials();
-                      } catch (e) {
-                        if (context.mounted) {
-                          SleraToast.error(context, _shoppingErrorMessage(e, t));
-                        }
-                      }
-                    },
-                    icon: const AppIcon(
-                      AppIcons.aiSparkles,
-                      size: AppIconSize.inline,
-                      color: AppColors.textOnPrimary,
-                    ),
-                    label: t.shoppingAddEssentials,
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                   ),
                 ),
               ),
-            ),
-          );
-        } else if (filteredItems.isEmpty && _searchQuery.isNotEmpty) {
-          slivers.add(
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenPadding,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: AppEmptyState.searchEmpty(
-                  query: _searchQuery,
-                  title: t.shoppingSearchEmpty(_searchQuery),
-                  message: t.noSearchResultsHint,
-                  isFullPage: true,
-                  onClear: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                ),
-              ),
-            ),
-          );
-        } else if (effectiveGroupBy == 'InStore') {
-          final layout = ShoppingAisleSorter.groupForInStoreMode(filteredItems);
-          for (var i = 0; i < layout.aisleGroups.length; i++) {
-            final group = layout.aisleGroups[i];
-            addSectionSlivers(
-              sectionKey: 'instore:${group.aisle}',
-              title: getLabel(group.aisle),
-              sectionItems: group.items,
-              trailing: SleraBadge(
-                label: '${group.items.length}',
-                tone: SleraBadgeTone.neutral,
-                compact: true,
-              ),
-              bottomSpacing:
-                  (i < layout.aisleGroups.length - 1 ||
-                      layout.inCartItems.isNotEmpty)
-                  ? AppSpacing.lg
-                  : 0,
-            );
-          }
-          if (layout.inCartItems.isNotEmpty) {
-            addSectionSlivers(
-              sectionKey: 'instore:in_cart',
-              title: t.shoppingInCartSection,
-              sectionItems: layout.inCartItems,
-              trailing: SleraButton.ghost(
-                size: SleraButtonSize.small,
-                isLoading: _isPuttingAway,
-                onPressed: _isPuttingAway ? null : () => _clearBought(t),
-                icon: const AppIcon(
-                  AppIcons.downloadDoc,
-                  size: AppIconSize.inline,
-                ),
-                label: t.shoppingPutAwayBought,
-              ),
-            );
-          }
-        } else if (effectiveGroupBy == 'Status') {
-          if (unchecked.isNotEmpty) {
-            addSectionSlivers(
-              sectionKey: 'status:to_buy',
-              title: t.shoppingToBuy,
-              sectionItems: unchecked,
-              bottomSpacing: checked.isNotEmpty ? AppSpacing.lg : 0,
-            );
-          }
-          if (checked.isNotEmpty) {
-            addSectionSlivers(
-              sectionKey: 'status:done',
-              title: t.shoppingDone,
-              sectionItems: checked,
-              trailing: SleraButton.ghost(
-                size: SleraButtonSize.small,
-                isLoading: _isPuttingAway,
-                onPressed: _isPuttingAway ? null : () => _clearBought(t),
-                icon: const AppIcon(
-                  AppIcons.downloadDoc,
-                  size: AppIconSize.inline,
-                ),
-                label: t.shoppingPutAwayBought,
-              ),
-            );
-          }
-        } else {
-          final groups = _getGroups(filteredItems);
-          for (var i = 0; i < groups.length; i++) {
-            final group = groups[i];
-            addSectionSlivers(
-              sectionKey: '$effectiveGroupBy:${group.key}',
-              title: getLabel(group.key),
-              sectionItems: group.value,
-              bottomSpacing: i < groups.length - 1 ? AppSpacing.lg : 0,
-            );
-          }
-        }
+            ];
 
-        slivers.add(
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: FloatingNavBar.totalHeight(context) + AppSpacing.md,
-            ),
-          ),
-        );
+            void addSectionSlivers({
+              required String sectionKey,
+              required String title,
+              required List<ShoppingListItem> sectionItems,
+              Widget? trailing,
+              double bottomSpacing = 0,
+            }) {
+              final isExpanded = !_collapsedSections.contains(sectionKey);
+              slivers.add(
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          onTap: () => setState(() {
+                            if (isExpanded) {
+                              _collapsedSections.add(sectionKey);
+                            } else {
+                              _collapsedSections.remove(sectionKey);
+                            }
+                          }),
+                          borderRadius: AppRadius.smRadius,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                AppIcon(
+                                  isExpanded
+                                      ? AppIcons.chevronDown
+                                      : AppIcons.forward,
+                                  size: AppIconSize.xs,
+                                  color: ext.textSecondary,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.footnoteEmphasized
+                                        .copyWith(
+                                          color: ext.textSecondary,
+                                          letterSpacing: 0.4,
+                                        ),
+                                  ),
+                                ),
+                                if (trailing != null)
+                                  Flexible(flex: 0, child: trailing),
+                                if (!isExpanded && sectionItems.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: AppSpacing.sm,
+                                    ),
+                                    child: SleraBadge(
+                                      label: '${sectionItems.length}',
+                                      tone: SleraBadgeTone.primary,
+                                      compact: true,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                      ],
+                    ),
+                  ),
+                ),
+              );
 
-        return CustomScrollView(
-          primary: widget.primary,
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: slivers,
+              if (isExpanded && sectionItems.isNotEmpty) {
+                slivers.add(
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    sliver: SliverList.builder(
+                      itemCount: sectionItems.length,
+                      itemBuilder: (_, index) => buildTile(sectionItems[index]),
+                    ),
+                  ),
+                );
+              }
+
+              if (bottomSpacing > 0) {
+                slivers.add(
+                  SliverToBoxAdapter(child: SizedBox(height: bottomSpacing)),
+                );
+              }
+            }
+
+            if (items.isEmpty) {
+              slivers.add(
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  sliver: SliverToBoxAdapter(
+                    child: AppEmptyState.empty(
+                      iconPair: AppIcons.shopping,
+                      title: t.shoppingEmptyTitle,
+                      message: t.shoppingEmptyMessage,
+                      isFullPage: true,
+                      action: SleraButton.filled(
+                        onPressed: () async {
+                          if (!requireSignedInUser(context, ref)) {
+                            return;
+                          }
+                          try {
+                            await ref
+                                .read(shoppingListControllerProvider)
+                                .seedEssentials();
+                          } catch (e) {
+                            if (context.mounted) {
+                              SleraToast.error(
+                                context,
+                                _shoppingErrorMessage(e, t),
+                              );
+                            }
+                          }
+                        },
+                        icon: const AppIcon(
+                          AppIcons.aiSparkles,
+                          size: AppIconSize.inline,
+                          color: AppColors.textOnPrimary,
+                        ),
+                        label: t.shoppingAddEssentials,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            } else if (filteredItems.isEmpty && _searchQuery.isNotEmpty) {
+              slivers.add(
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  sliver: SliverToBoxAdapter(
+                    child: AppEmptyState.searchEmpty(
+                      query: _searchQuery,
+                      title: t.shoppingSearchEmpty(_searchQuery),
+                      message: t.noSearchResultsHint,
+                      isFullPage: true,
+                      onClear: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    ),
+                  ),
+                ),
+              );
+            } else if (effectiveGroupBy == 'InStore') {
+              final layout = ShoppingAisleSorter.groupForInStoreMode(
+                filteredItems,
+              );
+              for (var i = 0; i < layout.aisleGroups.length; i++) {
+                final group = layout.aisleGroups[i];
+                addSectionSlivers(
+                  sectionKey: 'instore:${group.aisle}',
+                  title: getLabel(group.aisle),
+                  sectionItems: group.items,
+                  trailing: SleraBadge(
+                    label: '${group.items.length}',
+                    tone: SleraBadgeTone.neutral,
+                    compact: true,
+                  ),
+                  bottomSpacing:
+                      (i < layout.aisleGroups.length - 1 ||
+                          layout.inCartItems.isNotEmpty)
+                      ? AppSpacing.lg
+                      : 0,
+                );
+              }
+              if (layout.inCartItems.isNotEmpty) {
+                addSectionSlivers(
+                  sectionKey: 'instore:in_cart',
+                  title: t.shoppingInCartSection,
+                  sectionItems: layout.inCartItems,
+                  trailing: SleraButton.ghost(
+                    size: SleraButtonSize.small,
+                    isLoading: _isPuttingAway,
+                    onPressed: _isPuttingAway ? null : () => _clearBought(t),
+                    icon: const AppIcon(
+                      AppIcons.downloadDoc,
+                      size: AppIconSize.inline,
+                    ),
+                    label: t.shoppingPutAwayBought,
+                  ),
+                );
+              }
+            } else if (effectiveGroupBy == 'Status') {
+              if (unchecked.isNotEmpty) {
+                addSectionSlivers(
+                  sectionKey: 'status:to_buy',
+                  title: t.shoppingToBuy,
+                  sectionItems: unchecked,
+                  bottomSpacing: checked.isNotEmpty ? AppSpacing.lg : 0,
+                );
+              }
+              if (checked.isNotEmpty) {
+                addSectionSlivers(
+                  sectionKey: 'status:done',
+                  title: t.shoppingDone,
+                  sectionItems: checked,
+                  trailing: SleraButton.ghost(
+                    size: SleraButtonSize.small,
+                    isLoading: _isPuttingAway,
+                    onPressed: _isPuttingAway ? null : () => _clearBought(t),
+                    icon: const AppIcon(
+                      AppIcons.downloadDoc,
+                      size: AppIconSize.inline,
+                    ),
+                    label: t.shoppingPutAwayBought,
+                  ),
+                );
+              }
+            } else {
+              final groups = _getGroups(filteredItems);
+              for (var i = 0; i < groups.length; i++) {
+                final group = groups[i];
+                addSectionSlivers(
+                  sectionKey: '$effectiveGroupBy:${group.key}',
+                  title: getLabel(group.key),
+                  sectionItems: group.value,
+                  bottomSpacing: i < groups.length - 1 ? AppSpacing.lg : 0,
+                );
+              }
+            }
+
+            slivers.add(
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: FloatingNavBar.totalHeight(context) + AppSpacing.md,
+                ),
+              ),
+            );
+
+            return CustomScrollView(
+              primary: widget.primary,
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: slivers,
+            );
+          },
         );
       },
     );
@@ -940,7 +1096,18 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       attributionIconSelected = false;
     }
 
+    final isMini = SleraBreakpoints.of(context).isMini;
     final badge = _buildBadge(context, ref, t, item);
+    final pricePill = !widget.selectionMode
+        ? _CompactPricePill(
+            key: ValueKey('shopping_price_pill_${item.id}'),
+            label: priceLabel ?? t.shoppingLogPriceShort,
+            hasRecordedPrice:
+                effectiveItemPrice != null && effectiveItemPrice > 0,
+            tooltip: t.shoppingCapturePriceAction,
+            onTap: () => _showActualPriceSheet(context, ref, t),
+          )
+        : null;
     final swipeCard = SleraSwipeCard(
       dismissKey: ValueKey('shopping_dismiss_${item.id}'),
       enabled: !widget.selectionMode,
@@ -997,21 +1164,20 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!widget.selectionMode) ...[
-              _CompactPricePill(
-                key: ValueKey('shopping_price_pill_${item.id}'),
-                label: priceLabel ?? t.shoppingLogPriceShort,
-                hasRecordedPrice:
-                    effectiveItemPrice != null && effectiveItemPrice > 0,
-                tooltip: t.shoppingCapturePriceAction,
-                onTap: () => _showActualPriceSheet(context, ref, t),
-              ),
+            if (!isMini && pricePill != null) ...[
+              pricePill,
               const SizedBox(width: AppSpacing.xs),
             ],
             if (widget.selectionMode)
               Checkbox(
                 value: widget.isSelected,
                 onChanged: widget.onSelectionChanged,
+              )
+            else if (isMini)
+              Checkbox.adaptive(
+                visualDensity: VisualDensity.compact,
+                value: isChecked,
+                onChanged: (value) => _toggle(context, t, value ?? false),
               )
             else
               Transform.scale(
@@ -1026,7 +1192,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       ),
     );
 
-    if (badge == null) {
+    if (badge == null && !(isMini && pricePill != null)) {
       return swipeCard;
     }
 
@@ -1038,7 +1204,15 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
             left: AppSpacing.sm,
             bottom: AppSpacing.xs,
           ),
-          child: badge,
+          child: Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ?badge,
+              if (isMini && pricePill != null) pricePill,
+            ],
+          ),
         ),
         swipeCard,
       ],

@@ -13,7 +13,9 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/layout/slera_section_header.dart';
@@ -91,8 +93,13 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
-              leading: const Center(child: SleraBackButton()),
-              title: Text(t.activityStatsTitle),
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: const SleraBackButton(),
+              title: Text(
+                t.activityStatsTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
@@ -193,16 +200,26 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
               ? now.year + 1
               : _selectedMonth.year;
 
+          final screenWidth = MediaQuery.sizeOf(context).width;
+          final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+            screenWidth,
+            compactPadding: AppSpacing.screenPadding,
+          );
+
           return [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
+                sidePadding,
                 AppSpacing.md,
-                AppSpacing.screenPadding,
+                sidePadding,
                 AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
               ),
-              sliver: SliverList.list(
-                children: [
+              sliver: SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  maxWidth: 840,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                   // ───────── MONTH SELECTOR ─────────
                   Builder(
                     builder: (context) {
@@ -219,13 +236,18 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                           horizontal: AppSpacing.sm,
                           vertical: AppSpacing.xs,
                         ),
-                        child: SizedBox(
-                          height: 36,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: Row(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 36),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              runAlignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Flexible(
@@ -264,55 +286,62 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                     ),
                                   ],
                                 ),
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (!isCurrentMonth) ...[
-                                    Material(
-                                      color: AppColors.transparent,
-                                      borderRadius: AppRadius.smRadius,
-                                      child: InkWell(
-                                        onTap: _jumpToCurrentMonth,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!isCurrentMonth) ...[
+                                      Material(
+                                        color: AppColors.transparent,
                                         borderRadius: AppRadius.smRadius,
-                                        child: SizedBox(
-                                          height: 36,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.sm,
+                                        child: InkWell(
+                                          onTap: _jumpToCurrentMonth,
+                                          borderRadius: AppRadius.smRadius,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minHeight: 36,
                                             ),
-                                            child: Center(
-                                              child: Text(
-                                                t.todayAction,
-                                                style: AppTypography
-                                                    .subheadlineEmphasized
-                                                    .copyWith(
-                                                      color: ext.primaryText,
-                                                    ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.sm,
+                                                    vertical: AppSpacing.xs,
+                                                  ),
+                                              child: Center(
+                                                child: Text(
+                                                  t.todayAction,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTypography
+                                                      .subheadlineEmphasized
+                                                      .copyWith(
+                                                        color: ext.primaryText,
+                                                      ),
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                    ],
+                                    SleraIconButton.ghost(
+                                      onPressed: _previousMonth,
+                                      appIcon: AppIcons.back,
+                                      tooltip: t.prevMonthTooltip,
+                                      size: SleraIconButtonSize.small,
                                     ),
                                     const SizedBox(width: AppSpacing.xs),
+                                    SleraIconButton.ghost(
+                                      onPressed: _nextMonth,
+                                      appIcon: AppIcons.forward,
+                                      tooltip: t.nextMonthTooltip,
+                                      size: SleraIconButtonSize.small,
+                                    ),
                                   ],
-                                  SleraIconButton.ghost(
-                                    onPressed: _previousMonth,
-                                    appIcon: AppIcons.back,
-                                    tooltip: t.prevMonthTooltip,
-                                    size: SleraIconButtonSize.small,
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  SleraIconButton.ghost(
-                                    onPressed: _nextMonth,
-                                    appIcon: AppIcons.forward,
-                                    tooltip: t.nextMonthTooltip,
-                                    size: SleraIconButtonSize.small,
-                                  ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -330,65 +359,71 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                     ),
                   ] else ...[
                     // ───────── KPI CARDS 2x2 ─────────
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StatCard(
-                            icon: AppIcons.shopping,
-                            iconColor: ext.successText,
-                            iconBg: ext.successBg,
-                            label: t.activityStatsShoppingSpend,
-                            value: _formatCurrency(
-                              stats.shoppingSpend,
-                              stats.currency,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              icon: AppIcons.shopping,
+                              iconColor: ext.successText,
+                              iconBg: ext.successBg,
+                              label: t.activityStatsShoppingSpend,
+                              value: _formatCurrency(
+                                stats.shoppingSpend,
+                                stats.currency,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _StatCard(
-                            icon: AppIcons.cook,
-                            iconColor: ext.warningText,
-                            iconBg: ext.warningBg,
-                            label: t.activityStatsCookingCost,
-                            value: _formatCurrency(
-                              stats.cookingCost,
-                              stats.currency,
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _StatCard(
+                              icon: AppIcons.cook,
+                              iconColor: ext.warningText,
+                              iconBg: ext.warningBg,
+                              label: t.activityStatsCookingCost,
+                              value: _formatCurrency(
+                                stats.cookingCost,
+                                stats.currency,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StatCard(
-                            icon: AppIcons.check,
-                            iconColor: ext.primaryText,
-                            iconBg: ext.tonalBg,
-                            label: t.activityStatsCooked,
-                            value: t.activityStatsCookedCount(
-                              stats.cookingCount,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              icon: AppIcons.check,
+                              iconColor: ext.primaryText,
+                              iconBg: ext.tonalBg,
+                              label: t.activityStatsCooked,
+                              value: t.activityStatsCookedCount(
+                                stats.cookingCount,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _StatCard(
-                            icon: AppIcons.people,
-                            iconColor: ext.aiText,
-                            iconBg: ext.aiBg,
-                            label: t.activityStatsAverageServing,
-                            value: stats.averageCostPerServing > 0
-                                ? _formatCurrency(
-                                    stats.averageCostPerServing,
-                                    stats.currency,
-                                  )
-                                : t.activityStatsNoPriceData,
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _StatCard(
+                              icon: AppIcons.people,
+                              iconColor: ext.aiText,
+                              iconBg: ext.aiBg,
+                              label: t.activityStatsAverageServing,
+                              value: stats.averageCostPerServing > 0
+                                  ? _formatCurrency(
+                                      stats.averageCostPerServing,
+                                      stats.currency,
+                                    )
+                                  : t.activityStatsNoPriceData,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
 
                     // Missing price badge
@@ -425,16 +460,25 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  t.totalMonthlyOutlay,
-                                  style: AppTypography.subheadline.copyWith(
-                                    color: ext.textSecondary,
+                                Expanded(
+                                  child: Text(
+                                    t.totalMonthlyOutlay,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.subheadline.copyWith(
+                                      color: ext.textSecondary,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  _formatCurrency(totalSpent, stats.currency),
-                                  style: AppTypography.headline.copyWith(
-                                    color: ext.textPrimary,
+                                const SizedBox(width: AppSpacing.sm),
+                                Flexible(
+                                  child: Text(
+                                    _formatCurrency(totalSpent, stats.currency),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.headline.copyWith(
+                                      color: ext.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -469,52 +513,69 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: AppSpacing.sm,
-                                      height: AppSpacing.sm,
-                                      decoration: BoxDecoration(
-                                        color: ext.successText,
-                                        shape: BoxShape.circle,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: AppSpacing.sm,
+                                        height: AppSpacing.sm,
+                                        decoration: BoxDecoration(
+                                          color: ext.successText,
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Text(
-                                      t.shoppingPercentageLabel(
-                                        (shoppingPercentage * 100)
-                                            .toStringAsFixed(0),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Flexible(
+                                        child: Text(
+                                          t.shoppingPercentageLabel(
+                                            (shoppingPercentage * 100)
+                                                .toStringAsFixed(0),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography
+                                              .caption1Emphasized
+                                              .copyWith(color: ext.textPrimary),
+                                        ),
                                       ),
-                                      style: AppTypography.caption1Emphasized
-                                          .copyWith(color: ext.textPrimary),
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: AppSpacing.sm,
-                                      height: AppSpacing.sm,
-                                      decoration: BoxDecoration(
-                                        color: ext.warningText,
-                                        shape: BoxShape.circle,
+                                    ],
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: AppSpacing.sm,
+                                        height: AppSpacing.sm,
+                                        decoration: BoxDecoration(
+                                          color: ext.warningText,
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Text(
-                                      t.cookingPercentageLabel(
-                                        (cookingPercentage * 100)
-                                            .toStringAsFixed(0),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Flexible(
+                                        child: Text(
+                                          t.cookingPercentageLabel(
+                                            (cookingPercentage * 100)
+                                                .toStringAsFixed(0),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography
+                                              .caption1Emphasized
+                                              .copyWith(color: ext.textPrimary),
+                                        ),
                                       ),
-                                      style: AppTypography.caption1Emphasized
-                                          .copyWith(color: ext.textPrimary),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -623,7 +684,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                       ),
                     ],
                   ],
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ];
@@ -638,7 +701,11 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
           SliverAppBar.large(
             leading: const SleraBackButton(),
             leadingWidth: SleraBackButton.appBarLeadingWidth,
-            title: Text(t.activityStatsTitle),
+            title: Text(
+              t.activityStatsTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             backgroundColor: ext.bgColor,
             surfaceTintColor: AppColors.transparent,
             scrolledUnderElevation: 0,
@@ -688,16 +755,19 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             label,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.caption1.copyWith(color: ext.textSecondary),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.headline.copyWith(color: ext.textPrimary),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: AppTypography.headline.copyWith(color: ext.textPrimary),
+            ),
           ),
         ],
       ),
@@ -762,8 +832,8 @@ class _StatsDropdownPill<T> extends StatelessWidget {
           ],
         );
       },
-      child: SizedBox(
-        height: 36,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Row(

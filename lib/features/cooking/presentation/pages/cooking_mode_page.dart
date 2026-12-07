@@ -829,7 +829,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
         const SizedBox(height: AppSpacing.md),
         ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: useWideStation ? 760 : double.infinity,
+            maxWidth: useWideStation ? 760 : 640,
           ),
           child: Text(
             step.instruction,
@@ -857,59 +857,72 @@ class _CookingPageState extends ConsumerState<CookingPage>
     required RecipeCookingState session,
     required List<dynamic> steps,
     required bool isAlarmActive,
+    required bool useWideStation,
     required EdgeInsetsGeometry padding,
   }) {
     return Padding(
       padding: padding,
-      child: Row(
-        children: [
-          if (session.currentStepIndex > 0)
-            Expanded(
-              flex: 2,
-              child: SleraButton.outlined(
-                size: SleraButtonSize.large,
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                foregroundColor: isAlarmActive ? ext.errorText : null,
-                onPressed: () => _goPreviousStep(widget.recipe.id),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    t.back,
-                    softWrap: false,
-                    maxLines: 1,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: useWideStation ? 640 : 560),
+          child: Row(
+            children: [
+              if (session.currentStepIndex > 0)
+                Expanded(
+                  flex: 2,
+                  child: SleraButton.outlined(
+                    size: SleraButtonSize.large,
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    foregroundColor: isAlarmActive ? ext.errorText : null,
+                    onPressed: () => _goPreviousStep(widget.recipe.id),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        t.back,
+                        softWrap: false,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              if (session.currentStepIndex > 0)
+                const SizedBox(width: AppSpacing.md),
+              Expanded(
+                flex: 3,
+                child: SleraButton.filled(
+                  size: SleraButtonSize.large,
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  backgroundColor: isAlarmActive ? AppColors.error : null,
+                  foregroundColor: isAlarmActive
+                      ? AppColors.textOnPrimary
+                      : null,
+                  isLoading: _isFinishing,
+                  onPressed: _isFinishing
+                      ? null
+                      : (session.currentStepIndex < steps.length - 1
+                            ? () => _goNextStep(widget.recipe.id)
+                            : () => _finishCooking(session, steps)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      session.currentStepIndex < steps.length - 1
+                          ? t.nextStep
+                          : t.finish,
+                      softWrap: false,
+                      maxLines: 1,
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (session.currentStepIndex > 0) const SizedBox(width: AppSpacing.md),
-          Expanded(
-            flex: 3,
-            child: SleraButton.filled(
-              size: SleraButtonSize.large,
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              backgroundColor: isAlarmActive ? AppColors.error : null,
-              foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              isLoading: _isFinishing,
-              onPressed: _isFinishing
-                  ? null
-                  : (session.currentStepIndex < steps.length - 1
-                        ? () => _goNextStep(widget.recipe.id)
-                        : () => _finishCooking(session, steps)),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  session.currentStepIndex < steps.length - 1
-                      ? t.nextStep
-                      : t.finish,
-                  softWrap: false,
-                  maxLines: 1,
-                ),
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1159,6 +1172,351 @@ class _CookingPageState extends ConsumerState<CookingPage>
       _scheduleCookingVideoRectSync();
     }
 
+    final screenClass = SleraBreakpoints.of(context);
+    final isMini = screenClass.isMini;
+    final isPhone = screenClass.isPhone;
+    final alarmActionBg = AppColors.textOnPrimary.withValues(alpha: 0.18);
+
+    List<Widget> buildAppBarActions() {
+      if (!isPhone) {
+        return [
+          SleraIconButton.tonal(
+            appIcon: AppIcons.textFormatSize,
+            selected: session.largeTypeMode,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+            tooltip: t.cookingLargeTypeMode,
+            onPressed: () => ref
+                .read(cookingProvider.notifier)
+                .toggleLargeTypeMode(widget.recipe.id),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          SleraIconButton.tonal(
+            appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
+            selected: session.handsFreeMode,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+            tooltip: t.cookingHandsFreeMode,
+            onPressed: () => ref
+                .read(cookingProvider.notifier)
+                .toggleHandsFreeMode(widget.recipe.id),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          SleraIconButton.tonal(
+            appIcon: AppIcons.tasteRescue,
+            selected: true,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : ext.starColor,
+            tooltip: t.tasteRescueTooltip,
+            onPressed: () => TasteRescueSheet.show(
+              context,
+              recipe: widget.recipe,
+              currentStepIndex: session.currentStepIndex,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          if (isAlarmActive) ...[
+            SleraIconButton.tonal(
+              appIcon: AppIcons.bellSlash,
+              selected: true,
+              color: alarmActionBg,
+              onPressed: () => ref
+                  .read(cookingProvider.notifier)
+                  .dismissAlarm(widget.recipe.id),
+              iconColor: AppColors.textOnPrimary,
+              tooltip: t.dismissAlarm,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Consumer(
+            builder: (context, ref, _) {
+              final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+              final householdId = householdKey?.currentHouseholdId;
+              if (!isSharedHouseholdId(householdId)) {
+                return const SizedBox.shrink();
+              }
+
+              final groupCooksAsync = ref.watch(
+                activeHouseholdGroupCooksProvider(householdId!),
+              );
+
+              final hasSession =
+                  groupCooksAsync.value?.any(
+                    (s) => s.recipeId == widget.recipe.id,
+                  ) ??
+                  false;
+
+              if (hasSession) return const SizedBox.shrink();
+
+              return Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: SleraIconButton.tonal(
+                  appIcon: AppIcons.people,
+                  color: isAlarmActive ? alarmActionBg : null,
+                  iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+                  tooltip: t.startGroupCook,
+                  onPressed: () async {
+                    final id = await ref
+                        .read(groupCookControllerProvider)
+                        .startSession(
+                          recipeId: widget.recipe.id,
+                          recipeTitle: widget.recipe.title,
+                        );
+                    if (id != null && context.mounted) {
+                      SleraToast.success(context, t.groupCookStarted);
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+          SleraIconButton.tonal(
+            appIcon: AppIcons.close,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+            tooltip: t.cancel,
+            onPressed: () => _showCancelDialog(context, ref),
+          ),
+        ];
+      }
+
+      const buttonSize = SleraIconButtonSize.small;
+      final gap = isMini ? AppSpacing.xs6 : AppSpacing.sm;
+      return [
+        if (isAlarmActive) ...[
+          SleraIconButton.tonal(
+            size: buttonSize,
+            appIcon: AppIcons.bellSlash,
+            selected: true,
+            color: alarmActionBg,
+            onPressed: () => ref
+                .read(cookingProvider.notifier)
+                .dismissAlarm(widget.recipe.id),
+            iconColor: AppColors.textOnPrimary,
+            tooltip: t.dismissAlarm,
+          ),
+          SizedBox(width: gap),
+        ],
+        if (!isMini) ...[
+          SleraIconButton.tonal(
+            size: buttonSize,
+            appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
+            selected: session.handsFreeMode,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+            tooltip: t.cookingHandsFreeMode,
+            onPressed: () => ref
+                .read(cookingProvider.notifier)
+                .toggleHandsFreeMode(widget.recipe.id),
+          ),
+          SizedBox(width: gap),
+        ],
+        if (!isMini || !isAlarmActive) ...[
+          SleraIconButton.tonal(
+            size: buttonSize,
+            appIcon: AppIcons.tasteRescue,
+            selected: true,
+            color: isAlarmActive ? alarmActionBg : null,
+            iconColor: isAlarmActive ? AppColors.textOnPrimary : ext.starColor,
+            tooltip: t.tasteRescueTooltip,
+            onPressed: () => TasteRescueSheet.show(
+              context,
+              recipe: widget.recipe,
+              currentStepIndex: session.currentStepIndex,
+            ),
+          ),
+          SizedBox(width: gap),
+        ],
+        Consumer(
+          builder: (context, ref, _) {
+            final householdKey = ref.watch(currentUserHouseholdKeyProvider);
+            final householdId = householdKey?.currentHouseholdId;
+            final canStartGroupCook =
+                isSharedHouseholdId(householdId) &&
+                !(ref
+                        .watch(activeHouseholdGroupCooksProvider(householdId!))
+                        .value
+                        ?.any((s) => s.recipeId == widget.recipe.id) ??
+                    false);
+
+            return SleraHeaderPopupButton<String>(
+              size: buttonSize,
+              appIcon: AppIcons.more,
+              tooltip: t.menu,
+              color: isAlarmActive ? alarmActionBg : null,
+              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
+              onSelected: (value) async {
+                switch (value) {
+                  case 'largeType':
+                    ref
+                        .read(cookingProvider.notifier)
+                        .toggleLargeTypeMode(widget.recipe.id);
+                    break;
+                  case 'handsFree':
+                    ref
+                        .read(cookingProvider.notifier)
+                        .toggleHandsFreeMode(widget.recipe.id);
+                    break;
+                  case 'tasteRescue':
+                    TasteRescueSheet.show(
+                      context,
+                      recipe: widget.recipe,
+                      currentStepIndex: session.currentStepIndex,
+                    );
+                    break;
+                  case 'groupCook':
+                    final id = await ref
+                        .read(groupCookControllerProvider)
+                        .startSession(
+                          recipeId: widget.recipe.id,
+                          recipeTitle: widget.recipe.title,
+                        );
+                    if (id != null && context.mounted) {
+                      SleraToast.success(context, t.groupCookStarted);
+                    }
+                    break;
+                  case 'cancel':
+                    _showCancelDialog(context, ref);
+                    break;
+                }
+              },
+              itemBuilder: (popupContext) => [
+                PopupMenuItem<String>(
+                  value: 'largeType',
+                  child: Row(
+                    children: [
+                      AppIcon(
+                        AppIcons.textFormatSize,
+                        selected: session.largeTypeMode,
+                        size: AppIconSize.inline,
+                        color: session.largeTypeMode
+                            ? ext.primaryText
+                            : ext.textPrimary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          t.cookingLargeTypeMode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (session.largeTypeMode) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        AppIcon(
+                          AppIcons.check,
+                          size: AppIconSize.inline,
+                          color: ext.primaryText,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (isMini)
+                  PopupMenuItem<String>(
+                    value: 'handsFree',
+                    child: Row(
+                      children: [
+                        AppIcon(
+                          session.handsFreeMode
+                              ? AppIcons.mic
+                              : AppIcons.micMuted,
+                          selected: session.handsFreeMode,
+                          size: AppIconSize.inline,
+                          color: session.handsFreeMode
+                              ? ext.primaryText
+                              : ext.textPrimary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            t.cookingHandsFreeMode,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (session.handsFreeMode) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          AppIcon(
+                            AppIcons.check,
+                            size: AppIconSize.inline,
+                            color: ext.primaryText,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (isMini && isAlarmActive)
+                  PopupMenuItem<String>(
+                    value: 'tasteRescue',
+                    child: Row(
+                      children: [
+                        AppIcon(
+                          AppIcons.tasteRescue,
+                          selected: true,
+                          size: AppIconSize.inline,
+                          color: ext.starColor,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            t.tasteRescueTooltip,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (canStartGroupCook)
+                  PopupMenuItem<String>(
+                    value: 'groupCook',
+                    child: Row(
+                      children: [
+                        AppIcon(
+                          AppIcons.people,
+                          size: AppIconSize.inline,
+                          color: ext.textPrimary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            t.startGroupCook,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                PopupMenuItem<String>(
+                  value: 'cancel',
+                  child: Row(
+                    children: [
+                      AppIcon(
+                        AppIcons.close,
+                        size: AppIconSize.inline,
+                        color: ext.errorText,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          t.cancel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: ext.errorText),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ];
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -1174,6 +1532,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
           surfaceTintColor: AppColors.transparent,
           scrolledUnderElevation: 0,
           leadingWidth: SleraBackButton.appBarLeadingWidth,
+          titleSpacing: isMini ? AppSpacing.sm : null,
+          actionsPadding: isPhone
+              ? EdgeInsetsDirectional.only(
+                  end: isMini ? AppSpacing.sm : AppSpacing.base,
+                )
+              : null,
           leading: SleraBackButton(
             backgroundColor: isAlarmActive
                 ? AppColors.textOnPrimary.withValues(alpha: 0.18)
@@ -1211,113 +1575,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               ),
             ],
           ),
-          actions: [
-            SleraIconButton.tonal(
-              appIcon: AppIcons.textFormatSize,
-              selected: session.largeTypeMode,
-              color: isAlarmActive
-                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
-                  : null,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              tooltip: t.cookingLargeTypeMode,
-              onPressed: () => ref
-                  .read(cookingProvider.notifier)
-                  .toggleLargeTypeMode(widget.recipe.id),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            SleraIconButton.tonal(
-              appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
-              selected: session.handsFreeMode,
-              color: isAlarmActive
-                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
-                  : null,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              tooltip: t.cookingHandsFreeMode,
-              onPressed: () => ref
-                  .read(cookingProvider.notifier)
-                  .toggleHandsFreeMode(widget.recipe.id),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            SleraIconButton.tonal(
-              appIcon: AppIcons.tasteRescue,
-              selected: true,
-              color: isAlarmActive
-                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
-                  : null,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : ext.starColor,
-              tooltip: t.tasteRescueTooltip,
-              onPressed: () => TasteRescueSheet.show(
-                context,
-                recipe: widget.recipe,
-                currentStepIndex: session.currentStepIndex,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            if (isAlarmActive) ...[
-              SleraIconButton.tonal(
-                appIcon: AppIcons.bellSlash,
-                selected: true,
-                color: AppColors.textOnPrimary.withValues(alpha: 0.18),
-                onPressed: () => ref
-                    .read(cookingProvider.notifier)
-                    .dismissAlarm(widget.recipe.id),
-                iconColor: AppColors.textOnPrimary,
-                tooltip: t.dismissAlarm,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-            Consumer(
-              builder: (context, ref, _) {
-                final householdKey = ref.watch(currentUserHouseholdKeyProvider);
-                final householdId = householdKey?.currentHouseholdId;
-                if (!isSharedHouseholdId(householdId)) {
-                  return const SizedBox.shrink();
-                }
-
-                final groupCooksAsync = ref.watch(
-                  activeHouseholdGroupCooksProvider(householdId!),
-                );
-
-                final hasSession = groupCooksAsync.value?.any(
-                  (s) => s.recipeId == widget.recipe.id,
-                ) ?? false;
-
-                if (hasSession) return const SizedBox.shrink();
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: SleraIconButton.tonal(
-                    appIcon: AppIcons.people,
-                    color: isAlarmActive
-                        ? AppColors.textOnPrimary.withValues(alpha: 0.18)
-                        : null,
-                    iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-                    tooltip: t.startGroupCook,
-                    onPressed: () async {
-                      final id = await ref
-                          .read(groupCookControllerProvider)
-                          .startSession(
-                            recipeId: widget.recipe.id,
-                            recipeTitle: widget.recipe.title,
-                          );
-                      if (id != null && context.mounted) {
-                        SleraToast.success(context, t.groupCookStarted);
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-            SleraIconButton.tonal(
-              appIcon: AppIcons.close,
-              color: isAlarmActive
-                  ? AppColors.textOnPrimary.withValues(alpha: 0.18)
-                  : null,
-              iconColor: isAlarmActive ? AppColors.textOnPrimary : null,
-              tooltip: t.cancel,
-              onPressed: () => _showCancelDialog(context, ref),
-            ),
-          ],
+          actions: buildAppBarActions(),
         ),
         body: LayoutBuilder(
           builder: (context, constraints) {
@@ -1340,9 +1598,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
             final handsFreeSpacer = useWideStation
                 ? AppSpacing.xl
                 : AppSpacing.huge + AppSpacing.xxxl;
+            final stageHorizontalPadding = useWideStation
+                ? AppSpacing.xxl
+                : (isMini ? AppSpacing.screenPadding : AppSpacing.xl);
             final stepPadding = EdgeInsets.symmetric(
-              horizontal: useWideStation ? AppSpacing.xxl : AppSpacing.xl,
-              vertical: AppSpacing.xl,
+              horizontal: stageHorizontalPadding,
+              vertical: isMini ? AppSpacing.md : AppSpacing.xl,
             );
 
             final cookingStage = Stack(
@@ -1559,33 +1820,52 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                           session.recipe.sourceUrl!,
                                         ));
                                 final maxAllowedHeight = math.max(
-                                  180.0,
+                                  160.0,
                                   constraints.maxHeight * 0.62,
                                 );
                                 final double inlineHeight;
                                 if (isPortrait) {
+                                  final minCollapsed =
+                                      constraints.maxHeight < 560
+                                      ? 160.0
+                                      : 210.0;
+                                  final maxCollapsed =
+                                      constraints.maxHeight < 560
+                                      ? 210.0
+                                      : 270.0;
+                                  final minExpanded = math.min(
+                                    320.0,
+                                    maxAllowedHeight,
+                                  );
                                   inlineHeight = _isCookingVideoExpanded
                                       ? (useWideStation
                                             ? 440.0
                                             : (constraints.maxHeight * 0.54)
-                                                  .clamp(320.0, maxAllowedHeight)
+                                                  .clamp(
+                                                    minExpanded,
+                                                    maxAllowedHeight,
+                                                  )
                                                   .toDouble())
                                       : (useWideStation
                                             ? 300.0
                                             : (constraints.maxHeight * 0.34)
-                                                  .clamp(210.0, 270.0)
+                                                  .clamp(
+                                                    minCollapsed,
+                                                    maxCollapsed,
+                                                  )
                                                   .toDouble());
                                 } else {
                                   final baseWidth = useWideStation
                                       ? 560.0
                                       : math.max(
-                                          280.0,
+                                          240.0,
                                           constraints.maxWidth -
                                               AppSpacing.md * 2,
                                         );
+                                  final minLandscape = isMini ? 150.0 : 180.0;
                                   inlineHeight = (baseWidth * (9 / 16))
                                       .clamp(
-                                        180.0,
+                                        minLandscape,
                                         _isCookingVideoExpanded ? 320.0 : 230.0,
                                       )
                                       .toDouble();
@@ -1630,9 +1910,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                 if (activeStep != null)
                                   Padding(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: useWideStation
-                                          ? AppSpacing.xxl
-                                          : AppSpacing.xl,
+                                      horizontal: stageHorizontalPadding,
                                       vertical: AppSpacing.md,
                                     ),
                                     child: AnimatedSwitcher(
@@ -1667,8 +1945,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                     session: session,
                                     steps: steps,
                                     isAlarmActive: isAlarmActive,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xl,
+                                    useWideStation: useWideStation,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: stageHorizontalPadding,
                                     ),
                                   ),
                                 ],
@@ -1750,10 +2029,11 @@ class _CookingPageState extends ConsumerState<CookingPage>
                             session: session,
                             steps: steps,
                             isAlarmActive: isAlarmActive,
+                            useWideStation: useWideStation,
                             padding: EdgeInsets.fromLTRB(
-                              AppSpacing.xl,
+                              stageHorizontalPadding,
                               0,
-                              AppSpacing.xl,
+                              stageHorizontalPadding,
                               bottomInset,
                             ),
                           ),
@@ -2012,6 +2292,10 @@ class CookingIngredientsSheet extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final sheetHorizontalPadding = isMini
+        ? AppSpacing.screenPadding
+        : AppSpacing.xl;
     final scaledTitleHeight = MediaQuery.textScalerOf(context).scale(32.0);
     final minExpandedLayoutHeight = 32.0 + math.max(36.0, scaledTitleHeight);
 
@@ -2044,7 +2328,7 @@ class CookingIngredientsSheet extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            padding: EdgeInsets.symmetric(horizontal: sheetHorizontalPadding),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -2109,7 +2393,7 @@ class CookingIngredientsSheet extends StatelessWidget {
                     personalization: personalization,
                     languageCode: languageCode,
                     scrollController: scrollController,
-                    horizontalPadding: AppSpacing.xl,
+                    horizontalPadding: sheetHorizontalPadding,
                   ),
                 ),
               ],
@@ -2141,7 +2425,7 @@ class _CookingIngredientsPanel extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
-    return ColoredBox(
+    return Material(
       color: ext.cardColor,
       child: SafeArea(
         top: false,

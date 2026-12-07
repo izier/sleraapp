@@ -516,6 +516,7 @@ service cloud.firestore {
           'checkedIngredients',
           'adjustedQuantities',
           'updatedAt',
+          'startedAt',
           'alarmActive',
           'handsFreeMode',
           'largeTypeMode',
@@ -528,6 +529,7 @@ service cloud.firestore {
         && validOptionalList('checkedIngredients', 200)
         && validOptionalMap('adjustedQuantities', 200)
         && validOptionalTimestamp('updatedAt')
+        && validOptionalTimestamp('startedAt')
         && validOptionalBool('alarmActive')
         && validOptionalBool('handsFreeMode')
         && validOptionalBool('largeTypeMode')

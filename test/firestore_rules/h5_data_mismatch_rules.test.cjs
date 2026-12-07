@@ -860,6 +860,119 @@ describe('H5 Firestore data contract mismatch rules', function () {
       updateDoc(doc(aliceDb, 'video_posts/post_1'), {repostsCount: 4}),
     );
   });
+
+  it('allows owner active cooking sessions with optional startedAt while rejecting invalid types, extra fields, and non-owners', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+    const sessionRef = doc(aliceDb, 'users/alice/active_cooking_sessions/recipe_1');
+    const bobSessionRef = doc(bobDb, 'users/alice/active_cooking_sessions/recipe_1');
+    const startedAt = Timestamp.fromDate(new Date('2026-06-04T00:00:00Z'));
+
+    // Owner create with startedAt Timestamp (matching RecipeCookingState.toMap())
+    await assertSucceeds(
+      setDoc(
+        sessionRef,
+        activeCookingSession({
+          recipeId: 'recipe_1',
+          startedAt,
+        }),
+      ),
+    );
+
+    // Owner update with startedAt Timestamp
+    await assertSucceeds(
+      updateDoc(sessionRef, {
+        currentStepIndex: 1,
+        startedAt,
+        updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:05:00Z')),
+      }),
+    );
+
+    // Owner create and update with startedAt: null
+    const nullSessionRef = doc(
+      aliceDb,
+      'users/alice/active_cooking_sessions/recipe_null',
+    );
+    await assertSucceeds(
+      setDoc(
+        nullSessionRef,
+        activeCookingSession({
+          recipeId: 'recipe_null',
+          startedAt: null,
+        }),
+      ),
+    );
+    await assertSucceeds(
+      updateDoc(nullSessionRef, {
+        currentStepIndex: 2,
+        startedAt: null,
+      }),
+    );
+
+    // Owner create and update with omitted startedAt
+    const omittedSessionRef = doc(
+      aliceDb,
+      'users/alice/active_cooking_sessions/recipe_omitted',
+    );
+    const omittedPayload = activeCookingSession({recipeId: 'recipe_omitted'});
+    delete omittedPayload.startedAt;
+    await assertSucceeds(setDoc(omittedSessionRef, omittedPayload));
+    await assertSucceeds(
+      updateDoc(omittedSessionRef, {
+        currentStepIndex: 1,
+      }),
+    );
+
+    // Owner DENIED when startedAt is invalid type (string or number)
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/alice/active_cooking_sessions/recipe_bad_str'),
+        activeCookingSession({
+          recipeId: 'recipe_bad_str',
+          startedAt: '2026-06-04T00:00:00Z',
+        }),
+      ),
+    );
+    await assertFails(
+      updateDoc(sessionRef, {
+        startedAt: 1770000000000,
+      }),
+    );
+
+    // Owner DENIED when an unallowed field is included on create or update
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/alice/active_cooking_sessions/recipe_extra'),
+        activeCookingSession({
+          recipeId: 'recipe_extra',
+          extraField: 'unexpected',
+        }),
+      ),
+    );
+    await assertFails(
+      updateDoc(sessionRef, {
+        extraField: 'unexpected',
+      }),
+    );
+
+    // Non-owner signed-in user DENIED read and write
+    await assertFails(getDoc(bobSessionRef));
+    await assertFails(
+      setDoc(
+        bobSessionRef,
+        activeCookingSession({
+          recipeId: 'recipe_1',
+          startedAt,
+        }),
+      ),
+    );
+    await assertFails(
+      updateDoc(bobSessionRef, {
+        currentStepIndex: 2,
+      }),
+    );
+    await assertFails(deleteDoc(bobSessionRef));
+  });
 });
 
 function chatRoom() {
@@ -1116,6 +1229,36 @@ function shoppingItem(overrides = {}) {
     city: null,
     district: null,
     subdistrict: null,
+    ...overrides,
+  };
+}
+
+function activeCookingSession(overrides = {}) {
+  return {
+    recipeId: 'recipe_1',
+    currentStepIndex: 0,
+    timers: [
+      {
+        id: 'step_0_timer_0',
+        duration: 300,
+        remaining: 300,
+        isRunning: false,
+        startTime: null,
+        remainingAtStart: null,
+      },
+    ],
+    checkedIngredients: ['ing_1'],
+    adjustedQuantities: {ing_1: 500},
+    updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    startedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    alarmActive: false,
+    handsFreeMode: false,
+    largeTypeMode: false,
+    recipeSnapshotVersion: 1,
+    recipeSnapshot: {
+      id: 'recipe_1',
+      title: 'Lamb Curry',
+    },
     ...overrides,
   };
 }

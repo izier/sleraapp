@@ -39,6 +39,7 @@ class NotificationPage extends ConsumerWidget {
     final hasNotifications =
         notificationsAsync.asData?.value.isNotEmpty ?? false;
     final width = MediaQuery.sizeOf(context).width;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
 
     return Scaffold(
@@ -54,6 +55,9 @@ class NotificationPage extends ConsumerWidget {
             backgroundColor: ext.bgColor,
             surfaceTintColor: AppColors.transparent,
             scrolledUnderElevation: 0,
+            actionsPadding: EdgeInsetsDirectional.only(
+              end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+            ),
             actions: [
               SleraIconButton.tonal(
                 onPressed: hasNotifications
@@ -72,7 +76,7 @@ class NotificationPage extends ConsumerWidget {
                 appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
               SleraIconButton.tonal(
                 onPressed: hasNotifications
                     ? () => _showClearAllDialog(context, ref)
@@ -108,6 +112,7 @@ class NotificationPage extends ConsumerWidget {
                 if (groupItems != null && groupItems.isNotEmpty) {
                   items.add(
                     AdaptiveContentWidth(
+                      maxWidth: 720,
                       child: SleraSectionHeader(
                         title: section,
                         dense: true,
@@ -121,6 +126,7 @@ class NotificationPage extends ConsumerWidget {
                   for (final notification in groupItems) {
                     items.add(
                       AdaptiveContentWidth(
+                        maxWidth: 720,
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                         child: _NotificationTile(notification: notification),
                       ),

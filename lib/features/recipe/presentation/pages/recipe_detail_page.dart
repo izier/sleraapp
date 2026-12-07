@@ -694,9 +694,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           const Scaffold(body: Center(child: AppleLoadingIndicator())),
       error: (e, _) => Scaffold(
         body: Center(
-          child: AppEmptyState.error(
-            title: t.couldNotLoadRecipes,
-            message: e.toString(),
+          child: AdaptiveContentWidth(
+            maxWidth: 640,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: AppEmptyState.error(
+              title: t.couldNotLoadRecipes,
+              message: e.toString(),
+            ),
           ),
         ),
       ),
@@ -704,10 +708,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         if (recipe == null) {
           return Scaffold(
             body: Center(
-              child: AppEmptyState(
-                iconPair: AppIcons.search,
-                title: t.errorSomethingWentWrong,
-                message: t.recipeNotFound,
+              child: AdaptiveContentWidth(
+                maxWidth: 640,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: AppEmptyState(
+                  iconPair: AppIcons.search,
+                  title: t.errorSomethingWentWrong,
+                  message: t.recipeNotFound,
+                ),
               ),
             ),
           );
@@ -937,7 +945,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             toolbarHeight: _toolbarHeight,
                             collapsedHeight: _toolbarHeight,
                             expandedHeight: mobileHeroExpandedHeight,
-                            leadingWidth: AppSpacing.xxl + AppSpacing.md,
+                            leadingWidth: SleraBackButton.appBarLeadingWidth,
                             title: AnimatedOpacity(
                               duration: AppAnimations.fast,
                               opacity: showCollapsedTitle ? 1.0 : 0.0,
@@ -1338,10 +1346,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                         .tabularFigures(),
                                   ),
                                   const SizedBox(width: AppSpacing.xs6),
-                                  Text(
-                                    '($count ${count == 1 ? t.review : t.reviews})',
-                                    style: AppTypography.caption1.copyWith(
-                                      color: ext.textSecondary,
+                                  Flexible(
+                                    child: Text(
+                                      '($count ${count == 1 ? t.review : t.reviews})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.caption1.copyWith(
+                                        color: ext.textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1545,7 +1557,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   }) {
     final screenSize = MediaQuery.sizeOf(context);
     final safePadding = MediaQuery.paddingOf(context);
-    final bottomReserve = FloatingNavBar.totalHeight(context) + AppSpacing.lg;
+    final bottomReserve = useTwoPane
+        ? AppSpacing.lg
+        : FloatingNavBar.totalHeight(context) + AppSpacing.lg;
     final inlineHeight = StepVideoSync.preferredInlineHeight(
       context,
       videoUrl: sharedVideoUrl,
@@ -2034,7 +2048,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ),
         vertical: AppSpacing.md,
       ),
-      child: Column(
+      child: AdaptiveContentWidth(
+        maxWidth: 720,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Builder(
@@ -2081,6 +2097,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         ],
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.xs),
                     SleraButton.tonal(
                       onPressed: () => _addMissingIngredients(displayRecipe),
                       size: SleraButtonSize.small,
@@ -2101,15 +2118,25 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t.ingredients, style: AppTypography.title3Emphasized),
-              _Metric(
-                svgAsset: SleraIcons.person_2,
-                label: (recipe.servings * finalScale).round() != recipe.servings
-                    ? '${friendlyServingsLabel(t, (recipe.servings * finalScale).round())} · ${t.servingsScaledFrom(recipe.servings)}'
-                    : friendlyServingsLabel(
-                        t,
-                        (recipe.servings * finalScale).round(),
-                      ),
+              Flexible(
+                child: Text(
+                  t.ingredients,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.title3Emphasized,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: _Metric(
+                  svgAsset: SleraIcons.person_2,
+                  label: (recipe.servings * finalScale).round() != recipe.servings
+                      ? '${friendlyServingsLabel(t, (recipe.servings * finalScale).round())} · ${t.servingsScaledFrom(recipe.servings)}'
+                      : friendlyServingsLabel(
+                          t,
+                          (recipe.servings * finalScale).round(),
+                        ),
+                ),
               ),
             ],
           ),
@@ -2152,6 +2179,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
+      ),
     );
   }
 
@@ -2175,23 +2203,26 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ),
         vertical: AppSpacing.md,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.steps, style: AppTypography.title3Emphasized),
-          const SizedBox(height: AppSpacing.sm),
-          for (var index = 0; index < displayRecipe.steps.length; index++)
-            _StepItem(
-              index: index,
-              step: displayRecipe.steps[index],
-              sharedVideoUrl: sharedVideoUrl,
-              activeVideoTimestamp: _activeStepVideoTimestamp,
-              onSelectSharedTimestamp: _jumpToStepTimestamp,
-            ),
-          const SizedBox(height: AppSpacing.lg),
-          _CookRatingsSection(recipe: recipe),
-          SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
-        ],
+      child: AdaptiveContentWidth(
+        maxWidth: 720,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t.steps, style: AppTypography.title3Emphasized),
+            const SizedBox(height: AppSpacing.sm),
+            for (var index = 0; index < displayRecipe.steps.length; index++)
+              _StepItem(
+                index: index,
+                step: displayRecipe.steps[index],
+                sharedVideoUrl: sharedVideoUrl,
+                activeVideoTimestamp: _activeStepVideoTimestamp,
+                onSelectSharedTimestamp: _jumpToStepTimestamp,
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            _CookRatingsSection(recipe: recipe),
+            SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
+          ],
+        ),
       ),
     );
   }
@@ -2221,9 +2252,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         ),
         vertical: AppSpacing.md,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: AdaptiveContentWidth(
+        maxWidth: 720,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           if (!isVariationDerived) ...[
             Text(t.variations, style: AppTypography.title3Emphasized),
             const SizedBox(height: AppSpacing.sm),
@@ -2348,6 +2381,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           SizedBox(height: FloatingNavBar.totalHeight(context) + 70),
         ],
       ),
+      ),
     );
   }
 
@@ -2378,12 +2412,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   }) {
     final ext = AppThemeExtension.of(context);
     return Scaffold(
-      bottomNavigationBar: _buildBottomCtaBar(
-        context: context,
-        activeDisplay: displayRecipe,
-        t: t,
-        theme: theme,
-      ),
       appBar: AppBar(
         backgroundColor: ext.bgColor,
         surfaceTintColor: AppColors.transparent,
@@ -2407,6 +2435,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       ),
       body: SafeArea(
         child: AdaptiveContentWidth(
+          maxWidth: SleraBreakpoints.workspaceMaxWidth,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding,
@@ -2674,6 +2703,41 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             },
                           ),
                           const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SleraButton.filled(
+                                onPressed: () {
+                                  ref
+                                      .read(cookingProvider.notifier)
+                                      .startCooking(displayRecipe);
+                                  context.push(
+                                    RouteNames.cooking,
+                                    extra: displayRecipe,
+                                  );
+                                },
+                                icon: const AppIcon(
+                                  AppIcons.cook,
+                                  selected: true,
+                                  size: AppIconSize.inline,
+                                ),
+                                label: t.startCookingCta,
+                              ),
+                              SleraIconButton.outlined(
+                                onPressed: () =>
+                                    _addMissingIngredients(displayRecipe),
+                                size: SleraIconButtonSize.large,
+                                appIcon: const AppIconPair.svg(
+                                  svgOutline: SleraIcons.cart_badge_plus,
+                                  svgFill: SleraIcons.cart_badge_plus,
+                                ),
+                                tooltip: t.addMissingToShoppingTooltip,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
                           RecipeTrustLabels(recipe: recipe),
                           const SizedBox(height: AppSpacing.md),
                           if (displayRecipe.tags.isNotEmpty) ...[
@@ -2854,6 +2918,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                               ),
                             ),
                           ],
+                          const SizedBox(height: AppSpacing.xxl),
                           ],
                         ),
                       ),
@@ -2993,7 +3058,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             ),
                             if (!isVariationDerived &&
                                 (matchedProhibitions.isNotEmpty ||
-                                    matchedAllergens.isNotEmpty))
+                                    matchedAllergens.isNotEmpty)) ...[
+                              const SizedBox(width: AppSpacing.sm),
                               SleraButton.tonal(
                                 size: SleraButtonSize.small,
                                 backgroundColor: ext.aiBg,
@@ -3009,6 +3075,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                 ),
                                 label: t.personalizeWithAi,
                               ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -3072,6 +3139,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                             );
                           },
                         ),
+                        const SizedBox(height: AppSpacing.xxl),
                       ],
                     ),
                   ),
@@ -3965,35 +4033,39 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     required AppLocalizations t,
     required ThemeData theme,
   }) {
+    final isMediumUp = SleraBreakpoints.of(context).isMediumUp;
     return SleraBottomActionBar(
-      child: Row(
-        children: [
-          SleraIconButton.outlined(
-            onPressed: () => _addMissingIngredients(activeDisplay),
-            size: SleraIconButtonSize.large,
-            appIcon: const AppIconPair.svg(
-              svgOutline: SleraIcons.cart_badge_plus,
-              svgFill: SleraIcons.cart_badge_plus,
-            ),
-            tooltip: t.addMissingToShoppingTooltip,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: SleraButton.filled(
-              onPressed: () {
-                ref.read(cookingProvider.notifier).startCooking(activeDisplay);
-                context.push(RouteNames.cooking, extra: activeDisplay);
-              },
-              icon: const AppIcon(
-                AppIcons.cook,
-                selected: true,
-                size: AppIconSize.inline,
+      child: AdaptiveContentWidth(
+        maxWidth: isMediumUp ? 640.0 : double.infinity,
+        child: Row(
+          children: [
+            SleraIconButton.outlined(
+              onPressed: () => _addMissingIngredients(activeDisplay),
+              size: SleraIconButtonSize.large,
+              appIcon: const AppIconPair.svg(
+                svgOutline: SleraIcons.cart_badge_plus,
+                svgFill: SleraIcons.cart_badge_plus,
               ),
-              label: t.startCookingCta,
-              width: double.infinity,
+              tooltip: t.addMissingToShoppingTooltip,
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: SleraButton.filled(
+                onPressed: () {
+                  ref.read(cookingProvider.notifier).startCooking(activeDisplay);
+                  context.push(RouteNames.cooking, extra: activeDisplay);
+                },
+                icon: const AppIcon(
+                  AppIcons.cook,
+                  selected: true,
+                  size: AppIconSize.inline,
+                ),
+                label: t.startCookingCta,
+                width: double.infinity,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4397,31 +4469,44 @@ class _StepItem extends ConsumerWidget {
                 ),
                 if (step.imageUrls.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                    height: 200,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      clipBehavior: Clip.none,
-                      itemCount: step.imageUrls.length,
-                      itemBuilder: (context, i) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.sm),
-                          child: SizedBox(
-                            width: 280,
-                            height: 200,
-                            child: RecipeImage(
-                              url: step.imageUrls[i],
-                              width: 280,
-                              height: 200,
-                              borderRadius: AppRadius.lgRadius,
-                              enableFullscreen: true,
-                              galleryUrls: step.imageUrls,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  Builder(
+                    builder: (context) {
+                      final screenClass = SleraBreakpoints.of(context);
+                      final thumbWidth = screenClass.isMini
+                          ? 200.0
+                          : (screenClass.isCompact ? 240.0 : 280.0);
+                      final thumbHeight = screenClass.isMini
+                          ? 148.0
+                          : (screenClass.isCompact ? 172.0 : 200.0);
+                      return SizedBox(
+                        height: thumbHeight,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          clipBehavior: Clip.none,
+                          itemCount: step.imageUrls.length,
+                          itemBuilder: (context, i) {
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                right: AppSpacing.sm,
+                              ),
+                              child: SizedBox(
+                                width: thumbWidth,
+                                height: thumbHeight,
+                                child: RecipeImage(
+                                  url: step.imageUrls[i],
+                                  width: thumbWidth,
+                                  height: thumbHeight,
+                                  borderRadius: AppRadius.lgRadius,
+                                  enableFullscreen: true,
+                                  galleryUrls: step.imageUrls,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
                   ),
                 ],
                 if (showInlineDistinctVideo) ...[
@@ -4561,6 +4646,10 @@ class _IngredientListItem extends ConsumerWidget {
       );
     }
 
+    final screenClass = SleraBreakpoints.of(context);
+    final isPhone = screenClass.isPhone;
+    final isMini = screenClass.isMini;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
@@ -4639,14 +4728,14 @@ class _IngredientListItem extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (isSwitched) ...[
+                        if (!isPhone && isSwitched) ...[
                           const SizedBox(width: AppSpacing.xs),
                           SleraBadge(
                             label: t.switchedBadge,
                             tone: SleraBadgeTone.success,
                             compact: true,
                           ),
-                        ] else if (violations.isNotEmpty) ...[
+                        ] else if (!isPhone && violations.isNotEmpty) ...[
                           const SizedBox(width: AppSpacing.xs),
                           SleraBadge(
                             icon: AppIcons.info,
@@ -4675,10 +4764,60 @@ class _IngredientListItem extends ConsumerWidget {
                           color: ext.textSecondary,
                         ),
                       ),
+                    if (isPhone &&
+                        (isSwitched ||
+                            violations.isNotEmpty ||
+                            statusLabel != null ||
+                            (priceLabel != null && priceLabel!.isNotEmpty))) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xxs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (isSwitched)
+                            SleraBadge(
+                              label: t.switchedBadge,
+                              tone: SleraBadgeTone.success,
+                              compact: true,
+                            )
+                          else if (violations.isNotEmpty)
+                            SleraBadge(
+                              icon: AppIcons.info,
+                              label: t.swappableBadge,
+                              tone: SleraBadgeTone.warning,
+                              compact: true,
+                            ),
+                          if (statusLabel != null)
+                            SleraBadge(
+                              label: statusLabel!,
+                              tone: status == 'in_stock'
+                                  ? SleraBadgeTone.success
+                                  : (status == 'unsure'
+                                        ? SleraBadgeTone.warning
+                                        : SleraBadgeTone.neutral),
+                              compact: true,
+                            ),
+                          if (priceLabel != null && priceLabel!.isNotEmpty)
+                            Text(
+                              priceSourceLabel != null &&
+                                      priceSourceLabel!.isNotEmpty
+                                  ? '${priceLabel!} · ${priceSourceLabel!}'
+                                  : priceLabel!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption2Emphasized
+                                  .copyWith(color: ext.primaryText)
+                                  .tabularFigures(),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (priceLabel != null && priceLabel!.isNotEmpty) ...[
+              if (!isPhone && priceLabel != null && priceLabel!.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.xs),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -4704,7 +4843,7 @@ class _IngredientListItem extends ConsumerWidget {
                 ),
                 const SizedBox(width: AppSpacing.xs),
               ],
-              if (statusLabel != null) ...[
+              if (!isPhone && statusLabel != null) ...[
                 SleraBadge(
                   label: statusLabel!,
                   tone: status == 'in_stock'
@@ -4715,7 +4854,7 @@ class _IngredientListItem extends ConsumerWidget {
                   compact: true,
                 ),
               ],
-              const SizedBox(width: AppSpacing.xs),
+              SizedBox(width: isMini ? AppSpacing.xxs : AppSpacing.xs),
               SleraIconButton.ghost(
                 appIcon: AppIcons.tag,
                 tooltip: t.contributePriceTooltip,
@@ -4731,7 +4870,7 @@ class _IngredientListItem extends ConsumerWidget {
                 },
               ),
               if (status != 'in_stock') ...[
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xxs : AppSpacing.sm),
                 SleraIconButton.ghost(
                   appIcon: AppIcons.addToCart,
                   iconColor: ext.primaryText,
@@ -4788,7 +4927,7 @@ class _RecipeMetricRow extends StatelessWidget {
       children: [
         AppIcon(iconPair, size: 16, color: theme.colorScheme.primary),
         const SizedBox(width: AppSpacing.sm),
-        Text(label, style: AppTypography.subheadline),
+        Expanded(child: Text(label, style: AppTypography.subheadline)),
       ],
     );
   }
@@ -4837,11 +4976,15 @@ class _Metric extends StatelessWidget {
       children: [
         AppIcon.svg(svgAsset, size: 12, color: theme.colorScheme.primary),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontSize: 11,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
           ),
         ),
       ],
@@ -4911,97 +5054,116 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
     );
 
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _SocialButton(
-          svgAsset: isLiked ? SleraIcons.heartFill : SleraIcons.heart,
-          label: '$likesCount',
-          color: isLiked ? ext.errorText : null,
-          onTap: () {
-            if (!requireSignedInUser(context, ref)) return;
-            social.toggleLike(recipe.id, isLiked);
-          },
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: isLiked ? SleraIcons.heartFill : SleraIcons.heart,
+            label: '$likesCount',
+            color: isLiked ? ext.errorText : null,
+            onTap: () {
+              if (!requireSignedInUser(context, ref)) return;
+              social.toggleLike(recipe.id, isLiked);
+            },
+          ),
         ),
-        _SocialButton(
-          svgAsset: SleraIcons.chat_bubble,
-          label: '${recipe.commentsCount}',
-          onTap: () => _showComments(context, recipe),
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: SleraIcons.chat_bubble,
+            label: '${recipe.commentsCount}',
+            onTap: () => _showComments(context, recipe),
+          ),
         ),
-        _SocialButton(
-          svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
-          label: '$repostsCount',
-          color: isReposted ? ext.successText : null,
-          onTap: () async {
-            if (!requireSignedInUser(context, ref)) return;
-            final added = await ref
-                .read(repostControllerProvider)
-                .toggleRepost(
-                  targetId: recipe.id,
-                  targetType: 'recipe',
-                  targetTitle: recipe.title,
-                  targetImageUrl:
-                      recipe.mainImageUrl ??
-                      (recipe.imageUrls.isNotEmpty
-                          ? recipe.imageUrls.first
-                          : null),
-                  originalAuthorId: recipe.authorId,
-                  originalAuthorName:
-                      recipe.authorName ?? recipe.sourceAuthor,
-                );
-            if (context.mounted) {
-              if (added) {
-                SleraToast.success(context, t.repostRecipeSuccess);
-              } else {
-                SleraToast.info(context, t.repostRemoved);
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
+            label: '$repostsCount',
+            color: isReposted ? ext.successText : null,
+            onTap: () async {
+              if (!requireSignedInUser(context, ref)) return;
+              final added = await ref
+                  .read(repostControllerProvider)
+                  .toggleRepost(
+                    targetId: recipe.id,
+                    targetType: 'recipe',
+                    targetTitle: recipe.title,
+                    targetImageUrl:
+                        recipe.mainImageUrl ??
+                        (recipe.imageUrls.isNotEmpty
+                            ? recipe.imageUrls.first
+                            : null),
+                    originalAuthorId: recipe.authorId,
+                    originalAuthorName:
+                        recipe.authorName ?? recipe.sourceAuthor,
+                  );
+              if (context.mounted) {
+                if (added) {
+                  SleraToast.success(context, t.repostRecipeSuccess);
+                } else {
+                  SleraToast.info(context, t.repostRemoved);
+                }
               }
-            }
-          },
+            },
+          ),
         ),
-        _SocialButton(
-          svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
-          label: '',
-          color: isSaved ? ext.primaryText : null,
-          onTap: () {
-            if (!requireSignedInUser(context, ref)) return;
-            final wasSaved = isSaved;
-            social.toggleSave(recipe.id, wasSaved);
-            if (wasSaved) {
-              SleraToast.info(context, t.removedFromSaved);
-            } else {
-              SleraToast.success(
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: isSaved ? SleraIcons.bookmarkFill : SleraIcons.bookmark,
+            label: '',
+            color: isSaved ? ext.primaryText : null,
+            onTap: () {
+              if (!requireSignedInUser(context, ref)) return;
+              final wasSaved = isSaved;
+              social.toggleSave(recipe.id, wasSaved);
+              if (wasSaved) {
+                SleraToast.info(context, t.removedFromSaved);
+              } else {
+                SleraToast.success(
+                  context,
+                  t.recipeSaved,
+                  actionLabel: t.tapToView,
+                  openRoute: RouteNames.saved,
+                );
+              }
+            },
+            onLongPress: () {
+              if (!requireSignedInUser(context, ref)) return;
+              HapticFeedback.mediumImpact();
+              SaveToListSheet.show(
                 context,
-                t.recipeSaved,
-                actionLabel: t.tapToView,
-                openRoute: RouteNames.saved,
+                itemType: SleraListItemType.recipe,
+                refId: recipe.id,
+                title: recipe.title,
+                thumbnailUrl: recipe.mainImageUrl ?? recipe.thumbnailUrl,
+                authorName: recipe.sourceAuthor ?? recipe.authorName,
               );
-            }
-          },
-          onLongPress: () {
-            if (!requireSignedInUser(context, ref)) return;
-            HapticFeedback.mediumImpact();
-            SaveToListSheet.show(
-              context,
-              itemType: SleraListItemType.recipe,
-              refId: recipe.id,
-              title: recipe.title,
-              thumbnailUrl: recipe.mainImageUrl ?? recipe.thumbnailUrl,
-              authorName: recipe.sourceAuthor ?? recipe.authorName,
-            );
-          },
+            },
+          ),
         ),
-        _SocialButton(
-          svgAsset: isPlanned
-              ? SleraIcons.calendar_scheduleFill
-              : SleraIcons.calendar_schedule,
-          label: '',
-          color: isPlanned ? ext.warningText : null,
-          onTap: () => _showPlanOptions(context, ref, t),
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: isPlanned
+                ? SleraIcons.calendar_scheduleFill
+                : SleraIcons.calendar_schedule,
+            label: '',
+            color: isPlanned ? ext.warningText : null,
+            onTap: () => _showPlanOptions(context, ref, t),
+          ),
         ),
-        _SocialButton(
-          svgAsset: SleraIcons.share,
-          label: '',
-          onTap: () => _shareRecipe(context, ref),
+        Flexible(
+          child: _SocialButton(
+            isMini: isMini,
+            svgAsset: SleraIcons.share,
+            label: '',
+            onTap: () => _shareRecipe(context, ref),
+          ),
         ),
       ],
     );
@@ -5303,6 +5465,7 @@ class _SocialButton extends StatelessWidget {
     this.color,
     required this.onTap,
     this.onLongPress,
+    this.isMini = false,
   });
 
   final String svgAsset;
@@ -5310,6 +5473,7 @@ class _SocialButton extends StatelessWidget {
   final Color? color;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final bool isMini;
 
   @override
   Widget build(BuildContext context) {
@@ -5319,10 +5483,13 @@ class _SocialButton extends StatelessWidget {
       onLongPress: onLongPress,
       borderRadius: AppRadius.mdRadius,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        constraints: BoxConstraints(
+          minWidth: isMini ? 36 : 40,
+          minHeight: 40,
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
+          padding: EdgeInsets.symmetric(
+            horizontal: isMini ? AppSpacing.xs : AppSpacing.sm,
             vertical: AppSpacing.xs,
           ),
           child: Row(
@@ -5336,14 +5503,18 @@ class _SocialButton extends StatelessWidget {
               ),
               if (label.isNotEmpty) ...[
                 const SizedBox(width: AppSpacing.xs),
-                Text(
-                  label,
-                  style: AppTypography.labelMedium
-                      .copyWith(
-                        color: color ?? ext.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )
-                      .tabularFigures(),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelMedium
+                        .copyWith(
+                          color: color ?? ext.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        )
+                        .tabularFigures(),
+                  ),
                 ),
               ],
             ],
@@ -5489,38 +5660,50 @@ class _CookRatingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
                 t.plateRatingsAndPlates,
                 style: AppTypography.headline.copyWith(color: ext.primaryText),
               ),
-            ),
-            SleraButton.ghost(
-              size: SleraButtonSize.small,
-              onPressed: () {
-                if (!requireSignedInUser(context, ref)) return;
-                SharePlateSheet.show(
-                  context,
-                  recipeId: recipe.id,
-                  recipeTitle: recipe.title,
-                  startWithRating: true,
-                );
-              },
-              label: t.quoteWithPlateAction,
-            ),
-            if (cards.isNotEmpty)
-              SleraButton.ghost(
-                size: SleraButtonSize.small,
-                onPressed: () => RatingListSheet.show(
-                  context,
-                  recipe.id,
-                  recipeTitle: recipe.title,
-                ),
-                label: t.viewAll,
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SleraButton.ghost(
+                    size: SleraButtonSize.small,
+                    onPressed: () {
+                      if (!requireSignedInUser(context, ref)) return;
+                      SharePlateSheet.show(
+                        context,
+                        recipeId: recipe.id,
+                        recipeTitle: recipe.title,
+                        startWithRating: true,
+                      );
+                    },
+                    label: t.quoteWithPlateAction,
+                  ),
+                  if (cards.isNotEmpty)
+                    SleraButton.ghost(
+                      size: SleraButtonSize.small,
+                      onPressed: () => RatingListSheet.show(
+                        context,
+                        recipe.id,
+                        recipeTitle: recipe.title,
+                      ),
+                      label: t.viewAll,
+                    ),
+                ],
               ),
-          ],
+            ],
+          ),
         ),
         if (cards.isNotEmpty)
           SizedBox(
@@ -5578,7 +5761,7 @@ class _CookRatingCard extends ConsumerWidget {
         : (displayHandle.startsWith('@') ? displayHandle : '@$displayHandle');
 
     return SizedBox(
-      width: 224,
+      width: math.min(224.0, MediaQuery.sizeOf(context).width - 64.0),
       child: SleraCard.elevated(
         margin: const EdgeInsets.only(right: AppSpacing.md),
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -5833,27 +6016,33 @@ class _RecipeCostSummary extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      totalCostLabel,
-                      style: AppTypography.title3Emphasized
-                          .copyWith(color: ext.primaryText)
-                          .tabularFigures(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                Flexible(
+                  flex: 0,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          totalCostLabel,
+                          style: AppTypography.title3Emphasized
+                              .copyWith(color: ext.primaryText)
+                              .tabularFigures(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          t.recipeCostPerServing(perServingLabel),
+                          style: AppTypography.caption2
+                              .copyWith(color: ext.textSecondary)
+                              .tabularFigures(),
+                          textAlign: TextAlign.right,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
-                    Text(
-                      t.recipeCostPerServing(perServingLabel),
-                      style: AppTypography.caption2
-                          .copyWith(color: ext.textSecondary)
-                          .tabularFigures(),
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -6544,6 +6733,7 @@ class RepeatCookBanner extends ConsumerWidget {
               ? ratingValue.toInt().toString()
               : ratingValue.toStringAsFixed(1));
 
+    final isMini = SleraBreakpoints.of(context).isMini;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: SleraCard.tonal(
@@ -6568,7 +6758,8 @@ class RepeatCookBanner extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (formattedRating != null) ...[
+                if (!isMini && formattedRating != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
                   SleraBadge(
                     icon: AppIcons.star,
                     label: t.repeatCookRatingLabel(formattedRating),
@@ -6591,6 +6782,15 @@ class RepeatCookBanner extends ConsumerWidget {
                 ),
               ],
             ),
+            if (isMini && formattedRating != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              SleraBadge(
+                icon: AppIcons.star,
+                label: t.repeatCookRatingLabel(formattedRating),
+                tone: SleraBadgeTone.primary,
+                compact: true,
+              ),
+            ],
             const SizedBox(height: AppSpacing.xs),
             Text(
               latestTweakPlate != null

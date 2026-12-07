@@ -4119,5 +4119,15 @@
   "guestShoppingTitle": "Daftar Belanja Pintar",
   "guestActivityTitle": "Rencana Makan & Statistik",
   "guestChatTitle": "Masak Bersama di Chat",
-  "guestProfileTitle": "Profil Memasak Anda"
+  "guestProfileTitle": "Profil Memasak Anda",
+  "exploreTags": "Jelajahi Tag",
+  "quickActionsTitle": "Aksi Cepat",
+  "pantryReadySummaryTitle": "Siap dari Dapur",
+  "pantryReadySummarySubtitle": "Filter beranda sesuai bahan di dapurmu",
+  "kitchenSearchShort": "Cari",
+  "kitchenAddShort": "Tambah",
+  "kitchenAiChefShort": "Chef AI",
+  "kitchenToolsShort": "Alat",
+  "chatSelectConversationTitle": "Pilih percakapan",
+  "chatSelectConversationBody": "Pilih obrolan di kiri atau mulai pesan baru."
 }

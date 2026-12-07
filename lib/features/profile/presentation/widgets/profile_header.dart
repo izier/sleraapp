@@ -15,6 +15,7 @@ import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../chat/presentation/pages/profile_picture_viewer_page.dart';
@@ -30,132 +31,366 @@ class ProfileHeader extends ConsumerWidget {
   final AppUser user;
   final int recipeCount;
 
+  void _copyProfileLink(BuildContext context, AppLocalizations t) {
+    final handle = user.username.isNotEmpty ? user.username : user.id;
+    Clipboard.setData(
+      ClipboardData(text: 'https://slera.web.app/@$handle'),
+    );
+    SleraToast.success(context, t.profileLinkCopied);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
     final statsAsync = ref.watch(userStatsProvider(user.id));
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final isDesktopViewport = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ── TOP ROW: Avatar on left, Stats on right ──────────────────────────
-        Row(
-          children: [
-            Hero(
-              tag: 'profile_avatar_${user.id}',
-              child: UserAvatar(
-                url: user.avatarUrl,
-                radius: 40,
-                onTap: UserAvatar.hasImage(user.avatarUrl)
-                    ? () => ProfilePictureViewerPage.show(
-                        context,
-                        imageUrl: user.avatarUrl!.trim(),
-                        heroTag: 'profile_avatar_${user.id}',
-                        title: user.displayName.isEmpty
-                            ? user.email
-                            : user.displayName,
-                      )
-                    : null,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopLayout =
+            isDesktopViewport &&
+            (!constraints.hasBoundedWidth || constraints.maxWidth >= 620);
+
+        if (isDesktopLayout) {
+          final avatarRadius =
+              (!constraints.hasBoundedWidth || constraints.maxWidth >= 760)
+              ? 68.0
+              : 56.0;
+          final gap =
+              (!constraints.hasBoundedWidth || constraints.maxWidth >= 760)
+              ? AppSpacing.xxl
+              : AppSpacing.xl;
+          final displayName = user.displayName.isEmpty
+              ? user.email
+              : user.displayName;
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hero(
+                tag: 'profile_avatar_${user.id}',
+                child: UserAvatar(
+                  url: user.avatarUrl,
+                  radius: avatarRadius,
+                  onTap: UserAvatar.hasImage(user.avatarUrl)
+                      ? () => ProfilePictureViewerPage.show(
+                          context,
+                          imageUrl: user.avatarUrl!.trim(),
+                          heroTag: 'profile_avatar_${user.id}',
+                          title: displayName,
+                        )
+                      : null,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(
-              child: statsAsync.when(
-                data: (stats) => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+              SizedBox(width: gap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _StatItem(label: t.statRecipes, value: recipeCount),
-                    _StatItem(
-                      label: t.statFollowers,
-                      value: stats.followers,
-                      onTap: () => context.push(
-                        '/profile/followers/${user.id}?title=${t.statFollowers}',
-                      ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.title2Emphasized.copyWith(
+                                  color: ext.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            UserTierBadge(
+                              tier: user.subscriptionTier,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        SleraButton.tonal(
+                          label: t.editProfile,
+                          size: SleraButtonSize.small,
+                          onPressed: () => context.push(RouteNames.editProfile),
+                        ),
+                        Tooltip(
+                          message: t.saved,
+                          child: SleraButton.tonal(
+                            label: t.saved,
+                            size: SleraButtonSize.small,
+                            icon: AppIcon(
+                              AppIcons.bookmark,
+                              size: AppIconSize.inline,
+                              color: ext.primaryText,
+                            ),
+                            onPressed: () => context.push(RouteNames.saved),
+                          ),
+                        ),
+                        SleraIconButton.tonal(
+                          appIcon: AppIcons.share,
+                          size: SleraIconButtonSize.small,
+                          tooltip: t.shareProfile,
+                          onPressed: () => _copyProfileLink(context, t),
+                        ),
+                        SleraIconButton.tonal(
+                          appIcon: AppIcons.list,
+                          size: SleraIconButtonSize.small,
+                          tooltip: t.settings,
+                          onPressed: () => context.push(RouteNames.profileMenu),
+                        ),
+                      ],
                     ),
-                    _StatItem(
-                      label: t.statFollowing,
-                      value: stats.following,
-                      onTap: () => context.push(
-                        '/profile/following/${user.id}?title=${t.statFollowing}',
+                    if (user.username.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '@${user.username}',
+                        style: AppTypography.subheadline.copyWith(
+                          color: ext.textSecondary,
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    statsAsync.when(
+                      data: (stats) => Wrap(
+                        spacing: AppSpacing.xl,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _DesktopInlineStat(
+                            value: recipeCount,
+                            label: t.statRecipes,
+                          ),
+                          _DesktopInlineStat(
+                            value: stats.followers,
+                            label: t.statFollowers,
+                            onTap: () => context.push(
+                              '/profile/followers/${user.id}?title=${t.statFollowers}',
+                            ),
+                          ),
+                          _DesktopInlineStat(
+                            value: stats.following,
+                            label: t.statFollowing,
+                            onTap: () => context.push(
+                              '/profile/following/${user.id}?title=${t.statFollowing}',
+                            ),
+                          ),
+                        ],
+                      ),
+                      loading: () => Wrap(
+                        spacing: AppSpacing.xl,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          _DesktopInlineStat(
+                            value: recipeCount,
+                            label: t.statRecipes,
+                          ),
+                          _DesktopInlineStat(value: 0, label: t.statFollowers),
+                          _DesktopInlineStat(value: 0, label: t.statFollowing),
+                        ],
+                      ),
+                      error: (_, _) => const SizedBox.shrink(),
                     ),
+                    if (user.bio?.isNotEmpty == true ||
+                        user.location?.isNotEmpty == true ||
+                        user.website?.isNotEmpty == true) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _ProfileDetails(user: user),
+                    ],
                   ],
                 ),
-                loading: () => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _StatItem(label: t.statRecipes, value: recipeCount),
-                    _StatItem(label: t.statFollowers, value: 0),
-                    _StatItem(label: t.statFollowing, value: 0),
-                  ],
-                ),
-                error: (_, _) => const SizedBox.shrink(),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
+            ],
+          );
+        }
 
-        // ── PROFILE DETAILS: Name, Tier Badge, @username, Bio, Chips ──────────
-        Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Flexible(
-              child: Text(
-                user.displayName.isEmpty ? user.email : user.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headline.copyWith(color: ext.textPrimary),
-              ),
+            // ── TOP ROW: Avatar on left, Stats on right ──────────────────────
+            Row(
+              children: [
+                Hero(
+                  tag: 'profile_avatar_${user.id}',
+                  child: UserAvatar(
+                    url: user.avatarUrl,
+                    radius: isMini ? 34 : 40,
+                    onTap: UserAvatar.hasImage(user.avatarUrl)
+                        ? () => ProfilePictureViewerPage.show(
+                            context,
+                            imageUrl: user.avatarUrl!.trim(),
+                            heroTag: 'profile_avatar_${user.id}',
+                            title: user.displayName.isEmpty
+                                ? user.email
+                                : user.displayName,
+                          )
+                        : null,
+                  ),
+                ),
+                SizedBox(width: isMini ? AppSpacing.md : AppSpacing.lg),
+                Expanded(
+                  child: statsAsync.when(
+                    data: (stats) => Row(
+                      children: [
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statRecipes,
+                            value: recipeCount,
+                          ),
+                        ),
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statFollowers,
+                            value: stats.followers,
+                            onTap: () => context.push(
+                              '/profile/followers/${user.id}?title=${t.statFollowers}',
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statFollowing,
+                            value: stats.following,
+                            onTap: () => context.push(
+                              '/profile/following/${user.id}?title=${t.statFollowing}',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    loading: () => Row(
+                      children: [
+                        Expanded(
+                          child: _StatItem(
+                            label: t.statRecipes,
+                            value: recipeCount,
+                          ),
+                        ),
+                        Expanded(
+                          child: _StatItem(label: t.statFollowers, value: 0),
+                        ),
+                        Expanded(
+                          child: _StatItem(label: t.statFollowing, value: 0),
+                        ),
+                      ],
+                    ),
+                    error: (_, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.xs),
-            UserTierBadge(tier: user.subscriptionTier, size: 18),
+            const SizedBox(height: AppSpacing.md),
+
+            // ── PROFILE DETAILS: Name, Tier Badge, @username, Bio, Chips ──────
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    user.displayName.isEmpty ? user.email : user.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.headline.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                UserTierBadge(tier: user.subscriptionTier, size: 18),
+              ],
+            ),
+            if (user.username.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '@${user.username}',
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+            ],
+            if (user.bio?.isNotEmpty == true ||
+                user.location?.isNotEmpty == true ||
+                user.website?.isNotEmpty == true) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _ProfileDetails(user: user),
+            ],
+            const SizedBox(height: AppSpacing.md),
+
+            // ── ACTION BUTTONS: [ Edit Profile ] + [ Share Profile ] ─────────
+            Row(
+              children: [
+                Expanded(
+                  child: SleraButton.tonal(
+                    label: t.editProfile,
+                    size: SleraButtonSize.regular,
+                    width: double.infinity,
+                    onPressed: () => context.push(RouteNames.editProfile),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                SleraIconButton.tonal(
+                  appIcon: AppIcons.share,
+                  size: SleraIconButtonSize.medium,
+                  tooltip: t.shareProfile,
+                  onPressed: () => _copyProfileLink(context, t),
+                ),
+              ],
+            ),
           ],
-        ),
-        if (user.username.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xxs),
+        );
+      },
+    );
+  }
+}
+
+class _DesktopInlineStat extends StatelessWidget {
+  const _DesktopInlineStat({
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final int value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final child = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Text(
-            '@${user.username}',
-            style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+            '$value',
+            style: AppTypography.calloutEmphasized
+                .copyWith(color: ext.textPrimary)
+                .tabularFigures(),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            label,
+            style: AppTypography.callout.copyWith(color: ext.textSecondary),
           ),
         ],
-        if (user.bio?.isNotEmpty == true ||
-            user.location?.isNotEmpty == true ||
-            user.website?.isNotEmpty == true) ...[
-          const SizedBox(height: AppSpacing.xs),
-          _ProfileDetails(user: user),
-        ],
-        const SizedBox(height: AppSpacing.md),
-
-        // ── ACTION BUTTONS: [ Edit Profile ] + [ Share Profile ] ─────────────
-        Row(
-          children: [
-            Expanded(
-              child: SleraButton.tonal(
-                label: t.editProfile,
-                size: SleraButtonSize.regular,
-                width: double.infinity,
-                onPressed: () => context.push(RouteNames.editProfile),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            SleraIconButton.tonal(
-              appIcon: AppIcons.share,
-              size: SleraIconButtonSize.medium,
-              tooltip: t.shareProfile,
-              onPressed: () {
-                final handle = user.username.isNotEmpty
-                    ? user.username
-                    : user.id;
-                Clipboard.setData(
-                  ClipboardData(text: 'https://slera.web.app/@$handle'),
-                );
-                SleraToast.success(context, t.profileLinkCopied);
-              },
-            ),
-          ],
-        ),
-      ],
+      ),
+    );
+    if (onTap == null) return child;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.smRadius,
+      child: child,
     );
   }
 }
@@ -170,28 +405,39 @@ class _StatItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.smRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
+        padding: EdgeInsets.symmetric(
+          horizontal: isMini ? AppSpacing.xs : AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '$value',
-              style: AppTypography.title3Emphasized.copyWith(
-                color: ext.textPrimary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$value',
+                maxLines: 1,
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: ext.textPrimary,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+              ),
             ),
           ],
         ),
@@ -254,12 +500,16 @@ class _InfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final maxTextWidth = (MediaQuery.sizeOf(context).width - 96)
+        .clamp(96.0, 360.0)
+        .toDouble();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         AppIcon(icon, size: AppIconSize.inline, color: ext.textSecondary),
         const SizedBox(width: AppSpacing.xs),
-        Flexible(
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxTextWidth),
           child: Text(
             text,
             maxLines: 1,

@@ -11,6 +11,7 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../layout/slera_breakpoints.dart';
 
 /// Item configuration for a [SleraTabBar].
 class SleraTabItem<T extends Object> {
@@ -51,6 +52,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     this.padding,
     this.isScrollable = false,
     this.collapseInactive,
+    this.desktopAlignment = Alignment.center,
+    this.showDesktopDivider = true,
   }) : tabController = null;
 
   /// Alternative constructor to control a [TabController] (e.g. for [TabBarView]).
@@ -61,6 +64,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     this.padding,
     this.isScrollable = false,
     this.collapseInactive,
+    this.desktopAlignment = Alignment.center,
+    this.showDesktopDivider = true,
   }) : selectedValue = null,
        onChanged = null;
 
@@ -74,6 +79,12 @@ class SleraTabBar<T extends Object> extends StatelessWidget
   /// When true, inactive tabs only show their icon, and only the active tab
   /// shows its label. When null, auto-detected based on available width and tab count.
   final bool? collapseInactive;
+
+  /// Alignment of the intrinsic-width desktop web tab strip (`>= 840px`).
+  final AlignmentGeometry desktopAlignment;
+
+  /// Whether to render the subtle bottom hairline divider on desktop (`>= 840px`).
+  final bool showDesktopDivider;
 
   static const double height = 44.0;
 
@@ -119,6 +130,21 @@ class SleraTabBar<T extends Object> extends StatelessWidget
       animValue = 0.0;
     }
 
+    final isDesktop = SleraBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    if (isDesktop) {
+      Widget desktopControl = _buildDesktopControl(
+        context,
+        controller: controller,
+        animValue: animValue,
+        activeIndex: activeIndex,
+        ext: ext,
+      );
+      if (padding != null) {
+        desktopControl = Padding(padding: padding!, child: desktopControl);
+      }
+      return desktopControl;
+    }
+
     Widget control = LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth.isFinite
@@ -132,12 +158,19 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           totalWidth - (innerPadding * 2) - (borderWidth * 2),
         );
 
-        // Determine if inactive tabs should collapse to icons
+        // Determine if inactive tabs should collapse to icons (only when every item has an icon)
+        final allItemsHaveIcons = items.every(
+          (item) =>
+              item.icon != null ||
+              item.svgAsset != null ||
+              item.iconPair != null,
+        );
         final shouldCollapse =
-            collapseInactive ??
-            (items.length >= 5 ||
-                (items.length >= 4 && availableWidth < 400.0) ||
-                (items.length > 2 && availableWidth < 340.0));
+            allItemsHaveIcons &&
+            (collapseInactive ??
+                (items.length >= 5 ||
+                    (items.length >= 4 && availableWidth < 400.0) ||
+                    (items.length > 2 && availableWidth < 340.0)));
 
         final double compactWidth;
         final double activeWidth;
@@ -459,6 +492,77 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     );
   }
 
+  Widget _buildDesktopControl(
+    BuildContext context, {
+    required TabController? controller,
+    required double animValue,
+    required int activeIndex,
+    required AppThemeExtension ext,
+  }) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: height),
+      decoration: showDesktopDivider
+          ? BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: ext.borderHairline, width: 0.5),
+              ),
+            )
+          : null,
+      child: Align(
+        alignment: desktopAlignment,
+        heightFactor: 1.0,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(items.length, (i) {
+              final double tabActivation = controller != null
+                  ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
+                  : (i == activeIndex ? 1.0 : 0.0);
+              final item = items[i];
+
+              void handleTap() {
+                HapticFeedback.selectionClick();
+                if (controller != null) {
+                  controller.animateTo(i);
+                } else {
+                  onChanged?.call(item.value);
+                }
+              }
+
+              Widget buildTab(double animT) {
+                return _DesktopTabButton(
+                  item: item,
+                  activation: animT,
+                  isSelected: i == activeIndex,
+                  ext: ext,
+                  onTap: handleTap,
+                );
+              }
+
+              final tabWidget = controller != null
+                  ? buildTab(tabActivation)
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: tabActivation),
+                      duration: AppAnimations.medium,
+                      curve: AppAnimations.emphasized,
+                      builder: (context, val, _) => buildTab(val),
+                    );
+
+              if (i == items.length - 1) return tabWidget;
+              return Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.xs),
+                child: tabWidget,
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBadge(String badge, double t, AppThemeExtension ext) {
     final badgeBg = Color.lerp(ext.borderHairline, AppColors.primary, t)!;
     final badgeTextColor = Color.lerp(
@@ -493,3 +597,166 @@ typedef SleraSubTabBar<T extends Object> = SleraTabBar<T>;
 
 /// Alias for [SleraTabItem] to preserve existing call-sites while migrating.
 typedef SleraSubTabItem<T extends Object> = SleraTabItem<T>;
+
+class _DesktopTabButton<T extends Object> extends StatefulWidget {
+  const _DesktopTabButton({
+    required this.item,
+    required this.activation,
+    required this.isSelected,
+    required this.ext,
+    required this.onTap,
+  });
+
+  final SleraTabItem<T> item;
+  final double activation;
+  final bool isSelected;
+  final AppThemeExtension ext;
+  final VoidCallback onTap;
+
+  @override
+  State<_DesktopTabButton<T>> createState() => _DesktopTabButtonState<T>();
+}
+
+class _DesktopTabButtonState<T extends Object>
+    extends State<_DesktopTabButton<T>> {
+  var _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = widget.ext;
+    final item = widget.item;
+    final curvedT = AppAnimations.emphasized.transform(
+      widget.activation.clamp(0.0, 1.0),
+    );
+    final effectiveColor =
+        Color.lerp(ext.textSecondary, ext.textPrimary, curvedT) ??
+        ext.textPrimary;
+    final indicatorColor =
+        Color.lerp(ext.primaryText, AppColors.primary, curvedT) ??
+        AppColors.primary;
+    final effectiveStyle = AppTypography.subheadlineEmphasized.copyWith(
+      color: effectiveColor,
+    );
+
+    final badgeBg = Color.lerp(ext.borderHairline, AppColors.primary, curvedT)!;
+    final badgeTextColor = Color.lerp(
+      ext.textSecondary,
+      AppColors.textOnPrimary,
+      curvedT,
+    )!;
+
+    return Semantics(
+      button: true,
+      selected: widget.isSelected,
+      label: item.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: SleraTabBar.height),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: AnimatedContainer(
+                    duration: AppAnimations.fast,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _isHovered
+                          ? ext.surfaceAltColor.withValues(alpha: 0.7)
+                          : AppColors.transparent,
+                      borderRadius: AppRadius.smRadius,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (item.iconPair != null)
+                          AppIcon(
+                            item.iconPair!,
+                            selected: widget.isSelected,
+                            size: AppIconSize.inline,
+                            color: effectiveColor,
+                          )
+                        else if (item.svgAsset != null)
+                          AppIcon.svg(
+                            item.svgAsset!,
+                            size: AppIconSize.inline,
+                            color: effectiveColor,
+                          )
+                        else if (item.icon != null)
+                          Icon(
+                            item.icon,
+                            size: AppIconSize.inline,
+                            color: effectiveColor,
+                          ),
+                        if (item.icon != null ||
+                            item.svgAsset != null ||
+                            item.iconPair != null)
+                          const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: effectiveStyle,
+                        ),
+                        if (item.badge != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: AppSpacing.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: AppRadius.pillRadius,
+                            ),
+                            child: Text(
+                              item.badge!,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: badgeTextColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (curvedT > 0.01)
+                  Positioned(
+                    left: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    bottom: 0,
+                    height: 2.0,
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: FractionallySizedBox(
+                        widthFactor: curvedT,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: indicatorColor,
+                            borderRadius: AppRadius.pillRadius,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

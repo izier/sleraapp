@@ -14,6 +14,8 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 
@@ -456,6 +458,9 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
       );
     }
 
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: Stack(
@@ -464,9 +469,12 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
             child: Column(
               children: [
                 // TOP BAR
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
+                AdaptiveContentWidth(
+                  maxWidth: 840,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isMini
+                        ? AppSpacing.sm
+                        : AppSpacing.screenPadding,
                     vertical: AppSpacing.sm,
                   ),
                   child: Row(
@@ -478,51 +486,68 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                         tooltip: t.cancel,
                         onPressed: () => Navigator.of(context).pop(),
                       ),
-                      const Spacer(),
-
-                      // Undo & Redo
-                      SleraIconButton.tonal(
-                        size: SleraIconButtonSize.small,
-                        appIcon: AppIcons.undo,
-                        color: AppColors.overlayMid,
-                        iconColor: AppColors.textOnDark,
-                        tooltip: t.undo,
-                        onPressed: (_drawingPaths.isNotEmpty ||
-                                _textAnnotations.isNotEmpty ||
-                                _imageHistory.isNotEmpty)
-                            ? _undo
-                            : null,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      SleraIconButton.tonal(
-                        size: SleraIconButtonSize.small,
-                        appIcon: AppIcons.redo,
-                        color: AppColors.overlayMid,
-                        iconColor: AppColors.textOnDark,
-                        tooltip: t.redo,
-                        onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      SleraIconButton.tonal(
-                        size: SleraIconButtonSize.small,
-                        appIcon: AppIcons.refresh,
-                        color: AppColors.overlayMid,
-                        iconColor: AppColors.textOnDark,
-                        tooltip: t.reset,
-                        onPressed: _resetAll,
-                      ),
                       const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Undo & Redo
+                                SleraIconButton.tonal(
+                                  size: SleraIconButtonSize.small,
+                                  appIcon: AppIcons.undo,
+                                  color: AppColors.overlayMid,
+                                  iconColor: AppColors.textOnDark,
+                                  tooltip: t.undo,
+                                  onPressed:
+                                      (_drawingPaths.isNotEmpty ||
+                                          _textAnnotations.isNotEmpty ||
+                                          _imageHistory.isNotEmpty)
+                                      ? _undo
+                                      : null,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                SleraIconButton.tonal(
+                                  size: SleraIconButtonSize.small,
+                                  appIcon: AppIcons.redo,
+                                  color: AppColors.overlayMid,
+                                  iconColor: AppColors.textOnDark,
+                                  tooltip: t.redo,
+                                  onPressed: _redoDrawingPaths.isNotEmpty
+                                      ? _redo
+                                      : null,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                SleraIconButton.tonal(
+                                  size: SleraIconButtonSize.small,
+                                  appIcon: AppIcons.refresh,
+                                  color: AppColors.overlayMid,
+                                  iconColor: AppColors.textOnDark,
+                                  tooltip: t.reset,
+                                  onPressed: _resetAll,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
 
-                      // Confirm / Save Button
-                      SleraButton.filled(
-                        size: SleraButtonSize.small,
-                        onPressed: _exportAndSave,
-                        icon: const AppIcon(
-                          AppIcons.check,
-                          size: 16,
-                          color: AppColors.textOnPrimary,
+                                // Confirm / Save Button
+                                SleraButton.filled(
+                                  size: SleraButtonSize.small,
+                                  onPressed: _exportAndSave,
+                                  icon: const AppIcon(
+                                    AppIcons.check,
+                                    size: 16,
+                                    color: AppColors.textOnPrimary,
+                                  ),
+                                  label: widget.isSentImage
+                                      ? 'Confirm Edit'
+                                      : 'Confirm',
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        label: widget.isSentImage ? 'Confirm Edit' : 'Confirm',
                       ),
                     ],
                   ),
@@ -530,8 +555,14 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
             // CANVAS AREA
             Expanded(
-              child: Center(
-                child: ColorFiltered(
+              child: AdaptiveContentWidth(
+                maxWidth: 960,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isMini ? AppSpacing.xs : AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Center(
+                  child: ColorFiltered(
                   colorFilter: ColorFilter.matrix(_buildColorMatrix()),
                   child: AspectRatio(
                     aspectRatio: _getAspectRatioValue(),
@@ -659,52 +690,112 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                   ),
                 ),
               ),
+              ),
             ),
 
             // TOOL CONTROLS PANEL
-            _buildToolControlsPanel(t, theme),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(140.0, screenHeight * 0.34),
+              ),
+              child: SingleChildScrollView(
+                child: _buildToolControlsPanel(t, theme),
+              ),
+            ),
 
             // BOTTOM TOOLBAR TABS
             Container(
+              width: double.infinity,
               color: AppColors.editorBarBg,
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _ToolButton(
-                    icon: AppIcons.crop,
-                    label: t.crop,
-                    isActive: _activeTool == EditorTool.crop,
-                    onTap: () => setState(() => _activeTool = _activeTool == EditorTool.crop ? EditorTool.none : EditorTool.crop),
-                  ),
-                  _ToolButton(
-                    icon: AppIcons.rotateRight,
-                    label: t.rotate,
-                    isActive: _activeTool == EditorTool.rotate,
-                    onTap: () => setState(() => _activeTool = _activeTool == EditorTool.rotate ? EditorTool.none : EditorTool.rotate),
-                  ),
-                  _ToolButton(
-                    icon: AppIcons.edit,
-                    label: t.draw,
-                    isActive: _activeTool == EditorTool.draw,
-                    onTap: () => setState(() => _activeTool = _activeTool == EditorTool.draw ? EditorTool.none : EditorTool.draw),
-                  ),
-                  _ToolButton(
-                    icon: AppIcons.textbox,
-                    label: t.addText,
-                    isActive: _activeTool == EditorTool.text,
-                    onTap: () {
-                      setState(() => _activeTool = EditorTool.text);
-                      _addTextAnnotation();
-                    },
-                  ),
-                  _ToolButton(
-                    icon: AppIcons.filter,
-                    label: t.adjustments,
-                    isActive: _activeTool == EditorTool.adjust,
-                    onTap: () => setState(() => _activeTool = _activeTool == EditorTool.adjust ? EditorTool.none : EditorTool.adjust),
-                  ),
-                ],
+              child: AdaptiveContentWidth(
+                maxWidth: 680,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final buttons = [
+                      _ToolButton(
+                        icon: AppIcons.crop,
+                        label: t.crop,
+                        isActive: _activeTool == EditorTool.crop,
+                        onTap: () => setState(
+                          () => _activeTool = _activeTool == EditorTool.crop
+                              ? EditorTool.none
+                              : EditorTool.crop,
+                        ),
+                      ),
+                      _ToolButton(
+                        icon: AppIcons.rotateRight,
+                        label: t.rotate,
+                        isActive: _activeTool == EditorTool.rotate,
+                        onTap: () => setState(
+                          () => _activeTool = _activeTool == EditorTool.rotate
+                              ? EditorTool.none
+                              : EditorTool.rotate,
+                        ),
+                      ),
+                      _ToolButton(
+                        icon: AppIcons.edit,
+                        label: t.draw,
+                        isActive: _activeTool == EditorTool.draw,
+                        onTap: () => setState(
+                          () => _activeTool = _activeTool == EditorTool.draw
+                              ? EditorTool.none
+                              : EditorTool.draw,
+                        ),
+                      ),
+                      _ToolButton(
+                        icon: AppIcons.textbox,
+                        label: t.addText,
+                        isActive: _activeTool == EditorTool.text,
+                        onTap: () {
+                          setState(() => _activeTool = EditorTool.text);
+                          _addTextAnnotation();
+                        },
+                      ),
+                      _ToolButton(
+                        icon: AppIcons.filter,
+                        label: t.adjustments,
+                        isActive: _activeTool == EditorTool.adjust,
+                        onTap: () => setState(
+                          () => _activeTool = _activeTool == EditorTool.adjust
+                              ? EditorTool.none
+                              : EditorTool.adjust,
+                        ),
+                      ),
+                    ];
+
+                    if (constraints.maxWidth < 400) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minWidth: math.max(0.0, constraints.maxWidth - 16),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              for (final btn in buttons)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                  ),
+                                  child: btn,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: buttons,
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -778,198 +869,222 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   Widget _buildToolControlsPanel(AppLocalizations t, ThemeData theme) {
     if (_activeTool == EditorTool.crop) {
       return Container(
+        width: double.infinity,
         color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: const EdgeInsets.only(right: 8),
-                child: Row(
-                  children: [
-                    _AspectChip(label: t.freeCrop, isSelected: _cropRatio == CropAspectRatio.free, onSelect: () => _setCropRatio(CropAspectRatio.free)),
-                    const SizedBox(width: 6),
-                    _AspectChip(label: '1:1', isSelected: _cropRatio == CropAspectRatio.square, onSelect: () => _setCropRatio(CropAspectRatio.square)),
-                    const SizedBox(width: 6),
-                    _AspectChip(label: '4:3', isSelected: _cropRatio == CropAspectRatio.fourThree, onSelect: () => _setCropRatio(CropAspectRatio.fourThree)),
-                    const SizedBox(width: 6),
-                    _AspectChip(label: '16:9', isSelected: _cropRatio == CropAspectRatio.sixteenNine, onSelect: () => _setCropRatio(CropAspectRatio.sixteenNine)),
-                    const SizedBox(width: 6),
-                    _AspectChip(label: '9:16', isSelected: _cropRatio == CropAspectRatio.nineSixteen, onSelect: () => _setCropRatio(CropAspectRatio.nineSixteen)),
-                  ],
+        child: AdaptiveContentWidth(
+          maxWidth: 720,
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(
+                    children: [
+                      _AspectChip(label: t.freeCrop, isSelected: _cropRatio == CropAspectRatio.free, onSelect: () => _setCropRatio(CropAspectRatio.free)),
+                      const SizedBox(width: 6),
+                      _AspectChip(label: '1:1', isSelected: _cropRatio == CropAspectRatio.square, onSelect: () => _setCropRatio(CropAspectRatio.square)),
+                      const SizedBox(width: 6),
+                      _AspectChip(label: '4:3', isSelected: _cropRatio == CropAspectRatio.fourThree, onSelect: () => _setCropRatio(CropAspectRatio.fourThree)),
+                      const SizedBox(width: 6),
+                      _AspectChip(label: '16:9', isSelected: _cropRatio == CropAspectRatio.sixteenNine, onSelect: () => _setCropRatio(CropAspectRatio.sixteenNine)),
+                      const SizedBox(width: 6),
+                      _AspectChip(label: '9:16', isSelected: _cropRatio == CropAspectRatio.nineSixteen, onSelect: () => _setCropRatio(CropAspectRatio.nineSixteen)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            SleraButton.filled(
-              size: SleraButtonSize.small,
-              onPressed: _applyCrop,
-              icon: const AppIcon(
-                AppIcons.check,
-                size: 14,
-                color: AppColors.textOnPrimary,
+              const SizedBox(width: AppSpacing.sm),
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                onPressed: _applyCrop,
+                icon: const AppIcon(
+                  AppIcons.check,
+                  size: 14,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: AppLocalizations.of(context)!.applyAction,
               ),
-              label: AppLocalizations.of(context)!.applyAction,
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
 
     if (_activeTool == EditorTool.rotate) {
       return Container(
+        width: double.infinity,
         color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
+          horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.rotateLeft,
-                  iconColor: AppColors.textOnDark,
-                  tooltip: '90° Left',
-                  onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns - 1) % 4),
-                ),
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.rotateRight,
-                  iconColor: AppColors.textOnDark,
-                  tooltip: '90° Right',
-                  onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4),
-                ),
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.flipHorizontal,
-                  iconColor: AppColors.textOnDark,
-                  tooltip: t.flipHorizontal,
-                  onPressed: () => setState(() => _flipHorizontal = !_flipHorizontal),
-                ),
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.flipVertical,
-                  iconColor: AppColors.textOnDark,
-                  tooltip: t.flipVertical,
-                  onPressed: () => setState(() => _flipVertical = !_flipVertical),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                const AppIcon(AppIcons.compass, color: AppColors.textSecondaryDark, size: 16),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Slider(
-                    value: _fineAngle,
-                    min: -math.pi / 4,
-                    max: math.pi / 4,
-                    activeColor: AppColors.primary,
-                    onChanged: (val) => setState(() => _fineAngle = val),
+        child: AdaptiveContentWidth(
+          maxWidth: 720,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.rotateLeft,
+                    iconColor: AppColors.textOnDark,
+                    tooltip: '90° Left',
+                    onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns - 1) % 4),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.rotateRight,
+                    iconColor: AppColors.textOnDark,
+                    tooltip: '90° Right',
+                    onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4),
+                  ),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.flipHorizontal,
+                    iconColor: AppColors.textOnDark,
+                    tooltip: t.flipHorizontal,
+                    onPressed: () => setState(() => _flipHorizontal = !_flipHorizontal),
+                  ),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.flipVertical,
+                    iconColor: AppColors.textOnDark,
+                    tooltip: t.flipVertical,
+                    onPressed: () => setState(() => _flipVertical = !_flipVertical),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  const AppIcon(AppIcons.compass, color: AppColors.textSecondaryDark, size: 16),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Slider(
+                      value: _fineAngle,
+                      min: -math.pi / 4,
+                      max: math.pi / 4,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) => setState(() => _fineAngle = val),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (_activeTool == EditorTool.draw) {
       return Container(
+        width: double.infinity,
         color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
+          horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Pen styles
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _StyleChip(label: t.pen, isSelected: _selectedPenStyle == PenStyle.pen, onSelect: () => setState(() => _selectedPenStyle = PenStyle.pen)),
-                _StyleChip(label: t.pencil, isSelected: _selectedPenStyle == PenStyle.pencil, onSelect: () => setState(() => _selectedPenStyle = PenStyle.pencil)),
-                _StyleChip(label: t.brush, isSelected: _selectedPenStyle == PenStyle.brush, onSelect: () => setState(() => _selectedPenStyle = PenStyle.brush)),
-                _StyleChip(label: t.highlighter, isSelected: _selectedPenStyle == PenStyle.highlighter, onSelect: () => setState(() => _selectedPenStyle = PenStyle.highlighter)),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            // Color palette
-            SizedBox(
-              height: 32,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                itemCount: _palette.length,
-                itemBuilder: (ctx, i) {
-                  final c = _palette[i];
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedColor = c),
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _selectedColor == c ? AppColors.textOnDark : AppColors.textOnDark.withValues(alpha: 0.24),
-                          width: _selectedColor == c ? 2.5 : 1,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                const AppIcon(
-                  AppIcons.circle,
-                  selected: true,
-                  size: 10,
-                  color: AppColors.textSecondaryDark,
-                ),
-                Expanded(
-                  child: Slider(
-                    value: _strokeWidth,
-                    min: 1.0,
-                    max: 20.0,
-                    activeColor: _selectedColor,
-                    onChanged: (v) => setState(() => _strokeWidth = v),
+        child: AdaptiveContentWidth(
+          maxWidth: 720,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Pen styles
+              Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _StyleChip(label: t.pen, isSelected: _selectedPenStyle == PenStyle.pen, onSelect: () => setState(() => _selectedPenStyle = PenStyle.pen)),
+                      const SizedBox(width: AppSpacing.xs),
+                      _StyleChip(label: t.pencil, isSelected: _selectedPenStyle == PenStyle.pencil, onSelect: () => setState(() => _selectedPenStyle = PenStyle.pencil)),
+                      const SizedBox(width: AppSpacing.xs),
+                      _StyleChip(label: t.brush, isSelected: _selectedPenStyle == PenStyle.brush, onSelect: () => setState(() => _selectedPenStyle = PenStyle.brush)),
+                      const SizedBox(width: AppSpacing.xs),
+                      _StyleChip(label: t.highlighter, isSelected: _selectedPenStyle == PenStyle.highlighter, onSelect: () => setState(() => _selectedPenStyle = PenStyle.highlighter)),
+                    ],
                   ),
                 ),
-                const AppIcon(
-                  AppIcons.circle,
-                  selected: true,
-                  size: 18,
-                  color: AppColors.textSecondaryDark,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              // Color palette
+              SizedBox(
+                height: 32,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                  itemCount: _palette.length,
+                  itemBuilder: (ctx, i) {
+                    final c = _palette[i];
+                    return GestureDetector(
+                      onTap: () => setState(() => _selectedColor = c),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _selectedColor == c ? AppColors.textOnDark : AppColors.textOnDark.withValues(alpha: 0.24),
+                            width: _selectedColor == c ? 2.5 : 1,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  const AppIcon(
+                    AppIcons.circle,
+                    selected: true,
+                    size: 10,
+                    color: AppColors.textSecondaryDark,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: _strokeWidth,
+                      min: 1.0,
+                      max: 20.0,
+                      activeColor: _selectedColor,
+                      onChanged: (v) => setState(() => _strokeWidth = v),
+                    ),
+                  ),
+                  const AppIcon(
+                    AppIcons.circle,
+                    selected: true,
+                    size: 18,
+                    color: AppColors.textSecondaryDark,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (_activeTool == EditorTool.adjust) {
       return Container(
+        width: double.infinity,
         color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _AdjustmentSlider(label: t.exposure, value: _exposure, onChanged: (v) => setState(() => _exposure = v)),
-            _AdjustmentSlider(label: t.contrast, value: _contrast, onChanged: (v) => setState(() => _contrast = v)),
-            _AdjustmentSlider(label: t.saturation, value: _saturation, onChanged: (v) => setState(() => _saturation = v)),
-            _AdjustmentSlider(label: t.warmth, value: _warmth, onChanged: (v) => setState(() => _warmth = v)),
-          ],
+        child: AdaptiveContentWidth(
+          maxWidth: 720,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _AdjustmentSlider(label: t.exposure, value: _exposure, onChanged: (v) => setState(() => _exposure = v)),
+              _AdjustmentSlider(label: t.contrast, value: _contrast, onChanged: (v) => setState(() => _contrast = v)),
+              _AdjustmentSlider(label: t.saturation, value: _saturation, onChanged: (v) => setState(() => _saturation = v)),
+              _AdjustmentSlider(label: t.warmth, value: _warmth, onChanged: (v) => setState(() => _warmth = v)),
+            ],
+          ),
         ),
       );
     }
@@ -1008,6 +1123,8 @@ class _ToolButton extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.caption2.copyWith(
               color: isActive ? activeColor : AppColors.textSecondaryDark,
               fontWeight: isActive ? FontWeight.w700 : FontWeight.normal,

@@ -40,9 +40,8 @@ class FloatingNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final horizontalPadding = SleraBreakpoints.of(context).isMini
-        ? AppSpacing.md
-        : AppSpacing.xl;
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final horizontalPadding = isMini ? AppSpacing.md : AppSpacing.xl;
     final bottomPadding = _bottomOuterPadding(context);
     final navShadows = isDark
         ? AppShadows.floatingNavDark
@@ -52,28 +51,35 @@ class FloatingNavBar extends StatelessWidget {
     );
 
     final navPill = RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.pillRadius,
-          boxShadow: navShadows,
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.pillRadius,
-          child: Container(
-            decoration: BoxDecoration(
-              color: elevatedBg,
-              borderRadius: AppRadius.pillRadius,
-              border: Border.all(color: ext.borderHairline, width: 0.6),
-            ),
-            child: BottomNavigationBar(
-              currentIndex: currentIndex,
-              onTap: onTap,
-              items: items,
-              elevation: 0,
-              backgroundColor: AppColors.transparent,
-              type: BottomNavigationBarType.fixed,
-              showSelectedLabels: true,
-              showUnselectedLabels: false,
+      child: MediaQuery.withClampedTextScaling(
+        minScaleFactor: 0.85,
+        maxScaleFactor: 1.15,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.pillRadius,
+            boxShadow: navShadows,
+          ),
+          child: ClipRRect(
+            borderRadius: AppRadius.pillRadius,
+            child: Container(
+              decoration: BoxDecoration(
+                color: elevatedBg,
+                borderRadius: AppRadius.pillRadius,
+                border: Border.all(color: ext.borderHairline, width: 0.6),
+              ),
+              child: BottomNavigationBar(
+                currentIndex: currentIndex,
+                onTap: onTap,
+                items: items,
+                elevation: 0,
+                backgroundColor: AppColors.transparent,
+                type: BottomNavigationBarType.fixed,
+                iconSize: AppIconSize.nav,
+                selectedFontSize: isMini ? 11.0 : 12.0,
+                unselectedFontSize: 11.0,
+                showSelectedLabels: true,
+                showUnselectedLabels: false,
+              ),
             ),
           ),
         ),
@@ -82,7 +88,7 @@ class FloatingNavBar extends StatelessWidget {
 
     final Widget barContent;
     if (onSearchTap != null) {
-      final searchSize = SleraBreakpoints.of(context).isMini ? 52.0 : 58.0;
+      final searchSize = isMini ? 52.0 : 58.0;
       final searchButton = RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(

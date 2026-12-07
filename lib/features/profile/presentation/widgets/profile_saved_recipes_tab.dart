@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,66 +59,66 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
     return Column(
       children: [
         // Sub-navigation segment control
-        AdaptiveContentWidth(
-          maxWidth:
-              profileUsesBoundedContentForWidth(
-                MediaQuery.sizeOf(context).width,
-              )
-              ? null
-              : double.infinity,
-          padding: EdgeInsets.fromLTRB(
-            SleraBreakpoints.contentSidePaddingForWidth(
-              MediaQuery.sizeOf(context).width,
+        Builder(
+          builder: (context) {
+            final screenWidth = MediaQuery.sizeOf(context).width;
+            final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+              screenWidth,
               compactPadding: AppSpacing.screenPadding,
-            ),
-            AppSpacing.md,
-            SleraBreakpoints.contentSidePaddingForWidth(
-              MediaQuery.sizeOf(context).width,
-              compactPadding: AppSpacing.screenPadding,
-            ),
-            AppSpacing.sm,
-          ),
-          child: Column(
-            children: [
-              SleraTabBar<int>(
-                selectedValue: activeSubTab,
-                onChanged: (val) {
-                  setState(() {
-                    _selectedSubTab = val;
-                    _query = '';
-                    _searchController.clear();
-                  });
-                },
-                items: [
-                  SleraTabItem(
-                    value: 0,
-                    label: t.recipes,
-                    iconPair: AppIcons.recipes,
+            );
+            return AdaptiveContentWidth(
+              maxWidth: profileUsesBoundedContentForWidth(screenWidth)
+                  ? 760.0
+                  : double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
+                AppSpacing.md,
+                sidePadding,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                children: [
+                  SleraTabBar<int>(
+                    selectedValue: activeSubTab,
+                    onChanged: (val) {
+                      setState(() {
+                        _selectedSubTab = val;
+                        _query = '';
+                        _searchController.clear();
+                      });
+                    },
+                    items: [
+                      SleraTabItem(
+                        value: 0,
+                        label: t.recipes,
+                        iconPair: AppIcons.recipes,
+                      ),
+                      SleraTabItem(
+                        value: 1,
+                        label: t.plates,
+                        iconPair: AppIcons.chat,
+                      ),
+                      SleraTabItem(
+                        value: 2,
+                        label: t.collections,
+                        iconPair: AppIcons.list,
+                      ),
+                    ],
                   ),
-                  SleraTabItem(
-                    value: 1,
-                    label: t.plates,
-                    iconPair: AppIcons.chat,
-                  ),
-                  SleraTabItem(
-                    value: 2,
-                    label: t.collections,
-                    iconPair: AppIcons.list,
+
+                  // Search bar for saved recipes, posts, and collections
+                  const SizedBox(height: AppSpacing.sm),
+                  AppSearchBar(
+                    controller: _searchController,
+                    hintText: activeSubTab == 2
+                        ? t.searchCollections
+                        : t.searchForRecipe,
+                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ],
               ),
-
-              // Search bar for saved recipes, posts, and collections
-              const SizedBox(height: AppSpacing.sm),
-              AppSearchBar(
-                controller: _searchController,
-                hintText: activeSubTab == 2
-                    ? t.searchCollections
-                    : t.searchForRecipe,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ],
-          ),
+            );
+          },
         ),
 
         // Sub-tab view body
@@ -180,35 +182,73 @@ class _SavedPostsList extends ConsumerWidget {
           );
         }
 
-        return RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(savedPostsProvider),
-          child: ListView.separated(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            padding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.screenPadding,
-            ),
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-            itemBuilder: (context, index) {
-              return AdaptiveContentWidth(
-                maxWidth:
-                    profileUsesBoundedContentForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    )
-                    ? null
-                    : double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final screenWidth = MediaQuery.sizeOf(context).width;
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : screenWidth;
+            final isTwoCol =
+                SleraBreakpoints.classifyWidth(availableWidth).isExpandedUp;
+            final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+              screenWidth,
+              compactPadding: AppSpacing.screenPadding,
+            );
+            final singleColMaxWidth =
+                profileUsesBoundedContentForWidth(screenWidth)
+                ? SleraBreakpoints.contentMaxWidthForWidth(screenWidth)
+                : double.infinity;
+
+            return RefreshIndicator.adaptive(
+              onRefresh: () async => ref.refresh(savedPostsProvider),
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
                 ),
-                child: PlateFeedCard(plate: filtered[index]),
-              );
-            },
-          ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.screenPadding,
+                ),
+                itemCount: isTwoCol
+                    ? (filtered.length / 2).ceil()
+                    : filtered.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  if (!isTwoCol) {
+                    return AdaptiveContentWidth(
+                      maxWidth: singleColMaxWidth,
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      child: PlateFeedCard(plate: filtered[index]),
+                    );
+                  }
+
+                  final leftIndex = index * 2;
+                  final rightIndex = leftIndex + 1;
+                  final leftPost = filtered[leftIndex];
+                  final rightPost = rightIndex < filtered.length
+                      ? filtered[rightIndex]
+                      : null;
+
+                  return AdaptiveContentWidth(
+                    maxWidth: 1080,
+                    padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: PlateFeedCard(plate: leftPost)),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: rightPost != null
+                              ? PlateFeedCard(plate: rightPost)
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
@@ -269,41 +309,98 @@ class _SavedRecipesList extends ConsumerWidget {
           );
         }
 
-        return RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(savedRecipesProvider),
-          child: ListView.separated(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            padding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.screenPadding,
-            ),
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-            itemBuilder: (context, index) {
-              final recipe = filtered[index];
-              return AdaptiveContentWidth(
-                maxWidth:
-                    profileUsesBoundedContentForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    )
-                    ? null
-                    : double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final screenWidth = MediaQuery.sizeOf(context).width;
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : screenWidth;
+            final isTwoCol =
+                SleraBreakpoints.classifyWidth(availableWidth).isExpandedUp;
+            final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+              screenWidth,
+              compactPadding: AppSpacing.screenPadding,
+            );
+            final singleColMaxWidth =
+                profileUsesBoundedContentForWidth(screenWidth)
+                ? SleraBreakpoints.contentMaxWidthForWidth(screenWidth)
+                : double.infinity;
+
+            return RefreshIndicator.adaptive(
+              onRefresh: () async => ref.refresh(savedRecipesProvider),
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
                 ),
-                child: RecipeCard(
-                  recipe: recipe,
-                  onTap: () =>
-                      context.push(RouteNames.recipeDetailPath(recipe.id)),
-                  trailing: _SavedRecipeMenuButton(recipe: recipe),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.screenPadding,
                 ),
-              );
-            },
-          ),
+                itemCount: isTwoCol
+                    ? (filtered.length / 2).ceil()
+                    : filtered.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  if (!isTwoCol) {
+                    final recipe = filtered[index];
+                    return AdaptiveContentWidth(
+                      maxWidth: singleColMaxWidth,
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      child: RecipeCard(
+                        recipe: recipe,
+                        onTap: () => context.push(
+                          RouteNames.recipeDetailPath(recipe.id),
+                        ),
+                        trailing: _SavedRecipeMenuButton(recipe: recipe),
+                      ),
+                    );
+                  }
+
+                  final leftIndex = index * 2;
+                  final rightIndex = leftIndex + 1;
+                  final leftRecipe = filtered[leftIndex];
+                  final rightRecipe = rightIndex < filtered.length
+                      ? filtered[rightIndex]
+                      : null;
+
+                  return AdaptiveContentWidth(
+                    maxWidth: 1080,
+                    padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: RecipeCard(
+                            recipe: leftRecipe,
+                            onTap: () => context.push(
+                              RouteNames.recipeDetailPath(leftRecipe.id),
+                            ),
+                            trailing: _SavedRecipeMenuButton(
+                              recipe: leftRecipe,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: rightRecipe != null
+                              ? RecipeCard(
+                                  recipe: rightRecipe,
+                                  onTap: () => context.push(
+                                    RouteNames.recipeDetailPath(rightRecipe.id),
+                                  ),
+                                  trailing: _SavedRecipeMenuButton(
+                                    recipe: rightRecipe,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
@@ -391,53 +488,61 @@ class _SavedCollectionsGrid extends ConsumerWidget {
         final filtered = collections
             .where((c) => c.title.toLowerCase().contains(query.toLowerCase()))
             .toList();
+        final screenWidth = MediaQuery.sizeOf(context).width;
+        final isMini = SleraBreakpoints.classifyWidth(screenWidth).isMini;
 
         return RefreshIndicator.adaptive(
           onRefresh: () async => ref.refresh(userListsProvider),
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
-                  AppSpacing.md,
-                  SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
-                  AppSpacing.xl,
-                ),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 260,
-                    mainAxisSpacing: AppSpacing.md,
-                    crossAxisSpacing: AppSpacing.md,
-                    childAspectRatio: 0.85,
-                  ),
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    // First tile: Create New Collection Action
-                    if (index == 0) {
-                      return _CreateCollectionCard(
-                        onTap: () => CreateListDialog.show(context),
-                      );
-                    }
-
-                    final collection = filtered[index - 1];
-                    return _CollectionFolderCard(
-                      collection: collection,
-                      onTap: () => context.push(
-                        RouteNames.listDetailPath(collection.id),
-                      ),
-                    );
-                  }, childCount: filtered.length + 1),
-                ),
+          child: AdaptiveContentWidth(
+            maxWidth: profileUsesBoundedContentForWidth(screenWidth)
+                ? math.min(
+                    1080.0,
+                    SleraBreakpoints.contentMaxWidthForWidth(screenWidth),
+                  )
+                : double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                screenWidth,
+                compactPadding: AppSpacing.screenPadding,
               ),
-            ],
+            ),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: AppSpacing.xl,
+                  ),
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 260,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
+                      childAspectRatio: isMini ? 0.72 : 0.85,
+                    ),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      // First tile: Create New Collection Action
+                      if (index == 0) {
+                        return _CreateCollectionCard(
+                          onTap: () => CreateListDialog.show(context),
+                        );
+                      }
+
+                      final collection = filtered[index - 1];
+                      return _CollectionFolderCard(
+                        collection: collection,
+                        onTap: () => context.push(
+                          RouteNames.listDetailPath(collection.id),
+                        ),
+                      );
+                    }, childCount: filtered.length + 1),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -466,38 +571,63 @@ class _CreateCollectionCard extends StatelessWidget {
 
     return SleraCard.filled(
       borderRadius: AppRadius.card,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.zero,
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: ext.tonalBg,
-              shape: BoxShape.circle,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompactTile =
+              constraints.maxWidth < 155 || constraints.maxHeight < 180;
+          final outerPadding = isCompactTile ? AppSpacing.sm : AppSpacing.md;
+          final iconPadding = isCompactTile ? AppSpacing.sm : AppSpacing.md;
+          final iconSize =
+              isCompactTile ? AppIconSize.nav : AppIconSize.feature;
+          final gap = isCompactTile ? AppSpacing.xs : AppSpacing.sm;
+
+          return Padding(
+            padding: EdgeInsets.all(outerPadding),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(iconPadding),
+                  decoration: BoxDecoration(
+                    color: ext.tonalBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: AppIcon(
+                    AppIcons.add,
+                    size: iconSize,
+                    color: ext.primaryText,
+                  ),
+                ),
+                SizedBox(height: gap),
+                Flexible(
+                  child: Text(
+                    t.newCollection,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: ext.primaryText,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Flexible(
+                  child: Text(
+                    t.curateRecipesBites,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption2.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            child: AppIcon(
-              AppIcons.add,
-              size: AppIconSize.feature,
-              color: ext.primaryText,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            t.newCollection,
-            textAlign: TextAlign.center,
-            style: AppTypography.subheadlineEmphasized.copyWith(
-              color: ext.primaryText,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            t.curateRecipesBites,
-            textAlign: TextAlign.center,
-            style: AppTypography.caption2.copyWith(color: ext.textSecondary),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -544,34 +674,41 @@ class _CollectionFolderCard extends StatelessWidget {
                   Positioned(
                     top: AppSpacing.sm,
                     left: AppSpacing.sm,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: AppSpacing.xxs,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.overlayMid,
-                        borderRadius: AppRadius.pillRadius,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AppIcon(
-                            AppIcons.people,
-                            selected: true,
-                            size: AppIconSize.micro,
-                            color: AppColors.textOnDark,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            t.chatMembersCount(
-                              collection.collaboratorIds.length,
-                            ),
-                            style: AppTypography.caption2Emphasized.copyWith(
+                    right: AppSpacing.sm,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xxs,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.overlayMid,
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AppIcon(
+                              AppIcons.people,
+                              selected: true,
+                              size: AppIconSize.micro,
                               color: AppColors.textOnDark,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                t.chatMembersCount(
+                                  collection.collaboratorIds.length,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption2Emphasized
+                                    .copyWith(color: AppColors.textOnDark),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -594,29 +731,48 @@ class _CollectionFolderCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
-                Row(
-                  children: [
-                    Text(
-                      t.chatItemsCount(collection.itemCount),
-                      style: AppTypography.caption2.copyWith(
-                        color: ext.textSecondary,
-                      ),
-                    ),
-                    if (collection.isCollaborative) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          t.byAuthor(collection.ownerName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: AppTypography.caption2.copyWith(
-                            color: ext.primaryText,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (!collection.isCollaborative) {
+                      return Text(
+                        t.chatItemsCount(collection.itemCount),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption2.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      );
+                    }
+                    return Row(
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.48,
+                          ),
+                          child: Text(
+                            t.chatItemsCount(collection.itemCount),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ],
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            t.byAuthor(collection.ownerName),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: AppTypography.caption2.copyWith(
+                              color: ext.primaryText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

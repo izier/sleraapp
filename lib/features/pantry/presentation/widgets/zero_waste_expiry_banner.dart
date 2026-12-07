@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../providers/zero_waste_expiry_provider.dart';
 
@@ -28,6 +29,49 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
         final count = items.length;
         final service = ref.read(zeroWasteExpiryServiceProvider);
         final potentialPoints = service.calculateRescuePoints(count);
+        final isMini = SleraBreakpoints.of(context).isMini;
+
+        final iconBadge = Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: ext.cardColor,
+            borderRadius: AppRadius.smRadius,
+          ),
+          child: AppIcon(
+            AppIcons.tasteRescue,
+            color: ext.warningText,
+            size: AppIconSize.nav,
+          ),
+        );
+
+        final textContent = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t?.zeroWasteAlert(count) ??
+                  'Zero-Waste Alert: $count Expiring Items',
+              style: AppTypography.subheadlineEmphasized.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              t?.zeroWastePointsBonus(potentialPoints) ??
+                  'Prevent waste & earn +$potentialPoints Slera Points!',
+              style: AppTypography.footnote.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+          ],
+        );
+
+        final actionButton = SleraButton.filled(
+          size: SleraButtonSize.small,
+          width: isMini ? double.infinity : null,
+          label: t?.cookNowAction ?? 'Cook Now',
+          onPressed: onGenerateZeroWasteRecipe,
+        );
 
         return SleraCard.outlined(
           margin: const EdgeInsets.symmetric(
@@ -38,52 +82,32 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
           borderRadius: AppRadius.lg,
           color: ext.warningBg,
           borderColor: ext.warningText.withValues(alpha: 0.35),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: ext.cardColor,
-                  borderRadius: AppRadius.smRadius,
-                ),
-                child: AppIcon(
-                  AppIcons.tasteRescue,
-                  color: ext.warningText,
-                  size: AppIconSize.nav,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          child: isMini
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      t?.zeroWasteAlert(count) ??
-                          'Zero-Waste Alert: $count Expiring Items',
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        iconBadge,
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: textContent),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      t?.zeroWastePointsBonus(potentialPoints) ??
-                          'Prevent waste & earn +$potentialPoints Slera Points!',
-                      style: AppTypography.footnote.copyWith(
-                        color: ext.textSecondary,
-                      ),
-                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    actionButton,
+                  ],
+                )
+              : Row(
+                  children: [
+                    iconBadge,
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: textContent),
+                    const SizedBox(width: AppSpacing.xs),
+                    actionButton,
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              SleraButton.filled(
-                size: SleraButtonSize.small,
-                label: t?.cookNowAction ?? 'Cook Now',
-                onPressed: onGenerateZeroWasteRecipe,
-              ),
-            ],
-          ),
         );
       },
       loading: () => const SizedBox.shrink(),

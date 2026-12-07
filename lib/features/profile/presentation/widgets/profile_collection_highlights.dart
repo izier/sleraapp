@@ -45,10 +45,12 @@ class ProfileCollectionHighlights extends ConsumerWidget {
     super.key,
     required this.userId,
     required this.isSelf,
+    this.padding,
   });
 
   final String userId;
   final bool isSelf;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,9 +72,11 @@ class ProfileCollectionHighlights extends ConsumerWidget {
         return SizedBox(
           height: 96,
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding,
-            ),
+            padding:
+                padding ??
+                const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding,
+                ),
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: itemCount,

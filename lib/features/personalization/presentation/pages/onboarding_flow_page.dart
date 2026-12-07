@@ -434,7 +434,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           Expanded(
                             child: SleraButton.outlined(
                               label: t.back,
-                              size: SleraButtonSize.large,
+                              size: SleraBreakpoints.classifyWidth(width).isMini
+                                  ? SleraButtonSize.regular
+                                  : SleraButtonSize.large,
                               onPressed: _isSaving ? null : _back,
                             ),
                           ),
@@ -446,7 +448,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                             label: safeStep == totalSteps - 1
                                 ? t.complete
                                 : t.continueAction,
-                            size: SleraButtonSize.large,
+                            size: SleraBreakpoints.classifyWidth(width).isMini
+                                ? SleraButtonSize.regular
+                                : SleraButtonSize.large,
                             isLoading: _isSaving,
                             onPressed: _isSaving
                                 ? null
@@ -482,48 +486,50 @@ class _StepContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
     final isBounded = onboardingUsesBoundedStepForWidth(width);
     final theme = Theme.of(context);
     return AdaptiveContentWidth(
       maxWidth: isBounded ? 600 : double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-          MediaQuery.sizeOf(context).width,
+          width,
           compactPadding: AppSpacing.screenPadding,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            title,
-            style: AppTypography.title2Emphasized.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            subtitle,
-            style: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Expanded(
-            child: useCenter
-                ? Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                      child: child,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: useCenter
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  SizedBox(height: isMini ? AppSpacing.md : AppSpacing.lg),
+                  Text(
+                    title,
+                    style: AppTypography.title2Emphasized.copyWith(
+                      color: theme.colorScheme.onSurface,
                     ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                    child: child,
                   ),
-          ),
-        ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    subtitle,
+                    style: AppTypography.subheadline.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: isMini ? AppSpacing.md : AppSpacing.xl),
+                  child,
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -846,13 +852,17 @@ class _RegionStepState extends State<_RegionStep> {
                             color: ext.textSecondary,
                           ),
                         ),
-                        Text(
-                          widget.city,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: ext.primaryText,
+                        Expanded(
+                          child: Text(
+                            widget.city,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2Emphasized.copyWith(
+                              color: ext.primaryText,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: AppSpacing.sm),
                         GestureDetector(
                           onTap: () => widget.onCityChanged(''),
                           child: Text(

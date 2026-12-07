@@ -117,7 +117,10 @@ class ReportsPage extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            _StatusBadge(status: report.status),
+                            Flexible(
+                              flex: 0,
+                              child: _StatusBadge(status: report.status),
+                            ),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.xs),

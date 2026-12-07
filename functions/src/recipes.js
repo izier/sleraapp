@@ -1,6 +1,7 @@
 const {onRequest} = require("firebase-functions/v2/https");
 const crypto = require("crypto");
 const {canonicalizeRecipeUrl} = require("./canonical_url");
+const {dedupeCanonicalImageUrls} = require("./image_url");
 const {
   db,
   FieldPath,
@@ -73,9 +74,10 @@ function cleanParsedRecipeImport(raw, options = {}) {
   const imageUrls = cleanHttpUrlList(source.imageUrls, 30);
   const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
     (imageUrls.length > 0 ? imageUrls[0] : null);
-  const remainingImageUrls = mainImageUrl ?
-    imageUrls.filter((url) => url !== mainImageUrl) :
-    imageUrls;
+  const remainingImageUrls = dedupeCanonicalImageUrls(
+      imageUrls,
+      mainImageUrl ? [mainImageUrl] : [],
+  );
 
   const videoDurationNum = Number(source.videoDurationSeconds);
   const videoDurationSeconds =
@@ -487,9 +489,10 @@ function cleanPublicVariationRecipe(raw, parent, meta) {
   const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
     safeHttpUrl(parent.mainImageUrl) ||
     (imageUrls.length > 0 ? imageUrls[0] : null);
-  const remainingImageUrls = mainImageUrl ?
-    imageUrls.filter((url) => url !== mainImageUrl) :
-    imageUrls;
+  const remainingImageUrls = dedupeCanonicalImageUrls(
+      imageUrls,
+      mainImageUrl ? [mainImageUrl] : [],
+  );
 
   const recipe = {
     title,
@@ -952,6 +955,7 @@ module.exports = {
   backfillrecipesearchindex,
   claimcreatorrecipe,
   cleanParsedRecipeImport,
+  cleanPublicVariationRecipe,
   normalizeClaimHandle,
   evaluateRecipeClaim,
 };

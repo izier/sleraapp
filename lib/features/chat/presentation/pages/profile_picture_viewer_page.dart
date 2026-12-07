@@ -13,6 +13,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -134,6 +135,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
     final t = AppLocalizations.of(context)!;
     final isNetwork = widget.imageUrl.startsWith('http');
     final tag = widget.heroTag ?? widget.imageUrl;
+    final isMediumUp = SleraBreakpoints.of(context).isMediumUp;
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -149,6 +151,8 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
         ),
         title: Text(
           widget.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
         actions: [
@@ -181,53 +185,74 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
             tooltip: t.shareAction,
             onPressed: _shareImage,
           ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.8,
-          maxScale: 4.0,
-          clipBehavior: Clip.none,
-          child: Hero(
-            tag: tag,
-            child: isNetwork
-                ? CachedNetworkImage(
-                    imageUrl: widget.imageUrl,
-                    fit: BoxFit.contain,
-                    placeholder: (context, url) => const Center(
-                      child: AppleLoadingIndicator(
-                        size: 32,
-                        color: AppColors.textOnDark,
-                      ),
-                    ),
-                    errorWidget: (context, url, error) => const Center(
-                      child: AppIcon(
-                        AppIcons.gallery,
-                        size: 64,
-                        color: AppColors.textTertiaryDark,
-                      ),
-                    ),
-                  )
-                : (!kIsWeb
-                      ? Image.file(
-                          File(widget.imageUrl),
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Center(
-                                child: AppIcon(
-                                  AppIcons.gallery,
-                                  size: 64,
-                                  color: AppColors.textTertiaryDark,
-                                ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxViewportWidth = isMediumUp
+                  ? constraints.maxWidth.clamp(0.0, 680.0)
+                  : constraints.maxWidth;
+              final maxViewportHeight = isMediumUp
+                  ? constraints.maxHeight.clamp(0.0, 680.0)
+                  : constraints.maxHeight;
+
+              return ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: maxViewportWidth,
+                  maxHeight: maxViewportHeight,
+                ),
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  clipBehavior: Clip.hardEdge,
+                  child: Hero(
+                    tag: tag,
+                    child: isNetwork
+                        ? CachedNetworkImage(
+                            imageUrl: widget.imageUrl,
+                            fit: BoxFit.contain,
+                            placeholder: (context, url) => const Center(
+                              child: AppleLoadingIndicator(
+                                size: 32,
+                                color: AppColors.textOnDark,
                               ),
-                        )
-                      : const Center(
-                          child: AppIcon(
-                            AppIcons.gallery,
-                            size: 64,
-                            color: AppColors.textTertiaryDark,
-                          ),
-                        )),
+                            ),
+                            errorWidget: (context, url, error) => const Center(
+                              child: AppIcon(
+                                AppIcons.gallery,
+                                size: 64,
+                                color: AppColors.textTertiaryDark,
+                              ),
+                            ),
+                          )
+                        : (!kIsWeb
+                              ? Image.file(
+                                  File(widget.imageUrl),
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Center(
+                                        child: AppIcon(
+                                          AppIcons.gallery,
+                                          size: 64,
+                                          color: AppColors.textTertiaryDark,
+                                        ),
+                                      ),
+                                )
+                              : const Center(
+                                  child: AppIcon(
+                                    AppIcons.gallery,
+                                    size: 64,
+                                    color: AppColors.textTertiaryDark,
+                                  ),
+                                )),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

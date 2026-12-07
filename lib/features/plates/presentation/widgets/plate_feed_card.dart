@@ -161,12 +161,19 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
     final photos = plate.effectivePhotoUrls;
 
     return SleraCard.elevated(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.cardPadding,
-        AppSpacing.md,
-        AppSpacing.cardPadding,
-        AppSpacing.sm,
-      ),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            )
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.cardPadding,
+              AppSpacing.md,
+              AppSpacing.cardPadding,
+              AppSpacing.sm,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -182,8 +189,11 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      UserAvatar(url: plate.authorAvatarUrl, radius: 18),
-                      const SizedBox(width: AppSpacing.sm),
+                      UserAvatar(
+                        url: plate.authorAvatarUrl,
+                        radius: compact ? 15 : 18,
+                      ),
+                      SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
                       Flexible(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,6 +207,8 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                             ),
                             Text(
                               dateLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTypography.caption2.copyWith(
                                 color: ext.textSecondary,
                               ),
@@ -208,19 +220,27 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                   ),
                 ),
               ),
-              if (plate.hasRating)
+              if (plate.hasRating) ...[
+                const SizedBox(width: AppSpacing.xs),
                 SleraBadge(
                   label: '${plate.rating!.round()}',
                   tone: SleraBadgeTone.warning,
                   icon: AppIcons.star,
                   compact: true,
                 ),
+              ],
               if (!plate.isPublic) ...[
-                if (plate.hasRating) const SizedBox(width: AppSpacing.xs),
-                SleraBadge(
-                  label: t.plateVisibilityPrivate,
-                  tone: SleraBadgeTone.neutral,
-                  compact: true,
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  flex: 0,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: SleraBadge(
+                      label: t.plateVisibilityPrivate,
+                      tone: SleraBadgeTone.neutral,
+                      compact: true,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(width: AppSpacing.xs),
@@ -402,28 +422,34 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
                       ),
                       Positioned(
                         bottom: AppSpacing.sm,
-                        left: 0,
-                        right: 0,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var i = 0; i < photos.length; i++)
-                              Container(
-                                width: i == _photoIndex ? 14 : 6,
-                                height: 6,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: i == _photoIndex
-                                      ? AppColors.textOnDark
-                                      : AppColors.textOnDark.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                  borderRadius: AppRadius.pillRadius,
-                                ),
-                              ),
-                          ],
+                        left: AppSpacing.lg,
+                        right: AppSpacing.lg,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (var i = 0; i < photos.length; i++)
+                                  Container(
+                                    width: i == _photoIndex ? 14 : 6,
+                                    height: 6,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: i == _photoIndex
+                                          ? AppColors.textOnDark
+                                          : AppColors.textOnDark.withValues(
+                                              alpha: 0.45,
+                                            ),
+                                      borderRadius: AppRadius.pillRadius,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -443,6 +469,7 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
           const SizedBox(height: AppSpacing.sm),
           SocialActionBar(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
+            compact: compact,
             isLiked: isLiked,
             likesCount: likesCount,
             onLikeTap: () {
@@ -633,10 +660,14 @@ class _QuotedRecipeBox extends ConsumerWidget {
                               color: ext.textSecondary,
                             ),
                           ),
-                        Text(
-                          duration,
-                          style: AppTypography.caption2.copyWith(
-                            color: ext.textSecondary,
+                        Flexible(
+                          child: Text(
+                            duration,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
                         ),
                       ],

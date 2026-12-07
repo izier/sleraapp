@@ -70,9 +70,7 @@ class _VariationSelectionSheetState
   @override
   void initState() {
     super.initState();
-    _variationVisibility = widget.originalRecipe.visibility == 'public'
-        ? 'public'
-        : 'private';
+    _variationVisibility = 'private';
   }
 
   @override
@@ -122,7 +120,10 @@ class _VariationSelectionSheetState
           style: AppTypography.headline.copyWith(color: ext.primaryText),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
           children: [
             Text(
               '${t.visibilityLabel}:',
@@ -130,14 +131,12 @@ class _VariationSelectionSheetState
                 color: ext.textSecondary,
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
             SleraFilterChip(
               label: t.visibilityPublic,
               appIcon: AppIcons.globe,
               selected: _variationVisibility == 'public',
               onSelected: () => setState(() => _variationVisibility = 'public'),
             ),
-            const SizedBox(width: AppSpacing.xs),
             SleraFilterChip(
               label: t.visibilityPrivate,
               appIcon: AppIcons.lock,

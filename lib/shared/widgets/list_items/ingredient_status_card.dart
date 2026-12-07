@@ -104,10 +104,15 @@ class IngredientStatusCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xxs,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
                               title.capitalizeAll(),
                               maxLines: 2,
                               style: AppTypography.headline.copyWith(
@@ -116,15 +121,15 @@ class IngredientStatusCard extends StatelessWidget {
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          SleraBadge(
-                            label: statusLabel,
-                            customColor: statusColor,
-                            compact: true,
-                          ),
-                        ],
+                            SleraBadge(
+                              label: statusLabel,
+                              customColor: statusColor,
+                              compact: true,
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(height: AppSpacing.xxs),
                       Row(
                         children: [
                           Expanded(

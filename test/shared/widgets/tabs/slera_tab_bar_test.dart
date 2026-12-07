@@ -318,5 +318,171 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'renders intrinsic-width desktop underline tabs with all labels visible at >= 840px',
+      (tester) async {
+        tester.view.physicalSize = const Size(1024, 768);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        int selected = 0;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                return SleraTabBar<int>(
+                  selectedValue: selected,
+                  collapseInactive: true,
+                  onChanged: (val) => setState(() => selected = val),
+                  items: const [
+                    SleraTabItem(
+                      value: 0,
+                      label: 'Recipes',
+                      icon: CupertinoIcons.book,
+                    ),
+                    SleraTabItem(
+                      value: 1,
+                      label: 'Plates',
+                      icon: CupertinoIcons.photo,
+                    ),
+                    SleraTabItem(
+                      value: 2,
+                      label: 'Reposts',
+                      icon: CupertinoIcons.arrow_2_squarepath,
+                      badge: '4',
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        // Desktop web tabs keep all labels visible even when collapseInactive is true.
+        expect(find.text('Recipes'), findsOneWidget);
+        expect(find.text('Plates'), findsOneWidget);
+        expect(find.text('Reposts'), findsOneWidget);
+        expect(find.text('4'), findsOneWidget);
+
+        // Intrinsic row width should be significantly smaller than 1024px viewport.
+        final tabRowBox = tester.renderObject<RenderBox>(
+          find.descendant(
+            of: find.byType(SleraTabBar<int>),
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        expect(tabRowBox.size.width, lessThan(600.0));
+
+        await tester.tap(find.text('Plates'));
+        await tester.pumpAndSettle();
+        expect(selected, 1);
+      },
+    );
+
+    testWidgets(
+      'desktop TabController-driven tabs switch views cleanly at 1440x900',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          buildTestApp(
+            DefaultTabController(
+              length: 2,
+              child: Builder(
+                builder: (context) {
+                  return Column(
+                    children: [
+                      SleraTabBar<int>.controller(
+                        tabController: DefaultTabController.of(context),
+                        items: const [
+                          SleraTabItem(value: 0, label: 'For You'),
+                          SleraTabItem(value: 1, label: 'Following'),
+                        ],
+                      ),
+                      const Expanded(
+                        child: TabBarView(
+                          children: [
+                            Center(child: Text('For You Feed')),
+                            Center(child: Text('Following Feed')),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('For You Feed'), findsOneWidget);
+        await tester.tap(find.text('Following'));
+        await tester.pumpAndSettle();
+        expect(find.text('Following Feed'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'desktop underline tabs handle 1.3x textScaler without vertical overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(1024, 768);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(1024, 768),
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: Scaffold(
+                body: Center(
+                  child: SleraTabBar<int>(
+                    selectedValue: 0,
+                    onChanged: (_) {},
+                    items: const [
+                      SleraTabItem(
+                        value: 0,
+                        label: 'Recipes',
+                        icon: CupertinoIcons.book,
+                      ),
+                      SleraTabItem(
+                        value: 1,
+                        label: 'Collections',
+                        icon: CupertinoIcons.bookmark,
+                        badge: '12',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Recipes'), findsOneWidget);
+        expect(find.text('Collections'), findsOneWidget);
+      },
+    );
   });
 }

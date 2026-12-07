@@ -82,6 +82,8 @@ class AccountSettingsPage extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
                       user?.email ?? t.notAuthenticated,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.footnote.copyWith(
                         color: AppThemeExtension.of(context).textSecondary,
                       ),
@@ -348,12 +350,16 @@ class PreferencesSettingsPage extends ConsumerWidget {
                                   : ext.textTertiary,
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              t.voiceGuideLanguageApp,
-                              style: AppTypography.subheadline.copyWith(
-                                color: settings.voiceGuideEnabled
-                                    ? ext.textPrimary
-                                    : ext.textTertiary,
+                            Flexible(
+                              child: Text(
+                                t.voiceGuideLanguageApp,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: settings.voiceGuideEnabled
+                                      ? ext.textPrimary
+                                      : ext.textTertiary,
+                                ),
                               ),
                             ),
                           ],
@@ -372,12 +378,16 @@ class PreferencesSettingsPage extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                nameForLocale(loc, t),
-                                style: AppTypography.subheadline.copyWith(
-                                  color: settings.voiceGuideEnabled
-                                      ? ext.textPrimary
-                                      : ext.textTertiary,
+                              Flexible(
+                                child: Text(
+                                  nameForLocale(loc, t),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.subheadline.copyWith(
+                                    color: settings.voiceGuideEnabled
+                                        ? ext.textPrimary
+                                        : ext.textTertiary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -397,10 +407,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               color: ext.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              t.voiceGuideLanguageApp,
-                              style: AppTypography.subheadline.copyWith(
-                                color: ext.textPrimary,
+                            Flexible(
+                              child: Text(
+                                t.voiceGuideLanguageApp,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: ext.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -422,10 +436,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                nameForLocale(loc, t),
-                                style: AppTypography.subheadline.copyWith(
-                                  color: ext.textPrimary,
+                              Flexible(
+                                child: Text(
+                                  nameForLocale(loc, t),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.subheadline.copyWith(
+                                    color: ext.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -538,10 +556,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              nameForLocale(loc, t),
-                              style: AppTypography.subheadline.copyWith(
-                                color: ext.textPrimary,
+                            Flexible(
+                              child: Text(
+                                nameForLocale(loc, t),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: ext.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -564,10 +586,14 @@ class PreferencesSettingsPage extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              nameForLocale(loc, t),
-                              style: AppTypography.subheadline.copyWith(
-                                color: ext.textPrimary,
+                            Flexible(
+                              child: Text(
+                                nameForLocale(loc, t),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadline.copyWith(
+                                  color: ext.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -1164,12 +1190,17 @@ class _SettingsPlanCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (isCurrent)
-                SleraBadge(
-                  label: t.billingPlanIncluded,
-                  tone: SleraBadgeTone.primary,
-                  compact: true,
+              if (isCurrent) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  flex: 0,
+                  child: SleraBadge(
+                    label: t.billingPlanIncluded,
+                    tone: SleraBadgeTone.primary,
+                    compact: true,
+                  ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -1322,7 +1353,8 @@ class SettingsDetailScaffold extends StatelessWidget {
       slivers: [
         if (isEmbedded)
           SliverToBoxAdapter(
-            child: Padding(
+            child: AdaptiveContentWidth(
+              maxWidth: 680,
               padding: EdgeInsets.fromLTRB(
                 sidePadding,
                 AppSpacing.xl,
@@ -1364,15 +1396,21 @@ class SettingsDetailScaffold extends StatelessWidget {
             (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
                 MediaQuery.paddingOf(context).bottom,
           ),
-          sliver: SliverList(delegate: SliverChildListDelegate(children)),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => AdaptiveContentWidth(
+                maxWidth: 680,
+                child: children[index],
+              ),
+              childCount: children.length,
+            ),
+          ),
         ),
       ],
     );
 
     if (isEmbedded) return body;
-    return Scaffold(
-      body: Center(child: AdaptiveContentWidth(child: body)),
-    );
+    return Scaffold(body: body);
   }
 }
 

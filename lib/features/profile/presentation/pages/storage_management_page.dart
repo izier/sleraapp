@@ -129,24 +129,26 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.storageAppCacheAndData,
-                            style: AppTypography.subheadline.copyWith(
-                              color: ext.textSecondary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.storageAppCacheAndData,
+                              style: AppTypography.subheadline.copyWith(
+                                color: ext.textSecondary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            totalStr,
-                            style: AppTypography.largeTitleEmphasized.copyWith(
-                              color: ext.primaryText,
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              totalStr,
+                              style: AppTypography.largeTitleEmphasized
+                                  .copyWith(color: ext.primaryText),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: AppSpacing.md),
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.base),
                         decoration: BoxDecoration(

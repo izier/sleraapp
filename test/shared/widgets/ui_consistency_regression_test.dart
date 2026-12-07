@@ -13,6 +13,8 @@ import 'package:slera/shared/widgets/inputs/smart_parser_field.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
+import 'package:slera/shared/widgets/social/social_action_bar.dart';
+import 'package:slera/shared/widgets/tabs/slera_tabs.dart';
 
 Recipe _dummyRecipe(String id, String title) => Recipe(
   id: id,
@@ -214,4 +216,89 @@ void main() {
     );
     expect(dialogScroll.physics, isA<BouncingScrollPhysics>());
   });
+
+  testWidgets(
+    'SocialActionBar compact mode allocates full remaining width to leftActions without Spacer halving',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 226,
+                child: SocialActionBar(
+                  compact: true,
+                  isLiked: true,
+                  likesCount: 12,
+                  onLikeTap: () {},
+                  commentsCount: 4,
+                  onCommentTap: () {},
+                  isReposted: false,
+                  repostsCount: 1,
+                  onRepostTap: () {},
+                  isSaved: false,
+                  onSaveTap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final expandedFinder = find.descendant(
+        of: find.byType(SocialActionBar),
+        matching: find.byType(Expanded),
+      );
+      expect(expandedFinder, findsOneWidget);
+      expect(tester.getSize(expandedFinder).width, greaterThan(150.0));
+      final fittedFinder = find.descendant(
+        of: expandedFinder,
+        matching: find.byWidgetPredicate(
+          (w) => w is FittedBox && w.fit == BoxFit.scaleDown,
+        ),
+      );
+      expect(fittedFinder, findsOneWidget);
+      expect(tester.getSize(fittedFinder).width, greaterThan(110.0));
+    },
+  );
+
+  testWidgets(
+    'SleraTabBar desktop mode renders cleanly at 840x768 with 1.3x textScaler',
+    (tester) async {
+      tester.view.physicalSize = const Size(840, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appDarkTheme.copyWith(extensions: [AppThemeExtension.dark]),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(840, 768),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: Scaffold(
+              body: SleraTabBar<int>(
+                selectedValue: 0,
+                onChanged: (_) {},
+                items: const [
+                  SleraTabItem(value: 0, label: 'Untuk Anda'),
+                  SleraTabItem(value: 1, label: 'Mengikuti'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

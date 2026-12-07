@@ -23,6 +23,7 @@ import '../../../../shared/widgets/layout/app_scaffold.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
 import '../../../nutrition/presentation/widgets/scanned_product_modal.dart';
@@ -52,6 +53,10 @@ class PantryPage extends ConsumerWidget {
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
+              leadingWidth: SleraBackButton.appBarLeadingWidth,
+              leading: Navigator.of(context).canPop()
+                  ? const SleraBackButton()
+                  : null,
               title: Text(t.pantry),
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
@@ -74,45 +79,161 @@ class PantryPage extends ConsumerWidget {
     }
 
     final width = MediaQuery.sizeOf(context).width;
+    final screenClass = SleraBreakpoints.classifyWidth(width);
+    final isMini = screenClass.isMini;
+    final isPhone = screenClass.isPhone;
     final isBounded = pantryStandaloneUsesBoundedContentForWidth(width);
+    final barcodeEnabled = ref.watch(
+      isFeatureGloballyEnabledProvider(AppFeature.barcodeScanner),
+    );
+    final ext = AppThemeExtension.of(context);
 
-    return AppScaffold(
-      appBar: AdaptiveAppBar(
-        title: t.pantry,
-        actions: [
+    final List<Widget> actions;
+    if (!isPhone) {
+      actions = [
+        SleraIconButton.tonal(
+          appIcon: AppIcons.search,
+          tooltip: t.openFoodFactsSearch,
+          onPressed: () => OpenFoodFactsSearchSheet.show(context),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        SleraIconButton.tonal(
+          appIcon: AppIcons.aiSparkles,
+          tooltip: t.cookWithAiChefTooltip,
+          onPressed: () => PantryChefSheet.show(context),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        SleraIconButton.tonal(
+          appIcon: AppIcons.refresh,
+          tooltip: t.autoReplenishStaplesTooltip,
+          onPressed: () => AutoReplenishStaplesSheet.show(context),
+        ),
+        if (barcodeEnabled) ...[
+          const SizedBox(width: AppSpacing.sm),
           SleraIconButton.tonal(
+            appIcon: AppIcons.barcode,
+            tooltip: t.scanBarcode,
+            onPressed: () => _scanBarcode(context, ref),
+          ),
+        ],
+      ];
+    } else {
+      const btnSize = SleraIconButtonSize.small;
+      final gap = isMini ? AppSpacing.xs6 : AppSpacing.sm;
+      actions = [
+        if (!isMini) ...[
+          SleraIconButton.tonal(
+            size: btnSize,
             appIcon: AppIcons.search,
             tooltip: t.openFoodFactsSearch,
             onPressed: () => OpenFoodFactsSearchSheet.show(context),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          SleraIconButton.tonal(
-            appIcon: AppIcons.aiSparkles,
-            tooltip: t.cookWithAiChefTooltip,
-            onPressed: () => PantryChefSheet.show(context),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          SleraIconButton.tonal(
-            appIcon: AppIcons.refresh,
-            tooltip: t.autoReplenishStaplesTooltip,
-            onPressed: () => AutoReplenishStaplesSheet.show(context),
-          ),
-          if (ref.watch(
-            isFeatureGloballyEnabledProvider(AppFeature.barcodeScanner),
-          )) ...[
-            const SizedBox(width: AppSpacing.sm),
-            SleraIconButton.tonal(
-              appIcon: AppIcons.barcode,
-              tooltip: t.scanBarcode,
-              onPressed: () => _scanBarcode(context, ref),
-            ),
-          ],
+          SizedBox(width: gap),
         ],
+        SleraIconButton.tonal(
+          size: btnSize,
+          appIcon: AppIcons.aiSparkles,
+          tooltip: t.cookWithAiChefTooltip,
+          onPressed: () => PantryChefSheet.show(context),
+        ),
+        SizedBox(width: gap),
+        SleraHeaderPopupButton<String>(
+          size: btnSize,
+          appIcon: AppIcons.more,
+          tooltip: t.menu,
+          onSelected: (value) {
+            switch (value) {
+              case 'search':
+                OpenFoodFactsSearchSheet.show(context);
+                break;
+              case 'replenish':
+                AutoReplenishStaplesSheet.show(context);
+                break;
+              case 'barcode':
+                _scanBarcode(context, ref);
+                break;
+            }
+          },
+          itemBuilder: (_) => [
+            if (isMini)
+              PopupMenuItem<String>(
+                value: 'search',
+                child: Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.search,
+                      size: AppIconSize.inline,
+                      color: ext.textPrimary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        t.openFoodFactsSearch,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            PopupMenuItem<String>(
+              value: 'replenish',
+              child: Row(
+                children: [
+                  AppIcon(
+                    AppIcons.refresh,
+                    size: AppIconSize.inline,
+                    color: ext.textPrimary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      t.autoReplenishStaplesTooltip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (barcodeEnabled)
+              PopupMenuItem<String>(
+                value: 'barcode',
+                child: Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.barcode,
+                      size: AppIconSize.inline,
+                      color: ext.textPrimary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        t.scanBarcode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ];
+    }
+
+    return AppScaffold(
+      appBar: AdaptiveAppBar(
+        title: t.pantry,
+        actions: actions,
       ),
       body: Column(
         children: [
-          ZeroWasteExpiryBanner(
-            onGenerateZeroWasteRecipe: () => PantryChefSheet.show(context),
+          AdaptiveContentWidth(
+            maxWidth: isBounded ? null : double.infinity,
+            child: ZeroWasteExpiryBanner(
+              onGenerateZeroWasteRecipe: () => PantryChefSheet.show(context),
+            ),
           ),
           Expanded(
             child: AdaptiveContentWidth(

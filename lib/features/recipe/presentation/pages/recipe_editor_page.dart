@@ -16,6 +16,7 @@ import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/slera_bottom_action_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/ingredient.dart';
@@ -393,6 +394,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final isBounded = recipeEditorUsesBoundedContentForWidth(width);
+    const editorMaxWidth = 800.0;
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
     final t = AppLocalizations.of(context)!;
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
@@ -412,23 +418,38 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
               backgroundColor: ext.bgColor,
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
-              title: Text(t.createRecipe),
+              title: Text(
+                t.createRecipe,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
-                child: authState.isLoading
-                    ? const AppleLoadingIndicator()
-                    : AppEmptyState.empty(
-                        iconPair: AppIcons.lock,
-                        title: t.notAuthenticated,
-                      ),
+                child: Padding(
+                  padding: EdgeInsets.all(sidePadding),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: isBounded ? editorMaxWidth : double.infinity,
+                    ),
+                    child: authState.isLoading
+                        ? const AppleLoadingIndicator()
+                        : AppEmptyState.empty(
+                            iconPair: AppIcons.lock,
+                            title: t.notAuthenticated,
+                          ),
+                  ),
+                ),
               ),
             ),
           ],
         ),
       );
     }
+
+    final hasDraft =
+        widget.recipe == null && ref.watch(recipeDraftProvider) != null;
 
     return PopScope(
       canPop: widget.recipe == null || !_hasUnsavedChanges,
@@ -437,6 +458,17 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
         _confirmDiscardAndPop();
       },
       child: Scaffold(
+        bottomNavigationBar: SleraBottomActionBar(
+          child: AdaptiveContentWidth(
+            maxWidth: isBounded ? editorMaxWidth : double.infinity,
+            child: SleraButton.filled(
+              onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
+              isLoading: isSaving,
+              label: t.saveRecipe,
+              width: double.infinity,
+            ),
+          ),
+        ),
         body: CustomScrollView(
           slivers: [
             SliverAppBar.large(
@@ -454,93 +486,86 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   }
                 },
               ),
-              title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
+              title: Text(
+                widget.recipe == null ? t.createRecipe : t.editRecipe,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               actions: [
-                if (widget.recipe == null &&
-                    ref.watch(recipeDraftProvider) != null) ...[
+                if (hasDraft) ...[
                   SleraIconButton.tonal(
                     tooltip: t.clearDraft,
                     onPressed: _confirmClearDraft,
                     appIcon: AppIcons.delete,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(width: sidePadding - 4),
                 ],
-              SleraButton.filled(
-                onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-                isLoading: isSaving,
-                label: t.saveRecipe,
-                size: SleraButtonSize.small,
-              ),
-            ],
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.huge),
-            sliver: SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: isBounded ? null : double.infinity,
-                padding: EdgeInsets.fromLTRB(
-                  SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
+              ],
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+              sliver: SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  maxWidth: isBounded ? editorMaxWidth : double.infinity,
+                  padding: EdgeInsets.fromLTRB(
+                    sidePadding,
+                    AppSpacing.base,
+                    sidePadding,
+                    0,
                   ),
-                  AppSpacing.base,
-                  SleraBreakpoints.contentSidePaddingForWidth(
-                    MediaQuery.sizeOf(context).width,
-                    compactPadding: AppSpacing.screenPadding,
+                  child: RecipeEditorBody(
+                    formKey: _formKey,
+                    titleController: _title,
+                    descController: _desc,
+                    notesController: _notes,
+                    portionSizeController: _portionSize,
+                    videoUrlController: _videoUrl,
+                    servings: _servings,
+                    ingredients: ingredients,
+                    steps: steps,
+                    imageUrls: imageUrls,
+                    tags: tags,
+                    visibility: _visibility,
+                    allowPublicVisibility:
+                        widget.recipe?.sourceType != 'imported' ||
+                        widget.recipe?.visibility == 'public',
+                    isSaving: isSaving,
+                    unitOptions: _unitOptions,
+                    onVisibilityChanged: (v) {
+                      setState(() => _visibility = v);
+                      _updateDraft();
+                    },
+                    onServingsChanged: (v) {
+                      setState(() => _servings = v);
+                      _updateDraft();
+                    },
+                    onAddIngredient: _openBulkNoteIngredients,
+                    onAddStep: _openBulkNoteSteps,
+                    onRemoveIngredient: _removeIngredient,
+                    onRemoveStep: _removeStep,
+                    onEditIngredient: (index) => _openIngredientSheet(t, index),
+                    onEditStep: (index) => _openStepSheet(t, index),
+                    onAddImage: () => _pickImage(),
+                    onRemoveImage: (index) {
+                      setState(
+                        () => imageUrls = [...imageUrls]..removeAt(index),
+                      );
+                      _updateDraft();
+                    },
+                    onAddTag: () {
+                      _showTagPicker();
+                    },
+                    onRemoveTag: (index) {
+                      setState(() => tags = [...tags]..removeAt(index));
+                      _updateDraft();
+                    },
                   ),
-                  0,
-                ),
-                child: RecipeEditorBody(
-                  formKey: _formKey,
-                  titleController: _title,
-                  descController: _desc,
-                  notesController: _notes,
-                  portionSizeController: _portionSize,
-                  videoUrlController: _videoUrl,
-                  servings: _servings,
-                  ingredients: ingredients,
-                  steps: steps,
-                  imageUrls: imageUrls,
-                  tags: tags,
-                  visibility: _visibility,
-                  allowPublicVisibility:
-                      widget.recipe?.sourceType != 'imported' ||
-                      widget.recipe?.visibility == 'public',
-                  isSaving: isSaving,
-                  unitOptions: _unitOptions,
-                  onVisibilityChanged: (v) {
-                    setState(() => _visibility = v);
-                    _updateDraft();
-                  },
-                  onServingsChanged: (v) {
-                    setState(() => _servings = v);
-                    _updateDraft();
-                  },
-                  onAddIngredient: _openBulkNoteIngredients,
-                  onAddStep: _openBulkNoteSteps,
-                  onRemoveIngredient: _removeIngredient,
-                  onRemoveStep: _removeStep,
-                  onEditIngredient: (index) => _openIngredientSheet(t, index),
-                  onEditStep: (index) => _openStepSheet(t, index),
-                  onAddImage: () => _pickImage(),
-                  onRemoveImage: (index) {
-                    setState(() => imageUrls = [...imageUrls]..removeAt(index));
-                    _updateDraft();
-                  },
-                  onAddTag: () {
-                    _showTagPicker();
-                  },
-                  onRemoveTag: (index) {
-                    setState(() => tags = [...tags]..removeAt(index));
-                    _updateDraft();
-                  },
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 

@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../layout/adaptive_content_width.dart';
+import '../layout/slera_breakpoints.dart';
 import 'slera_tabs.dart';
 
 export 'slera_tabs.dart';
 
 /// A shared [SliverPersistentHeaderDelegate] that renders a pinned, floating
-/// [SleraTabBar] capsule with consistent background protection and spacing.
+/// [SleraTabBar] capsule (or compact web underline tab bar on desktop `>= 840px`)
+/// with consistent background protection and spacing.
 class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
   SliverSleraTabBarDelegate({
     required this.tabController,
@@ -15,6 +18,8 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
     this.collapseInactive,
     this.padding,
     this.containerKey,
+    this.desktopAlignment = Alignment.center,
+    this.maxWidth,
   }) : tabs = null;
 
   /// Backward-compatible constructor for legacy code passing [tabs].
@@ -25,6 +30,8 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
        collapseInactive = null,
        padding = null,
        containerKey = null,
+       desktopAlignment = Alignment.center,
+       maxWidth = null,
        items = [
          for (int i = 0; i < tabs.length; i++)
            SleraTabItem<int>(
@@ -40,6 +47,8 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
   final bool? collapseInactive;
   final EdgeInsetsGeometry? padding;
   final Key? containerKey;
+  final AlignmentGeometry desktopAlignment;
+  final double? maxWidth;
 
   /// Height for the pinned capsule row including padding.
   static const double height = 56.0;
@@ -57,9 +66,30 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final theme = Theme.of(context);
+    final isDesktop = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
 
     final effectiveController =
         tabController ?? DefaultTabController.maybeOf(context);
+
+    Widget child = effectiveController != null
+        ? SleraTabBar<int>.controller(
+            tabController: effectiveController,
+            items: items,
+            isScrollable: isScrollable,
+            collapseInactive: collapseInactive,
+            desktopAlignment: desktopAlignment,
+          )
+        : const SizedBox.shrink();
+
+    if (isDesktop && maxWidth != null && effectiveController != null) {
+      child = AdaptiveContentWidth(
+        maxWidth: maxWidth!,
+        alignment: Alignment.center,
+        child: child,
+      );
+    }
 
     return Container(
       key: containerKey,
@@ -69,14 +99,7 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
       padding:
           padding ??
           const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
-      child: effectiveController != null
-          ? SleraTabBar<int>.controller(
-              tabController: effectiveController,
-              items: items,
-              isScrollable: isScrollable,
-              collapseInactive: collapseInactive,
-            )
-          : const SizedBox.shrink(),
+      child: child,
     );
   }
 
@@ -87,7 +110,9 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
       oldDelegate.isScrollable != isScrollable ||
       oldDelegate.collapseInactive != collapseInactive ||
       oldDelegate.padding != padding ||
-      oldDelegate.containerKey != containerKey;
+      oldDelegate.containerKey != containerKey ||
+      oldDelegate.desktopAlignment != desktopAlignment ||
+      oldDelegate.maxWidth != maxWidth;
 }
 
 /// Backward-compatible alias for [SliverSleraTabBarDelegate].

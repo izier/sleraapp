@@ -3,11 +3,14 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../buttons/slera_icon_button.dart';
+import '../layout/slera_breakpoints.dart';
 import '../layout/slera_grouped_section.dart';
 
 class AppBottomSheet extends StatelessWidget {
@@ -19,6 +22,8 @@ class AppBottomSheet extends StatelessWidget {
     this.actions,
     this.scrollable = true,
     this.contentPadding,
+    this.showCloseButton = false,
+    this.isDesktopDialog = false,
   });
 
   final String? title;
@@ -27,6 +32,8 @@ class AppBottomSheet extends StatelessWidget {
   final List<Widget>? actions;
   final bool scrollable;
   final EdgeInsetsGeometry? contentPadding;
+  final bool showCloseButton;
+  final bool isDesktopDialog;
 
   static Future<T?> show<T>({
     required BuildContext context,
@@ -43,8 +50,47 @@ class AppBottomSheet extends StatelessWidget {
     EdgeInsetsGeometry? contentPadding,
   }) {
     final ext = AppThemeExtension.of(context);
-    final height = MediaQuery.sizeOf(context).height;
+    final size = MediaQuery.sizeOf(context);
     final maxFactor = maxHeightFactor ?? 0.9;
+    final isDesktop = SleraBreakpoints.isDesktop(size.width);
+    final isMediumUp = SleraBreakpoints.isMediumUp(size.width);
+
+    if (isDesktop) {
+      return showDialog<T>(
+        context: context,
+        useRootNavigator: useRootNavigator || useNavbarPadding,
+        barrierDismissible: true,
+        builder: (dialogContext) {
+          final dialogExt = AppThemeExtension.of(dialogContext);
+          return Dialog(
+            backgroundColor: dialogExt.cardColor,
+            surfaceTintColor: AppColors.transparent,
+            clipBehavior: Clip.antiAlias,
+            shape: SleraShapes.card(
+              radius: AppRadius.dialog,
+              side: BorderSide(color: dialogExt.borderHairline, width: 0.5),
+            ),
+            insetPadding: const EdgeInsets.all(AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: SleraBreakpoints.desktopModalMaxWidth,
+                maxHeight: size.height * maxFactor,
+              ),
+              child: AppBottomSheet(
+                title: title,
+                titleWidget: titleWidget,
+                actions: actions,
+                scrollable: scrollable,
+                contentPadding: contentPadding,
+                showCloseButton: true,
+                isDesktopDialog: true,
+                child: child,
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     return showModalBottomSheet<T>(
       context: context,
@@ -53,7 +99,12 @@ class AppBottomSheet extends StatelessWidget {
       showDragHandle: showDragHandle,
       useSafeArea: true,
       backgroundColor: ext.cardColor,
-      constraints: BoxConstraints(maxHeight: height * maxFactor),
+      constraints: BoxConstraints(
+        maxHeight: size.height * maxFactor,
+        maxWidth: isMediumUp
+            ? SleraBreakpoints.bottomSheetMaxWidth
+            : double.infinity,
+      ),
       shape: Theme.of(context).bottomSheetTheme.shape ?? SleraShapes.sheet(),
       builder: (context) => AppBottomSheet(
         title: title,
@@ -83,7 +134,7 @@ class AppBottomSheet extends StatelessWidget {
     return show<ImageSource?>(
       context: context,
       title: title,
-      scrollable: false,
+      scrollable: true,
       child: Builder(
         builder: (sheetContext) => SleraGroupedSection(
           children: [
@@ -221,14 +272,22 @@ class AppBottomSheet extends StatelessWidget {
     final hasHeader =
         (title != null && title!.isNotEmpty) ||
         titleWidget != null ||
-        (actions != null && actions!.isNotEmpty);
+        (actions != null && actions!.isNotEmpty) ||
+        showCloseButton;
 
-    final defaultPadding = EdgeInsets.fromLTRB(
-      AppSpacing.screenPadding,
-      0,
-      AppSpacing.screenPadding,
-      bottomInset > 0 ? AppSpacing.md : AppSpacing.screenPadding + safeBottom,
-    );
+    final defaultPadding = isDesktopDialog
+        ? EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            bottomInset > 0 ? AppSpacing.md : AppSpacing.lg,
+          )
+        : EdgeInsets.fromLTRB(
+            AppSpacing.screenPadding,
+            0,
+            AppSpacing.screenPadding,
+            bottomInset > 0 ? AppSpacing.md : AppSpacing.screenPadding + safeBottom,
+          );
 
     final resolvedPadding = contentPadding ?? defaultPadding;
     final usesZeroHorizontalPadding =
@@ -237,9 +296,9 @@ class AppBottomSheet extends StatelessWidget {
     final headerWidget = hasHeader
         ? Padding(
             padding: usesZeroHorizontalPadding
-                ? const EdgeInsets.fromLTRB(
+                ? EdgeInsets.fromLTRB(
                     AppSpacing.screenPadding,
-                    0,
+                    isDesktopDialog ? AppSpacing.md : 0,
                     AppSpacing.screenPadding,
                     AppSpacing.lg,
                   )
@@ -259,7 +318,23 @@ class AppBottomSheet extends StatelessWidget {
                   )
                 else
                   const Spacer(),
-                ...?actions,
+                if (actions != null && actions!.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  ...actions!,
+                ],
+                if (showCloseButton) ...[
+                  SizedBox(
+                    width: (actions != null && actions!.isNotEmpty)
+                        ? AppSpacing.xs
+                        : AppSpacing.sm,
+                  ),
+                  SleraIconButton.ghost(
+                    appIcon: AppIcons.close,
+                    size: SleraIconButtonSize.small,
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ],
             ),
           )

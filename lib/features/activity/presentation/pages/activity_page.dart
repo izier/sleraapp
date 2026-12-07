@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,6 +20,7 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
@@ -65,6 +68,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final ext = AppThemeExtension.of(context);
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
+    final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(width);
     if (user == null) {
       if (authState.isLoading) {
         return const Scaffold(body: AppleLoadingView());
@@ -72,21 +77,38 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              title: Text(t.activity),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-            ),
-            AppEmptyState.empty(
-              useSliver: true,
-              isFullPage: true,
-              iconPair: AppIcons.activity,
-              title: t.guestActivityTitle,
-              message: t.guestActivityDescription,
-              action: SleraButton.filled(
-                label: t.guestSignInAction,
-                onPressed: () => context.push(RouteNames.auth),
+            if (isDesktop)
+              SliverAppBar(
+                pinned: true,
+                automaticallyImplyLeading: false,
+                title: Text(t.activity),
+                backgroundColor: ext.bgColor,
+                surfaceTintColor: AppColors.transparent,
+                scrolledUnderElevation: 0,
+              )
+            else
+              SliverAppBar.large(
+                title: Text(t.activity),
+                backgroundColor: ext.bgColor,
+                surfaceTintColor: AppColors.transparent,
+                scrolledUnderElevation: 0,
+              ),
+            SliverPadding(
+              padding: EdgeInsets.only(
+                bottom: isDesktop
+                    ? AppSpacing.xxl
+                    : FloatingNavBar.totalHeight(context),
+              ),
+              sliver: AppEmptyState.empty(
+                useSliver: true,
+                isFullPage: true,
+                iconPair: AppIcons.activity,
+                title: t.guestActivityTitle,
+                message: t.guestActivityDescription,
+                action: SleraButton.filled(
+                  label: t.guestSignInAction,
+                  onPressed: () => context.push(RouteNames.auth),
+                ),
               ),
             ),
           ],
@@ -94,17 +116,19 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       );
     }
 
-    final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = activityUsesSplitWorkspaceForWidth(width);
 
     if (useSplitWorkspace) {
       final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
+      final canPop = Navigator.of(context).canPop();
       return Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: canPop,
           title: Text(t.activity),
           backgroundColor: ext.bgColor,
           surfaceTintColor: AppColors.transparent,
           scrolledUnderElevation: 0,
+          actionsPadding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
           actions: [
             SleraIconButton.tonal(
               appIcon: AppIcons.chartBar,
@@ -115,42 +139,47 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         ),
         body: SafeArea(
           top: false,
-          child: Padding(
+          child: AdaptiveContentWidth(
+            maxWidth: SleraBreakpoints.workspaceMaxWidth,
             padding: EdgeInsets.fromLTRB(
               sidePadding,
               AppSpacing.md,
               sidePadding,
               AppSpacing.md,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _ActivityWorkspacePane(
-                    title: t.activity,
-                    child: const _ActivityCalendar(primary: false),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  child: VerticalDivider(
-                    width: 1,
-                    color: ext.dividerColor,
-                  ),
-                ),
-                Expanded(
-                  child: _ActivityWorkspacePane(
-                    title: t.unscheduledShelf,
-                    child: const _UnscheduledPlanShelf(
-                      showHeader: false,
-                      scrollable: true,
-                      primary: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final availableWidth = constraints.maxWidth;
+                final shelfWidth = availableWidth >= 1024
+                    ? 360.0
+                    : math.min(360.0, availableWidth * 0.38);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _ActivityWorkspacePane(
+                        title: t.activity,
+                        iconPair: AppIcons.calendar,
+                        child: const _ActivityCalendar(primary: false),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(
+                      width: shelfWidth,
+                      child: _ActivityWorkspacePane(
+                        title: t.unscheduledShelf,
+                        iconPair: AppIcons.squareList,
+                        child: const _UnscheduledPlanShelf(
+                          showHeader: false,
+                          scrollable: true,
+                          primary: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -164,30 +193,56 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 }
 
 class _ActivityWorkspacePane extends StatelessWidget {
-  const _ActivityWorkspacePane({required this.title, required this.child});
+  const _ActivityWorkspacePane({
+    required this.title,
+    required this.iconPair,
+    required this.child,
+  });
 
   final String title;
+  final AppIconPair iconPair;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.title3.copyWith(color: ext.textPrimary),
+    return SleraCard.elevated(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 4,
+            ),
+            child: Row(
+              children: [
+                AppIcon(
+                  iconPair,
+                  selected: true,
+                  size: AppIconSize.control,
+                  color: ext.primaryText,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.title3Emphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(child: ClipRect(child: child)),
-      ],
+          Divider(height: 1, thickness: 0.5, color: ext.borderHairline),
+          Expanded(child: ClipRect(child: child)),
+        ],
+      ),
     );
   }
 }
@@ -356,77 +411,88 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
             0,
           ),
           sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _CalendarMonthHeader(
-                  month: _visibleMonth,
-                  minYear: yearRange.$1,
-                  maxYear: yearRange.$2,
-                  onToday: () => setState(() {
-                    final now = DateTime.now();
-                    _visibleMonth = DateTime(now.year, now.month);
-                    _selectedDay = ActivityCalendarBuilder.dayKey(now);
-                  }),
-                  onPrevious: () => setState(() {
-                    _visibleMonth = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month - 1,
-                    );
-                    _selectedDay = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month,
-                      1,
-                    );
-                  }),
-                  onNext: () => setState(() {
-                    _visibleMonth = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month + 1,
-                    );
-                    _selectedDay = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month,
-                      1,
-                    );
-                  }),
-                  onMonthChanged: (month) => setState(() {
-                    _visibleMonth = DateTime(_visibleMonth.year, month);
-                    _selectedDay = DateTime(_visibleMonth.year, month, 1);
-                  }),
-                  onYearChanged: (year) => setState(() {
-                    _visibleMonth = DateTime(year, _visibleMonth.month);
-                    _selectedDay = DateTime(year, _visibleMonth.month, 1);
-                  }),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _CalendarGrid(
-                  days: days,
-                  selectedDay: _selectedDay,
-                  onDaySelected: (day) => setState(() => _selectedDay = day),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _DayTimelineHeader(
-                  day: _selectedDay,
-                  itemCount: selectedItems.length,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
+            child: AdaptiveContentWidth(
+              maxWidth: widget.showLargeAppBar ? 680 : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CalendarMonthHeader(
+                    month: _visibleMonth,
+                    minYear: yearRange.$1,
+                    maxYear: yearRange.$2,
+                    onToday: () => setState(() {
+                      final now = DateTime.now();
+                      _visibleMonth = DateTime(now.year, now.month);
+                      _selectedDay = ActivityCalendarBuilder.dayKey(now);
+                    }),
+                    onPrevious: () => setState(() {
+                      _visibleMonth = DateTime(
+                        _visibleMonth.year,
+                        _visibleMonth.month - 1,
+                      );
+                      _selectedDay = DateTime(
+                        _visibleMonth.year,
+                        _visibleMonth.month,
+                        1,
+                      );
+                    }),
+                    onNext: () => setState(() {
+                      _visibleMonth = DateTime(
+                        _visibleMonth.year,
+                        _visibleMonth.month + 1,
+                      );
+                      _selectedDay = DateTime(
+                        _visibleMonth.year,
+                        _visibleMonth.month,
+                        1,
+                      );
+                    }),
+                    onMonthChanged: (month) => setState(() {
+                      _visibleMonth = DateTime(_visibleMonth.year, month);
+                      _selectedDay = DateTime(_visibleMonth.year, month, 1);
+                    }),
+                    onYearChanged: (year) => setState(() {
+                      _visibleMonth = DateTime(year, _visibleMonth.month);
+                      _selectedDay = DateTime(year, _visibleMonth.month, 1);
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  _CalendarGrid(
+                    days: days,
+                    selectedDay: _selectedDay,
+                    onDaySelected: (day) => setState(() => _selectedDay = day),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _DayTimelineHeader(
+                    day: _selectedDay,
+                    itemCount: selectedItems.length,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ),
             ),
           ),
         ),
         if (selectedItems.isEmpty)
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            sliver: SliverToBoxAdapter(child: _CalendarEmptyDay(t: t)),
+            sliver: SliverToBoxAdapter(
+              child: AdaptiveContentWidth(
+                maxWidth: widget.showLargeAppBar ? 680 : null,
+                child: _CalendarEmptyDay(t: t),
+              ),
+            ),
           )
         else
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             sliver: SliverList.builder(
               itemCount: selectedItems.length,
-              itemBuilder: (_, index) => RepaintBoundary(
-                child: _CalendarEntryTile(item: selectedItems[index]),
+              itemBuilder: (_, index) => AdaptiveContentWidth(
+                maxWidth: widget.showLargeAppBar ? 680 : null,
+                child: RepaintBoundary(
+                  child: _CalendarEntryTile(item: selectedItems[index]),
+                ),
               ),
             ),
           ),
@@ -439,7 +505,10 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
               AppSpacing.sm,
             ),
             sliver: SliverToBoxAdapter(
-              child: _UnscheduledPlansHeader(count: unscheduledPlans.length),
+              child: AdaptiveContentWidth(
+                maxWidth: 680,
+                child: _UnscheduledPlansHeader(count: unscheduledPlans.length),
+              ),
             ),
           ),
           SliverPadding(
@@ -448,7 +517,8 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
               itemCount: unscheduledPlans.length,
               itemBuilder: (context, index) {
                 final plan = unscheduledPlans[index];
-                return Padding(
+                return AdaptiveContentWidth(
+                  maxWidth: 680,
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: RepaintBoundary(
                     child: RecipeCard(
@@ -471,7 +541,11 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
           ),
         ],
         SliverToBoxAdapter(
-          child: SizedBox(height: _activityBottomPadding(context)),
+          child: SizedBox(
+            height: widget.showLargeAppBar
+                ? _activityBottomPadding(context)
+                : AppSpacing.lg,
+          ),
         ),
       ],
     );
@@ -682,19 +756,25 @@ class _CalendarMonthHeader extends StatelessWidget {
       DateTime(month.year, month.month, 1),
     );
 
+    final isMini = SleraBreakpoints.of(context).isMini;
     return SleraCard.filled(
       borderRadius: AppRadius.md,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
-      child: SizedBox(
-        height: 36,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
@@ -713,7 +793,7 @@ class _CalendarMonthHeader extends StatelessWidget {
                       onChanged: onMonthChanged,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  SizedBox(width: isMini ? 2 : AppSpacing.xs),
                   _DropdownPill<int>(
                     value: month.year,
                     selectedLabel: '${month.year}',
@@ -725,52 +805,55 @@ class _CalendarMonthHeader extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isCurrentMonth && onToday != null) ...[
-                  Material(
-                    color: AppColors.transparent,
-                    borderRadius: AppRadius.smRadius,
-                    child: InkWell(
-                      onTap: onToday,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isCurrentMonth && onToday != null) ...[
+                    Material(
+                      color: AppColors.transparent,
                       borderRadius: AppRadius.smRadius,
-                      child: SizedBox(
-                        height: 36,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          child: Center(
-                            child: Text(
-                              t.todayAction,
-                              style: AppTypography.subheadlineEmphasized
-                                  .copyWith(color: ext.primaryText),
+                      child: InkWell(
+                        onTap: onToday,
+                        borderRadius: AppRadius.smRadius,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 36),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isMini ? AppSpacing.xs : AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Center(
+                              child: Text(
+                                t.todayAction,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.primaryText),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                    SizedBox(width: isMini ? 2 : AppSpacing.xs),
+                  ],
+                  SleraIconButton.ghost(
+                    onPressed: onPrevious,
+                    appIcon: AppIcons.back,
+                    tooltip: t.prevMonthTooltip,
+                    size: SleraIconButtonSize.small,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  SizedBox(width: isMini ? 2 : AppSpacing.xs),
+                  SleraIconButton.ghost(
+                    onPressed: onNext,
+                    appIcon: AppIcons.forward,
+                    tooltip: t.nextMonthTooltip,
+                    size: SleraIconButtonSize.small,
+                  ),
                 ],
-                SleraIconButton.ghost(
-                  onPressed: onPrevious,
-                  appIcon: AppIcons.back,
-                  tooltip: t.prevMonthTooltip,
-                  size: SleraIconButtonSize.small,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                SleraIconButton.ghost(
-                  onPressed: onNext,
-                  appIcon: AppIcons.forward,
-                  tooltip: t.nextMonthTooltip,
-                  size: SleraIconButtonSize.small,
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1611,11 +1694,16 @@ class _CookingHistoryCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (costTotal > 0) ...[
-                    Text(
-                      _formatHistoryCost(costTotal, costCurrency),
-                      style: AppTypography.footnoteEmphasized
-                          .tabularFigures()
-                          .copyWith(color: ext.primaryText),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 112),
+                      child: Text(
+                        _formatHistoryCost(costTotal, costCurrency),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.footnoteEmphasized
+                            .tabularFigures()
+                            .copyWith(color: ext.primaryText),
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                   ],
@@ -1733,18 +1821,30 @@ class _HistoryQuantityRow extends StatelessWidget {
           ),
           if (quantity.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.sm),
-            Text(
-              quantity,
-              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+            Flexible(
+              flex: 0,
+              child: Text(
+                quantity,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption1.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
             ),
           ],
           if (formattedPrice != null) ...[
             const SizedBox(width: AppSpacing.sm),
-            Text(
-              formattedPrice,
-              style: AppTypography.caption1Emphasized
-                  .tabularFigures()
-                  .copyWith(color: ext.primaryText),
+            Flexible(
+              flex: 0,
+              child: Text(
+                formattedPrice,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption1Emphasized
+                    .tabularFigures()
+                    .copyWith(color: ext.primaryText),
+              ),
             ),
           ],
         ],
@@ -1891,87 +1991,89 @@ void _showUnscheduledPlanActions(
     context: context,
     title: p.recipe.title,
     useNavbarPadding: true,
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: SleraGroupedSection(
-        children: [
-          SleraListTile(
-            leadingIcon: AppIcons.cook,
-            leadingTone: ext.primaryText,
-            title: t.cookNow,
-            showChevron: true,
-            onTap: () {
-              Navigator.pop(context);
-              context.push(RouteNames.cooking, extra: p.recipe);
-            },
-          ),
-          SleraListTile(
-            leadingIcon: AppIcons.calendar,
-            leadingTone: ext.infoText,
-            title: t.scheduleMeal,
-            showChevron: true,
-            onTap: () async {
-              Navigator.pop(context);
-              final result = await MealPlanSchedulingSheet.show(
-                context: context,
-                recipeId: p.recipe.id,
-                recipeTitle: p.recipe.title,
-                defaultServings: p.recipe.servings,
-                initialDate: p.plannedFor,
-                initialMealType: p.type,
-                initialServings: p.servings,
-                initialLeftoversPlanned: p.leftoversPlanned,
-                initialLeftoverServings: p.leftoverServings,
-              );
-              if (result != null) {
-                social.togglePlan(
-                  p.recipe.id,
-                  false,
-                  plannedFor: result.plannedFor,
-                  type: result.type,
-                  servings: result.servings,
-                  leftoversPlanned: result.leftoversPlanned,
-                  leftoverServings: result.leftoverServings,
+    child: Builder(
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.cook,
+              leadingTone: ext.primaryText,
+              title: t.cookNow,
+              showChevron: true,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push(RouteNames.cooking, extra: p.recipe);
+              },
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.calendar,
+              leadingTone: ext.infoText,
+              title: t.scheduleMeal,
+              showChevron: true,
+              onTap: () async {
+                Navigator.of(sheetContext).pop();
+                final result = await MealPlanSchedulingSheet.show(
+                  context: context,
+                  recipeId: p.recipe.id,
+                  recipeTitle: p.recipe.title,
+                  defaultServings: p.recipe.servings,
+                  initialDate: p.plannedFor,
+                  initialMealType: p.type,
+                  initialServings: p.servings,
+                  initialLeftoversPlanned: p.leftoversPlanned,
+                  initialLeftoverServings: p.leftoverServings,
                 );
-              }
-            },
-          ),
-          SleraListTile(
-            leadingIcon: AppIcons.send,
-            leadingTone: ext.primaryText,
-            title: t.sendToSleraChat,
-            showChevron: true,
-            onTap: () {
-              Navigator.pop(context);
-              final localeKey = Intl.defaultLocale ?? '';
-              final formattedPlannedDate = p.plannedFor != null
-                  ? _activityMonthDayFormatCache
-                        .putIfAbsent(localeKey, () => DateFormat.MMMd())
-                        .format(p.plannedFor!)
-                  : t.todayAction;
-              ShareToChatSheet.show(
-                context,
-                content: ShareableHistoryContent(
-                  historyId: p.recipe.id,
-                  type: 'cooking',
-                  title: p.recipe.title,
-                  subtitle:
-                      '${t.plannedForDate(formattedPlannedDate)} (${p.servings} servings)',
-                  items: p.recipe.ingredients.map((i) => i.name).toList(),
-                ),
-              );
-            },
-          ),
-          SleraListTile(
-            leadingIcon: AppIcons.delete,
-            title: t.remove,
-            destructive: true,
-            onTap: () {
-              Navigator.pop(context);
-              social.togglePlan(p.recipe.id, true);
-            },
-          ),
-        ],
+                if (result != null) {
+                  social.togglePlan(
+                    p.recipe.id,
+                    false,
+                    plannedFor: result.plannedFor,
+                    type: result.type,
+                    servings: result.servings,
+                    leftoversPlanned: result.leftoversPlanned,
+                    leftoverServings: result.leftoverServings,
+                  );
+                }
+              },
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.send,
+              leadingTone: ext.primaryText,
+              title: t.sendToSleraChat,
+              showChevron: true,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                final localeKey = Intl.defaultLocale ?? '';
+                final formattedPlannedDate = p.plannedFor != null
+                    ? _activityMonthDayFormatCache
+                          .putIfAbsent(localeKey, () => DateFormat.MMMd())
+                          .format(p.plannedFor!)
+                    : t.todayAction;
+                ShareToChatSheet.show(
+                  context,
+                  content: ShareableHistoryContent(
+                    historyId: p.recipe.id,
+                    type: 'cooking',
+                    title: p.recipe.title,
+                    subtitle:
+                        '${t.plannedForDate(formattedPlannedDate)} (${p.servings} servings)',
+                    items: p.recipe.ingredients.map((i) => i.name).toList(),
+                  ),
+                );
+              },
+            ),
+            SleraListTile(
+              leadingIcon: AppIcons.delete,
+              title: t.remove,
+              destructive: true,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                social.togglePlan(p.recipe.id, true);
+              },
+            ),
+          ],
+        ),
       ),
     ),
   );

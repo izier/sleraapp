@@ -8205,4 +8205,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guestProfileTitle => 'Your Cooking Profile';
+
+  @override
+  String get exploreTags => 'Explore Tags';
+
+  @override
+  String get quickActionsTitle => 'Quick Actions';
+
+  @override
+  String get pantryReadySummaryTitle => 'Pantry Ready';
+
+  @override
+  String get pantryReadySummarySubtitle => 'Filter feed by ingredients you already have';
+
+  @override
+  String get kitchenSearchShort => 'Search';
+
+  @override
+  String get kitchenAddShort => 'Add';
+
+  @override
+  String get kitchenAiChefShort => 'AI Chef';
+
+  @override
+  String get kitchenToolsShort => 'Tools';
+
+  @override
+  String get chatSelectConversationTitle => 'Select a conversation';
+
+  @override
+  String get chatSelectConversationBody => 'Choose a chat on the left or start a new message.';
 }

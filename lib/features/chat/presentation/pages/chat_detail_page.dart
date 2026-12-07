@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +18,9 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -315,13 +319,31 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
         )
         .toList();
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenClass = SleraBreakpoints.classifyWidth(screenWidth);
+    final bottomSafePadding = MediaQuery.paddingOf(context).bottom;
+    final tabBarHorizontalPadding = math.max(
+      AppSpacing.screenPadding,
+      (screenWidth - 760) / 2,
+    );
+    final mediaGridColumns = switch (screenClass) {
+      SleraScreenClass.mini => 2,
+      SleraScreenClass.compact => 3,
+      SleraScreenClass.medium => 4,
+      SleraScreenClass.expanded || SleraScreenClass.large => 5,
+    };
+
     return Scaffold(
       appBar: AppBar(
         scrolledUnderElevation: 0,
         surfaceTintColor: AppColors.transparent,
         leadingWidth: SleraBackButton.appBarLeadingWidth,
         leading: const SleraBackButton(),
-        title: Text(t.chatDetails),
+        title: Text(
+          t.chatDetails,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           SleraIconButton.tonal(
             appIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
@@ -428,98 +450,119 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverToBoxAdapter(
-            child: Column(
-              children: [
-                const SizedBox(height: AppSpacing.md),
-                // Avatar with Profile Tap
-                GestureDetector(
-                  onTap: () {
-                    final avatarUrl = isGroup
-                        ? currentRoom.groupAvatarUrl
-                        : otherProfile?.avatarUrl;
-                    if (avatarUrl != null && avatarUrl.isNotEmpty) {
-                      ProfilePictureViewerPage.show(
-                        context,
-                        imageUrl: avatarUrl,
-                        heroTag: 'chat_detail_avatar_${widget.roomId}',
-                        title: isGroup
-                            ? (currentRoom.groupName ?? t.chatGroupChat)
-                            : (otherProfile?.displayName.isNotEmpty == true
-                                  ? otherProfile!.displayName
-                                  : widget.otherParticipantName),
-                      );
-                    } else if (!isGroup && widget.otherParticipantId != null) {
-                      context.push(
-                        RouteNames.userProfilePath(widget.otherParticipantId!),
-                      );
-                    }
-                  },
-                  child: Hero(
-                    tag: 'chat_detail_avatar_${widget.roomId}',
-                    child: UserAvatar(
-                      radius: 46,
-                      url: isGroup
+            child: AdaptiveContentWidth(
+              maxWidth: 760,
+              child: Column(
+                children: [
+                  const SizedBox(height: AppSpacing.md),
+                  // Avatar with Profile Tap
+                  GestureDetector(
+                    onTap: () {
+                      final avatarUrl = isGroup
                           ? currentRoom.groupAvatarUrl
-                          : otherProfile?.avatarUrl,
-                      isGroup: isGroup,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.base),
-
-                // Name & Subtitle
-                Text(
-                  isGroup
-                      ? (currentRoom.groupName ?? t.chatGroupChat)
-                      : (otherProfile?.displayName.isNotEmpty == true
-                            ? otherProfile!.displayName
-                            : widget.otherParticipantName),
-                  style: AppTypography.title2Emphasized.copyWith(
-                    color: ext.textPrimary,
-                  ),
-                ),
-                if (!isGroup && otherProfile?.username != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    '@${otherProfile!.username}',
-                    style: AppTypography.subheadline.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-
-                // Quick Action Bar (Mute, Search, Profile)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildQuickAction(
-                        context,
-                        icon: isMuted ? AppIcons.bellSlash : AppIcons.bell,
-                        label: isMuted ? t.chatMuted : t.chatMute,
-                        isActive: isMuted,
-                        onTap: () => _showMuteDialog(context, currentRoom),
+                          : otherProfile?.avatarUrl;
+                      if (avatarUrl != null && avatarUrl.isNotEmpty) {
+                        ProfilePictureViewerPage.show(
+                          context,
+                          imageUrl: avatarUrl,
+                          heroTag: 'chat_detail_avatar_${widget.roomId}',
+                          title: isGroup
+                              ? (currentRoom.groupName ?? t.chatGroupChat)
+                              : (otherProfile?.displayName.isNotEmpty == true
+                                    ? otherProfile!.displayName
+                                    : widget.otherParticipantName),
+                        );
+                      } else if (!isGroup && widget.otherParticipantId != null) {
+                        context.push(
+                          RouteNames.userProfilePath(widget.otherParticipantId!),
+                        );
+                      }
+                    },
+                    child: Hero(
+                      tag: 'chat_detail_avatar_${widget.roomId}',
+                      child: UserAvatar(
+                        radius: 46,
+                        url: isGroup
+                            ? currentRoom.groupAvatarUrl
+                            : otherProfile?.avatarUrl,
+                        isGroup: isGroup,
                       ),
-                      if (!isGroup && widget.otherParticipantId != null)
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.base),
+
+                  // Name & Subtitle
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenPadding,
+                    ),
+                    child: Text(
+                      isGroup
+                          ? (currentRoom.groupName ?? t.chatGroupChat)
+                          : (otherProfile?.displayName.isNotEmpty == true
+                                ? otherProfile!.displayName
+                                : widget.otherParticipantName),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title2Emphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (!isGroup && otherProfile?.username != null) ...[
+                    const SizedBox(height: 2),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screenPadding,
+                      ),
+                      child: Text(
+                        '@${otherProfile!.username}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadline.copyWith(
+                          color: ext.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+
+                  // Quick Action Bar (Mute, Search, Profile)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceEvenly,
+                      spacing: AppSpacing.xl,
+                      runSpacing: AppSpacing.sm,
+                      children: [
                         _buildQuickAction(
                           context,
-                          icon: AppIcons.personCircle,
-                          label: t.profile,
-                          onTap: () {
-                            context.push(
-                              RouteNames.userProfilePath(
-                                widget.otherParticipantId!,
-                              ),
-                            );
-                          },
+                          icon: isMuted ? AppIcons.bellSlash : AppIcons.bell,
+                          label: isMuted ? t.chatMuted : t.chatMute,
+                          isActive: isMuted,
+                          onTap: () => _showMuteDialog(context, currentRoom),
                         ),
-                    ],
+                        if (!isGroup && widget.otherParticipantId != null)
+                          _buildQuickAction(
+                            context,
+                            icon: AppIcons.personCircle,
+                            label: t.profile,
+                            onTap: () {
+                              context.push(
+                                RouteNames.userProfilePath(
+                                  widget.otherParticipantId!,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-              ],
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+              ),
             ),
           ),
           SliverPersistentHeader(
@@ -528,6 +571,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
               tabController: _tabController,
               isScrollable: false,
               collapseInactive: true,
+              padding: EdgeInsets.symmetric(
+                horizontal: tabBarHorizontalPadding,
+              ),
               items: [
                 SleraTabItem(
                   value: 0,
@@ -567,240 +613,198 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
           controller: _tabController,
           children: [
             // Tab 1: Photos & Videos
-            mediaItems.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.gallery,
-                    title: t.chatNoSharedMedia,
-                    compact: true,
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 4,
-                          mainAxisSpacing: 4,
-                        ),
-                    itemCount: mediaItems.length,
-                    itemBuilder: (context, index) {
-                      final item = mediaItems[index];
-                      final displayUrl = item.thumbnailUrl ?? item.url;
-                      return GestureDetector(
-                        onTap: () {
-                          MediaGalleryViewer.show(
-                            context,
-                            mediaItems: mediaItems.map((m) {
-                              return ChatMediaItem(
-                                url: m.url,
-                                thumbnailUrl: m.thumbnailUrl,
-                                isVideo: m.isVideo,
-                                caption: m.message.text.isNotEmpty
-                                    ? m.message.text
-                                    : null,
-                                senderName:
-                                    currentRoom.participantNames[m
-                                        .message
-                                        .senderId] ??
-                                    (m.message.senderId == currentUserId
-                                        ? t.you
-                                        : null),
-                                timestamp: m.message.timestamp,
-                                messageId: m.message.id,
-                              );
-                            }).toList(),
-                            initialIndex: index,
-                            onGoToMessage: (viewerIndex) {
-                              Navigator.of(context, rootNavigator: true).pop();
-                              Navigator.of(
-                                context,
-                              ).pop(mediaItems[viewerIndex].message.id);
-                            },
-                          );
-                        },
-                        onLongPress: () {
-                          _showGoToMessageDialog(context, item.message.id);
-                        },
-                        child: RepaintBoundary(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              CachedNetworkImage(
-                                imageUrl: displayUrl,
-                                fit: BoxFit.cover,
-                                memCacheWidth: 320,
-                                memCacheHeight: 320,
-                                placeholder: (context, url) => Container(
-                                  color: ext.surfaceAltColor,
-                                  child: const Center(
-                                    child: AppleLoadingIndicator.small(),
-                                  ),
-                                ),
-                                errorWidget: (context, url, error) => Container(
-                                  color: ext.surfaceAltColor,
-                                  child: AppIcon(
-                                    item.isVideo
-                                        ? AppIcons.video
-                                        : AppIcons.gallery,
-                                    selected: item.isVideo,
-                                    color: ext.textTertiary,
-                                  ),
-                                ),
-                              ),
-                              if (item.isVideo)
-                                Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.overlayMid,
-                                      shape: BoxShape.circle,
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: mediaItems.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.gallery,
+                      title: t.chatNoSharedMedia,
+                      compact: true,
+                    )
+                  : GridView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.xs,
+                        AppSpacing.xs,
+                        AppSpacing.xs,
+                        AppSpacing.xs + bottomSafePadding,
+                      ),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: mediaGridColumns,
+                        crossAxisSpacing: 4,
+                        mainAxisSpacing: 4,
+                      ),
+                      itemCount: mediaItems.length,
+                      itemBuilder: (context, index) {
+                        final item = mediaItems[index];
+                        final displayUrl = item.thumbnailUrl ?? item.url;
+                        return GestureDetector(
+                          onTap: () {
+                            MediaGalleryViewer.show(
+                              context,
+                              mediaItems: mediaItems.map((m) {
+                                return ChatMediaItem(
+                                  url: m.url,
+                                  thumbnailUrl: m.thumbnailUrl,
+                                  isVideo: m.isVideo,
+                                  caption: m.message.text.isNotEmpty
+                                      ? m.message.text
+                                      : null,
+                                  senderName:
+                                      currentRoom.participantNames[m
+                                          .message
+                                          .senderId] ??
+                                      (m.message.senderId == currentUserId
+                                          ? t.you
+                                          : null),
+                                  timestamp: m.message.timestamp,
+                                  messageId: m.message.id,
+                                );
+                              }).toList(),
+                              initialIndex: index,
+                              onGoToMessage: (viewerIndex) {
+                                Navigator.of(context, rootNavigator: true).pop();
+                                Navigator.of(
+                                  context,
+                                ).pop(mediaItems[viewerIndex].message.id);
+                              },
+                            );
+                          },
+                          onLongPress: () {
+                            _showGoToMessageDialog(context, item.message.id);
+                          },
+                          child: RepaintBoundary(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CachedNetworkImage(
+                                  imageUrl: displayUrl,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 320,
+                                  memCacheHeight: 320,
+                                  placeholder: (context, url) => Container(
+                                    color: ext.surfaceAltColor,
+                                    child: const Center(
+                                      child: AppleLoadingIndicator.small(),
                                     ),
-                                    child: const AppIcon(
-                                      AppIcons.play,
-                                      selected: true,
-                                      color: AppColors.textOnDark,
-                                      size: AppIconSize.inline,
+                                  ),
+                                  errorWidget: (context, url, error) => Container(
+                                    color: ext.surfaceAltColor,
+                                    child: AppIcon(
+                                      item.isVideo
+                                          ? AppIcons.video
+                                          : AppIcons.gallery,
+                                      selected: item.isVideo,
+                                      color: ext.textTertiary,
                                     ),
                                   ),
                                 ),
-                            ],
+                                if (item.isVideo)
+                                  Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.overlayMid,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const AppIcon(
+                                        AppIcons.play,
+                                        selected: true,
+                                        color: AppColors.textOnDark,
+                                        size: AppIconSize.inline,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
+            ),
 
             // Tab 2: Documents
-            docMessages.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.docText,
-                    title: t.noSharedDocuments,
-                    compact: true,
-                  )
-                : ListView.separated(
-                    itemCount: docMessages.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: ext.dividerColor),
-                    itemBuilder: (context, idx) {
-                      final m = docMessages[idx];
-                      return SleraListTile(
-                        leadingIcon: AppIcons.docText,
-                        leadingTone: ext.primaryText,
-                        title: m.text,
-                        subtitle: _chatDetailDateTimeFormat().format(
-                          m.timestamp,
-                        ),
-                      );
-                    },
-                  ),
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: docMessages.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.docText,
+                      title: t.noSharedDocuments,
+                      compact: true,
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.only(bottom: bottomSafePadding),
+                      itemCount: docMessages.length,
+                      separatorBuilder: (_, _) =>
+                          Divider(height: 1, color: ext.dividerColor),
+                      itemBuilder: (context, idx) {
+                        final m = docMessages[idx];
+                        return SleraListTile(
+                          leadingIcon: AppIcons.docText,
+                          leadingTone: ext.primaryText,
+                          title: m.text,
+                          subtitle: _chatDetailDateTimeFormat().format(
+                            m.timestamp,
+                          ),
+                        );
+                      },
+                    ),
+            ),
 
             // Tab 3: Links
-            linkMessages.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.link,
-                    title: t.chatNoSharedLinks,
-                    compact: true,
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    itemCount: linkMessages.length,
-                    itemBuilder: (context, index) {
-                      final item = linkMessages[index];
-                      final urlMatch = _chatUrlRegex.firstMatch(item.text);
-                      final url = urlMatch?.group(0);
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: linkMessages.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.link,
+                      title: t.chatNoSharedLinks,
+                      compact: true,
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm + bottomSafePadding,
+                      ),
+                      itemCount: linkMessages.length,
+                      itemBuilder: (context, index) {
+                        final item = linkMessages[index];
+                        final urlMatch = _chatUrlRegex.firstMatch(item.text);
+                        final url = urlMatch?.group(0);
 
-                      return SleraCard.outlined(
-                        margin: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xs,
-                        ),
-                        padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: ext.surfaceAltColor,
-                            child: AppIcon(
-                              AppIcons.link,
-                              color: ext.textSecondary,
-                              size: AppIconSize.inline,
-                            ),
+                        return SleraCard.outlined(
+                          margin: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xs,
                           ),
-                          title: Text(
-                            item.text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: ext.textPrimary,
-                            ),
-                          ),
-                          subtitle: Text(
-                            _chatDetailDateTimeFormat().format(item.timestamp),
-                            style: AppTypography.caption1.copyWith(
-                              color: ext.textSecondary,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SleraIconButton.ghost(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.chat,
-                                tooltip: t.goToMessage,
-                                onPressed: () =>
-                                    Navigator.of(context).pop(item.id),
-                              ),
-                              AppIcon(
-                                AppIcons.externalLink,
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: ext.surfaceAltColor,
+                              child: AppIcon(
+                                AppIcons.link,
+                                color: ext.textSecondary,
                                 size: AppIconSize.inline,
-                                color: ext.textTertiary,
                               ),
-                            ],
-                          ),
-                          onTap: () async {
-                            if (url != null) {
-                              final uri = Uri.tryParse(url);
-                              if (uri != null && await canLaunchUrl(uri)) {
-                                await launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              }
-                            }
-                          },
-                        ),
-                      );
-                    },
-                  ),
-
-            // Tab 4: Audio
-            voiceMessages.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.mic,
-                    title: t.chatNoSharedAudio,
-                    compact: true,
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.base,
-                    ),
-                    itemCount: voiceMessages.length,
-                    itemBuilder: (context, index) {
-                      final item = voiceMessages[index];
-                      return SleraCard.outlined(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.base),
-                        padding: const EdgeInsets.all(AppSpacing.sm),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            ),
+                            title: Text(
+                              item.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subheadlineEmphasized.copyWith(
+                                color: ext.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              _chatDetailDateTimeFormat().format(item.timestamp),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption1.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  _chatDetailDateTimeFormat().format(
-                                    item.timestamp,
-                                  ),
-                                  style: AppTypography.caption2.copyWith(
-                                    color: ext.textSecondary,
-                                  ),
-                                ),
                                 SleraIconButton.ghost(
                                   size: SleraIconButtonSize.small,
                                   appIcon: AppIcons.chat,
@@ -808,177 +812,264 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                   onPressed: () =>
                                       Navigator.of(context).pop(item.id),
                                 ),
+                                AppIcon(
+                                  AppIcons.externalLink,
+                                  size: AppIconSize.inline,
+                                  color: ext.textTertiary,
+                                ),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            VoiceNoteBubble(
-                              audioUrl: item.audioUrl ?? '',
-                              durationSeconds: item.audioDurationSeconds ?? 0,
-                              isCurrentUser: item.senderId == currentUserId,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                            onTap: () async {
+                              if (url != null) {
+                                final uri = Uri.tryParse(url);
+                                if (uri != null && await canLaunchUrl(uri)) {
+                                  await launchUrl(
+                                    uri,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
 
-            // Tab 5: Recipes & Bites
-            recipeMessages.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.recipes,
-                    title: t.chatNoSharedRecipes,
-                    compact: true,
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    itemCount: recipeMessages.length,
-                    itemBuilder: (context, index) {
-                      final item = recipeMessages[index];
-                      final isRecipe =
-                          item.recipeId != null && item.recipeId!.isNotEmpty;
-                      return SleraCard.outlined(
-                        margin: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xs,
-                        ),
-                        padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: item.imageUrl != null
-                              ? RecipeImage(
-                                  url: item.imageUrl,
-                                  width: 50,
-                                  height: 50,
-                                  borderRadius: AppRadius.xsRadius,
-                                )
-                              : Container(
-                                  width: 50,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: ext.surfaceAltColor,
-                                    borderRadius: AppRadius.xsRadius,
-                                  ),
-                                  child: AppIcon(
-                                    isRecipe
-                                        ? AppIcons.recipes
-                                        : AppIcons.video,
-                                    color: ext.primaryText,
-                                  ),
-                                ),
-                          title: Text(
-                            item.recipeTitle ??
-                                item.videoPostTitle ??
-                                item.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: ext.textPrimary,
-                            ),
-                          ),
-                          subtitle: Text(
-                            _chatDetailDateFormat().format(item.timestamp),
-                            style: AppTypography.caption1.copyWith(
-                              color: ext.textSecondary,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+            // Tab 4: Audio
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: voiceMessages.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.mic,
+                      title: t.chatNoSharedAudio,
+                      compact: true,
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.base,
+                        AppSpacing.md,
+                        AppSpacing.base + bottomSafePadding,
+                      ),
+                      itemCount: voiceMessages.length,
+                      itemBuilder: (context, index) {
+                        final item = voiceMessages[index];
+                        return SleraCard.outlined(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.base),
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SleraIconButton.ghost(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.chat,
-                                tooltip: t.goToMessage,
-                                onPressed: () =>
-                                    Navigator.of(context).pop(item.id),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _chatDetailDateTimeFormat().format(
+                                        item.timestamp,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.caption2.copyWith(
+                                        color: ext.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  SleraIconButton.ghost(
+                                    size: SleraIconButtonSize.small,
+                                    appIcon: AppIcons.chat,
+                                    tooltip: t.goToMessage,
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(item.id),
+                                  ),
+                                ],
                               ),
-                              AppIcon(
-                                AppIcons.forward,
-                                size: AppIconSize.inline,
-                                color: ext.textTertiary,
+                              const SizedBox(height: 6),
+                              VoiceNoteBubble(
+                                audioUrl: item.audioUrl ?? '',
+                                durationSeconds: item.audioDurationSeconds ?? 0,
+                                isCurrentUser: item.senderId == currentUserId,
                               ),
                             ],
                           ),
-                          onTap: () {
-                            if (isRecipe && item.recipeId != null) {
-                              context.push(
-                                RouteNames.recipeDetailPath(item.recipeId!),
-                              );
-                            } else if (item.videoPostId != null) {
-                              context.push(
-                                RouteNames.videoFeed,
-                                extra: {'biteId': item.videoPostId!},
-                              );
-                            }
-                          },
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
+            ),
+
+            // Tab 5: Recipes & Bites
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: recipeMessages.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.recipes,
+                      title: t.chatNoSharedRecipes,
+                      compact: true,
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm + bottomSafePadding,
+                      ),
+                      itemCount: recipeMessages.length,
+                      itemBuilder: (context, index) {
+                        final item = recipeMessages[index];
+                        final isRecipe =
+                            item.recipeId != null && item.recipeId!.isNotEmpty;
+                        return SleraCard.outlined(
+                          margin: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xs,
+                          ),
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            leading: item.imageUrl != null
+                                ? RecipeImage(
+                                    url: item.imageUrl,
+                                    width: 50,
+                                    height: 50,
+                                    borderRadius: AppRadius.xsRadius,
+                                  )
+                                : Container(
+                                    width: 50,
+                                    height: 50,
+                                    decoration: BoxDecoration(
+                                      color: ext.surfaceAltColor,
+                                      borderRadius: AppRadius.xsRadius,
+                                    ),
+                                    child: AppIcon(
+                                      isRecipe
+                                          ? AppIcons.recipes
+                                          : AppIcons.video,
+                                      color: ext.primaryText,
+                                    ),
+                                  ),
+                            title: Text(
+                              item.recipeTitle ??
+                                  item.videoPostTitle ??
+                                  item.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subheadlineEmphasized.copyWith(
+                                color: ext.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              _chatDetailDateFormat().format(item.timestamp),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption1.copyWith(
+                                color: ext.textSecondary,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SleraIconButton.ghost(
+                                  size: SleraIconButtonSize.small,
+                                  appIcon: AppIcons.chat,
+                                  tooltip: t.goToMessage,
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(item.id),
+                                ),
+                                AppIcon(
+                                  AppIcons.forward,
+                                  size: AppIconSize.inline,
+                                  color: ext.textTertiary,
+                                ),
+                              ],
+                            ),
+                            onTap: () {
+                              if (isRecipe && item.recipeId != null) {
+                                context.push(
+                                  RouteNames.recipeDetailPath(item.recipeId!),
+                                );
+                              } else if (item.videoPostId != null) {
+                                context.push(
+                                  RouteNames.videoFeed,
+                                  extra: {'biteId': item.videoPostId!},
+                                );
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
 
             // Tab 6: Misc (Interactive items)
-            miscMessages.isEmpty
-                ? AppEmptyState.empty(
-                    iconPair: AppIcons.grid,
-                    title: t.noInteractiveItems,
-                    compact: true,
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
+            AdaptiveContentWidth(
+              maxWidth: 760,
+              child: miscMessages.isEmpty
+                  ? AppEmptyState.empty(
+                      iconPair: AppIcons.grid,
+                      title: t.noInteractiveItems,
+                      compact: true,
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        AppSpacing.sm + bottomSafePadding,
+                      ),
+                      itemCount: miscMessages.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.xs),
+                      itemBuilder: (context, idx) {
+                        final m = miscMessages[idx];
+                        AppIconPair icon = AppIcons.grid;
+                        String title = 'Interactive item';
+                        String subtitle = '';
+
+                        if (m.pollQuestion != null) {
+                          icon = AppIcons.chartBar;
+                          title = m.pollQuestion!;
+                          subtitle = '${m.pollOptions.length} options';
+                        } else if (m.shoppingListItems.isNotEmpty ||
+                            m.shoppingListTitle != null) {
+                          icon = AppIcons.shopping;
+                          title = m.shoppingListTitle ?? 'Shopping List';
+                          subtitle = '${m.shoppingListItems.length} items';
+                        } else if (m.checklistItems.isNotEmpty ||
+                            m.checklistTitle != null) {
+                          icon = AppIcons.checkSquare;
+                          title = m.checklistTitle ?? 'Checklist';
+                          subtitle = '${m.checklistItems.length} tasks';
+                        } else if (m.pantryItemName != null) {
+                          icon = AppIcons.pantry;
+                          title = m.pantryItemName!;
+                          subtitle = 'Pantry item';
+                        } else if (m.cookingSessionId != null) {
+                          icon = AppIcons.cook;
+                          title = m.cookingRecipeTitle ?? 'Cooking Session';
+                          subtitle = 'Live session';
+                        }
+
+                        return SleraListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: ext.surfaceAltColor,
+                              borderRadius: AppRadius.xsRadius,
+                            ),
+                            child: AppIcon(
+                              icon,
+                              selected: true,
+                              color: ext.primaryText,
+                              size: AppIconSize.control,
+                            ),
+                          ),
+                          title: title,
+                          subtitle: subtitle,
+                        );
+                      },
                     ),
-                    itemCount: miscMessages.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppSpacing.xs),
-                    itemBuilder: (context, idx) {
-                      final m = miscMessages[idx];
-                      AppIconPair icon = AppIcons.grid;
-                      String title = 'Interactive item';
-                      String subtitle = '';
-
-                      if (m.pollQuestion != null) {
-                        icon = AppIcons.chartBar;
-                        title = m.pollQuestion!;
-                        subtitle = '${m.pollOptions.length} options';
-                      } else if (m.shoppingListItems.isNotEmpty ||
-                          m.shoppingListTitle != null) {
-                        icon = AppIcons.shopping;
-                        title = m.shoppingListTitle ?? 'Shopping List';
-                        subtitle = '${m.shoppingListItems.length} items';
-                      } else if (m.checklistItems.isNotEmpty ||
-                          m.checklistTitle != null) {
-                        icon = AppIcons.checkSquare;
-                        title = m.checklistTitle ?? 'Checklist';
-                        subtitle = '${m.checklistItems.length} tasks';
-                      } else if (m.pantryItemName != null) {
-                        icon = AppIcons.pantry;
-                        title = m.pantryItemName!;
-                        subtitle = 'Pantry item';
-                      } else if (m.cookingSessionId != null) {
-                        icon = AppIcons.cook;
-                        title = m.cookingRecipeTitle ?? 'Cooking Session';
-                        subtitle = 'Live session';
-                      }
-
-                      return SleraListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: ext.surfaceAltColor,
-                            borderRadius: AppRadius.xsRadius,
-                          ),
-                          child: AppIcon(
-                            icon,
-                            selected: true,
-                            color: ext.primaryText,
-                            size: AppIconSize.control,
-                          ),
-                        ),
-                        title: title,
-                        subtitle: subtitle,
-                      );
-                    },
-                  ),
+            ),
           ],
         ),
       ),
@@ -1038,6 +1129,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
           const SizedBox(height: 6),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.caption1Emphasized.copyWith(
               color: ext.textPrimary,
             ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,18 @@ import '../providers/search_history_provider.dart';
 import '../widgets/search_suggestions_view.dart';
 
 const _recipePageSize = publicRecipeSearchPageSize;
+
+typedef SearchRecipesLoader =
+    Future<List<Recipe>> Function({
+      required String query,
+      required Set<String> selectedTags,
+    });
+
+/// Optional Riverpod-injected recipe loader used when overriding search data
+/// sources without touching Firestore directly.
+final searchRecipesLoaderProvider = Provider<SearchRecipesLoader?>(
+  (ref) => null,
+);
 const _searchTagFilters = [
   'Budget',
   'Quick',
@@ -101,17 +114,20 @@ EdgeInsets _searchContentPadding(
   double top = AppSpacing.sm,
   double bottom = AppSpacing.md,
 }) {
+  final viewportWidth = MediaQuery.sizeOf(context).width;
+  final isDesktop = SleraBreakpoints.isDesktop(viewportWidth);
   final side = SleraBreakpoints.contentSidePaddingForWidth(
-    MediaQuery.sizeOf(context).width,
+    viewportWidth,
     compactPadding: AppSpacing.groupedPadding,
   );
+  final bottomInset = isDesktop
+      ? AppSpacing.xxl
+      : FloatingNavBar.totalHeight(context) + bottom;
   return EdgeInsets.fromLTRB(
     side,
     top,
     side,
-    FloatingNavBar.totalHeight(context) +
-        MediaQuery.viewInsetsOf(context).bottom +
-        bottom,
+    bottomInset + MediaQuery.viewInsetsOf(context).bottom,
   );
 }
 
@@ -230,6 +246,24 @@ class _SearchPageState extends ConsumerState<SearchPage>
       _recipeError = null;
     });
     try {
+      final injectedLoader = ref.read(searchRecipesLoaderProvider);
+      if (injectedLoader != null) {
+        final loaded = await injectedLoader(
+          query: _query,
+          selectedTags: _selectedTags,
+        );
+        if (!mounted) return;
+        setState(() {
+          _recipes
+            ..clear()
+            ..addAll(loaded);
+          _recipesVersion++;
+          _recipeHasMore = false;
+          _usingRecipeFallback = false;
+        });
+        return;
+      }
+
       var q = _buildRecipeQuery().limit(_recipePageSize);
 
       final last = _lastRecipeDoc;
@@ -848,15 +882,122 @@ class _SearchPageState extends ConsumerState<SearchPage>
         (s) => s.asData?.value?.subscriptionTier ?? SubscriptionTier.free,
       ),
     );
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(viewportWidth);
     final searchSidePadding = SleraBreakpoints.contentSidePaddingForWidth(
-      MediaQuery.sizeOf(context).width,
+      viewportWidth,
       compactPadding: AppSpacing.screenPadding,
     );
 
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+    final searchBarWidget = AppSearchBar(
+      controller: _searchController,
+      focusNode: _searchFocusNode,
+      hintText: t.searchRecipes,
+      onChanged: (value) {
+        if (value.isEmpty) {
+          _searchDebounce?.cancel();
+          setState(() {
+            _query = '';
+            _isDebouncing = false;
+          });
+          _loadMoreRecipes(clear: true);
+          return;
+        }
+        setState(() => _isDebouncing = true);
+        _searchDebounce?.cancel();
+        _searchDebounce = Timer(
+          const Duration(milliseconds: 200),
+          () {
+            if (mounted) {
+              setState(() {
+                _query = value;
+                _isDebouncing = false;
+              });
+              _loadMoreRecipes(clear: true);
+            }
+          },
+        );
+      },
+      onSubmitted: (value) {
+        final trimmed = value.trim();
+        if (trimmed.isNotEmpty) {
+          ref
+              .read(searchHistoryProvider(SearchScope.explore).notifier)
+              .addQuery(trimmed);
+        }
+        _searchFocusNode.unfocus();
+        setState(() {
+          _query = value;
+          _isSearchFocused = false;
+          _isDebouncing = false;
+        });
+        _loadMoreRecipes(clear: true);
+      },
+      onClear: () {
+        _searchDebounce?.cancel();
+        setState(() {
+          _query = '';
+          _isDebouncing = false;
+        });
+        _loadMoreRecipes(clear: true);
+      },
+      trailing: [
+        if (_isDebouncing)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: AppleSmallLoadingIndicator(),
+            ),
+          ),
+      ],
+    );
+
+    final filterButtonWidget = SleraIconButton.tonal(
+      appIcon: AppIcons.filter,
+      onPressed: () => _showFilterSheet(context, theme, t),
+      tooltip: t.filtersTooltip,
+      hasBadge: _hasServerFilters || _hasActiveClientFilters,
+    );
+
+    final sortAndTagChips = <Widget>[
+      SleraFilterChip(
+        label: t.newest,
+        selected: _sortBy == 'newest',
+        onSelected: () => setState(() => _sortBy = 'newest'),
+      ),
+      SleraFilterChip(
+        label: t.popular,
+        selected: _sortBy == 'popular',
+        onSelected: () => setState(() => _sortBy = 'popular'),
+      ),
+      Container(width: 1, height: 24, color: ext.dividerColor),
+      ..._searchTagFilters.map((tag) {
+        final label = TagTranslator.translate(
+          tag,
+          Localizations.localeOf(context).languageCode,
+        );
+        return SleraFilterChip(
+          label: label,
+          selected: _selectedTags.contains(tag),
+          onSelected: () {
+            setState(() {
+              if (_selectedTags.contains(tag)) {
+                _selectedTags.remove(tag);
+              } else {
+                _selectedTags.add(tag);
+              }
+            });
+            _loadMoreRecipes(clear: true);
+          },
+        );
+      }),
+    ];
+
+    final nestedScrollView = NestedScrollView(
+      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+        if (!isDesktop) ...[
           SliverAppBar.large(
             pinned: true,
             backgroundColor: ext.bgColor,
@@ -891,87 +1032,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
                       ),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: AppSearchBar(
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              hintText: t.searchRecipes,
-                              onChanged: (value) {
-                                if (value.isEmpty) {
-                                  _searchDebounce?.cancel();
-                                  setState(() {
-                                    _query = '';
-                                    _isDebouncing = false;
-                                  });
-                                  _loadMoreRecipes(clear: true);
-                                  return;
-                                }
-                                setState(() => _isDebouncing = true);
-                                _searchDebounce?.cancel();
-                                _searchDebounce = Timer(
-                                  const Duration(milliseconds: 200),
-                                  () {
-                                    if (mounted) {
-                                      setState(() {
-                                        _query = value;
-                                        _isDebouncing = false;
-                                      });
-                                      _loadMoreRecipes(
-                                        clear: true,
-                                      );
-                                    }
-                                  },
-                                );
-                              },
-                              onSubmitted: (value) {
-                                final trimmed = value.trim();
-                                if (trimmed.isNotEmpty) {
-                                  ref
-                                      .read(
-                                        searchHistoryProvider(
-                                          SearchScope.explore,
-                                        ).notifier,
-                                      )
-                                      .addQuery(trimmed);
-                                }
-                                _searchFocusNode.unfocus();
-                                setState(() {
-                                  _query = value;
-                                  _isSearchFocused = false;
-                                  _isDebouncing = false;
-                                });
-                                _loadMoreRecipes(clear: true);
-                              },
-                              onClear: () {
-                                _searchDebounce?.cancel();
-                                setState(() {
-                                  _query = '';
-                                  _isDebouncing = false;
-                                });
-                                _loadMoreRecipes(clear: true);
-                              },
-                              trailing: [
-                                if (_isDebouncing)
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.sm,
-                                    ),
-                                    child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: AppleSmallLoadingIndicator(),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                          Expanded(child: searchBarWidget),
                           const SizedBox(width: AppSpacing.sm),
-                          SleraIconButton.tonal(
-                            appIcon: AppIcons.filter,
-                            onPressed: () => _showFilterSheet(context, theme, t),
-                            tooltip: t.filtersTooltip,
-                            hasBadge: _hasServerFilters || _hasActiveClientFilters,
-                          ),
+                          filterButtonWidget,
                         ],
                       ),
                     ),
@@ -1005,62 +1068,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
+                    Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: searchSidePadding,
                       ),
-                      child: Row(
-                        children: [
-                          SleraFilterChip(
-                            label: t.newest,
-                            selected: _sortBy == 'newest',
-                            onSelected: () =>
-                                setState(() => _sortBy = 'newest'),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          SleraFilterChip(
-                            label: t.popular,
-                            selected: _sortBy == 'popular',
-                            onSelected: () =>
-                                setState(() => _sortBy = 'popular'),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                            ),
-                            child: SizedBox(
-                              height: 24,
-                              child: VerticalDivider(width: 1),
-                            ),
-                          ),
-                          ..._searchTagFilters.map((tag) {
-                            final label = TagTranslator.translate(
-                              tag,
-                              Localizations.localeOf(context).languageCode,
-                            );
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                right: AppSpacing.sm,
-                              ),
-                              child: SleraFilterChip(
-                                label: label,
-                                selected: _selectedTags.contains(tag),
-                                onSelected: () {
-                                  setState(() {
-                                    if (_selectedTags.contains(tag)) {
-                                      _selectedTags.remove(tag);
-                                    } else {
-                                      _selectedTags.add(tag);
-                                    }
-                                  });
-                                  _loadMoreRecipes(clear: true);
-                                },
-                              ),
-                            );
-                          }),
-                        ],
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: sortAndTagChips,
                       ),
                     ),
                   ],
@@ -1068,77 +1084,203 @@ class _SearchPageState extends ConsumerState<SearchPage>
               ),
             ),
           ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: SliverSleraTabBarDelegate(
-              tabController: _tabController,
-              isScrollable: false,
-              items: [
-                SleraTabItem(
-                  value: 0,
-                  label: t.tabRecipes,
-                  iconPair: AppIcons.recipes,
-                ),
-                SleraTabItem(
-                  value: 1,
-                  label: t.collections,
-                  iconPair: AppIcons.bookmark,
-                ),
-                SleraTabItem(
-                  value: 2,
-                  label: t.tabAccounts,
-                  iconPair: AppIcons.people,
-                ),
-              ],
-            ),
-          ),
-        ],
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (notification is ScrollUpdateNotification &&
-                    notification.depth == 0 &&
-                    notification.metrics.axis == Axis.vertical &&
-                    notification.metrics.extentAfter <= 360) {
-                  _loadMoreRecipes();
-                }
-                return false;
-              },
-              child: _RecipesTabBody(
-                query: _query,
-                recipes: _filteredRecipes(personalization, pantryIndex),
-                authorProfiles: _authorProfiles,
-                isLoading: _recipeLoading,
-                error: _recipeError,
-                errorMessage: _recipeErrorMessage(t, _recipeError),
-                hasBaseList: _recipes.isNotEmpty,
-                onRetry: _loadMoreRecipes,
-                onTagTap: (tag) {
-                  _searchController.text = tag;
-                  ref
-                      .read(
-                        searchHistoryProvider(SearchScope.explore).notifier,
-                      )
-                      .addQuery(tag);
-                  setState(() => _query = tag);
-                  _loadMoreRecipes(clear: true);
-                },
-                t: t,
-                tier: tier,
+        ] else
+          SliverToBoxAdapter(
+            child: AdaptiveContentWidth(
+              maxWidth: SleraBreakpoints.searchExploreMaxWidth,
+              padding: EdgeInsets.fromLTRB(
+                searchSidePadding,
+                AppSpacing.md,
+                searchSidePadding,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (Navigator.of(context).canPop()) ...[
+                        SleraBackButton(
+                          onPressed: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go(RouteNames.home);
+                            }
+                          },
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                      ],
+                      Text(
+                        t.searchTitle,
+                        style: AppTypography.title2Emphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const gap = AppSpacing.sm;
+                            const filterWidth = AppSpacing.hitTarget;
+                            final barWidth = math.max(
+                              0.0,
+                              math.min(
+                                SleraBreakpoints.searchBarMaxWidth,
+                                constraints.maxWidth - filterWidth - gap,
+                              ),
+                            );
+                            return Align(
+                              alignment: Alignment.center,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: barWidth,
+                                    child: searchBarWidget,
+                                  ),
+                                  const SizedBox(width: gap),
+                                  filterButtonWidget,
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_isSearchFocused) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: Alignment.center,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: SleraBreakpoints.searchBarMaxWidth,
+                        ),
+                        child: SearchSuggestionsView(
+                          scope: SearchScope.explore,
+                          region: personalization.region,
+                          query: _searchController.text,
+                          padding: EdgeInsets.zero,
+                          onSelect: (selected) {
+                            _searchController.text = selected;
+                            _searchDebounce?.cancel();
+                            _searchFocusNode.unfocus();
+                            ref
+                                .read(
+                                  searchHistoryProvider(
+                                    SearchScope.explore,
+                                  ).notifier,
+                                )
+                                .addQuery(selected);
+                            setState(() {
+                              _query = selected;
+                              _isSearchFocused = false;
+                              _isDebouncing = false;
+                            });
+                            _loadMoreRecipes(clear: true);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: sortAndTagChips,
+                    ),
+                  ),
+                ],
               ),
             ),
-            _CollectionsTabBody(query: _query, t: t),
-            _AccountsTabBody(
-              query: _query,
-              profilesAsync: profilesAsync,
-              filter: _filteredUsers,
-              t: t,
-            ),
-          ],
+          ),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: SliverSleraTabBarDelegate(
+            tabController: _tabController,
+            isScrollable: false,
+            maxWidth: isDesktop
+                ? SleraBreakpoints.searchExploreMaxWidth
+                : null,
+            desktopAlignment: Alignment.center,
+            padding: isDesktop
+                ? EdgeInsets.symmetric(horizontal: searchSidePadding)
+                : null,
+            items: [
+              SleraTabItem(
+                value: 0,
+                label: t.tabRecipes,
+                iconPair: AppIcons.recipes,
+              ),
+              SleraTabItem(
+                value: 1,
+                label: t.collections,
+                iconPair: AppIcons.bookmark,
+              ),
+              SleraTabItem(
+                value: 2,
+                label: isDesktop ? t.personPlural : t.tabAccounts,
+                iconPair: AppIcons.people,
+              ),
+            ],
+          ),
         ),
+      ],
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification is ScrollUpdateNotification &&
+                  notification.depth == 0 &&
+                  notification.metrics.axis == Axis.vertical &&
+                  notification.metrics.extentAfter <= 360) {
+                _loadMoreRecipes();
+              }
+              return false;
+            },
+            child: _RecipesTabBody(
+              query: _query,
+              recipes: _filteredRecipes(personalization, pantryIndex),
+              authorProfiles: _authorProfiles,
+              isLoading: _recipeLoading,
+              error: _recipeError,
+              errorMessage: _recipeErrorMessage(t, _recipeError),
+              hasBaseList: _recipes.isNotEmpty,
+              onRetry: _loadMoreRecipes,
+              onTagTap: (tag) {
+                _searchController.text = tag;
+                ref
+                    .read(searchHistoryProvider(SearchScope.explore).notifier)
+                    .addQuery(tag);
+                setState(() => _query = tag);
+                _loadMoreRecipes(clear: true);
+              },
+              t: t,
+              tier: tier,
+            ),
+          ),
+          _CollectionsTabBody(query: _query, t: t),
+          _AccountsTabBody(
+            query: _query,
+            profilesAsync: profilesAsync,
+            filter: _filteredUsers,
+            t: t,
+          ),
+        ],
       ),
+    );
+
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: isDesktop
+          ? SafeArea(bottom: false, child: nestedScrollView)
+          : nestedScrollView,
     );
   }
 }
@@ -1193,6 +1335,57 @@ class _AccountsTabBody extends StatelessWidget {
             ),
           );
         }
+        final isDesktop = SleraBreakpoints.isDesktop(
+          MediaQuery.sizeOf(context).width,
+        );
+        if (isDesktop) {
+          final rowCount = (users.length / 2).ceil();
+          return AdaptiveContentWidth(
+            maxWidth: SleraBreakpoints.searchExploreMaxWidth,
+            padding: EdgeInsets.zero,
+            child: ListView.separated(
+              physics: const BouncingScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: _searchContentPadding(context),
+              itemCount: rowCount,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, rowIdx) {
+                final leftIdx = rowIdx * 2;
+                final rightIdx = leftIdx + 1;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: RepaintBoundary(
+                        child: _SearchUserTile(
+                          profile: users[leftIdx],
+                          onTap: () => context.push(
+                            '${RouteNames.search}/user-profile',
+                            extra: users[leftIdx],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: rightIdx < users.length
+                          ? RepaintBoundary(
+                              child: _SearchUserTile(
+                                profile: users[rightIdx],
+                                onTap: () => context.push(
+                                  '${RouteNames.search}/user-profile',
+                                  extra: users[rightIdx],
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        }
         return ListView.separated(
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1200,6 +1393,7 @@ class _AccountsTabBody extends StatelessWidget {
           itemCount: users.length,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, i) => AdaptiveContentWidth(
+            maxWidth: SleraBreakpoints.searchExploreMaxWidth,
             padding: EdgeInsets.zero,
             child: RepaintBoundary(
               child: _SearchUserTile(
@@ -1278,52 +1472,81 @@ class _RecipesTabBody extends StatelessWidget {
     }
 
     final showInlineError = error != null && hasBaseList && !isLoading;
+    final isDesktop = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = SleraBreakpoints.gridColumnsForWidth(
-          constraints.maxWidth,
-          minTileWidth: 360,
-          maxColumns: 3,
-        );
-        final itemCount =
-            recipes.length +
-            (isLoading ? 1 : 0) +
-            (showInlineError ? 1 : 0);
+    return AdaptiveContentWidth(
+      maxWidth: SleraBreakpoints.searchExploreMaxWidth,
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = isDesktop
+              ? 3
+              : SleraBreakpoints.gridColumnsForWidth(
+                  constraints.maxWidth,
+                  minTileWidth: 320,
+                  maxColumns: 3,
+                );
+          final hasFooterRow = isLoading || showInlineError;
 
-        if (columns <= 1) {
+          if (columns <= 1) {
+            final itemCount = recipes.length + (hasFooterRow ? 1 : 0);
+            return ListView.separated(
+              physics: const BouncingScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: _searchContentPadding(context),
+              itemCount: itemCount,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) => _recipeSearchItem(
+                context,
+                index,
+                showInlineError: showInlineError,
+                gridLayout: false,
+              ),
+            );
+          }
+
+          final recipeRows = (recipes.length / columns).ceil();
+          final rowCount = recipeRows + (hasFooterRow ? 1 : 0);
           return ListView.separated(
             physics: const BouncingScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: _searchContentPadding(context),
-            itemCount: itemCount,
+            itemCount: rowCount,
             separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-            itemBuilder: (context, index) => _recipeSearchItem(
-              context,
-              index,
-              showInlineError: showInlineError,
-            ),
+            itemBuilder: (context, rowIdx) {
+              if (hasFooterRow && rowIdx == recipeRows) {
+                return _recipeSearchItem(
+                  context,
+                  recipes.length,
+                  showInlineError: showInlineError,
+                  gridLayout: false,
+                );
+              }
+              final startIndex = rowIdx * columns;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var col = 0; col < columns; col++) ...[
+                    if (col > 0) const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: startIndex + col < recipes.length
+                          ? _recipeSearchItem(
+                              context,
+                              startIndex + col,
+                              showInlineError: showInlineError,
+                              gridLayout: isDesktop,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              );
+            },
           );
-        }
-
-        return GridView.builder(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: _searchContentPadding(context),
-          itemCount: itemCount,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: AppSpacing.md,
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisExtent: 164,
-          ),
-          itemBuilder: (context, index) => _recipeSearchItem(
-            context,
-            index,
-            showInlineError: showInlineError,
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
@@ -1331,6 +1554,7 @@ class _RecipesTabBody extends StatelessWidget {
     BuildContext context,
     int index, {
     required bool showInlineError,
+    required bool gridLayout,
   }) {
     if (index >= recipes.length) {
       if (showInlineError) {
@@ -1351,6 +1575,7 @@ class _RecipesTabBody extends StatelessWidget {
     final recipe = recipes[index];
     return RecipeCard(
       recipe: recipe,
+      gridLayout: gridLayout,
       authorProfile: authorProfiles[recipe.authorId],
       onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
       trailing: _RecipeQuickMenu(recipe: recipe),
@@ -1522,14 +1747,15 @@ class _SearchUserTile extends ConsumerWidget {
                       ref
                           .watch(followersCountProvider(profile.id))
                           .when(
-                            data: (followerCount) => Text(
-                              followerCount == 1
-                                  ? t.followerCountOne
-                                  : t.followerCountOther(followerCount),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption2Emphasized.copyWith(
-                                color: ext.primaryText,
+                            data: (followerCount) => Flexible(
+                              child: Text(
+                                followerCount == 1
+                                    ? t.followerCountOne
+                                    : t.followerCountOther(followerCount),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption2Emphasized
+                                    .copyWith(color: ext.primaryText),
                               ),
                             ),
                             loading: () => const SizedBox.shrink(),
@@ -1601,97 +1827,123 @@ class _CollectionsTabBody extends ConsumerWidget {
           );
         }
 
-        final width = MediaQuery.sizeOf(context).width;
-        final padding = SleraBreakpoints.contentSidePaddingForWidth(
-          width,
-          compactPadding: AppSpacing.screenPadding,
+        final isDesktop = SleraBreakpoints.isDesktop(
+          MediaQuery.sizeOf(context).width,
         );
 
-        return GridView.builder(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
-            padding,
-            AppSpacing.md,
-            padding,
-            FloatingNavBar.totalHeight(context) + AppSpacing.xl,
-          ),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: SleraBreakpoints.gridColumnsForWidth(
-              width,
-              minTileWidth: 160,
-              maxColumns: 4,
-            ),
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisSpacing: AppSpacing.md,
-            childAspectRatio: 0.85,
-          ),
-          itemCount: filtered.length,
-          itemBuilder: (context, index) {
-            final collection = filtered[index];
-            final hasCover =
-                collection.coverImageUrl != null &&
-                collection.coverImageUrl!.trim().isNotEmpty;
+        return AdaptiveContentWidth(
+          maxWidth: SleraBreakpoints.searchExploreMaxWidth,
+          padding: EdgeInsets.zero,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : MediaQuery.sizeOf(context).width;
+              final padding = SleraBreakpoints.contentSidePaddingForWidth(
+                MediaQuery.sizeOf(context).width,
+                compactPadding: AppSpacing.screenPadding,
+              );
+              final isPhone = SleraBreakpoints.classifyWidth(width).isPhone;
+              final crossAxisCount = isDesktop
+                  ? 2
+                  : (isPhone
+                        ? 2
+                        : SleraBreakpoints.gridColumnsForWidth(
+                            width,
+                            minTileWidth: 180,
+                            maxColumns: 4,
+                          ));
 
-            return RepaintBoundary(
-              child: SleraCard.elevated(
-                borderRadius: AppRadius.card,
-                padding: EdgeInsets.zero,
-                onTap: () {
-                  context.push(RouteNames.collectionDetailPath(collection.id));
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        width: double.infinity,
-                        color: ext.surfaceAltColor,
-                        child: hasCover
-                            ? RecipeImage(
-                                url: collection.coverImageUrl,
-                                width: double.infinity,
-                                height: double.infinity,
-                                borderRadius: BorderRadius.zero,
-                                fit: BoxFit.cover,
-                              )
-                            : Center(
-                                child: AppIcon(
-                                  AppIcons.bookmark,
-                                  size: AppIconSize.hero,
-                                  color: ext.primaryText,
-                                ),
-                              ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
+              return GridView.builder(
+                physics: const BouncingScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  padding,
+                  AppSpacing.md,
+                  padding,
+                  isDesktop
+                      ? AppSpacing.xxl
+                      : FloatingNavBar.totalHeight(context) + AppSpacing.xl,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: AppSpacing.md,
+                  mainAxisSpacing: AppSpacing.md,
+                  childAspectRatio: isDesktop ? 1.25 : 0.85,
+                ),
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final collection = filtered[index];
+                  final hasCover =
+                      collection.coverImageUrl != null &&
+                      collection.coverImageUrl!.trim().isNotEmpty;
+
+                  return RepaintBoundary(
+                    child: SleraCard.elevated(
+                      borderRadius: AppRadius.card,
+                      padding: EdgeInsets.zero,
+                      onTap: () {
+                        context.push(
+                          RouteNames.collectionDetailPath(collection.id),
+                        );
+                      },
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            collection.title,
-                            style: AppTypography.subheadlineEmphasized.copyWith(
-                              color: ext.textPrimary,
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              color: ext.surfaceAltColor,
+                              child: hasCover
+                                  ? RecipeImage(
+                                      url: collection.coverImageUrl,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      borderRadius: BorderRadius.zero,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Center(
+                                      child: AppIcon(
+                                        AppIcons.bookmark,
+                                        size: AppIconSize.hero,
+                                        color: ext.primaryText,
+                                      ),
+                                    ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            '${collection.recipeCount} ${t.tabRecipes}',
-                            style: AppTypography.caption1.copyWith(
-                              color: ext.textSecondary,
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  collection.title,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: ext.textPrimary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: AppSpacing.xxs),
+                                Text(
+                                  '${collection.recipeCount} ${t.tabRecipes}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption1.copyWith(
+                                    color: ext.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            );
-          },
+                  );
+                },
+              );
+            },
+          ),
         );
       },
     );

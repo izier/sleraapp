@@ -309,10 +309,14 @@ class _RecommendationChip extends StatelessWidget {
                 color: ext.primaryText,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Text(
-                suggestion.query,
-                style: AppTypography.footnoteEmphasized.copyWith(
-                  color: ext.primaryText,
+              Flexible(
+                child: Text(
+                  suggestion.query,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: ext.primaryText,
+                  ),
                 ),
               ),
             ],

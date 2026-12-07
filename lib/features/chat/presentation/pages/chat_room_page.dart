@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -250,12 +251,16 @@ class ChatRoomPage extends ConsumerStatefulWidget {
     this.otherParticipantId,
     this.targetMessageId,
     this.initialForwardingPayload,
+    this.embedded = false,
+    this.onRoomClosed,
   });
   final String roomId;
   final String otherParticipantName;
   final String? otherParticipantId;
   final String? targetMessageId;
   final ForwardingPayload? initialForwardingPayload;
+  final bool embedded;
+  final VoidCallback? onRoomClosed;
 
   @override
   ConsumerState<ChatRoomPage> createState() => _ChatRoomPageState();
@@ -406,7 +411,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       if (wasTyping) {
         chatController.setTypingStatus(roomId: roomId, isTyping: false);
       }
-      activeRoomNotifier.state = null;
+      if (activeRoomNotifier.state == roomId) {
+        activeRoomNotifier.state = null;
+      }
     });
 
     _messageController.removeListener(_onTextChanged);
@@ -472,7 +479,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               .read(chatControllerProvider)
               .deleteChatForBoth(roomId: widget.roomId);
           if (mounted) {
-            nav.pop();
+            if (widget.embedded) {
+              widget.onRoomClosed?.call();
+            } else {
+              nav.pop();
+            }
           }
         } catch (e) {
           if (context.mounted) {
@@ -486,7 +497,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               .read(chatControllerProvider)
               .deleteChatForMe(roomId: widget.roomId);
           if (mounted) {
-            nav.pop();
+            if (widget.embedded) {
+              widget.onRoomClosed?.call();
+            } else {
+              nav.pop();
+            }
           }
         } catch (e) {
           if (context.mounted) {
@@ -992,12 +1007,26 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final isOtherTyping = currentRoom.typingUserIds.any(
       (id) => id != currentUser?.id,
     );
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final emojiPanelHeight = math.min(
+      300.0,
+      MediaQuery.sizeOf(context).height * 0.42,
+    );
 
     return Scaffold(
       appBar: AppBar(
         scrolledUnderElevation: 0,
         surfaceTintColor: AppColors.transparent,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
+        automaticallyImplyLeading: !widget.embedded,
+        leadingWidth: widget.embedded
+            ? (isSelectionMode ? SleraBackButton.appBarLeadingWidth : 0)
+            : SleraBackButton.appBarLeadingWidth,
+        titleSpacing: widget.embedded && !isSelectionMode
+            ? AppSpacing.md
+            : (isMini ? AppSpacing.xs : null),
+        actionsPadding: EdgeInsetsDirectional.only(
+          end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+        ),
         leading: isSelectionMode
             ? SleraBackButton(
                 appIcon: AppIcons.close,
@@ -1005,7 +1034,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     ref.read(chatSelectedMessageIdsProvider.notifier).state =
                         {},
               )
-            : const SleraBackButton(),
+            : (widget.embedded ? null : const SleraBackButton()),
         title: isSelectionMode
             ? Text(
                 t.chatSelected(selectedIds.length),
@@ -1098,7 +1127,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       });
                     },
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.more,
                     tooltip: t.chatOptions,
@@ -1261,7 +1290,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                   await ref
                                       .read(chatControllerProvider)
                                       .leaveGroup(roomId: widget.roomId);
-                                  if (mounted) nav.pop();
+                                  if (mounted) {
+                                    if (widget.embedded) {
+                                      widget.onRoomClosed?.call();
+                                    } else {
+                                      nav.pop();
+                                    }
+                                  }
                                 }
                               },
                             ),
@@ -1284,7 +1319,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                     await ref
                                         .read(chatControllerProvider)
                                         .deleteGroup(roomId: widget.roomId);
-                                    if (mounted) nav.pop();
+                                    if (mounted) {
+                                      if (widget.embedded) {
+                                        widget.onRoomClosed?.call();
+                                      } else {
+                                        nav.pop();
+                                      }
+                                    }
                                   }
                                 },
                               ),
@@ -1341,6 +1382,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       ),
       body: Center(
         child: AdaptiveContentWidth(
+          maxWidth: 840,
           child: Column(
             children: [
               if (_isSearching)
@@ -1876,7 +1918,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                 ),
                                 if (_isEmojiPanelOpen)
                                   SizedBox(
-                                    height: 300,
+                                    height: emojiPanelHeight,
                                     child: ChatMediaEmojiPanel(
                                       textController: _messageController,
                                       onStickerSelected: _sendSticker,
@@ -1910,7 +1952,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       return 76.0 + MediaQuery.paddingOf(context).bottom;
     }
     if (_isEmojiPanelOpen) {
-      padding += 300.0;
+      padding += math.min(300.0, MediaQuery.sizeOf(context).height * 0.42);
     }
     if (_pendingMedia.isNotEmpty) {
       padding += 86.0;
@@ -3951,28 +3993,33 @@ class _MessageBody extends ConsumerWidget {
 
     if (message.type == 'gif') {
       final gifUrl = message.imageUrl ?? '';
-      return GestureDetector(
-        onTap: () {
-          _openRoomMediaViewer(
-            context,
-            ref,
-            roomId: roomId,
-            message: message,
-            targetUrl: gifUrl,
-          );
-        },
-        child: ClipRRect(
-          borderRadius: AppRadius.lgRadius,
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              _buildChatMediaImage(
-                imageUrl: gifUrl,
-                width: 240,
-                height: 180,
-                fit: BoxFit.cover,
-                theme: theme,
-              ),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final maxW = constraints.hasBoundedWidth
+              ? math.min(240.0, constraints.maxWidth)
+              : 240.0;
+          return GestureDetector(
+            onTap: () {
+              _openRoomMediaViewer(
+                context,
+                ref,
+                roomId: roomId,
+                message: message,
+                targetUrl: gifUrl,
+              );
+            },
+            child: ClipRRect(
+              borderRadius: AppRadius.lgRadius,
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  _buildChatMediaImage(
+                    imageUrl: gifUrl,
+                    width: maxW,
+                    height: 180,
+                    fit: BoxFit.cover,
+                    theme: theme,
+                  ),
               Positioned(
                 left: AppSpacing.sm,
                 top: AppSpacing.sm,
@@ -3995,25 +4042,27 @@ class _MessageBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (floatingMeta != null)
-                Positioned(
-                  right: AppSpacing.sm,
-                  bottom: AppSpacing.sm,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
+                  if (floatingMeta != null)
+                    Positioned(
+                      right: AppSpacing.sm,
+                      bottom: AppSpacing.sm,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.overlayMid,
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: floatingMeta!,
+                      ),
                     ),
-                    decoration: const BoxDecoration(
-                      color: AppColors.overlayMid,
-                      borderRadius: AppRadius.pillRadius,
-                    ),
-                    child: floatingMeta!,
-                  ),
-                ),
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+          );
+        },
       );
     }
 
@@ -4032,15 +4081,22 @@ class _MessageBody extends ConsumerWidget {
             overrideImageUrl: message.imageUrl,
           );
         },
-        loading: () => const Padding(
-          padding: EdgeInsets.symmetric(
+        loading: () => Padding(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          child: SizedBox(
-            width: 220,
-            height: 120,
-            child: Center(child: AppleLoadingIndicator.small()),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxW = constraints.hasBoundedWidth
+                  ? math.min(220.0, math.max(0.0, constraints.maxWidth))
+                  : 220.0;
+              return SizedBox(
+                width: maxW,
+                height: 120,
+                child: const Center(child: AppleLoadingIndicator.small()),
+              );
+            },
           ),
         ),
         error: (err, _) => Text(
@@ -4176,60 +4232,74 @@ class _MessageBody extends ConsumerWidget {
               targetUrl: imageUrl,
             );
           },
-          child: ClipRRect(
-            borderRadius: AppRadius.mdRadius,
-            child: _buildChatMediaImage(
-              imageUrl: imageUrl,
-              width: 220,
-              height: 160,
-              fit: BoxFit.cover,
-              theme: theme,
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxW = constraints.hasBoundedWidth
+                  ? math.min(220.0, math.max(0.0, constraints.maxWidth))
+                  : 220.0;
+              return ClipRRect(
+                borderRadius: AppRadius.mdRadius,
+                child: _buildChatMediaImage(
+                  imageUrl: imageUrl,
+                  width: maxW,
+                  height: 160,
+                  fit: BoxFit.cover,
+                  theme: theme,
+                ),
+              );
+            },
           ),
         );
       }
 
       if (isMediaFullBleed && floatingMeta != null) {
-        return GestureDetector(
-          onTap: () {
-            _openRoomMediaViewer(
-              context,
-              ref,
-              roomId: roomId,
-              message: message,
-              targetUrl: imageUrl,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final maxW = constraints.hasBoundedWidth
+                ? math.min(250.0, constraints.maxWidth)
+                : 250.0;
+            return GestureDetector(
+              onTap: () {
+                _openRoomMediaViewer(
+                  context,
+                  ref,
+                  roomId: roomId,
+                  message: message,
+                  targetUrl: imageUrl,
+                );
+              },
+              child: ClipRRect(
+                borderRadius: AppRadius.lgRadius,
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    _buildChatMediaImage(
+                      imageUrl: imageUrl,
+                      width: maxW,
+                      height: 190,
+                      fit: BoxFit.cover,
+                      theme: theme,
+                    ),
+                    Positioned(
+                      right: AppSpacing.sm,
+                      bottom: AppSpacing.sm,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.overlayMid,
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: floatingMeta!,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
-          child: ClipRRect(
-            borderRadius: AppRadius.lgRadius,
-            child: Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                _buildChatMediaImage(
-                  imageUrl: imageUrl,
-                  width: 250,
-                  height: 190,
-                  fit: BoxFit.cover,
-                  theme: theme,
-                ),
-                Positioned(
-                  right: AppSpacing.sm,
-                  bottom: AppSpacing.sm,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: AppColors.overlayMid,
-                      borderRadius: AppRadius.pillRadius,
-                    ),
-                    child: floatingMeta!,
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
       }
 
@@ -4247,15 +4317,22 @@ class _MessageBody extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: AppRadius.mdRadius,
-              child: _buildChatMediaImage(
-                imageUrl: imageUrl,
-                width: 220,
-                height: 160,
-                fit: BoxFit.cover,
-                theme: theme,
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final maxW = constraints.hasBoundedWidth
+                    ? math.min(220.0, math.max(0.0, constraints.maxWidth))
+                    : 220.0;
+                return ClipRRect(
+                  borderRadius: AppRadius.mdRadius,
+                  child: _buildChatMediaImage(
+                    imageUrl: imageUrl,
+                    width: maxW,
+                    height: 160,
+                    fit: BoxFit.cover,
+                    theme: theme,
+                  ),
+                );
+              },
             ),
             if (message.text.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -4349,11 +4426,17 @@ class _VideoBubbleContent extends ConsumerWidget {
             borderRadius: isMediaFullBleed
                 ? AppRadius.lgRadius
                 : AppRadius.mdRadius,
-            child: Container(
-              width: isMediaFullBleed ? 250 : 220,
-              height: isMediaFullBleed ? 190 : 160,
-              color: AppColors.surfaceDark,
-              child: Stack(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final targetWidth = isMediaFullBleed ? 250.0 : 220.0;
+                final maxW = constraints.hasBoundedWidth
+                    ? math.min(targetWidth, constraints.maxWidth)
+                    : targetWidth;
+                return Container(
+                  width: maxW,
+                  height: isMediaFullBleed ? 190 : 160,
+                  color: AppColors.surfaceDark,
+                  child: Stack(
                 fit: StackFit.expand,
                 alignment: Alignment.center,
                 children: [
@@ -4450,7 +4533,6 @@ class _VideoBubbleContent extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  // Floating timestamp pill if full bleed
                   if (floatingMeta != null)
                     Positioned(
                       right: AppSpacing.sm,
@@ -4469,6 +4551,8 @@ class _VideoBubbleContent extends ConsumerWidget {
                     ),
                 ],
               ),
+            );
+              },
             ),
           ),
           if (message.text.isNotEmpty && message.text != 'Video') ...[
@@ -4590,103 +4674,114 @@ class _MediaGroupCollage extends StatelessWidget {
       );
     }
 
-    Widget content;
-    const collageWidth = 260.0;
-    if (count == 1) {
-      content = buildTile(
-        0,
-        width: collageWidth,
-        height: 190,
-        radius: AppRadius.lgRadius,
-      );
-    } else if (count == 2) {
-      content = ClipRRect(
-        borderRadius: AppRadius.lgRadius,
-        child: SizedBox(
-          width: collageWidth,
-          height: 140,
-          child: Row(
-            children: [
-              Expanded(child: buildTile(0, radius: BorderRadius.zero)),
-              const SizedBox(width: 3),
-              Expanded(child: buildTile(1, radius: BorderRadius.zero)),
-            ],
-          ),
-        ),
-      );
-    } else if (count == 3) {
-      content = ClipRRect(
-        borderRadius: AppRadius.lgRadius,
-        child: SizedBox(
-          width: collageWidth,
-          height: 190,
-          child: Row(
-            children: [
-              Expanded(flex: 3, child: buildTile(0, radius: BorderRadius.zero)),
-              const SizedBox(width: 3),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  children: [
-                    Expanded(child: buildTile(1, radius: BorderRadius.zero)),
-                    const SizedBox(height: 3),
-                    Expanded(child: buildTile(2, radius: BorderRadius.zero)),
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final collageWidth = constraints.hasBoundedWidth
+            ? math.min(260.0, constraints.maxWidth)
+            : 260.0;
+        final Widget content;
+        if (count == 1) {
+          content = buildTile(
+            0,
+            width: collageWidth,
+            height: 190,
+            radius: AppRadius.lgRadius,
+          );
+        } else if (count == 2) {
+          content = ClipRRect(
+            borderRadius: AppRadius.lgRadius,
+            child: SizedBox(
+              width: collageWidth,
+              height: 140,
+              child: Row(
+                children: [
+                  Expanded(child: buildTile(0, radius: BorderRadius.zero)),
+                  const SizedBox(width: 3),
+                  Expanded(child: buildTile(1, radius: BorderRadius.zero)),
+                ],
               ),
-            ],
-          ),
-        ),
-      );
-    } else {
-      content = ClipRRect(
-        borderRadius: AppRadius.lgRadius,
-        child: SizedBox(
-          width: collageWidth,
-          height: collageWidth,
-          child: Column(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(child: buildTile(0, radius: BorderRadius.zero)),
-                    const SizedBox(width: 3),
-                    Expanded(child: buildTile(1, radius: BorderRadius.zero)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 3),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(child: buildTile(2, radius: BorderRadius.zero)),
-                    const SizedBox(width: 3),
-                    Expanded(child: buildTile(3, radius: BorderRadius.zero)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        content,
-        if (text != null && text!.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xs),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: Text(
-              text!,
-              style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
             ),
-          ),
-        ],
-      ],
+          );
+        } else if (count == 3) {
+          content = ClipRRect(
+            borderRadius: AppRadius.lgRadius,
+            child: SizedBox(
+              width: collageWidth,
+              height: 190,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: buildTile(0, radius: BorderRadius.zero),
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      children: [
+                        Expanded(child: buildTile(1, radius: BorderRadius.zero)),
+                        const SizedBox(height: 3),
+                        Expanded(child: buildTile(2, radius: BorderRadius.zero)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else {
+          content = ClipRRect(
+            borderRadius: AppRadius.lgRadius,
+            child: SizedBox(
+              width: collageWidth,
+              height: collageWidth,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(child: buildTile(0, radius: BorderRadius.zero)),
+                        const SizedBox(width: 3),
+                        Expanded(child: buildTile(1, radius: BorderRadius.zero)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(child: buildTile(2, radius: BorderRadius.zero)),
+                        const SizedBox(width: 3),
+                        Expanded(child: buildTile(3, radius: BorderRadius.zero)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            content,
+            if (text != null && text!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Text(
+                  text!,
+                  style: AppTypography.subheadline.copyWith(
+                    color: ext.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -4708,28 +4803,33 @@ class _SharedRecipeCard extends StatelessWidget {
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : '');
     final hasImage = imageUrl.isNotEmpty;
 
-    return GestureDetector(
-      onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-      child: Container(
-        width: 240,
-        decoration: BoxDecoration(
-          color: ext.cardColor,
-          borderRadius: AppRadius.cardRadius,
-          border: Border.all(color: ext.borderHairline, width: 1),
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.cardRadius,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasImage)
-                RecipeImage(
-                  url: imageUrl,
-                  width: 240,
-                  height: 120,
-                  borderRadius: BorderRadius.zero,
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = constraints.hasBoundedWidth
+            ? math.min(240.0, constraints.maxWidth)
+            : 240.0;
+        return GestureDetector(
+          onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+          child: Container(
+            width: cardWidth,
+            decoration: BoxDecoration(
+              color: ext.cardColor,
+              borderRadius: AppRadius.cardRadius,
+              border: Border.all(color: ext.borderHairline, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: AppRadius.cardRadius,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasImage)
+                    RecipeImage(
+                      url: imageUrl,
+                      width: cardWidth,
+                      height: 120,
+                      borderRadius: BorderRadius.zero,
+                    ),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.base),
                 child: Column(
@@ -4779,14 +4879,19 @@ class _SharedRecipeCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          recipe.servings == 1
-                              ? t.servingCountOne
-                              : t.servingCountOther(recipe.servings),
-                          style: AppTypography.footnoteEmphasized.copyWith(
-                            color: ext.textSecondary,
+                        Flexible(
+                          child: Text(
+                            recipe.servings == 1
+                                ? t.servingCountOne
+                                : t.servingCountOther(recipe.servings),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.footnoteEmphasized.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.xs),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -4813,6 +4918,8 @@ class _SharedRecipeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }
@@ -5632,7 +5739,12 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                             : ext.surfaceAltColor,
                         child: Container(
                           padding: const EdgeInsets.all(AppSpacing.base),
-                          constraints: const BoxConstraints(maxWidth: 320),
+                          constraints: BoxConstraints(
+                            maxWidth: math.min(
+                              320.0,
+                              MediaQuery.sizeOf(context).width - AppSpacing.xl,
+                            ),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -5659,9 +5771,16 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                     const SizedBox(height: AppSpacing.md),
 
                     // Actions menu sheet
-                    Container(
-                      width: 280,
-                      decoration: BoxDecoration(
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: math.min(
+                          280.0,
+                          MediaQuery.sizeOf(context).width - AppSpacing.xl,
+                        ),
+                      ),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
                         color: ext.surfaceElevatedColor,
                         borderRadius: AppRadius.cardRadius,
                         border: Border.all(
@@ -5862,6 +5981,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                           },
                         ),
                       ),
+                    ),
                     ),
                   ],
                 ),

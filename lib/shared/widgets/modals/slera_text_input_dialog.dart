@@ -5,6 +5,7 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../inputs/app_text_field.dart';
+import '../layout/slera_breakpoints.dart';
 import 'adaptive_dialog.dart';
 
 /// Displays a Slera-styled modal dialog with a single validated text field and
@@ -84,16 +85,36 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final horizontalInset = isMini ? AppSpacing.md : AppSpacing.lg;
+    final verticalInset = isMini ? AppSpacing.md20 : AppSpacing.lg;
+    final innerHorizontal = isMini ? AppSpacing.md : AppSpacing.lg;
+    final innerVertical = isMini ? AppSpacing.md20 : AppSpacing.lg;
 
     return Dialog(
-      shape: SleraShapes.card(radius: AppRadius.dialog),
-      backgroundColor: ext.surfaceElevatedColor,
-      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      shape:
+          theme.dialogTheme.shape ??
+          SleraShapes.card(
+            radius: AppRadius.dialog,
+            side: BorderSide(color: ext.borderHairline, width: 0.5),
+          ),
+      backgroundColor:
+          theme.dialogTheme.backgroundColor ?? ext.surfaceElevatedColor,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: horizontalInset,
+        vertical: verticalInset,
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(
+          maxWidth: SleraBreakpoints.dialogMaxWidth,
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: EdgeInsets.symmetric(
+            horizontal: innerHorizontal,
+            vertical: innerVertical,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,24 +126,29 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Form(
-                key: _formKey,
-                child: AppTextFormField(
-                  controller: _controller,
-                  autofocus: true,
-                  hintText: widget.hintText,
-                  textCapitalization: widget.textCapitalization,
-                  keyboardType: widget.keyboardType,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                  validator:
-                      widget.validator ??
-                      (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return widget.hintText;
-                        }
-                        return null;
-                      },
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Form(
+                    key: _formKey,
+                    child: AppTextFormField(
+                      controller: _controller,
+                      autofocus: true,
+                      hintText: widget.hintText,
+                      textCapitalization: widget.textCapitalization,
+                      keyboardType: widget.keyboardType,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
+                      validator:
+                          widget.validator ??
+                          (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return widget.hintText;
+                            }
+                            return null;
+                          },
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),

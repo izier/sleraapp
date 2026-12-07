@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import 'slera_breakpoints.dart';
 
 /// Sticky bottom bar anchored safely above system navigation chrome.
 class SleraBottomActionBar extends StatelessWidget {
@@ -14,16 +15,36 @@ class SleraBottomActionBar extends StatelessWidget {
       vertical: AppSpacing.base,
     ),
     this.showTopBorder = true,
+    this.maxWidth,
   });
 
   final Widget child;
   final Color? backgroundColor;
   final EdgeInsetsGeometry padding;
   final bool showTopBorder;
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final isDesktop = SleraBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
+
+    Widget inner = Padding(padding: padding, child: child);
+    if (isDesktop) {
+      inner = Align(
+        alignment: Alignment.center,
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth ?? SleraBreakpoints.feedColumnMaxWidth,
+          ),
+          child: inner,
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: backgroundColor ?? ext.cardColor,
@@ -33,7 +54,7 @@ class SleraBottomActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(padding: padding, child: child),
+        child: inner,
       ),
     );
   }

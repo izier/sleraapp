@@ -19,7 +19,9 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -492,13 +494,25 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       }
     }
 
+    final screenClass = SleraBreakpoints.of(context);
+    final mediaGridColumns = switch (screenClass) {
+      SleraScreenClass.mini => 2,
+      SleraScreenClass.compact => 3,
+      SleraScreenClass.medium => 4,
+      SleraScreenClass.expanded || SleraScreenClass.large => 5,
+    };
+
     return Scaffold(
       appBar: AppBar(
         scrolledUnderElevation: 0,
         surfaceTintColor: AppColors.transparent,
         leadingWidth: SleraBackButton.appBarLeadingWidth,
         leading: const SleraBackButton(),
-        title: Text(t.groupInfoTitle),
+        title: Text(
+          t.groupInfoTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           SleraIconButton.tonal(
             appIcon: AppIcons.more,
@@ -559,11 +573,17 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               );
             },
           ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: ListView(
         children: [
-          const SizedBox(height: AppSpacing.md),
+          AdaptiveContentWidth(
+            maxWidth: 680,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.md),
 
           // Group Header Avatar & Info
           Center(
@@ -652,34 +672,55 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 const SizedBox(height: AppSpacing.sm),
 
                 // Name Row
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      room.groupName ?? widget.groupName,
-                      style: AppTypography.title2Emphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                    if (isCurrentUserAdmin) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      GestureDetector(
-                        onTap: () => _editGroupName(room),
-                        child: AppIcon(
-                          AppIcons.edit,
-                          size: AppIconSize.inline,
-                          color: ext.primaryText,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          room.groupName ?? widget.groupName,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.title2Emphasized.copyWith(
+                            color: ext.textPrimary,
+                          ),
                         ),
                       ),
+                      if (isCurrentUserAdmin) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        GestureDetector(
+                          onTap: () => _editGroupName(room),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xs),
+                            child: AppIcon(
+                              AppIcons.edit,
+                              size: AppIconSize.inline,
+                              color: ext.primaryText,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
 
                 // Subtitle
-                Text(
-                  '${t.groupLabel} · ${t.chatMembersCount(room.participantIds.length)}',
-                  style: AppTypography.caption1.copyWith(
-                    color: ext.textSecondary,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                  ),
+                  child: Text(
+                    '${t.groupLabel} · ${t.chatMembersCount(room.participantIds.length)}',
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption1.copyWith(
+                      color: ext.textSecondary,
+                    ),
                   ),
                 ),
 
@@ -811,12 +852,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                       )
                     : GridView.builder(
                         padding: const EdgeInsets.all(AppSpacing.sm),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              crossAxisSpacing: 4,
-                              mainAxisSpacing: 4,
-                            ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: mediaGridColumns,
+                          crossAxisSpacing: 4,
+                          mainAxisSpacing: 4,
+                        ),
                         itemCount: mediaItems.length,
                         itemBuilder: (context, idx) {
                           final item = mediaItems[idx];
@@ -1071,12 +1111,17 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  t.participantsCount(room.participantIds.length),
-                  style: AppTypography.headline.copyWith(
-                    color: ext.textSecondary,
+                Expanded(
+                  child: Text(
+                    t.participantsCount(room.participantIds.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.headline.copyWith(
+                      color: ext.textSecondary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 SleraButton.ghost(
                   size: SleraButtonSize.small,
                   onPressed: () => AddGroupMembersSheet.show(context, room),
@@ -1168,6 +1213,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     subtitle: profile != null
                         ? Text(
                             '@${profile.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption1.copyWith(
                               color: ext.textSecondary,
                             ),
@@ -1220,6 +1267,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   leading: const UserAvatar(url: null, radius: 20),
                   title: Text(
                     room.participantNames[userId] ?? 'Member',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTypography.body.copyWith(color: ext.textPrimary),
                   ),
                 ),
@@ -1271,7 +1320,12 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             ),
           ),
 
-          const SizedBox(height: AppSpacing.xxl),
+          SizedBox(
+            height: AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+          ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1307,6 +1361,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           const SizedBox(height: 6),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.caption2Emphasized.copyWith(
               color: ext.textSecondary,
             ),

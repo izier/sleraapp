@@ -8,11 +8,14 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/ads/slera_native_ad_card.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
@@ -20,6 +23,7 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -31,6 +35,7 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../plates/domain/entities/plate_post.dart';
 import '../../../plates/presentation/providers/plate_providers.dart';
 import '../../../plates/presentation/widgets/plate_feed_card.dart';
+import '../../../plates/presentation/widgets/share_plate_sheet.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -316,10 +321,50 @@ class _HomePageState extends ConsumerState<HomePage> {
       missingByRecipeId: pantryMetrics.missingByRecipeId,
     );
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenClass = SleraBreakpoints.classifyWidth(screenWidth);
+    final isMini = screenClass.isMini;
+    final isDesktop = SleraBreakpoints.isDesktop(screenWidth);
+    final isWideDesktop = screenWidth >= 1024.0;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
-      MediaQuery.sizeOf(context).width,
+      screenWidth,
       compactPadding: AppSpacing.screenPadding,
     );
+
+    if (isDesktop) {
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: isWideDesktop
+              ? _buildWideDesktopBody(
+                  context: context,
+                  t: t,
+                  feedTab: feedTab,
+                  filter: filter,
+                  currentUserId: currentUserId,
+                  filteredItems: filteredItems,
+                  pantryMetrics: pantryMetrics,
+                  showAds: showAds,
+                  sidePadding: sidePadding,
+                )
+              : _buildDesktopFeedScrollView(
+                  context: context,
+                  t: t,
+                  feedTab: feedTab,
+                  filter: filter,
+                  currentUserId: currentUserId,
+                  filteredItems: filteredItems,
+                  pantryMetrics: pantryMetrics,
+                  showAds: showAds,
+                  sidePadding: sidePadding,
+                  constrainSlivers: true,
+                ),
+        ),
+      );
+    }
+
+    const useTwoCol = false;
+    const feedMaxWidth = 640.0;
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -337,7 +382,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               surfaceTintColor: AppColors.transparent,
               scrolledUnderElevation: 0,
               titleSpacing: sidePadding,
-              title: Text(t.home),
+              title: Text(
+                t.home,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               actions: [
                 Consumer(
                   builder: (context, ref, _) {
@@ -374,7 +423,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
                     final unreadCount = ref.watch(
@@ -395,7 +444,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
                     final unreadChats = ref.watch(unreadChatsCountProvider);
@@ -413,11 +462,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                SizedBox(width: isMini ? AppSpacing.sm : sidePadding - 4),
               ],
             ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
+                maxWidth: feedMaxWidth,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: sidePadding),
                   child: Column(
@@ -463,6 +513,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 context: context,
                 currentUserId: currentUserId,
                 sidePadding: sidePadding,
+                useTwoCol: useTwoCol,
+                feedMaxWidth: feedMaxWidth,
                 t: t,
               )
             else if (filteredItems.isNotEmpty)
@@ -471,6 +523,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 items: filteredItems,
                 sidePadding: sidePadding,
                 showAds: showAds,
+                useTwoCol: useTwoCol,
+                feedMaxWidth: feedMaxWidth,
+                hasBottomLoader: _isLoading,
               )
             else if (_isLoading)
               const SliverToBoxAdapter(
@@ -484,6 +539,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             else
               SliverToBoxAdapter(
                 child: AdaptiveContentWidth(
+                  maxWidth: feedMaxWidth,
+                  padding: EdgeInsets.fromLTRB(
+                    sidePadding,
+                    AppSpacing.md,
+                    sidePadding,
+                    FloatingNavBar.totalHeight(context) + AppSpacing.md,
+                  ),
                   child: _buildEmptyState(
                     context: context,
                     ref: ref,
@@ -495,16 +557,228 @@ class _HomePageState extends ConsumerState<HomePage> {
             if (feedTab == HomeFeedTab.forYou &&
                 _isLoading &&
                 filteredItems.isNotEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Center(
                   child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: AppleLoadingIndicator.medium(),
+                    padding: EdgeInsets.fromLTRB(
+                      sidePadding,
+                      AppSpacing.md,
+                      sidePadding,
+                      FloatingNavBar.totalHeight(context) + AppSpacing.md,
+                    ),
+                    child: const AppleLoadingIndicator.medium(),
                   ),
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildWideDesktopBody({
+    required BuildContext context,
+    required AppLocalizations t,
+    required HomeFeedTab feedTab,
+    required HomeFilter filter,
+    required String? currentUserId,
+    required List<HomeFeedItem> filteredItems,
+    required ({
+      int readyCount,
+      int matchCount,
+      Map<String, int> missingByRecipeId,
+    }) pantryMetrics,
+    required bool showAds,
+    required double sidePadding,
+  }) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: SleraBreakpoints.homeContainerMaxWidth,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: sidePadding),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: SleraBreakpoints.feedColumnMaxWidth,
+                  ),
+                  child: _buildDesktopFeedScrollView(
+                    context: context,
+                    t: t,
+                    feedTab: feedTab,
+                    filter: filter,
+                    currentUserId: currentUserId,
+                    filteredItems: filteredItems,
+                    pantryMetrics: pantryMetrics,
+                    showAds: showAds,
+                    sidePadding: 0.0,
+                    constrainSlivers: false,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              SizedBox(
+                width: SleraBreakpoints.rightSidebarWidth,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.xxl,
+                  ),
+                  child: _HomeRightSidebar(
+                    pantryMetrics: pantryMetrics,
+                    currentFilter: filter,
+                    currentFeedTab: feedTab,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopFeedScrollView({
+    required BuildContext context,
+    required AppLocalizations t,
+    required HomeFeedTab feedTab,
+    required HomeFilter filter,
+    required String? currentUserId,
+    required List<HomeFeedItem> filteredItems,
+    required ({
+      int readyCount,
+      int matchCount,
+      Map<String, int> missingByRecipeId,
+    }) pantryMetrics,
+    required bool showAds,
+    required double sidePadding,
+    required bool constrainSlivers,
+  }) {
+    final ext = AppThemeExtension.of(context);
+    const feedMaxWidth = SleraBreakpoints.feedColumnMaxWidth;
+    const bottomEmptyPadding = AppSpacing.xxl;
+
+    Widget wrapFeedSliver(Widget child) {
+      if (!constrainSlivers) return child;
+      return AdaptiveContentWidth(
+        maxWidth: feedMaxWidth,
+        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+        child: child,
+      );
+    }
+
+    return RefreshIndicator.adaptive(
+      onRefresh: _refreshRecipes,
+      child: CustomScrollView(
+        controller: _scrollController,
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _HomeDesktopTabBarDelegate(
+              feedTab: feedTab,
+              onChanged: (next) {
+                ref.read(homeFeedTabProvider.notifier).state = next;
+              },
+              forYouLabel: t.homeFeedForYou,
+              followingLabel: t.homeFeedFollowing,
+              bgColor: ext.bgColor,
+              horizontalPadding: constrainSlivers ? sidePadding : 0.0,
+              maxWidth: constrainSlivers ? feedMaxWidth : null,
+            ),
+          ),
+          if (feedTab == HomeFeedTab.forYou)
+            SliverToBoxAdapter(
+              child: wrapFeedSliver(
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.sm,
+                  ),
+                  child: _buildFilterRow(
+                    ref: ref,
+                    currentFilter: filter,
+                    readyCount: pantryMetrics.readyCount,
+                    matchCount: pantryMetrics.matchCount,
+                    t: t,
+                  ),
+                ),
+              ),
+            )
+          else
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+          if (feedTab == HomeFeedTab.following)
+            ..._buildFollowingSlivers(
+              context: context,
+              currentUserId: currentUserId,
+              sidePadding: sidePadding,
+              useTwoCol: false,
+              feedMaxWidth: feedMaxWidth,
+              t: t,
+              isDesktop: true,
+            )
+          else if (filteredItems.isNotEmpty)
+            ..._buildMixedFeedSlivers(
+              context: context,
+              items: filteredItems,
+              sidePadding: sidePadding,
+              showAds: showAds,
+              useTwoCol: false,
+              feedMaxWidth: feedMaxWidth,
+              hasBottomLoader: _isLoading,
+              isDesktop: true,
+            )
+          else if (_isLoading)
+            const SliverToBoxAdapter(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.xl),
+                  child: AppleLoadingIndicator(),
+                ),
+              ),
+            )
+          else
+            SliverToBoxAdapter(
+              child: wrapFeedSliver(
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: bottomEmptyPadding,
+                  ),
+                  child: _buildEmptyState(
+                    context: context,
+                    ref: ref,
+                    currentFilter: filter,
+                    t: t,
+                  ),
+                ),
+              ),
+            ),
+          if (feedTab == HomeFeedTab.forYou &&
+              _isLoading &&
+              filteredItems.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sidePadding,
+                    AppSpacing.md,
+                    sidePadding,
+                    bottomEmptyPadding,
+                  ),
+                  child: const AppleLoadingIndicator.medium(),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -537,12 +811,89 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  Widget _buildFeedCard(HomeFeedItem item) {
+    return switch (item) {
+      HomeFeedRecipe(:final recipe) => RecipeCard(
+        key: ValueKey(item.itemKey),
+        recipe: recipe,
+        expanded: true,
+        authorProfile: _authorProfiles[recipe.authorId],
+      ),
+      HomeFeedPost(:final post) => PlateFeedCard(
+        key: ValueKey(item.itemKey),
+        plate: post,
+      ),
+    };
+  }
+
   List<Widget> _buildMixedFeedSlivers({
     required BuildContext context,
     required List<HomeFeedItem> items,
     required double sidePadding,
     required bool showAds,
+    required bool useTwoCol,
+    required double feedMaxWidth,
+    required bool hasBottomLoader,
+    bool isDesktop = false,
   }) {
+    final bottomPadding = hasBottomLoader
+        ? AppSpacing.md
+        : (isDesktop
+            ? AppSpacing.xxl
+            : FloatingNavBar.totalHeight(context) + AppSpacing.md);
+
+    if (useTwoCol) {
+      final adAfterIndices = showAds
+          ? nativeFeedAdInsertAfterRecipeIndices(items.length).toSet()
+          : const <int>{};
+      final rows = <Widget>[];
+      var i = 0;
+      while (i < items.length) {
+        final first = items[i];
+        final second = (i + 1 < items.length && !adAfterIndices.contains(i))
+            ? items[i + 1]
+            : null;
+        rows.add(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _buildFeedCard(first)),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: second != null
+                    ? _buildFeedCard(second)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        );
+        if (adAfterIndices.contains(i) ||
+            (second != null && adAfterIndices.contains(i + 1))) {
+          rows.add(const SleraNativeAdCard(margin: EdgeInsets.zero));
+        }
+        i += second != null ? 2 : 1;
+      }
+
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            sidePadding,
+            0,
+            sidePadding,
+            bottomPadding,
+          ),
+          sliver: SliverList.separated(
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, index) => AdaptiveContentWidth(
+              maxWidth: feedMaxWidth,
+              child: rows[index],
+            ),
+          ),
+        ),
+      ];
+    }
+
     final adAfterIndices = showAds
         ? nativeFeedAdInsertAfterRecipeIndices(items.length)
         : const <int>[];
@@ -557,32 +908,23 @@ class _HomePageState extends ConsumerState<HomePage> {
           sidePadding,
           0,
           sidePadding,
-          FloatingNavBar.totalHeight(context),
+          bottomPadding,
         ),
         sliver: SliverList.separated(
           itemCount: totalCount,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
           itemBuilder: (context, index) {
             if (adPositions.contains(index)) {
-              return const AdaptiveContentWidth(
-                child: SleraNativeAdCard(margin: EdgeInsets.zero),
+              return AdaptiveContentWidth(
+                maxWidth: feedMaxWidth,
+                child: const SleraNativeAdCard(margin: EdgeInsets.zero),
               );
             }
             final adsBefore = adPositions.where((pos) => pos < index).length;
             final item = items[index - adsBefore];
             return AdaptiveContentWidth(
-              child: switch (item) {
-                HomeFeedRecipe(:final recipe) => RecipeCard(
-                  key: ValueKey(item.itemKey),
-                  recipe: recipe,
-                  expanded: true,
-                  authorProfile: _authorProfiles[recipe.authorId],
-                ),
-                HomeFeedPost(:final post) => PlateFeedCard(
-                  key: ValueKey(item.itemKey),
-                  plate: post,
-                ),
-              },
+              maxWidth: feedMaxWidth,
+              child: _buildFeedCard(item),
             );
           },
         ),
@@ -698,18 +1040,25 @@ class _HomePageState extends ConsumerState<HomePage> {
     required BuildContext context,
     required String? currentUserId,
     required double sidePadding,
+    required bool useTwoCol,
+    required double feedMaxWidth,
     required AppLocalizations t,
+    bool isDesktop = false,
   }) {
+    final bottomPadding = isDesktop
+        ? AppSpacing.xxl
+        : FloatingNavBar.totalHeight(context) + AppSpacing.md;
     if (currentUserId == null) {
       return [
         SliverToBoxAdapter(
           child: AdaptiveContentWidth(
+            maxWidth: feedMaxWidth,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 sidePadding,
                 AppSpacing.lg,
                 sidePadding,
-                FloatingNavBar.totalHeight(context),
+                bottomPadding,
               ),
               child: AppEmptyState.empty(
                 iconPair: AppIcons.people,
@@ -757,12 +1106,13 @@ class _HomePageState extends ConsumerState<HomePage> {
       return [
         SliverToBoxAdapter(
           child: AdaptiveContentWidth(
+            maxWidth: feedMaxWidth,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 sidePadding,
                 AppSpacing.lg,
                 sidePadding,
-                FloatingNavBar.totalHeight(context),
+                bottomPadding,
               ),
               child: AppEmptyState.empty(
                 iconPair: AppIcons.people,
@@ -782,13 +1132,50 @@ class _HomePageState extends ConsumerState<HomePage> {
       ];
     }
 
+    if (useTwoCol) {
+      final rowCount = (entries.length / 2).ceil();
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            sidePadding,
+            AppSpacing.xs,
+            sidePadding,
+            bottomPadding,
+          ),
+          sliver: SliverList.separated(
+            itemCount: rowCount,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, rowIndex) {
+              final leftIdx = rowIndex * 2;
+              final rightIdx = leftIdx + 1;
+              return AdaptiveContentWidth(
+                maxWidth: feedMaxWidth,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildFeedCard(entries[leftIdx])),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: rightIdx < entries.length
+                          ? _buildFeedCard(entries[rightIdx])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ];
+    }
+
     return [
       SliverPadding(
         padding: EdgeInsets.fromLTRB(
           sidePadding,
           AppSpacing.xs,
           sidePadding,
-          FloatingNavBar.totalHeight(context),
+          bottomPadding,
         ),
         sliver: SliverList.separated(
           itemCount: entries.length,
@@ -796,18 +1183,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           itemBuilder: (context, index) {
             final item = entries[index];
             return AdaptiveContentWidth(
-              child: switch (item) {
-                HomeFeedRecipe(:final recipe) => RecipeCard(
-                  key: ValueKey(item.itemKey),
-                  recipe: recipe,
-                  expanded: true,
-                  authorProfile: _authorProfiles[recipe.authorId],
-                ),
-                HomeFeedPost(:final post) => PlateFeedCard(
-                  key: ValueKey(item.itemKey),
-                  plate: post,
-                ),
-              },
+              maxWidth: feedMaxWidth,
+              child: _buildFeedCard(item),
             );
           },
         ),
@@ -838,5 +1215,349 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   bool _shouldFallbackRecipeQuery(FirebaseException error) {
     return error.code == 'failed-precondition' || error.code == 'unavailable';
+  }
+}
+
+class _HomeDesktopTabBarDelegate extends SliverPersistentHeaderDelegate {
+  const _HomeDesktopTabBarDelegate({
+    required this.feedTab,
+    required this.onChanged,
+    required this.forYouLabel,
+    required this.followingLabel,
+    required this.bgColor,
+    this.horizontalPadding = 0.0,
+    this.maxWidth,
+  });
+
+  final HomeFeedTab feedTab;
+  final ValueChanged<HomeFeedTab> onChanged;
+  final String forYouLabel;
+  final String followingLabel;
+  final Color bgColor;
+  final double horizontalPadding;
+  final double? maxWidth;
+
+  @override
+  double get minExtent => SleraTabBar.height;
+
+  @override
+  double get maxExtent => SleraTabBar.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    Widget tabBar = SleraTabBar<HomeFeedTab>(
+      selectedValue: feedTab,
+      onChanged: onChanged,
+      desktopAlignment: Alignment.center,
+      items: [
+        SleraTabItem(
+          value: HomeFeedTab.forYou,
+          label: forYouLabel,
+          iconPair: AppIcons.aiSparkles,
+        ),
+        SleraTabItem(
+          value: HomeFeedTab.following,
+          label: followingLabel,
+          iconPair: AppIcons.people,
+        ),
+      ],
+    );
+
+    if (maxWidth != null) {
+      tabBar = AdaptiveContentWidth(
+        maxWidth: maxWidth!,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        child: tabBar,
+      );
+    }
+
+    return ColoredBox(color: bgColor, child: tabBar);
+  }
+
+  @override
+  bool shouldRebuild(_HomeDesktopTabBarDelegate oldDelegate) =>
+      oldDelegate.feedTab != feedTab ||
+      oldDelegate.forYouLabel != forYouLabel ||
+      oldDelegate.followingLabel != followingLabel ||
+      oldDelegate.bgColor != bgColor ||
+      oldDelegate.horizontalPadding != horizontalPadding ||
+      oldDelegate.maxWidth != maxWidth;
+}
+
+class _HomeRightSidebar extends ConsumerWidget {
+  const _HomeRightSidebar({
+    required this.pantryMetrics,
+    required this.currentFilter,
+    required this.currentFeedTab,
+  });
+
+  static const List<String> _exploreTags = [
+    'Budget',
+    'Quick',
+    'Easy',
+    'Healthy',
+    'Vegan',
+    'Halal',
+  ];
+
+  final ({
+    int readyCount,
+    int matchCount,
+    Map<String, int> missingByRecipeId,
+  }) pantryMetrics;
+  final HomeFilter currentFilter;
+  final HomeFeedTab currentFeedTab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final parserState = ref.watch(recipeParserControllerProvider);
+    final isParsing = parserState.maybeWhen(
+      data: (job) => job != null && job.isBusy,
+      orElse: () => false,
+    );
+
+    void togglePantryFilter(HomeFilter target) {
+      final isAlreadyActive =
+          currentFeedTab == HomeFeedTab.forYou && currentFilter == target;
+      ref.read(homeFeedTabProvider.notifier).state = HomeFeedTab.forYou;
+      ref.read(homeFilterProvider.notifier).state =
+          isAlreadyActive ? HomeFilter.all : target;
+    }
+
+    final isReadySelected =
+        currentFeedTab == HomeFeedTab.forYou &&
+        currentFilter == HomeFilter.zeroSpend;
+    final isMatchSelected =
+        currentFeedTab == HomeFeedTab.forYou &&
+        currentFilter == HomeFilter.pantryOnly;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 1. Quick Import / Create Recipe card
+        SleraCard.elevated(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t.quickActionsTitle,
+                style: AppTypography.headline.copyWith(color: ext.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                t.recipeImportHint,
+                style: AppTypography.footnote.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SleraButton.filled(
+                width: double.infinity,
+                size: SleraButtonSize.small,
+                icon: isParsing
+                    ? const AppleLoadingIndicator.small(
+                        color: AppColors.textOnPrimary,
+                      )
+                    : const AppIcon(AppIcons.cloudDownload),
+                label: isParsing ? t.parsingInBackground : t.recipeParser,
+                onPressed: () {
+                  if (!isParsing && !requireSignedInUser(context, ref)) return;
+                  RecipeImportSheet.show(context);
+                },
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SleraButton.tonal(
+                width: double.infinity,
+                size: SleraButtonSize.small,
+                icon: const AppIcon(AppIcons.add),
+                label: t.createRecipe,
+                onPressed: () {
+                  if (!requireSignedInUser(context, ref)) return;
+                  context.push(RouteNames.recipeEditor);
+                },
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SleraButton.ghost(
+                width: double.infinity,
+                size: SleraButtonSize.small,
+                icon: const AppIcon(AppIcons.edit),
+                label: t.createNewPost,
+                onPressed: () {
+                  if (!requireSignedInUser(context, ref)) return;
+                  SharePlateSheet.show(context);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // 2. Pantry Ready Summary card
+        SleraCard.elevated(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t.pantryReadySummaryTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headline.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                  SleraButton.ghost(
+                    label: t.pantry,
+                    size: SleraButtonSize.small,
+                    icon: const AppIcon(
+                      AppIcons.forward,
+                      size: AppIconSize.inline,
+                    ),
+                    isTrailingIcon: true,
+                    onPressed: () => context.go(RouteNames.kitchen),
+                  ),
+                ],
+              ),
+              Text(
+                t.pantryReadySummarySubtitle,
+                style: AppTypography.footnote.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SidebarMetricTile(
+                icon: AppIcons.checkCircle,
+                label: t.homeFilterReadyToCook(pantryMetrics.readyCount),
+                selected: isReadySelected,
+                onTap: () => togglePantryFilter(HomeFilter.zeroSpend),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _SidebarMetricTile(
+                icon: AppIcons.pantry,
+                label: t.homeFilterPantryMatch(pantryMetrics.matchCount),
+                selected: isMatchSelected,
+                onTap: () => togglePantryFilter(HomeFilter.pantryOnly),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // 3. Explore Tags card
+        SleraCard.elevated(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t.exploreTags,
+                style: AppTypography.headline.copyWith(color: ext.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: _exploreTags.map((tag) {
+                  final translated = TagTranslator.translate(tag, locale);
+                  return SleraFilterChip(
+                    label: translated,
+                    selected: false,
+                    onSelected: () {
+                      context.push(
+                        '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
+                      );
+                    },
+                  );
+                }).toList(growable: false),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SidebarMetricTile extends StatelessWidget {
+  const _SidebarMetricTile({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppIconPair icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final bgColor = selected ? ext.tonalBg : ext.surfaceAltColor;
+    final borderColor = selected ? ext.tonalBorder : ext.borderHairline;
+    final fgColor = selected ? ext.primaryText : ext.textPrimary;
+
+    return Material(
+      color: bgColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdRadius,
+        side: BorderSide(color: borderColor, width: selected ? 1.0 : 0.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              AppIcon(
+                icon,
+                selected: selected,
+                size: AppIconSize.inline,
+                color: selected ? ext.primaryText : ext.textSecondary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: fgColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppIcon(
+                selected ? AppIcons.checkCircle : AppIcons.forward,
+                selected: selected,
+                size: AppIconSize.inline,
+                color: selected ? ext.primaryText : ext.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

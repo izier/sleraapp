@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -36,8 +39,41 @@ class ProfilePage extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = SleraBreakpoints.isDesktop(screenWidth);
 
     if (user == null) {
+      if (isDesktop) {
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: authState.isLoading
+                ? const Center(child: AppleLoadingIndicator())
+                : Center(
+                    child: AdaptiveContentWidth(
+                      maxWidth: SleraBreakpoints.profileMaxWidth,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                          screenWidth,
+                          compactPadding: AppSpacing.screenPadding,
+                        ),
+                      ),
+                      child: AppEmptyState.empty(
+                        isFullPage: true,
+                        iconPair: AppIcons.profile,
+                        title: t.guestProfileTitle,
+                        message: t.guestProfileDescription,
+                        action: SleraButton.filled(
+                          label: t.guestSignInAction,
+                          onPressed: () => context.push(RouteNames.auth),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        );
+      }
+
       return Scaffold(
         body: CustomScrollView(
           physics: const BouncingScrollPhysics(
@@ -53,15 +89,20 @@ class ProfilePage extends ConsumerWidget {
             if (authState.isLoading)
               const AppleLoadingView(useSliver: true)
             else
-              AppEmptyState.empty(
-                useSliver: true,
-                isFullPage: true,
-                iconPair: AppIcons.profile,
-                title: t.guestProfileTitle,
-                message: t.guestProfileDescription,
-                action: SleraButton.filled(
-                  label: t.guestSignInAction,
-                  onPressed: () => context.push(RouteNames.auth),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  bottom: FloatingNavBar.totalHeight(context),
+                ),
+                sliver: AppEmptyState.empty(
+                  useSliver: true,
+                  isFullPage: true,
+                  iconPair: AppIcons.profile,
+                  title: t.guestProfileTitle,
+                  message: t.guestProfileDescription,
+                  action: SleraButton.filled(
+                    label: t.guestSignInAction,
+                    onPressed: () => context.push(RouteNames.auth),
+                  ),
                 ),
               ),
           ],
@@ -70,109 +111,176 @@ class ProfilePage extends ConsumerWidget {
     }
 
     final recipesAsync = ref.watch(userRecipesProvider(user.id));
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final maxWidth = profileUsesBoundedContentForWidth(screenWidth)
-        ? null
-        : double.infinity;
+    final isMini = SleraBreakpoints.classifyWidth(screenWidth).isMini;
+    final maxWidth = isDesktop
+        ? SleraBreakpoints.profileMaxWidth
+        : (profileUsesBoundedContentForWidth(screenWidth)
+              ? null
+              : double.infinity);
+    final navClearance = FloatingNavBar.totalHeight(context);
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        body: NestedScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar.large(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(t.profile),
-              actions: [
-                SleraIconButton.tonal(
-                  appIcon: AppIcons.bookmark,
-                  tooltip: t.saved,
-                  onPressed: () => context.push(RouteNames.saved),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : screenWidth;
+            final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+              availableWidth,
+              compactPadding: AppSpacing.screenPadding,
+            );
+            final boundedMaxWidth =
+                profileUsesBoundedContentForWidth(screenWidth)
+                ? SleraBreakpoints.contentMaxWidthForWidth(availableWidth)
+                : double.infinity;
+            final tabHorizontalPadding =
+                boundedMaxWidth.isFinite && availableWidth > boundedMaxWidth
+                ? math.max(sidePadding, (availableWidth - boundedMaxWidth) / 2)
+                : sidePadding;
+
+            final nestedScrollView = NestedScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                if (isDesktop)
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.lg),
+                  )
+                else
+                  SliverAppBar.large(
+                    backgroundColor: ext.bgColor,
+                    surfaceTintColor: AppColors.transparent,
+                    scrolledUnderElevation: 0,
+                    title: Text(t.profile),
+                    actionsPadding: EdgeInsetsDirectional.only(
+                      end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+                    ),
+                    actions: [
+                      SleraIconButton.tonal(
+                        appIcon: AppIcons.bookmark,
+                        tooltip: t.saved,
+                        onPressed: () => context.push(RouteNames.saved),
+                      ),
+                      SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
+                      SleraIconButton.tonal(
+                        appIcon: AppIcons.add,
+                        tooltip: t.create,
+                        onPressed: () => showCreateContentSheet(context, ref),
+                      ),
+                      SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
+                      SleraIconButton.tonal(
+                        appIcon: AppIcons.list,
+                        tooltip: t.settings,
+                        onPressed: () => context.push(RouteNames.profileMenu),
+                      ),
+                    ],
+                  ),
+                SliverToBoxAdapter(
+                  child: AdaptiveContentWidth(
+                    maxWidth: maxWidth,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop
+                          ? sidePadding
+                          : SleraBreakpoints.contentSidePaddingForWidth(
+                              screenWidth,
+                              compactPadding: AppSpacing.screenPadding,
+                            ),
+                    ),
+                    child: ProfileHeader(
+                      user: user,
+                      recipeCount: recipesAsync.value?.length ?? 0,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                SleraIconButton.tonal(
-                  appIcon: AppIcons.add,
-                  tooltip: t.create,
-                  onPressed: () => showCreateContentSheet(context, ref),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: isDesktop ? AppSpacing.lg : AppSpacing.md,
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                SleraIconButton.tonal(
-                  appIcon: AppIcons.list,
-                  tooltip: t.settings,
-                  onPressed: () => context.push(RouteNames.profileMenu),
+
+                // Instagram-style Collection Highlights shelf
+                SliverToBoxAdapter(
+                  child: AdaptiveContentWidth(
+                    maxWidth: maxWidth,
+                    child: ProfileCollectionHighlights(
+                      userId: user.id,
+                      isSelf: true,
+                      padding: isDesktop
+                          ? EdgeInsets.symmetric(horizontal: sidePadding)
+                          : null,
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+
+                if (isDesktop)
+                  SliverToBoxAdapter(
+                    child: AdaptiveContentWidth(
+                      maxWidth: SleraBreakpoints.profileMaxWidth,
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      child: Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: ext.borderHairline,
+                      ),
+                    ),
+                  ),
+
+                // Canonical pinned tab bar
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: SliverSleraTabBarDelegate(
+                    tabController: null,
+                    isScrollable: false,
+                    maxWidth: isDesktop
+                        ? SleraBreakpoints.profileMaxWidth
+                        : null,
+                    desktopAlignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? sidePadding : tabHorizontalPadding,
+                    ),
+                    items: [
+                      SleraTabItem(
+                        value: 0,
+                        label: t.recipes,
+                        iconPair: AppIcons.recipes,
+                      ),
+                      SleraTabItem(
+                        value: 1,
+                        label: t.plates,
+                        iconPair: AppIcons.cook,
+                      ),
+                      SleraTabItem(
+                        value: 2,
+                        label: t.reposts,
+                        iconPair: AppIcons.repost,
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ),
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: maxWidth,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    screenWidth,
-                    compactPadding: AppSpacing.screenPadding,
+              body: TabBarView(
+                children: [
+                  UserRecipeListTab(
+                    userId: user.id,
+                    bottomPadding: navClearance,
                   ),
-                ),
-                child: ProfileHeader(
-                  user: user,
-                  recipeCount: recipesAsync.value?.length ?? 0,
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-
-            // Instagram-style Collection Highlights shelf
-            SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                maxWidth: maxWidth,
-                child: ProfileCollectionHighlights(
-                  userId: user.id,
-                  isSelf: true,
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-
-            // Canonical pinned tab bar
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: SliverSleraTabBarDelegate(
-                tabController: null,
-                isScrollable: false,
-                items: [
-                  SleraTabItem(
-                    value: 0,
-                    label: t.recipes,
-                    iconPair: AppIcons.recipes,
-                  ),
-                  SleraTabItem(
-                    value: 1,
-                    label: t.plates,
-                    iconPair: AppIcons.cook,
-                  ),
-                  SleraTabItem(
-                    value: 2,
-                    label: t.reposts,
-                    iconPair: AppIcons.repost,
+                  ProfilePlatesTab(userId: user.id, isSelf: true),
+                  ProfileRepostsTab(
+                    userId: user.id,
+                    userDisplayName: user.displayName,
                   ),
                 ],
               ),
-            ),
-          ],
-          body: TabBarView(
-            children: [
-              UserRecipeListTab(userId: user.id),
-              ProfilePlatesTab(userId: user.id, isSelf: true),
-              ProfileRepostsTab(
-                userId: user.id,
-                userDisplayName: user.displayName,
-              ),
-            ],
-          ),
+            );
+
+            return isDesktop
+                ? SafeArea(bottom: false, child: nestedScrollView)
+                : nestedScrollView;
+          },
         ),
       ),
     );

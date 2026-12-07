@@ -78,44 +78,46 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
       compactPadding: AppSpacing.screenPadding,
     );
 
+    final children = _settingsMenuChildren(
+      context,
+      user,
+      selectedPane: _selectedPane,
+      onSelectPane: _selectPane,
+      useSplitPane: false,
+    );
+
     return Scaffold(
-      body: Center(
-        child: AdaptiveContentWidth(
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
-              SliverAppBar.large(
-                backgroundColor: ext.bgColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
-                leadingWidth: SleraBackButton.appBarLeadingWidth,
-                leading: const SleraBackButton(),
-                title: Text(t.settings),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  sidePadding,
-                  AppSpacing.base,
-                  sidePadding,
-                  AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate(
-                    _settingsMenuChildren(
-                      context,
-                      user,
-                      selectedPane: _selectedPane,
-                      onSelectPane: _selectPane,
-                      useSplitPane: false,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
         ),
+        slivers: [
+          SliverAppBar.large(
+            backgroundColor: ext.bgColor,
+            surfaceTintColor: AppColors.transparent,
+            scrolledUnderElevation: 0,
+            leadingWidth: SleraBackButton.appBarLeadingWidth,
+            leading: const SleraBackButton(),
+            title: Text(t.settings),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              sidePadding,
+              AppSpacing.base,
+              sidePadding,
+              AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => AdaptiveContentWidth(
+                  maxWidth: 680,
+                  child: children[index],
+                ),
+                childCount: children.length,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

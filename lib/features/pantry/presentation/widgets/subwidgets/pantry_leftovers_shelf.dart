@@ -38,23 +38,30 @@ class PantryLeftoversShelf extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(
-                    AppIcons.aiSparkles,
-                    size: AppIconSize.control,
-                    color: ext.warningText,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    t.pantryLeftoversShelfTitle,
-                    style: AppTypography.subheadlineEmphasized.copyWith(
-                      color: ext.textPrimary,
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      AppIcons.aiSparkles,
+                      size: AppIconSize.control,
+                      color: ext.warningText,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        t.pantryLeftoversShelfTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: AppSpacing.xs),
               SleraBadge(
                 label: '${leftovers.length}',
                 tone: SleraBadgeTone.warning,

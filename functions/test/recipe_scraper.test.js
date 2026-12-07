@@ -32,6 +32,11 @@ const {
   extractYouTubeVideoId,
   extractYoutubeTranscriptPackageText,
   normalizeStepClips,
+  normalizeCachedRecipePayload,
+  normalizeAndRefreshCacheHit,
+  stripDualUnitPrefix,
+  fetchYouTubeMetadataHtmlFallback,
+  dedupeCanonicalImageUrls,
   extractRecipeItems,
   hasRecipeResult,
 } = require("../src/video");
@@ -970,5 +975,281 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(fields.searchTokens.includes("sesame"), true);
     assert.equal(fields.searchTokens.includes("the"), false);
     assert.equal(fields.searchTokens.includes("without"), false);
+  });
+
+  it("dedupeCanonicalImageUrls excludes mainImageUrl resize/dimension variants and preserves distinct query params", () => {
+    const deduped = dedupeCanonicalImageUrls(
+        [
+          "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken.jpg",
+          "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken-500x500.jpg",
+          "https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken.jpg?resize=640%2C480&ssl=1",
+          "https://cdn.example.com/photo.jpg?id=2&w=600",
+          "https://cdn.example.com/photo.jpg?id=2",
+          "https://cdn.example.com/photo.jpg?id=3",
+        ],
+        ["https://www.recipetineats.com/tachyon/2020/02/Honey-Garlic-Chicken.jpg?w=1200"],
+    );
+
+    assert.deepEqual(deduped, [
+      "https://cdn.example.com/photo.jpg?id=2",
+      "https://cdn.example.com/photo.jpg?id=3",
+    ]);
+  });
+
+  it("stripDualUnitPrefix cleans fractional, unicode, and metric/imperial dual-unit prefixes", () => {
+    assert.equal(stripDualUnitPrefix("/ 1 lb ground beef"), "ground beef");
+    assert.equal(stripDualUnitPrefix("/   1/2   cup   all-purpose flour"), "all-purpose flour");
+    assert.equal(stripDualUnitPrefix("/ ½ lb chicken thighs"), "chicken thighs");
+    assert.equal(stripDualUnitPrefix("/ 1.5 lbs baby potatoes"), "baby potatoes");
+    assert.equal(stripDualUnitPrefix("/ 2 tbsp olive oil"), "olive oil");
+    assert.equal(stripDualUnitPrefix("garlic cloves, minced"), "garlic cloves, minced");
+  });
+
+  it("normalizeCachedRecipePayload cleans single-recipe and multi-recipe cache entries and detects no-ops", async () => {
+    const dirtyMulti = {
+      title: "Two Chicken Dishes",
+      mainImageUrl: "https://example.com/hero.jpg?w=1200",
+      imageUrls: [
+        "https://example.com/hero.jpg",
+        "https://example.com/hero-300x300.jpg",
+        "https://example.com/extra.jpg?resize=400,300",
+        "https://example.com/extra.jpg",
+      ],
+      ingredients: [
+        {name: "/ 1 lb ground beef", quantity: 500, unit: "g", ingredientId: "1_lb_ground_beef"},
+        {name: "soy sauce", quantity: 2, unit: "tbsp", ingredientId: "soy_sauce"},
+      ],
+      steps: [
+        {instruction: "Brown beef", videoTimestamp: 10, videoEndTimestamp: 60},
+        {instruction: "Simmer", videoTimestamp: 608, videoEndTimestamp: 929},
+      ],
+      videoDurationSeconds: 587,
+      recipes: [
+        {
+          title: "Dish 1",
+          mainImageUrl: "https://example.com/hero.jpg?w=1200",
+          imageUrls: [
+            "https://example.com/hero.jpg",
+            "https://example.com/extra.jpg?w=400",
+          ],
+          ingredients: [
+            {name: "/ 1 lb ground beef", quantity: 500, unit: "g", ingredientId: "1_lb_ground_beef"},
+          ],
+          steps: [
+            {instruction: "Brown beef", videoTimestamp: 10, videoEndTimestamp: 60},
+            {instruction: "Simmer", videoTimestamp: 600, videoEndTimestamp: null},
+          ],
+          videoDurationSeconds: 420,
+        },
+      ],
+    };
+
+    const {normalizedData, changed} = normalizeCachedRecipePayload(dirtyMulti);
+    assert.equal(changed, true);
+    assert.deepEqual(normalizedData.imageUrls, ["https://example.com/extra.jpg"]);
+    assert.equal(normalizedData.ingredients[0].name, "ground beef");
+    assert.equal(normalizedData.ingredients[0].ingredientId, "ground_beef");
+    assert.equal(normalizedData.ingredients[1].name, "soy sauce");
+    assert.equal(normalizedData.steps[1].videoTimestamp, 368);
+    assert.equal(normalizedData.steps[1].videoEndTimestamp, 569);
+
+    assert.deepEqual(normalizedData.recipes[0].imageUrls, [
+      "https://example.com/extra.jpg?w=400",
+    ]);
+    assert.equal(normalizedData.recipes[0].ingredients[0].name, "ground beef");
+    assert.equal(normalizedData.recipes[0].ingredients[0].ingredientId, "ground_beef");
+    // top-level videoDurationSeconds (587) overrides or entry's 420 applies: 600 -> 360 < 420 & 587
+    assert.equal(normalizedData.recipes[0].steps[1].videoTimestamp, 360);
+
+    // Running again on the normalized payload must report changed === false
+    const secondPass = normalizeCachedRecipePayload(normalizedData);
+    assert.equal(secondPass.changed, false);
+
+    // normalizeAndRefreshCacheHit persists only when changed === true and tolerates write errors
+    const writes = [];
+    const refreshed = await normalizeAndRefreshCacheHit(
+        {
+          hash: "a".repeat(64),
+          data: {
+            title: "YouTube Recipe",
+            ingredients: [{name: "/ 1 lb chicken", quantity: 450, unit: "g", ingredientId: "old"}],
+            steps: [{instruction: "Cook", videoTimestamp: 600, videoEndTimestamp: null}],
+          },
+        },
+        {
+          url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          fetchYouTubeMetadata: async () => ({durationSeconds: 420}),
+          writeCacheHit: async (hash, payload) => {
+            writes.push({hash, payload});
+          },
+        },
+    );
+    assert.equal(refreshed.changed, true);
+    assert.equal(refreshed.normalizedData.videoDurationSeconds, 420);
+    assert.equal(refreshed.normalizedData.ingredients[0].name, "chicken");
+    assert.equal(refreshed.normalizedData.ingredients[0].ingredientId, "chicken");
+    assert.equal(refreshed.normalizedData.steps[0].videoTimestamp, 360);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].hash, "a".repeat(64));
+
+    // Failing writeCacheHit must not throw
+    const safeResult = await normalizeAndRefreshCacheHit(
+        {
+          hash: "b".repeat(64),
+          data: {
+            title: "Dirty",
+            ingredients: [{name: "/ 1 lb beef", quantity: 450, unit: "g", ingredientId: "old"}],
+            steps: [{instruction: "Cook"}],
+          },
+        },
+        {
+          url: "https://example.com/beef",
+          writeCacheHit: async () => {
+            throw new Error("Simulated Firestore write failure");
+          },
+        },
+    );
+    assert.equal(safeResult.changed, true);
+    assert.equal(safeResult.normalizedData.ingredients[0].name, "beef");
+  });
+
+  it("fetchYouTubeMetadataHtmlFallback resolves duration across WEB, TVHTML5, embed HTML, and optional Data API", async () => {
+    // 1. ANDROID fails -> WEB Innertube succeeds
+    const webMeta = await fetchYouTubeMetadataHtmlFallback("vidWeb12345", {
+      youtubeApiKey: "",
+      httpClient: {
+        get: async () => ({data: "<html><title>Watch</title></html>"}),
+        post: async (url, body) => {
+          const clientName = body && body.context && body.context.client && body.context.client.clientName;
+          if (clientName === "ANDROID") {
+            throw new Error("ANDROID blocked");
+          }
+          if (clientName === "WEB") {
+            return {
+              data: {
+                videoDetails: {title: "Crispy Tofu", author: "Chef Web"},
+                microformat: {playerMicroformatRenderer: {lengthSeconds: "412"}},
+              },
+            };
+          }
+          throw new Error("Unexpected client");
+        },
+      },
+    });
+    assert.equal(webMeta.durationSeconds, 412);
+    assert.equal(webMeta.title, "Crispy Tofu");
+    assert.equal(webMeta.author, "Chef Web");
+
+    // 2. ANDROID & WEB fail -> TVHTML5_SIMPLY_EMBEDDED_PLAYER succeeds via approxDurationMs
+    const tvMeta = await fetchYouTubeMetadataHtmlFallback("vidTv123456", {
+      youtubeApiKey: "",
+      httpClient: {
+        get: async () => {
+          throw new Error("watch blocked");
+        },
+        post: async (url, body) => {
+          const clientName = body && body.context && body.context.client && body.context.client.clientName;
+          if (clientName === "TVHTML5_SIMPLY_EMBEDDED_PLAYER") {
+            return {
+              data: {
+                streamingData: {
+                  formats: [{approxDurationMs: "305200"}],
+                },
+              },
+            };
+          }
+          return {data: {}};
+        },
+      },
+    });
+    assert.equal(tvMeta.durationSeconds, 306);
+
+    // 3. All Innertube clients fail -> /embed/ HTML scrape succeeds
+    const embedMeta = await fetchYouTubeMetadataHtmlFallback("vidEmb12345", {
+      youtubeApiKey: "",
+      httpClient: {
+        get: async (url) => {
+          if (url.includes("/embed/")) {
+            return {
+              data: `<script>var ytInitialPlayerResponse = {"videoDetails":{"lengthSeconds":"275","title":"Embed Soup"}};</script>`,
+            };
+          }
+          return {data: "<html></html>"};
+        },
+        post: async () => {
+          throw new Error("Innertube unavailable");
+        },
+      },
+    });
+    assert.equal(embedMeta.durationSeconds, 275);
+    assert.equal(embedMeta.title, "Embed Soup");
+
+    // 4. Optional YOUTUBE_API_KEY fallback parses ISO-8601 duration when earlier strategies yield none
+    const apiMeta = await fetchYouTubeMetadataHtmlFallback("vidApi12345", {
+      youtubeApiKey: "test-yt-key-only",
+      httpClient: {
+        get: async (url) => {
+          if (url.includes("googleapis.com/youtube/v3/videos")) {
+            return {
+              data: {
+                items: [{contentDetails: {duration: "PT6M8S"}}],
+              },
+            };
+          }
+          return {data: "<html></html>"};
+        },
+        post: async () => ({data: {}}),
+      },
+    });
+    assert.equal(apiMeta.durationSeconds, 368);
+
+    // 5. Missing YOUTUBE_API_KEY never fails
+    const noKeyMeta = await fetchYouTubeMetadataHtmlFallback("vidNone1234", {
+      youtubeApiKey: "",
+      httpClient: {
+        get: async () => ({data: "<html></html>"}),
+        post: async () => ({data: {}}),
+      },
+    });
+    assert.equal(noKeyMeta.durationSeconds, null);
+  });
+
+  it("normalizeStepClips handles exact-minute MM00, MM:SS strings, null ends, and backwards-jump cleanup", () => {
+    // Exact-minute MM00 (600 -> 360 when duration is 420)
+    const exactMin = normalizeStepClips([
+      {instruction: "Prep", videoTimestamp: 10, videoEndTimestamp: 120},
+      {instruction: "Simmer", videoTimestamp: 600, videoEndTimestamp: null},
+    ], 420);
+    assert.equal(exactMin[0].videoTimestamp, 10);
+    assert.equal(exactMin[0].videoEndTimestamp, 120);
+    assert.equal(exactMin[1].videoTimestamp, 360);
+    assert.equal(exactMin[1].videoEndTimestamp, null);
+
+    // String timestamps ("6:08" -> 368, "01:02:03" -> 3723, "10:00" -> 600 preserved)
+    const stringParsed = normalizeStepClips([
+      {instruction: "Start", videoTimestamp: "6:08", videoEndTimestamp: "10:00"},
+      {instruction: "Long", videoTimestamp: "01:02:03", videoEndTimestamp: null},
+    ], 4000);
+    assert.equal(stringParsed[0].videoTimestamp, 368);
+    assert.equal(stringParsed[0].videoEndTimestamp, 600);
+    assert.equal(stringParsed[1].videoTimestamp, 3723);
+    assert.equal(stringParsed[1].videoEndTimestamp, null);
+
+    // Backwards jump clears bogus timestamp while preserving instruction & auto-fill skips it
+    const monotonic = normalizeStepClips([
+      {instruction: "Step 1", videoTimestamp: 10, videoEndTimestamp: null},
+      {instruction: "Step 2", videoTimestamp: 120, videoEndTimestamp: null},
+      {instruction: "Step 3 bogus jump", videoTimestamp: 35, videoEndTimestamp: 55},
+      {instruction: "Step 4", videoTimestamp: 160, videoEndTimestamp: 260},
+    ], 240);
+    assert.equal(monotonic[0].videoTimestamp, 10);
+    assert.equal(monotonic[0].videoEndTimestamp, 120);
+    assert.equal(monotonic[1].videoTimestamp, 120);
+    assert.equal(monotonic[1].videoEndTimestamp, 160);
+    assert.equal(monotonic[2].instruction, "Step 3 bogus jump");
+    assert.equal(monotonic[2].videoTimestamp, null);
+    assert.equal(monotonic[2].videoEndTimestamp, null);
+    assert.equal(monotonic[3].videoTimestamp, 160);
+    assert.equal(monotonic[3].videoEndTimestamp, 240);
   });
 });

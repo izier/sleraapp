@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +23,6 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
-import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -94,6 +95,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
     final isBounded = authUsesBoundedFormForWidth(width);
     final signInState = ref.watch(signInStateProvider);
     final notifier = ref.read(signInStateProvider.notifier);
@@ -160,35 +162,54 @@ class _AuthPageState extends ConsumerState<AuthPage>
           children: [
             // ── Scrollable Auth Container ──────────────────────────────────────
             SafeArea(
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  SliverAppBar(
-                    pinned: true,
-                    backgroundColor: ext.bgColor,
-                    surfaceTintColor: AppColors.transparent,
-                    elevation: 0,
-                    scrolledUnderElevation: 0,
-                    leadingWidth: SleraBackButton.appBarLeadingWidth,
-                    leading: context.canPop() ? const SleraBackButton() : null,
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                        width,
-                        compactPadding: AppSpacing.screenPadding,
+              child: LayoutBuilder(
+                builder: (context, viewportConstraints) {
+                  final minBodyHeight = math.max(
+                    0.0,
+                    viewportConstraints.maxHeight - kToolbarHeight,
+                  );
+                  return CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverAppBar(
+                        pinned: true,
+                        backgroundColor: ext.bgColor,
+                        surfaceTintColor: AppColors.transparent,
+                        elevation: 0,
+                        scrolledUnderElevation: 0,
+                        leadingWidth: SleraBackButton.appBarLeadingWidth,
+                        leading:
+                            context.canPop() ? const SleraBackButton() : null,
                       ),
-                    ),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                        AdaptiveContentWidth(
-                          maxWidth: isBounded ? 560 : double.infinity,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Image.asset(AppConstants.logo, height: 120),
+                      SliverToBoxAdapter(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: minBodyHeight),
+                          child: Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal:
+                                    SleraBreakpoints.contentSidePaddingForWidth(
+                                      width,
+                                      compactPadding: AppSpacing.screenPadding,
+                                    ),
+                              ),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: isBounded ? 520 : double.infinity,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                              Image.asset(
+                                AppConstants.logo,
+                                height: isMini ? 84 : 120,
+                              ),
 
-                              const SizedBox(height: AppSpacing.lg),
+                              SizedBox(
+                                height: isMini ? AppSpacing.md : AppSpacing.lg,
+                              ),
 
                               // Header Section
                               Align(
@@ -218,12 +239,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                 ),
                               ),
 
-                              const SizedBox(height: AppSpacing.xxl),
+                              SizedBox(
+                                height: isMini ? AppSpacing.lg : AppSpacing.xxl,
+                              ),
 
                               // Form panel
                               SleraCard.elevated(
-                                padding: const EdgeInsets.all(
-                                  AppSpacing.cardPadding,
+                                padding: EdgeInsets.all(
+                                  isMini
+                                      ? AppSpacing.md
+                                      : AppSpacing.cardPadding,
                                 ),
                                 child: Column(
                                   crossAxisAlignment:
@@ -644,14 +669,21 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.huge),
-                            ],
+                              SizedBox(
+                                height: isMini
+                                    ? AppSpacing.xl
+                                    : AppSpacing.huge,
+                              ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ]),
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -709,9 +741,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
             height: AppIconSize.control,
           ),
           const SizedBox(width: AppSpacing.sm),
-          Text(
-            label,
-            style: AppTypography.buttonMedium.copyWith(color: ext.textPrimary),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.buttonMedium.copyWith(
+                color: ext.textPrimary,
+              ),
+            ),
           ),
         ],
       ),
@@ -866,13 +904,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
                         ),
                       ),
                 const SizedBox(width: AppSpacing.xs6),
-                Text(
-                  label,
-                  style:
-                      (isMet
-                              ? AppTypography.caption1Emphasized
-                              : AppTypography.caption1)
-                          .copyWith(color: color),
+                Expanded(
+                  child: Text(
+                    label,
+                    style:
+                        (isMet
+                                ? AppTypography.caption1Emphasized
+                                : AppTypography.caption1)
+                            .copyWith(color: color),
+                  ),
                 ),
               ],
             ),
@@ -906,12 +946,14 @@ class _AuthPageState extends ConsumerState<AuthPage>
             color: statusColor,
           ),
           const SizedBox(width: AppSpacing.xs6),
-          Text(
-            matches
-                ? (isId ? 'Kata sandi cocok' : 'Passwords match')
-                : (isId ? 'Kata sandi tidak cocok' : 'Passwords do not match'),
-            style: AppTypography.caption1Emphasized.copyWith(
-              color: statusColor,
+          Expanded(
+            child: Text(
+              matches
+                  ? (isId ? 'Kata sandi cocok' : 'Passwords match')
+                  : (isId ? 'Kata sandi tidak cocok' : 'Passwords do not match'),
+              style: AppTypography.caption1Emphasized.copyWith(
+                color: statusColor,
+              ),
             ),
           ),
         ],

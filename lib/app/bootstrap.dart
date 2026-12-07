@@ -167,7 +167,7 @@ Future<ProviderContainer> _initializeServices() async {
           ? (_kWebAppCheckDebugToken.isNotEmpty
                 ? WebDebugProvider(debugToken: _kWebAppCheckDebugToken)
                 : WebDebugProvider())
-          : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
+          : ReCaptchaV3Provider('6LewIIktAAAAAG5Pf11LO6MxXaSMR232qXGhWgOz'),
     ),
   ]);
 
