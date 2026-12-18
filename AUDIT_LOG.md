@@ -8,7 +8,7 @@
 2. **[Cycle 2 — Done]** Aligned `AppColors.surfaceElevatedDark` (`#18181B -> #27272C` fixing dark-mode elevation inversion vs `#222226` `surfaceAltDark`), aligned `AppAnimations` (`fast = 160ms`, `base = 240ms`, `spring`/`springCurve = Cubic(0.22, 1.0, 0.36, 1.0)`), replaced orange glow `ctaShadow` and `AppGradients.primaryGradient` CTA fill with solid `AppColors.primary` and neutral elevation, aligned dark `SleraSurfaceCard` fill to `ext.cardColor` (`#18181B`), enlarged `SleraUniversalCaptureBar` action button to `44x44px`, confirmed `0` raw hex/Material colors outside `lib/app/theme/` via case-sensitive scan, and scrubbed all `9` cross-brand `Kalre` doc comments from `lib/`.
 3. **[Cycle 3 — Done]** Added `AppAnimations.isReducedMotion(context)` & `AppAnimations.resolve(context, duration)`, wired `AnimatedSize`/`AnimatedSwitcher`, `AnimatedContainer`, and `AnimatedRotation` fluid motion into `LandingPage`, wired reduced-motion parity into `FloatingNavBar`, `SleraSegmentedControl`, `SleraFilterChipBar`, and `SleraButton`, fixed a real `RenderAnimatedSize(Duration.zero)` reduced-motion layout crash caught by widget testing, and expanded `landing_page_test.dart` to `320px–1600px` Light/Dark + `disableAnimations: true`. Live Chrome DevTools rendering marked `UNVERIFIED_RUNTIME` due to remote-debugging timeout.
 4. **[Cycle 4 — Done]** Pruned `49` verified-unused audio files in `assets/sounds/` (`72 -> 23` files, `11.08 MB -> 2.62 MB`, `-76.3%` bundle audio weight) and wrapped `LandingPage` interactive specimen stage in `RepaintBoundary`. Verified with `flutter analyze --no-pub` (`0` issues) and `sound_service_test.dart` + `landing_page_test.dart` (`26/26` passed).
-5. **[Cycle 5 — Pending]** Full regression sweep across domain-wall scans, `flutter analyze`, full `flutter test` suite, `flutter build web`, `functions` tests, and final multi-viewport visual verification.
+5. **[Cycle 5 — Done]** Completed full regression sweep: `0` landing calorie/macro/Kalre leaks, `0` cross-domain refs in `lib/`/`web/`/`docs/`, `0` raw colors outside `lib/app/theme/`, `flutter analyze --no-pub` (`0` issues), full `flutter test` (`+1418: All tests passed!`), `flutter build web --no-pub` (`0`, `Wasm` dry run clean, shipped web sounds verified at `23` files / `2.62 MB`), and `functions` `npm run lint` (`0`) + `npm test` (`142/142` across `28` suites). Live Chrome DevTools & native device runtime logged honestly as `UNVERIFIED_RUNTIME`.
 
 ---
 
@@ -119,3 +119,26 @@
 | Unused audio reference audit (`lib/`, `test/`, `web/`, `functions/`, `android/app/src/`, `ios/Runner/`) | `VERIFIED (runtime/visual)` | `UNUSED_CODE_HITS=0` before deletion across all `49` deleted filenames. |
 | Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!` in 38.2s). |
 | Audio & Landing Widget Tests (`sound_service_test.dart`, `landing_page_test.dart`) | `VERIFIED (runtime/visual)` | `26/26` tests passed. |
+
+---
+
+## Cycle 5 — Full Regression Sweep & Release-Candidate Polish
+
+### Scope & Audit Findings
+- Re-verified hard domain wall across Slera: `0` matches in `landing_page.dart` for `calor|kalori|kcal|kkal|macro|kalre`, `0` matches across `lib/`, `web/`, and `docs/` for `kalre_catalog|SleraMacroBar|handoff=v1|MealHandoffPayload|landingEcosystem`, `0` matches in `lib/` for `Kalre`, and `0` case-sensitive raw colors outside `lib/app/theme/`.
+- Confirmed Cycle 4's asset pruning shipped cleanly in `build/web/assets/assets/sounds/` (`23` files, `2.62 MB` vs baseline `72` files / `11.08 MB`).
+- Executed the full Flutter test suite (`+1418` tests), static analyzer, web production build, and Cloud Functions lint + unit suite with zero failures.
+
+### Files Changed
+- `AUDIT_LOG.md`: Added Cycle 5 full regression verification matrix and domain-wall confirmation (no source/config regressions required code changes).
+
+### Final Release-Candidate Verification Matrix
+| Surface / Check | Status | Evidence |
+|---|---|---|
+| Domain-wall & case-sensitive token scan (`lib/`, `web/`, `docs/`) | `VERIFIED (runtime/visual)` | `0` landing leaks, `0` cross-domain refs, `0` `Kalre` in `lib/`, `0` raw colors outside `lib/app/theme/`. |
+| Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!` in 33.5s). |
+| Full Flutter Test Suite (`flutter test`) | `VERIFIED (runtime/visual)` | `+1418: All tests passed!` (`0` failed, `0` skipped, duration `04:59`). |
+| Flutter Web Production Build (`flutter build web --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`√ Built build\web`, `Wasm dry run succeeded`; `build/web/assets/assets/sounds/` verified at `23` files / `2.62 MB`). |
+| Cloud Functions Lint & Unit Suite (`functions/`) | `VERIFIED (runtime/visual)` | `npm run lint` exit `0`; `npm test` passed `142/142` tests across `28` suites (`0` failed, `0` skipped). |
+| Live Browser Multi-Viewport Render (`320px–1600px+`) | `UNVERIFIED_RUNTIME` | Chrome DevTools MCP `list_pages` timed out after 1m0s awaiting manual `"Allow remote debugging?"` click in Chrome; mitigated via Flutter responsive viewport matrix & 5-viewport landing widget tests. |
+| Native Android/iOS Device & Emulator Runtime | `UNVERIFIED_RUNTIME` | No physical device or Android/iOS emulator running in this session; validated via full `flutter test` widget suite (`1,418` tests) and `flutter analyze`. |
