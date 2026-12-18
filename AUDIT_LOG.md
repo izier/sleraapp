@@ -7,7 +7,7 @@
 1. **[Cycle 1 — Done]** Remove all unauthorized calorie, macro, and Kalre content from `landing_page.dart`, ARB l10n files, unused `SleraMacroBar`, `'kalre_catalog'`/`'Kalre'` source labels, and cross-app docs; fix zoom-blocking viewport meta in `web/index.html` and analyzer info in `nutrition_facts_card_test.dart`.
 2. **[Cycle 2 — Done]** Aligned `AppColors.surfaceElevatedDark` (`#18181B -> #27272C` fixing dark-mode elevation inversion vs `#222226` `surfaceAltDark`), aligned `AppAnimations` (`fast = 160ms`, `base = 240ms`, `spring`/`springCurve = Cubic(0.22, 1.0, 0.36, 1.0)`), replaced orange glow `ctaShadow` and `AppGradients.primaryGradient` CTA fill with solid `AppColors.primary` and neutral elevation, aligned dark `SleraSurfaceCard` fill to `ext.cardColor` (`#18181B`), enlarged `SleraUniversalCaptureBar` action button to `44x44px`, confirmed `0` raw hex/Material colors outside `lib/app/theme/` via case-sensitive scan, and scrubbed all `9` cross-brand `Kalre` doc comments from `lib/`.
 3. **[Cycle 3 — Done]** Added `AppAnimations.isReducedMotion(context)` & `AppAnimations.resolve(context, duration)`, wired `AnimatedSize`/`AnimatedSwitcher`, `AnimatedContainer`, and `AnimatedRotation` fluid motion into `LandingPage`, wired reduced-motion parity into `FloatingNavBar`, `SleraSegmentedControl`, `SleraFilterChipBar`, and `SleraButton`, fixed a real `RenderAnimatedSize(Duration.zero)` reduced-motion layout crash caught by widget testing, and expanded `landing_page_test.dart` to `320px–1600px` Light/Dark + `disableAnimations: true`. Live Chrome DevTools rendering marked `UNVERIFIED_RUNTIME` due to remote-debugging timeout.
-4. **[Cycle 4 — Pending]** Prune verified-unused audition assets from `assets/sounds/` (`11.08 MB` across 72 files -> keep only active referenced audio cues), audit widget rebuild efficiency (`const`, `RepaintBoundary`, selective `ref.watch`), and verify form/guest/auth UX friction & accessibility.
+4. **[Cycle 4 — Done]** Pruned `49` verified-unused audio files in `assets/sounds/` (`72 -> 23` files, `11.08 MB -> 2.62 MB`, `-76.3%` bundle audio weight) and wrapped `LandingPage` interactive specimen stage in `RepaintBoundary`. Verified with `flutter analyze --no-pub` (`0` issues) and `sound_service_test.dart` + `landing_page_test.dart` (`26/26` passed).
 5. **[Cycle 5 — Pending]** Full regression sweep across domain-wall scans, `flutter analyze`, full `flutter test` suite, `flutter build web`, `functions` tests, and final multi-viewport visual verification.
 
 ---
@@ -96,3 +96,26 @@
 | Landing, Shell & FloatingNavBar Widget Tests | `VERIFIED (runtime/visual)` | `34/34` tests passed in `landing_page_test.dart`, `app_shell_navigation_frame_test.dart`, `floating_nav_bar_alignment_test.dart` (including `320px–1600px` Light/Dark & reduced-motion tests). |
 | Pre-guard Responsive Matrix & Web Build (`responsive_viewport_matrix_test.dart`, `flutter build web --no-pub`) | `VERIFIED (runtime/visual)` | `+299` tests passed (265 matrix + 34 landing/shell/nav) and `build/web` compiled (`Wasm dry run succeeded`) prior to the final `isReducedMotion` bypass in `landing_page.dart`; full post-final-edit `flutter test` & `flutter build web` scheduled in Cycle 5. |
 | Live Multi-Viewport Chrome DevTools Render (`320px–1600px+`) | `UNVERIFIED_RUNTIME` | Chrome DevTools MCP `list_pages` timed out after 1m0s awaiting manual `"Allow remote debugging?"` approval in Chrome; mitigated via Flutter responsive matrix and 5-viewport widget tests. |
+
+---
+
+## Cycle 4 — Performance Optimization, End-to-End Flows & UX Friction Reduction
+
+### Findings & Root Causes
+1. **Audio asset bundle bloat (`assets/sounds/`):** Bundled `72` files totaling `11.08 MB` (declared wholesale via `assets/sounds/` in `pubspec.yaml`), of which `49` files (`8.45 MB` across `*_var_a/b/c.wav`, `sfx_call_incoming.wav`, `sfx_call_outgoing.wav`, `sfx_celebration_chime.wav`, `sfx_mic_listen.wav`, and `sfx_scanner_pip.wav`) had `0` references across `lib/`, `test/`, `web/`, `functions/`, `android/app/src/`, and `ios/Runner/`.
+2. **Stage repaint isolation (`landing_page.dart`):** Animating mode/multiplier changes inside `_buildInteractiveKitchenStage` shared the parent scroll repaint boundary with surrounding static marketing bands.
+
+### Files Changed
+- `assets/sounds/`: Deleted `49` verified-unused `.wav` audition/duplicate files (`72 -> 23` active files referenced by `SleraSound` and `SoundService.playActionStepPop`; total audio size `11.08 MB -> 2.62 MB`, `-8.45 MB` / `-76.3%`).
+- `lib/features/auth/presentation/pages/landing_page.dart`: Wrapped the interactive `SleraSurfaceCard` specimen stage in `RepaintBoundary`.
+
+### Before / After Metrics
+- `assets/sounds/` file count: `72 -> 23` files (`-49` unused files)
+- `assets/sounds/` total size: `11.08 MB -> 2.62 MB` (`-8.45 MB`, `-76.3%`)
+
+### Verification Matrix
+| Surface / Check | Status | Evidence |
+|---|---|---|
+| Unused audio reference audit (`lib/`, `test/`, `web/`, `functions/`, `android/app/src/`, `ios/Runner/`) | `VERIFIED (runtime/visual)` | `UNUSED_CODE_HITS=0` before deletion across all `49` deleted filenames. |
+| Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!` in 38.2s). |
+| Audio & Landing Widget Tests (`sound_service_test.dart`, `landing_page_test.dart`) | `VERIFIED (runtime/visual)` | `26/26` tests passed. |

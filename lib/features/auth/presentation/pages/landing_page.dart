@@ -724,8 +724,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         final totalServings = dish.baseServings * stage.servingMultiplier;
         final reduceMotion = AppAnimations.isReducedMotion(context);
 
-        return SleraSurfaceCard(
-          key: const Key('landing_capture_preview_card'),
+        return RepaintBoundary(
+          child: SleraSurfaceCard(
+            key: const Key('landing_capture_preview_card'),
           variant: SleraSurfaceVariant.stage,
           padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
           child: Column(
@@ -1039,6 +1040,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               ),
             ],
           ),
+        ),
         );
       },
     );
