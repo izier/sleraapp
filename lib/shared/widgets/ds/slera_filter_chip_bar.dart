@@ -38,12 +38,18 @@ class SleraFilterChipBar<T> extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final opt in options)
-          _buildChip(opt: opt, selected: opt.value == value, ext: ext),
+          _buildChip(
+            context: context,
+            opt: opt,
+            selected: opt.value == value,
+            ext: ext,
+          ),
       ],
     );
   }
 
   Widget _buildChip({
+    required BuildContext context,
     required SleraFilterChipOption<T> opt,
     required bool selected,
     required AppThemeExtension ext,
@@ -59,7 +65,7 @@ class SleraFilterChipBar<T> extends StatelessWidget {
           borderRadius: AppRadius.pillRadius,
           onTap: () => onChanged(opt.value),
           child: AnimatedContainer(
-            duration: AppAnimations.fast,
+            duration: AppAnimations.resolve(context, AppAnimations.fast),
             curve: AppAnimations.springCurve,
             constraints: const BoxConstraints(minHeight: 38),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),

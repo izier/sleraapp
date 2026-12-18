@@ -6,7 +6,7 @@
 ## Prioritized Audit Backlog (Baseline)
 1. **[Cycle 1 — Done]** Remove all unauthorized calorie, macro, and Kalre content from `landing_page.dart`, ARB l10n files, unused `SleraMacroBar`, `'kalre_catalog'`/`'Kalre'` source labels, and cross-app docs; fix zoom-blocking viewport meta in `web/index.html` and analyzer info in `nutrition_facts_card_test.dart`.
 2. **[Cycle 2 — Done]** Aligned `AppColors.surfaceElevatedDark` (`#18181B -> #27272C` fixing dark-mode elevation inversion vs `#222226` `surfaceAltDark`), aligned `AppAnimations` (`fast = 160ms`, `base = 240ms`, `spring`/`springCurve = Cubic(0.22, 1.0, 0.36, 1.0)`), replaced orange glow `ctaShadow` and `AppGradients.primaryGradient` CTA fill with solid `AppColors.primary` and neutral elevation, aligned dark `SleraSurfaceCard` fill to `ext.cardColor` (`#18181B`), enlarged `SleraUniversalCaptureBar` action button to `44x44px`, confirmed `0` raw hex/Material colors outside `lib/app/theme/` via case-sensitive scan, and scrubbed all `9` cross-brand `Kalre` doc comments from `lib/`.
-3. **[Cycle 3 — Pending]** Add `AppAnimations.resolve(context, duration)` for `disableAnimationsOf`, smooth `AnimatedSize`/`AnimatedSwitcher` transitions on `LandingPage` stage switches, FAQ chevron `AnimatedRotation`, `FloatingNavBar` & `SleraSegmentedControl` reduced-motion parity, and inspect live Flutter Web renders across `320px–1600px+` (Light/Dark, ID/EN) via Chrome DevTools.
+3. **[Cycle 3 — Done]** Added `AppAnimations.isReducedMotion(context)` & `AppAnimations.resolve(context, duration)`, wired `AnimatedSize`/`AnimatedSwitcher`, `AnimatedContainer`, and `AnimatedRotation` fluid motion into `LandingPage`, wired reduced-motion parity into `FloatingNavBar`, `SleraSegmentedControl`, `SleraFilterChipBar`, and `SleraButton`, fixed a real `RenderAnimatedSize(Duration.zero)` reduced-motion layout crash caught by widget testing, and expanded `landing_page_test.dart` to `320px–1600px` Light/Dark + `disableAnimations: true`. Live Chrome DevTools rendering marked `UNVERIFIED_RUNTIME` due to remote-debugging timeout.
 4. **[Cycle 4 — Pending]** Prune verified-unused audition assets from `assets/sounds/` (`11.08 MB` across 72 files -> keep only active referenced audio cues), audit widget rebuild efficiency (`const`, `RepaintBoundary`, selective `ref.watch`), and verify form/guest/auth UX friction & accessibility.
 5. **[Cycle 5 — Pending]** Full regression sweep across domain-wall scans, `flutter analyze`, full `flutter test` suite, `flutter build web`, `functions` tests, and final multi-viewport visual verification.
 
@@ -73,3 +73,26 @@
 | Case-sensitive raw color & Kalre comment scan (`lib/`) | `VERIFIED (runtime/visual)` | `0` raw hex/Material colors outside `lib/app/theme/`; `0` `Kalre` refs in `lib/`. |
 | Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!`). |
 | Targeted DS, Auth, Landing & Nav Widget Tests | `VERIFIED (runtime/visual)` | `37/37` tests passed across `landing_page_test.dart`, `app_shell_navigation_frame_test.dart`, `floating_nav_bar_alignment_test.dart`, and `auth_page_test.dart`. |
+
+---
+
+## Cycle 3 — Responsive Excellence, iOS-Style Fluidity & Surface Adaptation
+
+### Findings & Root Causes
+1. **Snapping landing stage & FAQ transitions:** `LandingPage` swapped `Capture` / `Pantry` / `Cook` panels and multiplier chips abruptly without animated size/opacity continuity, and FAQ rows toggled chevrons abruptly instead of smooth rotation.
+2. **Reduced-motion omission & real Flutter `RenderAnimatedSize(Duration.zero)` bug:** None of `LandingPage`, `FloatingNavBar`, `SleraSegmentedControl`, `SleraFilterChipBar`, or `SleraButton` checked `MediaQuery.maybeDisableAnimationsOf`. Crucially, adding our automated `disableAnimations: true` widget test exposed a real framework assertion crash (`A RenderAnimatedSize was mutated in its own performLayout implementation`) whenever `Duration.zero` is passed directly into `AnimatedSize` or `AnimatedCrossFade`.
+3. **Live browser DevTools connection unavailable:** `flutter build web --no-pub` built cleanly (`Wasm dry run succeeded`), and local preview server `task-501` was started on `127.0.0.1:4174`, but Chrome DevTools MCP `list_pages` timed out after 60s awaiting Chrome `"Allow remote debugging?"` approval. Server daemon was stopped cleanly and verification focused on widget matrix tests across all 5 viewports.
+
+### Files Changed
+- `lib/app/theme/tokens/app_animations.dart`: Added `isReducedMotion(context)` and `resolve(context, duration)` helpers with explicit documentation on guarding `AnimatedSize`/`AnimatedCrossFade`.
+- `lib/features/auth/presentation/pages/landing_page.dart`: Added `AnimatedSize` + `AnimatedSwitcher` stage transitions, `AnimatedContainer` multiplier pills, `AnimatedRotation` FAQ chevron (`0.5` turns), `AppAnimations.resolve` in `_scrollToSection`, and `AppAnimations.isReducedMotion` bypasses around `AnimatedSize`/`AnimatedCrossFade` to prevent `RenderAnimatedSize` layout crashes under OS reduced motion.
+- `lib/app/shell/widgets/floating_nav_bar.dart`, `lib/shared/widgets/ds/slera_segmented_control.dart`, `lib/shared/widgets/ds/slera_filter_chip_bar.dart`, `lib/shared/widgets/buttons/slera_button.dart`: Wired `AppAnimations.resolve` and suppressed tap-press scaling under reduced motion.
+- `test/features/auth/presentation/pages/landing_page_test.dart`: Added 5-viewport (`320x568`, `390x844`, `768x1024`, `1280x800`, `1600x900` Light/Dark) interactive stage/multiplier test and platform `FakeAccessibilityFeatures(disableAnimations: true)` regression test.
+
+### Verification Matrix
+| Surface / Check | Status | Evidence |
+|---|---|---|
+| Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!` in 30.6s after final Cycle 3 edit). |
+| Landing, Shell & FloatingNavBar Widget Tests | `VERIFIED (runtime/visual)` | `34/34` tests passed in `landing_page_test.dart`, `app_shell_navigation_frame_test.dart`, `floating_nav_bar_alignment_test.dart` (including `320px–1600px` Light/Dark & reduced-motion tests). |
+| Pre-guard Responsive Matrix & Web Build (`responsive_viewport_matrix_test.dart`, `flutter build web --no-pub`) | `VERIFIED (runtime/visual)` | `+299` tests passed (265 matrix + 34 landing/shell/nav) and `build/web` compiled (`Wasm dry run succeeded`) prior to the final `isReducedMotion` bypass in `landing_page.dart`; full post-final-edit `flutter test` & `flutter build web` scheduled in Cycle 5. |
+| Live Multi-Viewport Chrome DevTools Render (`320px–1600px+`) | `UNVERIFIED_RUNTIME` | Chrome DevTools MCP `list_pages` timed out after 1m0s awaiting manual `"Allow remote debugging?"` approval in Chrome; mitigated via Flutter responsive matrix and 5-viewport widget tests. |

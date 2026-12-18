@@ -230,7 +230,7 @@ class _FloatingNavPillItem extends StatelessWidget {
           borderRadius: AppRadius.pillRadius,
           onTap: onTap,
           child: AnimatedContainer(
-            duration: AppAnimations.fast,
+            duration: AppAnimations.resolve(context, AppAnimations.fast),
             curve: AppAnimations.springCurve,
             constraints: BoxConstraints(minHeight: isMini ? 44.0 : 50.0),
             padding: EdgeInsets.symmetric(

@@ -219,7 +219,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     if (targetContext == null) return;
     Scrollable.ensureVisible(
       targetContext,
-      duration: AppAnimations.medium,
+      duration: AppAnimations.resolve(targetContext, AppAnimations.medium),
       curve: AppAnimations.spring,
     );
   }
@@ -722,6 +722,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         final steps = isId ? dish.stepsId : dish.stepsEn;
         final cost = _formatDishCost(dish, isId, stage.servingMultiplier);
         final totalServings = dish.baseServings * stage.servingMultiplier;
+        final reduceMotion = AppAnimations.isReducedMotion(context);
 
         return SleraSurfaceCard(
           key: const Key('landing_capture_preview_card'),
@@ -814,6 +815,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                   .tabularFigures(),
                             ),
                             _buildMultiplierRow(
+                              context: context,
                               ext: ext,
                               servingMultiplier: stage.servingMultiplier,
                               onSelect: (mult) => _stageState.value = (
@@ -877,8 +879,14 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       },
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (stage.stageMode == 0) ...[
-                      Container(
+                    Builder(
+                      builder: (context) {
+                        final stageBody = Column(
+                          key: ValueKey('${stage.dishIndex}_${stage.stageMode}'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (stage.stageMode == 0) ...[
+                              Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.base,
                           vertical: AppSpacing.sm,
@@ -992,15 +1000,40 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.base),
-                      SleraGroupedList(
-                        header: t.steps,
-                        footer: isId ? dish.tweakNoteId : dish.tweakNoteEn,
-                        children: [
-                          for (var i = 0; i < steps.length; i++)
-                            SleraListRow(title: '${i + 1}. ${steps[i]}'),
-                        ],
-                      ),
-                    ],
+                              SleraGroupedList(
+                                header: t.steps,
+                                footer:
+                                    isId ? dish.tweakNoteId : dish.tweakNoteEn,
+                                children: [
+                                  for (var i = 0; i < steps.length; i++)
+                                    SleraListRow(title: '${i + 1}. ${steps[i]}'),
+                                ],
+                              ),
+                            ],
+                          ],
+                        );
+                        if (reduceMotion) return stageBody;
+                        return AnimatedSize(
+                          duration: AppAnimations.base,
+                          curve: AppAnimations.spring,
+                          alignment: Alignment.topCenter,
+                          child: AnimatedSwitcher(
+                            duration: AppAnimations.fast,
+                            switchInCurve: AppAnimations.spring,
+                            switchOutCurve: AppAnimations.exit,
+                            layoutBuilder: (currentChild, previousChildren) =>
+                                Stack(
+                                  alignment: Alignment.topCenter,
+                                  children: [
+                                    ...previousChildren,
+                                    ?currentChild,
+                                  ],
+                                ),
+                            child: stageBody,
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -1012,10 +1045,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   }
 
   Widget _buildMultiplierRow({
+    required BuildContext context,
     required AppThemeExtension ext,
     required int servingMultiplier,
     required ValueChanged<int> onSelect,
   }) {
+    final duration = AppAnimations.resolve(context, AppAnimations.fast);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
@@ -1030,7 +1065,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onSelect(mult),
-              child: Container(
+              child: AnimatedContainer(
+                duration: duration,
+                curve: AppAnimations.springCurve,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
                   vertical: AppSpacing.xs,
@@ -1434,6 +1471,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             Divider(height: 1, thickness: 1, color: ext.dividerColor),
             for (var i = 0; i < faqs.length; i++) ...[
               _buildFaqRow(
+                context: context,
                 index: i,
                 isOpen: openIndex == i,
                 question: faqs[i].$1,
@@ -1469,12 +1507,24 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   }
 
   Widget _buildFaqRow({
+    required BuildContext context,
     required int index,
     required bool isOpen,
     required String question,
     required String answer,
     required AppThemeExtension ext,
   }) {
+    final reduceMotion = AppAnimations.isReducedMotion(context);
+    final duration = AppAnimations.resolve(context, AppAnimations.fast);
+    final answerBlock = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(
+        answer,
+        style: AppTypography.subheadline.copyWith(
+          color: ext.textSecondary,
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       toggled: isOpen,
@@ -1502,30 +1552,31 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.base),
-                    AppIcon(
-                      isOpen ? AppIcons.chevronUp : AppIcons.chevronDown,
-                      size: AppIconSize.inline,
-                      color: ext.textSecondary,
+                    AnimatedRotation(
+                      turns: isOpen ? 0.5 : 0.0,
+                      duration: duration,
+                      curve: AppAnimations.spring,
+                      child: AppIcon(
+                        AppIcons.chevronDown,
+                        size: AppIconSize.inline,
+                        color: ext.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              AnimatedCrossFade(
-                duration: AppAnimations.fast,
-                crossFadeState: isOpen
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-                firstChild: const SizedBox.shrink(),
-                secondChild: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Text(
-                    answer,
-                    style: AppTypography.subheadline.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                  ),
+              if (reduceMotion) ...[
+                if (isOpen) answerBlock,
+              ] else
+                AnimatedCrossFade(
+                  duration: AppAnimations.fast,
+                  sizeCurve: AppAnimations.spring,
+                  crossFadeState: isOpen
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  firstChild: const SizedBox.shrink(),
+                  secondChild: answerBlock,
                 ),
-              ),
             ],
           ),
         ),

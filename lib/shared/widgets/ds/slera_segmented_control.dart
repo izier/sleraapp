@@ -47,6 +47,7 @@ class SleraSegmentedControl<T> extends StatelessWidget {
       children: [
         for (final opt in options)
           _buildSegment(
+            context: context,
             opt: opt,
             selected: opt.value == value,
             ext: ext,
@@ -73,6 +74,7 @@ class SleraSegmentedControl<T> extends StatelessWidget {
   }
 
   Widget _buildSegment({
+    required BuildContext context,
     required SleraSegmentedOption<T> opt,
     required bool selected,
     required AppThemeExtension ext,
@@ -88,7 +90,7 @@ class SleraSegmentedControl<T> extends StatelessWidget {
           borderRadius: AppRadius.pillRadius,
           onTap: selected ? null : () => onChanged(opt.value),
           child: AnimatedContainer(
-            duration: AppAnimations.fast,
+            duration: AppAnimations.resolve(context, AppAnimations.fast),
             curve: AppAnimations.springCurve,
             constraints: BoxConstraints(
               minHeight: compact ? 32 : 36,

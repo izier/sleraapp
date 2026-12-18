@@ -221,7 +221,12 @@ class _SleraButtonState extends State<SleraButton> {
     final colors = _resolveColors(ext);
     final metrics = _resolveMetrics();
 
-    final scale = _isPressed ? 0.97 : 1.0;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final pressDuration = AppAnimations.resolve(
+      context,
+      AppAnimations.pressDuration,
+    );
+    final scale = (_isPressed && !reduceMotion) ? 0.97 : 1.0;
 
     Widget content =
         widget.child ??
@@ -268,7 +273,7 @@ class _SleraButtonState extends State<SleraButton> {
     final effectiveWidthFactor = widget.width != null ? null : 1.0;
 
     Widget visualButton = AnimatedContainer(
-      duration: AppAnimations.pressDuration,
+      duration: pressDuration,
       curve: AppAnimations.springCurve,
       height: metrics.visualHeight,
       padding: effectivePadding,
@@ -289,7 +294,7 @@ class _SleraButtonState extends State<SleraButton> {
     // Apply spring scale on press
     Widget interactive = AnimatedScale(
       scale: scale,
-      duration: AppAnimations.pressDuration,
+      duration: pressDuration,
       curve: AppAnimations.springCurve,
       child: visualButton,
     );

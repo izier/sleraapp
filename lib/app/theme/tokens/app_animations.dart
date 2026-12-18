@@ -57,4 +57,20 @@ class AppAnimations {
 
   /// Emphasised -- Material 3 expressive nav indicator
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
+
+  /// Returns true when the platform requests reduced motion
+  /// (`MediaQuery.disableAnimationsOf`).
+  static bool isReducedMotion(BuildContext context) {
+    return MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  }
+
+  /// Resolves [duration] to [Duration.zero] when the platform requests
+  /// reduced motion (`MediaQuery.disableAnimationsOf`).
+  ///
+  /// Note: Avoid passing [Duration.zero] into Flutter's [AnimatedSize] or
+  /// [AnimatedCrossFade], whose render object mutates listeners synchronously
+  /// inside `performLayout`; guard those widgets with [isReducedMotion] instead.
+  static Duration resolve(BuildContext context, Duration duration) {
+    return isReducedMotion(context) ? Duration.zero : duration;
+  }
 }

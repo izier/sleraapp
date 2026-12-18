@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
+import 'package:slera/app/theme/tokens/app_animations.dart';
 import 'package:slera/features/auth/presentation/pages/landing_page.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
@@ -408,6 +409,121 @@ void main() {
           }
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+
+    testWidgets(
+      'adapts cleanly across 5 target viewports (320px to 1600px) in Light and Dark themes',
+      (tester) async {
+        const viewports = [
+          Size(320, 568),
+          Size(390, 844),
+          Size(768, 1024),
+          Size(1280, 800),
+          Size(1600, 900),
+        ];
+
+        for (final size in viewports) {
+          for (final isDark in const [false, true]) {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(() {
+              tester.view.resetPhysicalSize();
+              tester.view.resetDevicePixelRatio();
+            });
+
+            await tester.pumpWidget(
+              _buildLandingHarness(
+                locale: const Locale('en'),
+                theme: isDark
+                    ? appDarkTheme.copyWith(
+                        extensions: [AppThemeExtension.dark],
+                      )
+                    : appLightTheme.copyWith(
+                        extensions: [AppThemeExtension.light],
+                      ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final t = AppLocalizations.of(
+              tester.element(find.byType(LandingPage)),
+            )!;
+
+            // Exercise stage switch & multiplier transition at each viewport
+            final cookTab = find.text(t.landingStageModeCook).first;
+            await tester.ensureVisible(cookTab);
+            await tester.tap(cookTab);
+            await tester.pumpAndSettle();
+            final multBtn = find.text('2×').first;
+            await tester.ensureVisible(multBtn);
+            await tester.tap(multBtn);
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'honors platform reduced-motion settings in AppAnimations.resolve and LandingPage interactions',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(() {
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        late Duration resolvedDuration;
+        await tester.pumpWidget(
+          Builder(
+            builder: (context) {
+              return MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(390, 844),
+                  disableAnimations: true,
+                ),
+                child: Builder(
+                  builder: (innerContext) {
+                    resolvedDuration = AppAnimations.resolve(
+                      innerContext,
+                      AppAnimations.fast,
+                    );
+                    return _buildLandingHarness(
+                      locale: const Locale('en'),
+                      theme: appLightTheme.copyWith(
+                        extensions: [AppThemeExtension.light],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(resolvedDuration, Duration.zero);
+
+        final t = AppLocalizations.of(
+          tester.element(find.byType(LandingPage)),
+        )!;
+        final pantryTab = find.text(t.landingStageModePantry).first;
+        await tester.ensureVisible(pantryTab);
+        await tester.tap(pantryTab);
+        await tester.pumpAndSettle();
+        expect(find.text(t.landingMockCabinetInventory), findsOneWidget);
+
+        await tester.ensureVisible(find.text(t.landingFaq1Q));
+        await tester.tap(find.text(t.landingFaq1Q));
+        await tester.pumpAndSettle();
+        expect(find.text(t.landingFaq1A), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });
