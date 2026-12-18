@@ -22,7 +22,7 @@ class AppColors {
   static const Color primarySurface = Color(0xFFFFF1F1); // Light tonal surface
   static const Color primarySurfaceDark = Color(0x29FF383C); // Dark tonal surface
   static const Color primaryText = Color(0xFFC81E24); // >= 4.5:1 on white/chalk
-  static const Color primaryTextDark = Color(0xFFFF7A7D); // >= 4.5:1 on zinc-950
+  static const Color primaryTextDark = Color(0xFFFF8E91); // >= 4.5:1 on zinc-950 & dark tonal chips
 
   // ── Secondary Accent (Culinary Amber — ratings, highlights) ────────────────
   static const Color secondary = Color(0xFFEA7B00);

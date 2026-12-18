@@ -142,3 +142,18 @@
 | Cloud Functions Lint & Unit Suite (`functions/`) | `VERIFIED (runtime/visual)` | `npm run lint` exit `0`; `npm test` passed `142/142` tests across `28` suites (`0` failed, `0` skipped). |
 | Live Browser Multi-Viewport Render (`320px–1600px+`) | `UNVERIFIED_RUNTIME` | Chrome DevTools MCP `list_pages` timed out after 1m0s awaiting manual `"Allow remote debugging?"` click in Chrome; mitigated via Flutter responsive viewport matrix & 5-viewport landing widget tests. |
 | Native Android/iOS Device & Emulator Runtime | `UNVERIFIED_RUNTIME` | No physical device or Android/iOS emulator running in this session; validated via full `flutter test` widget suite (`1,418` tests) and `flutter analyze`. |
+
+---
+
+## Post-Deploy Live Inspection Fixes (`fix(post-deploy)`)
+
+### Live Findings Corrected
+1. **Stale `main.dart.js` HTTP caching (`firebase.json`):** Added `Cache-Control: no-cache` headers for `/`, `/main.dart.js`, and `**/*.dart.js` so Chrome never serves stale `max-age=3600` cached bundles when `flutter_bootstrap.js` dynamically injects `main.dart.js`.
+2. **Dark splash flash on Light load (`web/index.html`):** Removed the `@media (prefers-color-scheme: dark)` black background/splash override so initial web paint stays neutral `#f5f5f7` instead of flashing black-to-white.
+3. **Hero layout alignment, vertical jump & duplicate data (`landing_page.dart`):** Top-aligned the desktop hero `Row` (`CrossAxisAlignment.start` + top padding) to eliminate the ~280px white void above H1, added a `490px` desktop `minHeight` on the stage card to stop ~85px tab-switch jumps, flattened the redundant nested bordered container with a hairline `Divider`, removed the duplicate `$cost · $totalServings` text next to the multiplier and the redundant `Cook` mode summary banner, fixed step durations (`10 + 15 = 25 min`), removed premature `(missing in pantry)` labels in `Capture`, and localized dish URLs (`urlEn` vs `urlId`).
+4. **Dark contrast, Sparks parity, footer alignment & accessibility (`app_colors.dart`, `slera_grouped_section.dart`, `landing_page.dart`, DS semantics):** Boosted `primaryTextDark` (`0xFFFF8E91`), upgraded grouped footer contrast to `ext.textSecondary`, matched `Sparks` card heights (`IntrinsicHeight`) and secondary text tones, aligned `_buildFooter` cleanly across desktop (`WrapAlignment.spaceBetween`) and mobile (`CrossAxisAlignment.center`), and deduplicated redundant outer `Semantics` labels on buttons/chips/FAQ rows.
+
+### Verification (`audit/5-cycle-polish`)
+- `flutter analyze --no-pub`: Exit `0` (`No issues found!`)
+- `flutter test test/features/auth/presentation/pages/landing_page_test.dart test/shared/widgets/layout/responsive_viewport_matrix_test.dart`: Exit `0` (`+289: All tests passed!`)
+- `flutter build web --no-pub`: Exit `0` (`Wasm dry run succeeded`, `√ Built build\web`)

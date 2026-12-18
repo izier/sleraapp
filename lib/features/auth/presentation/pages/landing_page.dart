@@ -27,7 +27,8 @@ class _StageDish {
     required this.id,
     required this.nameId,
     required this.nameEn,
-    required this.url,
+    required this.urlId,
+    required this.urlEn,
     required this.sourceLabelId,
     required this.sourceLabelEn,
     required this.costPerServingIdr,
@@ -47,7 +48,8 @@ class _StageDish {
   final String id;
   final String nameId;
   final String nameEn;
-  final String url;
+  final String urlId;
+  final String urlEn;
   final String sourceLabelId;
   final String sourceLabelEn;
   final int costPerServingIdr;
@@ -69,7 +71,8 @@ const _stageDishes = <_StageDish>[
     id: 'ayam',
     nameId: 'Ayam Bakar Madu',
     nameEn: 'Honey Grilled Chicken',
-    url: 'https://cook-notes.id/ayam-bakar-madu',
+    urlId: 'https://cook-notes.id/ayam-bakar-madu',
+    urlEn: 'https://cook-notes.com/honey-grilled-chicken',
     sourceLabelId: '0 Sparks · Schema.org',
     sourceLabelEn: '0 Sparks · Schema.org',
     costPerServingIdr: 19000,
@@ -83,22 +86,22 @@ const _stageDishes = <_StageDish>[
       '2 sdm madu murni',
       '3 siung bawang putih',
       '1 sdm kecap manis',
-      '1 buah jeruk nipis (perlu beli)',
+      '1 buah jeruk nipis',
     ],
     ingredientsEn: [
       '400 g chicken breast fillet',
       '2 tbsp pure honey',
       '3 cloves garlic',
       '1 tbsp sweet soy sauce',
-      '1 lime (missing in pantry)',
+      '1 fresh lime',
     ],
     stepsId: [
-      'Marinasi ayam dengan bawang putih, madu, dan kecap selama 15 menit.',
-      'Panggang di teflon atau air fryer 180°C selama 18 menit sambil dioles.',
+      'Marinasi ayam dengan bawang putih, madu, dan kecap selama 10 menit.',
+      'Panggang di teflon atau air fryer 180°C selama 15 menit sambil dioles.',
     ],
     stepsEn: [
-      'Marinate chicken with garlic, honey, and soy sauce for 15 minutes.',
-      'Grill on skillet or air fryer at 180°C for 18 minutes, basting halfway.',
+      'Marinate chicken with garlic, honey, and soy sauce for 10 minutes.',
+      'Grill on skillet or air fryer at 180°C for 15 minutes, basting halfway.',
     ],
     tweakNoteId: 'Catatan masak lalu: kurangi kecap ½ sdm biar tidak cepat gosong.',
     tweakNoteEn: 'Last cook note: reduce sweet soy by ½ tbsp to prevent charring.',
@@ -107,7 +110,8 @@ const _stageDishes = <_StageDish>[
     id: 'ramen',
     nameId: 'Ramen Bawang Pedas',
     nameEn: 'Spicy Garlic Ramen',
-    url: 'https://recipe-blog.com/ramen-recipe',
+    urlId: 'https://recipe-blog.id/ramen-bawang',
+    urlEn: 'https://recipe-blog.com/ramen-recipe',
     sourceLabelId: '0 Sparks · Schema.org',
     sourceLabelEn: '0 Sparks · Schema.org',
     costPerServingIdr: 22500,
@@ -121,14 +125,14 @@ const _stageDishes = <_StageDish>[
       '2 butir telur rebus',
       '4 siung bawang putih cincang',
       '1 batang daun bawang',
-      '1 sdm minyak cabai (perlu beli)',
+      '1 sdm minyak cabai',
     ],
     ingredientsEn: [
       '2 packs fresh ramen noodles',
       '2 soft-boiled eggs',
       '4 cloves minced garlic',
       '1 stalk scallion',
-      '1 tbsp chili oil (missing in pantry)',
+      '1 tbsp chili oil',
     ],
     stepsId: [
       'Tumis bawang putih hingga harum, tuang kaldu dan minyak cabai.',
@@ -145,7 +149,8 @@ const _stageDishes = <_StageDish>[
     id: 'nasgor',
     nameId: 'Nasi Goreng Kampung',
     nameEn: 'Village Fried Rice',
-    url: 'https://dapur-harian.id/nasgor-kampung',
+    urlId: 'https://dapur-harian.id/nasgor-kampung',
+    urlEn: 'https://daily-kitchen.com/village-fried-rice',
     sourceLabelId: '0 Sparks · Schema.org',
     sourceLabelEn: '0 Sparks · Schema.org',
     costPerServingIdr: 13000,
@@ -398,6 +403,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         t: t,
                         ext: ext,
                         sidePadding: sidePadding,
+                        isCompact: isCompact,
                       ),
                     ),
                   ],
@@ -686,9 +692,15 @@ class _LandingPageState extends ConsumerState<LandingPage> {
 
     if (isTwoColumn) {
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(flex: 10, child: copyColumn),
+          Expanded(
+            flex: 10,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.md),
+              child: copyColumn,
+            ),
+          ),
           const SizedBox(width: AppSpacing.xl),
           Expanded(flex: 11, child: specimen),
         ],
@@ -727,108 +739,97 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         return RepaintBoundary(
           child: SleraSurfaceCard(
             key: const Key('landing_capture_preview_card'),
-          variant: SleraSurfaceVariant.stage,
-          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SleraFilterChipBar<int>(
-                    value: stage.dishIndex,
-                    onChanged: (idx) => _stageState.value = (
-                      dishIndex: idx,
-                      stageMode: stage.stageMode,
-                      servingMultiplier: stage.servingMultiplier,
-                    ),
-                    options: [
-                      for (var i = 0; i < _stageDishes.length; i++)
-                        SleraFilterChipOption<int>(
-                          value: i,
-                          label: isId
-                              ? _stageDishes[i].nameId
-                              : _stageDishes[i].nameEn,
-                        ),
-                    ],
-                  ),
-                  SleraSegmentedControl<int>(
-                    compact: true,
-                    value: stage.stageMode,
-                    onChanged: (m) => _stageState.value = (
-                      dishIndex: stage.dishIndex,
-                      stageMode: m,
-                      servingMultiplier: stage.servingMultiplier,
-                    ),
-                    options: [
-                      SleraSegmentedOption(
-                        value: 0,
-                        label: t.landingStageModeCapture,
-                      ),
-                      SleraSegmentedOption(
-                        value: 1,
-                        label: t.landingStageModePantry,
-                      ),
-                      SleraSegmentedOption(
-                        value: 2,
-                        label: t.landingStageModeCook,
-                      ),
-                    ],
-                  ),
-                ],
+            variant: SleraSurfaceVariant.stage,
+            padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: isCompact ? 0 : 490,
               ),
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: EdgeInsets.all(
-                  isCompact ? AppSpacing.base : AppSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  color: ext.bgGrouped,
-                  borderRadius: AppRadius.cardRadius,
-                  border: Border.all(color: ext.borderHairline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        Text(
-                          dishName,
-                          style: AppTypography.title3Emphasized.copyWith(
-                            color: ext.textPrimary,
-                          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SleraFilterChipBar<int>(
+                        value: stage.dishIndex,
+                        onChanged: (idx) => _stageState.value = (
+                          dishIndex: idx,
+                          stageMode: stage.stageMode,
+                          servingMultiplier: stage.servingMultiplier,
                         ),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              '$cost · $totalServings ${t.perServingShort}',
-                              style: AppTypography.footnoteEmphasized
-                                  .copyWith(color: ext.primaryText)
-                                  .tabularFigures(),
+                        options: [
+                          for (var i = 0; i < _stageDishes.length; i++)
+                            SleraFilterChipOption<int>(
+                              value: i,
+                              label: isId
+                                  ? _stageDishes[i].nameId
+                                  : _stageDishes[i].nameEn,
                             ),
-                            _buildMultiplierRow(
-                              context: context,
-                              ext: ext,
-                              servingMultiplier: stage.servingMultiplier,
-                              onSelect: (mult) => _stageState.value = (
-                                dishIndex: stage.dishIndex,
-                                stageMode: stage.stageMode,
-                                servingMultiplier: mult,
+                        ],
+                      ),
+                      SleraSegmentedControl<int>(
+                        compact: true,
+                        value: stage.stageMode,
+                        onChanged: (m) => _stageState.value = (
+                          dishIndex: stage.dishIndex,
+                          stageMode: m,
+                          servingMultiplier: stage.servingMultiplier,
+                        ),
+                        options: [
+                          SleraSegmentedOption(
+                            value: 0,
+                            label: t.landingStageModeCapture,
+                          ),
+                          SleraSegmentedOption(
+                            value: 1,
+                            label: t.landingStageModePantry,
+                          ),
+                          SleraSegmentedOption(
+                            value: 2,
+                            label: t.landingStageModeCook,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: ext.dividerColor,
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              dishName,
+                              style: AppTypography.title3Emphasized.copyWith(
+                                color: ext.textPrimary,
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _buildMultiplierRow(
+                            context: context,
+                            ext: ext,
+                            servingMultiplier: stage.servingMultiplier,
+                            onSelect: (mult) => _stageState.value = (
+                              dishIndex: stage.dishIndex,
+                              stageMode: stage.stageMode,
+                              servingMultiplier: mult,
+                            ),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: AppSpacing.base),
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -910,7 +911,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 const SizedBox(width: AppSpacing.sm),
                                 Expanded(
                                   child: Text(
-                                    dish.url,
+                                    isId ? dish.urlId : dish.urlEn,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.footnote.copyWith(
@@ -990,11 +991,10 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                             Expanded(
                               child: Text(
                                 isId
-                                    ? '${steps.length} langkah panduan · ${dish.minutes} mnt · $totalServings ${t.perServingShort}'
-                                    : '${steps.length} guided steps · ${dish.minutes} min · $totalServings ${t.perServingShort}',
+                                    ? 'Mode Masak bebas genggam · Timer suara & layar tetap menyala'
+                                    : 'Hands-free Cook Mode · Voice timers & keep-screen-on',
                                 style: AppTypography.footnoteEmphasized
-                                    .copyWith(color: ext.textPrimary)
-                                    .tabularFigures(),
+                                    .copyWith(color: ext.textPrimary),
                               ),
                             ),
                           ],
@@ -1037,8 +1037,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         );
@@ -1256,7 +1256,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
           const SizedBox(height: AppSpacing.xs6),
           Text(
             t.landingSparksFreeItems,
-            style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+            style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
@@ -1275,24 +1275,36 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       ),
     );
 
-    final tiersCard = SleraGroupedList(
-      elevated: true,
-      showDividers: true,
-      dividerIndent: AppSpacing.md,
-      children: [
-        SleraListRow(
-          title: t.landingTierFreeTitle,
-          subtitle: t.landingTierFreeBody,
-        ),
-        SleraListRow(
-          title: t.landingTierPlusTitle,
-          subtitle: t.landingTierPlusBody,
-        ),
-        SleraListRow(
-          title: t.landingTierProTitle,
-          subtitle: t.landingTierProBody,
-        ),
-      ],
+    final tiersCard = SleraSurfaceCard(
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildTierRow(
+            ext: ext,
+            title: t.landingTierFreeTitle,
+            body: t.landingTierFreeBody,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
+          ),
+          _buildTierRow(
+            ext: ext,
+            title: t.landingTierPlusTitle,
+            body: t.landingTierPlusBody,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
+          ),
+          _buildTierRow(
+            ext: ext,
+            title: t.landingTierProTitle,
+            body: t.landingTierProBody,
+          ),
+        ],
+      ),
     );
 
     return Column(
@@ -1301,19 +1313,42 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         header,
         const SizedBox(height: AppSpacing.lg),
         if (isTwoColumn)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: sparksCard),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: tiersCard),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: sparksCard),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: tiersCard),
+              ],
+            ),
           )
         else ...[
           sparksCard,
           const SizedBox(height: AppSpacing.md),
           tiersCard,
         ],
+      ],
+    );
+  }
+
+  Widget _buildTierRow({
+    required AppThemeExtension ext,
+    required String title,
+    required String body,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: AppTypography.headline.copyWith(color: ext.textPrimary),
+        ),
+        const SizedBox(height: AppSpacing.xs6),
+        Text(
+          body,
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+        ),
       ],
     );
   }
@@ -1530,7 +1565,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     return Semantics(
       button: true,
       toggled: isOpen,
-      label: question,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _openFaqIndex.value = isOpen ? null : index,
@@ -1590,7 +1624,51 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     required AppLocalizations t,
     required AppThemeExtension ext,
     required double sidePadding,
+    required bool isCompact,
   }) {
+    final brandBlock = Column(
+      crossAxisAlignment: isCompact
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SleraBrandMark(size: SleraBrandSize.sm),
+        const SizedBox(height: AppSpacing.xs6),
+        Text(
+          t.cookCardFooterTagline,
+          textAlign: isCompact ? TextAlign.center : TextAlign.start,
+          style: AppTypography.footnote.copyWith(
+            color: ext.textSecondary,
+          ),
+        ),
+      ],
+    );
+
+    final legalLinks = Wrap(
+      spacing: AppSpacing.md,
+      alignment: WrapAlignment.center,
+      children: [
+        TextButton(
+          onPressed: () => context.go(RouteNames.terms),
+          child: Text(
+            t.termsOfService,
+            style: AppTypography.footnoteEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => context.go(RouteNames.privacy),
+          child: Text(
+            t.privacyPolicy,
+            style: AppTypography.footnoteEmphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -1607,50 +1685,27 @@ class _LandingPageState extends ConsumerState<LandingPage> {
           constraints: const BoxConstraints(
             maxWidth: SleraBreakpoints.workspaceMaxWidth,
           ),
-          child: Wrap(
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.md,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SleraBrandMark(size: SleraBrandSize.sm),
-                  const SizedBox(height: AppSpacing.xs6),
-                  Text(
-                    t.cookCardFooterTagline,
-                    style: AppTypography.footnote.copyWith(
-                      color: ext.textSecondary,
-                    ),
+          child: SizedBox(
+            width: double.infinity,
+            child: isCompact
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      brandBlock,
+                      const SizedBox(height: AppSpacing.md),
+                      legalLinks,
+                    ],
+                  )
+                : Wrap(
+                    spacing: AppSpacing.lg,
+                    runSpacing: AppSpacing.md,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      brandBlock,
+                      legalLinks,
+                    ],
                   ),
-                ],
-              ),
-              Wrap(
-                spacing: AppSpacing.md,
-                children: [
-                  TextButton(
-                    onPressed: () => context.go(RouteNames.terms),
-                    child: Text(
-                      t.termsOfService,
-                      style: AppTypography.footnoteEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.go(RouteNames.privacy),
-                    child: Text(
-                      t.privacyPolicy,
-                      style: AppTypography.footnoteEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ),
         ),
       ),

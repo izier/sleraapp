@@ -88,7 +88,7 @@ class SleraGroupedSection extends StatelessWidget {
               ),
               child: Text(
                 footer!,
-                style: AppTypography.footnote.copyWith(color: ext.textTertiary),
+                style: AppTypography.footnote.copyWith(color: ext.textSecondary),
               ),
             ),
           ],

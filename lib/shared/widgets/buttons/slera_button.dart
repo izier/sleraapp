@@ -319,7 +319,7 @@ class _SleraButtonState extends State<SleraButton> {
     final buttonSemantics = Semantics(
       button: true,
       enabled: _isEnabled,
-      label: widget.semanticLabel ?? widget.label,
+      label: widget.semanticLabel ?? (widget.isLoading ? widget.label : null),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: _handleTapDown,

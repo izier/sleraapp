@@ -58,7 +58,6 @@ class SleraFilterChipBar<T> extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(

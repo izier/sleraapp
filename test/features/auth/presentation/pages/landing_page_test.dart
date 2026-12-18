@@ -316,11 +316,13 @@ void main() {
         tester.element(find.byType(LandingPage)),
       )!;
 
-      // Default 1x serving multiplier displays 2 serv cost ($3.80 · 2 serv)
-      expect(find.text('\$3.80 · 2 ${t.perServingShort}'), findsOneWidget);
+      // Default 1x serving multiplier displays 2 serv cost ($3.80 and 2 serv)
+      expect(find.text('\$3.80'), findsOneWidget);
+      expect(find.text('2 ${t.perServingShort}'), findsOneWidget);
       await tester.tap(find.text('2×'));
       await tester.pumpAndSettle();
-      expect(find.text('\$7.60 · 4 ${t.perServingShort}'), findsOneWidget);
+      expect(find.text('\$7.60'), findsOneWidget);
+      expect(find.text('4 ${t.perServingShort}'), findsOneWidget);
 
       // FAQ disclosure expands on tap
       await tester.ensureVisible(find.text(t.landingFaq1Q));
