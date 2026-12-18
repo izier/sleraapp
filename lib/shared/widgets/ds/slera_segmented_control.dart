@@ -20,7 +20,7 @@ class SleraSegmentedOption<T> {
   final String? semanticLabel;
 }
 
-/// Sliding-pill iOS segmented control matching Kalre's `SegmentedControl`.
+/// Sliding-pill iOS segmented control.
 class SleraSegmentedControl<T> extends StatelessWidget {
   const SleraSegmentedControl({
     super.key,

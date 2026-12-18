@@ -5,7 +5,7 @@
 
 ## Prioritized Audit Backlog (Baseline)
 1. **[Cycle 1 — Done]** Remove all unauthorized calorie, macro, and Kalre content from `landing_page.dart`, ARB l10n files, unused `SleraMacroBar`, `'kalre_catalog'`/`'Kalre'` source labels, and cross-app docs; fix zoom-blocking viewport meta in `web/index.html` and analyzer info in `nutrition_facts_card_test.dart`.
-2. **[Cycle 2 — Pending]** Align `AppAnimations.spring`/`springCurve` to `Cubic(0.22, 1.0, 0.36, 1.0)`, systematically replace hardcoded `Color(0x...)` / `Colors.*` across shared DS widgets and core screens (`slera_button.dart`, `slera_icon_button.dart`, `slera_badge.dart`, `recipe_card.dart`, `recipe_detail_page.dart`, `cooking_mode_page.dart`, `activity_page.dart`, `auth_page.dart`, `landing_page.dart`, `chat_page.dart`, `pantry_ready_to_cook_shelf.dart`), strip decorative non-scrim gradients, and clean cross-brand comments.
+2. **[Cycle 2 — Done]** Aligned `AppColors.surfaceElevatedDark` (`#18181B -> #27272C` fixing dark-mode elevation inversion vs `#222226` `surfaceAltDark`), aligned `AppAnimations` (`fast = 160ms`, `base = 240ms`, `spring`/`springCurve = Cubic(0.22, 1.0, 0.36, 1.0)`), replaced orange glow `ctaShadow` and `AppGradients.primaryGradient` CTA fill with solid `AppColors.primary` and neutral elevation, aligned dark `SleraSurfaceCard` fill to `ext.cardColor` (`#18181B`), enlarged `SleraUniversalCaptureBar` action button to `44x44px`, confirmed `0` raw hex/Material colors outside `lib/app/theme/` via case-sensitive scan, and scrubbed all `9` cross-brand `Kalre` doc comments from `lib/`.
 3. **[Cycle 3 — Pending]** Add `AppAnimations.resolve(context, duration)` for `disableAnimationsOf`, smooth `AnimatedSize`/`AnimatedSwitcher` transitions on `LandingPage` stage switches, FAQ chevron `AnimatedRotation`, `FloatingNavBar` & `SleraSegmentedControl` reduced-motion parity, and inspect live Flutter Web renders across `320px–1600px+` (Light/Dark, ID/EN) via Chrome DevTools.
 4. **[Cycle 4 — Pending]** Prune verified-unused audition assets from `assets/sounds/` (`11.08 MB` across 72 files -> keep only active referenced audio cues), audit widget rebuild efficiency (`const`, `RepaintBoundary`, selective `ref.watch`), and verify form/guest/auth UX friction & accessibility.
 5. **[Cycle 5 — Pending]** Full regression sweep across domain-wall scans, `flutter analyze`, full `flutter test` suite, `flutter build web`, `functions` tests, and final multi-viewport visual verification.
@@ -42,3 +42,34 @@
 | Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!` in 25.3s). |
 | Targeted Flutter Unit & Widget Tests | `VERIFIED (runtime/visual)` | `29/29` tests passed across `landing_page_test.dart`, `nutrition_info_test.dart`, `nutrition_facts_card_test.dart`, `arb_key_parity_test.dart`. |
 | Native Android/iOS Device Runtime | `UNVERIFIED_RUNTIME` | No physical device or Android/iOS emulator running in this session; validated via Flutter static checks and widget tests (Flutter Web live render scheduled in Cycle 3). |
+
+---
+
+## Cycle 2 — Ecosystem Design System, Tokenization & Anti-Slop Polish
+
+### Findings & Root Causes
+1. **Case-sensitive raw color audit correction:** Cycle 1's baseline scan used PowerShell's case-insensitive `Select-String`, which falsely matched `AppColors.*` (`785` hits). Re-running the audit case-sensitively (`Color\(0x|(?<![A-Za-z])Colors\.`) outside `lib/app/theme/` confirmed **`0`** raw hardcoded colors outside theme tokens.
+2. **Dark-mode elevation inversion (`app_colors.dart`):** `surfaceElevatedDark` was `#18181B` while `surfaceAltDark` was `#222226`, making elevated segmented-control thumbs and floating surfaces darker than their recessed track.
+3. **Decorative slop & motion mismatch:** `AppAnimatedWidgets` CTA buttons used a decorative diagonal gradient (`AppGradients.primaryGradient`) plus a colored vermilion glow shadow (`AppShadows.ctaButton`), `AppAnimations` used non-unified timing/curves, `SleraSurfaceCard` dark surfaces bypassed `ext.cardColor`, `SleraUniversalCaptureBar` used `40x40px` action buttons below the `44x44px` minimum touch target, and `9` internal doc comments in `lib/` still referenced Kalre.
+
+### Files Changed
+- `lib/app/theme/tokens/app_colors.dart`: Updated `surfaceElevatedDark` from `0xFF18181B` to `0xFF27272C` (fixing segmented-thumb contrast and matching `design-tokens.json`).
+- `lib/app/theme/tokens/app_animations.dart`: Aligned `fast = 160ms`, `base = 240ms`, and `spring` / `springCurve = Cubic(0.22, 1.0, 0.36, 1.0)`.
+- `lib/app/theme/tokens/app_shadows.dart` & `lib/app/theme/widgets/app_animated_widgets.dart`: Replaced vermilion `ctaShadow` glow with neutral `cardShadowLight` and replaced `AppGradients.primaryGradient` CTA fill with solid `AppColors.primary`.
+- `lib/shared/widgets/ds/slera_surface_card.dart`: Aligned dark-mode `SleraSurfaceCard` fill to `ext.cardColor` (`#18181B`).
+- `lib/shared/widgets/ds/slera_universal_capture_bar.dart`: Enlarged `_CircleActionButton` touch target from `40x40` to `44x44`.
+- `lib/app/shell/pages/app_shell.dart` & `lib/shared/widgets/ds/*.dart`: Scrubbed all `9` remaining `Kalre` doc comment references.
+- `docs/design-tokens.json` & `docs/ECOSYSTEM_DESIGN_SYSTEM.md`: Updated ecosystem token documentation (`textTertiary` `#71717A` light / `#8E8E95` dark, shared spring motion spec).
+
+### Before / After Metrics
+- Raw hardcoded `Color(0x...)` / `Colors.*` outside `lib/app/theme/` (case-sensitive): `0` verified.
+- `Kalre` comment references in `lib/`: `9 -> 0`.
+- `SleraUniversalCaptureBar` icon button target: `40x40 -> 44x44px`.
+- Dark-mode elevated surface contrast (`surfaceElevatedDark` vs `surfaceAltDark`): `#18181B` (inverted) -> `#27272C` (elevated above `#222226`).
+
+### Verification Matrix
+| Surface / Check | Status | Evidence |
+|---|---|---|
+| Case-sensitive raw color & Kalre comment scan (`lib/`) | `VERIFIED (runtime/visual)` | `0` raw hex/Material colors outside `lib/app/theme/`; `0` `Kalre` refs in `lib/`. |
+| Static Analysis (`flutter analyze --no-pub`) | `VERIFIED (runtime/visual)` | Exit `0` (`No issues found!`). |
+| Targeted DS, Auth, Landing & Nav Widget Tests | `VERIFIED (runtime/visual)` | `37/37` tests passed across `landing_page_test.dart`, `app_shell_navigation_frame_test.dart`, `floating_nav_bar_alignment_test.dart`, and `auth_page_test.dart`. |

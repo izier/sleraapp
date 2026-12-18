@@ -353,9 +353,8 @@ class AppShellNavigationFrame extends StatelessWidget {
   }
 }
 
-/// Unified desktop (252px) & tablet (76px) sidebar matching Kalre's
-/// `AdaptiveAppShell` so all nav & utility rows share identical 44px height,
-/// 20px Slera icons, 14.5px typography, and pill indicators.
+/// Unified desktop (252px) & tablet (76px) sidebar so all nav & utility rows
+/// share 44px height, 20px Slera icons, 14.5px typography, and pill indicators.
 class SleraSidebarNav extends StatelessWidget {
   const SleraSidebarNav({
     super.key,

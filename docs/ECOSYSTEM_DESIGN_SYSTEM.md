@@ -38,7 +38,7 @@
 | Hairline Border | `border` (`--border`) | `rgba(9, 9, 11, 0.08)` | `rgba(255, 255, 255, 0.10)` |
 | Primary Text | `textPrimary` (`--text`) | `#09090B` | `#FAFAFA` |
 | Secondary Text | `textSecondary` (`--muted`) | `#52525B` | `#A1A1AA` |
-| Tertiary Text | `textTertiary` (`--text-tertiary`) | `#8E8E93` | `#71717A` |
+| Tertiary Text | `textTertiary` (`--text-tertiary`) | `#71717A` | `#8E8E95` |
 
 ### 3.2 Brand Accents (10% Accent Discipline)
 

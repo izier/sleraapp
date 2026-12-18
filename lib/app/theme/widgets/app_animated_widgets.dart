@@ -4,7 +4,6 @@ import '../app_decorations.dart';
 import '../app_theme_extension.dart';
 import '../tokens/app_animations.dart';
 import '../tokens/app_colors.dart';
-import '../tokens/app_gradients.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_radius.dart';
 import '../tokens/app_shadows.dart';
@@ -253,9 +252,8 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
           curve: AppAnimations.standard,
           height: 52,
           decoration: BoxDecoration(
-            gradient: enabled ? AppGradients.primaryGradient : null,
             color: enabled
-                ? null
+                ? AppColors.primary
                 : (isDark
                       ? AppColors.disabledBgDark
                       : AppColors.disabledBgLight),

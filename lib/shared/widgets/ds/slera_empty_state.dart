@@ -85,7 +85,7 @@ class SleraEmptyState extends StatelessWidget {
   }
 }
 
-/// Inline status banner matching Kalre's `StatusBanner`.
+/// Inline status banner for contextual feedback and actions.
 class SleraStatusBanner extends StatelessWidget {
   const SleraStatusBanner({
     super.key,

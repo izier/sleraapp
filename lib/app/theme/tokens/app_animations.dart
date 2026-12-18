@@ -16,10 +16,10 @@ class AppAnimations {
   static const Duration pressDuration = Duration(milliseconds: 140);
 
   /// Button press, chip select, switch toggle                    (snappy base)
-  static const Duration fast = Duration(milliseconds: 180);
+  static const Duration fast = Duration(milliseconds: 160);
 
   /// Nav indicator slide, card lift, input border               (snappy base)
-  static const Duration base = Duration(milliseconds: 200);
+  static const Duration base = Duration(milliseconds: 240);
 
   /// Bottom sheet, dialog entrance, page hero                   (smooth)
   static const Duration medium = Duration(milliseconds: 280);
@@ -46,11 +46,11 @@ class AppAnimations {
   /// Exit -- elements leaving screen
   static const Curve exit = Curves.easeIn;
 
-  /// Clean spring curve with 0.90 damping factor (zero cartoon overshoot)
-  static const Curve spring = Curves.easeOutCubic;
+  /// Clean ease-out deceleration curve (zero cartoon overshoot)
+  static const Curve spring = Cubic(0.22, 1.0, 0.36, 1.0);
 
   /// Dedicated curve for tap press / depress
-  static const Curve springCurve = Curves.easeOutCubic;
+  static const Curve springCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
   /// Decelerate -- bottom sheet / modal slide-up
   static const Curve decelerate = Curves.decelerate;

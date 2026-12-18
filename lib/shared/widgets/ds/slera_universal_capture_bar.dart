@@ -6,7 +6,7 @@ import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
-/// Zero-chrome capsule capture bar matching Kalre's `UniversalCaptureBar`.
+/// Zero-chrome capsule capture bar.
 class SleraUniversalCaptureBar extends StatelessWidget {
   const SleraUniversalCaptureBar({
     super.key,
@@ -149,8 +149,8 @@ class _CircleActionButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: SizedBox(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               child: Center(
                 child: AppIcon(icon, size: 18, color: iconColor),
               ),

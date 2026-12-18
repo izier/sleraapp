@@ -17,7 +17,7 @@ class SleraFilterChipOption<T> {
   final int? count;
 }
 
-/// Clean wrapping pill chip strip matching Kalre's `FilterChipBar`.
+/// Clean wrapping pill chip strip for interactive filters.
 class SleraFilterChipBar<T> extends StatelessWidget {
   const SleraFilterChipBar({
     super.key,

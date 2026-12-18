@@ -5,7 +5,7 @@ import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
-/// Unified large-title desktop & standalone page header matching Kalre's `PageHeader`.
+/// Unified large-title desktop & standalone page header.
 class SleraPageHeader extends StatelessWidget {
   const SleraPageHeader({
     super.key,
@@ -97,9 +97,8 @@ List<Widget>? _spaceAppBarActions(List<Widget>? actions, double actionGap) {
   return spaced;
 }
 
-/// Unified desktop `AppBar` matching Kalre's `PageHeader` & `SleraPageHeader`
-/// visual tokens (flat bg surface, 28px semibold title, unified side padding,
-/// and uniform 8px action button spacing).
+/// Unified desktop `AppBar` enforcing consistent visual tokens (flat bg surface,
+/// 28px semibold title, unified side padding, and uniform 8px action spacing).
 class SleraDesktopAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SleraDesktopAppBar({
     super.key,

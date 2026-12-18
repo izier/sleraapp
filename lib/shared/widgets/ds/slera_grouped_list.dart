@@ -1,5 +1,5 @@
 import '../layout/slera_grouped_section.dart';
 
-/// Canonical aliases keeping 1:1 naming parity with Kalre's `GroupedSection` and `ListRow`.
+/// Canonical aliases for inset grouped list sections and rows.
 typedef SleraGroupedList = SleraGroupedSection;
 typedef SleraListRow = SleraListTile;

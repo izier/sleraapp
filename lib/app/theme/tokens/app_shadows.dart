@@ -31,13 +31,13 @@ class AppShadows {
     BoxShadow(color: AppColors.overlayLight, blurRadius: 3, offset: Offset(0, 1)),
   ];
 
-  // Floating action / CTA buttons
+  // Floating action / CTA buttons (neutral elevation, zero colored glow)
   static const List<BoxShadow> ctaButton = [
     BoxShadow(
-      color: AppColors.ctaShadow,
-      blurRadius: 18,
-      offset: Offset(0, 6),
-      spreadRadius: -4,
+      color: AppColors.cardShadowLight,
+      blurRadius: 12,
+      offset: Offset(0, 3),
+      spreadRadius: -2,
     ),
   ];
 
