@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../nutrition/domain/entities/nutrition_info.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/step.dart';
@@ -430,6 +431,7 @@ class PaprikaImportService {
       originRegion: raw['originRegion']?.toString().trim().isNotEmpty == true
           ? raw['originRegion'].toString().trim()
           : null,
+      nutrition: NutritionInfo.tryFromMap(raw['nutrition']),
     );
   }
 

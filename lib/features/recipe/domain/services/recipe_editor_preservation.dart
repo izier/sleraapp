@@ -1,6 +1,114 @@
+import '../../../nutrition/domain/entities/nutrition_info.dart';
 import '../entities/ingredient.dart';
 import '../entities/recipe.dart';
 import '../entities/step.dart';
+
+String formatRecipeEditorNutritionNumber(double? value) {
+  if (value == null || !value.isFinite) return '';
+  if (value == value.roundToDouble()) {
+    return value.round().toString();
+  }
+  return value.toStringAsFixed(1);
+}
+
+({NutritionInfo? nutrition, bool clearNutrition})
+resolveRecipeEditorNutrition({
+  required NutritionInfo? existing,
+  required String caloriesText,
+  required String proteinText,
+  required String carbohydratesText,
+  required String fatText,
+  required String fiberText,
+  String? portionSize,
+}) {
+  final rawCal = caloriesText.trim();
+  final rawProt = proteinText.trim();
+  final rawCarb = carbohydratesText.trim();
+  final rawFat = fatText.trim();
+  final rawFiber = fiberText.trim();
+
+  final allEmpty =
+      rawCal.isEmpty &&
+      rawProt.isEmpty &&
+      rawCarb.isEmpty &&
+      rawFat.isEmpty &&
+      rawFiber.isEmpty;
+  if (allEmpty) {
+    return (nutrition: null, clearNutrition: existing != null);
+  }
+
+  double? parseNum(String raw, double max) {
+    if (raw.isEmpty) return null;
+    final parsed = double.tryParse(raw.replaceAll(',', '.'));
+    if (parsed == null || !parsed.isFinite || parsed < 0) return null;
+    return parsed > max ? max : parsed;
+  }
+
+  final cal = parseNum(rawCal, 100000);
+  final prot = parseNum(rawProt, 10000);
+  final carb = parseNum(rawCarb, 10000);
+  final fat = parseNum(rawFat, 10000);
+  final fiber = parseNum(rawFiber, 5000);
+
+  if (cal == null && prot == null && carb == null && fat == null && fiber == null) {
+    return (nutrition: existing, clearNutrition: false);
+  }
+
+  final trimmedServing = portionSize?.trim();
+  final nextCalories = cal ?? 0.0;
+  final nextProtein = prot ?? 0.0;
+  final nextCarbs = carb ?? 0.0;
+  final nextFat = fat ?? 0.0;
+
+  if (existing != null) {
+    final valuesChanged =
+        existing.calories != nextCalories ||
+        existing.protein != nextProtein ||
+        existing.carbohydrates != nextCarbs ||
+        existing.fat != nextFat ||
+        existing.fiber != fiber;
+    return (
+      nutrition: NutritionInfo(
+        calories: nextCalories,
+        protein: nextProtein,
+        carbohydrates: nextCarbs,
+        fat: nextFat,
+        saturatedFat: existing.saturatedFat,
+        fiber: fiber,
+        sugar: existing.sugar,
+        sodium: existing.sodium,
+        nutriScore: existing.nutriScore,
+        novaGroup: existing.novaGroup,
+        ecoScore: existing.ecoScore,
+        servingSize: existing.servingSize ??
+            (trimmedServing != null && trimmedServing.isNotEmpty
+                ? trimmedServing
+                : null),
+        basis: existing.basis ?? 'per_serving',
+        source: valuesChanged ? 'manual' : (existing.source ?? 'manual'),
+        confidence: valuesChanged ? 'high' : (existing.confidence ?? 'high'),
+      ),
+      clearNutrition: false,
+    );
+  }
+
+  return (
+    nutrition: NutritionInfo(
+      calories: nextCalories,
+      protein: nextProtein,
+      carbohydrates: nextCarbs,
+      fat: nextFat,
+      fiber: fiber,
+      servingSize: trimmedServing != null && trimmedServing.isNotEmpty
+          ? trimmedServing
+          : null,
+      basis: 'per_serving',
+      source: 'manual',
+      confidence: 'high',
+    ),
+    clearNutrition: false,
+  );
+}
 
 List<String> recipeEditorImageUrlsFor(Recipe recipe) {
   return _deduplicateNonEmpty([
@@ -25,6 +133,8 @@ Recipe buildRecipeEditorSnapshot({
   required List<String> tags,
   required String languageCode,
   String? visibility,
+  NutritionInfo? nutrition,
+  bool clearNutrition = false,
 }) {
   final normalizedImageUrls = _deduplicateNonEmpty(editorImageUrls);
   final mainImageUrl = normalizedImageUrls.isEmpty
@@ -81,7 +191,7 @@ Recipe buildRecipeEditorSnapshot({
     relationshipReason: existing?.relationshipReason,
     inspiredByRecipeId: existing?.inspiredByRecipeId,
     inspiredByVariationRequest: existing?.inspiredByVariationRequest,
-    nutrition: existing?.nutrition,
+    nutrition: clearNutrition ? null : (nutrition ?? existing?.nutrition),
   );
 }
 

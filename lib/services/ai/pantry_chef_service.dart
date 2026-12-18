@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'ai_model_router.dart';
 
 import '../../core/utils/logger.dart';
+import '../../features/nutrition/domain/entities/nutrition_info.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../features/recipe/domain/entities/ingredient.dart';
@@ -175,12 +176,24 @@ Return ONLY a valid JSON object (no markdown fences, no commentary) with this ex
         "timerSeconds": 300
       }
     ],
-    "tags": ["Chef Slera", "Quick", "High Protein"]
+    "tags": ["Chef Slera", "Quick", "High Protein"],
+    "nutrition": {
+      "calories": 420,
+      "protein": 34,
+      "carbohydrates": 28,
+      "fat": 18,
+      "fiber": 4,
+      "sodium": 520,
+      "basis": "per_serving",
+      "source": "ai_estimate",
+      "confidence": "medium"
+    }
   }
 }
 
 Rules:
 - Prioritize ingredients marked [EXPIRING SOON] whenever they fit naturally.
+- Include realistic per-serving "nutrition" (`calories`, `protein`, `carbohydrates`, `fat`, `fiber`, `sodium`, `basis: "per_serving"`, `source: "ai_estimate"`, `confidence`) when ingredient quantities allow a reasonable estimate, or omit/null it otherwise.
 - If Active Recipe Draft is provided and the user asks to adjust/tweak/substitute/scale it, return the COMPLETE modified recipe in "recipe" (keeping good unchanged details intact) and summarize the changes in "message".
 - If the request is a general cooking question that does not ask for or modify a recipe, set "hasRecipe": false and omit "recipe".
 ''';
@@ -327,6 +340,12 @@ $steps
           .toList();
 
       final normalizedLang = locale.trim().isEmpty ? 'en' : locale.trim();
+      final nutrition = NutritionInfo.tryFromMap(
+        r['nutrition'],
+        fallbackBasis: 'per_serving',
+        fallbackSource: 'ai_estimate',
+        fallbackConfidence: 'medium',
+      );
 
       recipe = Recipe(
         id: 'pantry_chef_$nowMicros',
@@ -346,6 +365,7 @@ $steps
         notes: (r['notes'] as String?)?.trim(),
         hardware: hardware,
         tags: rawTags,
+        nutrition: nutrition,
       );
     }
 

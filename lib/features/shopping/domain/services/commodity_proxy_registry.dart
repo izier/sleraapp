@@ -70,6 +70,11 @@ class CommodityProxyRegistry {
       priceMultiplier: 1.0,
       notes: 'Plural potatoes proxy against potato',
     ),
+    'cooked_rice': CommodityProxy(
+      targetIngredientId: 'white_rice',
+      priceMultiplier: 0.45,
+      notes: 'Cooked rice yield proxy against uncooked white rice (~2.2x cooked weight)',
+    ),
     'white_onion': CommodityProxy(
       targetIngredientId: 'shallot_onion',
       priceMultiplier: 1.05,
@@ -97,6 +102,11 @@ class CommodityProxyRegistry {
       priceMultiplier: 0.95,
       notes: 'Sayap Ayam proxy',
     ),
+    'chicken_wings': CommodityProxy(
+      targetIngredientId: 'chicken',
+      priceMultiplier: 0.95,
+      notes: 'Sayap Ayam plural proxy',
+    ),
     'chicken_thigh': CommodityProxy(
       targetIngredientId: 'chicken',
       priceMultiplier: 1.10,
@@ -106,6 +116,16 @@ class CommodityProxyRegistry {
       targetIngredientId: 'chicken',
       priceMultiplier: 1.15,
       notes: 'Dada Ayam Fillet proxy',
+    ),
+    'chicken_tenderloin': CommodityProxy(
+      targetIngredientId: 'chicken_breast',
+      priceMultiplier: 1.05,
+      notes: 'Chicken tenderloin proxy against chicken breast',
+    ),
+    'chicken_tenderloins': CommodityProxy(
+      targetIngredientId: 'chicken_breast',
+      priceMultiplier: 1.05,
+      notes: 'Chicken tenderloins proxy against chicken breast',
     ),
     'chicken_fillet': CommodityProxy(
       targetIngredientId: 'chicken',

@@ -6,6 +6,8 @@ class RouteNames {
   static const forgotPassword = '/forgot-password';
   static const usernameSetup = '/username';
   static const verifyEmail = '/verify-email';
+  static const privacy = '/privacy';
+  static const terms = '/terms';
 
   // Main Shell
   static const home = '/home';
@@ -61,11 +63,8 @@ class RouteNames {
   static const chatRoom = '/chat/room';
   static const chatDetail = '/chat/detail';
   static const groupInfo = '/chat/group-info';
-  static const callScreen = '/chat/call';
 
   // Cooking
   static const cooking = '/cooking';
   static const onboarding = '/onboarding';
-  static const videoFeed = '/video-feed';
-  static const bitesUpload = '/bites-upload';
 }

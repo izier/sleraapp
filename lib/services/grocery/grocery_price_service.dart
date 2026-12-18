@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../l10n/app_localizations.dart';
 
 class GroceryPriceService {
   const GroceryPriceService();
@@ -24,8 +25,16 @@ class GroceryPriceService {
     decimalDigits: 2,
   );
 
-  static String formatCurrency(double amount, {String currency = 'IDR'}) {
-    if (amount <= 0) return 'Free';
+  static String formatCurrency(
+    double amount, {
+    String currency = 'IDR',
+    AppLocalizations? l10n,
+    String? localeCode,
+  }) {
+    if (amount <= 0) {
+      return l10n?.priceFree ??
+          (localeCode?.toLowerCase() == 'id' ? 'Gratis' : 'Free');
+    }
 
     final cleanCurrency = currency.trim().toUpperCase();
     if (cleanCurrency == 'IDR') {
@@ -45,14 +54,28 @@ class GroceryPriceService {
     double totalCost,
     int servings, {
     String currency = 'IDR',
+    AppLocalizations? l10n,
+    String? localeCode,
   }) {
     if (totalCost <= 0) return '';
-    final formattedTotal = formatCurrency(totalCost, currency: currency);
+    final formattedTotal = formatCurrency(
+      totalCost,
+      currency: currency,
+      l10n: l10n,
+      localeCode: localeCode,
+    );
 
     final safeServings = servings > 0 ? servings : 1;
     final perServing = totalCost / safeServings;
-    final formattedPerServing = formatCurrency(perServing, currency: currency);
+    final formattedPerServing = formatCurrency(
+      perServing,
+      currency: currency,
+      l10n: l10n,
+      localeCode: localeCode,
+    );
+    final servUnit = l10n?.perServingShort ??
+        (localeCode?.toLowerCase() == 'id' ? 'porsi' : 'serv');
 
-    return '$formattedTotal ($formattedPerServing/serv)';
+    return '$formattedTotal ($formattedPerServing/$servUnit)';
   }
 }

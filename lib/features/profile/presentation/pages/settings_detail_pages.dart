@@ -1328,12 +1328,14 @@ class SettingsDetailScaffold extends StatelessWidget {
     required this.title,
     required this.children,
     this.actions,
+    this.onBackPressed,
     super.key,
   });
 
   final String title;
   final List<Widget> children;
   final List<Widget>? actions;
+  final VoidCallback? onBackPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -1378,13 +1380,45 @@ class SettingsDetailScaffold extends StatelessWidget {
               ),
             ),
           )
+        else if (width >= 840)
+          SliverToBoxAdapter(
+            child: SafeArea(
+              bottom: false,
+              child: AdaptiveContentWidth(
+                maxWidth: 680,
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  AppSpacing.lg,
+                  sidePadding,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    SleraBackButton(onPressed: onBackPressed),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.title1Emphasized.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                    ...?actions,
+                  ],
+                ),
+              ),
+            ),
+          )
         else
           SliverAppBar.large(
             backgroundColor: ext.bgColor,
             surfaceTintColor: AppColors.transparent,
             scrolledUnderElevation: 0,
             leadingWidth: SleraBackButton.appBarLeadingWidth,
-            leading: const SleraBackButton(),
+            leading: SleraBackButton(onPressed: onBackPressed),
             title: Text(title),
             actions: actions,
           ),

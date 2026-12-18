@@ -1369,7 +1369,7 @@ void main() {
                     lessThanOrEqualTo(vp.size.width),
                   );
                 } else {
-                  expect(find.byType(NavigationRail), findsOneWidget);
+                  expect(find.byType(SleraSidebarNav), findsOneWidget);
                 }
               },
             );
@@ -1889,14 +1889,14 @@ void main() {
                 expect(tester.takeException(), isNull);
                 if (vp.size.width < 600) {
                   expect(find.byType(FloatingNavBar), findsOneWidget);
-                  expect(find.byType(NavigationRail), findsNothing);
+                  expect(find.byType(SleraSidebarNav), findsNothing);
                 } else {
                   expect(find.byType(FloatingNavBar), findsNothing);
-                  final rail = tester.widget<NavigationRail>(
-                    find.byType(NavigationRail),
+                  final rail = tester.widget<SleraSidebarNav>(
+                    find.byType(SleraSidebarNav),
                   );
                   expect(
-                    rail.extended,
+                    rail.isExtended,
                     vp.size.width >= 1200,
                   );
                 }

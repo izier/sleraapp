@@ -199,6 +199,7 @@ class RecipeImportService {
     String? sourceJobId,
     String? region,
     String? currency,
+    int multiRecipeCount = 1,
   }) async {
     final idToken = await _auth.currentUser?.getIdToken();
     final userId = _auth.currentUser?.uid;
@@ -222,6 +223,8 @@ class RecipeImportService {
           'priceCurrency': currency,
         if (sourceJobId != null && sourceJobId.trim().isNotEmpty)
           'sourceJobId': sourceJobId,
+        if (multiRecipeCount > 1) 'multiRecipeCount': multiRecipeCount,
+        if (multiRecipeCount > 1) 'isMultiRecipe': true,
       },
       options: Options(headers: await _headers(idToken)),
     );
@@ -411,7 +414,11 @@ class RecipeImportService {
     };
   }
 
-  Map<String, dynamic> _jsonPayloadForRecipe(Recipe recipe) {
+  Map<String, dynamic> _jsonPayloadForRecipe(Recipe recipe) =>
+      jsonPayloadForRecipe(recipe);
+
+  @visibleForTesting
+  static Map<String, dynamic> jsonPayloadForRecipe(Recipe recipe) {
     return {
       'title': recipe.title,
       'description': recipe.description,
@@ -456,6 +463,7 @@ class RecipeImportService {
       'portionSize': recipe.portionSize,
       'hardware': recipe.hardware,
       'originRegion': recipe.originRegion,
+      if (recipe.nutrition != null) 'nutrition': recipe.nutrition!.toMap(),
       'translations': recipe.translations,
     };
   }

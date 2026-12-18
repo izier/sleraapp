@@ -98,6 +98,7 @@ int _tierRank(SubscriptionTier tier) => switch (tier) {
 final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
   ref,
 ) async* {
+  if (!ref.mounted) return;
   final key = ref.watch(
     authStateProvider.select((s) {
       final u = s.asData?.value;

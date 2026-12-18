@@ -32,6 +32,7 @@ import '../../../../services/ai/web_recipe_extractor.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../services/media/image_optimization_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../nutrition/domain/entities/nutrition_info.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -337,6 +338,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                   'videoUrl': existing.videoUrl,
                   'mainImageUrl': existing.mainImageUrl,
                   'thumbnailUrl': existing.thumbnailUrl,
+                  if (existing.nutrition != null)
+                    'nutrition': existing.nutrition!.toMap(),
                   'translations': existing.translations,
                 }),
           importedRecipeId: existing.id,
@@ -380,7 +383,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final isVideoUrl = isVideoRecipeSourceUrl(sourceUrl);
     WebRecipeExtraction? prefetchedExtraction;
 
-    // Deterministic Schema.org / JSON-LD check (0 Sparks) BEFORE spending credits.
+    // Deterministic Schema.org / JSON-LD check (0 Sparks) BEFORE spending credits
+    // for web pages, and server `parsed_cache` lookup (0 Sparks) for ALL URLs
+    // including videos.
     if (!isVideoUrl) {
       prefetchedExtraction = await ref
           .read(webRecipeExtractorProvider)
@@ -419,36 +424,36 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
       }
+    }
 
-      // If CORS-blocked or lacking client Schema.org, ask backend schemaOnly
-      // before spending any Spark or invoking Gemini.
-      final schemaBackend = await ref.read(schemaOnlyLookupProvider)(sourceUrl);
-      if (schemaBackend != null && schemaBackend['needsMoreContent'] != true) {
-        final effectiveUrl =
-            schemaBackend['canonicalUrl']?.toString().trim().isNotEmpty == true
-            ? schemaBackend['canonicalUrl'].toString().trim()
-            : sourceUrl;
-        final backendSchemaRecipes = _recipesFromResult(
-          schemaBackend,
-          input: trimmed,
-          detectedSourceUrl: effectiveUrl,
-          fallbackVideoUrl: schemaBackend['videoUrl']?.toString(),
-          fallbackLanguage: locale ?? 'en',
-          fallbackAuthor: schemaBackend['sourceAuthor']?.toString(),
-          fallbackThumbUrl: schemaBackend['mainImageUrl']?.toString(),
+    // Check backend schemaOnly (Schema.org + `parsed_cache`) before spending
+    // any Spark or invoking Gemini, for both web and video URLs.
+    final schemaBackend = await ref.read(schemaOnlyLookupProvider)(sourceUrl);
+    if (schemaBackend != null && schemaBackend['needsMoreContent'] != true) {
+      final effectiveUrl =
+          schemaBackend['canonicalUrl']?.toString().trim().isNotEmpty == true
+          ? schemaBackend['canonicalUrl'].toString().trim()
+          : sourceUrl;
+      final backendSchemaRecipes = _recipesFromResult(
+        schemaBackend,
+        input: trimmed,
+        detectedSourceUrl: effectiveUrl,
+        fallbackVideoUrl: schemaBackend['videoUrl']?.toString(),
+        fallbackLanguage: locale ?? 'en',
+        fallbackAuthor: schemaBackend['sourceAuthor']?.toString(),
+        fallbackThumbUrl: schemaBackend['mainImageUrl']?.toString(),
+      );
+      if (backendSchemaRecipes.isNotEmpty) {
+        final jobId = await ref
+            .read(recipeImportServiceProvider)
+            .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+        await _completeParsedRecipesImport(
+          userId: user.id,
+          jobId: jobId,
+          recipes: backendSchemaRecipes,
+          locale: locale,
         );
-        if (backendSchemaRecipes.isNotEmpty) {
-          final jobId = await ref
-              .read(recipeImportServiceProvider)
-              .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-          await _completeParsedRecipesImport(
-            userId: user.id,
-            jobId: jobId,
-            recipes: backendSchemaRecipes,
-            locale: locale,
-          );
-          return;
-        }
+        return;
       }
     }
 
@@ -1798,6 +1803,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           sourceJobId: jobId,
           region: region,
           currency: currency,
+          multiRecipeCount: recipes.length,
         );
         importedIds.add(recipeId);
         importedRecipes.add(recipe.copyWith(id: recipeId));
@@ -2017,8 +2023,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       videoUrl: recipe.videoUrl,
       mainImageUrl: resolvedThumb,
       thumbnailUrl: recipe.thumbnailUrl ?? resolvedThumb,
+      notes: recipe.notes,
+      portionSize: recipe.portionSize,
+      videoDurationSeconds: recipe.videoDurationSeconds,
       hardware: recipe.hardware,
       originRegion: recipe.originRegion,
+      nutrition: recipe.nutrition,
     );
   }
 
@@ -2246,6 +2256,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final thumbnailUrlRaw = result['thumbnailUrl']?.toString().trim() ?? '';
 
     final rawSourceAuthor = _cleanNullableText(result['sourceAuthor']);
+    final nutrition = NutritionInfo.tryFromMap(
+      result['nutrition'],
+      fallbackBasis: 'per_serving',
+      fallbackSource: 'ai_estimate',
+      fallbackConfidence: 'medium',
+    );
 
     return RecipeModel(
       id: '',
@@ -2288,6 +2304,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       originRegion: originRegion != null && originRegion.length > 120
           ? originRegion.substring(0, 120)
           : originRegion,
+      nutrition: nutrition,
     );
   }
 
@@ -2463,6 +2480,7 @@ Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
     'portionSize',
     'hardware',
     'originRegion',
+    'nutrition',
     'translations',
     'variations',
   };
@@ -2872,6 +2890,13 @@ Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
     originalLanguage = 'id';
   }
 
+  final nutritionInfo = NutritionInfo.tryFromMap(
+    jsonLd['nutrition'],
+    fallbackBasis: 'per_serving',
+    fallbackSource: 'manual',
+    fallbackConfidence: 'high',
+  );
+
   return {
     'needsMoreContent': false,
     'reason': null,
@@ -2886,6 +2911,7 @@ Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
     'tags': <String>['Beginner', 'Homemade'],
     'mainImageUrl': mainImageUrl,
     'thumbnailUrl': mainImageUrl,
+    if (nutritionInfo != null) 'nutrition': nutritionInfo.toMap(),
     'ingredients': ingredientsList,
     'steps': stepsList,
   };

@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -17,13 +17,11 @@ import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/ads/slera_native_ad_card.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -65,6 +63,12 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   static const int _initialPageLimit = 30;
   static const int _nextPageLimit = 20;
+  static const ScrollPhysics _feedScrollPhysics = kIsWeb
+      ? ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
+      : BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+  static const ScrollPhysics _paneScrollPhysics = kIsWeb
+      ? ClampingScrollPhysics()
+      : BouncingScrollPhysics();
 
   final _scrollController = ScrollController();
   final List<Recipe> _recipes = [];
@@ -82,6 +86,22 @@ class _HomePageState extends ConsumerState<HomePage> {
   List<PantryRecipeMatch>? _cachedPantryMatches;
   ({int readyCount, int matchCount, Map<String, int> missingByRecipeId})?
       _cachedPantryMetrics;
+
+  int? _cachedFeedRecipesVersion;
+  List<PlatePost>? _cachedFeedPosts;
+  UserPersonalization? _cachedFeedPersonalization;
+  PantryMatchIndex? _cachedFeedPantryIndex;
+  List<PantryRecipeMatch>? _cachedFeedPantryMatches;
+  List<PantryLine>? _cachedFeedPantryLines;
+  List<String>? _cachedFeedFollowingIds;
+  Map<String, int>? _cachedFeedMissingByRecipeId;
+  HomeFilter? _cachedFeedFilter;
+  int? _cachedFeedMinuteBucket;
+  double? _cachedFeedAffinityRecipe;
+  double? _cachedFeedAffinityPost;
+  int? _cachedFeedAffinityAuthorCount;
+  int? _cachedFeedAffinityTagCount;
+  List<HomeFeedItem>? _cachedFilteredItems;
 
   @override
   void initState() {
@@ -127,6 +147,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       try {
         snapshot = await query.get();
       } on FirebaseException catch (error) {
+        if (!mounted) return;
         if (!_shouldFallbackRecipeQuery(error) || lastDocument != null) {
           rethrow;
         }
@@ -138,6 +159,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         usedFallback = true;
       }
 
+      if (!mounted) return;
       final userId = ref.read(currentUserIdProvider);
       final blockedUsers =
           ref.read(blockedUsersProvider).value ?? const <String>{};
@@ -258,44 +280,45 @@ class _HomePageState extends ConsumerState<HomePage> {
     return computed;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final feedTab = ref.watch(homeFeedTabProvider);
-    final filter = ref.watch(homeFilterProvider);
-    final currentUserId = ref.watch(currentUserIdProvider);
-    final publicPosts =
-        ref.watch(publicPlatesProvider).asData?.value ?? const <PlatePost>[];
-    final personalization =
-        ref.watch(personalizationProvider).asData?.value ??
-        UserPersonalization.empty();
-    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
-    final pantryMatches = ref.watch(pantryMatchedRecipesProvider);
-    final pantryLines =
-        ref.watch(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
-    final followingIds =
-        (ref.watch(followingUserIdsProvider).asData?.value ?? const <String>[])
-            .toSet();
-    final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
-    final affinity = ref.watch(userFeedAffinityServiceProvider).snapshot();
-
-    final pantryMetrics = _computePantryMetrics(
-      pantryIndex: pantryIndex,
-      pantryMatches: pantryMatches,
-    );
-
+  List<HomeFeedItem> _computeFilteredFeed({
+    required List<PlatePost> publicPosts,
+    required UserPersonalization personalization,
+    required PantryMatchIndex pantryIndex,
+    required List<PantryRecipeMatch> pantryMatches,
+    required List<PantryLine> pantryLines,
+    required List<String> rawFollowingIds,
+    required Map<String, int> missingByRecipeId,
+    required HomeFilter filter,
+    required UserFeedAffinitySnapshot affinity,
+  }) {
     final now = DateTime.now();
-    final expiringLines = pantryLines
-        .where(
-          (line) =>
-              line.expirationExpected != null &&
-              line.expirationExpected!.difference(now).inDays <= 2,
-        )
-        .toList(growable: false);
-    final expiringNames = expiringLines
-        .map((e) => e.displayName.trim().toLowerCase())
-        .where((n) => n.isNotEmpty)
-        .toSet();
+    final nowMinuteBucket = now.millisecondsSinceEpoch ~/ 60000;
+    final cached = _cachedFilteredItems;
+    if (cached != null &&
+        _cachedFeedRecipesVersion == _recipesVersion &&
+        identical(_cachedFeedPosts, publicPosts) &&
+        identical(_cachedFeedPersonalization, personalization) &&
+        identical(_cachedFeedPantryIndex, pantryIndex) &&
+        identical(_cachedFeedPantryMatches, pantryMatches) &&
+        identical(_cachedFeedPantryLines, pantryLines) &&
+        identical(_cachedFeedFollowingIds, rawFollowingIds) &&
+        identical(_cachedFeedMissingByRecipeId, missingByRecipeId) &&
+        _cachedFeedFilter == filter &&
+        _cachedFeedMinuteBucket == nowMinuteBucket &&
+        _cachedFeedAffinityRecipe == affinity.recipeInteractions &&
+        _cachedFeedAffinityPost == affinity.postInteractions &&
+        _cachedFeedAffinityAuthorCount == affinity.authorScores.length &&
+        _cachedFeedAffinityTagCount == affinity.tagScores.length) {
+      return cached;
+    }
+
+    final expiringNames = <String>{
+      for (final line in pantryLines)
+        if (line.expirationExpected != null &&
+            line.expirationExpected!.difference(now).inDays <= 2 &&
+            line.displayName.trim().isNotEmpty)
+          line.displayName.trim().toLowerCase(),
+    };
 
     // Merge _recipes and pantryMatches so Pantry filters also surface matched
     // recipes beyond the newest page window.
@@ -311,14 +334,71 @@ class _HomePageState extends ConsumerState<HomePage> {
       affinity: affinity,
       pantryIndex: pantryIndex,
       expiringIngredientNames: expiringNames,
-      followingIds: followingIds,
+      followingIds: rawFollowingIds.toSet(),
       now: now,
     );
 
-    final filteredItems = _applyFilter(
-      items: rankedForYou,
-      filter: filter,
+    final filteredItems = List<HomeFeedItem>.unmodifiable(
+      _applyFilter(
+        items: rankedForYou,
+        filter: filter,
+        missingByRecipeId: missingByRecipeId,
+      ),
+    );
+
+    _cachedFeedRecipesVersion = _recipesVersion;
+    _cachedFeedPosts = publicPosts;
+    _cachedFeedPersonalization = personalization;
+    _cachedFeedPantryIndex = pantryIndex;
+    _cachedFeedPantryMatches = pantryMatches;
+    _cachedFeedPantryLines = pantryLines;
+    _cachedFeedFollowingIds = rawFollowingIds;
+    _cachedFeedMissingByRecipeId = missingByRecipeId;
+    _cachedFeedFilter = filter;
+    _cachedFeedMinuteBucket = nowMinuteBucket;
+    _cachedFeedAffinityRecipe = affinity.recipeInteractions;
+    _cachedFeedAffinityPost = affinity.postInteractions;
+    _cachedFeedAffinityAuthorCount = affinity.authorScores.length;
+    _cachedFeedAffinityTagCount = affinity.tagScores.length;
+    _cachedFilteredItems = filteredItems;
+    return filteredItems;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final feedTab = ref.watch(homeFeedTabProvider);
+    final filter = ref.watch(homeFilterProvider);
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final publicPosts =
+        ref.watch(publicPlatesProvider).asData?.value ?? const <PlatePost>[];
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
+    final pantryMatches = ref.watch(pantryMatchedRecipesProvider);
+    final pantryLines =
+        ref.watch(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
+    final rawFollowingIds =
+        ref.watch(followingUserIdsProvider).asData?.value ?? const <String>[];
+    final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
+    final affinity = ref.watch(userFeedAffinityServiceProvider).snapshot();
+
+    final pantryMetrics = _computePantryMetrics(
+      pantryIndex: pantryIndex,
+      pantryMatches: pantryMatches,
+    );
+
+    final filteredItems = _computeFilteredFeed(
+      publicPosts: publicPosts,
+      personalization: personalization,
+      pantryIndex: pantryIndex,
+      pantryMatches: pantryMatches,
+      pantryLines: pantryLines,
+      rawFollowingIds: rawFollowingIds,
       missingByRecipeId: pantryMetrics.missingByRecipeId,
+      filter: filter,
+      affinity: affinity,
     );
 
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -372,21 +452,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         edgeOffset: MediaQuery.paddingOf(context).top + 56,
         child: CustomScrollView(
           controller: _scrollController,
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
+          physics: _feedScrollPhysics,
           slivers: [
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: AppThemeExtension.of(context).bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              titleSpacing: sidePadding,
-              title: Text(
-                t.home,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            SleraSliverAppBar(
+              title: t.home,
+              sidePadding: isMini ? AppSpacing.sm : sidePadding,
+              actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
               actions: [
                 Consumer(
                   builder: (context, ref, _) {
@@ -423,7 +494,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
                     final unreadCount = ref.watch(
@@ -444,7 +514,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 Consumer(
                   builder: (context, ref, _) {
                     final unreadChats = ref.watch(unreadChatsCountProvider);
@@ -462,7 +531,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     );
                   },
                 ),
-                SizedBox(width: isMini ? AppSpacing.sm : sidePadding - 4),
               ],
             ),
             SliverToBoxAdapter(
@@ -474,6 +542,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: AppSpacing.xs),
+                      SleraUniversalCaptureBar(
+                        placeholder: t.pasteLinkOrText,
+                        submitLabel: t.recipeParser,
+                        onTapReadOnly: () {
+                          if (!requireSignedInUser(context, ref)) return;
+                          RecipeImportSheet.show(context);
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       SleraTabBar<HomeFeedTab>(
                         selectedValue: feedTab,
                         onChanged: (next) {
@@ -625,7 +702,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               SizedBox(
                 width: SleraBreakpoints.rightSidebarWidth,
                 child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: _paneScrollPhysics,
                   padding: const EdgeInsets.only(
                     top: AppSpacing.sm,
                     bottom: AppSpacing.xxl,
@@ -677,10 +754,19 @@ class _HomePageState extends ConsumerState<HomePage> {
       onRefresh: _refreshRecipes,
       child: CustomScrollView(
         controller: _scrollController,
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
+        physics: _feedScrollPhysics,
         slivers: [
+          SliverToBoxAdapter(
+            child: wrapFeedSliver(
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.md,
+                  bottom: AppSpacing.xs,
+                ),
+                child: SleraPageHeader(title: t.home),
+              ),
+            ),
+          ),
           SliverPersistentHeader(
             pinned: true,
             delegate: _HomeDesktopTabBarDelegate(
@@ -693,6 +779,21 @@ class _HomePageState extends ConsumerState<HomePage> {
               bgColor: ext.bgColor,
               horizontalPadding: constrainSlivers ? sidePadding : 0.0,
               maxWidth: constrainSlivers ? feedMaxWidth : null,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: wrapFeedSliver(
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: SleraUniversalCaptureBar(
+                  placeholder: t.pasteLinkOrText,
+                  submitLabel: t.recipeParser,
+                  onTapReadOnly: () {
+                    if (!requireSignedInUser(context, ref)) return;
+                    RecipeImportSheet.show(context);
+                  },
+                ),
+              ),
             ),
           ),
           if (feedTab == HomeFeedTab.forYou)
@@ -944,45 +1045,38 @@ class _HomePageState extends ConsumerState<HomePage> {
           currentFilter == next ? HomeFilter.all : next;
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      clipBehavior: Clip.none,
-      child: Row(
-        children: [
-          SleraFilterChip(
-            label: t.homeFilterAll,
-            selected: currentFilter == HomeFilter.all,
-            onSelected: () {
-              ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
-            },
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterRecipes,
-            selected: currentFilter == HomeFilter.recipes,
-            onSelected: () => select(HomeFilter.recipes),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterPosts,
-            selected: currentFilter == HomeFilter.posts,
-            onSelected: () => select(HomeFilter.posts),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterReadyToCook(readyCount),
-            selected: currentFilter == HomeFilter.zeroSpend,
-            onSelected: () => select(HomeFilter.zeroSpend),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterPantryMatch(matchCount),
-            selected: currentFilter == HomeFilter.pantryOnly,
-            onSelected: () => select(HomeFilter.pantryOnly),
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        SleraFilterChip(
+          label: t.homeFilterAll,
+          selected: currentFilter == HomeFilter.all,
+          onSelected: () {
+            ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
+          },
+        ),
+        SleraFilterChip(
+          label: t.homeFilterRecipes,
+          selected: currentFilter == HomeFilter.recipes,
+          onSelected: () => select(HomeFilter.recipes),
+        ),
+        SleraFilterChip(
+          label: t.homeFilterPosts,
+          selected: currentFilter == HomeFilter.posts,
+          onSelected: () => select(HomeFilter.posts),
+        ),
+        SleraFilterChip(
+          label: t.homeFilterReadyToCook(readyCount),
+          selected: currentFilter == HomeFilter.zeroSpend,
+          onSelected: () => select(HomeFilter.zeroSpend),
+        ),
+        SleraFilterChip(
+          label: t.homeFilterPantryMatch(matchCount),
+          selected: currentFilter == HomeFilter.pantryOnly,
+          onSelected: () => select(HomeFilter.pantryOnly),
+        ),
+      ],
     );
   }
 
@@ -1005,11 +1099,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       );
     }
     if (currentFilter == HomeFilter.all) {
-      return AppEmptyState.empty(
-        iconPair: AppIcons.recipes,
+      return SleraEmptyState(
+        icon: const AppIcon(AppIcons.recipes),
         title: t.homeForYouEmptyTitle,
-        message: t.homeForYouEmptySubtitle,
-        compact: true,
+        subtitle: t.homeForYouEmptySubtitle,
         action: SleraButton.filled(
           label: t.recipeParser,
           size: SleraButtonSize.small,

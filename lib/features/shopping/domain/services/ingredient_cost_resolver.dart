@@ -528,8 +528,17 @@ class IngredientCostResolver {
       case 'items':
         return 120.0;
       case 'clove':
+      case 'cloves':
       case 'siung':
         return 5.0;
+      case 'plate':
+      case 'plates':
+      case 'piring':
+      case 'bowl':
+      case 'bowls':
+      case 'mangkok':
+      case 'mangkuk':
+        return 150.0;
       case 'bulb':
       case 'bonggol':
       case 'head':

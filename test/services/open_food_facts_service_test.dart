@@ -75,12 +75,12 @@ void main() {
     test('searchProducts queries OpenFoodFacts search API and parses results', () async {
       final mockDio = MockDio(
         handler: (path, queryParams) async {
-          expect(queryParams?['search_terms'], 'pasta');
+          expect(queryParams?['q'], 'pasta');
           return Response(
             requestOptions: RequestOptions(path: path),
             statusCode: 200,
             data: {
-              'products': [
+              'hits': [
                 {
                   'code': '8076809513753',
                   'product_name': 'Spaghetti N.5',

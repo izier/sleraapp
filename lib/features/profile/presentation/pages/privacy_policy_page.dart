@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
@@ -16,6 +18,13 @@ class PrivacyPolicyPage extends StatelessWidget {
 
     return SettingsDetailScaffold(
       title: t.privacyPolicy,
+      onBackPressed: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          context.go(RouteNames.landing);
+        }
+      },
       children: [
         SleraCard.elevated(
           child: MarkdownContentView(

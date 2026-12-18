@@ -150,6 +150,7 @@ class _FakeRecipeImportService with Fake implements RecipeImportService {
     String? region,
     String? currency,
     List<GeneratedIngredientPriceEstimate> nationalPriceEstimates = const [],
+    int multiRecipeCount = 1,
   }) async {
     if (recipe is RecipeModel) {
       importedRecipes.add(recipe);

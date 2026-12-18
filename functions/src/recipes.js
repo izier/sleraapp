@@ -26,6 +26,52 @@ const {
 } = require("./config");
 
 /**
+ * Normalizes a recipe title for multi-recipe deduplication comparison.
+ *
+ * @param {*} value Raw recipe title.
+ * @return {string}
+ */
+function normalizedTitleKey(value) {
+  return safeString(value, 300)
+      .toLowerCase()
+      .replace(/[^a-z0-9\p{L}]+/gu, " ")
+      .trim();
+}
+
+/**
+ * Selects an existing recipe document to reuse during import, allowing
+ * multi-recipe compilations sharing one sourceUrl to create distinct docs
+ * per distinct recipe title while still deduplicating matching titles.
+ *
+ * @param {Array<Object>} candidateDocs Firestore doc snapshots sharing sourceUrl.
+ * @param {string} incomingTitle Incoming recipe title.
+ * @param {boolean} isMultiRecipe Whether this import is part of a multi-recipe batch.
+ * @return {Object|null}
+ */
+function findMatchingExistingRecipeDoc(
+    candidateDocs,
+    incomingTitle,
+    isMultiRecipe = false,
+) {
+  if (!Array.isArray(candidateDocs) || candidateDocs.length === 0) {
+    return null;
+  }
+  const incomingKey = normalizedTitleKey(incomingTitle);
+  const titleMatch = candidateDocs.find((doc) => {
+    const data = typeof doc.data === "function" ? (doc.data() || {}) : (doc || {});
+    const existingKey = normalizedTitleKey(data.title);
+    return Boolean(existingKey && incomingKey && existingKey === incomingKey);
+  });
+  if (titleMatch) {
+    return titleMatch;
+  }
+  if (!isMultiRecipe && candidateDocs.length === 1) {
+    return candidateDocs[0];
+  }
+  return null;
+}
+
+/**
  * Derives a human-readable source attribution fallback from a recipe URL.
  * @param {string|null|undefined} sourceUrl Canonical source URL.
  * @return {string|null}
@@ -46,6 +92,103 @@ function sourceAuthorFallbackFromUrl(sourceUrl) {
   } catch (_) {
     return null;
   }
+}
+
+/**
+ * Sanitizes a nutrition object to match Firestore `validNutritionMap` rules.
+ * @param {*} raw Raw nutrition map.
+ * @return {Object|null}
+ */
+function cleanRecipeNutrition(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const parseBoundedNum = (val, max) => {
+    if (val === null || val === undefined || val === "") return null;
+    let num = typeof val === "number" ? val : Number.NaN;
+    if (!Number.isFinite(num) && typeof val === "string") {
+      const m = val.trim().match(/-?\d+(?:\.\d+)?/);
+      if (m) num = Number(m[0]);
+    }
+    if (!Number.isFinite(num)) return null;
+    return Math.min(Math.max(num, 0), max);
+  };
+
+  const calories = parseBoundedNum(raw.calories, 100000);
+  const protein = parseBoundedNum(raw.protein, 10000);
+  const carbohydrates = parseBoundedNum(raw.carbohydrates, 10000);
+  const fat = parseBoundedNum(raw.fat, 10000);
+
+  if (
+    calories === null &&
+    protein === null &&
+    carbohydrates === null &&
+    fat === null
+  ) {
+    return null;
+  }
+
+  const out = {
+    calories: calories === null ? 0 : calories,
+    protein: protein === null ? 0 : protein,
+    carbohydrates: carbohydrates === null ? 0 : carbohydrates,
+    fat: fat === null ? 0 : fat,
+  };
+
+  const saturatedFat = parseBoundedNum(raw.saturatedFat, 10000);
+  if (saturatedFat !== null) out.saturatedFat = saturatedFat;
+
+  const fiber = parseBoundedNum(raw.fiber, 5000);
+  if (fiber !== null) out.fiber = fiber;
+
+  const sugar = parseBoundedNum(raw.sugar, 10000);
+  if (sugar !== null) out.sugar = sugar;
+
+  const sodium = parseBoundedNum(raw.sodium, 100000);
+  if (sodium !== null) out.sodium = sodium;
+
+  const novaNum = Number(raw.novaGroup);
+  if (Number.isInteger(novaNum) && novaNum >= 1 && novaNum <= 4) {
+    out.novaGroup = novaNum;
+  }
+
+  const validGrade = (val) => {
+    const s = safeString(val, 20).toLowerCase();
+    return ["a", "b", "c", "d", "e"].includes(s) ? s : null;
+  };
+  const nutriScore = validGrade(raw.nutriScore);
+  if (nutriScore) out.nutriScore = nutriScore;
+  const ecoScore = validGrade(raw.ecoScore);
+  if (ecoScore) out.ecoScore = ecoScore;
+
+  const servingSize = safeString(raw.servingSize, 100);
+  if (servingSize) out.servingSize = servingSize;
+
+  const basis = safeString(raw.basis, 32).toLowerCase();
+  if (["per_serving", "per_100g", "per_recipe"].includes(basis)) {
+    out.basis = basis;
+  }
+
+  const source = safeString(raw.source, 32).toLowerCase();
+  if (
+    [
+      "tkpi",
+      "usda",
+      "kalre_catalog",
+      "off",
+      "bpom_ocr",
+      "ai_estimate",
+      "manual",
+    ].includes(source)
+  ) {
+    out.source = source;
+  }
+
+  const confidence = safeString(raw.confidence, 16).toLowerCase();
+  if (["high", "medium", "low"].includes(confidence)) {
+    out.confidence = confidence;
+  }
+
+  return out;
 }
 
 /**
@@ -84,6 +227,7 @@ function cleanParsedRecipeImport(raw, options = {}) {
     Number.isFinite(videoDurationNum) && videoDurationNum > 0 ?
       Math.min(86400, Math.floor(videoDurationNum)) :
       null;
+  const nutrition = cleanRecipeNutrition(source.nutrition);
 
   const recipe = {
     title,
@@ -111,6 +255,7 @@ function cleanParsedRecipeImport(raw, options = {}) {
     portionSize: safeString(source.portionSize, 100) || null,
     hardware: cleanStringList(source.hardware, 30, 80),
     originRegion: safeString(source.originRegion, 200) || null,
+    ...(nutrition ? {nutrition} : {}),
     translations: source.translations && typeof source.translations === "object" ?
       source.translations :
       {},
@@ -493,6 +638,7 @@ function cleanPublicVariationRecipe(raw, parent, meta) {
       imageUrls,
       mainImageUrl ? [mainImageUrl] : [],
   );
+  const nutrition = cleanRecipeNutrition(source.nutrition);
 
   const recipe = {
     title,
@@ -523,6 +669,7 @@ function cleanPublicVariationRecipe(raw, parent, meta) {
     hardware: cleanStringList(source.hardware, 30, 80),
     originRegion: safeString(source.originRegion || parent.originRegion, 200) ||
       null,
+    ...(nutrition ? {nutrition} : {}),
     translations: {},
     variations: {},
     visibility: "public",
@@ -585,6 +732,10 @@ const importparsedrecipe = onRequest(
       const priceRegion = safeString(body.priceRegion, 80);
       const priceCurrency = safeString(body.priceCurrency, 10).toUpperCase();
       const sourceJobId = safeString(body.sourceJobId, 160);
+      const multiRecipeCount = Number(body.multiRecipeCount);
+      const isMultiRecipe =
+        body.isMultiRecipe === true ||
+        (Number.isFinite(multiRecipeCount) && multiRecipeCount > 1);
       const generatedEstimates = cleanGeneratedNationalEstimatesForImport(
           body.nationalPriceEstimates,
           priceRegion,
@@ -594,7 +745,7 @@ const importparsedrecipe = onRequest(
       const rawInputSourceUrl = safeHttpUrl(payload && payload.sourceUrl);
 
       try {
-        let existing = {empty: true};
+        let matchedExistingDoc = null;
         const sourceUrlCandidates = [];
         const seenUrls = new Set();
         [cleaned.recipe.sourceUrl, rawInputSourceUrl].forEach((candidate) => {
@@ -605,31 +756,38 @@ const importparsedrecipe = onRequest(
           }
         });
         for (const candidateUrl of sourceUrlCandidates) {
-          existing = await db
+          const ownSnap = await db
               .collection("recipes")
               .where("authorId", "==", decoded.uid)
               .where("sourceUrl", "==", candidateUrl)
-              .limit(1)
+              .limit(25)
               .get();
-          if (!existing.empty) break;
-
-          existing = await db
+          const publicSnap = await db
               .collection("recipes")
               .where("sourceUrl", "==", candidateUrl)
               .where("visibility", "==", "public")
-              .limit(1)
+              .limit(25)
               .get();
-          if (!existing.empty) break;
+
+          const candidateDocs = [...ownSnap.docs, ...publicSnap.docs];
+          const match = findMatchingExistingRecipeDoc(
+              candidateDocs,
+              cleaned.recipe.title,
+              isMultiRecipe,
+          );
+          if (match) {
+            matchedExistingDoc = match;
+            break;
+          }
         }
-        if (!existing.empty) {
-          const existingDoc = existing.docs[0];
+        if (matchedExistingDoc) {
           await writeGeneratedRecipeCostSidecars({
-            recipeId: existingDoc.id,
-            recipe: existingDoc.data() || cleaned.recipe,
+            recipeId: matchedExistingDoc.id,
+            recipe: matchedExistingDoc.data() || cleaned.recipe,
             estimates: generatedEstimates,
             sourceJobId,
           });
-          return res.status(200).json({recipeId: existingDoc.id});
+          return res.status(200).json({recipeId: matchedExistingDoc.id});
         }
 
         const doc = db.collection("recipes").doc();
@@ -956,7 +1114,10 @@ module.exports = {
   claimcreatorrecipe,
   cleanParsedRecipeImport,
   cleanPublicVariationRecipe,
+  cleanRecipeNutrition,
   normalizeClaimHandle,
   evaluateRecipeClaim,
+  normalizedTitleKey,
+  findMatchingExistingRecipeDoc,
 };
 

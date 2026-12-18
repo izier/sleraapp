@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'web_embed_pointer_guard_stub.dart'
@@ -24,7 +25,17 @@ class WebEmbedPointerGuard {
     }
     final next = _activePopups.isNotEmpty;
     if (modalOpen.value != next) {
-      modalOpen.value = next;
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final latest = _activePopups.isNotEmpty;
+          if (modalOpen.value != latest) {
+            modalOpen.value = latest;
+          }
+        });
+      } else {
+        modalOpen.value = next;
+      }
     }
   }
 

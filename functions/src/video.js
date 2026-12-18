@@ -98,8 +98,14 @@ CRITICAL RULES:
     "5 Easy Meal Prep Recipes"), extract EVERY distinct recipe as its own separate
     entry inside the top-level "recipes" array, each with its own title, description,
     servings, ingredients, steps (with its own videoTimestamp/videoEndTimestamp segment),
-    and tags. If the source teaches ONE recipe (including components like cake + frosting),
+    and tags, and leave top-level "ingredients": [] and "steps": [] empty to preserve
+    output budget. If the source teaches ONE recipe (including components like cake + frosting),
     include only that single recipe in "recipes" (and mirror its fields at top level).
+17. NUTRITION: When explicit nutrition facts OR clear ingredient quantities and
+    servings are present in the evidence, populate optional "nutrition" per serving
+    ("calories" kcal, "protein"/"carbohydrates"/"fat"/"fiber" g, "sodium" mg,
+    "basis": "per_serving", "source": "ai_estimate", "confidence": "high"|"medium"|"low").
+    Otherwise set "nutrition": null. Never invent impossible numbers.
 
 JSON SCHEMA:
 {
@@ -115,6 +121,17 @@ JSON SCHEMA:
       "servings": 1,
       "portionSize": null,
       "notes": null,
+      "nutrition": {
+        "calories": 0.0,
+        "protein": 0.0,
+        "carbohydrates": 0.0,
+        "fat": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "basis": "per_serving",
+        "source": "ai_estimate",
+        "confidence": "medium"
+      },
       "ingredients": [
         {
           "name": "",
@@ -147,6 +164,7 @@ JSON SCHEMA:
   "servings": 1,
   "portionSize": null,
   "notes": null,
+  "nutrition": null,
   "ingredients": [],
   "steps": [],
   "originalLanguage": "en",
@@ -3852,6 +3870,11 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
       recipeLd.recipeCuisine;
     if (cuisine) tags.unshift(String(cuisine));
   }
+  const nutrition = cleanParsedNutrition(recipeLd.nutrition, {
+    fallbackBasis: "per_serving",
+    fallbackSource: "manual",
+    fallbackConfidence: "high",
+  });
 
   return {
     needsMoreContent: false,
@@ -3867,6 +3890,7 @@ function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
     originalLanguage,
     tags,
     sourceUrl: url,
+    ...(nutrition ? {nutrition} : {}),
   };
 }
 
@@ -4225,6 +4249,114 @@ async function scrapeStandardPageEvidence(url, options = {}) {
 }
 
 /**
+ * Sanitizes a parsed or Schema.org NutritionInformation map.
+ * @param {*} raw Raw nutrition object.
+ * @param {Object=} defaults Optional fallback basis/source/confidence.
+ * @return {Object|null}
+ */
+function cleanParsedNutrition(raw, defaults = {}) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const parseBoundedNum = (val, max) => {
+    if (val === null || val === undefined || val === "") return null;
+    let num = typeof val === "number" ? val : Number.NaN;
+    if (!Number.isFinite(num) && typeof val === "string") {
+      const m = val.trim().match(/-?\d+(?:\.\d+)?/);
+      if (m) num = Number(m[0]);
+    }
+    if (!Number.isFinite(num)) return null;
+    return Math.min(Math.max(num, 0), max);
+  };
+
+  const firstDefined = (a, b) => (a !== undefined && a !== null ? a : b);
+
+  const calories = parseBoundedNum(raw.calories, 100000);
+  const protein = parseBoundedNum(firstDefined(raw.protein, raw.proteinContent), 10000);
+  const carbohydrates = parseBoundedNum(
+      firstDefined(raw.carbohydrates, raw.carbohydrateContent),
+      10000,
+  );
+  const fat = parseBoundedNum(firstDefined(raw.fat, raw.fatContent), 10000);
+
+  if (
+    calories === null &&
+    protein === null &&
+    carbohydrates === null &&
+    fat === null
+  ) {
+    return null;
+  }
+
+  const out = {
+    calories: calories === null ? 0 : calories,
+    protein: protein === null ? 0 : protein,
+    carbohydrates: carbohydrates === null ? 0 : carbohydrates,
+    fat: fat === null ? 0 : fat,
+  };
+
+  const saturatedFat = parseBoundedNum(
+      firstDefined(raw.saturatedFat, raw.saturatedFatContent),
+      10000,
+  );
+  if (saturatedFat !== null) out.saturatedFat = saturatedFat;
+
+  const fiber = parseBoundedNum(firstDefined(raw.fiber, raw.fiberContent), 5000);
+  if (fiber !== null) out.fiber = fiber;
+
+  const sugar = parseBoundedNum(firstDefined(raw.sugar, raw.sugarContent), 10000);
+  if (sugar !== null) out.sugar = sugar;
+
+  const sodium = parseBoundedNum(firstDefined(raw.sodium, raw.sodiumContent), 100000);
+  if (sodium !== null) out.sodium = sodium;
+
+  const novaNum = Number(raw.novaGroup);
+  if (Number.isInteger(novaNum) && novaNum >= 1 && novaNum <= 4) {
+    out.novaGroup = novaNum;
+  }
+
+  const cleanEnum = (val, allowed) => {
+    const s = String(val || "").trim().toLowerCase();
+    return allowed.includes(s) ? s : null;
+  };
+  const nutriScore = cleanEnum(raw.nutriScore, ["a", "b", "c", "d", "e"]);
+  if (nutriScore) out.nutriScore = nutriScore;
+  const ecoScore = cleanEnum(raw.ecoScore, ["a", "b", "c", "d", "e"]);
+  if (ecoScore) out.ecoScore = ecoScore;
+
+  if (typeof raw.servingSize === "string" && raw.servingSize.trim()) {
+    out.servingSize = raw.servingSize.trim().substring(0, 100);
+  }
+
+  const basis = cleanEnum(
+      raw.basis || defaults.fallbackBasis,
+      ["per_serving", "per_100g", "per_recipe"],
+  );
+  if (basis) out.basis = basis;
+
+  const source = cleanEnum(
+      raw.source || defaults.fallbackSource,
+      [
+        "tkpi",
+        "usda",
+        "kalre_catalog",
+        "off",
+        "bpom_ocr",
+        "ai_estimate",
+        "manual",
+      ],
+  );
+  if (source) out.source = source;
+
+  const confidence = cleanEnum(
+      raw.confidence || defaults.fallbackConfidence,
+      ["high", "medium", "low"],
+  );
+  if (confidence) out.confidence = confidence;
+
+  return out;
+}
+
+/**
  * Builds a Firestore `parsed_cache` document payload matching Security Rules bounds.
  *
  * @param {Object} result Successful parsed recipe payload.
@@ -4255,6 +4387,7 @@ function buildParsedCachePayload(result, canonicalUrl) {
     "portionSize",
     "hardware",
     "originRegion",
+    "nutrition",
   ];
   const sanitizeEntry = (entry) => {
     const copy = {};
@@ -4262,6 +4395,12 @@ function buildParsedCachePayload(result, canonicalUrl) {
       if (entry[key] !== undefined && entry[key] !== null) {
         copy[key] = entry[key];
       }
+    }
+    const cleanNutrition = cleanParsedNutrition(entry.nutrition);
+    if (cleanNutrition) {
+      copy.nutrition = cleanNutrition;
+    } else {
+      delete copy.nutrition;
     }
     copy.title = String(entry.title || "Recipe").trim().substring(0, 200);
     copy.description = String(entry.description || "").trim().substring(0, 3000);
@@ -4574,6 +4713,7 @@ async function invokeGeminiRecipeExtraction(genAI, parts, options) {
       model: modelName,
       generationConfig: {
         responseMimeType: "application/json",
+        maxOutputTokens: 16384,
       },
     });
     return model.generateContent(parts);
@@ -5650,6 +5790,8 @@ module.exports = {
   normalizeStepClips,
   normalizeCachedRecipePayload,
   normalizeAndRefreshCacheHit,
+  buildParsedCachePayload,
+  cleanParsedNutrition,
   stripDualUnitPrefix,
   fetchYouTubeMetadataHtmlFallback,
   dedupeCanonicalImageUrls,

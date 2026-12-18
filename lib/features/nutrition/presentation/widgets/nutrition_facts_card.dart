@@ -97,6 +97,7 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
                 '${data.calories.round()}',
                 style: AppTypography.largeTitleEmphasized.copyWith(
                   color: ext.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -225,9 +226,100 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
               }).toList(),
             ),
           ],
+
+          // Optional Provenance / Basis Metadata
+          if (_hasMetadata(data)) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs6,
+              runSpacing: AppSpacing.xs,
+              children: _buildMetadataBadges(data, t, ext),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  bool _hasMetadata(NutritionInfo data) {
+    return (data.basis?.trim().isNotEmpty ?? false) ||
+        (data.source?.trim().isNotEmpty ?? false) ||
+        (data.confidence?.trim().isNotEmpty ?? false);
+  }
+
+  List<Widget> _buildMetadataBadges(
+    NutritionInfo data,
+    AppLocalizations t,
+    AppThemeExtension ext,
+  ) {
+    final labels = <String>[];
+    final basisLabel = _formatBasisLabel(data.basis, t);
+    if (basisLabel != null) labels.add(basisLabel);
+    final sourceLabel = _formatSourceLabel(data.source);
+    if (sourceLabel != null) labels.add(sourceLabel);
+    final confidenceLabel = _formatConfidenceLabel(data.confidence);
+    if (confidenceLabel != null) labels.add(confidenceLabel);
+
+    return labels
+        .map(
+          (label) => SleraBadge(
+            label: label,
+            tone: SleraBadgeTone.neutral,
+            compact: true,
+            showBorder: true,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  String? _formatBasisLabel(String? basis, AppLocalizations t) {
+    if (!_showPerServing && widget.servings > 1) {
+      return t.totalRecipe;
+    }
+    switch (basis?.trim().toLowerCase()) {
+      case 'per_serving':
+        return t.perServing;
+      case 'per_100g':
+        return '100g';
+      case 'per_recipe':
+        return t.totalRecipe;
+      default:
+        return null;
+    }
+  }
+
+  String? _formatSourceLabel(String? source) {
+    switch (source?.trim().toLowerCase()) {
+      case 'tkpi':
+        return 'TKPI';
+      case 'usda':
+        return 'USDA';
+      case 'kalre_catalog':
+        return 'Kalre';
+      case 'off':
+        return 'OpenFoodFacts';
+      case 'bpom_ocr':
+        return 'BPOM';
+      case 'ai_estimate':
+        return 'AI';
+      case 'manual':
+        return 'Manual';
+      default:
+        return null;
+    }
+  }
+
+  String? _formatConfidenceLabel(String? confidence) {
+    switch (confidence?.trim().toLowerCase()) {
+      case 'high':
+        return 'High';
+      case 'medium':
+        return 'Medium';
+      case 'low':
+        return 'Low';
+      default:
+        return null;
+    }
   }
 
   String _getHealthTagLabel(String tag, AppLocalizations t) {
@@ -288,11 +380,15 @@ class _MacroMetricTile extends StatelessWidget {
           amount,
           style: AppTypography.subheadlineEmphasized.copyWith(
             color: ext.textPrimary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         Text(
           percentage,
-          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+          style: AppTypography.caption2.copyWith(
+            color: ext.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );
@@ -318,6 +414,7 @@ class _MicroNutrientPill extends StatelessWidget {
           value,
           style: AppTypography.caption1Emphasized.copyWith(
             color: ext.textPrimary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

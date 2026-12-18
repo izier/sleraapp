@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/cloud_functions_config.dart';
@@ -110,7 +111,11 @@ class PublicVariationService {
     };
   }
 
-  Map<String, dynamic> _jsonPayloadForRecipe(Recipe recipe) {
+  Map<String, dynamic> _jsonPayloadForRecipe(Recipe recipe) =>
+      jsonPayloadForRecipe(recipe);
+
+  @visibleForTesting
+  static Map<String, dynamic> jsonPayloadForRecipe(Recipe recipe) {
     return {
       'title': recipe.title,
       'description': recipe.description,
@@ -158,6 +163,7 @@ class PublicVariationService {
       'relationshipReason': recipe.relationshipReason,
       'generatedGoalSummary': recipe.generatedGoalSummary,
       'inspiredByVariationRequest': recipe.inspiredByVariationRequest,
+      if (recipe.nutrition != null) 'nutrition': recipe.nutrition!.toMap(),
     };
   }
 }

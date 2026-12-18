@@ -1,4 +1,6 @@
 import 'dart:ui';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
@@ -34,9 +36,26 @@ class GlassContainer extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveBorderRadius = borderRadius ?? AppRadius.cardRadius;
+    final webFallbackAlpha = (opacity + 0.16).clamp(0.0, 0.96);
     final effectiveColor =
         color ??
-        ext.surfaceElevatedColor.withValues(alpha: isDark ? 0.72 : opacity);
+        ext.surfaceElevatedColor.withValues(
+          alpha: kIsWeb
+              ? (isDark ? 0.92 : webFallbackAlpha)
+              : (isDark ? 0.72 : opacity),
+        );
+
+    final innerSurface = Container(
+      width: width,
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: effectiveColor,
+        borderRadius: effectiveBorderRadius,
+        border: border ?? Border.all(color: ext.borderHairline, width: 0.6),
+      ),
+      child: child,
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -45,21 +64,12 @@ class GlassContainer extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: effectiveBorderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            width: width,
-            height: height,
-            padding: padding,
-            decoration: BoxDecoration(
-              color: effectiveColor,
-              borderRadius: effectiveBorderRadius,
-              border:
-                  border ?? Border.all(color: ext.borderHairline, width: 0.6),
-            ),
-            child: child,
-          ),
-        ),
+        child: kIsWeb
+            ? innerSurface
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: innerSurface,
+              ),
       ),
     );
   }

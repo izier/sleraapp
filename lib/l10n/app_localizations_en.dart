@@ -8235,4 +8235,207 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSelectConversationBody => 'Choose a chat on the left or start a new message.';
+
+  @override
+  String get landingNavHowItWorks => 'How it works';
+
+  @override
+  String get landingNavKitchen => 'Kitchen';
+
+  @override
+  String get landingNavPrivacy => 'Privacy';
+
+  @override
+  String get landingToggleTheme => 'Toggle light or dark appearance';
+
+  @override
+  String get landingHeroLine1 => 'Save recipes from anywhere, match your pantry, and cook step by step.';
+
+  @override
+  String get landingHeroSubtitle => 'Import web recipes free via Schema.org or Paprika, check what is already in your kitchen, build a missing-item grocery list with regional cost estimates, and cook ad-free with timers and household sync.';
+
+  @override
+  String get landingHeroTrust => 'Browse as guest without an account · 14-day Plus Reverse Trial · No credit card needed';
+
+  @override
+  String get landingStageModeCapture => 'Capture';
+
+  @override
+  String get landingStageModePantry => 'Pantry';
+
+  @override
+  String get landingStageModeCook => 'Cook & Macros';
+
+  @override
+  String get landingLedgerKicker => 'The Kitchen Loop';
+
+  @override
+  String get landingLedgerTitle => 'Four practical steps from finding a recipe to putting dinner away.';
+
+  @override
+  String get landingLedgerSubtitle => 'Built for real home kitchens—with partial stock, dietary checks, and full recipe portability.';
+
+  @override
+  String get landingLedger1Title => 'Capture recipes without lock-in';
+
+  @override
+  String get landingLedger1Body => 'Import Schema.org web links, Paprika archives, or JSON backups at 0 Sparks, translate any recipe free, export your whole library to JSON or Markdown anytime, or parse videos, photos, and raw text with AI.';
+
+  @override
+  String get landingLedger2Title => 'Pantry tracking that admits uncertainty';
+
+  @override
+  String get landingLedger2Body => 'Fill your kitchen via onboarding staples, free voice capture, text paste, barcode scan, manual entry, or receipt OCR—showing freshness alerts, stock confidence, and allergy warnings before you cook.';
+
+  @override
+  String get landingLedger3Title => 'Missing-item shopping & regional costing';
+
+  @override
+  String get landingLedger3Body => 'Generate deduplicated grocery lists from planned meals, see estimates anchored to your own past prices first, export to clipboard or regional stores, and move bought groceries straight into pantry.';
+
+  @override
+  String get landingLedger4Title => 'Ad-free Guided Cook Mode & household sync';
+
+  @override
+  String get landingLedger4Body => 'Cook with step video embeds, timers, voice commands, Metric/Imperial scaling, repeat-cook tweak notes, pantry deduction review with Undo, Plates cook log, and shared household pantry, shopping, calendar, and recipe chat.';
+
+  @override
+  String get landingSparksKicker => 'Transparent Slera Sparks';
+
+  @override
+  String get landingSparksTitle => 'Core kitchen memory stays at 0 Sparks.';
+
+  @override
+  String get landingSparksSubtitle => 'Sparks only meter heavy generative parsing—never holding your saved recipes, backups, or cooking mode hostage.';
+
+  @override
+  String get landingSparksFreeHeader => 'Always 0 Sparks (Free forever)';
+
+  @override
+  String get landingSparksFreeItems => 'Manual recipes · Schema.org web import · Paprika & JSON import · 1-tap JSON/Markdown export · Recipe translation · Voice, barcode & manual pantry · Shopping lists · Ad-free Guided Cook Mode';
+
+  @override
+  String get landingSparksPaidHeader => '1–2 Sparks (AI parsing & OCR)';
+
+  @override
+  String get landingSparksPaidItems => '1 Spark: unstructured web/text/photo import, receipt OCR, dietary adaptation, price estimate, pantry meal suggestions, taste rescue · 2 Sparks: TikTok/Reels/Shorts video import';
+
+  @override
+  String get landingTierFreeTitle => 'Free + 14-day Plus Reverse Trial';
+
+  @override
+  String get landingTierFreeBody => '1 account · 1 kitchen · 15 monthly Sparks (5/day guardrail). Eligible new accounts start with 14 days of Plus automatically—no card required.';
+
+  @override
+  String get landingTierPlusTitle => 'Slera Plus';
+
+  @override
+  String get landingTierPlusBody => '2 accounts · 1 shared kitchen · 120 pooled monthly Sparks (25/day guardrail) · unlimited offline recipe cache · ad-free.';
+
+  @override
+  String get landingTierProTitle => 'Slera Pro';
+
+  @override
+  String get landingTierProBody => '6 accounts · 2 shared kitchens · 300 pooled monthly Sparks (50/day guardrail) · multi-cook household coordination · ad-free.';
+
+  @override
+  String get landingTrustKicker => 'Trust & Portability';
+
+  @override
+  String get landingTrustTitle => 'You review every change before it touches your kitchen.';
+
+  @override
+  String get landingTrustPoint1 => 'AI and receipt OCR always show uncertainty and ask for review before changing pantry stock.';
+
+  @override
+  String get landingTrustPoint2 => 'Allergy, dietary, and prohibition warnings appear as clear safety checks without spending Sparks.';
+
+  @override
+  String get landingTrustPoint3 => 'Household pantry, shopping, and calendars stay private—public profiles never expose private email addresses.';
+
+  @override
+  String get landingTrustPoint4 => 'Back up and export your entire recipe library in JSON or Markdown in one tap.';
+
+  @override
+  String get landingEcosystemKicker => 'Works alongside Kalre';
+
+  @override
+  String get landingEcosystemTitle => 'Track daily nutrition only when you want to.';
+
+  @override
+  String get landingEcosystemBody => 'When you finish cooking a dish in Slera, you can send that cooked portion straight to Kalre via a passive handoff link—with strictly separate accounts and no automatic diary writes.';
+
+  @override
+  String get landingClosingCta => 'Create free account';
+
+  @override
+  String get landingFaqKicker => 'Questions';
+
+  @override
+  String get landingFaqTitle => 'Frequently asked questions.';
+
+  @override
+  String get landingFaq1Q => 'Can I try Slera before creating an account?';
+
+  @override
+  String get landingFaq1A => 'Yes. Choose Browse as Guest to explore recipes, check ingredient breakdowns, and open Guided Cook Mode immediately without signing up.';
+
+  @override
+  String get landingFaq2Q => 'What happens after the 14-day Plus Reverse Trial ends?';
+
+  @override
+  String get landingFaq2A => 'Nothing is billed because no card is requested. Your account moves cleanly to Free, keeping all saved recipes, pantry lists, shopping lists, Guided Cook Mode, and 15 monthly Sparks.';
+
+  @override
+  String get landingFaq3Q => 'Why are some imports 0 Sparks while others cost 1–2 Sparks?';
+
+  @override
+  String get landingFaq3A => 'Structured Schema.org websites, Paprika files, translations, and exports run deterministically without generative AI calls, so they always cost 0 Sparks. Sparks only cover unstructured AI parsing, receipt OCR, and video extraction.';
+
+  @override
+  String get landingFaq4Q => 'How does household sharing work?';
+
+  @override
+  String get landingFaq4A => 'Plus (up to 2 accounts) and Pro (up to 6 accounts) share a live kitchen pantry, shopping list, cooking calendar, scoped recipe-sharing chat, and pooled monthly Sparks.';
+
+  @override
+  String get authReqMinLength => 'At least 8 characters';
+
+  @override
+  String get authReqUppercase => 'Uppercase letter (A-Z)';
+
+  @override
+  String get authReqNumber => 'Number (0-9)';
+
+  @override
+  String get authReqSymbol => 'Special symbol (@#\$...)';
+
+  @override
+  String get authPasswordsMatch => 'Passwords match';
+
+  @override
+  String get authPasswordsMismatch => 'Passwords do not match';
+
+  @override
+  String get authTermsAndWord => ' and ';
+
+  @override
+  String get expiryExpired => 'Expired';
+
+  @override
+  String get expiryToday => 'Expires Today';
+
+  @override
+  String get expiryTomorrow => 'Expires Tomorrow';
+
+  @override
+  String expiryInDays(int days) {
+    return 'Expires in $days days';
+  }
+
+  @override
+  String get priceFree => 'Free';
+
+  @override
+  String get perServingShort => 'serv';
 }

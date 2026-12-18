@@ -23,6 +23,11 @@ class RecipeEditorBody extends StatelessWidget {
     required this.notesController,
     required this.portionSizeController,
     required this.videoUrlController,
+    this.caloriesController,
+    this.proteinController,
+    this.carbsController,
+    this.fatController,
+    this.fiberController,
     required this.servings,
     required this.ingredients,
     required this.steps,
@@ -53,6 +58,11 @@ class RecipeEditorBody extends StatelessWidget {
   final TextEditingController notesController;
   final TextEditingController portionSizeController;
   final TextEditingController videoUrlController;
+  final TextEditingController? caloriesController;
+  final TextEditingController? proteinController;
+  final TextEditingController? carbsController;
+  final TextEditingController? fatController;
+  final TextEditingController? fiberController;
   final int servings;
   final List<Ingredient> ingredients;
   final List<Step> steps;
@@ -265,6 +275,22 @@ class RecipeEditorBody extends StatelessWidget {
             onRemove: onRemoveTag,
             t: t,
           ),
+          if (caloriesController != null ||
+              proteinController != null ||
+              carbsController != null ||
+              fatController != null ||
+              fiberController != null) ...[
+            const SizedBox(height: AppSpacing.sectionSpacing),
+            _NutritionEditorSection(
+              t: t,
+              isSaving: isSaving,
+              caloriesController: caloriesController,
+              proteinController: proteinController,
+              carbsController: carbsController,
+              fatController: fatController,
+              fiberController: fiberController,
+            ),
+          ],
           const SizedBox(height: AppSpacing.sectionSpacing),
           EditorSectionHeader(
             title: t.ingredients,
@@ -480,6 +506,124 @@ class _TagsSection extends StatelessWidget {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+class _NutritionEditorSection extends StatelessWidget {
+  const _NutritionEditorSection({
+    required this.t,
+    required this.isSaving,
+    this.caloriesController,
+    this.proteinController,
+    this.carbsController,
+    this.fatController,
+    this.fiberController,
+  });
+
+  final AppLocalizations t;
+  final bool isSaving;
+  final TextEditingController? caloriesController;
+  final TextEditingController? proteinController;
+  final TextEditingController? carbsController;
+  final TextEditingController? fatController;
+  final TextEditingController? fiberController;
+
+  String? _validateNonNegative(String? raw, double max) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final parsed = double.tryParse(trimmed.replaceAll(',', '.'));
+    if (parsed == null || !parsed.isFinite || parsed < 0 || parsed > max) {
+      return t.errorInvalidQuantity;
+    }
+    return null;
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required String suffix,
+    required double max,
+  }) {
+    return AppTextFormField(
+      controller: controller,
+      enabled: !isSaving,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      labelText: label,
+      suffixText: suffix,
+      validator: (v) => _validateNonNegative(v, max),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final fields = <Widget>[
+      if (caloriesController != null)
+        _field(
+          controller: caloriesController!,
+          label: t.calories,
+          suffix: 'kcal',
+          max: 100000,
+        ),
+      if (proteinController != null)
+        _field(
+          controller: proteinController!,
+          label: t.protein,
+          suffix: 'g',
+          max: 10000,
+        ),
+      if (carbsController != null)
+        _field(
+          controller: carbsController!,
+          label: t.carbs,
+          suffix: 'g',
+          max: 10000,
+        ),
+      if (fatController != null)
+        _field(
+          controller: fatController!,
+          label: t.fat,
+          suffix: 'g',
+          max: 10000,
+        ),
+      if (fiberController != null)
+        _field(
+          controller: fiberController!,
+          label: t.fiber,
+          suffix: 'g',
+          max: 5000,
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EditorSectionHeader(title: '${t.nutritionFacts} (${t.perServing})'),
+        const SizedBox(height: AppSpacing.base),
+        if (isMini)
+          for (var i = 0; i < fields.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            fields[i],
+          ]
+        else
+          for (var i = 0; i < fields.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: fields[i]),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: i + 1 < fields.length
+                      ? fields[i + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ],
       ],
     );
   }

@@ -1143,9 +1143,9 @@ class _ImportPriceCoverageRow extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 t.recipeImportPriceCoverageSummary(
+                  formatAmount(coverage.subtotal),
                   coverage.pricedCount,
                   coverage.ingredientCount,
-                  formatAmount(coverage.subtotal),
                 ),
                 style: AppTypography.caption1.copyWith(
                   color: ext.textSecondary,

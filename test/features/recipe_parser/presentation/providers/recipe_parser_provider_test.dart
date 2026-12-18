@@ -12,6 +12,7 @@ import 'package:slera/core/monetization/ai_credit_service.dart';
 import 'package:slera/core/monetization/feature_entitlement_policy.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/nutrition/domain/entities/nutrition_info.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/recipe_parser/data/services/recipe_import_service.dart';
 import 'package:slera/features/recipe_parser/domain/entities/recipe_import_job.dart';
@@ -98,6 +99,28 @@ void main() {
         expect(payload, isNot(contains('inspiredByVariationRequest')));
       },
     );
+
+    test('preserves nutrition map in parsedRecipeCachePayload', () {
+      final payload = parsedRecipeCachePayload(
+        _recipeModel(
+          nutrition: const NutritionInfo(
+            calories: 320,
+            protein: 18,
+            carbohydrates: 40,
+            fat: 9,
+            fiber: 4,
+            basis: 'per_serving',
+            source: 'ai_estimate',
+            confidence: 'medium',
+          ),
+        ),
+      );
+
+      expect(payload['nutrition'], isA<Map<String, dynamic>>());
+      expect(payload['nutrition']['calories'], 320.0);
+      expect(payload['nutrition']['basis'], 'per_serving');
+      expect(payload['nutrition']['source'], 'ai_estimate');
+    });
   });
 
   group('Canonical ingredient & database price scope', () {
@@ -1016,6 +1039,83 @@ void main() {
         expect(container.read(recipeParserControllerProvider).hasError, isTrue);
       },
     );
+
+    test(
+      'parse() text flow parses AI nutrition into imported RecipeModel',
+      () async {
+        final importService = _FakeRecipeImportService();
+        final creditService = _AllowingFakeAiCreditService();
+        final aiService = _CompleterAiService(
+          Completer<Map<String, dynamic>>()..complete({
+            'needsMoreContent': false,
+            'title': 'Protein Oat Pancakes',
+            'description': 'Fluffy oat pancakes.',
+            'servings': 2,
+            'originalLanguage': 'en',
+            'ingredients': [
+              {
+                'name': 'Rolled oats',
+                'quantity': 100,
+                'unit': 'g',
+                'ingredientId': 'rolled_oats',
+              },
+            ],
+            'steps': [
+              {'instruction': 'Blend and cook on skillet.', 'timers': [180]},
+            ],
+            'nutrition': {
+              'calories': 360,
+              'protein': 24,
+              'carbohydrates': 45,
+              'fat': 8,
+              'fiber': 6,
+              'sodium': 220,
+              'basis': 'per_serving',
+              'source': 'ai_estimate',
+              'confidence': 'medium',
+            },
+          }),
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            authStateProvider.overrideWith((ref) => _FakeAuthNotifier(freeUser)),
+            latestRecipeImportJobProvider('user_backup').overrideWith(
+              (ref) => Stream.value(null),
+            ),
+            recipeImportServiceProvider.overrideWithValue(importService),
+            aiCreditServiceProvider.overrideWithValue(creditService),
+            featureFlagServiceProvider.overrideWithValue(_FakeFeatureFlagService()),
+            aiServiceProvider.overrideWithValue(aiService),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(recipeParserControllerProvider.future);
+        await container
+            .read(recipeParserControllerProvider.notifier)
+            .parse(
+              '100g rolled oats, 2 eggs, blend and cook for 3 minutes.',
+              locale: 'en',
+            );
+
+        for (var i = 0;
+            i < 60 && importService.lastStatus != RecipeImportStatus.imported;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+
+        expect(importService.lastStatus, RecipeImportStatus.imported);
+        expect(importService.importedRecipes, hasLength(1));
+        final imported = importService.importedRecipes.single;
+        expect(imported.nutrition, isNotNull);
+        expect(imported.nutrition!.calories, 360.0);
+        expect(imported.nutrition!.protein, 24.0);
+        expect(imported.nutrition!.basis, 'per_serving');
+        expect(imported.nutrition!.source, 'ai_estimate');
+        expect(imported.nutrition!.confidence, 'medium');
+      },
+    );
   });
 }
 
@@ -1029,6 +1129,7 @@ RecipeModel _recipeModel({
   String? relationshipReason,
   String? inspiredByRecipeId,
   String? inspiredByVariationRequest,
+  NutritionInfo? nutrition,
 }) {
   return RecipeModel(
     id: '',
@@ -1060,6 +1161,7 @@ RecipeModel _recipeModel({
     relationshipReason: relationshipReason,
     inspiredByRecipeId: inspiredByRecipeId,
     inspiredByVariationRequest: inspiredByVariationRequest,
+    nutrition: nutrition,
   );
 }
 
@@ -1092,6 +1194,7 @@ class _FakeRecipeImportService implements RecipeImportService {
   final List<String> createdInputs = [];
   final List<RecipeImportStatus> statusUpdates = [];
   final List<String> importedRecipeTitles = [];
+  final List<Recipe> importedRecipes = [];
   int deleteBusyJobsCalls = 0;
   String? lastDeletedIncludeJobId;
   RecipeImportStatus? lastStatus;
@@ -1152,8 +1255,10 @@ class _FakeRecipeImportService implements RecipeImportService {
     String? sourceJobId,
     String? region,
     String? currency,
+    int multiRecipeCount = 1,
   }) async {
     importedRecipeTitles.add(recipe.title);
+    importedRecipes.add(recipe);
     return 'imported_rec_${importedRecipeTitles.length}';
   }
 

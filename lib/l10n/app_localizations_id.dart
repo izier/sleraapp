@@ -8103,4 +8103,207 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatSelectConversationBody => 'Pilih obrolan di kiri atau mulai pesan baru.';
+
+  @override
+  String get landingNavHowItWorks => 'Cara Kerja';
+
+  @override
+  String get landingNavKitchen => 'Dapur';
+
+  @override
+  String get landingNavPrivacy => 'Privasi';
+
+  @override
+  String get landingToggleTheme => 'Ubah tema terang atau gelap';
+
+  @override
+  String get landingHeroLine1 => 'Simpan resep dari mana saja, cocokkan isi dapur, lalu masak langkah demi langkah.';
+
+  @override
+  String get landingHeroSubtitle => 'Impor resep web gratis lewat Schema.org atau Paprika, cek bahan yang sudah ada di rumah, susun daftar belanja dengan estimasi harga lokal, dan masak bebas iklan lengkap dengan timer serta sinkronisasi keluarga.';
+
+  @override
+  String get landingHeroTrust => 'Jelajahi sebagai tamu tanpa akun · Uji coba Plus 14 hari · Tanpa kartu kredit';
+
+  @override
+  String get landingStageModeCapture => 'Tangkap';
+
+  @override
+  String get landingStageModePantry => 'Dapur';
+
+  @override
+  String get landingStageModeCook => 'Masak & Gizi';
+
+  @override
+  String get landingLedgerKicker => 'Alur Dapur Slera';
+
+  @override
+  String get landingLedgerTitle => 'Empat langkah nyata dari menemukan resep sampai membereskan stok dapur.';
+
+  @override
+  String get landingLedgerSubtitle => 'Dibuat untuk dapur rumah sehari-hari—lengkap dengan stok parsial, peringatan alergi, dan portabilitas penuh.';
+
+  @override
+  String get landingLedger1Title => 'Simpan resep tanpa terkunci di aplikasi';
+
+  @override
+  String get landingLedger1Body => 'Impor tautan web Schema.org, arsip Paprika, atau cadangan JSON dengan 0 Sparks, terjemahkan resep gratis, ekspor seluruh koleksi ke JSON atau Markdown kapan saja, atau urai video, foto, dan teks mentah dengan AI.';
+
+  @override
+  String get landingLedger2Title => 'Catatan dapur yang jujur saat stok tidak pasti';
+
+  @override
+  String get landingLedger2Body => 'Isi stok lewat bahan awal, rekam suara gratis, tempel teks, pindai barcode, input manual, atau OCR struk—lengkap dengan pengingat kedaluwarsa, tingkat keyakinan stok, dan peringatan alergi sebelum memasak.';
+
+  @override
+  String get landingLedger3Title => 'Daftar belanja otomatis & estimasi harga lokal';
+
+  @override
+  String get landingLedger3Body => 'Gabungkan kekurangan bahan dari rencana masak, lihat perkiraan biaya dari catatan hargamu sendiri, salin atau buka di toko lokal, lalu pindahkan belanjaan yang sudah dibeli langsung ke dapur.';
+
+  @override
+  String get landingLedger4Title => 'Mode Masak bebas iklan & sinkronisasi rumah tangga';
+
+  @override
+  String get landingLedger4Body => 'Masak dengan video langkah, timer, perintah suara, ubah satuan Metrik/Imperial, catatan penyesuaian ulang, tinjauan pengurangan stok dengan Batal, riwayat Sajian (Plates), serta dapur, belanja, kalender, dan chat resep bersama.';
+
+  @override
+  String get landingSparksKicker => 'Transparansi Slera Sparks';
+
+  @override
+  String get landingSparksTitle => 'Memori dapur inti selalu 0 Sparks.';
+
+  @override
+  String get landingSparksSubtitle => 'Sparks hanya menghitung penguraian AI yang berat—tidak pernah menahan resep tersimpan, cadangan data, atau mode memasak.';
+
+  @override
+  String get landingSparksFreeHeader => 'Selalu 0 Sparks (Gratis selamanya)';
+
+  @override
+  String get landingSparksFreeItems => 'Resep manual · Impor web Schema.org · Impor Paprika & JSON · Ekspor JSON/Markdown 1 ketuk · Terjemahan resep · Suara, barcode & dapur manual · Daftar belanja · Mode Masak bebas iklan';
+
+  @override
+  String get landingSparksPaidHeader => '1–2 Sparks (Penguraian AI & OCR)';
+
+  @override
+  String get landingSparksPaidItems => '1 Spark: impor web/teks/foto tidak terstruktur, OCR struk, adaptasi diet, estimasi harga, saran masak isi dapur, penyelamat rasa · 2 Sparks: impor video TikTok/Reels/Shorts';
+
+  @override
+  String get landingTierFreeTitle => 'Gratis + Uji coba Plus 14 hari';
+
+  @override
+  String get landingTierFreeBody => '1 akun · 1 dapur · 15 Sparks bulanan (batas 5/hari). Akun baru yang memenuhi syarat otomatis mendapat akses Plus 14 hari tanpa kartu kredit.';
+
+  @override
+  String get landingTierPlusTitle => 'Slera Plus';
+
+  @override
+  String get landingTierPlusBody => '2 akun · 1 dapur bersama · 120 Sparks gabungan/bulan (batas 25/hari) · cache resep offline tanpa batas · bebas iklan.';
+
+  @override
+  String get landingTierProTitle => 'Slera Pro';
+
+  @override
+  String get landingTierProBody => '6 akun · 2 dapur bersama · 300 Sparks gabungan/bulan (batas 50/hari) · koordinasi banyak juru masak · bebas iklan.';
+
+  @override
+  String get landingTrustKicker => 'Kepercayaan & Portabilitas';
+
+  @override
+  String get landingTrustTitle => 'Kamu meninjau setiap perubahan sebelum masuk ke dapurmu.';
+
+  @override
+  String get landingTrustPoint1 => 'AI dan OCR struk selalu menampilkan tingkat keyakinan dan meminta persetujuan sebelum mengubah stok dapur.';
+
+  @override
+  String get landingTrustPoint2 => 'Peringatan alergi, pantangan, dan preferensi diet tampil jelas tanpa memakai Sparks.';
+
+  @override
+  String get landingTrustPoint3 => 'Data dapur, daftar belanja, dan kalender rumah tangga tetap privat—profil publik tidak pernah memajang email pribadi.';
+
+  @override
+  String get landingTrustPoint4 => 'Cadangkan dan ekspor seluruh perpustakaan resepmu ke JSON atau Markdown dalam satu ketukan.';
+
+  @override
+  String get landingEcosystemKicker => 'Terhubung ringan dengan Kalre';
+
+  @override
+  String get landingEcosystemTitle => 'Catat kalori dan makro hanya saat kamu mau.';
+
+  @override
+  String get landingEcosystemBody => 'Setelah selesai memasak di Slera, kamu bisa mengirim porsi masakan ke Kalre lewat tautan pasif—akun tetap terpisah dan tidak pernah mencatat otomatis.';
+
+  @override
+  String get landingClosingCta => 'Buat akun gratis';
+
+  @override
+  String get landingFaqKicker => 'Pertanyaan umum';
+
+  @override
+  String get landingFaqTitle => 'Hal yang sering ditanyakan.';
+
+  @override
+  String get landingFaq1Q => 'Bisakah mencoba Slera sebelum membuat akun?';
+
+  @override
+  String get landingFaq1A => 'Bisa. Pilih Jelajahi sebagai Tamu untuk melihat resep, mengecek rincian bahan, dan langsung mencoba Mode Masak tanpa mendaftar.';
+
+  @override
+  String get landingFaq2Q => 'Apa yang terjadi setelah uji coba Plus 14 hari berakhir?';
+
+  @override
+  String get landingFaq2A => 'Tidak ada tagihan otomatis karena tidak memakai kartu kredit. Akun kembali ke paket Gratis sambil tetap menyimpan semua resep, daftar dapur, daftar belanja, Mode Masak, dan 15 Sparks bulanan.';
+
+  @override
+  String get landingFaq3Q => 'Mengapa ada impor 0 Sparks dan ada yang 1–2 Sparks?';
+
+  @override
+  String get landingFaq3A => 'Situs dengan data Schema.org, file Paprika, terjemahan, dan ekspor diproses langsung tanpa memanggil AI generatif sehingga selalu 0 Sparks. Sparks hanya dipakai untuk penguraian AI tak terstruktur, OCR struk, dan video.';
+
+  @override
+  String get landingFaq4Q => 'Bagaimana cara kerja dapur bersama rumah tangga?';
+
+  @override
+  String get landingFaq4A => 'Paket Plus (hingga 2 akun) dan Pro (hingga 6 akun) berbagi stok dapur, daftar belanja, kalender masak, chat berbagi resep, dan kuota Sparks gabungan secara langsung.';
+
+  @override
+  String get authReqMinLength => 'Minimal 8 karakter';
+
+  @override
+  String get authReqUppercase => 'Huruf besar (A-Z)';
+
+  @override
+  String get authReqNumber => 'Angka (0-9)';
+
+  @override
+  String get authReqSymbol => 'Simbol / khusus (@#\$...)';
+
+  @override
+  String get authPasswordsMatch => 'Kata sandi cocok';
+
+  @override
+  String get authPasswordsMismatch => 'Kata sandi tidak cocok';
+
+  @override
+  String get authTermsAndWord => ' dan ';
+
+  @override
+  String get expiryExpired => 'Kedaluwarsa';
+
+  @override
+  String get expiryToday => 'Kedaluwarsa Hari Ini';
+
+  @override
+  String get expiryTomorrow => 'Kedaluwarsa Besok';
+
+  @override
+  String expiryInDays(int days) {
+    return 'Kedaluwarsa $days hari lagi';
+  }
+
+  @override
+  String get priceFree => 'Gratis';
+
+  @override
+  String get perServingShort => 'porsi';
 }

@@ -54,6 +54,7 @@ class RecipeLibraryExportService {
       if (recipe.mainImageUrl != null) 'mainImageUrl': recipe.mainImageUrl,
       'imageUrls': recipe.imageUrls,
       'createdAt': recipe.createdAt.toUtc().toIso8601String(),
+      if (recipe.nutrition != null) 'nutrition': recipe.nutrition!.toMap(),
       'ingredients': recipe.ingredients.map(_ingredientToMap).toList(),
       'steps': recipe.steps.map(_stepToMap).toList(),
     };

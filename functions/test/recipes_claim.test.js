@@ -4,6 +4,7 @@ const {
   evaluateRecipeClaim,
   cleanParsedRecipeImport,
   cleanPublicVariationRecipe,
+  findMatchingExistingRecipeDoc,
 } = require("../src/recipes");
 
 describe("Creator Recipe Claim Validation Tests", () => {
@@ -193,5 +194,116 @@ describe("Creator Recipe Claim Validation Tests", () => {
     assert.deepEqual(cleaned.recipe.imageUrls, [
       "https://cdn.example.com/dish-side.jpg",
     ]);
+  });
+
+  it("findMatchingExistingRecipeDoc allows multi-recipe compilations sharing sourceUrl to create distinct docs per title", () => {
+    const doc1 = {
+      id: "doc_level_1",
+      data: () => ({title: "Level 1: Classic Buffalo Chicken Wings"}),
+    };
+
+    // Second recipe from the same YouTube compilation must NOT collapse onto doc_level_1.
+    const matchForLevel2 = findMatchingExistingRecipeDoc(
+        [doc1],
+        "Level 2: Sweet Chili Glazed Chicken Wings",
+        true,
+    );
+    assert.equal(matchForLevel2, null);
+
+    // Re-importing the exact same recipe title MUST still deduplicate to doc_level_1.
+    const matchForLevel1 = findMatchingExistingRecipeDoc(
+        [doc1],
+        "Level 1: Classic Buffalo Chicken Wings",
+        true,
+    );
+    assert.equal(matchForLevel1 && matchForLevel1.id, "doc_level_1");
+
+    // Single-recipe non-multi import continues to deduplicate by URL when 1 doc exists.
+    const singleMatch = findMatchingExistingRecipeDoc(
+        [doc1],
+        "Slightly Different Title",
+        false,
+    );
+    assert.equal(singleMatch && singleMatch.id, "doc_level_1");
+  });
+
+  it("cleanParsedRecipeImport sanitizes and preserves valid nutrition maps", () => {
+    const cleaned = cleanParsedRecipeImport(
+        {
+          title: "Teriyaki Salmon",
+          ingredients: [{name: "salmon", quantity: 200, unit: "g"}],
+          steps: [{instruction: "Pan sear salmon for 5 minutes."}],
+          nutrition: {
+            calories: 440,
+            protein: 36,
+            carbohydrates: 12,
+            fat: 26,
+            fiber: 1.5,
+            sodium: 590,
+            nutriScore: "B",
+            ecoScore: "unknown",
+            basis: "per_serving",
+            source: "ai_estimate",
+            confidence: "medium",
+            extraKey: "ignored",
+          },
+        },
+        {authorId: "uid_importer", visibility: "private"},
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.ok(cleaned.recipe.nutrition);
+    assert.equal(cleaned.recipe.nutrition.calories, 440);
+    assert.equal(cleaned.recipe.nutrition.protein, 36);
+    assert.equal(cleaned.recipe.nutrition.nutriScore, "b");
+    assert.equal(cleaned.recipe.nutrition.ecoScore, undefined);
+    assert.equal(cleaned.recipe.nutrition.extraKey, undefined);
+    assert.equal(cleaned.recipe.nutrition.basis, "per_serving");
+    assert.equal(cleaned.recipe.nutrition.source, "ai_estimate");
+    assert.equal(cleaned.recipe.nutrition.confidence, "medium");
+
+    const invalidNutrition = cleanParsedRecipeImport(
+        {
+          title: "Plain Toast",
+          ingredients: [{name: "bread", quantity: 1, unit: "slice"}],
+          steps: [{instruction: "Toast bread."}],
+          nutrition: {nutriScore: "a"},
+        },
+        {authorId: "uid_importer", visibility: "private"},
+    );
+    assert.equal(invalidNutrition.recipe.nutrition, undefined);
+  });
+
+  it("cleanPublicVariationRecipe sanitizes and preserves valid nutrition maps", () => {
+    const cleaned = cleanPublicVariationRecipe(
+        {
+          title: "Lower Calorie Chicken Rice",
+          ingredients: [{name: "chicken breast", quantity: 180, unit: "g"}],
+          steps: [{instruction: "Steam chicken and serve."}],
+          nutrition: {
+            calories: 320,
+            protein: 34,
+            carbohydrates: 28,
+            fat: 7,
+            basis: "per_serving",
+            source: "ai_estimate",
+            confidence: "high",
+          },
+        },
+        {servings: 2, originalLanguage: "en", imageUrls: []},
+        {
+          parentRecipeId: "parent_1",
+          variationKind: "template",
+          goalKey: "lower_calorie",
+          goal: "Lower calorie",
+        },
+    );
+
+    assert.equal(cleaned.error, null);
+    assert.ok(cleaned.recipe.nutrition);
+    assert.equal(cleaned.recipe.nutrition.calories, 320);
+    assert.equal(cleaned.recipe.nutrition.basis, "per_serving");
+    assert.equal(cleaned.recipe.nutrition.source, "ai_estimate");
+    assert.equal(cleaned.recipe.nutrition.confidence, "high");
   });
 });

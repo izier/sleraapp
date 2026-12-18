@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,13 @@ class SleraApp extends ConsumerStatefulWidget {
 class _SleraAppState extends ConsumerState<SleraApp> {
   late final PantryExpiryNotificationScheduler _pantryExpiryScheduler;
   StreamSubscription<Uri?>? _homeWidgetSubscription;
+  bool _notificationsInitialized = false;
+
+  void _ensureNotificationsInitialized() {
+    if (_notificationsInitialized) return;
+    _notificationsInitialized = true;
+    unawaited(_initNotifications());
+  }
 
   @override
   void initState() {
@@ -52,13 +60,16 @@ class _SleraAppState extends ConsumerState<SleraApp> {
         return ref.read(notificationServiceProvider).checkExpiringItems(lines);
       },
     );
-    unawaited(_initNotifications());
-    unawaited(_initHomeWidgetDeepLinks());
-    unawaited(_initAds());
+    final initialUserId = ref.read(currentUserIdProvider);
+    if (!kIsWeb) {
+      _ensureNotificationsInitialized();
+      unawaited(_initHomeWidgetDeepLinks());
+      unawaited(_initAds());
+    } else if (initialUserId != null) {
+      _ensureNotificationsInitialized();
+    }
     unawaited(
-      ref
-          .read(inAppBillingServiceProvider)
-          .syncAuthUser(ref.read(currentUserIdProvider)),
+      ref.read(inAppBillingServiceProvider).syncAuthUser(initialUserId),
     );
   }
 
@@ -119,17 +130,17 @@ class _SleraAppState extends ConsumerState<SleraApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen<String?>(currentUserIdProvider, (previous, next) {
+      if (next != null) {
+        _ensureNotificationsInitialized();
+      }
       if (previous != next) {
         unawaited(ref.read(inAppBillingServiceProvider).syncAuthUser(next));
       }
     });
 
-    ref.listen(pantryLinesProvider, (previous, next) {
-      next.whenData((lines) {
-        _pantryExpiryScheduler.schedule(lines);
-      });
-    });
-
+    final isSignedIn = ref.watch(
+      currentUserIdProvider.select((id) => id != null),
+    );
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
@@ -157,7 +168,9 @@ class _SleraAppState extends ConsumerState<SleraApp> {
           data: mediaQuery.copyWith(textScaler: clampedScaler),
           child: Stack(
             children: [
-              const _KitchenHomeWidgetSyncMount(),
+              if (!kIsWeb) const _KitchenHomeWidgetSyncMount(),
+              if (!kIsWeb || isSignedIn)
+                _PantryExpiryListenerMount(scheduler: _pantryExpiryScheduler),
               _SharedRecipeIntentListener(child: child ?? const SizedBox()),
               const CookingPipOverlay(),
             ],
@@ -165,6 +178,24 @@ class _SleraAppState extends ConsumerState<SleraApp> {
         );
       },
     );
+  }
+}
+
+class _PantryExpiryListenerMount extends ConsumerWidget {
+  const _PantryExpiryListenerMount({required this.scheduler});
+
+  final PantryExpiryNotificationScheduler scheduler;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentLines = ref.read(pantryLinesProvider).asData?.value;
+    if (currentLines != null) {
+      scheduler.schedule(currentLines);
+    }
+    ref.listen(pantryLinesProvider, (previous, next) {
+      next.whenData(scheduler.schedule);
+    });
+    return const SizedBox.shrink();
   }
 }
 

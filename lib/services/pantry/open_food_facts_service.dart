@@ -13,7 +13,7 @@ class OpenFoodFactsService {
   final Dio _dio;
 
   static const _productBaseUrl = 'https://world.openfoodfacts.org/api/v2/product';
-  static const _searchBaseUrl = 'https://world.openfoodfacts.org/api/v2/search';
+  static const _searchBaseUrl = 'https://search.openfoodfacts.org/search';
   static const _legacySearchBaseUrl = 'https://world.openfoodfacts.org/cgi/search.pl';
   static const _userAgent = 'Slera - CrossPlatform - Version 1.0.0 - https://slera.app';
   static const int _maxCacheSize = 150;
@@ -129,15 +129,12 @@ class OpenFoodFactsService {
         'code,product_name,product_name_en,product_name_id,product_name_$resolvedLang,generic_name,generic_name_en,generic_name_id,brands,categories,image_url,image_front_url,image_small_url,quantity,ingredients_text,ingredients_text_en,ingredients_text_id,allergens_tags,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,nutriments,serving_size,stores,labels_tags';
 
     try {
-      // Primary: CGI full-text search endpoint supports `search_terms` reliably
-      // (OpenFoodFacts /api/v2/search ignores `search_terms` and falls back to popular/FR items).
+      // Primary: OpenFoodFacts Search-a-licious API supports full-text `q` with
+      // native CORS support on Web (unlike /api/v2/search which ignores `search_terms`).
       var data = await _fetchJson(
-        _legacySearchBaseUrl,
+        _searchBaseUrl,
         queryParameters: {
-          'search_terms': cleanQuery,
-          'search_simple': 1,
-          'action': 'process',
-          'json': 1,
+          'q': cleanQuery,
           'lc': resolvedLang,
           'fields': requestedFields,
           'page_size': limit,
@@ -145,11 +142,15 @@ class OpenFoodFactsService {
         },
       );
 
-      if (data is! Map<String, dynamic> || data['products'] == null) {
+      if (data is! Map<String, dynamic> ||
+          (data['hits'] == null && data['products'] == null)) {
         data = await _fetchJson(
-          _searchBaseUrl,
+          _legacySearchBaseUrl,
           queryParameters: {
             'search_terms': cleanQuery,
+            'search_simple': 1,
+            'action': 'process',
+            'json': 1,
             'lc': resolvedLang,
             'fields': requestedFields,
             'page_size': limit,
@@ -160,16 +161,30 @@ class OpenFoodFactsService {
 
       if (data is! Map<String, dynamic>) return [];
 
-      final productsJson = data['products'] as List<dynamic>? ?? [];
+      final productsJson =
+          (data['hits'] as List<dynamic>?) ??
+          (data['products'] as List<dynamic>?) ??
+          const [];
       final parsed = <OpenFoodFactsProduct>[];
 
       for (final item in productsJson) {
         if (item is Map<String, dynamic>) {
-          final code = item['code']?.toString() ?? item['_id']?.toString() ?? '';
+          final normalizedItem = Map<String, dynamic>.from(item);
+          final rawBrands = normalizedItem['brands'];
+          if (rawBrands is List) {
+            normalizedItem['brands'] = rawBrands
+                .map((b) => b.toString().replaceFirst(RegExp(r'^[a-z]{2}:'), '').trim())
+                .where((b) => b.isNotEmpty)
+                .join(', ');
+          }
+          final code =
+              normalizedItem['code']?.toString() ??
+              normalizedItem['_id']?.toString() ??
+              '';
           if (code.isNotEmpty) {
             final product = OpenFoodFactsProductModel.fromOffJson(
               code,
-              item,
+              normalizedItem,
               preferredLanguageCode: resolvedLang,
             );
             parsed.add(product);

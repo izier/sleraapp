@@ -307,5 +307,44 @@ void main() {
       expect(roundTripped[0]['videoEndTimestamp'], 14);
       expect(roundTripped[1]['videoEndTimestamp'], isNull);
     });
+
+    test('round-trips nutrition map with basis, source, and confidence', () {
+      final recipe = RecipeModel.fromMap('nutr_1', {
+        'title': 'Grilled Chicken Salad',
+        'description': 'High protein salad',
+        'ingredients': [],
+        'steps': [],
+        'authorId': 'user1',
+        'createdAt': DateTime(2026, 6, 1),
+        'servings': 2,
+        'sourceType': 'manual',
+        'originalLanguage': 'en',
+        'nutrition': {
+          'calories': 390,
+          'protein': 38.0,
+          'carbohydrates': 14.0,
+          'fat': 19.0,
+          'fiber': 5.0,
+          'sodium': 410.0,
+          'basis': 'per_serving',
+          'source': 'manual',
+          'confidence': 'high',
+        },
+      });
+
+      expect(recipe.nutrition, isNotNull);
+      expect(recipe.nutrition!.calories, 390.0);
+      expect(recipe.nutrition!.protein, 38.0);
+      expect(recipe.nutrition!.basis, 'per_serving');
+      expect(recipe.nutrition!.source, 'manual');
+      expect(recipe.nutrition!.confidence, 'high');
+
+      final map = recipe.toMap();
+      final nutritionMap = map['nutrition'] as Map<String, dynamic>;
+      expect(nutritionMap['calories'], 390.0);
+      expect(nutritionMap['basis'], 'per_serving');
+      expect(nutritionMap['source'], 'manual');
+      expect(nutritionMap['confidence'], 'high');
+    });
   });
 }

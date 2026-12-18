@@ -9,7 +9,7 @@ import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/auth/presentation/pages/landing_page.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
-import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/ds/slera_ds.dart';
 
 class MockAppSettingsNotifier extends AppSettingsNotifier {
   MockAppSettingsNotifier([this._locale = const Locale('en')]);
@@ -151,24 +151,43 @@ void main() {
             )!;
 
             expect(tester.takeException(), isNull);
-            // Web top navbar elements
-            expect(find.text(t.appName), findsOneWidget);
+            // Web top navbar elements (lowercase brand wordmark from brand kit)
+            expect(find.text('slera'), findsWidgets);
             expect(find.text(t.login), findsOneWidget);
-            expect(find.text(t.browseAsGuest), findsNWidgets(2));
+            expect(find.text(t.browseAsGuest), findsOneWidget);
             // Intrinsic-width Get Started CTA
             final getStartedFinder = find.ancestor(
-              of: find.text(t.getStarted),
+              of: find.text(t.getStarted).first,
               matching: find.byType(SleraButton),
             );
-            expect(getStartedFinder, findsOneWidget);
+            expect(getStartedFinder, findsWidgets);
             expect(
-              tester.getSize(getStartedFinder).width,
+              tester.getSize(getStartedFinder.first).width,
               lessThan(340.0),
             );
-            // All 4 step selector tabs are visible
-            expect(find.text(t.landingStepPantryTitle), findsOneWidget);
-            expect(find.text(t.landingStepShoppingTitle), findsOneWidget);
-            expect(find.text(t.landingStepCookingTitle), findsOneWidget);
+            // All 3 stage mode tabs are visible
+            final stageControl = find.byType(SleraSegmentedControl<int>);
+            expect(
+              find.descendant(
+                of: stageControl,
+                matching: find.text(t.landingStageModeCapture),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: stageControl,
+                matching: find.text(t.landingStageModePantry),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: stageControl,
+                matching: find.text(t.landingStageModeCook),
+              ),
+              findsOneWidget,
+            );
           },
         );
       }
@@ -197,10 +216,15 @@ void main() {
       )!;
 
       // Initially on step 0 (Capture)
-      expect(find.text(t.landingMockScraperPreview), findsOneWidget);
+      expect(
+        find.byKey(const Key('landing_capture_preview_card')),
+        findsOneWidget,
+      );
+      expect(find.text(t.landingParsedResultTitle), findsOneWidget);
+      expect(find.text(t.cookCardFooterTagline), findsWidgets);
 
       // Tap step 1 (Pantry)
-      await tester.tap(find.text(t.landingStepPantryTitle).first);
+      await tester.tap(find.text(t.landingStageModePantry).first);
       await tester.pumpAndSettle();
       expect(find.text(t.landingMockCabinetInventory), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -230,7 +254,7 @@ void main() {
         final t = AppLocalizations.of(
           tester.element(find.byType(LandingPage)),
         )!;
-        expect(find.text(t.login), findsNothing);
+        expect(find.text(t.login), findsOneWidget);
         expect(find.text(t.getStarted), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
@@ -263,7 +287,80 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(DropdownButton<Locale>), findsOneWidget);
+        expect(find.byKey(const Key('landing_lang_toggle')), findsOneWidget);
+        expect(find.text('ID'), findsOneWidget);
+        expect(find.text('EN'), findsOneWidget);
+      },
+    );
+
+    testWidgets('serving multiplier and FAQ disclosure toggle work interactively', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        _buildLandingHarness(
+          locale: const Locale('en'),
+          theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final t = AppLocalizations.of(
+        tester.element(find.byType(LandingPage)),
+      )!;
+
+      // Default 1x serving multiplier displays 2 serv cost ($3.80 · 2 serv)
+      expect(find.text('\$3.80 · 2 ${t.perServingShort}'), findsOneWidget);
+      await tester.tap(find.text('2×'));
+      await tester.pumpAndSettle();
+      expect(find.text('\$7.60 · 4 ${t.perServingShort}'), findsOneWidget);
+
+      // FAQ disclosure expands on tap
+      await tester.ensureVisible(find.text(t.landingFaq1Q));
+      await tester.tap(find.text(t.landingFaq1Q));
+      await tester.pumpAndSettle();
+      expect(find.text(t.landingFaq1A), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'renders editorial ledger, Sparks transparency, trust, ecosystem & closing CTA at 1280x800 and 320x568',
+      (tester) async {
+        for (final size in const [Size(1280, 800), Size(320, 568)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          await tester.pumpWidget(
+            _buildLandingHarness(
+              locale: const Locale('en'),
+              theme: appLightTheme.copyWith(
+                extensions: [AppThemeExtension.light],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final t = AppLocalizations.of(
+            tester.element(find.byType(LandingPage)),
+          )!;
+
+          expect(find.text(t.landingLedgerKicker.toUpperCase()), findsOneWidget);
+          expect(find.text(t.landingSparksTitle), findsOneWidget);
+          expect(find.text(t.landingTrustTitle), findsOneWidget);
+          expect(find.text(t.landingEcosystemTitle), findsOneWidget);
+          expect(find.text(t.landingClosingCta), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

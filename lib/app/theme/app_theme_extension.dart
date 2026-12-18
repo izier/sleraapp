@@ -36,6 +36,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     required this.infoText,
     required this.aiBg,
     required this.aiText,
+    this.bgGrouped = AppColors.bgGroupedLight,
+    this.glassBg = AppColors.glassLight,
+    this.glassBorder = AppColors.glassBorderLight,
   });
 
   final Color bgColor;
@@ -66,6 +69,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
   final Color infoText;
   final Color aiBg;
   final Color aiText;
+  final Color bgGrouped;
+  final Color glassBg;
+  final Color glassBorder;
 
   /// Resolves [AppThemeExtension] safely from [context], falling back to the
   /// matching brightness preset if a standalone test widget didn't attach one.
@@ -135,6 +141,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     infoText: AppColors.infoTextDark,
     aiBg: AppColors.aiSurfaceDark,
     aiText: AppColors.aiTextDark,
+    bgGrouped: AppColors.bgGroupedDark,
+    glassBg: AppColors.glassDark,
+    glassBorder: AppColors.glassBorderDark,
   );
 
   @override
@@ -167,6 +176,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     Color? infoText,
     Color? aiBg,
     Color? aiText,
+    Color? bgGrouped,
+    Color? glassBg,
+    Color? glassBorder,
   }) {
     return AppThemeExtension(
       bgColor: bgColor ?? this.bgColor,
@@ -197,6 +209,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       infoText: infoText ?? this.infoText,
       aiBg: aiBg ?? this.aiBg,
       aiText: aiText ?? this.aiText,
+      bgGrouped: bgGrouped ?? this.bgGrouped,
+      glassBg: glassBg ?? this.glassBg,
+      glassBorder: glassBorder ?? this.glassBorder,
     );
   }
 
@@ -240,6 +255,9 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       infoText: Color.lerp(infoText, other.infoText, t)!,
       aiBg: Color.lerp(aiBg, other.aiBg, t)!,
       aiText: Color.lerp(aiText, other.aiText, t)!,
+      bgGrouped: Color.lerp(bgGrouped, other.bgGrouped, t)!,
+      glassBg: Color.lerp(glassBg, other.glassBg, t)!,
+      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
     );
   }
 }

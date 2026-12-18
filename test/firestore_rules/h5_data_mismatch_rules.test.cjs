@@ -973,6 +973,137 @@ describe('H5 Firestore data contract mismatch rules', function () {
     );
     await assertFails(deleteDoc(bobSessionRef));
   });
+
+  it('validates optional Recipe.nutrition maps on create and update', async () => {
+    const aliceDb = authed('alice');
+    const recipeRef = doc(aliceDb, 'recipes/manual_nutrition_1');
+    const validNutrition = {
+      calories: 480,
+      protein: 32.5,
+      carbohydrates: 44,
+      fat: 18,
+      saturatedFat: null,
+      fiber: 6.5,
+      sugar: 5,
+      sodium: 620,
+      nutriScore: 'b',
+      novaGroup: 2,
+      ecoScore: 'a',
+      servingSize: '1 bowl (320g)',
+      basis: 'per_serving',
+      source: 'ai_estimate',
+      confidence: 'medium',
+    };
+
+    // Valid nutrition map on create
+    await assertSucceeds(
+      setDoc(
+        recipeRef,
+        importedRecipe({
+          id: 'manual_nutrition_1',
+          sourceType: 'manual',
+          visibility: 'public',
+          nutrition: validNutrition,
+        }),
+      ),
+    );
+
+    // Valid nutrition update (including null optional fields and manual source)
+    await assertSucceeds(
+      updateDoc(recipeRef, {
+        nutrition: {
+          calories: 510,
+          protein: 35,
+          carbohydrates: 45,
+          fat: 19,
+          fiber: null,
+          sodium: null,
+          basis: 'per_serving',
+          source: 'manual',
+          confidence: 'high',
+        },
+      }),
+    );
+
+    // Valid update clearing nutrition to null
+    await assertSucceeds(
+      updateDoc(recipeRef, {
+        nutrition: null,
+      }),
+    );
+
+    // Reject unknown keys inside nutrition map
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'recipes/manual_nutrition_unknown_key'),
+        importedRecipe({
+          id: 'manual_nutrition_unknown_key',
+          sourceType: 'manual',
+          visibility: 'public',
+          nutrition: {
+            ...validNutrition,
+            cholesterol: 45,
+          },
+        }),
+      ),
+    );
+
+    // Reject out-of-range calories (negative or > 100000)
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          calories: -10,
+          protein: 10,
+          carbohydrates: 20,
+          fat: 5,
+        },
+      }),
+    );
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          calories: 100001,
+          protein: 10,
+          carbohydrates: 20,
+          fat: 5,
+        },
+      }),
+    );
+
+    // Reject invalid enums (basis, source, confidence, nutriScore)
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          ...validNutrition,
+          basis: 'per_cup',
+        },
+      }),
+    );
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          ...validNutrition,
+          source: 'random_blog',
+        },
+      }),
+    );
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          ...validNutrition,
+          confidence: 'certain',
+        },
+      }),
+    );
+    await assertFails(
+      updateDoc(recipeRef, {
+        nutrition: {
+          ...validNutrition,
+          nutriScore: 'unknown',
+        },
+      }),
+    );
+  });
 });
 
 function chatRoom() {

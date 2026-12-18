@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "2.0.0",
+  "designSystem": "Editorial Liquid Minimalism",
+  "architecture": {
+    "firebaseProjects": {
+      "kalre": "kalreapp",
+      "slera": "sleraapp",
+      "strictlySeparate": true,
+      "autoSyncCookedMeals": false
+    },
+    "handoffProtocol": "handoff=v1"
+  },
+  "brands": {
+    "kalre": {
+      "name": "Kalre",
+      "wordmark": "kalre",
+      "domain": "Eat & Track",
+      "webOrigin": "https://kalre.web.app",
+      "taglines": {
+        "en": "Snap it. Track it.",
+        "id": "Foto. Catat."
+      },
+      "accent": {
+        "primary": "#FF861A",
+        "light": {
+          "accessibleText": "#B84A00",
+          "accessibleTextStrong": "#9E3F00",
+          "softSurface": "rgba(255, 134, 26, 0.12)"
+        },
+        "dark": {
+          "accessibleText": "#FF9436",
+          "accessibleTextStrong": "#FFB066",
+          "softSurface": "rgba(255, 134, 26, 0.14)"
+        }
+      }
+    },
+    "slera": {
+      "name": "Slera",
+      "wordmark": "slera",
+      "domain": "Plan & Cook",
+      "webOrigin": "https://slera.web.app",
+      "taglines": {
+        "en": "See it. Cook it.",
+        "id": "Lihat. Masak."
+      },
+      "accent": {
+        "primary": "#FF383C",
+        "light": {
+          "accessibleText": "#C81E24",
+          "accessibleTextStrong": "#9E0B10",
+          "softSurface": "rgba(255, 56, 60, 0.12)"
+        },
+        "dark": {
+          "accessibleText": "#FF7A7D",
+          "accessibleTextStrong": "#FFB0B2",
+          "softSurface": "rgba(255, 56, 60, 0.14)"
+        }
+      }
+    }
+  },
+  "palette": {
+    "monochromeRatio": "90% monochrome / 10% brand accent",
+    "defaultTheme": "light",
+    "light": {
+      "bg": "#FFFFFF",
+      "bgGrouped": "#F5F5F7",
+      "surface": "#FFFFFF",
+      "surfaceMuted": "#EFEFF2",
+      "surfaceElevated": "#FFFFFF",
+      "border": "rgba(9, 9, 11, 0.08)",
+      "borderStrong": "rgba(9, 9, 11, 0.14)",
+      "textPrimary": "#09090B",
+      "textSecondary": "#52525B",
+      "textTertiary": "#8E8E93"
+    },
+    "dark": {
+      "bg": "#09090B",
+      "bgGrouped": "#121215",
+      "surface": "#18181B",
+      "surfaceMuted": "#242429",
+      "surfaceElevated": "#27272C",
+      "border": "rgba(255, 255, 255, 0.10)",
+      "borderStrong": "rgba(255, 255, 255, 0.16)",
+      "textPrimary": "#FAFAFA",
+      "textSecondary": "#A1A1AA",
+      "textTertiary": "#71717A"
+    },
+    "semantic": {
+      "light": {
+        "success": "#146C3B",
+        "successSurface": "#EAF7F0",
+        "warning": "#9A5800",
+        "warningSurface": "#FFF6E5",
+        "danger": "#C8232C",
+        "dangerSurface": "#FFF0F1",
+        "info": "#1D4ED8",
+        "infoSurface": "#EFF5FF"
+      },
+      "dark": {
+        "success": "#52D98A",
+        "successSurface": "#132A1C",
+        "warning": "#FFC44D",
+        "warningSurface": "#2D220D",
+        "danger": "#FF6B70",
+        "dangerSurface": "#2E1416",
+        "info": "#7AB2FF",
+        "infoSurface": "#10243E"
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": "Plus Jakarta Sans",
+    "webFontStack": "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "flutterWeights": [400, 500, 600, 700, 800],
+    "scale": {
+      "heroDisplay": { "cssSize": "clamp(36px, 5.5vw, 60px)", "weight": 800, "tracking": "-0.045em", "lineHeight": 1.06 },
+      "largeTitle": { "px": 32, "weight": 700, "tracking": "-0.035em", "lineHeight": 1.15 },
+      "title1": { "px": 24, "weight": 700, "tracking": "-0.03em", "lineHeight": 1.2 },
+      "title2": { "px": 20, "weight": 700, "tracking": "-0.025em", "lineHeight": 1.25 },
+      "title3": { "px": 17, "weight": 600, "tracking": "-0.02em", "lineHeight": 1.3 },
+      "body": { "px": 16, "weight": 400, "tracking": "-0.01em", "lineHeight": 1.48 },
+      "callout": { "px": 15, "weight": 500, "tracking": "-0.01em", "lineHeight": 1.45 },
+      "subhead": { "px": 14, "weight": 500, "tracking": "-0.005em", "lineHeight": 1.4 },
+      "caption": { "px": 12, "weight": 500, "tracking": "0em", "lineHeight": 1.35 },
+      "overline": { "px": 11, "weight": 700, "tracking": "0.06em", "lineHeight": 1.2 }
+    },
+    "displayTracking": {
+      "rangeEm": ["-0.035em", "-0.06em"],
+      "heroEm": "-0.045em",
+      "wordmarkEm": "-0.055em",
+      "headingEm": "-0.035em",
+      "flutterScalePt": {
+        "largeTitle32": -1.12,
+        "title1_24": -0.72,
+        "title2_20": -0.5,
+        "title3_17": -0.34
+      }
+    },
+    "numericFigures": {
+      "css": "tabular-nums",
+      "flutter": "FontFeature.tabularFigures()"
+    }
+  },
+  "radii": {
+    "controlPx": 12,
+    "cardPx": 20,
+    "stagePx": 28,
+    "sheetPx": 28,
+    "pillPx": 999
+  },
+  "motion": {
+    "durationMs": 240,
+    "fastDurationMs": 160,
+    "easingCss": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "curveFlutter": "Cubic(0.22, 1.0, 0.36, 1.0)"
+  },
+  "pattern": {
+    "brandLatticeOpacity": 0.045,
+    "brandLatticeDescription": "4.5% opacity geometric lattice derived from twin-arc K (Kalre) and twin-petal S (Slera) marks"
+  },
+  "chrome": {
+    "frostedNav": {
+      "lightBackground": "rgba(255, 255, 255, 0.78)",
+      "darkBackground": "rgba(24, 24, 27, 0.76)",
+      "backdropBlurPx": 24,
+      "borderWidthPx": 1,
+      "lightBorder": "rgba(9, 9, 11, 0.08)",
+      "darkBorder": "rgba(255, 255, 255, 0.12)",
+      "floatingPillRadiusPx": 999
+    },
+    "layout": {
+      "headerHeightPx": 64,
+      "desktopBreakpointPx": 1024,
+      "tabletBreakpointPx": 768,
+      "desktopSidebarWidthPx": 252,
+      "tabletRailWidthPx": 76,
+      "mobileBottomClearancePx": 104,
+      "authCardMaxWidthPx": 420
+    }
+  },
+  "primitives": [
+    "BrandMark",
+    "BrandLatticeBackdrop",
+    "AdaptiveAppShell",
+    "PageHeader",
+    "SurfaceCard",
+    "GroupedSection",
+    "ListRow",
+    "SegmentedControl",
+    "FilterChipBar",
+    "Button",
+    "MetricTile",
+    "MacroProgressBar",
+    "UniversalCaptureBar",
+    "BottomSheetModal",
+    "EmptyStateView",
+    "StatusBanner"
+  ],
+  "contracts": {
+    "NutritionEstimate": {
+      "fields": {
+        "calories": { "type": "number", "min": 0, "max": 100000, "unit": "kcal", "required": true, "kalreField": "totals.calories", "sleraField": "nutrition.calories" },
+        "protein": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.proteinG", "sleraField": "nutrition.protein" },
+        "carbohydrates": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.carbsG", "sleraField": "nutrition.carbohydrates" },
+        "fat": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.fatG", "sleraField": "nutrition.fat" },
+        "fiber": { "type": ["number", "null"], "min": 0, "max": 5000, "unit": "g", "required": false, "kalreField": "totals.fiberG", "sleraField": "nutrition.fiber" },
+        "sodium": { "type": ["number", "null"], "min": 0, "max": 100000, "unit": "mg", "required": false, "kalreField": null, "sleraField": "nutrition.sodium" },
+        "basis": { "type": "string", "enum": ["per_serving", "per_100g", "per_recipe"], "required": true, "kalreField": "handoff.nutrition.basis", "sleraField": "nutrition.basis" },
+        "source": { "type": "string", "enum": ["tkpi", "usda", "kalre_catalog", "off", "bpom_ocr", "ai_estimate", "manual"], "required": true, "kalreField": "items[].evidence.source", "sleraField": "nutrition.source" },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"], "required": true, "kalreField": "confidence", "sleraField": "nutrition.confidence" }
+      }
+    },
+    "IngredientItem": {
+      "fields": {
+        "name": { "type": "string", "minLength": 1, "required": true, "kalreField": "items[].name", "sleraField": "ingredients[].name" },
+        "ingredientId": { "type": ["string", "null"], "pattern": "^[a-z0-9_]+$", "required": false, "kalreField": "items[].evidence.code", "sleraField": "ingredients[].ingredientId" },
+        "quantity": { "type": "number", "min": 0, "required": true, "kalreField": "items[].portionFactor", "sleraField": "ingredients[].quantity" },
+        "unit": { "type": "string", "required": true, "kalreField": "items[].portion", "sleraField": "ingredients[].unit" },
+        "grams": { "type": ["number", "null"], "min": 0, "required": false, "kalreField": "items[].evidence.estimatedGrams", "sleraField": null },
+        "note": { "type": ["string", "null"], "required": false, "kalreField": "items[].evidence.preparation", "sleraField": "ingredients[].note" }
+      }
+    },
+    "UserPreferences": {
+      "fields": {
+        "language": { "type": "string", "enum": ["id", "en"], "required": true, "kalreField": "user.language", "sleraField": "appLocale" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"], "required": true, "kalreField": "themeStore", "sleraField": "themeMode" },
+        "dietaryTags": { "type": "array", "items": "string", "required": true, "kalreField": "user.dietaryPreferences", "sleraField": "dietaryTags" },
+        "allergens": { "type": "array", "items": "string", "required": true, "kalreField": "user.dietaryPreferences", "sleraField": "allergens" },
+        "region": { "type": "string", "required": true, "kalreField": "user.mealRegion", "sleraField": "user.location" },
+        "currency": { "type": "string", "required": true, "kalreField": "user.foodBudget.currency", "sleraField": "costSidecar.currency" }
+      }
+    },
+    "EntitlementState": {
+      "fields": {
+        "app": { "type": "string", "enum": ["kalre", "slera"], "required": true },
+        "tier": { "type": "string", "enum": ["free", "trial", "plus", "pro", "admin"], "required": true, "kalreField": "aiQuota + isAdmin", "sleraField": "SubscriptionTier" },
+        "status": { "type": "string", "enum": ["active", "expired", "revoked", "none"], "required": true, "kalreField": "accessStatus", "sleraField": "SubscriptionStatus" },
+        "source": { "type": "string", "enum": ["trial", "stars", "revenuecat", "iap", "manual", "none"], "required": true, "kalreField": "allowedUsers[].source", "sleraField": "iap/revenuecat" },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time", "required": false, "kalreField": "accessExpiresAt", "sleraField": "expiresAt" },
+        "aiCreditsRemaining": { "type": ["number", "null"], "min": 0, "required": false, "kalreField": "aiQuota.remaining", "sleraField": "aiCreditsRemaining" }
+      }
+    },
+    "MealHandoffPayload": {
+      "queryTrigger": "handoff=v1",
+      "passiveOnly": true,
+      "fields": {
+        "v": { "type": "string", "const": "1", "required": true },
+        "sourceApp": { "type": "string", "const": "slera", "required": true },
+        "recipeId": { "type": ["string", "null"], "required": false },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "required": true },
+        "servings": { "type": "number", "exclusiveMin": 0, "minClamped": 0.25, "max": 100, "default": 1, "required": true },
+        "portionMultiplier": { "type": "number", "exclusiveMin": 0, "minClamped": 0.1, "max": 20, "default": 1, "required": true },
+        "ingredients": { "type": "array", "maxItems": 50, "itemsRef": "IngredientItem", "required": false },
+        "nutrition": { "type": ["object", "null"], "ref": "NutritionEstimate", "required": false },
+        "sourceUrl": { "type": ["string", "null"], "scheme": "https", "required": false }
+      }
+    }
+  }
+}

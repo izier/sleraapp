@@ -1,3 +1,4 @@
+import 'package:slera/features/nutrition/domain/entities/nutrition_info.dart';
 import 'package:slera/features/recipe/domain/entities/ingredient.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/domain/entities/step.dart';
@@ -117,6 +118,92 @@ void main() {
           visibility: 'draft',
         );
         expect(draftNew.visibility, 'draft');
+      },
+    );
+
+    test(
+      'resolves, preserves, and clears editor nutrition cleanly',
+      () {
+        const existingNutrition = NutritionInfo(
+          calories: 420,
+          protein: 30,
+          carbohydrates: 35,
+          fat: 16,
+          fiber: 5,
+          sodium: 480,
+          nutriScore: 'a',
+          basis: 'per_serving',
+          source: 'ai_estimate',
+          confidence: 'medium',
+        );
+
+        final updated = resolveRecipeEditorNutrition(
+          existing: existingNutrition,
+          caloriesText: '450',
+          proteinText: '32',
+          carbohydratesText: '35',
+          fatText: '16',
+          fiberText: '6',
+          portionSize: '1 bowl',
+        );
+        expect(updated.clearNutrition, isFalse);
+        expect(updated.nutrition, isNotNull);
+        expect(updated.nutrition!.calories, 450);
+        expect(updated.nutrition!.protein, 32);
+        expect(updated.nutrition!.fiber, 6);
+        expect(updated.nutrition!.sodium, 480);
+        expect(updated.nutrition!.nutriScore, 'a');
+        expect(updated.nutrition!.source, 'manual');
+
+        final cleared = resolveRecipeEditorNutrition(
+          existing: existingNutrition,
+          caloriesText: '',
+          proteinText: '',
+          carbohydratesText: '',
+          fatText: '',
+          fiberText: '',
+        );
+        expect(cleared.clearNutrition, isTrue);
+        expect(cleared.nutrition, isNull);
+
+        final existingRecipe = _recipe();
+        final snapshotWithNutrition = buildRecipeEditorSnapshot(
+          existing: existingRecipe,
+          id: existingRecipe.id,
+          authorId: existingRecipe.authorId,
+          title: existingRecipe.title,
+          description: existingRecipe.description,
+          notes: '',
+          portionSize: '',
+          videoUrl: '',
+          ingredients: existingRecipe.ingredients,
+          steps: existingRecipe.steps,
+          servings: existingRecipe.servings,
+          editorImageUrls: const [],
+          tags: const [],
+          languageCode: 'en',
+          nutrition: updated.nutrition,
+        );
+        expect(snapshotWithNutrition.nutrition, updated.nutrition);
+
+        final snapshotCleared = buildRecipeEditorSnapshot(
+          existing: snapshotWithNutrition,
+          id: existingRecipe.id,
+          authorId: existingRecipe.authorId,
+          title: existingRecipe.title,
+          description: existingRecipe.description,
+          notes: '',
+          portionSize: '',
+          videoUrl: '',
+          ingredients: existingRecipe.ingredients,
+          steps: existingRecipe.steps,
+          servings: existingRecipe.servings,
+          editorImageUrls: const [],
+          tags: const [],
+          languageCode: 'en',
+          clearNutrition: true,
+        );
+        expect(snapshotCleared.nutrition, isNull);
       },
     );
   });

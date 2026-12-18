@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../shell/widgets/floating_nav_bar.dart';
+import '../../../shared/providers/app_settings_provider.dart';
+import '../../../shared/widgets/ds/slera_ds.dart';
 import '../../theme/app_theme_extension.dart';
 import '../../theme/tokens/app_colors.dart';
 import '../../theme/tokens/app_icons.dart';
@@ -12,8 +13,6 @@ import '../../theme/tokens/app_radius.dart';
 import '../../theme/tokens/app_spacing.dart';
 import '../../theme/tokens/app_typography.dart';
 import '../../../shared/utils/auth_action_guard.dart';
-import '../../../shared/widgets/buttons/slera_button.dart';
-import '../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
@@ -51,13 +50,35 @@ class AppShell extends ConsumerWidget {
     ) async {
       if (next.hasValue && next.value != null) {
         final job = next.value!;
-        if (job.allParsedRecipes.length > 1) return;
         final isImported =
             job.importedRecipeId != null && job.importedRecipeId!.isNotEmpty;
         final isSuccess =
             job.status == RecipeImportStatus.imported ||
             job.reusedExistingRecipe == true ||
             isImported;
+
+        if (job.allParsedRecipes.length > 1) {
+          if (isSuccess &&
+              isImported &&
+              !ref.read(isImportSheetVisibleProvider)) {
+            final recipeId = job.importedRecipeId!;
+            final importedCount = job.allImportedRecipeIds.isNotEmpty
+                ? job.allImportedRecipeIds.length
+                : job.allParsedRecipes.length;
+            final targetContext = rootNavigatorKey.currentContext ?? context;
+            if (!targetContext.mounted) return;
+            await ref.read(recipeParserControllerProvider.notifier).reset();
+            if (!targetContext.mounted) return;
+            SleraToast.success(
+              targetContext,
+              t.importedRecipesCount(importedCount),
+              duration: const Duration(seconds: 5),
+              actionLabel: t.openRecipe,
+              openRoute: RouteNames.recipeDetailPath(recipeId),
+            );
+          }
+          return;
+        }
 
         if (isSuccess && isImported) {
           final recipeId = job.importedRecipeId!;
@@ -141,6 +162,8 @@ class _AppShellNavContainer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final settings = ref.watch(appSettingsProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
     final notificationCount = ref.watch(notificationCountProvider);
     final unreadNotificationsCount = ref.watch(
       unreadNotificationsCountProvider,
@@ -171,6 +194,16 @@ class _AppShellNavContainer extends ConsumerWidget {
       },
       createLabel: t.create,
       brandTitle: t.appName,
+      isDark: Theme.of(context).brightness == Brightness.dark,
+      onToggleTheme: () {
+        final isCurrentlyDark =
+            Theme.of(context).brightness == Brightness.dark;
+        settingsNotifier.setThemeMode(
+          isCurrentlyDark ? ThemeMode.light : ThemeMode.dark,
+        );
+      },
+      languageCode: settings.locale.languageCode,
+      onChangeLanguage: (code) => settingsNotifier.setLocale(Locale(code)),
       body: body,
     );
   }
@@ -230,6 +263,10 @@ class AppShellNavigationFrame extends StatelessWidget {
     this.onCreateTap,
     this.createLabel,
     this.brandTitle,
+    this.isDark = false,
+    this.onToggleTheme,
+    this.languageCode = 'id',
+    this.onChangeLanguage,
   });
 
   final Widget body;
@@ -247,6 +284,10 @@ class AppShellNavigationFrame extends StatelessWidget {
   final VoidCallback? onCreateTap;
   final String? createLabel;
   final String? brandTitle;
+  final bool isDark;
+  final VoidCallback? onToggleTheme;
+  final String languageCode;
+  final ValueChanged<String>? onChangeLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -274,9 +315,6 @@ class AppShellNavigationFrame extends StatelessWidget {
 
     final ext = AppThemeExtension.of(context);
     final isExtended = navigationMode == SleraNavigationMode.extendedRail;
-    final slotWidth = isExtended ? 212.0 : 56.0;
-    final hasTrailing =
-        onNotificationsTap != null || onChatTap != null || onCreateTap != null;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -284,31 +322,27 @@ class AppShellNavigationFrame extends StatelessWidget {
         children: [
           SafeArea(
             right: false,
-            child: NavigationRail(
-              selectedIndex: safeIndex,
-              extended: isExtended,
-              minWidth: 80.0,
-              minExtendedWidth: 244.0,
-              backgroundColor: ext.cardColor,
-              useIndicator: true,
-              indicatorColor: ext.tonalBg,
-              labelType: isExtended
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.selected,
-              leading: _buildRailLeading(
-                ext: ext,
-                isExtended: isExtended,
-                slotWidth: slotWidth,
-              ),
-              trailing: hasTrailing
-                  ? _buildRailTrailing(
-                      ext: ext,
-                      isExtended: isExtended,
-                      slotWidth: slotWidth,
-                    )
-                  : null,
-              onDestinationSelected: onTap,
-              destinations: items.map(_railDestinationForItem).toList(),
+            child: SleraSidebarNav(
+              isExtended: isExtended,
+              ext: ext,
+              items: items,
+              currentIndex: safeIndex,
+              onSelectNav: onTap,
+              brandTitle: brandTitle,
+              onSearchTap: onSearchTap,
+              searchTooltip: searchTooltip,
+              onNotificationsTap: onNotificationsTap,
+              notificationsTooltip: notificationsTooltip,
+              unreadNotificationsCount: unreadNotificationsCount,
+              onChatTap: onChatTap,
+              chatTooltip: chatTooltip,
+              unreadChatsCount: unreadChatsCount,
+              onCreateTap: onCreateTap,
+              createLabel: createLabel,
+              isDark: isDark,
+              onToggleTheme: onToggleTheme,
+              languageCode: languageCode,
+              onChangeLanguage: onChangeLanguage,
             ),
           ),
           VerticalDivider(width: 1, thickness: 0.5, color: ext.borderHairline),
@@ -317,62 +351,92 @@ class AppShellNavigationFrame extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildRailLeading({
-    required AppThemeExtension ext,
-    required bool isExtended,
-    required double slotWidth,
-  }) {
-    final resolvedBrandTitle = brandTitle ?? AppConstants.appName;
+/// Unified desktop (252px) & tablet (76px) sidebar matching Kalre's
+/// `AdaptiveAppShell` so all nav & utility rows share identical 44px height,
+/// 20px Slera icons, 14.5px typography, and pill indicators.
+class SleraSidebarNav extends StatelessWidget {
+  const SleraSidebarNav({
+    super.key,
+    required this.isExtended,
+    required this.ext,
+    required this.items,
+    required this.currentIndex,
+    required this.onSelectNav,
+    this.brandTitle,
+    this.onSearchTap,
+    this.searchTooltip,
+    this.onNotificationsTap,
+    this.notificationsTooltip,
+    this.unreadNotificationsCount = 0,
+    this.onChatTap,
+    this.chatTooltip,
+    this.unreadChatsCount = 0,
+    this.onCreateTap,
+    this.createLabel,
+    this.isDark = false,
+    this.onToggleTheme,
+    this.languageCode = 'id',
+    this.onChangeLanguage,
+  });
+
+  final bool isExtended;
+  final AppThemeExtension ext;
+  final List<BottomNavigationBarItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onSelectNav;
+  final String? brandTitle;
+  final VoidCallback? onSearchTap;
+  final String? searchTooltip;
+  final VoidCallback? onNotificationsTap;
+  final String? notificationsTooltip;
+  final int unreadNotificationsCount;
+  final VoidCallback? onChatTap;
+  final String? chatTooltip;
+  final int unreadChatsCount;
+  final VoidCallback? onCreateTap;
+  final String? createLabel;
+  final bool isDark;
+  final VoidCallback? onToggleTheme;
+  final String languageCode;
+  final ValueChanged<String>? onChangeLanguage;
+
+  @override
+  Widget build(BuildContext context) {
     final resolvedSearchLabel = searchTooltip ?? 'Search';
-    final logo = ClipRRect(
-      borderRadius: AppRadius.xsRadius,
-      child: Image.asset(
-        AppConstants.logo,
-        width: 28,
-        height: 28,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const AppIcon(
-          AppIcons.cook,
-          size: AppIconSize.nav,
-          color: AppColors.primary,
-        ),
-      ),
-    );
+    final resolvedNotificationsLabel = notificationsTooltip ?? 'Notifications';
+    final resolvedChatLabel = chatTooltip ?? 'Chat';
+    final resolvedCreateLabel = createLabel ?? 'Create';
+    final sidebarWidth = isExtended ? 252.0 : 76.0;
+    final horizontalInset = isExtended ? AppSpacing.md : AppSpacing.sm;
+    final hasFooterControls = onToggleTheme != null || onChangeLanguage != null;
 
-    return SizedBox(
-      width: slotWidth,
+    return Container(
+      width: sidebarWidth,
+      color: ext.glassBg,
+      padding: EdgeInsets.fromLTRB(
+        horizontalInset,
+        AppSpacing.md,
+        horizontalInset,
+        AppSpacing.md,
+      ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: isExtended
             ? CrossAxisAlignment.stretch
             : CrossAxisAlignment.center,
         children: [
-          const SizedBox(height: AppSpacing.xs),
-          if (isExtended)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              child: Row(
-                children: [
-                  logo,
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      resolvedBrandTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.title3Emphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Center(child: logo),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isExtended ? AppSpacing.xs6 : 0,
+            ),
+            child: SleraBrandMark(
+              size: SleraBrandSize.sm,
+              showWordmark: isExtended,
+            ),
+          ),
           if (onSearchTap != null) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.md),
             if (isExtended)
               Tooltip(
                 message: resolvedSearchLabel,
@@ -386,7 +450,7 @@ class AppShellNavigationFrame extends StatelessWidget {
                     onTap: onSearchTap,
                     customBorder: const StadiumBorder(),
                     child: SizedBox(
-                      height: 40,
+                      height: 44,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.base,
@@ -395,7 +459,7 @@ class AppShellNavigationFrame extends StatelessWidget {
                           children: [
                             AppIcon(
                               AppIcons.search,
-                              size: AppIconSize.inline,
+                              size: AppIconSize.control,
                               color: ext.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.sm),
@@ -424,101 +488,135 @@ class AppShellNavigationFrame extends StatelessWidget {
                 onPressed: onSearchTap,
               ),
           ],
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRailTrailing({
-    required AppThemeExtension ext,
-    required bool isExtended,
-    required double slotWidth,
-  }) {
-    final resolvedNotificationsLabel = notificationsTooltip ?? 'Notifications';
-    final resolvedChatLabel = chatTooltip ?? 'Chat';
-    final resolvedCreateLabel = createLabel ?? 'Create';
-
-    return SizedBox(
-      width: slotWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: isExtended
-            ? CrossAxisAlignment.stretch
-            : CrossAxisAlignment.center,
-        children: [
-          const SizedBox(height: AppSpacing.xs),
-          Divider(height: 1, thickness: 0.5, color: ext.dividerColor),
-          const SizedBox(height: AppSpacing.sm),
-          if (onNotificationsTap != null) ...[
-            _RailShortcutButton(
-              appIcon: AppIcons.bell,
-              label: resolvedNotificationsLabel,
-              badgeCount: unreadNotificationsCount,
-              isExtended: isExtended,
-              ext: ext,
-              onTap: onNotificationsTap!,
+          const SizedBox(height: AppSpacing.md),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: kIsWeb
+                  ? const ClampingScrollPhysics()
+                  : const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: isExtended
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: AppSpacing.xs),
+                    _SidebarMenuRow(
+                      iconWidget: i == currentIndex
+                          ? items[i].activeIcon
+                          : items[i].icon,
+                      label: items[i].label ?? '',
+                      selected: i == currentIndex,
+                      isExtended: isExtended,
+                      ext: ext,
+                      onTap: () => onSelectNav(i),
+                    ),
+                  ],
+                  if (onNotificationsTap != null ||
+                      onChatTap != null ||
+                      onCreateTap != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Divider(height: 1, thickness: 0.5, color: ext.dividerColor),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (onNotificationsTap != null) ...[
+                    _SidebarMenuRow(
+                      appIcon: AppIcons.bell,
+                      label: resolvedNotificationsLabel,
+                      badgeCount: unreadNotificationsCount,
+                      isExtended: isExtended,
+                      ext: ext,
+                      onTap: onNotificationsTap!,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+                  if (onChatTap != null) ...[
+                    _SidebarMenuRow(
+                      appIcon: AppIcons.chat,
+                      label: resolvedChatLabel,
+                      badgeCount: unreadChatsCount,
+                      isExtended: isExtended,
+                      ext: ext,
+                      onTap: onChatTap!,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (onCreateTap != null) ...[
+                    if (isExtended)
+                      SleraButton.filled(
+                        width: sidebarWidth - (horizontalInset * 2),
+                        size: SleraButtonSize.regular,
+                        icon: const AppIcon(AppIcons.add),
+                        label: resolvedCreateLabel,
+                        onPressed: onCreateTap,
+                      )
+                    else
+                      SleraIconButton.filled(
+                        appIcon: AppIcons.add,
+                        size: SleraIconButtonSize.medium,
+                        tooltip: resolvedCreateLabel,
+                        onPressed: onCreateTap,
+                      ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (onChatTap != null) ...[
-            _RailShortcutButton(
-              appIcon: AppIcons.chat,
-              label: resolvedChatLabel,
-              badgeCount: unreadChatsCount,
-              isExtended: isExtended,
-              ext: ext,
-              onTap: onChatTap!,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (onCreateTap != null) ...[
-            const SizedBox(height: AppSpacing.xs),
+          ),
+          if (hasFooterControls) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Divider(height: 1, thickness: 0.5, color: ext.dividerColor),
+            const SizedBox(height: AppSpacing.sm),
             if (isExtended)
-              SleraButton.filled(
-                width: slotWidth,
-                size: SleraButtonSize.regular,
-                icon: const AppIcon(AppIcons.add),
-                label: resolvedCreateLabel,
-                onPressed: onCreateTap,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (onToggleTheme != null)
+                    SleraIconButton.tonal(
+                      appIcon: isDark ? AppIcons.sun : AppIcons.moon,
+                      size: SleraIconButtonSize.medium,
+                      onPressed: onToggleTheme,
+                    ),
+                  if (onChangeLanguage != null)
+                    SleraSegmentedControl<String>(
+                      compact: true,
+                      value: languageCode == 'id' ? 'id' : 'en',
+                      onChanged: onChangeLanguage!,
+                      options: const [
+                        SleraSegmentedOption(value: 'id', label: 'ID'),
+                        SleraSegmentedOption(value: 'en', label: 'EN'),
+                      ],
+                    ),
+                ],
               )
-            else
-              SleraIconButton.filled(
-                appIcon: AppIcons.add,
+            else if (onToggleTheme != null)
+              SleraIconButton.tonal(
+                appIcon: isDark ? AppIcons.sun : AppIcons.moon,
                 size: SleraIconButtonSize.medium,
-                tooltip: resolvedCreateLabel,
-                onPressed: onCreateTap,
+                onPressed: onToggleTheme,
               ),
           ],
-          const SizedBox(height: AppSpacing.sm),
         ],
       ),
-    );
-  }
-
-  NavigationRailDestination _railDestinationForItem(
-    BottomNavigationBarItem item,
-  ) {
-    return NavigationRailDestination(
-      icon: item.icon,
-      selectedIcon: item.activeIcon,
-      label: Text(item.label ?? '', maxLines: 1, overflow: TextOverflow.fade),
     );
   }
 }
 
-class _RailShortcutButton extends StatelessWidget {
-  const _RailShortcutButton({
-    required this.appIcon,
+class _SidebarMenuRow extends StatelessWidget {
+  const _SidebarMenuRow({
+    this.appIcon,
+    this.iconWidget,
     required this.label,
-    required this.badgeCount,
+    this.selected = false,
+    this.badgeCount = 0,
     required this.isExtended,
     required this.ext,
     required this.onTap,
   });
 
-  final AppIconPair appIcon;
+  final AppIconPair? appIcon;
+  final Widget? iconWidget;
   final String label;
+  final bool selected;
   final int badgeCount;
   final bool isExtended;
   final AppThemeExtension ext;
@@ -526,44 +624,68 @@ class _RailShortcutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = selected ? ext.primaryText : ext.textSecondary;
+    final resolvedIcon =
+        iconWidget ??
+        AppIcon(
+          appIcon!,
+          selected: selected,
+          size: AppIconSize.control,
+          color: fgColor,
+        );
+
+    final Widget themedIcon = IconTheme(
+      data: IconThemeData(size: AppIconSize.control, color: fgColor),
+      child: badgeCount > 0
+          ? Badge.count(count: badgeCount, child: resolvedIcon)
+          : resolvedIcon,
+    );
+
     if (!isExtended) {
-      return Badge.count(
-        count: badgeCount,
-        isLabelVisible: badgeCount > 0,
-        offset: const Offset(-2, 2),
-        child: SleraIconButton.ghost(
-          appIcon: appIcon,
-          size: SleraIconButtonSize.small,
-          tooltip: label,
-          onPressed: onTap,
+      return Tooltip(
+        message: label,
+        child: Material(
+          color: selected ? ext.tonalBg : AppColors.transparent,
+          shape: CircleBorder(
+            side: selected
+                ? BorderSide(color: ext.tonalBorder, width: 1)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox.square(
+              dimension: 44,
+              child: Center(child: themedIcon),
+            ),
+          ),
         ),
       );
     }
 
-    return Tooltip(
-      message: label,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
       child: Material(
-        color: AppColors.transparent,
-        borderRadius: AppRadius.smRadius,
+        color: selected ? ext.tonalBg : AppColors.transparent,
+        shape: SleraShapes.pill(
+          side: selected
+              ? BorderSide(color: ext.tonalBorder, width: 1)
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: AppRadius.smRadius,
+          customBorder: const StadiumBorder(),
           child: SizedBox(
-            height: 40,
+            height: 44,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
                 children: [
-                  Badge.count(
-                    count: badgeCount,
-                    isLabelVisible: badgeCount > 0,
-                    child: AppIcon(
-                      appIcon,
-                      size: AppIconSize.control,
-                      color: ext.textPrimary,
-                    ),
-                  ),
+                  themedIcon,
                   const SizedBox(width: AppSpacing.base),
                   Expanded(
                     child: Text(
@@ -571,7 +693,11 @@ class _RailShortcutButton extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: fgColor,
                       ),
                     ),
                   ),

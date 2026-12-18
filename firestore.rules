@@ -204,6 +204,77 @@ service cloud.firestore {
       ];
     }
 
+    function validNutritionNumber(nutrition, field, minValue, maxValue) {
+      return (field in nutrition)
+        && nutrition[field] is number
+        && nutrition[field] >= minValue
+        && nutrition[field] <= maxValue;
+    }
+
+    function validOptionalNutritionNumber(nutrition, field, minValue, maxValue) {
+      return nutrition.get(field, null) == null
+        || (nutrition[field] is number && nutrition[field] >= minValue && nutrition[field] <= maxValue);
+    }
+
+    function validNutritionMap(nutrition) {
+      return nutrition == null || (
+        nutrition is map
+        && nutrition.keys().hasOnly([
+          'calories',
+          'protein',
+          'carbohydrates',
+          'fat',
+          'saturatedFat',
+          'fiber',
+          'sugar',
+          'sodium',
+          'nutriScore',
+          'novaGroup',
+          'ecoScore',
+          'servingSize',
+          'basis',
+          'source',
+          'confidence'
+        ])
+        && validNutritionNumber(nutrition, 'calories', 0, 100000)
+        && validNutritionNumber(nutrition, 'protein', 0, 10000)
+        && validNutritionNumber(nutrition, 'carbohydrates', 0, 10000)
+        && validNutritionNumber(nutrition, 'fat', 0, 10000)
+        && validOptionalNutritionNumber(nutrition, 'saturatedFat', 0, 10000)
+        && validOptionalNutritionNumber(nutrition, 'fiber', 0, 5000)
+        && validOptionalNutritionNumber(nutrition, 'sugar', 0, 10000)
+        && validOptionalNutritionNumber(nutrition, 'sodium', 0, 100000)
+        && (
+          nutrition.get('novaGroup', null) == null
+          || (nutrition.novaGroup is int && nutrition.novaGroup >= 1 && nutrition.novaGroup <= 4)
+        )
+        && (
+          nutrition.get('nutriScore', null) == null
+          || nutrition.nutriScore in ['a', 'b', 'c', 'd', 'e']
+        )
+        && (
+          nutrition.get('ecoScore', null) == null
+          || nutrition.ecoScore in ['a', 'b', 'c', 'd', 'e']
+        )
+        && (
+          nutrition.get('servingSize', null) == null
+          || (nutrition.servingSize is string && nutrition.servingSize.size() <= 100)
+        )
+        && (
+          nutrition.get('basis', null) == null
+          || nutrition.basis in ['per_serving', 'per_100g', 'per_recipe']
+        )
+        && (
+          nutrition.get('source', null) == null
+          || nutrition.source in ['tkpi', 'usda', 'kalre_catalog', 'off', 'bpom_ocr', 'ai_estimate', 'manual']
+        )
+        && (
+          nutrition.get('confidence', null) == null
+          || nutrition.confidence in ['high', 'medium', 'low']
+        )
+      );
+    }
+
     function validRecipeBase(recipeId) {
       return requiredString('title', 300)
         && validString('description', 3000)
@@ -224,6 +295,7 @@ service cloud.firestore {
           request.resource.data.variationKind in ['template', 'custom']
         )
         && validRelationshipGrade()
+        && validNutritionMap(request.resource.data.get('nutrition', null))
         && (
           !('id' in request.resource.data) ||
           request.resource.data.id == null ||
@@ -270,7 +342,8 @@ service cloud.firestore {
           'tagSlugs',
           'hardwareSlugs',
           'language',
-          'visibility'
+          'visibility',
+          'nutrition'
         ])
         && validRecipeBase(recipeId);
     }
@@ -315,6 +388,7 @@ service cloud.firestore {
           'hardwareSlugs',
           'language',
           'visibility',
+          'nutrition',
           'likes',
           'saves',
           'plans',

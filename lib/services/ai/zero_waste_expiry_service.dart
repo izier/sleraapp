@@ -1,4 +1,5 @@
 import '../../features/pantry/domain/entities/pantry_line.dart';
+import '../../l10n/app_localizations.dart';
 
 class ZeroWasteExpiryService {
   const ZeroWasteExpiryService();
@@ -30,7 +31,12 @@ class ZeroWasteExpiryService {
     return itemCount * 20;
   }
 
-  String getExpiryBadgeLabel(DateTime expirationDate, {DateTime? now}) {
+  String getExpiryBadgeLabel(
+    DateTime expirationDate, {
+    DateTime? now,
+    AppLocalizations? l10n,
+    String? localeCode,
+  }) {
     final referenceDate = now ?? DateTime.now();
     final today = DateTime(
       referenceDate.year,
@@ -43,17 +49,27 @@ class ZeroWasteExpiryService {
       expirationDate.day,
     );
     final diffDays = expiryDay.difference(today).inDays;
+    final isId = localeCode?.toLowerCase() == 'id';
 
     if (diffDays < 0) {
-      return '🔴 Expired';
+      final label = l10n?.expiryExpired ?? (isId ? 'Kedaluwarsa' : 'Expired');
+      return '🔴 $label';
     } else if (diffDays == 0) {
-      return '🔴 Expires Today';
+      final label = l10n?.expiryToday ??
+          (isId ? 'Kedaluwarsa Hari Ini' : 'Expires Today');
+      return '🔴 $label';
     } else if (diffDays == 1) {
-      return '🔴 Expires Tomorrow';
+      final label = l10n?.expiryTomorrow ??
+          (isId ? 'Kedaluwarsa Besok' : 'Expires Tomorrow');
+      return '🔴 $label';
     } else if (diffDays <= 3) {
-      return '🟠 Expires in $diffDays days';
+      final label = l10n?.expiryInDays(diffDays) ??
+          (isId ? 'Kedaluwarsa $diffDays hari lagi' : 'Expires in $diffDays days');
+      return '🟠 $label';
     } else {
-      return '🟡 Expires in $diffDays days';
+      final label = l10n?.expiryInDays(diffDays) ??
+          (isId ? 'Kedaluwarsa $diffDays hari lagi' : 'Expires in $diffDays days');
+      return '🟡 $label';
     }
   }
 }

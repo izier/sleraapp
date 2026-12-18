@@ -72,5 +72,76 @@ void main() {
       expect(restored.ecoScore, testNutrition.ecoScore);
       expect(restored.servingSize, testNutrition.servingSize);
     });
+
+    test('serializes basis, source, confidence and normalizes grades cleanly', () {
+      const full = NutritionInfo(
+        calories: 480.0,
+        protein: 32.0,
+        carbohydrates: 44.0,
+        fat: 18.0,
+        nutriScore: 'B',
+        ecoScore: 'unknown',
+        novaGroup: 2,
+        servingSize: '1 bowl',
+        basis: 'per_serving',
+        source: 'ai_estimate',
+        confidence: 'medium',
+      );
+
+      final map = full.toMap();
+      expect(map['nutriScore'], 'b');
+      expect(map.containsKey('ecoScore'), isFalse);
+      expect(map.containsKey('fiber'), isFalse);
+      expect(map['basis'], 'per_serving');
+      expect(map['source'], 'ai_estimate');
+      expect(map['confidence'], 'medium');
+
+      final restored = NutritionInfo.fromMap(map);
+      expect(restored.nutriScore, 'b');
+      expect(restored.ecoScore, isNull);
+      expect(restored.basis, 'per_serving');
+      expect(restored.source, 'ai_estimate');
+      expect(restored.confidence, 'medium');
+
+      final scaled = restored.scaled(2.0);
+      expect(scaled.basis, 'per_serving');
+      expect(scaled.source, 'ai_estimate');
+      expect(scaled.confidence, 'medium');
+
+      final copied = restored.copyWith(source: 'manual', confidence: 'high');
+      expect(copied.source, 'manual');
+      expect(copied.confidence, 'high');
+      expect(copied, isNot(restored));
+    });
+
+    test('tryFromMap parses valid AI and Schema.org maps and rejects empty maps', () {
+      expect(NutritionInfo.tryFromMap(null), isNull);
+      expect(NutritionInfo.tryFromMap(const {}), isNull);
+
+      final parsed = NutritionInfo.tryFromMap(
+        const {
+          'calories': '420 kcal',
+          'proteinContent': '28 g',
+          'carbohydrateContent': '45 g',
+          'fatContent': '12 g',
+          'fiberContent': '6 g',
+          'sodiumContent': '380 mg',
+        },
+        fallbackBasis: 'per_serving',
+        fallbackSource: 'manual',
+        fallbackConfidence: 'high',
+      );
+
+      expect(parsed, isNotNull);
+      expect(parsed!.calories, 420.0);
+      expect(parsed.protein, 28.0);
+      expect(parsed.carbohydrates, 45.0);
+      expect(parsed.fat, 12.0);
+      expect(parsed.fiber, 6.0);
+      expect(parsed.sodium, 380.0);
+      expect(parsed.basis, 'per_serving');
+      expect(parsed.source, 'manual');
+      expect(parsed.confidence, 'high');
+    });
   });
 }

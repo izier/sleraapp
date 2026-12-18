@@ -29,7 +29,7 @@ void main() {
 
     final settings = container.read(appSettingsProvider);
 
-    expect(settings.themeMode, ThemeMode.system);
+    expect(settings.themeMode, ThemeMode.light);
     expect(settings.locale, const Locale('en'));
     expect(settings.voiceGuideEnabled, isTrue);
     expect(settings.voiceAutoReadNextStep, isTrue);

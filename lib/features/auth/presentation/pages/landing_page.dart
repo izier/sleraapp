@@ -1,11 +1,8 @@
-import 'dart:async';
-import 'dart:math' as math;
-import 'package:flag/flag.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
@@ -14,132 +11,195 @@ import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import '../../../../shared/utils/language_utils.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
-import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
-import '../../../../shared/widgets/loading/loading_widgets.dart';
-
-final Map<String, NumberFormat> _landingCurrencyFormatCache = {};
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
-class _LandingMockPricing {
-  const _LandingMockPricing({
-    required this.ramenPrice,
-    required this.eggPrice,
-    required this.onionPrice,
-    required this.totalBudget,
-    required this.locale,
-    required this.symbol,
-    required this.decimalDigits,
+class _StageDish {
+  const _StageDish({
+    required this.id,
+    required this.nameId,
+    required this.nameEn,
+    required this.url,
+    required this.sourceLabelId,
+    required this.sourceLabelEn,
+    required this.costPerServingIdr,
+    required this.costPerServingUsdCents,
+    required this.minutes,
+    required this.baseServings,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.pantryHave,
+    required this.pantryNeed,
+    required this.ingredientsId,
+    required this.ingredientsEn,
+    required this.stepsId,
+    required this.stepsEn,
+    required this.tweakNoteId,
+    required this.tweakNoteEn,
   });
 
-  factory _LandingMockPricing.forLocale(Locale locale) {
-    switch (locale.languageCode.toLowerCase()) {
-      case 'id':
-        return const _LandingMockPricing(
-          ramenPrice: 45000,
-          eggPrice: 3000,
-          onionPrice: 2000,
-          totalBudget: 5000,
-          locale: 'id_ID',
-          symbol: 'Rp ',
-          decimalDigits: 0,
-        );
-      case 'ja':
-        return const _LandingMockPricing(
-          ramenPrice: 650,
-          eggPrice: 45,
-          onionPrice: 30,
-          totalBudget: 75,
-          locale: 'ja_JP',
-          symbol: '¥',
-          decimalDigits: 0,
-        );
-      case 'hi':
-        return const _LandingMockPricing(
-          ramenPrice: 250,
-          eggPrice: 15,
-          onionPrice: 10,
-          totalBudget: 25,
-          locale: 'hi_IN',
-          symbol: '₹',
-          decimalDigits: 0,
-        );
-      case 'de':
-      case 'fr':
-      case 'it':
-      case 'es':
-      case 'nl':
-      case 'pt':
-        return const _LandingMockPricing(
-          ramenPrice: 4.50,
-          eggPrice: 0.60,
-          onionPrice: 0.40,
-          totalBudget: 1.00,
-          locale: 'de_DE',
-          symbol: '€',
-          decimalDigits: 2,
-        );
-      case 'en':
-      default:
-        if (locale.countryCode?.toUpperCase() == 'GB') {
-          return const _LandingMockPricing(
-            ramenPrice: 3.80,
-            eggPrice: 0.50,
-            onionPrice: 0.30,
-            totalBudget: 0.80,
-            locale: 'en_GB',
-            symbol: '£',
-            decimalDigits: 2,
-          );
-        }
-        return const _LandingMockPricing(
-          ramenPrice: 4.50,
-          eggPrice: 0.60,
-          onionPrice: 0.40,
-          totalBudget: 1.00,
-          locale: 'en_US',
-          symbol: '\$',
-          decimalDigits: 2,
-        );
-    }
-  }
-
-  final double ramenPrice;
-  final double eggPrice;
-  final double onionPrice;
-  final double totalBudget;
-  final String locale;
-  final String symbol;
-  final int decimalDigits;
-
-  String format(double amount) {
-    final cacheKey = '$locale|$symbol|$decimalDigits';
-    return _landingCurrencyFormatCache
-        .putIfAbsent(
-          cacheKey,
-          () => NumberFormat.currency(
-            locale: locale,
-            symbol: symbol,
-            decimalDigits: decimalDigits,
-          ),
-        )
-        .format(amount);
-  }
+  final String id;
+  final String nameId;
+  final String nameEn;
+  final String url;
+  final String sourceLabelId;
+  final String sourceLabelEn;
+  final int costPerServingIdr;
+  final int costPerServingUsdCents;
+  final int minutes;
+  final int baseServings;
+  final int calories;
+  final int proteinG;
+  final int carbsG;
+  final int fatG;
+  final int pantryHave;
+  final int pantryNeed;
+  final List<String> ingredientsId;
+  final List<String> ingredientsEn;
+  final List<String> stepsId;
+  final List<String> stepsEn;
+  final String tweakNoteId;
+  final String tweakNoteEn;
 }
+
+const _stageDishes = <_StageDish>[
+  _StageDish(
+    id: 'ayam',
+    nameId: 'Ayam Bakar Madu',
+    nameEn: 'Honey Grilled Chicken',
+    url: 'https://cook-notes.id/ayam-bakar-madu',
+    sourceLabelId: '0 Sparks · Schema.org',
+    sourceLabelEn: '0 Sparks · Schema.org',
+    costPerServingIdr: 19000,
+    costPerServingUsdCents: 190,
+    minutes: 25,
+    baseServings: 2,
+    calories: 490,
+    proteinG: 41,
+    carbsG: 28,
+    fatG: 21,
+    pantryHave: 4,
+    pantryNeed: 1,
+    ingredientsId: [
+      '400 g dada ayam fillet',
+      '2 sdm madu murni',
+      '3 siung bawang putih',
+      '1 sdm kecap manis',
+      '1 buah jeruk nipis (perlu beli)',
+    ],
+    ingredientsEn: [
+      '400 g chicken breast fillet',
+      '2 tbsp pure honey',
+      '3 cloves garlic',
+      '1 tbsp sweet soy sauce',
+      '1 lime (missing in pantry)',
+    ],
+    stepsId: [
+      'Marinasi ayam dengan bawang putih, madu, dan kecap selama 15 menit.',
+      'Panggang di teflon atau air fryer 180°C selama 18 menit sambil dioles.',
+    ],
+    stepsEn: [
+      'Marinate chicken with garlic, honey, and soy sauce for 15 minutes.',
+      'Grill on skillet or air fryer at 180°C for 18 minutes, basting halfway.',
+    ],
+    tweakNoteId: 'Catatan masak lalu: kurangi kecap ½ sdm biar tidak cepat gosong.',
+    tweakNoteEn: 'Last cook note: reduce sweet soy by ½ tbsp to prevent charring.',
+  ),
+  _StageDish(
+    id: 'ramen',
+    nameId: 'Ramen Bawang Pedas',
+    nameEn: 'Spicy Garlic Ramen',
+    url: 'https://recipe-blog.com/ramen-recipe',
+    sourceLabelId: '0 Sparks · Schema.org',
+    sourceLabelEn: '0 Sparks · Schema.org',
+    costPerServingIdr: 22500,
+    costPerServingUsdCents: 225,
+    minutes: 15,
+    baseServings: 2,
+    calories: 420,
+    proteinG: 22,
+    carbsG: 54,
+    fatG: 14,
+    pantryHave: 3,
+    pantryNeed: 2,
+    ingredientsId: [
+      '2 bungkus mi ramen segar',
+      '2 butir telur rebus',
+      '4 siung bawang putih cincang',
+      '1 batang daun bawang',
+      '1 sdm minyak cabai (perlu beli)',
+    ],
+    ingredientsEn: [
+      '2 packs fresh ramen noodles',
+      '2 soft-boiled eggs',
+      '4 cloves minced garlic',
+      '1 stalk scallion',
+      '1 tbsp chili oil (missing in pantry)',
+    ],
+    stepsId: [
+      'Tumis bawang putih hingga harum, tuang kaldu dan minyak cabai.',
+      'Rebus mi 3 menit lalu sajikan hangat dengan telur rebus.',
+    ],
+    stepsEn: [
+      'Saute minced garlic until fragrant, then simmer broth with chili oil.',
+      'Boil noodles 3 minutes and top with soft-boiled eggs.',
+    ],
+    tweakNoteId: 'Catatan masak lalu: rebus telur 6 menit 30 detik untuk kuning lembut.',
+    tweakNoteEn: 'Last cook note: boil eggs 6m 30s for jammy yolks.',
+  ),
+  _StageDish(
+    id: 'nasgor',
+    nameId: 'Nasi Goreng Kampung',
+    nameEn: 'Village Fried Rice',
+    url: 'https://dapur-harian.id/nasgor-kampung',
+    sourceLabelId: '0 Sparks · Schema.org',
+    sourceLabelEn: '0 Sparks · Schema.org',
+    costPerServingIdr: 13000,
+    costPerServingUsdCents: 130,
+    minutes: 12,
+    baseServings: 2,
+    calories: 510,
+    proteinG: 24,
+    carbsG: 62,
+    fatG: 18,
+    pantryHave: 5,
+    pantryNeed: 0,
+    ingredientsId: [
+      '2 piring nasi putih dingin',
+      '2 butir telur ayam',
+      '5 siung bawang merah',
+      '3 buah cabai rawit merah',
+      '100 g sawi hijau',
+    ],
+    ingredientsEn: [
+      '2 bowls day-old white rice',
+      '2 eggs',
+      '5 shallots',
+      '3 bird\'s eye chilies',
+      '100 g choy sum greens',
+    ],
+    stepsId: [
+      'Orak-arik telur, masukkan bumbu halus bawang dan cabai.',
+      'Besarkan api, masukkan nasi dan sawi lalu aduk cepat 4 menit.',
+    ],
+    stepsEn: [
+      'Scramble eggs, then sear crushed shallots and chilies.',
+      'Turn heat high, toss in rice and greens, and stir-fry 4 minutes.',
+    ],
+    tweakNoteId: 'Semua bahan tersedia di dapur. Cocok untuk habiskan nasi kemarin.',
+    tweakNoteEn: 'All ingredients on hand. Good way to use yesterday\'s rice.',
+  ),
+];
 
 class LandingPage extends ConsumerStatefulWidget {
   const LandingPage({super.key});
@@ -149,1877 +209,1403 @@ class LandingPage extends ConsumerStatefulWidget {
 }
 
 class _LandingPageState extends ConsumerState<LandingPage> {
-  late final PageController _pageController;
-  int _currentPage = 0;
+  final _scrollController = ScrollController();
+  final _howKey = GlobalKey();
+  final _kitchenKey = GlobalKey();
 
-  // --- STAGE 1 (Capture) Mock State ---
-  final ValueNotifier<({bool isImporting, bool isImported, double progress})>
-      _importStateNotifier = ValueNotifier((
-        isImporting: false,
-        isImported: false,
-        progress: 0.0,
-      ));
-  Timer? _importTimer;
-
-  // --- STAGE 2 (Pantry) Mock State ---
-  final Map<String, int> _pantryStock = {'Garlic': 3, 'Egg': 0, 'Noodles': 2};
-
-  // --- STAGE 3 (Shopping) Mock State ---
-  final Map<String, bool> _shoppingCheck = {
-    'Egg': false,
-    'Spring Onion': false,
-  };
-
-  // --- STAGE 4 (Cooking) Mock State ---
-  int _activeStep = 1;
-  Timer? _pulseTimer;
-  final ValueNotifier<double> _pulseScaleNotifier = ValueNotifier<double>(1.0);
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController();
-    _pulseTimer = Timer.periodic(const Duration(milliseconds: 800), (timer) {
-      if (mounted) {
-        _pulseScaleNotifier.value =
-            _pulseScaleNotifier.value == 1.0 ? 1.25 : 1.0;
-      }
-    });
-  }
+  final ValueNotifier<({int dishIndex, int stageMode, int servingMultiplier})>
+  _stageState = ValueNotifier((
+    dishIndex: 0,
+    stageMode: 0,
+    servingMultiplier: 1,
+  ));
+  final ValueNotifier<int?> _openFaqIndex = ValueNotifier<int?>(null);
 
   @override
   void dispose() {
-    _pageController.dispose();
-    _importTimer?.cancel();
-    _importStateNotifier.dispose();
-    _pulseTimer?.cancel();
-    _pulseScaleNotifier.dispose();
+    _scrollController.dispose();
+    _stageState.dispose();
+    _openFaqIndex.dispose();
     super.dispose();
   }
 
-  void _runMockImport() {
-    final current = _importStateNotifier.value;
-    if (current.isImporting || current.isImported) return;
-    _importStateNotifier.value = (
-      isImporting: true,
-      isImported: false,
-      progress: 0.0,
-    );
-
-    _importTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      final nextProgress = _importStateNotifier.value.progress + 0.15;
-      if (nextProgress >= 1.0) {
-        _importStateNotifier.value = (
-          isImporting: false,
-          isImported: true,
-          progress: 1.0,
-        );
-        timer.cancel();
-      } else {
-        _importStateNotifier.value = (
-          isImporting: true,
-          isImported: false,
-          progress: nextProgress,
-        );
-      }
-    });
+  void _enterGuestHome() {
+    ref.read(guestModeProvider.notifier).enterGuestMode();
+    context.go(RouteNames.home);
   }
 
-  void _resetMockImport() {
-    _importTimer?.cancel();
-    _importStateNotifier.value = (
-      isImporting: false,
-      isImported: false,
-      progress: 0.0,
+  void _scrollToSection(GlobalKey key) {
+    final targetContext = key.currentContext;
+    if (targetContext == null) return;
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: AppAnimations.medium,
+      curve: AppAnimations.spring,
     );
   }
 
-  Widget _buildLanguageSwitcher(
-    BuildContext context,
-    Locale locale,
-    AppLocalizations t,
-  ) {
-    final ext = AppThemeExtension.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 38),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: ext.cardColor,
-          borderRadius: AppRadius.smRadius,
-          border: Border.all(color: ext.borderHairline),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<Locale>(
-            isDense: true,
-            value: locale,
-          dropdownColor: ext.surfaceElevatedColor,
-          borderRadius: AppRadius.mdRadius,
-          icon: AppIcon(
-            AppIcons.chevronDown,
-            color: ext.textSecondary,
-            size: AppIconSize.inline,
-          ),
-          selectedItemBuilder: (context) {
-            return AppLocalizations.supportedLocales.map((loc) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: AppRadius.xxsRadius,
-                    child: Flag.fromCode(
-                      flagForLocale(loc),
-                      height: 14,
-                      width: 20,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs6),
-                  Flexible(
-                    child: Text(
-                      nameForLocale(loc, t),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }).toList();
-          },
-          items: AppLocalizations.supportedLocales.map((loc) {
-            return DropdownMenuItem<Locale>(
-              value: loc,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: AppRadius.xxsRadius,
-                    child: Flag.fromCode(
-                      flagForLocale(loc),
-                      height: 14,
-                      width: 20,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Text(
-                      nameForLocale(loc, t),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-          onChanged: (value) {
-            if (value != null) {
-              HapticFeedback.lightImpact();
-              ref.read(appSettingsProvider.notifier).setLocale(value);
-            }
-          },
-          ),
-        ),
-      ),
-    );
+  String _formatDishCost(_StageDish dish, bool isId, int servingMultiplier) {
+    final servings = dish.baseServings * servingMultiplier;
+    if (isId) {
+      final total = dish.costPerServingIdr * servings;
+      final thousands = total ~/ 1000;
+      final rem = (total % 1000).toString().padLeft(3, '0');
+      return 'Rp $thousands.$rem';
+    }
+    final totalCents = dish.costPerServingUsdCents * servings;
+    final dollars = totalCents ~/ 100;
+    final cents = (totalCents % 100).toString().padLeft(2, '0');
+    return '\$$dollars.$cents';
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final locale = ref.watch(localeProvider);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final ext = AppThemeExtension.of(context);
+    final settings = ref.watch(appSettingsProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final localeCode = settings.locale.languageCode == 'id' ? 'id' : 'en';
+    final isId = localeCode == 'id';
+    final width = MediaQuery.sizeOf(context).width;
+    final screenClass = SleraBreakpoints.classifyWidth(width);
+    final isCompact = screenClass.isPhone;
+    final isTwoColumnHero = width >= SleraBreakpoints.homeContainerMaxWidth;
+    final isDesktopNav = screenClass.isExpandedUp;
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
 
-    final mockPricing = _LandingMockPricing.forLocale(locale);
-
-    final steps = [
-      _WalkthroughStep(
-        title: t.landingStepCaptureTitle,
-        description: t.landingStepCaptureDesc,
-        icon: AppIcons.aiSparkles,
-        previewBuilder: (context) =>
-            _buildCapturePreview(context, t, mockPricing),
-      ),
-      _WalkthroughStep(
-        title: t.landingStepPantryTitle,
-        description: t.landingStepPantryDesc,
-        icon: AppIcons.pantry,
-        previewBuilder: (context) => _buildPantryPreview(context, t),
-      ),
-      _WalkthroughStep(
-        title: t.landingStepShoppingTitle,
-        description: t.landingStepShoppingDesc,
-        icon: AppIcons.shopping,
-        previewBuilder: (context) =>
-            _buildShoppingPreview(context, t, mockPricing),
-      ),
-      _WalkthroughStep(
-        title: t.landingStepCookingTitle,
-        description: t.landingStepCookingDesc,
-        icon: AppIcons.mic,
-        previewBuilder: (context) => _buildCookingPreview(context, t),
-      ),
-    ];
-
-    final double width = MediaQuery.sizeOf(context).width;
-    final bool isMini = SleraBreakpoints.classifyWidth(width).isMini;
-    final bool isDesktop = SleraBreakpoints.isDesktop(width);
-    final bool isWide = landingUsesBoundedWalkthroughForWidth(width);
-    final textScaler = MediaQuery.textScalerOf(context);
-    final double descHeight = isMini
-        ? textScaler.scale(68.0).clamp(64.0, 88.0)
-        : textScaler.scale(80.0).clamp(78.0, 100.0);
-
-    if (isDesktop) {
-      final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
-        width,
-        compactPadding: AppSpacing.screenPadding,
-      );
-      return Scaffold(
-        backgroundColor: ext.bgColor,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: sidePadding,
-                  vertical: AppSpacing.md,
-                ),
-                child: AdaptiveContentWidth(
-                  maxWidth: SleraBreakpoints.workspaceMaxWidth,
-                  child: Row(
-                    children: [
-                      Image.asset(AppConstants.logo, height: 36),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        t.appName,
-                        style: AppTypography.title3Emphasized.copyWith(
-                          color: ext.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _buildLanguageSwitcher(context, locale, t),
-                              SleraButton.outlined(
-                                size: SleraButtonSize.small,
-                                label: t.login,
-                                onPressed: () => context.push(RouteNames.auth),
-                              ),
-                              SleraButton.tonal(
-                                size: SleraButtonSize.small,
-                                label: t.browseAsGuest,
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  ref
-                                      .read(guestModeProvider.notifier)
-                                      .enterGuestMode();
-                                  context.go(RouteNames.home);
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: AdaptiveContentWidth(
-                  maxWidth: SleraBreakpoints.workspaceMaxWidth,
-                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                  child: LayoutBuilder(
-                    builder: (context, wideConstraints) {
-                      final previewMaxHeight = math.min(
-                        580.0,
-                        math.max(360.0, wideConstraints.maxHeight - AppSpacing.lg),
-                      );
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: Center(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.lg,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 520,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Wrap(
-                                        spacing: AppSpacing.xs,
-                                        runSpacing: AppSpacing.xs,
-                                        children: List.generate(
-                                          steps.length,
-                                          (index) => _DesktopLandingStepTab(
-                                            title: steps[index].title,
-                                            icon: steps[index].icon,
-                                            isSelected: _currentPage == index,
-                                            onTap: () {
-                                              if (_pageController.hasClients) {
-                                                _pageController.animateToPage(
-                                                  index,
-                                                  duration: AppAnimations.slow,
-                                                  curve: AppAnimations.emphasized,
-                                                );
-                                              }
-                                              setState(() => _currentPage = index);
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.lg),
-                                      AnimatedSwitcher(
-                                        duration: AppAnimations.medium,
-                                        child: Row(
-                                          key: ValueKey(
-                                            'desktop_title_$_currentPage',
-                                          ),
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.all(
-                                                AppSpacing.sm,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: ext.tonalBg,
-                                                borderRadius:
-                                                    AppRadius.mdRadius,
-                                                border: Border.all(
-                                                  color: ext.tonalBorder,
-                                                  width: 0.5,
-                                                ),
-                                              ),
-                                              child: AppIcon(
-                                                steps[_currentPage].icon,
-                                                selected: true,
-                                                color: ext.primaryText,
-                                                size: AppIconSize.control,
-                                              ),
-                                            ),
-                                            const SizedBox(width: AppSpacing.md),
-                                            Flexible(
-                                              child: Text(
-                                                steps[_currentPage].title,
-                                                style: AppTypography
-                                                    .title1Emphasized
-                                                    .copyWith(
-                                                      color: ext.textPrimary,
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          minHeight: descHeight,
-                                        ),
-                                        child: AnimatedSwitcher(
-                                          duration: AppAnimations.medium,
-                                          child: Text(
-                                            steps[_currentPage].description,
-                                            key: ValueKey(
-                                              'desktop_desc_$_currentPage',
-                                            ),
-                                            style: AppTypography.body.copyWith(
-                                              color: ext.textSecondary,
-                                              height: 1.5,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.lg),
-                                      Wrap(
-                                        spacing: AppSpacing.sm,
-                                        runSpacing: AppSpacing.sm,
-                                        children: [
-                                          SleraButton.filled(
-                                            label: t.getStarted,
-                                            onPressed: () {
-                                              HapticFeedback.mediumImpact();
-                                              context.push(RouteNames.auth);
-                                            },
-                                          ),
-                                          SleraButton.outlined(
-                                            label: t.browseAsGuest,
-                                            onPressed: () {
-                                              HapticFeedback.selectionClick();
-                                              ref
-                                                  .read(
-                                                    guestModeProvider.notifier,
-                                                  )
-                                                  .enterGuestMode();
-                                              context.go(RouteNames.home);
-                                            },
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xl),
-                          Expanded(
-                            flex: 5,
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: 420,
-                                  maxHeight: previewMaxHeight,
-                                ),
-                                child: Container(
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: ext.cardColor,
-                                    borderRadius: AppRadius.cardRadius,
-                                    border: Border.all(
-                                      color: ext.borderHairline,
-                                      width: 0.8,
-                                    ),
-                                    boxShadow: isDark
-                                        ? AppShadows.floatingNavDark
-                                        : AppShadows.imageCard,
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: AppRadius.cardRadius,
-                                    child: PageView.builder(
-                                      controller: _pageController,
-                                      physics: const BouncingScrollPhysics(),
-                                      itemCount: steps.length,
-                                      onPageChanged: (index) {
-                                        setState(() {
-                                          _currentPage = index;
-                                        });
-                                      },
-                                      itemBuilder: (context, index) {
-                                        return LayoutBuilder(
-                                          builder: (context, constraints) {
-                                            return SingleChildScrollView(
-                                              physics:
-                                                  const BouncingScrollPhysics(),
-                                              padding: const EdgeInsets.all(
-                                                AppSpacing.lg,
-                                              ),
-                                              child: ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  minHeight: math.max(
-                                                    0.0,
-                                                    constraints.maxHeight -
-                                                        (AppSpacing.lg * 2),
-                                                  ),
-                                                ),
-                                                child: Center(
-                                                  child: steps[index]
-                                                      .previewBuilder(context),
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (isWide) {
-      return Scaffold(
-        backgroundColor: ext.bgColor,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                    width,
-                    compactPadding: AppSpacing.screenPadding,
-                  ),
-                  vertical: AppSpacing.md,
-                ),
-                child: AdaptiveContentWidth(
-                  maxWidth: 1080,
-                  child: Row(
-                    children: [
-                      Image.asset(AppConstants.logo, height: 40),
-                      const Spacer(),
-                      _buildLanguageSwitcher(context, locale, t),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: AdaptiveContentWidth(
-                  maxWidth: 1080,
-                  child: LayoutBuilder(
-                    builder: (context, wideConstraints) {
-                      final leftMaxWidth = math.min(
-                        380.0,
-                        math.max(240.0, wideConstraints.maxWidth * 0.44),
-                      );
-                      final phoneMaxHeight = math.min(
-                        640.0,
-                        math.max(360.0, wideConstraints.maxHeight - AppSpacing.lg),
-                      );
-                      final phoneMaxWidth = math.min(
-                        360.0,
-                        math.max(260.0, wideConstraints.maxWidth - leftMaxWidth - AppSpacing.lg),
-                      );
-
-                      return Row(
-                        children: [
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: leftMaxWidth),
-                            child: Padding(
-                              padding: const EdgeInsets.all(
-                                AppSpacing.cardPadding,
-                              ),
-                              child: Center(
-                                child: SingleChildScrollView(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 300,
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        AnimatedSwitcher(
-                                          duration: AppAnimations.medium,
-                                          child: Row(
-                                            key: ValueKey('title_$_currentPage'),
-                                            children: [
-                                              AppIcon(
-                                                steps[_currentPage].icon,
-                                                selected: true,
-                                                color: ext.primaryText,
-                                                size: AppIconSize.control,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.sm,
-                                              ),
-                                              Flexible(
-                                                child: Text(
-                                                  steps[_currentPage].title,
-                                                  style: AppTypography
-                                                      .title3Emphasized
-                                                      .copyWith(
-                                                        color: ext.textPrimary,
-                                                      ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: AppSpacing.sm),
-                                        ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            minHeight: descHeight,
-                                          ),
-                                          child: AnimatedSwitcher(
-                                            duration: AppAnimations.medium,
-                                            child: Text(
-                                              steps[_currentPage].description,
-                                              key: ValueKey(
-                                                'desc_$_currentPage',
-                                              ),
-                                              style: AppTypography.callout
-                                                  .copyWith(
-                                                    color: ext.textSecondary,
-                                                    height: 1.4,
-                                                  ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        Row(
-                                          children: [
-                                            Visibility(
-                                              visible: _currentPage > 0,
-                                              maintainSize: true,
-                                              maintainAnimation: true,
-                                              maintainState: true,
-                                              child: SleraIconButton.ghost(
-                                                appIcon: AppIcons.back,
-                                                size:
-                                                    SleraIconButtonSize.small,
-                                                onPressed: () {
-                                                  _pageController.previousPage(
-                                                    duration:
-                                                        AppAnimations.slow,
-                                                    curve: AppAnimations
-                                                        .emphasized,
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                            const SizedBox(
-                                              width: AppSpacing.xs,
-                                            ),
-                                            ...List.generate(
-                                              steps.length,
-                                              (index) => GestureDetector(
-                                                onTap: () {
-                                                  _pageController.animateToPage(
-                                                    index,
-                                                    duration:
-                                                        AppAnimations.slow,
-                                                    curve: AppAnimations
-                                                        .emphasized,
-                                                  );
-                                                },
-                                                child: AnimatedContainer(
-                                                  duration:
-                                                      AppAnimations.medium,
-                                                  curve: AppAnimations.spring,
-                                                  margin:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal:
-                                                            AppSpacing.xxs,
-                                                      ),
-                                                  width: _currentPage == index
-                                                      ? 22
-                                                      : 7,
-                                                  height: 7,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius:
-                                                        AppRadius.pillRadius,
-                                                    color: _currentPage == index
-                                                        ? AppColors.primary
-                                                        : ext.dividerColor,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(
-                                              width: AppSpacing.xs,
-                                            ),
-                                            Visibility(
-                                              visible:
-                                                  _currentPage <
-                                                  steps.length - 1,
-                                              maintainSize: true,
-                                              maintainAnimation: true,
-                                              maintainState: true,
-                                              child: SleraIconButton.ghost(
-                                                appIcon: AppIcons.forward,
-                                                size:
-                                                    SleraIconButtonSize.small,
-                                                onPressed: () {
-                                                  _pageController.nextPage(
-                                                    duration:
-                                                        AppAnimations.slow,
-                                                    curve: AppAnimations
-                                                        .emphasized,
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        SleraButton.filled(
-                                          width: double.infinity,
-                                          label: t.getStarted,
-                                          onPressed: () {
-                                            HapticFeedback.mediumImpact();
-                                            context.push(RouteNames.auth);
-                                          },
-                                        ),
-                                        const SizedBox(height: AppSpacing.xs),
-                                        SleraButton.ghost(
-                                          label: t.browseAsGuest,
-                                          size: SleraButtonSize.small,
-                                          width: double.infinity,
-                                          onPressed: () {
-                                            HapticFeedback.selectionClick();
-                                            ref
-                                                .read(
-                                                  guestModeProvider.notifier,
-                                                )
-                                                .enterGuestMode();
-                                            context.go(RouteNames.home);
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: phoneMaxWidth,
-                                  maxHeight: phoneMaxHeight,
-                                ),
-                                child: Container(
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    borderRadius: AppRadius.cardRadius,
-                                    border: Border.all(
-                                      color: ext.borderHairline,
-                                      width: 0.8,
-                                    ),
-                                    boxShadow: isDark
-                                        ? AppShadows.floatingNavDark
-                                        : AppShadows.imageCard,
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: AppRadius.cardRadius,
-                                    child: Scaffold(
-                                      backgroundColor: ext.cardColor,
-                                      body: PageView.builder(
-                                        controller: _pageController,
-                                        physics: const BouncingScrollPhysics(),
-                                        itemCount: steps.length,
-                                        onPageChanged: (index) {
-                                          setState(() {
-                                            _currentPage = index;
-                                          });
-                                        },
-                                        itemBuilder: (context, index) {
-                                          return LayoutBuilder(
-                                            builder: (context, constraints) {
-                                              return SingleChildScrollView(
-                                                physics:
-                                                    const BouncingScrollPhysics(),
-                                                padding: const EdgeInsets.all(
-                                                  AppSpacing.md,
-                                                ),
-                                                child: ConstrainedBox(
-                                                  constraints: BoxConstraints(
-                                                    minHeight: math.max(
-                                                      0.0,
-                                                      constraints.maxHeight -
-                                                          (AppSpacing.md * 2),
-                                                    ),
-                                                  ),
-                                                  child: Center(
-                                                    child: steps[index]
-                                                        .previewBuilder(
-                                                          context,
-                                                        ),
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
-      width,
-      compactPadding: AppSpacing.screenPadding,
+    final systemOverlay = SystemUiOverlayStyle(
+      statusBarColor: AppColors.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: ext.bgColor,
+      systemNavigationBarIconBrightness: isDark
+          ? Brightness.light
+          : Brightness.dark,
     );
 
-    return Scaffold(
-      backgroundColor: ext.bgColor,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, viewport) {
-            final header = Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: sidePadding,
-                vertical: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemOverlay,
+      child: Scaffold(
+        backgroundColor: ext.bgColor,
+        body: Column(
+          children: [
+            _buildStickyHeader(
+              context: context,
+              t: t,
+              ext: ext,
+              isDark: isDark,
+              isDesktopNav: isDesktopNav,
+              isCompact: isCompact,
+              showWordmark: screenClass != SleraScreenClass.mini,
+              sidePadding: sidePadding,
+              localeCode: localeCode,
+              onToggleTheme: () => settingsNotifier.setThemeMode(
+                isDark ? ThemeMode.light : ThemeMode.dark,
               ),
-              child: AdaptiveContentWidth(
-                child: Row(
-                  children: [
-                    Image.asset(AppConstants.logo, height: isMini ? 32 : 40),
-                    const Spacer(),
-                    Flexible(
-                      flex: 0,
-                      child: _buildLanguageSwitcher(context, locale, t),
-                    ),
-                  ],
-                ),
-              ),
-            );
-
-            final previewPager = PageView.builder(
-              controller: _pageController,
-              physics: const BouncingScrollPhysics(),
-              itemCount: steps.length,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentPage = index;
-                });
-              },
-              itemBuilder: (context, index) {
-                return Center(
-                  child: AdaptiveContentWidth(
-                    padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight,
-                            ),
-                            child: Center(
-                              child: steps[index].previewBuilder(context),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-            );
-
-            final bottomCard = AdaptiveContentWidth(
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-                sidePadding,
-                isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-              ),
-              child: SleraCard.elevated(
-                padding: EdgeInsets.all(
-                  isMini ? AppSpacing.md : AppSpacing.cardPadding,
-                ),
+              onChangeLocale: (next) =>
+                  settingsNotifier.setLocale(Locale(next)),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                physics: kIsWeb
+                    ? const ClampingScrollPhysics()
+                    : const BouncingScrollPhysics(),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: AppAnimations.medium,
-                      transitionBuilder: (child, animation) {
-                        return FadeTransition(opacity: animation, child: child);
-                      },
-                      child: Row(
-                        key: ValueKey('compact_title_$_currentPage'),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AppIcon(
-                            steps[_currentPage].icon,
-                            selected: true,
-                            color: ext.primaryText,
-                            size: AppIconSize.control,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Flexible(
-                            child: Text(
-                              steps[_currentPage].title,
-                              style: AppTypography.title3Emphasized.copyWith(
-                                color: ext.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: descHeight),
-                      child: AnimatedSwitcher(
-                        duration: AppAnimations.medium,
-                        transitionBuilder: (child, animation) {
-                          return FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          );
-                        },
-                        child: Text(
-                          steps[_currentPage].description,
-                          key: ValueKey('compact_desc_$_currentPage'),
-                          textAlign: TextAlign.center,
-                          style: AppTypography.callout.copyWith(
-                            color: ext.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Visibility(
-                          visible: _currentPage > 0,
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          child: SleraIconButton.ghost(
-                            appIcon: AppIcons.back,
-                            size: SleraIconButtonSize.small,
-                            onPressed: () {
-                              _pageController.previousPage(
-                                duration: AppAnimations.slow,
-                                curve: AppAnimations.emphasized,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        ...List.generate(
-                          steps.length,
-                          (index) => GestureDetector(
-                            onTap: () {
-                              _pageController.animateToPage(
-                                index,
-                                duration: AppAnimations.slow,
-                                curve: AppAnimations.emphasized,
-                              );
-                            },
-                            child: AnimatedContainer(
-                              duration: AppAnimations.medium,
-                              curve: AppAnimations.spring,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xxs,
-                              ),
-                              width: _currentPage == index ? 22 : 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                borderRadius: AppRadius.pillRadius,
-                                color: _currentPage == index
-                                    ? AppColors.primary
-                                    : ext.dividerColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Visibility(
-                          visible: _currentPage < steps.length - 1,
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          child: SleraIconButton.ghost(
-                            appIcon: AppIcons.forward,
-                            size: SleraIconButtonSize.small,
-                            onPressed: () {
-                              _pageController.nextPage(
-                                duration: AppAnimations.slow,
-                                curve: AppAnimations.emphasized,
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    SleraButton.filled(
-                      width: double.infinity,
-                      label: t.getStarted,
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        context.push(RouteNames.auth);
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    SleraButton.ghost(
-                      label: t.browseAsGuest,
-                      size: SleraButtonSize.small,
-                      width: double.infinity,
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        ref
-                            .read(guestModeProvider.notifier)
-                            .enterGuestMode();
-                        context.go(RouteNames.home);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-
-            final bool canUseExpandedLayout =
-                viewport.maxHeight >= 640 && textScaler.scale(1.0) <= 1.1;
-
-            if (canUseExpandedLayout) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  Expanded(child: previewPager),
-                  bottomCard,
-                ],
-              );
-            }
-
-            return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: viewport.maxHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    header,
-                    SizedBox(
-                      height: (viewport.maxHeight * 0.36).clamp(180.0, 340.0),
-                      child: previewPager,
+                    RepaintBoundary(
+                      child: _buildContentBand(
+                        sidePadding: sidePadding,
+                        verticalPadding: isCompact
+                            ? AppSpacing.lg
+                            : AppSpacing.xxl,
+                        child: _buildAsymmetricHero(
+                          context: context,
+                          t: t,
+                          ext: ext,
+                          isId: isId,
+                          isCompact: isCompact,
+                          isTwoColumn: isTwoColumnHero,
+                        ),
+                      ),
                     ),
-                    bottomCard,
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: ext.dividerColor,
+                    ),
+                    RepaintBoundary(
+                      child: Container(
+                        key: _howKey,
+                        child: _buildContentBand(
+                          sidePadding: sidePadding,
+                          verticalPadding: isCompact
+                              ? AppSpacing.xl
+                              : AppSpacing.xxxl,
+                          child: _buildKitchenLoopLedger(
+                            t: t,
+                            ext: ext,
+                            isTwoColumn: isTwoColumnHero,
+                            isCompact: isCompact,
+                          ),
+                        ),
+                      ),
+                    ),
+                    RepaintBoundary(
+                      child: Container(
+                        key: _kitchenKey,
+                        decoration: BoxDecoration(
+                          color: ext.bgGrouped,
+                          border: Border(
+                            top: BorderSide(color: ext.dividerColor, width: 1),
+                            bottom: BorderSide(
+                              color: ext.dividerColor,
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                        child: _buildContentBand(
+                          sidePadding: sidePadding,
+                          verticalPadding: isCompact
+                              ? AppSpacing.xl
+                              : AppSpacing.xxxl,
+                          child: _buildSparksAndTiersBand(
+                            t: t,
+                            ext: ext,
+                            isTwoColumn: isTwoColumnHero,
+                            isCompact: isCompact,
+                          ),
+                        ),
+                      ),
+                    ),
+                    RepaintBoundary(
+                      child: _buildContentBand(
+                        sidePadding: sidePadding,
+                        verticalPadding: isCompact
+                            ? AppSpacing.xl
+                            : AppSpacing.xxxl,
+                        child: _buildTrustAndEcosystemSpec(
+                          context: context,
+                          t: t,
+                          ext: ext,
+                          isTwoColumn: isTwoColumnHero,
+                          isCompact: isCompact,
+                        ),
+                      ),
+                    ),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: ext.dividerColor,
+                    ),
+                    RepaintBoundary(
+                      child: _buildContentBand(
+                        sidePadding: sidePadding,
+                        verticalPadding: isCompact
+                            ? AppSpacing.xl
+                            : AppSpacing.xxxl,
+                        child: _buildFaqSection(
+                          t: t,
+                          ext: ext,
+                          isTwoColumn: isTwoColumnHero,
+                        ),
+                      ),
+                    ),
+                    RepaintBoundary(
+                      child: _buildFooter(
+                        t: t,
+                        ext: ext,
+                        sidePadding: sidePadding,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // --- STAGE 1 (Capture) Preview Widget ---
-  Widget _buildCapturePreview(
-    BuildContext context,
-    AppLocalizations t,
-    _LandingMockPricing mockPricing,
-  ) {
-    final ext = AppThemeExtension.of(context);
+  Widget _buildContentBand({
+    required double sidePadding,
+    required double verticalPadding,
+    required Widget child,
+  }) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: SleraBreakpoints.workspaceMaxWidth,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: sidePadding,
+            vertical: verticalPadding,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: SizedBox(
-            width: double.infinity,
-            child: SleraCard.elevated(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildStickyHeader({
+    required BuildContext context,
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isDark,
+    required bool isDesktopNav,
+    required bool isCompact,
+    required bool showWordmark,
+    required double sidePadding,
+    required String localeCode,
+    required VoidCallback onToggleTheme,
+    required ValueChanged<String> onChangeLocale,
+  }) {
+    final gap = isCompact ? AppSpacing.xs : AppSpacing.sm;
+
+    return Container(
+      height: AppSpacing.xxxl + MediaQuery.paddingOf(context).top,
+      padding: EdgeInsets.only(
+        top: MediaQuery.paddingOf(context).top,
+        left: sidePadding,
+        right: sidePadding,
+      ),
+      decoration: BoxDecoration(
+        color: ext.bgColor,
+        border: Border(
+          bottom: BorderSide(color: ext.dividerColor, width: 1),
+        ),
+      ),
+      child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: SleraBreakpoints.workspaceMaxWidth,
+              ),
+              child: Row(
                 children: [
-                  // URL input mock + Animated Parser Progress / Result Card
-                ValueListenableBuilder<
-                  ({bool isImporting, bool isImported, double progress})
-                >(
-                  valueListenable: _importStateNotifier,
-                  builder: (context, importState, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, rowConstraints) {
-                          final urlBox = Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: ext.surfaceAltColor,
-                              borderRadius: AppRadius.smRadius,
-                              border: Border.all(color: ext.borderHairline),
-                            ),
-                            child: Row(
-                              children: [
-                                AppIcon(
-                                  AppIcons.link,
-                                  size: AppIconSize.xs,
-                                  color: ext.textTertiary,
-                                ),
-                                const SizedBox(width: AppSpacing.xs6),
-                                Expanded(
-                                  child: Text(
-                                    t.landingMockUrlPlaceholder,
-                                    style: AppTypography.caption2.copyWith(
-                                      color: ext.textSecondary,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                          final stackVertically =
-                              rowConstraints.maxWidth < 290;
-                          final importBtn = SleraButton.filled(
-                            size: SleraButtonSize.small,
-                            width: stackVertically ? double.infinity : null,
-                            backgroundColor: importState.isImported
-                                ? AppColors.success
-                                : AppColors.primary,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.base,
-                            ),
-                            onPressed: _runMockImport,
-                            label: importState.isImported
-                                ? '✓'
-                                : t.landingTryImportBtn,
-                          );
-
-                          if (stackVertically) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                urlBox,
-                                const SizedBox(height: AppSpacing.sm),
-                                importBtn,
-                              ],
-                            );
-                          }
-
-                          return Row(
-                            children: [
-                              Expanded(child: urlBox),
-                              const SizedBox(width: AppSpacing.sm),
-                              Flexible(flex: 0, child: importBtn),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Animated Parser Progress or Imported Result Card
-                      if (importState.isImporting) ...[
-                        Text(
-                          t.loading,
-                          style: AppTypography.caption1.copyWith(
-                            color: ext.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppSpacing.xs6),
-                        AppleLinearProgressIndicator(
-                          value: importState.progress,
-                          backgroundColor: ext.surfaceAltColor,
-                        ),
-                      ] else if (importState.isImported) ...[
-                        // Parsed Card Result (mimicking RecipeCard design)
-                        SleraCard.outlined(
-                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                  SleraBrandMark(
+                    size: SleraBrandSize.sm,
+                    showWordmark: showWordmark,
+                  ),
+                  if (isDesktopNav) ...[
+                    const SizedBox(width: AppSpacing.base),
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Recipe Image mockup
-                              Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  color: ext.tonalBg,
-                                  borderRadius: AppRadius.mdRadius,
-                                ),
-                                child: AppIcon(
-                                  AppIcons.recipes,
-                                  color: ext.primaryText,
-                                  size: AppIconSize.feature,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.base),
-                              Expanded(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 80,
+                              TextButton(
+                                onPressed: () => _scrollToSection(_howKey),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              t.landingParsedResultTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTypography
-                                                  .subheadlineEmphasized
-                                                  .copyWith(
-                                                    color: ext.textPrimary,
-                                                  ),
-                                            ),
-                                          ),
-                                          // Rating mockup
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const AppIcon(
-                                                AppIcons.star,
-                                                selected: true,
-                                                color: AppColors.star,
-                                                size: AppIconSize.micro,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.xxs,
-                                              ),
-                                              Text(
-                                                '4.8',
-                                                style: AppTypography
-                                                    .caption2Emphasized
-                                                    .copyWith(
-                                                      color: ext.textPrimary,
-                                                    ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: AppSpacing.xxs),
-                                      Text(
-                                        t.landingMockAiEstimate(
-                                          mockPricing.format(
-                                            mockPricing.ramenPrice,
-                                          ),
-                                        ),
-                                        style: AppTypography.caption2Emphasized
-                                            .copyWith(color: ext.priceColor),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Wrap(
-                                        spacing: AppSpacing.sm,
-                                        runSpacing: AppSpacing.xxs,
-                                        children: [
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              AppIcon(
-                                                AppIcons.timer,
-                                                size: AppIconSize.micro,
-                                                color: ext.primaryText,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.xs,
-                                              ),
-                                              Text(
-                                                t.minuteCountOther(15),
-                                                style: AppTypography.caption2
-                                                    .copyWith(
-                                                      color: ext.textSecondary,
-                                                    ),
-                                              ),
-                                            ],
-                                          ),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              AppIcon(
-                                                AppIcons.people,
-                                                size: AppIconSize.micro,
-                                                color: ext.primaryText,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.xs,
-                                              ),
-                                              Text(
-                                                t.servingCountOther(2),
-                                                style: AppTypography.caption2
-                                                    .copyWith(
-                                                      color: ext.textSecondary,
-                                                    ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                                ),
+                                child: Text(
+                                  t.landingNavHowItWorks,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: ext.textPrimary),
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.xs),
-                              AppIcon(
-                                AppIcons.more,
-                                color: ext.textTertiary,
-                                size: AppIconSize.control,
+                              TextButton(
+                                onPressed: () => _scrollToSection(_kitchenKey),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                ),
+                                child: Text(
+                                  t.landingNavKitchen,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: ext.textPrimary),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              TextButton(
+                                onPressed: () =>
+                                    context.go(RouteNames.privacy),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                ),
+                                child: Text(
+                                  t.landingNavPrivacy,
+                                  style: AppTypography.subheadlineEmphasized
+                                      .copyWith(color: ext.textPrimary),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Center(
-                          child: SleraButton.ghost(
-                            label: t.cancel,
-                            size: SleraButtonSize.small,
-                            foregroundColor: ext.textSecondary,
-                            onPressed: _resetMockImport,
-                          ),
-                        ),
-                      ] else ...[
-                        // Initial prompt card
-                        Container(
-                          height: 90,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: ext.surfaceAltColor,
-                            borderRadius: AppRadius.smRadius,
-                            border: Border.all(
-                              color: ext.borderHairline,
-                              width: 0.6,
-                            ),
-                          ),
-                          child: Text(
-                            t.landingMockScraperPreview,
-                            textAlign: TextAlign.center,
-                            style: AppTypography.caption1.copyWith(
-                              color: ext.textTertiary,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- STAGE 2 (Pantry) Preview Widget ---
-  Widget _buildPantryPreview(BuildContext context, AppLocalizations t) {
-    final ext = AppThemeExtension.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: SizedBox(
-            width: double.infinity,
-            child: SleraCard.elevated(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    t.landingMockCabinetInventory,
-                    style: AppTypography.headline.copyWith(
-                      color: ext.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  // Render list of items
-                  _buildPantryItemRow(context, t.landingPantryGarlic, 'Garlic'),
-                  _buildPantryItemRow(context, t.landingPantryEgg, 'Egg'),
-                  _buildPantryItemRow(
-                    context,
-                    t.landingPantryNoodles,
-                    'Noodles',
+                  ] else
+                    const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    flex: isDesktopNav ? 0 : 1,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            KeyedSubtree(
+                              key: const Key('landing_lang_toggle'),
+                              child: SleraSegmentedControl<String>(
+                                compact: true,
+                                value: localeCode,
+                                onChanged: onChangeLocale,
+                                options: const [
+                                  SleraSegmentedOption(
+                                    value: 'id',
+                                    label: 'ID',
+                                  ),
+                                  SleraSegmentedOption(
+                                    value: 'en',
+                                    label: 'EN',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: gap),
+                            Tooltip(
+                              message: t.landingToggleTheme,
+                              child: SleraIconButton.tonal(
+                                appIcon: isDark ? AppIcons.sun : AppIcons.moon,
+                                size: SleraIconButtonSize.small,
+                                onPressed: onToggleTheme,
+                              ),
+                            ),
+                            SizedBox(width: gap),
+                            TextButton(
+                              onPressed: () =>
+                                  context.go('${RouteNames.auth}?mode=login'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(
+                                  AppSpacing.hitTarget,
+                                  AppSpacing.hitTarget,
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isCompact
+                                      ? AppSpacing.xs6
+                                      : AppSpacing.sm,
+                                ),
+                              ),
+                              child: Text(
+                                t.login,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                              ),
+                            ),
+                            if (isDesktopNav) ...[
+                              SizedBox(width: gap),
+                              SleraButton.filled(
+                                size: SleraButtonSize.small,
+                                label: t.getStarted,
+                                onPressed: () => context.go(
+                                  '${RouteNames.auth}?mode=register',
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
+        );
+  }
+
+  Widget _buildAsymmetricHero({
+    required BuildContext context,
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isId,
+    required bool isCompact,
+    required bool isTwoColumn,
+  }) {
+    final copyColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          t.landingHeroLine1,
+          style: AppTypography.largeTitleEmphasized.copyWith(
+            color: ext.textPrimary,
+          ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          t.landingHeroSubtitle,
+          style: AppTypography.callout.copyWith(
+            color: ext.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            SleraButton.filled(
+              size: SleraButtonSize.large,
+              label: t.getStarted,
+              onPressed: () =>
+                  context.go('${RouteNames.auth}?mode=register'),
+            ),
+            SleraButton.tonal(
+              size: SleraButtonSize.large,
+              label: t.browseAsGuest,
+              onPressed: _enterGuestHome,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
+              child: AppIcon(
+                AppIcons.checkCircle,
+                size: AppIconSize.xs,
+                color: ext.primaryText,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs6),
+            Expanded(
+              child: Text(
+                t.landingHeroTrust,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final specimen = _buildInteractiveKitchenStage(
+      t: t,
+      ext: ext,
+      isId: isId,
+      isCompact: isCompact,
+    );
+
+    if (isTwoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(flex: 10, child: copyColumn),
+          const SizedBox(width: AppSpacing.xl),
+          Expanded(flex: 11, child: specimen),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        copyColumn,
+        const SizedBox(height: AppSpacing.lg),
+        specimen,
       ],
     );
   }
 
-  Widget _buildPantryItemRow(
-    BuildContext context,
-    String name,
-    String stateKey,
-  ) {
-    final count = _pantryStock[stateKey] ?? 0;
-    final isOutOfStock = count == 0;
-    final ext = AppThemeExtension.of(context);
-    final t = AppLocalizations.of(context)!;
+  Widget _buildInteractiveKitchenStage({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isId,
+    required bool isCompact,
+  }) {
+    return ValueListenableBuilder<
+      ({int dishIndex, int stageMode, int servingMultiplier})
+    >(
+      valueListenable: _stageState,
+      builder: (context, stage, _) {
+        final dish = _stageDishes[stage.dishIndex];
+        final dishName = isId ? dish.nameId : dish.nameEn;
+        final ingredients = isId ? dish.ingredientsId : dish.ingredientsEn;
+        final steps = isId ? dish.stepsId : dish.stepsEn;
+        final cost = _formatDishCost(dish, isId, stage.servingMultiplier);
+        final totalServings = dish.baseServings * stage.servingMultiplier;
 
-    return IngredientStatusCard(
-      title: name,
-      subtitle: isOutOfStock ? '0 pcs' : '$count pcs',
-      appIcon: isOutOfStock ? AppIcons.close : AppIcons.pantry,
-      statusLabel: isOutOfStock ? t.pantryStatusOut : t.pantryStatusReady,
-      statusColor: isOutOfStock ? ext.errorText : ext.successText,
-      trailing: Row(
+        return SleraSurfaceCard(
+          key: const Key('landing_capture_preview_card'),
+          variant: SleraSurfaceVariant.stage,
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SleraFilterChipBar<int>(
+                    value: stage.dishIndex,
+                    onChanged: (idx) => _stageState.value = (
+                      dishIndex: idx,
+                      stageMode: stage.stageMode,
+                      servingMultiplier: stage.servingMultiplier,
+                    ),
+                    options: [
+                      for (var i = 0; i < _stageDishes.length; i++)
+                        SleraFilterChipOption<int>(
+                          value: i,
+                          label: isId
+                              ? _stageDishes[i].nameId
+                              : _stageDishes[i].nameEn,
+                        ),
+                    ],
+                  ),
+                  SleraSegmentedControl<int>(
+                    compact: true,
+                    value: stage.stageMode,
+                    onChanged: (m) => _stageState.value = (
+                      dishIndex: stage.dishIndex,
+                      stageMode: m,
+                      servingMultiplier: stage.servingMultiplier,
+                    ),
+                    options: [
+                      SleraSegmentedOption(
+                        value: 0,
+                        label: t.landingStageModeCapture,
+                      ),
+                      SleraSegmentedOption(
+                        value: 1,
+                        label: t.landingStageModePantry,
+                      ),
+                      SleraSegmentedOption(
+                        value: 2,
+                        label: t.landingStageModeCook,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: EdgeInsets.all(
+                  isCompact ? AppSpacing.base : AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: ext.bgGrouped,
+                  borderRadius: AppRadius.cardRadius,
+                  border: Border.all(color: ext.borderHairline),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        Text(
+                          dishName,
+                          style: AppTypography.title3Emphasized.copyWith(
+                            color: ext.textPrimary,
+                          ),
+                        ),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '$cost · $totalServings ${t.perServingShort}',
+                              style: AppTypography.footnoteEmphasized
+                                  .copyWith(color: ext.primaryText)
+                                  .tabularFigures(),
+                            ),
+                            _buildMultiplierRow(
+                              ext: ext,
+                              servingMultiplier: stage.servingMultiplier,
+                              onSelect: (mult) => _stageState.value = (
+                                dishIndex: stage.dishIndex,
+                                stageMode: stage.stageMode,
+                                servingMultiplier: mult,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.base),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols =
+                            constraints.maxWidth >=
+                                SleraBreakpoints.desktopModalMaxWidth
+                            ? 4
+                            : 2;
+                        final tileWidth =
+                            (constraints.maxWidth -
+                                ((cols - 1) * AppSpacing.sm)) /
+                            cols;
+                        return Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
+                          children: [
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: t.calories,
+                                value:
+                                    '${dish.calories} ${isId ? 'kkal' : 'kcal'}',
+                              ),
+                            ),
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: t.protein,
+                                value: '${dish.proteinG} g',
+                              ),
+                            ),
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: t.mealTime,
+                                value:
+                                    '${dish.minutes} ${isId ? 'mnt' : 'min'}',
+                              ),
+                            ),
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: isId ? 'Stok dapur' : 'In stock',
+                                value:
+                                    '${dish.pantryHave}/${dish.pantryHave + dish.pantryNeed}',
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (stage.stageMode == 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.base,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ext.surfaceElevatedColor,
+                          borderRadius: AppRadius.mdRadius,
+                          border: Border.all(color: ext.borderHairline),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                AppIcon(
+                                  AppIcons.link,
+                                  size: AppIconSize.inline,
+                                  color: ext.primaryText,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    dish.url,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.footnote.copyWith(
+                                      color: ext.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              isId ? dish.sourceLabelId : dish.sourceLabelEn,
+                              style: AppTypography.caption2Emphasized
+                                  .copyWith(color: ext.primaryText)
+                                  .tabularFigures(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.base),
+                      SleraGroupedList(
+                        header: t.ingredients,
+                        children: [
+                          for (final item in ingredients)
+                            SleraListRow(
+                              leadingIcon: AppIcons.checkCircle,
+                              leadingTone: AppColors.primary,
+                              title: item,
+                            ),
+                        ],
+                      ),
+                    ] else if (stage.stageMode == 1) ...[
+                      SleraGroupedList(
+                        header: t.landingMockCabinetInventory,
+                        footer: dish.pantryNeed == 0
+                            ? (isId
+                                  ? 'Semua bahan sudah tersedia di dapur.'
+                                  : 'Everything for this dish is already in your pantry.')
+                            : (isId
+                                  ? '${dish.pantryHave} bahan ada di rumah · ${dish.pantryNeed} masuk daftar belanja.'
+                                  : '${dish.pantryHave} on hand · ${dish.pantryNeed} added to shopping list.'),
+                        children: [
+                          for (var i = 0; i < ingredients.length; i++)
+                            SleraListRow(
+                              leadingIcon: i < dish.pantryHave
+                                  ? AppIcons.checkCircle
+                                  : AppIcons.shopping,
+                              leadingTone: i < dish.pantryHave
+                                  ? AppColors.success
+                                  : AppColors.primary,
+                              title: ingredients[i],
+                              trailingText: i < dish.pantryHave
+                                  ? (isId ? 'Di dapur' : 'In pantry')
+                                  : (isId ? 'Beli' : 'To buy'),
+                            ),
+                        ],
+                      ),
+                    ] else ...[
+                      SleraMacroBar(
+                        label: t.protein,
+                        valueLabel: '${dish.proteinG} g',
+                        ratio: dish.proteinG / 50,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SleraMacroBar(
+                        label: t.carbs,
+                        valueLabel: '${dish.carbsG} g',
+                        ratio: dish.carbsG / 80,
+                        color: AppColors.secondary,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SleraMacroBar(
+                        label: t.fat,
+                        valueLabel: '${dish.fatG} g',
+                        ratio: dish.fatG / 35,
+                        color: AppColors.info,
+                      ),
+                      const SizedBox(height: AppSpacing.base),
+                      SleraGroupedList(
+                        header: t.steps,
+                        footer: isId ? dish.tweakNoteId : dish.tweakNoteEn,
+                        children: [
+                          for (var i = 0; i < steps.length; i++)
+                            SleraListRow(title: '${i + 1}. ${steps[i]}'),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMultiplierRow({
+    required AppThemeExtension ext,
+    required int servingMultiplier,
+    required ValueChanged<int> onSelect,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xxs),
+      decoration: BoxDecoration(
+        color: ext.surfaceElevatedColor,
+        borderRadius: AppRadius.pillRadius,
+        border: Border.all(color: ext.borderHairline),
+      ),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            onTap: () {
-              if (count > 0) {
-                setState(() => _pantryStock[stateKey] = count - 1);
-                HapticFeedback.lightImpact();
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ext.surfaceAltColor,
-              ),
-              child: AppIcon(
-                AppIcons.remove,
-                size: AppIconSize.xs,
-                color: ext.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            '$count',
-            style: AppTypography.subheadlineEmphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          GestureDetector(
-            onTap: () {
-              setState(() => _pantryStock[stateKey] = count + 1);
-              HapticFeedback.lightImpact();
-            },
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ext.surfaceAltColor,
-              ),
-              child: AppIcon(
-                AppIcons.add,
-                size: AppIconSize.xs,
-                color: ext.textPrimary,
+          for (final mult in const [1, 2, 4])
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(mult),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: servingMultiplier == mult
+                      ? ext.textPrimary
+                      : AppColors.transparent,
+                  borderRadius: AppRadius.pillRadius,
+                ),
+                child: Text(
+                  '$mult×',
+                  style: AppTypography.caption2Emphasized
+                      .copyWith(
+                        color: servingMultiplier == mult
+                            ? ext.bgColor
+                            : ext.textSecondary,
+                      )
+                      .tabularFigures(),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  // --- STAGE 3 (Shopping) Preview Widget ---
-  Widget _buildShoppingPreview(
-    BuildContext context,
-    AppLocalizations t,
-    _LandingMockPricing mockPricing,
-  ) {
-    final ext = AppThemeExtension.of(context);
-    // Missing gaps: Egg, Spring Onion
-    final eggChecked = _shoppingCheck['Egg'] ?? false;
-    final onionChecked = _shoppingCheck['Spring Onion'] ?? false;
-
-    final totalBudget = mockPricing.totalBudget;
-    double currentTotal = 0;
-    if (eggChecked) currentTotal += mockPricing.eggPrice;
-    if (onionChecked) currentTotal += mockPricing.onionPrice;
-
-    final formattedTotal = mockPricing.format(totalBudget);
-    final formattedProgress = mockPricing.format(currentTotal);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildKitchenLoopLedger({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isTwoColumn,
+    required bool isCompact,
+  }) {
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: SizedBox(
-            width: double.infinity,
-            child: SleraCard.elevated(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    t.shopping,
-                    style: AppTypography.headline.copyWith(
-                      color: ext.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingLedgerKicker.toUpperCase(),
+          style: AppTypography.caption2Emphasized.copyWith(
+            color: ext.primaryText,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingLedgerTitle,
+          style: AppTypography.title1Emphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingLedgerSubtitle,
+          style: AppTypography.subheadline.copyWith(
+            color: ext.textSecondary,
+          ),
+        ),
+      ],
+    );
 
-                  // Checklist
-                  _buildShoppingCheckRow(
-                    context,
-                    t.landingShopEgg,
-                    'Egg',
-                    mockPricing.format(mockPricing.eggPrice),
-                  ),
-                  _buildShoppingCheckRow(
-                    context,
-                    t.landingShopSpringOnion,
-                    'Spring Onion',
-                    mockPricing.format(mockPricing.onionPrice),
-                  ),
-                  const Divider(height: AppSpacing.lg),
+    final steps = [
+      ('01', t.landingLedger1Title, t.landingLedger1Body),
+      ('02', t.landingLedger2Title, t.landingLedger2Body),
+      ('03', t.landingLedger3Title, t.landingLedger3Body),
+      ('04', t.landingLedger4Title, t.landingLedger4Body),
+    ];
 
-                  // Budget summary
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final ledger = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, thickness: 1, color: ext.dividerColor),
+        for (final item in steps) ...[
+          Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: isCompact ? AppSpacing.md : AppSpacing.md20,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: AppSpacing.xl,
+                  child: Text(
+                    item.$1,
+                    style: AppTypography.footnoteEmphasized
+                        .copyWith(color: ext.textTertiary)
+                        .tabularFigures(),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.base),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Flexible(
-                        child: Text(
-                          t.landingShopBudgetSummary(formattedTotal),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption1Emphasized.copyWith(
-                            color: ext.textSecondary,
-                          ),
+                      Text(
+                        item.$2,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(
-                        flex: 0,
-                        child: Text(
-                          t.landingMockPurchasedCount(formattedProgress),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: ext.successText,
-                          ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        item.$3,
+                        style: AppTypography.subheadline.copyWith(
+                          color: ext.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xs6),
-                  AppleLinearProgressIndicator(
-                    value: totalBudget > 0
-                        ? (currentTotal / totalBudget).clamp(0.0, 1.0)
-                        : 0.0,
-                    color: AppColors.success,
-                    backgroundColor: ext.surfaceAltColor,
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 1, color: ext.dividerColor),
+        ],
+      ],
+    );
+
+    if (isTwoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 4, child: intro),
+          const SizedBox(width: AppSpacing.xxl),
+          Expanded(flex: 7, child: ledger),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        intro,
+        const SizedBox(height: AppSpacing.lg),
+        ledger,
+      ],
+    );
+  }
+
+  Widget _buildSparksAndTiersBand({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isTwoColumn,
+    required bool isCompact,
+  }) {
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.landingSparksKicker.toUpperCase(),
+          style: AppTypography.caption2Emphasized.copyWith(
+            color: ext.primaryText,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingSparksTitle,
+          style: AppTypography.title1Emphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SleraBreakpoints.feedColumnMaxWidth,
+          ),
+          child: Text(
+            t.landingSparksSubtitle,
+            style: AppTypography.subheadline.copyWith(
+              color: ext.textSecondary,
             ),
           ),
         ),
       ],
     );
+
+    final sparksCard = SleraSurfaceCard(
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.landingSparksFreeHeader,
+            style: AppTypography.headline.copyWith(color: ext.successText),
+          ),
+          const SizedBox(height: AppSpacing.xs6),
+          Text(
+            t.landingSparksFreeItems,
+            style: AppTypography.subheadline.copyWith(color: ext.textPrimary),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
+          ),
+          Text(
+            t.landingSparksPaidHeader,
+            style: AppTypography.headline.copyWith(color: ext.primaryText),
+          ),
+          const SizedBox(height: AppSpacing.xs6),
+          Text(
+            t.landingSparksPaidItems,
+            style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+          ),
+        ],
+      ),
+    );
+
+    final tiersCard = SleraGroupedList(
+      elevated: true,
+      showDividers: true,
+      dividerIndent: AppSpacing.md,
+      children: [
+        SleraListRow(
+          title: t.landingTierFreeTitle,
+          subtitle: t.landingTierFreeBody,
+        ),
+        SleraListRow(
+          title: t.landingTierPlusTitle,
+          subtitle: t.landingTierPlusBody,
+        ),
+        SleraListRow(
+          title: t.landingTierProTitle,
+          subtitle: t.landingTierProBody,
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const SizedBox(height: AppSpacing.lg),
+        if (isTwoColumn)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: sparksCard),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: tiersCard),
+            ],
+          )
+        else ...[
+          sparksCard,
+          const SizedBox(height: AppSpacing.md),
+          tiersCard,
+        ],
+      ],
+    );
   }
 
-  Widget _buildShoppingCheckRow(
-    BuildContext context,
-    String name,
-    String stateKey,
-    String price,
-  ) {
-    final isChecked = _shoppingCheck[stateKey] ?? false;
-    final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
+  Widget _buildTrustAndEcosystemSpec({
+    required BuildContext context,
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isTwoColumn,
+    required bool isCompact,
+  }) {
+    final trustCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.landingTrustKicker.toUpperCase(),
+          style: AppTypography.caption2Emphasized.copyWith(
+            color: ext.primaryText,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingTrustTitle,
+          style: AppTypography.title2Emphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        for (final point in [
+          t.landingTrustPoint1,
+          t.landingTrustPoint2,
+          t.landingTrustPoint3,
+          t.landingTrustPoint4,
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.base),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
+                  child: AppIcon(
+                    AppIcons.checkCircle,
+                    size: AppIconSize.inline,
+                    color: ext.primaryText,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    point,
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
 
-    return IngredientStatusCard(
-      title: name,
-      subtitle: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
-      appIcon: isChecked ? AppIcons.checkCircle : AppIcons.shopping,
-      statusLabel: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
-      statusColor: isChecked ? ext.successText : ext.warningText,
-      priceLabel: price,
-      titleDecoration: isChecked ? TextDecoration.lineThrough : null,
-      onTap: () {
-        setState(() => _shoppingCheck[stateKey] = !isChecked);
-        HapticFeedback.lightImpact();
+    final ecosystemCard = SleraSurfaceCard(
+      variant: SleraSurfaceVariant.muted,
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.landingEcosystemKicker.toUpperCase(),
+            style: AppTypography.caption2Emphasized.copyWith(
+              color: ext.primaryText,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t.landingEcosystemTitle,
+            style: AppTypography.title3Emphasized.copyWith(
+              color: ext.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t.landingEcosystemBody,
+            style: AppTypography.subheadline.copyWith(
+              color: ext.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SleraButton.filled(
+            size: SleraButtonSize.large,
+            label: t.landingClosingCta,
+            onPressed: () => context.go('${RouteNames.auth}?mode=register'),
+          ),
+        ],
+      ),
+    );
+
+    if (isTwoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: trustCol),
+          const SizedBox(width: AppSpacing.xl),
+          Expanded(child: ecosystemCard),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        trustCol,
+        const SizedBox(height: AppSpacing.lg),
+        ecosystemCard,
+      ],
+    );
+  }
+
+  Widget _buildFaqSection({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required bool isTwoColumn,
+  }) {
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.landingFaqKicker.toUpperCase(),
+          style: AppTypography.caption2Emphasized.copyWith(
+            color: ext.primaryText,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          t.landingFaqTitle,
+          style: AppTypography.title2Emphasized.copyWith(
+            color: ext.textPrimary,
+          ),
+        ),
+      ],
+    );
+
+    final faqs = [
+      (t.landingFaq1Q, t.landingFaq1A),
+      (t.landingFaq2Q, t.landingFaq2A),
+      (t.landingFaq3Q, t.landingFaq3A),
+      (t.landingFaq4Q, t.landingFaq4A),
+    ];
+
+    final list = ValueListenableBuilder<int?>(
+      valueListenable: _openFaqIndex,
+      builder: (context, openIndex, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Divider(height: 1, thickness: 1, color: ext.dividerColor),
+            for (var i = 0; i < faqs.length; i++) ...[
+              _buildFaqRow(
+                index: i,
+                isOpen: openIndex == i,
+                question: faqs[i].$1,
+                answer: faqs[i].$2,
+                ext: ext,
+              ),
+              Divider(height: 1, thickness: 1, color: ext.dividerColor),
+            ],
+          ],
+        );
       },
-      trailing: Transform.scale(
-        scale: 1.2,
-        child: Checkbox.adaptive(
-          value: isChecked,
-          onChanged: (value) {
-            setState(() => _shoppingCheck[stateKey] = value ?? false);
-            HapticFeedback.lightImpact();
-          },
+    );
+
+    if (isTwoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 4, child: intro),
+          const SizedBox(width: AppSpacing.xxl),
+          Expanded(flex: 7, child: list),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        intro,
+        const SizedBox(height: AppSpacing.lg),
+        list,
+      ],
+    );
+  }
+
+  Widget _buildFaqRow({
+    required int index,
+    required bool isOpen,
+    required String question,
+    required String answer,
+    required AppThemeExtension ext,
+  }) {
+    return Semantics(
+      button: true,
+      toggled: isOpen,
+      label: question,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openFaqIndex.value = isOpen ? null : index,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.base),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AppSpacing.hitTarget,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        question,
+                        style: AppTypography.headline.copyWith(
+                          color: ext.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.base),
+                    AppIcon(
+                      isOpen ? AppIcons.chevronUp : AppIcons.chevronDown,
+                      size: AppIconSize.inline,
+                      color: ext.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedCrossFade(
+                duration: AppAnimations.fast,
+                crossFadeState: isOpen
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                firstChild: const SizedBox.shrink(),
+                secondChild: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Text(
+                    answer,
+                    style: AppTypography.subheadline.copyWith(
+                      color: ext.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // --- STAGE 4 (Cooking) Preview Widget ---
-  Widget _buildCookingPreview(BuildContext context, AppLocalizations t) {
-    final ext = AppThemeExtension.of(context);
-    final isMini = SleraBreakpoints.of(context).isMini;
-    final stepsList = [
-      t.landingCookStep1,
-      t.landingCookStepText,
-      t.landingCookStep3,
-      t.landingCookStep4,
-    ];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: SizedBox(
-            width: double.infinity,
-            child: SleraCard.elevated(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildFooter({
+    required AppLocalizations t,
+    required AppThemeExtension ext,
+    required double sidePadding,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: sidePadding,
+        vertical: AppSpacing.lg,
+      ),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: ext.borderHairline),
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SleraBreakpoints.workspaceMaxWidth,
+          ),
+          child: Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.md,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Voice controller status bar
-                  Row(
-                    children: [
-                      ValueListenableBuilder<double>(
-                        valueListenable: _pulseScaleNotifier,
-                        builder: (context, pulseScale, child) => AnimatedScale(
-                          scale: pulseScale,
-                          duration: AppAnimations.tooltipWait,
-                          child: child,
-                        ),
-                        child: Container(
-                          width: AppSpacing.sm,
-                          height: AppSpacing.sm,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: ext.successText,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          t.landingCookVoiceStatus,
-                          style: AppTypography.caption1Emphasized.copyWith(
-                            color: ext.successText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-
-                  // Step Progress
-                  AppleLinearProgressIndicator(
-                    value: (_activeStep + 1) / stepsList.length,
-                    backgroundColor: ext.surfaceAltColor,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-
-                  // Active step card content (mimicking real cooking steps page)
-                  Container(
-                    constraints: const BoxConstraints(minHeight: 140),
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: ext.surfaceAltColor,
-                      borderRadius: AppRadius.smRadius,
-                      border: Border.all(
-                        color: ext.borderHairline,
-                        width: 0.6,
-                      ),
+                  const SleraBrandMark(size: SleraBrandSize.sm),
+                  const SizedBox(height: AppSpacing.xs6),
+                  Text(
+                    t.cookCardFooterTagline,
+                    style: AppTypography.footnote.copyWith(
+                      color: ext.textSecondary,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: ext.tonalBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${_activeStep + 1}',
-                            style: AppTypography.headline.copyWith(
-                              color: ext.primaryText,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          stepsList[_activeStep],
-                          textAlign: TextAlign.center,
-                          style: AppTypography.subheadline.copyWith(
-                            color: ext.textPrimary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-
-                  // Mock Voice Command buttons (matching hands free Slera button sizes)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SleraButton.outlined(
-                          label: t.landingCookPrevCommand,
-                          icon: const AppIcon(
-                            AppIcons.back,
-                            size: AppIconSize.inline,
-                          ),
-                          size: isMini
-                              ? SleraButtonSize.small
-                              : SleraButtonSize.regular,
-                          onPressed: _activeStep > 0
-                              ? () {
-                                  setState(() => _activeStep--);
-                                  HapticFeedback.lightImpact();
-                                }
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: SleraButton.filled(
-                          label: t.landingCookNextCommand,
-                          icon: const AppIcon(
-                            AppIcons.arrowRight,
-                            size: AppIconSize.inline,
-                          ),
-                          size: isMini
-                              ? SleraButtonSize.small
-                              : SleraButtonSize.regular,
-                          onPressed: _activeStep < stepsList.length - 1
-                              ? () {
-                                  setState(() => _activeStep++);
-                                  HapticFeedback.lightImpact();
-                                }
-                              : null,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WalkthroughStep {
-  const _WalkthroughStep({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.previewBuilder,
-  });
-  final String title;
-  final String description;
-  final AppIconPair icon;
-  final WidgetBuilder previewBuilder;
-}
-
-class _DesktopLandingStepTab extends StatefulWidget {
-  const _DesktopLandingStepTab({
-    required this.title,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String title;
-  final AppIconPair icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  State<_DesktopLandingStepTab> createState() => _DesktopLandingStepTabState();
-}
-
-class _DesktopLandingStepTabState extends State<_DesktopLandingStepTab> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final ext = AppThemeExtension.of(context);
-    final bg = widget.isSelected
-        ? ext.tonalBg
-        : (_isHovered ? ext.surfaceAltColor : ext.cardColor);
-    final borderColor = widget.isSelected
-        ? ext.tonalBorder
-        : ext.borderHairline;
-    final fg = widget.isSelected ? ext.primaryText : ext.textSecondary;
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: AppAnimations.fast,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm + 4,
-            vertical: AppSpacing.xs + 2,
-          ),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: AppRadius.pillRadius,
-            border: Border.all(
-              color: borderColor,
-              width: widget.isSelected ? 1.0 : 0.6,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(
-                widget.icon,
-                selected: widget.isSelected,
-                size: AppIconSize.inline,
-                color: fg,
-              ),
-              const SizedBox(width: AppSpacing.xs6),
-              Flexible(
-                child: Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: (widget.isSelected
-                          ? AppTypography.subheadlineEmphasized
-                          : AppTypography.subheadline)
-                      .copyWith(color: fg),
-                ),
+              Wrap(
+                spacing: AppSpacing.md,
+                children: [
+                  TextButton(
+                    onPressed: () => context.go(RouteNames.terms),
+                    child: Text(
+                      t.termsOfService,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go(RouteNames.privacy),
+                    child: Text(
+                      t.privacyPolicy,
+                      style: AppTypography.footnoteEmphasized.copyWith(
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

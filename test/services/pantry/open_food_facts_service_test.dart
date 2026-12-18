@@ -38,28 +38,28 @@ ResponseBody _jsonResponse(Map<String, dynamic> payload) {
 void main() {
   group('OpenFoodFactsService searchProducts', () {
     test(
-      'queries /cgi/search.pl with search_terms and lc=en, prefers English names, and ranks relevant matches first',
+      'queries search.openfoodfacts.org/search with q, normalizes List brands, prefers English names, and ranks relevant matches first',
       () async {
         final adapter = _StubHttpClientAdapter(
           (_) => _jsonResponse({
-            'products': [
+            'hits': [
               {
                 'code': '111111',
                 'product_name': 'Fromage Blanc Nature',
-                'brands': 'Milky Food',
+                'brands': ['xx:milky-food'],
                 'nutriscore_grade': 'c',
               },
               {
                 'code': '222222',
                 'product_name': 'Nouilles Instantanees',
                 'product_name_en': 'Indomie Mi Goreng',
-                'brands': 'Indomie',
+                'brands': ['xx:indomie'],
                 'nutriscore_grade': 'd',
               },
               {
                 'code': '333333',
                 'product_name': 'sidi ali',
-                'brands': 'Sidi Ali',
+                'brands': ['Sidi Ali'],
                 'nutriscore_grade': 'a',
               },
             ],
@@ -76,14 +76,13 @@ void main() {
 
         expect(adapter.requests, hasLength(1));
         final req = adapter.requests.first;
-        expect(req.path, 'https://world.openfoodfacts.org/cgi/search.pl');
-        expect(req.queryParameters['search_terms'], 'Indomie Goreng');
-        expect(req.queryParameters['search_simple'], 1);
-        expect(req.queryParameters['lc'], 'en');
+        expect(req.path, 'https://search.openfoodfacts.org/search');
+        expect(req.queryParameters['q'], 'Indomie Goreng');
 
         expect(results, hasLength(3));
         expect(results.first.barcode, '222222');
         expect(results.first.name, 'Indomie Mi Goreng');
+        expect(results.first.brand, 'indomie');
       },
     );
 

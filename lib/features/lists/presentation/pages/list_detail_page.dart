@@ -746,10 +746,7 @@ class _ListItemCard extends ConsumerWidget {
       padding: EdgeInsets.zero,
       onTap: () {
         if (isBite) {
-          context.push(
-            RouteNames.videoFeed,
-            extra: {'biteId': item.refId},
-          );
+          SleraToast.info(context, t.featureComingSoon);
         } else {
           context.push(RouteNames.recipeDetailPath(item.refId));
         }

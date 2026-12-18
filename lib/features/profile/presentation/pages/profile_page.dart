@@ -5,14 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -80,11 +77,12 @@ class ProfilePage extends ConsumerWidget {
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: [
-            SliverAppBar.large(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(t.profile),
+            SleraSliverAppBar(
+              title: t.profile,
+              sidePadding: SleraBreakpoints.contentSidePaddingForWidth(
+                screenWidth,
+                compactPadding: AppSpacing.screenPadding,
+              ),
             ),
             if (authState.isLoading)
               const AppleLoadingView(useSliver: true)
@@ -146,31 +144,34 @@ class ProfilePage extends ConsumerWidget {
               ),
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 if (isDesktop)
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.lg),
+                  SliverToBoxAdapter(
+                    child: AdaptiveContentWidth(
+                      maxWidth: maxWidth,
+                      padding: EdgeInsets.fromLTRB(
+                        sidePadding,
+                        AppSpacing.md,
+                        sidePadding,
+                        AppSpacing.md,
+                      ),
+                      child: SleraPageHeader(title: t.profile),
+                    ),
                   )
                 else
-                  SliverAppBar.large(
-                    backgroundColor: ext.bgColor,
-                    surfaceTintColor: AppColors.transparent,
-                    scrolledUnderElevation: 0,
-                    title: Text(t.profile),
-                    actionsPadding: EdgeInsetsDirectional.only(
-                      end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-                    ),
+                  SleraSliverAppBar(
+                    title: t.profile,
+                    sidePadding: isMini ? AppSpacing.sm : sidePadding,
+                    actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
                     actions: [
                       SleraIconButton.tonal(
                         appIcon: AppIcons.bookmark,
                         tooltip: t.saved,
                         onPressed: () => context.push(RouteNames.saved),
                       ),
-                      SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                       SleraIconButton.tonal(
                         appIcon: AppIcons.add,
                         tooltip: t.create,
                         onPressed: () => showCreateContentSheet(context, ref),
                       ),
-                      SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                       SleraIconButton.tonal(
                         appIcon: AppIcons.list,
                         tooltip: t.settings,

@@ -5,7 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../profile/presentation/providers/household_provider.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
@@ -15,17 +14,14 @@ import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -251,7 +247,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final authState = ref.watch(authStateProvider);
     if (authState.value == null) {
       if (authState.isLoading) {
@@ -271,21 +266,23 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           ),
           slivers: [
             if (isDesktop)
-              SliverAppBar(
-                pinned: true,
-                automaticallyImplyLeading: false,
-                title: Text(t.kitchen),
-                backgroundColor: theme.scaffoldBackgroundColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
+              SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  maxWidth: SleraBreakpoints.searchBarMaxWidth,
+                  padding: EdgeInsets.fromLTRB(
+                    sidePadding,
+                    AppSpacing.md,
+                    sidePadding,
+                    0,
+                  ),
+                  child: SleraPageHeader(title: t.kitchen),
+                ),
               )
             else
-              SliverAppBar.large(
+              SleraSliverAppBar(
+                title: t.kitchen,
                 leadingWidth: SleraBackButton.appBarLeadingWidth,
-                title: Text(t.kitchen),
-                backgroundColor: theme.scaffoldBackgroundColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
+                sidePadding: sidePadding,
               ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
@@ -404,23 +401,26 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           )
         : Text(t.kitchen);
 
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
+
     if (useSplitWorkspace) {
       final canPop = Navigator.of(context).canPop();
       return Scaffold(
-        appBar: AppBar(
+        appBar: SleraDesktopAppBar(
           automaticallyImplyLeading: canPop,
           leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
-          title: titleWidget,
-          backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: AppColors.transparent,
-          scrolledUnderElevation: 0,
-          actionsPadding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+          titleWidget: titleWidget,
+          sidePadding: sidePadding,
           actions: _kitchenDesktopActions(context, t),
         ),
         body: SafeArea(
           top: false,
           child: _KitchenSplitWorkspace(
-            sidePadding: SleraBreakpoints.contentSidePaddingForWidth(width),
+            sidePadding: sidePadding,
           ),
         ),
       );
@@ -430,11 +430,11 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       body: NestedScrollView(
         controller: _scrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar.large(
+          SleraSliverAppBar(
             leadingWidth: SleraBackButton.appBarLeadingWidth,
-            title: titleWidget,
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: AppColors.transparent,
+            titleWidget: titleWidget,
+            sidePadding: isMini ? AppSpacing.sm : sidePadding,
+            actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
             actions: _kitchenActions(context, t),
           ),
           const _PendingHouseholdInviteSliver(),
@@ -536,7 +536,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           onPressed: () => OpenFoodFactsSearchSheet.show(context),
         ),
       ),
-      const SizedBox(width: AppSpacing.sm),
       if (_isProcessingReceipt)
         Tooltip(
           message: _receiptStageMessage ?? t.receiptStageOptimizing,
@@ -557,7 +556,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             onPressed: () => _showActionHub(context),
           ),
         ),
-      const SizedBox(width: AppSpacing.sm),
       Tooltip(
         message: t.cookWithAiChefTooltip,
         child: SleraButton.tonal(
@@ -567,7 +565,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           onPressed: () => PantryChefSheet.show(context),
         ),
       ),
-      const SizedBox(width: AppSpacing.sm),
       Tooltip(
         message: t.kitchenToolsTitle,
         child: SleraButton.tonal(
@@ -588,7 +585,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final buttonSize = isMini
         ? SleraIconButtonSize.small
         : SleraIconButtonSize.medium;
-    final gap = isMini ? AppSpacing.xs : AppSpacing.sm;
     final loaderDim = buttonSize.dimension;
 
     return [
@@ -598,7 +594,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         appIcon: AppIcons.search,
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
       ),
-      SizedBox(width: gap),
       if (_isProcessingReceipt)
         SizedBox(
           width: loaderDim,
@@ -617,21 +612,18 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           appIcon: AppIcons.addCircle,
           onPressed: () => _showActionHub(context),
         ),
-      SizedBox(width: gap),
       SleraIconButton.tonal(
         size: buttonSize,
         tooltip: t.cookWithAiChefTooltip,
         appIcon: AppIcons.aiSparkles,
         onPressed: () => PantryChefSheet.show(context),
       ),
-      SizedBox(width: gap),
       SleraIconButton.tonal(
         size: buttonSize,
         tooltip: t.kitchenToolsTitle,
         appIcon: AppIcons.more,
         onPressed: () => KitchenToolsSheet.show(context),
       ),
-      if (isMini) const SizedBox(width: AppSpacing.xs),
     ];
   }
 }

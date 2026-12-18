@@ -1022,10 +1022,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   RouteNames.recipeDetailPath(m.recipeId!),
                                 );
                               } else if (m.videoPostId != null) {
-                                context.push(
-                                  RouteNames.videoFeed,
-                                  extra: {'biteId': m.videoPostId!},
-                                );
+                                SleraToast.info(context, t.featureComingSoon);
                               }
                             },
                           );

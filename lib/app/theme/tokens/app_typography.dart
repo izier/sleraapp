@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-//  2. TYPOGRAPHY (Apple HIG Dynamic Type Scale — Inter)
+//  2. TYPOGRAPHY (Apple HIG Dynamic Type Scale — Plus Jakarta Sans)
 // ─────────────────────────────────────────────────────────────────────────────
 //
 // Implements Apple's 11 canonical Dynamic Type text styles mapped to the
-// bundled `Inter` typeface cleanly for crisp editorial readability.
+// bundled `Plus Jakarta Sans` typeface cleanly for Tactile Swiss Minimalism.
 //
 // Values follow Apple's published default-size specs:
 //   • fontSize   — points at default accessibility size
@@ -33,7 +33,11 @@ class AppTypography {
   AppTypography._();
 
   // ── Font Family ──────────────────────────────────────────────────────────
-  static const String _font = 'Inter';
+  static const String fontFamily = 'Plus Jakarta Sans';
+  static const String _font = fontFamily;
+  static const List<FontFeature> _tabularFeatures = [
+    FontFeature.tabularFigures(),
+  ];
 
   // ── Large Title ──────────────────────────────────────────────────────────
   // Navigation bars, page heroes. Leading 41pt → height 41/34 ≈ 1.206.
@@ -41,17 +45,19 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 34,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.37,
+    letterSpacing: -1.53,
     height: 1.206, // 41 / 34
+    fontFeatures: _tabularFeatures,
   );
 
   // Emphasis variant (e.g. bold hero headings outside navigation context).
   static const TextStyle largeTitleEmphasized = TextStyle(
     fontFamily: _font,
     fontSize: 34,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.37,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1.53,
     height: 1.206,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Title 1 ───────────────────────────────────────────────────────────────
@@ -60,16 +66,18 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 28,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.36,
+    letterSpacing: -1.12,
     height: 1.214, // 34 / 28
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle title1Emphasized = TextStyle(
     fontFamily: _font,
     fontSize: 28,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.36,
+    letterSpacing: -1.12,
     height: 1.214,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Title 2 ───────────────────────────────────────────────────────────────
@@ -78,16 +86,18 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 22,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.35,
+    letterSpacing: -0.88,
     height: 1.273, // 28 / 22
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle title2Emphasized = TextStyle(
     fontFamily: _font,
     fontSize: 22,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.35,
+    letterSpacing: -0.88,
     height: 1.273,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Title 3 ───────────────────────────────────────────────────────────────
@@ -96,16 +106,18 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 20,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.45,
+    letterSpacing: -0.60,
     height: 1.25, // 25 / 20
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle title3Emphasized = TextStyle(
     fontFamily: _font,
     fontSize: 20,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.45,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.60,
     height: 1.25,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Headline ─────────────────────────────────────────────────────────────
@@ -181,6 +193,7 @@ class AppTypography {
     fontWeight: FontWeight.w400,
     letterSpacing: -0.08,
     height: 1.385, // 18 / 13
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle footnoteEmphasized = TextStyle(
@@ -189,6 +202,7 @@ class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: -0.08,
     height: 1.385,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Caption 1 ─────────────────────────────────────────────────────────────
@@ -199,6 +213,7 @@ class AppTypography {
     fontWeight: FontWeight.w400,
     letterSpacing: 0.0,
     height: 1.333, // 16 / 12
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle caption1Emphasized = TextStyle(
@@ -207,6 +222,7 @@ class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0.0,
     height: 1.333,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Caption 2 ─────────────────────────────────────────────────────────────
@@ -218,6 +234,7 @@ class AppTypography {
     fontWeight: FontWeight.w400,
     letterSpacing: 0.06,
     height: 1.182, // 13 / 11
+    fontFeatures: _tabularFeatures,
   );
 
   static const TextStyle caption2Emphasized = TextStyle(
@@ -226,6 +243,7 @@ class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0.06,
     height: 1.182,
+    fontFeatures: _tabularFeatures,
   );
 
   // ── Semantic UI Aliases ───────────────────────────────────────────────────

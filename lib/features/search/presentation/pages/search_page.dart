@@ -8,15 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/tag_translator.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
@@ -24,14 +22,11 @@ import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -998,11 +993,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final nestedScrollView = NestedScrollView(
       headerSliverBuilder: (context, innerBoxIsScrolled) => [
         if (!isDesktop) ...[
-          SliverAppBar.large(
-            pinned: true,
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
+          SleraSliverAppBar(
+            title: t.searchTitle,
+            sidePadding: searchSidePadding,
             leadingWidth: SleraBackButton.appBarLeadingWidth,
             leading: SleraBackButton(
               onPressed: () {
@@ -1013,7 +1006,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 }
               },
             ),
-            title: Text(t.searchTitle),
           ),
           SliverPadding(
             padding: const EdgeInsets.only(

@@ -116,7 +116,7 @@ List<Widget> buildStepTiles({
 
     tiles.add(
       EditorTile(
-        title: '${step.index + 1}. ${step.instruction}',
+        title: '${i + 1}. ${step.instruction}',
         subtitle: subtitleParts.isEmpty ? null : subtitleParts.join(' • '),
         imageUrls: step.imageUrls,
         tooltip: t.removeStep,

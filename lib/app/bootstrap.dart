@@ -19,6 +19,7 @@ import '../l10n/app_localizations.dart';
 import '../services/remote_config_service.dart';
 import 'app.dart';
 import 'config/app_config.dart';
+import 'url_strategy.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 import 'theme/tokens/app_colors.dart';
@@ -54,6 +55,7 @@ Future<void> bootstrap() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      configureAppUrlStrategy();
       PaintingBinding.instance.imageCache.maximumSize = 150;
       PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20;
 
@@ -143,20 +145,21 @@ Future<ProviderContainer> _initializeServices() async {
   await Future.wait([
     AppConfig.initialize(),
     Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
-    Hive.initFlutter(),
+    kIsWeb ? _initHiveWebSafely() : Hive.initFlutter(),
   ]);
 
-  // Enable offline Firestore cache persistence with a bounded 100 MB limit (enables automatic LRU disk GC)
-  FirebaseFirestore.instance.settings = const Settings(
-    persistenceEnabled: true,
-    cacheSizeBytes: 104857600, // 100 MB
-  );
+  if (!kIsWeb) {
+    // Enable offline Firestore cache persistence on native platforms with a
+    // bounded 100 MB limit. Firebase JS SDK already defaults to fast
+    // in-memory cache on Web without IndexedDB contention.
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 104857600, // 100 MB
+    );
+  }
 
-  // 2. Parallelize AppCheck activation and Hive box opening
-  await Future.wait([
-    Hive.openBox('settings'),
-    Hive.openBox('slera_feed_affinity'),
-    FirebaseAppCheck.instance.activate(
+  Future<void> activateAppCheck() {
+    return FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode
           ? const AndroidDebugProvider()
           : const AndroidPlayIntegrityProvider(),
@@ -168,24 +171,72 @@ Future<ProviderContainer> _initializeServices() async {
                 ? WebDebugProvider(debugToken: _kWebAppCheckDebugToken)
                 : WebDebugProvider())
           : ReCaptchaV3Provider('6LewIIktAAAAAG5Pf11LO6MxXaSMR232qXGhWgOz'),
-    ),
-  ]);
+    );
+  }
 
   final container = ProviderContainer(
     observers: const [_FirestoreProviderPermissionObserver()],
   );
-  if (!kIsWeb) {
-    try {
-      await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
-        !kDebugMode,
-      );
-    } catch (_) {
-      // Desktop and test bindings may not implement Crashlytics channel.
-    }
+
+  if (kIsWeb) {
+    await _openSettingsBoxSafely();
+    // Defer heavy Web initialization (ReCaptchaV3 AppCheck, affinity Hive box,
+    // and Remote Config fetch) so first frame paints without network blocking.
+    unawaited(_openAffinityBoxSafely());
+    unawaited(_activateAppCheckSafely(activateAppCheck));
+    unawaited(container.read(remoteConfigServiceProvider).initialize());
+    return container;
+  }
+
+  // 2. Parallelize AppCheck activation and Hive box opening on native platforms
+  await Future.wait([
+    Hive.openBox('settings'),
+    Hive.openBox('slera_feed_affinity'),
+    activateAppCheck(),
+  ]);
+
+  try {
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+      !kDebugMode,
+    );
+  } catch (_) {
+    // Desktop and test bindings may not implement Crashlytics channel.
   }
   await container.read(remoteConfigServiceProvider).initialize();
 
   return container;
+}
+
+Future<void> _initHiveWebSafely() async {
+  try {
+    await Hive.initFlutter();
+  } catch (error, stack) {
+    _logError('Web Hive initialization failed', error, stack);
+  }
+}
+
+Future<void> _openSettingsBoxSafely() async {
+  try {
+    await Hive.openBox('settings');
+  } catch (error, stack) {
+    _logError('Web settings box open failed', error, stack);
+  }
+}
+
+Future<void> _openAffinityBoxSafely() async {
+  try {
+    await Hive.openBox('slera_feed_affinity');
+  } catch (error, stack) {
+    _logError('Deferred affinity box open failed', error, stack);
+  }
+}
+
+Future<void> _activateAppCheckSafely(Future<void> Function() activate) async {
+  try {
+    await activate();
+  } catch (error, stack) {
+    _logError('Deferred AppCheck activation failed', error, stack);
+  }
 }
 
 void _logError(

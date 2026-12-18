@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 
 class AppSettingsState {
   const AppSettingsState({
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     this.locale = const Locale('en'),
     this.voiceGuideEnabled = true,
     this.voiceAutoReadNextStep = true,
@@ -105,7 +105,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     final box = Hive.box(_boxName);
 
     final themeIndex =
-        box.get(_themeKey, defaultValue: ThemeMode.system.index) as int;
+        box.get(_themeKey, defaultValue: ThemeMode.light.index) as int;
     final localeCode = box.get(_localeKey, defaultValue: 'en') as String;
 
     return AppSettingsState(

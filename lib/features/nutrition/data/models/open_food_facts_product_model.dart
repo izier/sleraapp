@@ -124,10 +124,12 @@ class OpenFoodFactsProductModel extends OpenFoodFactsProduct {
             fiber: fiber,
             sugar: sugar,
             sodium: sodium,
-            nutriScore: nutriScoreGrade,
+            nutriScore: NutritionInfo.normalizeGrade(nutriScoreGrade),
             novaGroup: novaGroup,
-            ecoScore: ecoScoreGrade,
+            ecoScore: NutritionInfo.normalizeGrade(ecoScoreGrade),
             servingSize: servingSize ?? '100g',
+            basis: 'per_100g',
+            source: 'off',
           )
         : null;
 

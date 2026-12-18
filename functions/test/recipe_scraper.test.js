@@ -34,6 +34,7 @@ const {
   normalizeStepClips,
   normalizeCachedRecipePayload,
   normalizeAndRefreshCacheHit,
+  buildParsedCachePayload,
   stripDualUnitPrefix,
   fetchYouTubeMetadataHtmlFallback,
   dedupeCanonicalImageUrls,
@@ -1251,5 +1252,57 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(monotonic[2].videoEndTimestamp, null);
     assert.equal(monotonic[3].videoTimestamp, 160);
     assert.equal(monotonic[3].videoEndTimestamp, 240);
+  });
+
+  it("buildParsedCachePayload preserves sanitized nutrition and parseSchemaOrgRecipe parses NutritionInformation", () => {
+    const schemaRecipe = parseSchemaOrgRecipe(
+        {
+          "@type": "Recipe",
+          "name": "Miso Salmon",
+          "recipeYield": "2 servings",
+          "recipeIngredient": ["200 g salmon", "1 tbsp miso paste"],
+          "recipeInstructions": [{"@type": "HowToStep", "text": "Bake for 12 minutes."}],
+          "nutrition": {
+            "@type": "NutritionInformation",
+            "calories": "410 kcal",
+            "proteinContent": "34 g",
+            "carbohydrateContent": "10 g",
+            "fatContent": "24 g",
+            "fiberContent": "2 g",
+            "sodiumContent": "510 mg",
+            "servingSize": "1 fillet",
+          },
+        },
+        "https://example.com/miso-salmon",
+    );
+
+    assert.ok(schemaRecipe);
+    assert.ok(schemaRecipe.nutrition);
+    assert.equal(schemaRecipe.nutrition.calories, 410);
+    assert.equal(schemaRecipe.nutrition.protein, 34);
+    assert.equal(schemaRecipe.nutrition.carbohydrates, 10);
+    assert.equal(schemaRecipe.nutrition.fat, 24);
+    assert.equal(schemaRecipe.nutrition.fiber, 2);
+    assert.equal(schemaRecipe.nutrition.sodium, 510);
+    assert.equal(schemaRecipe.nutrition.basis, "per_serving");
+    assert.equal(schemaRecipe.nutrition.source, "manual");
+
+    const cachePayload = buildParsedCachePayload(
+        {
+          ...schemaRecipe,
+          nutrition: {
+            ...schemaRecipe.nutrition,
+            unknownKey: "drop-me",
+            ecoScore: "not-applicable",
+          },
+        },
+        "https://example.com/miso-salmon",
+    );
+
+    assert.ok(cachePayload);
+    assert.ok(cachePayload.nutrition);
+    assert.equal(cachePayload.nutrition.calories, 410);
+    assert.equal(cachePayload.nutrition.unknownKey, undefined);
+    assert.equal(cachePayload.nutrition.ecoScore, undefined);
   });
 });

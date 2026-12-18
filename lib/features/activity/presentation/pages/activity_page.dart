@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
@@ -17,8 +16,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -26,7 +24,6 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/latest_recipe_note_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -41,7 +38,6 @@ import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.d
 
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
 final Map<String, DateFormat> _activityMonthFormatCache = {};
@@ -65,11 +61,14 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = SleraBreakpoints.isDesktop(width);
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
     if (user == null) {
       if (authState.isLoading) {
         return const Scaffold(body: AppleLoadingView());
@@ -78,20 +77,22 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         body: CustomScrollView(
           slivers: [
             if (isDesktop)
-              SliverAppBar(
-                pinned: true,
-                automaticallyImplyLeading: false,
-                title: Text(t.activity),
-                backgroundColor: ext.bgColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
+              SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  maxWidth: SleraBreakpoints.workspaceMaxWidth,
+                  padding: EdgeInsets.fromLTRB(
+                    sidePadding,
+                    AppSpacing.md,
+                    sidePadding,
+                    0,
+                  ),
+                  child: SleraPageHeader(title: t.activity),
+                ),
               )
             else
-              SliverAppBar.large(
-                title: Text(t.activity),
-                backgroundColor: ext.bgColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
+              SleraSliverAppBar(
+                title: t.activity,
+                sidePadding: sidePadding,
               ),
             SliverPadding(
               padding: EdgeInsets.only(
@@ -119,16 +120,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final useSplitWorkspace = activityUsesSplitWorkspaceForWidth(width);
 
     if (useSplitWorkspace) {
-      final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
       final canPop = Navigator.of(context).canPop();
       return Scaffold(
-        appBar: AppBar(
+        appBar: SleraDesktopAppBar(
           automaticallyImplyLeading: canPop,
-          title: Text(t.activity),
-          backgroundColor: ext.bgColor,
-          surfaceTintColor: AppColors.transparent,
-          scrolledUnderElevation: 0,
-          actionsPadding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+          title: t.activity,
+          sidePadding: sidePadding,
           actions: [
             SleraIconButton.tonal(
               appIcon: AppIcons.chartBar,
@@ -290,7 +287,12 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
       cookingProvider.select(_ActivityActiveSessionsSummary.fromState),
     );
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
+
+    final width = MediaQuery.sizeOf(context).width;
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
 
     final isInitialLoading =
         shoppingAsync.isLoading &&
@@ -306,11 +308,9 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
       return CustomScrollView(
         primary: widget.primary,
         slivers: [
-          SliverAppBar.large(
-            title: Text(t.activity),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
+          SleraSliverAppBar(
+            title: t.activity,
+            sidePadding: sidePadding,
             actions: [
               SleraIconButton.tonal(
                 appIcon: AppIcons.chartBar,
@@ -390,11 +390,9 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
       primary: widget.primary,
       slivers: [
         if (widget.showLargeAppBar)
-          SliverAppBar.large(
-            title: Text(t.activity),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
+          SleraSliverAppBar(
+            title: t.activity,
+            sidePadding: sidePadding,
             actions: [
               SleraIconButton.tonal(
                 appIcon: AppIcons.chartBar,
@@ -797,6 +795,7 @@ class _CalendarMonthHeader extends StatelessWidget {
                   _DropdownPill<int>(
                     value: month.year,
                     selectedLabel: '${month.year}',
+                    useTabularFigures: true,
                     options: [
                       for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
                         (value: y, label: '$y'),
@@ -866,12 +865,14 @@ class _DropdownPill<T> extends StatelessWidget {
     required this.selectedLabel,
     required this.options,
     required this.onChanged,
+    this.useTabularFigures = false,
   });
 
   final T value;
   final String selectedLabel;
   final List<({T value, String label})> options;
   final ValueChanged<T> onChanged;
+  final bool useTabularFigures;
 
   @override
   Widget build(BuildContext context) {
@@ -903,9 +904,10 @@ class _DropdownPill<T> extends StatelessWidget {
                   selectedLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.subheadlineEmphasized.copyWith(
-                    color: ext.textPrimary,
-                  ),
+                  style: (useTabularFigures
+                          ? AppTypography.subheadlineEmphasized.tabularFigures()
+                          : AppTypography.subheadlineEmphasized)
+                      .copyWith(color: ext.textPrimary),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -1019,6 +1021,9 @@ class _CalendarGrid extends StatelessWidget {
     final cells = [for (var i = 0; i < firstWeekdayOffset; i++) null, ...days];
     final locale = Localizations.localeOf(context).toLanguageTag();
     final ext = AppThemeExtension.of(context);
+    final isMini = SleraBreakpoints.of(context).isMini;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final cellAspectRatio = (isMini || textScale > 1.1) ? 0.78 : 1.0;
 
     final weekdayFormat = _activityWeekdayFormatCache.putIfAbsent(
       locale,
@@ -1062,7 +1067,7 @@ class _CalendarGrid extends StatelessWidget {
                       if (col > 0) const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: AspectRatio(
-                          aspectRatio: 1.0,
+                          aspectRatio: cellAspectRatio,
                           child: (rowStart + col < cells.length &&
                                   cells[rowStart + col] != null)
                               ? _CalendarDayCell(
@@ -1136,51 +1141,61 @@ class _CalendarDayCell extends StatelessWidget {
           borderRadius: AppRadius.smRadius,
           border: border,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              '${day.day.day}',
-              style: AppTypography.footnote.tabularFigures().copyWith(
-                color: isSelected
-                    ? AppColors.textOnPrimary
-                    : (isToday ? ext.primaryText : ext.textPrimary),
-                fontWeight: isSelected || isToday || hasItems
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Row(
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (day.plannedCount > 0)
-                  _CalendarDot(
+                Text(
+                  '${day.day.day}',
+                  style: AppTypography.footnote.tabularFigures().copyWith(
                     color: isSelected
                         ? AppColors.textOnPrimary
-                        : ext.primaryText,
+                        : (isToday ? ext.primaryText : ext.textPrimary),
+                    fontWeight: isSelected || isToday || hasItems
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
-                if (day.cookingCount > 0)
-                  _CalendarDot(
-                    color: isSelected
-                        ? AppColors.textOnPrimary.withValues(alpha: 0.85)
-                        : ext.warningText,
+                ),
+                if (hasItems) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (day.plannedCount > 0)
+                        _CalendarDot(
+                          color: isSelected
+                              ? AppColors.textOnPrimary
+                              : ext.primaryText,
+                        ),
+                      if (day.cookingCount > 0)
+                        _CalendarDot(
+                          color: isSelected
+                              ? AppColors.textOnPrimary.withValues(alpha: 0.85)
+                              : ext.warningText,
+                        ),
+                      if (day.shoppingCount > 0)
+                        _CalendarDot(
+                          color: isSelected
+                              ? AppColors.textOnPrimary.withValues(alpha: 0.72)
+                              : ext.successText,
+                        ),
+                      if (day.leftoverCount > 0)
+                        _CalendarDot(
+                          color: isSelected
+                              ? AppColors.textOnPrimary.withValues(alpha: 0.6)
+                              : ext.aiText,
+                        ),
+                    ],
                   ),
-                if (day.shoppingCount > 0)
-                  _CalendarDot(
-                    color: isSelected
-                        ? AppColors.textOnPrimary.withValues(alpha: 0.72)
-                        : ext.successText,
-                  ),
-                if (day.leftoverCount > 0)
-                  _CalendarDot(
-                    color: isSelected
-                        ? AppColors.textOnPrimary.withValues(alpha: 0.6)
-                        : ext.aiText,
-                  ),
+                ],
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1283,7 +1298,7 @@ class _CalendarEntryTile extends StatelessWidget {
                     if (item.subtitle.isNotEmpty) item.subtitle,
                     if (amount.isNotEmpty) amount,
                   ].join(' · '),
-                  style: AppTypography.caption1.copyWith(
+                  style: AppTypography.caption1.tabularFigures().copyWith(
                     color: ext.textSecondary,
                   ),
                 ),

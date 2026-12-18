@@ -1,11 +1,9 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:material_ui/material_ui.dart';
 
 import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
@@ -84,8 +82,7 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -14875,6 +14872,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a chat on the left or start a new message.'**
   String get chatSelectConversationBody;
+
+  /// No description provided for @landingNavHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get landingNavHowItWorks;
+
+  /// No description provided for @landingNavKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen'**
+  String get landingNavKitchen;
+
+  /// No description provided for @landingNavPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get landingNavPrivacy;
+
+  /// No description provided for @landingToggleTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle light or dark appearance'**
+  String get landingToggleTheme;
+
+  /// No description provided for @landingHeroLine1.
+  ///
+  /// In en, this message translates to:
+  /// **'Save recipes from anywhere, match your pantry, and cook step by step.'**
+  String get landingHeroLine1;
+
+  /// No description provided for @landingHeroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import web recipes free via Schema.org or Paprika, check what is already in your kitchen, build a missing-item grocery list with regional cost estimates, and cook ad-free with timers and household sync.'**
+  String get landingHeroSubtitle;
+
+  /// No description provided for @landingHeroTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse as guest without an account · 14-day Plus Reverse Trial · No credit card needed'**
+  String get landingHeroTrust;
+
+  /// No description provided for @landingStageModeCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture'**
+  String get landingStageModeCapture;
+
+  /// No description provided for @landingStageModePantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry'**
+  String get landingStageModePantry;
+
+  /// No description provided for @landingStageModeCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook & Macros'**
+  String get landingStageModeCook;
+
+  /// No description provided for @landingLedgerKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'The Kitchen Loop'**
+  String get landingLedgerKicker;
+
+  /// No description provided for @landingLedgerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Four practical steps from finding a recipe to putting dinner away.'**
+  String get landingLedgerTitle;
+
+  /// No description provided for @landingLedgerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Built for real home kitchens—with partial stock, dietary checks, and full recipe portability.'**
+  String get landingLedgerSubtitle;
+
+  /// No description provided for @landingLedger1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture recipes without lock-in'**
+  String get landingLedger1Title;
+
+  /// No description provided for @landingLedger1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Schema.org web links, Paprika archives, or JSON backups at 0 Sparks, translate any recipe free, export your whole library to JSON or Markdown anytime, or parse videos, photos, and raw text with AI.'**
+  String get landingLedger1Body;
+
+  /// No description provided for @landingLedger2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry tracking that admits uncertainty'**
+  String get landingLedger2Title;
+
+  /// No description provided for @landingLedger2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill your kitchen via onboarding staples, free voice capture, text paste, barcode scan, manual entry, or receipt OCR—showing freshness alerts, stock confidence, and allergy warnings before you cook.'**
+  String get landingLedger2Body;
+
+  /// No description provided for @landingLedger3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing-item shopping & regional costing'**
+  String get landingLedger3Title;
+
+  /// No description provided for @landingLedger3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate deduplicated grocery lists from planned meals, see estimates anchored to your own past prices first, export to clipboard or regional stores, and move bought groceries straight into pantry.'**
+  String get landingLedger3Body;
+
+  /// No description provided for @landingLedger4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad-free Guided Cook Mode & household sync'**
+  String get landingLedger4Title;
+
+  /// No description provided for @landingLedger4Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook with step video embeds, timers, voice commands, Metric/Imperial scaling, repeat-cook tweak notes, pantry deduction review with Undo, Plates cook log, and shared household pantry, shopping, calendar, and recipe chat.'**
+  String get landingLedger4Body;
+
+  /// No description provided for @landingSparksKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Slera Sparks'**
+  String get landingSparksKicker;
+
+  /// No description provided for @landingSparksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Core kitchen memory stays at 0 Sparks.'**
+  String get landingSparksTitle;
+
+  /// No description provided for @landingSparksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sparks only meter heavy generative parsing—never holding your saved recipes, backups, or cooking mode hostage.'**
+  String get landingSparksSubtitle;
+
+  /// No description provided for @landingSparksFreeHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Always 0 Sparks (Free forever)'**
+  String get landingSparksFreeHeader;
+
+  /// No description provided for @landingSparksFreeItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual recipes · Schema.org web import · Paprika & JSON import · 1-tap JSON/Markdown export · Recipe translation · Voice, barcode & manual pantry · Shopping lists · Ad-free Guided Cook Mode'**
+  String get landingSparksFreeItems;
+
+  /// No description provided for @landingSparksPaidHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'1–2 Sparks (AI parsing & OCR)'**
+  String get landingSparksPaidHeader;
+
+  /// No description provided for @landingSparksPaidItems.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Spark: unstructured web/text/photo import, receipt OCR, dietary adaptation, price estimate, pantry meal suggestions, taste rescue · 2 Sparks: TikTok/Reels/Shorts video import'**
+  String get landingSparksPaidItems;
+
+  /// No description provided for @landingTierFreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Free + 14-day Plus Reverse Trial'**
+  String get landingTierFreeTitle;
+
+  /// No description provided for @landingTierFreeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'1 account · 1 kitchen · 15 monthly Sparks (5/day guardrail). Eligible new accounts start with 14 days of Plus automatically—no card required.'**
+  String get landingTierFreeBody;
+
+  /// No description provided for @landingTierPlusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera Plus'**
+  String get landingTierPlusTitle;
+
+  /// No description provided for @landingTierPlusBody.
+  ///
+  /// In en, this message translates to:
+  /// **'2 accounts · 1 shared kitchen · 120 pooled monthly Sparks (25/day guardrail) · unlimited offline recipe cache · ad-free.'**
+  String get landingTierPlusBody;
+
+  /// No description provided for @landingTierProTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera Pro'**
+  String get landingTierProTitle;
+
+  /// No description provided for @landingTierProBody.
+  ///
+  /// In en, this message translates to:
+  /// **'6 accounts · 2 shared kitchens · 300 pooled monthly Sparks (50/day guardrail) · multi-cook household coordination · ad-free.'**
+  String get landingTierProBody;
+
+  /// No description provided for @landingTrustKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust & Portability'**
+  String get landingTrustKicker;
+
+  /// No description provided for @landingTrustTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You review every change before it touches your kitchen.'**
+  String get landingTrustTitle;
+
+  /// No description provided for @landingTrustPoint1.
+  ///
+  /// In en, this message translates to:
+  /// **'AI and receipt OCR always show uncertainty and ask for review before changing pantry stock.'**
+  String get landingTrustPoint1;
+
+  /// No description provided for @landingTrustPoint2.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergy, dietary, and prohibition warnings appear as clear safety checks without spending Sparks.'**
+  String get landingTrustPoint2;
+
+  /// No description provided for @landingTrustPoint3.
+  ///
+  /// In en, this message translates to:
+  /// **'Household pantry, shopping, and calendars stay private—public profiles never expose private email addresses.'**
+  String get landingTrustPoint3;
+
+  /// No description provided for @landingTrustPoint4.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up and export your entire recipe library in JSON or Markdown in one tap.'**
+  String get landingTrustPoint4;
+
+  /// No description provided for @landingEcosystemKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Works alongside Kalre'**
+  String get landingEcosystemKicker;
+
+  /// No description provided for @landingEcosystemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track daily nutrition only when you want to.'**
+  String get landingEcosystemTitle;
+
+  /// No description provided for @landingEcosystemBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When you finish cooking a dish in Slera, you can send that cooked portion straight to Kalre via a passive handoff link—with strictly separate accounts and no automatic diary writes.'**
+  String get landingEcosystemBody;
+
+  /// No description provided for @landingClosingCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Create free account'**
+  String get landingClosingCta;
+
+  /// No description provided for @landingFaqKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get landingFaqKicker;
+
+  /// No description provided for @landingFaqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequently asked questions.'**
+  String get landingFaqTitle;
+
+  /// No description provided for @landingFaq1Q.
+  ///
+  /// In en, this message translates to:
+  /// **'Can I try Slera before creating an account?'**
+  String get landingFaq1Q;
+
+  /// No description provided for @landingFaq1A.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes. Choose Browse as Guest to explore recipes, check ingredient breakdowns, and open Guided Cook Mode immediately without signing up.'**
+  String get landingFaq1A;
+
+  /// No description provided for @landingFaq2Q.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens after the 14-day Plus Reverse Trial ends?'**
+  String get landingFaq2Q;
+
+  /// No description provided for @landingFaq2A.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is billed because no card is requested. Your account moves cleanly to Free, keeping all saved recipes, pantry lists, shopping lists, Guided Cook Mode, and 15 monthly Sparks.'**
+  String get landingFaq2A;
+
+  /// No description provided for @landingFaq3Q.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are some imports 0 Sparks while others cost 1–2 Sparks?'**
+  String get landingFaq3Q;
+
+  /// No description provided for @landingFaq3A.
+  ///
+  /// In en, this message translates to:
+  /// **'Structured Schema.org websites, Paprika files, translations, and exports run deterministically without generative AI calls, so they always cost 0 Sparks. Sparks only cover unstructured AI parsing, receipt OCR, and video extraction.'**
+  String get landingFaq3A;
+
+  /// No description provided for @landingFaq4Q.
+  ///
+  /// In en, this message translates to:
+  /// **'How does household sharing work?'**
+  String get landingFaq4Q;
+
+  /// No description provided for @landingFaq4A.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus (up to 2 accounts) and Pro (up to 6 accounts) share a live kitchen pantry, shopping list, cooking calendar, scoped recipe-sharing chat, and pooled monthly Sparks.'**
+  String get landingFaq4A;
+
+  /// No description provided for @authReqMinLength.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get authReqMinLength;
+
+  /// No description provided for @authReqUppercase.
+  ///
+  /// In en, this message translates to:
+  /// **'Uppercase letter (A-Z)'**
+  String get authReqUppercase;
+
+  /// No description provided for @authReqNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number (0-9)'**
+  String get authReqNumber;
+
+  /// No description provided for @authReqSymbol.
+  ///
+  /// In en, this message translates to:
+  /// **'Special symbol (@#\$...)'**
+  String get authReqSymbol;
+
+  /// No description provided for @authPasswordsMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords match'**
+  String get authPasswordsMatch;
+
+  /// No description provided for @authPasswordsMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get authPasswordsMismatch;
+
+  /// No description provided for @authTermsAndWord.
+  ///
+  /// In en, this message translates to:
+  /// **' and '**
+  String get authTermsAndWord;
+
+  /// No description provided for @expiryExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get expiryExpired;
+
+  /// No description provided for @expiryToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires Today'**
+  String get expiryToday;
+
+  /// No description provided for @expiryTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires Tomorrow'**
+  String get expiryTomorrow;
+
+  /// No description provided for @expiryInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {days} days'**
+  String expiryInDays(int days);
+
+  /// No description provided for @priceFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get priceFree;
+
+  /// No description provided for @perServingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'serv'**
+  String get perServingShort;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

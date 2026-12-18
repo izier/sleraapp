@@ -24,7 +24,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(FloatingNavBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(SleraSidebarNav), findsNothing);
     expect(find.byTooltip('Search recipes'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Search recipes'));
@@ -69,10 +69,10 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(SleraSidebarNav), findsOneWidget);
     expect(find.byType(FloatingNavBar), findsNothing);
     expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+      tester.widget<SleraSidebarNav>(find.byType(SleraSidebarNav)).isExtended,
       isFalse,
     );
     await tester.tap(find.byTooltip('Search recipes'));
@@ -95,9 +95,9 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(SleraSidebarNav), findsOneWidget);
     expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+      tester.widget<SleraSidebarNav>(find.byType(SleraSidebarNav)).isExtended,
       isTrue,
     );
   });
@@ -163,9 +163,9 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).extended, isTrue);
-    expect(find.text('Slera'), findsOneWidget);
+    expect(find.byType(SleraSidebarNav), findsOneWidget);
+    expect(tester.widget<SleraSidebarNav>(find.byType(SleraSidebarNav)).isExtended, isTrue);
+    expect(find.text('slera'), findsOneWidget);
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Chat'), findsOneWidget);
@@ -174,8 +174,8 @@ void main() {
     expect(find.text('7'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Search'));
-    await tester.tap(find.byTooltip('Notifications'));
-    await tester.tap(find.byTooltip('Chat'));
+    await tester.tap(find.text('Notifications'));
+    await tester.tap(find.text('Chat'));
     await tester.tap(find.text('Create'));
     await tester.pump();
 
@@ -212,7 +212,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(
-        tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+        tester.widget<SleraSidebarNav>(find.byType(SleraSidebarNav)).isExtended,
         isFalse,
       );
       expect(find.byTooltip('Search recipes'), findsOneWidget);

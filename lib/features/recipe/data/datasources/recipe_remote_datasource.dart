@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/utils/canonical_recipe_url.dart';
 import '../models/recipe_model.dart';
@@ -35,7 +36,16 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
     data['visibility'] = recipe.visibility;
 
     // Strict whitelist matching firestore.rules validRecipeCreate hasOnly list
-    final allowedKeys = {
+    final filtered = filterCreatePayload(data);
+
+    await doc.set(filtered);
+
+    return doc.id;
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic> filterCreatePayload(Map<String, dynamic> data) {
+    const allowedKeys = {
       'id',
       'title',
       'description',
@@ -73,20 +83,16 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
       'relationshipReason',
       'inspiredByRecipeId',
       'inspiredByVariationRequest',
+      'nutrition',
     };
 
-    data.removeWhere((key, value) => !allowedKeys.contains(key));
-
-    await doc.set(data);
-
-    return doc.id;
+    return Map<String, dynamic>.from(data)
+      ..removeWhere((key, value) => !allowedKeys.contains(key));
   }
 
-  @override
-  Future<void> updateRecipe(RecipeModel recipe) async {
-    final data = recipe.toMap();
-
-    final allowedKeys = {
+  @visibleForTesting
+  static Map<String, dynamic> filterUpdatePayload(Map<String, dynamic> data) {
+    const allowedKeys = {
       'id',
       'title',
       'description',
@@ -123,10 +129,26 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
       'relationshipReason',
       'inspiredByRecipeId',
       'inspiredByVariationRequest',
+      'nutrition',
     };
 
-    data.removeWhere((key, value) => !allowedKeys.contains(key));
-    await firestore.collection('recipes').doc(recipe.id).update(data);
+    return Map<String, dynamic>.from(data)
+      ..removeWhere((key, value) => !allowedKeys.contains(key));
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic> buildUpdatePayload(RecipeModel recipe) {
+    final filtered = filterUpdatePayload(recipe.toMap());
+    if (recipe.nutrition == null) {
+      filtered['nutrition'] = null;
+    }
+    return filtered;
+  }
+
+  @override
+  Future<void> updateRecipe(RecipeModel recipe) async {
+    final filtered = buildUpdatePayload(recipe);
+    await firestore.collection('recipes').doc(recipe.id).update(filtered);
   }
 
   @override

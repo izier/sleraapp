@@ -277,6 +277,11 @@ class UnitConverter {
     'lusin': 'count',
     'slice': 'count',
     'potong': 'count',
+    'plate': 'count',
+    'piring': 'count',
+    'bowl': 'count',
+    'mangkok': 'count',
+    'mangkuk': 'count',
     'can': 'count',
     'kaleng': 'count',
     'jar': 'count',
@@ -335,7 +340,42 @@ class UnitConverter {
     return (quantity: quantity, unit: unit);
   }
 
-  static String? unitFamily(String unit) => _type[unit.toLowerCase().trim()];
+  static String? unitFamily(String unit) {
+    final trimmed = unit.toLowerCase().trim();
+    if (trimmed.isEmpty) return null;
+    final direct = _type[trimmed];
+    if (direct != null) return direct;
+    final aliased = _parsedUnitAliases[trimmed] ?? _singularUnitAliases[trimmed];
+    return aliased != null ? _type[aliased] : null;
+  }
+
+  static const Map<String, String> _singularUnitAliases = {
+    'grams': 'g',
+    'gram': 'g',
+    'kilograms': 'kg',
+    'kilogram': 'kg',
+    'milliliters': 'ml',
+    'millilitre': 'ml',
+    'millilitres': 'ml',
+    'liters': 'l',
+    'litres': 'l',
+    'litre': 'l',
+    'cups': 'cup',
+    'tablespoons': 'tbsp',
+    'tablespoon': 'tbsp',
+    'teaspoons': 'tsp',
+    'teaspoon': 'tsp',
+    'ounces': 'oz',
+    'ounce': 'oz',
+    'pounds': 'lb',
+    'pound': 'lb',
+    'lbs': 'lb',
+    'plates': 'plate',
+    'bowls': 'bowl',
+    'pieces': 'piece',
+    'eggs': 'butir',
+    'egg': 'butir',
+  };
 
   static ({double quantity, String unit}) add(
     double q1,

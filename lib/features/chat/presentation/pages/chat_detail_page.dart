@@ -987,10 +987,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                   RouteNames.recipeDetailPath(item.recipeId!),
                                 );
                               } else if (item.videoPostId != null) {
-                                context.push(
-                                  RouteNames.videoFeed,
-                                  extra: {'biteId': item.videoPostId!},
-                                );
+                                SleraToast.info(context, t.featureComingSoon);
                               }
                             },
                           ),

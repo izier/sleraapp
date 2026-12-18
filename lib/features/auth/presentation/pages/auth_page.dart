@@ -19,14 +19,11 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/text/markdown_content_view.dart';
 import '../../domain/entities/app_user.dart';
@@ -160,6 +157,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
         backgroundColor: ext.bgColor,
         body: Stack(
           children: [
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: SleraBrandLatticeBackdrop(child: SizedBox.expand()),
+              ),
+            ),
             // ── Scrollable Auth Container ──────────────────────────────────────
             SafeArea(
               child: LayoutBuilder(
@@ -173,13 +175,20 @@ class _AuthPageState extends ConsumerState<AuthPage>
                     slivers: [
                       SliverAppBar(
                         pinned: true,
-                        backgroundColor: ext.bgColor,
+                        backgroundColor: AppColors.transparent,
                         surfaceTintColor: AppColors.transparent,
                         elevation: 0,
                         scrolledUnderElevation: 0,
                         leadingWidth: SleraBackButton.appBarLeadingWidth,
-                        leading:
-                            context.canPop() ? const SleraBackButton() : null,
+                        leading: SleraBackButton(
+                          onPressed: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go(RouteNames.landing);
+                            }
+                          },
+                        ),
                       ),
                       SliverToBoxAdapter(
                         child: ConstrainedBox(
@@ -192,23 +201,27 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                       width,
                                       compactPadding: AppSpacing.screenPadding,
                                     ),
+                                vertical: isMini ? AppSpacing.sm : AppSpacing.md,
                               ),
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxWidth: isBounded ? 520 : double.infinity,
+                                  maxWidth: isBounded ? 420 : double.infinity,
                                 ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                              Image.asset(
-                                AppConstants.logo,
-                                height: isMini ? 84 : 120,
-                              ),
+                                child: SleraSurfaceCard(
+                                  padding: EdgeInsets.all(isMini ? 18 : 26),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const Center(
+                                        child: SleraBrandMark(
+                                          size: SleraBrandSize.lg,
+                                        ),
+                                      ),
 
                               SizedBox(
-                                height: isMini ? AppSpacing.md : AppSpacing.lg,
+                                height: isMini ? AppSpacing.sm : AppSpacing.md,
                               ),
 
                               // Header Section
@@ -225,7 +238,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                       style: AppTypography.title2Emphasized
                                           .copyWith(color: ext.textPrimary),
                                     ),
-                                    const SizedBox(height: AppSpacing.sm),
+                                    const SizedBox(height: AppSpacing.xs),
                                     Text(
                                       _isLogin
                                           ? t.authLoginSubtitle
@@ -240,7 +253,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                               ),
 
                               SizedBox(
-                                height: isMini ? AppSpacing.lg : AppSpacing.xxl,
+                                height: isMini ? AppSpacing.md : AppSpacing.lg,
                               ),
 
                               // Form panel
@@ -270,72 +283,49 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                     const SizedBox(height: AppSpacing.md),
 
                                     // REGISTRATION ADDITIONAL FIELDS
-                                    AnimatedCrossFade(
+                                    AnimatedSize(
                                       duration: AppAnimations.medium,
-                                      crossFadeState: !_isLogin
-                                          ? CrossFadeState.showFirst
-                                          : CrossFadeState.showSecond,
-                                      firstCurve: AppAnimations.emphasized,
-                                      secondCurve: AppAnimations.emphasized,
-                                      layoutBuilder:
-                                          (
-                                            topChild,
-                                            topChildKey,
-                                            bottomChild,
-                                            bottomChildKey,
-                                          ) {
-                                            return Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                Positioned(
-                                                  key: bottomChildKey,
-                                                  left: 0.0,
-                                                  top: 0.0,
-                                                  right: 0.0,
-                                                  child: bottomChild,
-                                                ),
-                                                Positioned(
-                                                  key: topChildKey,
-                                                  child: topChild,
-                                                ),
-                                              ],
-                                            );
-                                          },
-                                      firstChild: Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: AppSpacing.xs,
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            _buildTextField(
-                                              controller: _usernameController,
-                                              labelText: t.username,
-                                              errorText: _usernameError,
-                                              icon: AppIcons.at,
-                                              onChanged: (_) {
-                                                if (_usernameError != null) {
-                                                  setState(
-                                                    () => _usernameError = null,
-                                                  );
-                                                }
-                                              },
-                                            ),
-                                            const SizedBox(
-                                              height: AppSpacing.md,
-                                            ),
-                                            _buildTextField(
-                                              controller:
-                                                  _displayNameController,
-                                              labelText: t.displayName,
-                                              icon: AppIcons.profile,
-                                            ),
-                                            const SizedBox(
-                                              height: AppSpacing.md,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      secondChild: const SizedBox.shrink(),
+                                      curve: AppAnimations.emphasized,
+                                      alignment: Alignment.topCenter,
+                                      child: !_isLogin
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: AppSpacing.xs,
+                                              ),
+                                              child: Column(
+                                                children: [
+                                                  _buildTextField(
+                                                    controller:
+                                                        _usernameController,
+                                                    labelText: t.username,
+                                                    errorText: _usernameError,
+                                                    icon: AppIcons.at,
+                                                    onChanged: (_) {
+                                                      if (_usernameError !=
+                                                          null) {
+                                                        setState(
+                                                          () => _usernameError =
+                                                              null,
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                                  const SizedBox(
+                                                    height: AppSpacing.md,
+                                                  ),
+                                                  _buildTextField(
+                                                    controller:
+                                                        _displayNameController,
+                                                    labelText: t.displayName,
+                                                    icon: AppIcons.profile,
+                                                  ),
+                                                  const SizedBox(
+                                                    height: AppSpacing.md,
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
                                     ),
 
                                     // PASSWORD FIELD
@@ -438,88 +428,26 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             },
                                           ),
                                           Expanded(
-                                            child: Wrap(
-                                              crossAxisAlignment:
-                                                  WrapCrossAlignment.center,
-                                              children: [
-                                                Text(
-                                                  locale.languageCode == 'id'
-                                                      ? 'Saya menyetujui '
-                                                      : 'I agree to the ',
-                                                  style: AppTypography.caption1
-                                                      .copyWith(
-                                                        color:
-                                                            ext.textSecondary,
-                                                      ),
-                                                ),
-                                                GestureDetector(
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onTap: () =>
-                                                      _showTermsOfService(
-                                                        context,
-                                                        locale,
-                                                      ),
-                                                  child: Text(
-                                                    locale.languageCode == 'id'
-                                                        ? 'Ketentuan Layanan'
-                                                        : 'Terms of Service',
-                                                    style: AppTypography
-                                                        .caption1Emphasized
-                                                        .copyWith(
-                                                          color:
-                                                              ext.primaryText,
-                                                          decoration:
-                                                              TextDecoration
-                                                                  .underline,
-                                                        ),
-                                                  ),
-                                                ),
-                                                Text(
-                                                  locale.languageCode == 'id'
-                                                      ? ' dan '
-                                                      : ' and ',
-                                                  style: AppTypography.caption1
-                                                      .copyWith(
-                                                        color:
-                                                            ext.textSecondary,
-                                                      ),
-                                                ),
-                                                GestureDetector(
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onTap: () =>
-                                                      _showPrivacyPolicy(
-                                                        context,
-                                                        locale,
-                                                      ),
-                                                  child: Text(
-                                                    locale.languageCode == 'id'
-                                                        ? 'Kebijakan Privasi'
-                                                        : 'Privacy Policy',
-                                                    style: AppTypography
-                                                        .caption1Emphasized
-                                                        .copyWith(
-                                                          color:
-                                                              ext.primaryText,
-                                                          decoration:
-                                                              TextDecoration
-                                                                  .underline,
-                                                        ),
-                                                  ),
-                                                ),
-                                                Text(
-                                                  '.',
-                                                  style: AppTypography.caption1
-                                                      .copyWith(
-                                                        color:
-                                                            ext.textSecondary,
-                                                      ),
-                                                ),
-                                              ],
+                                            child: _buildLegalLinksWrap(
+                                              context: context,
+                                              locale: locale,
+                                              ext: ext,
+                                              prefix: locale.languageCode == 'id'
+                                                  ? 'Saya menyetujui '
+                                                  : 'I agree to the ',
                                             ),
                                           ),
                                         ],
+                                      ),
+                                    ] else ...[
+                                      const SizedBox(height: AppSpacing.md),
+                                      _buildLegalLinksWrap(
+                                        context: context,
+                                        locale: locale,
+                                        ext: ext,
+                                        prefix: locale.languageCode == 'id'
+                                            ? 'Dengan masuk, Anda menyetujui '
+                                            : 'By signing in, you agree to the ',
                                       ),
                                     ],
 
@@ -671,10 +599,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
                               ),
                               SizedBox(
                                 height: isMini
-                                    ? AppSpacing.xl
-                                    : AppSpacing.huge,
+                                    ? AppSpacing.md
+                                    : AppSpacing.lg,
                               ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -730,6 +659,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final ext = AppThemeExtension.of(context);
 
     return SleraButton.outlined(
+      backgroundColor: ext.surfaceElevatedColor,
       onPressed: isLoading ? null : onPressed,
       isLoading: isLoading,
       child: Row(
@@ -851,9 +781,57 @@ class _AuthPageState extends ConsumerState<AuthPage>
     );
   }
 
+  Widget _buildLegalLinksWrap({
+    required BuildContext context,
+    required Locale locale,
+    required AppThemeExtension ext,
+    required String prefix,
+  }) {
+    final t = AppLocalizations.of(context)!;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          prefix,
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _showTermsOfService(context, locale),
+          child: Text(
+            t.termsOfService,
+            style: AppTypography.caption1Emphasized.copyWith(
+              color: ext.primaryText,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+        Text(
+          t.authTermsAndWord,
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _showPrivacyPolicy(context, locale),
+          child: Text(
+            t.privacyPolicy,
+            style: AppTypography.caption1Emphasized.copyWith(
+              color: ext.primaryText,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+        Text(
+          '.',
+          style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPasswordRequirements(Locale locale, AppThemeExtension ext) {
+    final t = AppLocalizations.of(context)!;
     final password = _passwordController.text;
-    final isId = locale.languageCode == 'id';
 
     final hasLen = PasswordPolicy.hasMinLength(password);
     final hasUpper = PasswordPolicy.hasUppercase(password);
@@ -861,13 +839,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final hasSpec = PasswordPolicy.hasSpecialChar(password);
 
     final reqs = [
-      (hasLen, isId ? 'Minimal 8 karakter' : 'At least 8 characters'),
-      (hasUpper, isId ? 'Huruf besar (A-Z)' : 'Uppercase letter (A-Z)'),
-      (hasNum, isId ? 'Angka (0-9)' : 'Number (0-9)'),
-      (
-        hasSpec,
-        isId ? 'Simbol / khusus (@#\$...)' : 'Special symbol (@#\$...)',
-      ),
+      (hasLen, t.authReqMinLength),
+      (hasUpper, t.authReqUppercase),
+      (hasNum, t.authReqNumber),
+      (hasSpec, t.authReqSymbol),
     ];
 
     final mutedColor = ext.textTertiary;
@@ -923,11 +898,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
   }
 
   Widget _buildConfirmPasswordStatus(Locale locale, AppThemeExtension ext) {
+    final t = AppLocalizations.of(context)!;
     final password = _passwordController.text;
     final confirm = _passwordConfirmController.text;
     if (confirm.isEmpty) return const SizedBox.shrink();
 
-    final isId = locale.languageCode == 'id';
     final matches = password.isNotEmpty && confirm == password;
     final statusColor = matches ? ext.successText : ext.errorText;
 
@@ -948,9 +923,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
           const SizedBox(width: AppSpacing.xs6),
           Expanded(
             child: Text(
-              matches
-                  ? (isId ? 'Kata sandi cocok' : 'Passwords match')
-                  : (isId ? 'Kata sandi tidak cocok' : 'Passwords do not match'),
+              matches ? t.authPasswordsMatch : t.authPasswordsMismatch,
               style: AppTypography.caption1Emphasized.copyWith(
                 color: statusColor,
               ),

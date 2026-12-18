@@ -304,10 +304,7 @@ class _RepostCard extends ConsumerWidget {
               if (repost.isRecipe) {
                 context.push(RouteNames.recipeDetailPath(repost.targetId));
               } else {
-                context.push(
-                  RouteNames.videoFeed,
-                  extra: {'biteId': repost.targetId},
-                );
+                SleraToast.info(context, t.featureComingSoon);
               }
             },
             child: Row(

@@ -27,6 +27,7 @@ import 'package:slera/features/profile/presentation/pages/social_user_list_page.
 import 'package:slera/features/profile/presentation/pages/blocked_users_page.dart';
 import 'package:slera/features/profile/presentation/pages/reports_page.dart';
 import 'package:slera/features/profile/presentation/pages/privacy_policy_page.dart';
+import 'package:slera/features/profile/presentation/pages/terms_of_service_page.dart';
 import 'package:slera/features/profile/presentation/pages/household_settings_page.dart';
 import 'package:slera/features/profile/domain/entities/user_profile.dart';
 import 'package:slera/features/profile/presentation/settings/profile_settings_page_factory.dart';
@@ -45,6 +46,7 @@ import 'package:slera/features/personalization/presentation/providers/personaliz
 import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
+import 'package:slera/app/theme/tokens/app_animations.dart';
 import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
 import 'package:slera/app/router/route_names.dart';
 import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
@@ -99,21 +101,31 @@ PersonalizationGateState personalizationGateState({
       : PersonalizationGateState.needsOnboarding;
 }
 
+String _normalizeRouteLocation(String location) {
+  final rawPath = Uri.tryParse(location)?.path ?? location;
+  if (rawPath.length <= 1) return rawPath;
+  final trimmed = rawPath.replaceFirst(RegExp(r'/+$'), '');
+  return trimmed.isEmpty ? '/' : trimmed;
+}
+
 bool isGuestAllowedRoute(String location) {
-  if (location == RouteNames.home ||
-      location == RouteNames.kitchen ||
-      location == RouteNames.pantry ||
-      location == RouteNames.shopping ||
-      location == RouteNames.activity ||
-      location == RouteNames.activityStats ||
-      location == RouteNames.chat ||
-      location == RouteNames.profile ||
-      location == RouteNames.search ||
-      location == RouteNames.cooking ||
-      location == RouteNames.privacyPolicy) {
+  final normalized = _normalizeRouteLocation(location);
+  if (normalized == RouteNames.home ||
+      normalized == RouteNames.kitchen ||
+      normalized == RouteNames.pantry ||
+      normalized == RouteNames.shopping ||
+      normalized == RouteNames.activity ||
+      normalized == RouteNames.activityStats ||
+      normalized == RouteNames.chat ||
+      normalized == RouteNames.profile ||
+      normalized == RouteNames.search ||
+      normalized == RouteNames.cooking ||
+      normalized == RouteNames.privacy ||
+      normalized == RouteNames.terms ||
+      normalized == RouteNames.privacyPolicy) {
     return true;
   }
-  if (location.startsWith('${RouteNames.profile}/')) {
+  if (normalized.startsWith('${RouteNames.profile}/')) {
     const protectedProfileSubroutes = {
       RouteNames.profileMenu,
       RouteNames.saved,
@@ -130,12 +142,12 @@ bool isGuestAllowedRoute(String location) {
       RouteNames.blockedUsers,
       RouteNames.reports,
     };
-    return !protectedProfileSubroutes.contains(location);
+    return !protectedProfileSubroutes.contains(normalized);
   }
-  return location.startsWith('${RouteNames.recipeDetail}/') ||
-      location == RouteNames.recipeDetail ||
-      location.startsWith('${RouteNames.listDetail}/') ||
-      location == RouteNames.listDetail;
+  return normalized.startsWith('${RouteNames.recipeDetail}/') ||
+      normalized == RouteNames.recipeDetail ||
+      normalized.startsWith('${RouteNames.listDetail}/') ||
+      normalized == RouteNames.listDetail;
 }
 
 String? appRedirectLocation({
@@ -154,27 +166,32 @@ String? appRedirectLocation({
 }) {
   if (authIsLoading) return null;
 
-  final isSplash = location == RouteNames.splash;
-  final isLanding = location == RouteNames.landing;
-  final isVerifyEmail = location == RouteNames.verifyEmail;
-  final isUsernameSetup = location == RouteNames.usernameSetup;
-  final isForgotPassword = location == RouteNames.forgotPassword;
-  final isAuthRoot = location.startsWith(RouteNames.auth);
+  final normalized = _normalizeRouteLocation(location);
+  if (normalized == RouteNames.privacy || normalized == RouteNames.terms) {
+    return null;
+  }
+
+  final isSplash = normalized == RouteNames.splash;
+  final isLanding = normalized == RouteNames.landing;
+  final isVerifyEmail = normalized == RouteNames.verifyEmail;
+  final isUsernameSetup = normalized == RouteNames.usernameSetup;
+  final isForgotPassword = normalized == RouteNames.forgotPassword;
+  final isAuthRoot = normalized.startsWith(RouteNames.auth);
   final isGuestAuth = isAuthRoot || isForgotPassword;
   final isOnboarding =
-      location == RouteNames.onboarding ||
-      location == RouteNames.personalization;
+      normalized == RouteNames.onboarding ||
+      normalized == RouteNames.personalization;
 
   if (!isLoggedIn) {
     if (isGuestAuth) return null;
     if (isGuestMode) {
       if (isSplash || isLanding) return RouteNames.home;
-      if (isGuestAllowedRoute(location)) return null;
+      if (isGuestAllowedRoute(normalized)) return null;
       return RouteNames.auth;
     }
     if (isLanding) return null;
-    if (location.startsWith('${RouteNames.recipeDetail}/') ||
-        location.startsWith('${RouteNames.listDetail}/')) {
+    if (normalized.startsWith('${RouteNames.recipeDetail}/') ||
+        normalized.startsWith('${RouteNames.listDetail}/')) {
       return null;
     }
     return RouteNames.landing;
@@ -270,15 +287,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final user = authState.value;
       final topPath = state.topRoute?.path;
-      final location =
-          (topPath == RouteNames.auth ||
-              topPath == RouteNames.forgotPassword ||
-              topPath == RouteNames.verifyEmail ||
-              topPath == RouteNames.usernameSetup)
-          ? topPath!
-          : (state.uri.path.isNotEmpty
-                ? state.uri.path
-                : state.matchedLocation);
+      final location = _normalizeRouteLocation(
+        (topPath == RouteNames.auth ||
+                topPath == RouteNames.forgotPassword ||
+                topPath == RouteNames.verifyEmail ||
+                topPath == RouteNames.usernameSetup)
+            ? topPath!
+            : (state.uri.path.isNotEmpty
+                  ? state.uri.path
+                  : state.matchedLocation),
+      );
       final personalizationAsync = ref.read(personalizationProvider);
       final personalization = personalizationAsync.hasValue
           ? personalizationAsync.value
@@ -344,6 +362,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const VerificationWaitingPage(),
       ),
       GoRoute(
+        path: RouteNames.privacy,
+        builder: (context, state) => const PrivacyPolicyPage(),
+      ),
+      GoRoute(
+        path: RouteNames.terms,
+        builder: (context, state) => const TermsOfServicePage(),
+      ),
+      GoRoute(
         path: RouteNames.recipeEditor,
         builder: (context, state) {
           final recipe = recipeRouteExtra(state.extra);
@@ -391,7 +417,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ───────── SHELL ─────────
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, navigationShell, children) =>
+            _AnimatedBranchContainer(
+              currentIndex: navigationShell.currentIndex,
+              children: children,
+            ),
         pageBuilder: (context, state, navigationShell) => buildAppShellPage(
           state,
           AppShell(navigationShell: navigationShell),
@@ -795,6 +826,123 @@ class _CookingRoutePageState extends ConsumerState<_CookingRoutePage> {
         ref.read(isCookingPageActiveProvider.notifier).state = false;
       },
       child: CookingPage(recipe: activeRecipe),
+    );
+  }
+}
+
+/// Smooth horizontal slide + cross-fade container for [StatefulShellRoute]
+/// branches that keeps every branch mounted and alive ([Offstage] +
+/// [TickerMode]) while animating tab switches.
+class _AnimatedBranchContainer extends StatefulWidget {
+  const _AnimatedBranchContainer({
+    required this.currentIndex,
+    required this.children,
+  });
+
+  final int currentIndex;
+  final List<Widget> children;
+
+  @override
+  State<_AnimatedBranchContainer> createState() =>
+      _AnimatedBranchContainerState();
+}
+
+class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late Animation<double> _progress;
+  int _previousIndex = 0;
+  int _direction = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _previousIndex = widget.currentIndex;
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppAnimations.base,
+      value: 1.0,
+    );
+    _progress = CurvedAnimation(
+      parent: _controller,
+      curve: AppAnimations.spring,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedBranchContainer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentIndex != oldWidget.currentIndex) {
+      _previousIndex = oldWidget.currentIndex;
+      _direction = widget.currentIndex >= _previousIndex ? 1 : -1;
+      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _progress,
+      builder: (context, _) {
+        final t = _progress.value;
+        final isAnimating = _controller.isAnimating && t < 1.0;
+        return Stack(
+          fit: StackFit.expand,
+          children: List<Widget>.generate(widget.children.length, (index) {
+            final isCurrent = index == widget.currentIndex;
+            final isExiting = isAnimating && index == _previousIndex;
+            final isVisible = isCurrent || isExiting;
+
+            Widget child = TickerMode(
+              enabled: isCurrent,
+              child: Offstage(
+                offstage: !isVisible,
+                child: widget.children[index],
+              ),
+            );
+
+            if (!isVisible || !isAnimating) {
+              return child;
+            }
+
+            if (isExiting) {
+              return IgnorePointer(
+                child: FadeTransition(
+                  opacity: ReverseAnimation(_progress),
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: Offset.zero,
+                      end: Offset(-0.025 * _direction, 0.0),
+                    ).animate(_progress),
+                    child: child,
+                  ),
+                ),
+              );
+            }
+
+            return FadeTransition(
+              opacity: _progress,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: Offset(0.04 * _direction, 0.0),
+                  end: Offset.zero,
+                ).animate(_progress),
+                child: child,
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

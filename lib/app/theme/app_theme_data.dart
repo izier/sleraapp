@@ -208,6 +208,7 @@ ThemeData _buildTheme({
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
+    fontFamily: AppTypography.fontFamily,
     platform: TargetPlatform.iOS,
     visualDensity: VisualDensity.standard,
     canvasColor: ext.cardColor,

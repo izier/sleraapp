@@ -85,6 +85,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   final _notes = TextEditingController();
   final _portionSize = TextEditingController();
   final _videoUrl = TextEditingController();
+  final _calories = TextEditingController();
+  final _protein = TextEditingController();
+  final _carbs = TextEditingController();
+  final _fat = TextEditingController();
+  final _fiber = TextEditingController();
   final _picker = ImagePicker();
 
   var _servings = 1;
@@ -104,6 +109,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     _notes.addListener(_updateDraft);
     _portionSize.addListener(_updateDraft);
     _videoUrl.addListener(_updateDraft);
+    _calories.addListener(_updateDraft);
+    _protein.addListener(_updateDraft);
+    _carbs.addListener(_updateDraft);
+    _fat.addListener(_updateDraft);
+    _fiber.addListener(_updateDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeData();
     });
@@ -119,6 +129,15 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
         _notes.text = r.notes ?? '';
         _portionSize.text = r.portionSize ?? '';
         _videoUrl.text = r.videoUrl ?? '';
+        _calories.text = formatRecipeEditorNutritionNumber(
+          r.nutrition?.calories,
+        );
+        _protein.text = formatRecipeEditorNutritionNumber(r.nutrition?.protein);
+        _carbs.text = formatRecipeEditorNutritionNumber(
+          r.nutrition?.carbohydrates,
+        );
+        _fat.text = formatRecipeEditorNutritionNumber(r.nutrition?.fat);
+        _fiber.text = formatRecipeEditorNutritionNumber(r.nutrition?.fiber);
         _servings = r.servings < 1 ? 1 : r.servings;
         _visibility =
             (r.visibility == 'public' ||
@@ -150,6 +169,15 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   }
 
   Recipe _buildRecipe({required String authorId, String id = ''}) {
+    final resolvedNutrition = resolveRecipeEditorNutrition(
+      existing: widget.recipe?.nutrition,
+      caloriesText: _calories.text,
+      proteinText: _protein.text,
+      carbohydratesText: _carbs.text,
+      fatText: _fat.text,
+      fiberText: _fiber.text,
+      portionSize: _portionSize.text,
+    );
     return buildRecipeEditorSnapshot(
       existing: widget.recipe,
       id: id,
@@ -166,6 +194,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       tags: tags,
       languageCode: Localizations.localeOf(context).languageCode,
       visibility: _visibility,
+      nutrition: resolvedNutrition.nutrition,
+      clearNutrition: resolvedNutrition.clearNutrition,
     );
   }
 
@@ -176,6 +206,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     _notes.dispose();
     _portionSize.dispose();
     _videoUrl.dispose();
+    _calories.dispose();
+    _protein.dispose();
+    _carbs.dispose();
+    _fat.dispose();
+    _fiber.dispose();
     super.dispose();
   }
 
@@ -379,6 +414,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       _notes.clear();
       _portionSize.clear();
       _videoUrl.clear();
+      _calories.clear();
+      _protein.clear();
+      _carbs.clear();
+      _fat.clear();
+      _fiber.clear();
       _servings = 1;
       _visibility = 'public';
       ingredients = [];
@@ -520,6 +560,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                     notesController: _notes,
                     portionSizeController: _portionSize,
                     videoUrlController: _videoUrl,
+                    caloriesController: _calories,
+                    proteinController: _protein,
+                    carbsController: _carbs,
+                    fatController: _fat,
+                    fiberController: _fiber,
                     servings: _servings,
                     ingredients: ingredients,
                     steps: steps,

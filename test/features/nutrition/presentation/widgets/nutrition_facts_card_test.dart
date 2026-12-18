@@ -16,9 +16,12 @@ void main() {
       sugar: 6.0,
       sodium: 350.0,
       nutriScore: 'a',
+      basis: 'per_serving',
+      source: 'ai_estimate',
+      confidence: 'medium',
     );
 
-    testWidgets('renders calories and macro metrics properly', (tester) async {
+    testWidgets('renders calories, tabular figures, macros, and provenance metadata', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -39,6 +42,19 @@ void main() {
       expect(find.text('60.0g'), findsOneWidget);
       expect(find.text('16.0g'), findsOneWidget);
       expect(find.text('A'), findsOneWidget);
+      expect(find.text('AI'), findsOneWidget);
+      expect(find.text('Medium'), findsOneWidget);
+
+      final calorieText = tester.widget<Text>(find.text('520'));
+      expect(
+        calorieText.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+      final proteinText = tester.widget<Text>(find.text('28.0g'));
+      expect(
+        proteinText.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
     });
   });
 }

@@ -16,6 +16,7 @@ CORE RULES:
 8. SOURCE FIELDS: Preserve source URL, author, media URLs, and language evidence when present. Do not invent missing source fields.
 9. FORMATTING: Return ONLY raw JSON matching the schema below. Do not include markdown, explanations, or comments.
 10. TAGGING: Populate the "tags" array with 5-15 concise, evidence-based tags describing cuisine, meal type, cooking method, hardware, or main ingredients.
+11. NUTRITION: When explicit nutrition facts OR clear ingredient quantities and servings are present in the evidence, populate "nutrition" per serving (`calories` in kcal, `protein`/`carbohydrates`/`fat`/`fiber` in grams, `sodium` in mg, `basis: "per_serving"`, `source: "ai_estimate"`, `confidence`: `"high"|"medium"|"low"`). Otherwise set "nutrition" to null. Never invent impossible values.
 
 SCHEMA:
 {
@@ -33,6 +34,17 @@ SCHEMA:
   "thumbnailUrl": "string or null",
   "videoUrl": "string or null",
   "hardware": ["string"],
+  "nutrition": {
+    "calories": 0.0,
+    "protein": 0.0,
+    "carbohydrates": 0.0,
+    "fat": 0.0,
+    "fiber": 0.0,
+    "sodium": 0.0,
+    "basis": "per_serving",
+    "source": "ai_estimate",
+    "confidence": "medium"
+  },
   "ingredients": [
     {
       "name": "string",

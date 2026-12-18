@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 //  4. BORDER RADIUS
@@ -68,10 +69,11 @@ class SleraShapes {
     double radius = AppRadius.card,
     BorderSide side = BorderSide.none,
   }) {
-    return RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.all(Radius.circular(radius)),
-      side: side,
-    );
+    final borderRadius = BorderRadius.all(Radius.circular(radius));
+    if (kIsWeb) {
+      return RoundedRectangleBorder(borderRadius: borderRadius, side: side);
+    }
+    return RoundedSuperellipseBorder(borderRadius: borderRadius, side: side);
   }
 
   /// Compact squircle border for badges, status tags, and thumbnails.
@@ -79,10 +81,11 @@ class SleraShapes {
     double radius = AppRadius.badge,
     BorderSide side = BorderSide.none,
   }) {
-    return RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.all(Radius.circular(radius)),
-      side: side,
-    );
+    final borderRadius = BorderRadius.all(Radius.circular(radius));
+    if (kIsWeb) {
+      return RoundedRectangleBorder(borderRadius: borderRadius, side: side);
+    }
+    return RoundedSuperellipseBorder(borderRadius: borderRadius, side: side);
   }
 
   /// Squircle border for media containers and thumbnails.
@@ -90,10 +93,11 @@ class SleraShapes {
     double radius = AppRadius.media,
     BorderSide side = BorderSide.none,
   }) {
-    return RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.all(Radius.circular(radius)),
-      side: side,
-    );
+    final borderRadius = BorderRadius.all(Radius.circular(radius));
+    if (kIsWeb) {
+      return RoundedRectangleBorder(borderRadius: borderRadius, side: side);
+    }
+    return RoundedSuperellipseBorder(borderRadius: borderRadius, side: side);
   }
 
   /// Top squircle border for bottom sheets.
@@ -101,10 +105,11 @@ class SleraShapes {
     double radius = AppRadius.sheet,
     BorderSide side = BorderSide.none,
   }) {
-    return RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-      side: side,
-    );
+    final borderRadius = BorderRadius.vertical(top: Radius.circular(radius));
+    if (kIsWeb) {
+      return RoundedRectangleBorder(borderRadius: borderRadius, side: side);
+    }
+    return RoundedSuperellipseBorder(borderRadius: borderRadius, side: side);
   }
 
   /// Full capsule stadium border for buttons and chips.
