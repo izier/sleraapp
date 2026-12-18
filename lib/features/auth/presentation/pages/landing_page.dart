@@ -743,7 +743,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: isCompact ? 0 : 490,
+                minHeight: isCompact ? 0 : 640,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1003,6 +1003,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       const SizedBox(height: AppSpacing.base),
                               SleraGroupedList(
                                 header: t.steps,
+                                dividerIndent: AppSpacing.md,
                                 footer:
                                     isId ? dish.tweakNoteId : dish.tweakNoteEn,
                                 children: [
