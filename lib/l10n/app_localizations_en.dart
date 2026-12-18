@@ -8264,7 +8264,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingStageModePantry => 'Pantry';
 
   @override
-  String get landingStageModeCook => 'Cook & Macros';
+  String get landingStageModeCook => 'Cook';
 
   @override
   String get landingLedgerKicker => 'The Kitchen Loop';
@@ -8357,13 +8357,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingTrustPoint4 => 'Back up and export your entire recipe library in JSON or Markdown in one tap.';
 
   @override
-  String get landingEcosystemKicker => 'Works alongside Kalre';
+  String get landingClosingKicker => 'Built for your kitchen';
 
   @override
-  String get landingEcosystemTitle => 'Track daily nutrition only when you want to.';
+  String get landingClosingTitle => 'Your recipes, pantry, and table—under one roof.';
 
   @override
-  String get landingEcosystemBody => 'When you finish cooking a dish in Slera, you can send that cooked portion straight to Kalre via a passive handoff link—with strictly separate accounts and no automatic diary writes.';
+  String get landingClosingBody => 'Start free with 15 monthly Sparks and a 14-day Plus Reverse Trial—no credit card required, and full JSON or Markdown backup anytime.';
 
   @override
   String get landingClosingCta => 'Create free account';

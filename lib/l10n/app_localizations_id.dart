@@ -8132,7 +8132,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get landingStageModePantry => 'Dapur';
 
   @override
-  String get landingStageModeCook => 'Masak & Gizi';
+  String get landingStageModeCook => 'Masak';
 
   @override
   String get landingLedgerKicker => 'Alur Dapur Slera';
@@ -8225,13 +8225,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get landingTrustPoint4 => 'Cadangkan dan ekspor seluruh perpustakaan resepmu ke JSON atau Markdown dalam satu ketukan.';
 
   @override
-  String get landingEcosystemKicker => 'Terhubung ringan dengan Kalre';
+  String get landingClosingKicker => 'Dibuat untuk dapurmu';
 
   @override
-  String get landingEcosystemTitle => 'Catat kalori dan makro hanya saat kamu mau.';
+  String get landingClosingTitle => 'Resep, stok dapur, dan meja makan—dalam satu tempat.';
 
   @override
-  String get landingEcosystemBody => 'Setelah selesai memasak di Slera, kamu bisa mengirim porsi masakan ke Kalre lewat tautan pasif—akun tetap terpisah dan tidak pernah mencatat otomatis.';
+  String get landingClosingBody => 'Mulai gratis dengan 15 Sparks bulanan dan uji coba Plus 14 hari—tanpa kartu kredit, dan cadangan JSON atau Markdown kapan saja.';
 
   @override
   String get landingClosingCta => 'Buat akun gratis';

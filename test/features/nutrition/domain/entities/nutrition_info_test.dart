@@ -112,6 +112,12 @@ void main() {
       expect(copied.source, 'manual');
       expect(copied.confidence, 'high');
       expect(copied, isNot(restored));
+
+      final rejectedCrossSource = NutritionInfo.fromMap(const {
+        'calories': 300,
+        'source': 'kalre_catalog',
+      });
+      expect(rejectedCrossSource.source, isNull);
     });
 
     test('tryFromMap parses valid AI and Schema.org maps and rejects empty maps', () {

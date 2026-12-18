@@ -357,8 +357,55 @@ void main() {
           expect(find.text(t.landingLedgerKicker.toUpperCase()), findsOneWidget);
           expect(find.text(t.landingSparksTitle), findsOneWidget);
           expect(find.text(t.landingTrustTitle), findsOneWidget);
-          expect(find.text(t.landingEcosystemTitle), findsOneWidget);
+          expect(find.text(t.landingClosingTitle), findsOneWidget);
           expect(find.text(t.landingClosingCta), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'keeps Slera landing strictly cooking-focused with zero calorie, macro, or Kalre content',
+      (tester) async {
+        for (final locale in const [Locale('en'), Locale('id')]) {
+          tester.view.physicalSize = const Size(1280, 800);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          await tester.pumpWidget(
+            _buildLandingHarness(
+              locale: locale,
+              theme: appLightTheme.copyWith(
+                extensions: [AppThemeExtension.light],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final t = AppLocalizations.of(
+            tester.element(find.byType(LandingPage)),
+          )!;
+
+          for (final modeLabel in [
+            t.landingStageModeCapture,
+            t.landingStageModePantry,
+            t.landingStageModeCook,
+          ]) {
+            final target = find.text(modeLabel).first;
+            await tester.ensureVisible(target);
+            await tester.tap(target);
+            await tester.pumpAndSettle();
+
+            expect(find.textContaining('kcal'), findsNothing);
+            expect(find.textContaining('kkal'), findsNothing);
+            expect(find.textContaining('Kalre'), findsNothing);
+            expect(find.textContaining('Macros'), findsNothing);
+            expect(find.textContaining('Calories'), findsNothing);
+            expect(find.textContaining('Kalori'), findsNothing);
+          }
           expect(tester.takeException(), isNull);
         }
       },

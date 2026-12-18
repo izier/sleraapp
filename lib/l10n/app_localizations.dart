@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -76,17 +76,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -14930,7 +14927,7 @@ abstract class AppLocalizations {
   /// No description provided for @landingStageModeCook.
   ///
   /// In en, this message translates to:
-  /// **'Cook & Macros'**
+  /// **'Cook'**
   String get landingStageModeCook;
 
   /// No description provided for @landingLedgerKicker.
@@ -15113,23 +15110,23 @@ abstract class AppLocalizations {
   /// **'Back up and export your entire recipe library in JSON or Markdown in one tap.'**
   String get landingTrustPoint4;
 
-  /// No description provided for @landingEcosystemKicker.
+  /// No description provided for @landingClosingKicker.
   ///
   /// In en, this message translates to:
-  /// **'Works alongside Kalre'**
-  String get landingEcosystemKicker;
+  /// **'Built for your kitchen'**
+  String get landingClosingKicker;
 
-  /// No description provided for @landingEcosystemTitle.
+  /// No description provided for @landingClosingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Track daily nutrition only when you want to.'**
-  String get landingEcosystemTitle;
+  /// **'Your recipes, pantry, and table—under one roof.'**
+  String get landingClosingTitle;
 
-  /// No description provided for @landingEcosystemBody.
+  /// No description provided for @landingClosingBody.
   ///
   /// In en, this message translates to:
-  /// **'When you finish cooking a dish in Slera, you can send that cooked portion straight to Kalre via a passive handoff link—with strictly separate accounts and no automatic diary writes.'**
-  String get landingEcosystemBody;
+  /// **'Start free with 15 monthly Sparks and a 14-day Plus Reverse Trial—no credit card required, and full JSON or Markdown backup anytime.'**
+  String get landingClosingBody;
 
   /// No description provided for @landingClosingCta.
   ///

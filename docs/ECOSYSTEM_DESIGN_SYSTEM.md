@@ -8,9 +8,8 @@
 
 ## 1. Architectural Separation & Non-Goals
 
-- **Strict Firebase & Auth Separation:** `kalreapp` (Kalre) and `sleraapp` (Slera) remain completely separate Firebase projects with independent databases, security rules, and authentication/UID models.
-- **No Auto-Sync / No Shared Auth:** Slera does **not** merge auth with Kalre or automatically write to Kalre's food diary when a user cooks a recipe.
-- **Explicit User-Initiated Handoff:** Cross-app transfer uses a passive, client-side `handoff=v1` URL deep-link (`MealHandoffPayload`).
+- **Strict Domain Separation & Zero Integration:** `kalreapp` (Kalre) and `sleraapp` (Slera) remain completely separate Firebase projects with independent databases, security rules, authentication models, and zero cross-app links, handoffs, or shared backend hooks.
+- **Sister-Brand Visual DNA Only:** Both apps share neutral surface tokens, `Plus Jakarta Sans` typographic hierarchy, iOS-inspired spacing/radii, and fluid interaction principles while preserving distinct brand accents and independent product scopes.
 
 ---
 
@@ -102,13 +101,13 @@ Both `kalre/webapp/src/components/ui/` and `slera/lib/shared/widgets/ds/` implem
 6. `SegmentedControl`
 7. `FilterChipBar`
 8. `Button` (`primary`, `secondary`, `ghost`, `iconCircle`)
-9. `MetricTile` & `MacroProgressBar`
+9. `MetricTile` (plus `MacroProgressBar` in Kalre)
 10. `UniversalCaptureBar`
 11. `BottomSheetModal`
 12. `EmptyStateView` & `StatusBanner`
 
 ---
 
-## 8. Canonical Shared Data & Handoff Contracts
+## 8. Shared Design Token Spec
 
-Machine-readable definitions live in [`docs/design-tokens.json`](./design-tokens.json) under `"contracts"` (`NutritionEstimate`, `IngredientItem`, `UserPreferences`, `EntitlementState`, and `MealHandoffPayload` with `handoff=v1` passive deep-link intake).
+Machine-readable visual tokens live in [`docs/design-tokens.json`](./design-tokens.json). Each product owns its domain data contracts independently.

@@ -23,10 +23,10 @@ void main() {
 
     testWidgets('renders calories, tabular figures, macros, and provenance metadata', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(
+          home: Scaffold(
             body: SingleChildScrollView(
               child: NutritionFactsCard(nutrition: testNutrition, servings: 2),
             ),

@@ -7,9 +7,8 @@
       "kalre": "kalreapp",
       "slera": "sleraapp",
       "strictlySeparate": true,
-      "autoSyncCookedMeals": false
-    },
-    "handoffProtocol": "handoff=v1"
+      "crossAppIntegration": false
+    }
   },
   "brands": {
     "kalre": {
@@ -191,70 +190,9 @@
     "FilterChipBar",
     "Button",
     "MetricTile",
-    "MacroProgressBar",
     "UniversalCaptureBar",
     "BottomSheetModal",
     "EmptyStateView",
     "StatusBanner"
-  ],
-  "contracts": {
-    "NutritionEstimate": {
-      "fields": {
-        "calories": { "type": "number", "min": 0, "max": 100000, "unit": "kcal", "required": true, "kalreField": "totals.calories", "sleraField": "nutrition.calories" },
-        "protein": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.proteinG", "sleraField": "nutrition.protein" },
-        "carbohydrates": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.carbsG", "sleraField": "nutrition.carbohydrates" },
-        "fat": { "type": "number", "min": 0, "max": 10000, "unit": "g", "required": true, "kalreField": "totals.fatG", "sleraField": "nutrition.fat" },
-        "fiber": { "type": ["number", "null"], "min": 0, "max": 5000, "unit": "g", "required": false, "kalreField": "totals.fiberG", "sleraField": "nutrition.fiber" },
-        "sodium": { "type": ["number", "null"], "min": 0, "max": 100000, "unit": "mg", "required": false, "kalreField": null, "sleraField": "nutrition.sodium" },
-        "basis": { "type": "string", "enum": ["per_serving", "per_100g", "per_recipe"], "required": true, "kalreField": "handoff.nutrition.basis", "sleraField": "nutrition.basis" },
-        "source": { "type": "string", "enum": ["tkpi", "usda", "kalre_catalog", "off", "bpom_ocr", "ai_estimate", "manual"], "required": true, "kalreField": "items[].evidence.source", "sleraField": "nutrition.source" },
-        "confidence": { "type": "string", "enum": ["high", "medium", "low"], "required": true, "kalreField": "confidence", "sleraField": "nutrition.confidence" }
-      }
-    },
-    "IngredientItem": {
-      "fields": {
-        "name": { "type": "string", "minLength": 1, "required": true, "kalreField": "items[].name", "sleraField": "ingredients[].name" },
-        "ingredientId": { "type": ["string", "null"], "pattern": "^[a-z0-9_]+$", "required": false, "kalreField": "items[].evidence.code", "sleraField": "ingredients[].ingredientId" },
-        "quantity": { "type": "number", "min": 0, "required": true, "kalreField": "items[].portionFactor", "sleraField": "ingredients[].quantity" },
-        "unit": { "type": "string", "required": true, "kalreField": "items[].portion", "sleraField": "ingredients[].unit" },
-        "grams": { "type": ["number", "null"], "min": 0, "required": false, "kalreField": "items[].evidence.estimatedGrams", "sleraField": null },
-        "note": { "type": ["string", "null"], "required": false, "kalreField": "items[].evidence.preparation", "sleraField": "ingredients[].note" }
-      }
-    },
-    "UserPreferences": {
-      "fields": {
-        "language": { "type": "string", "enum": ["id", "en"], "required": true, "kalreField": "user.language", "sleraField": "appLocale" },
-        "theme": { "type": "string", "enum": ["light", "dark", "system"], "required": true, "kalreField": "themeStore", "sleraField": "themeMode" },
-        "dietaryTags": { "type": "array", "items": "string", "required": true, "kalreField": "user.dietaryPreferences", "sleraField": "dietaryTags" },
-        "allergens": { "type": "array", "items": "string", "required": true, "kalreField": "user.dietaryPreferences", "sleraField": "allergens" },
-        "region": { "type": "string", "required": true, "kalreField": "user.mealRegion", "sleraField": "user.location" },
-        "currency": { "type": "string", "required": true, "kalreField": "user.foodBudget.currency", "sleraField": "costSidecar.currency" }
-      }
-    },
-    "EntitlementState": {
-      "fields": {
-        "app": { "type": "string", "enum": ["kalre", "slera"], "required": true },
-        "tier": { "type": "string", "enum": ["free", "trial", "plus", "pro", "admin"], "required": true, "kalreField": "aiQuota + isAdmin", "sleraField": "SubscriptionTier" },
-        "status": { "type": "string", "enum": ["active", "expired", "revoked", "none"], "required": true, "kalreField": "accessStatus", "sleraField": "SubscriptionStatus" },
-        "source": { "type": "string", "enum": ["trial", "stars", "revenuecat", "iap", "manual", "none"], "required": true, "kalreField": "allowedUsers[].source", "sleraField": "iap/revenuecat" },
-        "expiresAt": { "type": ["string", "null"], "format": "date-time", "required": false, "kalreField": "accessExpiresAt", "sleraField": "expiresAt" },
-        "aiCreditsRemaining": { "type": ["number", "null"], "min": 0, "required": false, "kalreField": "aiQuota.remaining", "sleraField": "aiCreditsRemaining" }
-      }
-    },
-    "MealHandoffPayload": {
-      "queryTrigger": "handoff=v1",
-      "passiveOnly": true,
-      "fields": {
-        "v": { "type": "string", "const": "1", "required": true },
-        "sourceApp": { "type": "string", "const": "slera", "required": true },
-        "recipeId": { "type": ["string", "null"], "required": false },
-        "title": { "type": "string", "minLength": 1, "maxLength": 200, "required": true },
-        "servings": { "type": "number", "exclusiveMin": 0, "minClamped": 0.25, "max": 100, "default": 1, "required": true },
-        "portionMultiplier": { "type": "number", "exclusiveMin": 0, "minClamped": 0.1, "max": 20, "default": 1, "required": true },
-        "ingredients": { "type": "array", "maxItems": 50, "itemsRef": "IngredientItem", "required": false },
-        "nutrition": { "type": ["object", "null"], "ref": "NutritionEstimate", "required": false },
-        "sourceUrl": { "type": ["string", "null"], "scheme": "https", "required": false }
-      }
-    }
-  }
+  ]
 }

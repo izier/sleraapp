@@ -34,10 +34,6 @@ class _StageDish {
     required this.costPerServingUsdCents,
     required this.minutes,
     required this.baseServings,
-    required this.calories,
-    required this.proteinG,
-    required this.carbsG,
-    required this.fatG,
     required this.pantryHave,
     required this.pantryNeed,
     required this.ingredientsId,
@@ -58,10 +54,6 @@ class _StageDish {
   final int costPerServingUsdCents;
   final int minutes;
   final int baseServings;
-  final int calories;
-  final int proteinG;
-  final int carbsG;
-  final int fatG;
   final int pantryHave;
   final int pantryNeed;
   final List<String> ingredientsId;
@@ -84,10 +76,6 @@ const _stageDishes = <_StageDish>[
     costPerServingUsdCents: 190,
     minutes: 25,
     baseServings: 2,
-    calories: 490,
-    proteinG: 41,
-    carbsG: 28,
-    fatG: 21,
     pantryHave: 4,
     pantryNeed: 1,
     ingredientsId: [
@@ -126,10 +114,6 @@ const _stageDishes = <_StageDish>[
     costPerServingUsdCents: 225,
     minutes: 15,
     baseServings: 2,
-    calories: 420,
-    proteinG: 22,
-    carbsG: 54,
-    fatG: 14,
     pantryHave: 3,
     pantryNeed: 2,
     ingredientsId: [
@@ -168,10 +152,6 @@ const _stageDishes = <_StageDish>[
     costPerServingUsdCents: 130,
     minutes: 12,
     baseServings: 2,
-    calories: 510,
-    proteinG: 24,
-    carbsG: 62,
-    fatG: 18,
     pantryHave: 5,
     pantryNeed: 0,
     ingredientsId: [
@@ -386,7 +366,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         verticalPadding: isCompact
                             ? AppSpacing.xl
                             : AppSpacing.xxxl,
-                        child: _buildTrustAndEcosystemSpec(
+                        child: _buildTrustAndClosingBand(
                           context: context,
                           t: t,
                           ext: ext,
@@ -865,24 +845,23 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                             SizedBox(
                               width: tileWidth,
                               child: SleraMetricTile(
-                                label: t.calories,
-                                value:
-                                    '${dish.calories} ${isId ? 'kkal' : 'kcal'}',
-                              ),
-                            ),
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: t.protein,
-                                value: '${dish.proteinG} g',
-                              ),
-                            ),
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: t.mealTime,
+                                label: isId ? 'Waktu masak' : 'Cook time',
                                 value:
                                     '${dish.minutes} ${isId ? 'mnt' : 'min'}',
+                              ),
+                            ),
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: t.servings,
+                                value: '$totalServings ${t.perServingShort}',
+                              ),
+                            ),
+                            SizedBox(
+                              width: tileWidth,
+                              child: SleraMetricTile(
+                                label: isId ? 'Estimasi biaya' : 'Est. cost',
+                                value: cost,
                               ),
                             ),
                             SizedBox(
@@ -981,25 +960,36 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         ],
                       ),
                     ] else ...[
-                      SleraMacroBar(
-                        label: t.protein,
-                        valueLabel: '${dish.proteinG} g',
-                        ratio: dish.proteinG / 50,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      SleraMacroBar(
-                        label: t.carbs,
-                        valueLabel: '${dish.carbsG} g',
-                        ratio: dish.carbsG / 80,
-                        color: AppColors.secondary,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      SleraMacroBar(
-                        label: t.fat,
-                        valueLabel: '${dish.fatG} g',
-                        ratio: dish.fatG / 35,
-                        color: AppColors.info,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.base,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ext.surfaceElevatedColor,
+                          borderRadius: AppRadius.mdRadius,
+                          border: Border.all(color: ext.borderHairline),
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              AppIcons.timer,
+                              size: AppIconSize.inline,
+                              color: ext.primaryText,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                isId
+                                    ? '${steps.length} langkah panduan · ${dish.minutes} mnt · $totalServings ${t.perServingShort}'
+                                    : '${steps.length} guided steps · ${dish.minutes} min · $totalServings ${t.perServingShort}',
+                                style: AppTypography.footnoteEmphasized
+                                    .copyWith(color: ext.textPrimary)
+                                    .tabularFigures(),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.base),
                       SleraGroupedList(
@@ -1289,7 +1279,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     );
   }
 
-  Widget _buildTrustAndEcosystemSpec({
+  Widget _buildTrustAndClosingBand({
     required BuildContext context,
     required AppLocalizations t,
     required AppThemeExtension ext,
@@ -1347,28 +1337,28 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       ],
     );
 
-    final ecosystemCard = SleraSurfaceCard(
+    final closingCard = SleraSurfaceCard(
       variant: SleraSurfaceVariant.muted,
       padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            t.landingEcosystemKicker.toUpperCase(),
+            t.landingClosingKicker.toUpperCase(),
             style: AppTypography.caption2Emphasized.copyWith(
               color: ext.primaryText,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            t.landingEcosystemTitle,
+            t.landingClosingTitle,
             style: AppTypography.title3Emphasized.copyWith(
               color: ext.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            t.landingEcosystemBody,
+            t.landingClosingBody,
             style: AppTypography.subheadline.copyWith(
               color: ext.textSecondary,
             ),
@@ -1389,7 +1379,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         children: [
           Expanded(child: trustCol),
           const SizedBox(width: AppSpacing.xl),
-          Expanded(child: ecosystemCard),
+          Expanded(child: closingCard),
         ],
       );
     }
@@ -1399,7 +1389,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       children: [
         trustCol,
         const SizedBox(height: AppSpacing.lg),
-        ecosystemCard,
+        closingCard,
       ],
     );
   }

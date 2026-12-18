@@ -51,7 +51,6 @@ class NutritionInfo extends Equatable {
   static const Set<String> allowedSources = {
     'tkpi',
     'usda',
-    'kalre_catalog',
     'off',
     'bpom_ocr',
     'ai_estimate',
@@ -217,7 +216,7 @@ class NutritionInfo extends Equatable {
   /// Canonical basis: `'per_serving' | 'per_100g' | 'per_recipe'`
   final String? basis;
 
-  /// Canonical source: `'tkpi' | 'usda' | 'kalre_catalog' | 'off' | 'bpom_ocr' | 'ai_estimate' | 'manual'`
+  /// Canonical source: `'tkpi' | 'usda' | 'off' | 'bpom_ocr' | 'ai_estimate' | 'manual'`
   final String? source;
 
   /// Estimate confidence: `'high' | 'medium' | 'low'`

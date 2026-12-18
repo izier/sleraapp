@@ -294,8 +294,6 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
         return 'TKPI';
       case 'usda':
         return 'USDA';
-      case 'kalre_catalog':
-        return 'Kalre';
       case 'off':
         return 'OpenFoodFacts';
       case 'bpom_ocr':
