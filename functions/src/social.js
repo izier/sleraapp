@@ -336,10 +336,12 @@ async function handleRenderShareCard(req, res, deps = {}) {
       const doc = await dbInstance.collection("video_posts").doc(id).get();
       if (doc.exists) {
         const data = doc.data() || {};
-        title = safeString(data.caption, 100) || `Bite by ${safeString(data.creatorName, 50) || "Chef"}`;
-        authorName = safeString(data.creatorName, 60);
-        description = `Watch cooking bite by ${authorName || "Chef"} on Slera!`;
-        imageUrl = sanitizeHttpsImageUrl(data.thumbnail || data.creatorAvatar);
+        if (data.status === "approved") {
+          title = safeString(data.caption, 100) || `Bite by ${safeString(data.creatorName, 50) || "Chef"}`;
+          authorName = safeString(data.creatorName, 60);
+          description = `Watch cooking bite by ${authorName || "Chef"} on Slera!`;
+          imageUrl = sanitizeHttpsImageUrl(data.thumbnail || data.creatorAvatar);
+        }
       }
     } else {
       const doc = await dbInstance.collection("recipes").doc(id).get();

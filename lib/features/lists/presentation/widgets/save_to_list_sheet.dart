@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
-import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -162,91 +162,65 @@ class SaveToListSheet extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: lists.length,
-              separatorBuilder: (_, _) => Divider(
-                height: 0.5,
-                thickness: 0.5,
-                indent: AppSpacing.xxl + AppSpacing.md,
-                color: ext.dividerColor,
-              ),
-              itemBuilder: (context, index) {
-                final list = lists[index];
-                final isSaved = list.items.any(
-                  (i) => i.refId == refId && i.type == itemType,
-                );
-                final hasCover =
-                    list.coverImageUrl != null &&
-                    list.coverImageUrl!.trim().isNotEmpty;
-
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  onTap: () => _toggleSave(context, ref, list, isSaved, t),
-                  leading: hasCover
-                      ? RecipeImage(
-                          url: list.coverImageUrl,
-                          width: AppSpacing.xxl + AppSpacing.xs,
-                          height: AppSpacing.xxl + AppSpacing.xs,
-                          borderRadius: AppRadius.smRadius,
-                          fit: BoxFit.cover,
-                        )
-                      : Container(
-                          width: AppSpacing.xxl + AppSpacing.xs,
-                          height: AppSpacing.xxl + AppSpacing.xs,
-                          decoration: BoxDecoration(
-                            color: ext.surfaceAltColor,
-                            borderRadius: AppRadius.smRadius,
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              list.isCollaborative
-                                  ? AppIcons.people
-                                  : AppIcons.list,
-                              selected: list.isCollaborative,
-                              color: ext.primaryText,
-                              size: AppIconSize.control,
-                            ),
-                          ),
+            return SleraGroupedSection(
+              dividerIndent: 68,
+              children: [
+                for (final list in lists)
+                  Builder(
+                    builder: (context) {
+                      final isSaved = list.items.any(
+                        (i) => i.refId == refId && i.type == itemType,
+                      );
+                      final hasCover =
+                          list.coverImageUrl != null &&
+                          list.coverImageUrl!.trim().isNotEmpty;
+                      final displayTitle = list.isCollaborative
+                          ? '${list.title} • ${t.sharedLabel}'
+                          : list.title;
+                      return SleraListTile(
+                        leading: hasCover
+                            ? RecipeImage(
+                                url: list.coverImageUrl,
+                                width: 40,
+                                height: 40,
+                                borderRadius: AppRadius.mdRadius,
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: ext.surfaceAltColor,
+                                  borderRadius: AppRadius.mdRadius,
+                                ),
+                                child: Center(
+                                  child: AppIcon(
+                                    list.isCollaborative
+                                        ? AppIcons.people
+                                        : AppIcons.list,
+                                    selected: list.isCollaborative,
+                                    color: ext.primaryText,
+                                    size: AppIconSize.control,
+                                  ),
+                                ),
+                              ),
+                        title: displayTitle,
+                        subtitle: '${list.itemCount} items',
+                        trailing: SleraIconButton.ghost(
+                          appIcon: AppIcons.bookmark,
+                          selected: isSaved,
+                          iconColor: isSaved
+                              ? ext.primaryText
+                              : ext.textSecondary,
+                          onPressed: () =>
+                              _toggleSave(context, ref, list, isSaved, t),
                         ),
-                  title: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          list.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: ext.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (list.isCollaborative) ...[
-                        const SizedBox(width: AppSpacing.xs),
-                        SleraBadge(
-                          label: t.sharedLabel,
-                          tone: SleraBadgeTone.primary,
-                          compact: true,
-                        ),
-                      ],
-                    ],
+                        onTap: () =>
+                            _toggleSave(context, ref, list, isSaved, t),
+                      );
+                    },
                   ),
-                  subtitle: Text(
-                    '${list.itemCount} items',
-                    style: AppTypography.caption1.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                  ),
-                  trailing: SleraIconButton.ghost(
-                    appIcon: AppIcons.bookmark,
-                    selected: isSaved,
-                    iconColor: isSaved ? ext.primaryText : ext.textSecondary,
-                    onPressed: () =>
-                        _toggleSave(context, ref, list, isSaved, t),
-                  ),
-                );
-              },
+              ],
             );
           },
           loading: () => const Padding(

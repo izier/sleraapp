@@ -43,10 +43,11 @@ class _FakeSignInNotifier extends StateNotifier<AsyncValue<void>>
 
 void main() {
   group('route extra helpers', () {
-    test('recipeRouteExtra only accepts Recipe extras', () {
+    test('recipeRouteExtra only accepts Recipe extras or maps containing recipe', () {
       final recipe = _recipe('recipe-1');
 
       expect(recipeRouteExtra(recipe), same(recipe));
+      expect(recipeRouteExtra({'recipe': recipe}), same(recipe));
       expect(recipeRouteExtra(null), isNull);
       expect(recipeRouteExtra({'id': 'recipe-1'}), isNull);
     });

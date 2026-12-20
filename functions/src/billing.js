@@ -517,14 +517,14 @@ async function verifyAppleReceipt({
   }, matching[0]);
 
   const expiresMs = Number(latest.expires_date_ms || 0);
-  if (expiresMs > 0 && expiresMs <= Date.now()) {
+  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
     return {ok: false, status: 403, reason: "subscription_expired"};
   }
 
   return {
     ok: true,
     status: 200,
-    expiresAtMillis: expiresMs || null,
+    expiresAtMillis: expiresMs,
     orderId: safeString(latest.original_transaction_id || latest.transaction_id, 160) || null,
   };
 }
@@ -563,9 +563,15 @@ async function verifyStorePurchase({
     };
   }
 
+  const expectedPackageName = safeString(env.ANDROID_PACKAGE_NAME, 160) || "app.slera";
+  const providedPackageName = safeString(packageName, 160);
+  if (normalizedPlatform === "android" && providedPackageName && providedPackageName !== expectedPackageName) {
+    return {ok: false, status: 400, reason: "package_name_mismatch"};
+  }
+
   const verificationResult = normalizedPlatform === "android" ?
     await verifyAndroidSubscription({
-      packageName: safeString(packageName, 160) || safeString(env.ANDROID_PACKAGE_NAME, 160) || "app.slera",
+      packageName: expectedPackageName,
       productId,
       purchaseToken: cleanToken,
       serviceAccountJson: env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "",
@@ -589,6 +595,89 @@ async function verifyStorePurchase({
     expiresAtMillis: verificationResult.expiresAtMillis || null,
     orderId: verificationResult.orderId || null,
   };
+}
+
+/**
+ * Atomically binds a verified store purchase token/order ID to a single Firebase UID
+ * to prevent cross-account subscription replay, and upgrades the user's tier.
+ * @param {Object} params Claim inputs & dependencies.
+ * @return {Promise<Object>} Claim outcome.
+ */
+async function claimStorePurchaseTransaction({
+  dbInstance = db,
+  uid,
+  platform,
+  productId,
+  verificationData,
+  purchaseId = null,
+  result,
+  serverTimestamp = () => FieldValue.serverTimestamp(),
+}) {
+  const normalizedPlatform = safeString(platform, 20).toLowerCase();
+  const claimKeySource = `${normalizedPlatform}:${result.orderId || verificationData}`;
+  const claimHash = crypto.createHash("sha256").update(claimKeySource).digest("hex");
+  const claimRef = dbInstance.collection("billing_events").doc(`store_${claimHash}`);
+  const userRef = dbInstance.collection("users").doc(uid);
+  const publicRef = dbInstance.collection("users_public").doc(uid);
+
+  return dbInstance.runTransaction(async (transaction) => {
+    const existingClaim = await transaction.get(claimRef);
+    if (existingClaim.exists) {
+      const claimData = existingClaim.data() || {};
+      if (claimData.userId && claimData.userId !== uid) {
+        return {ok: false, status: 409, reason: "purchase_already_claimed"};
+      }
+    }
+
+    transaction.set(
+        claimRef,
+        {
+          userId: uid,
+          platform: normalizedPlatform,
+          productId,
+          orderId: result.orderId || purchaseId,
+          tier: result.tier,
+          expiresAtMillis: result.expiresAtMillis,
+          claimedAt: existingClaim.exists ?
+            (existingClaim.data().claimedAt || serverTimestamp()) :
+            serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        {merge: true},
+    );
+
+    transaction.set(
+        userRef,
+        {
+          subscriptionTier: result.tier,
+          subscriptionStatus: "active",
+          subscriptionProductId: productId,
+          subscriptionPlatform: normalizedPlatform,
+          subscriptionProvider: "direct_store",
+          subscriptionOrderId: result.orderId || purchaseId,
+          subscriptionExpiresAtMillis: result.expiresAtMillis,
+          subscriptionVerifiedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        {merge: true},
+    );
+
+    transaction.set(
+        publicRef,
+        {
+          subscriptionTier: result.tier,
+          updatedAt: serverTimestamp(),
+        },
+        {merge: true},
+    );
+
+    return {
+      ok: true,
+      status: 200,
+      tier: result.tier,
+      expiresAtMillis: result.expiresAtMillis,
+    };
+  });
 }
 
 const verifysubscriptionpurchase = onRequest(
@@ -627,42 +716,23 @@ const verifysubscriptionpurchase = onRequest(
           return res.status(result.status).json({reason: result.reason});
         }
 
-        const userRef = db.collection("users").doc(user.uid);
-        const publicRef = db.collection("users_public").doc(user.uid);
-        const batch = db.batch();
-
-        batch.set(
-            userRef,
-            {
-              subscriptionTier: result.tier,
-              subscriptionStatus: "active",
-              subscriptionProductId: productId,
-              subscriptionPlatform: platform.toLowerCase(),
-              subscriptionProvider: "direct_store",
-              subscriptionOrderId: result.orderId || purchaseId,
-              subscriptionExpiresAtMillis: result.expiresAtMillis,
-              subscriptionVerifiedAt: FieldValue.serverTimestamp(),
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-            {merge: true},
-        );
-
-        batch.set(
-            publicRef,
-            {
-              subscriptionTier: result.tier,
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-            {merge: true},
-        );
-
-        await batch.commit();
+        const claimOutcome = await claimStorePurchaseTransaction({
+          uid: user.uid,
+          platform,
+          productId,
+          verificationData,
+          purchaseId,
+          result,
+        });
+        if (!claimOutcome.ok) {
+          return res.status(claimOutcome.status).json({reason: claimOutcome.reason});
+        }
 
         return res.status(200).json({
           verified: true,
-          subscriptionTier: result.tier,
+          subscriptionTier: claimOutcome.tier,
           productId,
-          expiresAtMillis: result.expiresAtMillis,
+          expiresAtMillis: claimOutcome.expiresAtMillis,
         });
       } catch (error) {
         logger.error("Subscription purchase verification failed", {
@@ -1134,6 +1204,7 @@ module.exports = {
   claimreversetrial,
   resolveTierFromProductId,
   verifyStorePurchase,
+  claimStorePurchaseTransaction,
   verifyAndroidSubscription,
   verifyAppleReceipt,
   verifyRevenueCatAuthHeader,

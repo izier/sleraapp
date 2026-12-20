@@ -15,6 +15,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -275,8 +276,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: SleraBackButton(
                 onPressed: () {
                   if (canPop) {
@@ -286,10 +286,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   }
                 },
               ),
-              title: Text(t.chat),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
+              title: t.chat,
             ),
             SliverPadding(
               padding: EdgeInsets.only(
@@ -324,25 +321,25 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
     if (isDesktopSplit) {
       return Scaffold(
-        appBar: AppBar(
+        extendBodyBehindAppBar: true,
+        appBar: SleraDesktopAppBar(
           automaticallyImplyLeading: false,
-          leadingWidth: canPop ? SleraBackButton.appBarLeadingWidth : null,
           leading: canPop ? const SleraBackButton() : null,
-          title: Text(t.chat),
-          backgroundColor: ext.bgColor,
-          surfaceTintColor: AppColors.transparent,
-          scrolledUnderElevation: 0,
+          title: t.chat,
+          sidePadding: sidePadding,
+          maxWidth: SleraBreakpoints.workspaceMaxWidth,
         ),
-        body: SafeArea(
-          top: false,
-          child: AdaptiveContentWidth(
-            maxWidth: SleraBreakpoints.workspaceMaxWidth,
-            padding: EdgeInsets.fromLTRB(
-              sidePadding,
-              AppSpacing.md,
-              sidePadding,
-              AppSpacing.md,
-            ),
+        body: Builder(
+          builder: (bodyContext) => SafeArea(
+            top: false,
+            child: AdaptiveContentWidth(
+              maxWidth: SleraBreakpoints.workspaceMaxWidth,
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
+                MediaQuery.paddingOf(bodyContext).top + AppSpacing.md,
+                sidePadding,
+                AppSpacing.md,
+              ),
             child: SleraCard.elevated(
               padding: EdgeInsets.zero,
               child: Row(
@@ -377,6 +374,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
             ),
           ),
+          ),
         ),
       );
     }
@@ -388,26 +386,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         ),
         slivers: [
           if (_isSelectionMode)
-            SliverAppBar(
-              pinned: true,
-              scrolledUnderElevation: 0,
-              surfaceTintColor: AppColors.transparent,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: SleraBackButton(
                 appIcon: AppIcons.close,
                 onPressed: _exitSelectionMode,
               ),
-              title: Text(
-                '${_selectedRoomIds.length} selected',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headline.copyWith(
-                  color: ext.textPrimary,
-                ),
-              ),
-              actionsPadding: EdgeInsetsDirectional.only(
-                end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-              ),
+              title: t.chatSelected(_selectedRoomIds.length),
+              sidePadding: isMini ? AppSpacing.sm : sidePadding,
+              actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
               actions: [
                 if (!isMini) ...[
                   SleraIconButton.tonal(
@@ -415,20 +401,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     tooltip: t.pinUnpinAction,
                     onPressed: () => _batchPin(allRooms),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.bellSlash,
                     tooltip: t.muteAction,
                     onPressed: () => _batchMute(allRooms),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
                 ],
                 SleraIconButton.tonal(
                   appIcon: AppIcons.checkCircle,
                   tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
-                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.more,
                   tooltip: t.chatOptions,
@@ -472,8 +455,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ],
             )
           else
-            SliverAppBar.large(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: SleraBackButton(
                 onPressed: () {
                   if (canPop) {
@@ -483,26 +465,20 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   }
                 },
               ),
-              title: Text(t.chat),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              actionsPadding: EdgeInsetsDirectional.only(
-                end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-              ),
+              title: t.chat,
+              sidePadding: isMini ? AppSpacing.sm : sidePadding,
+              actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
               actions: [
                 SleraIconButton.tonal(
                   appIcon: AppIcons.people,
                   tooltip: t.chatNewGroup,
                   onPressed: () => CreateGroupSheet.show(context),
                 ),
-                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.search,
                   tooltip: t.chatSearchMessages,
                   onPressed: () => _showChatSearch(context),
                 ),
-                SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
                 SleraIconButton.tonal(
                   appIcon: AppIcons.edit,
                   tooltip: t.newMessage,
@@ -803,7 +779,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
-                        '${_selectedRoomIds.length} selected',
+                        t.chatSelected(_selectedRoomIds.length),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.headline.copyWith(
@@ -1516,18 +1492,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     WidgetRef ref,
     ChatRoom room,
   ) async {
+    final t = AppLocalizations.of(context)!;
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      title: 'Leave Group',
-      message:
-          'Are you sure you want to leave this group? You will no longer receive new messages.',
-      confirmText: 'Leave',
+      title: t.leaveGroupConfirmTitle,
+      message: t.leaveGroupConfirmMessage,
+      confirmText: t.leaveGroupAction,
+      cancelText: t.cancel,
       isDestructive: true,
     );
     if (confirm == true && context.mounted) {
       await ref.read(chatControllerProvider).leaveGroup(roomId: room.id);
       if (context.mounted) {
-        SleraToast.info(context, AppLocalizations.of(context)!.leftGroupSuccess);
+        SleraToast.info(context, t.leftGroupSuccess);
       }
     }
   }
@@ -1537,12 +1514,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     WidgetRef ref,
     ChatRoom room,
   ) async {
+    final t = AppLocalizations.of(context)!;
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      title: 'Delete Group',
-      message:
-          'Are you sure you want to delete this group? All messages and media will be removed for everyone.',
-      confirmText: 'Delete',
+      title: t.deleteGroupConfirmTitle,
+      message: t.deleteGroupConfirmMessage,
+      confirmText: t.delete,
+      cancelText: t.cancel,
       isDestructive: true,
     );
     if (confirm == true && context.mounted) {
@@ -1550,7 +1528,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       if (context.mounted) {
         SleraToast.success(
           context,
-          AppLocalizations.of(context)!.groupDeletedSuccess,
+          t.groupDeletedSuccess,
         );
       }
     }

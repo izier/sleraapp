@@ -290,4 +290,39 @@ describe("Share Card HTML Generator", () => {
     assert.equal(res.body.includes("&lt;b onclick=x&gt;tsp&lt;/b&gt;"), true);
     assert.equal(res.body.includes("https://slera.web.app/recipe/rec_xss%22%20onclick%3D%22alert(2)"), true);
   });
+
+  it("does not leak unapproved or flagged Bite details on public share cards", async () => {
+    const mockDb = createMockDb({
+      "video_posts/bite_pending": {
+        status: "pending_review",
+        caption: "SECRET PENDING CAPTION",
+        creatorName: "Hidden Creator",
+        thumbnail: "https://example.com/pending.jpg",
+      },
+      "video_posts/bite_approved": {
+        status: "approved",
+        caption: "Approved Bite Caption",
+        creatorName: "Chef Ayu",
+        thumbnail: "https://example.com/approved.jpg",
+      },
+    });
+
+    const pendingRes = createMockRes();
+    await handleRenderShareCard(
+        {query: {id: "bite_pending", type: "bite"}},
+        pendingRes,
+        {db: mockDb},
+    );
+    assert.equal(pendingRes.body.includes("SECRET PENDING CAPTION"), false);
+    assert.equal(pendingRes.body.includes("Hidden Creator"), false);
+
+    const approvedRes = createMockRes();
+    await handleRenderShareCard(
+        {query: {id: "bite_approved", type: "bite"}},
+        approvedRes,
+        {db: mockDb},
+    );
+    assert.equal(approvedRes.body.includes("Approved Bite Caption"), true);
+    assert.equal(approvedRes.body.includes("Chef Ayu"), true);
+  });
 });

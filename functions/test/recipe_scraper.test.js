@@ -753,7 +753,10 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
         },
         {
           scrapeStandardPage: (targetUrl) =>
-            scrapeStandardPageEvidence(targetUrl, {httpClient: mockHttp}),
+            scrapeStandardPageEvidence(targetUrl, {
+              httpClient: mockHttp,
+              dnsLookup: async () => [{address: "93.184.216.34", family: 4}],
+            }),
           readCache: async () => null,
           sendCachedSuccessResponse: async (recipePayload, canonicalUrl) => {
             cachedWrites += 1;
@@ -803,6 +806,7 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
         {
           scrapeStandardPage: (targetUrl) =>
             scrapeStandardPageEvidence(targetUrl, {
+              dnsLookup: async () => [{address: "93.184.216.34", family: 4}],
               httpClient: {
                 get: async () => ({
                   data: microdataHtml,
@@ -849,6 +853,7 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
         {
           scrapeStandardPage: (targetUrl) =>
             scrapeStandardPageEvidence(targetUrl, {
+              dnsLookup: async () => [{address: "93.184.216.34", family: 4}],
               httpClient: {
                 get: async () => ({
                   data: heuristicOnlyHtml,

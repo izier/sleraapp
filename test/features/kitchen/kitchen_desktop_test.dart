@@ -11,6 +11,7 @@ import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/shared/widgets/ds/slera_page_header.dart';
 import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
 import 'package:slera/features/pantry/presentation/providers/pantry_providers.dart';
@@ -246,28 +247,28 @@ void main() {
             // Labeled desktop toolbar buttons + preserved tooltips
             expect(
               find.descendant(
-                of: find.byType(AppBar),
+                of: find.byType(SleraDesktopAppBar),
                 matching: find.text(t.kitchenSearchShort),
               ),
               findsOneWidget,
             );
             expect(
               find.descendant(
-                of: find.byType(AppBar),
+                of: find.byType(SleraDesktopAppBar),
                 matching: find.text(t.kitchenAddShort),
               ),
               findsOneWidget,
             );
             expect(
               find.descendant(
-                of: find.byType(AppBar),
+                of: find.byType(SleraDesktopAppBar),
                 matching: find.text(t.kitchenAiChefShort),
               ),
               findsOneWidget,
             );
             expect(
               find.descendant(
-                of: find.byType(AppBar),
+                of: find.byType(SleraDesktopAppBar),
                 matching: find.text(t.kitchenToolsShort),
               ),
               findsOneWidget,

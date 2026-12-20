@@ -4,18 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/auth_provider.dart';
 
@@ -104,48 +101,47 @@ class _VerificationWaitingPageState
     final ext = AppThemeExtension.of(context);
 
     return Scaffold(
-      backgroundColor: ext.bgColor,
-      body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverAppBar.large(
-              pinned: true,
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(t.verifyEmail),
-              actions: [
-                SleraIconButton.tonal(
-                  tooltip: t.logout,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    ref.read(authStateProvider.notifier).logout();
-                  },
-                  appIcon: AppIcons.logout,
-                  iconColor: ext.errorText,
-                ),
-              ],
-            ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                  width,
-                  compactPadding: AppSpacing.screenPadding,
-                ),
-                vertical: AppSpacing.lg,
+      backgroundColor: ext.bgGrouped,
+      body: SleraBrandBackdropSlot(
+        child: SafeArea(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SleraSliverAppBar(
+                title: t.verifyEmail,
+                automaticallyImplyLeading: false,
+                includeTopSafeArea: false,
+                actions: [
+                  SleraIconButton.tonal(
+                    tooltip: t.logout,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      ref.read(authStateProvider.notifier).logout();
+                    },
+                    appIcon: AppIcons.logout,
+                    iconColor: ext.errorText,
+                  ),
+                ],
               ),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  const SizedBox(height: AppSpacing.md),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                    width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                  vertical: AppSpacing.lg,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    const SizedBox(height: AppSpacing.md),
 
-                  // Solid Auth Content Card
-                  AdaptiveContentWidth(
-                    maxWidth: isBounded ? 560 : double.infinity,
-                    child: SleraCard.elevated(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      borderRadius: AppRadius.card,
-                      child: Column(
+                    // Solid Auth Content Card
+                    AdaptiveContentWidth(
+                      maxWidth: isBounded ? 420 : double.infinity,
+                      child: SleraSurfaceCard(
+                        variant: SleraSurfaceVariant.stage,
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Center(
@@ -276,6 +272,7 @@ class _VerificationWaitingPageState
               ),
             ),
           ],
+        ),
         ),
       ),
     );

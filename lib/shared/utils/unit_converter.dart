@@ -83,6 +83,7 @@ class UnitConverter {
   static const Map<String, double> _toBase = {
     // Mass (base: g)
     'g': 1.0,
+    'gr': 1.0,
     'gram': 1.0,
     'grams': 1.0,
     'kg': 1000.0,
@@ -103,6 +104,8 @@ class UnitConverter {
     'ml': 1.0,
     'milliliter': 1.0,
     'milliliters': 1.0,
+    'fl_oz': 29.5735,
+    'fl oz': 29.5735,
     'l': 1000.0,
     'liter': 1000.0,
     'liters': 1000.0,
@@ -225,28 +228,56 @@ class UnitConverter {
 
   static const Map<String, String> _type = {
     'g': 'mass',
+    'gr': 'mass',
     'gram': 'mass',
     'grams': 'mass',
     'kg': 'mass',
     'kilogram': 'mass',
     'kilograms': 'mass',
     'mg': 'mass',
+    'milligram': 'mass',
+    'milligrams': 'mass',
     'lb': 'mass',
+    'lbs': 'mass',
+    'pound': 'mass',
+    'pounds': 'mass',
     'oz': 'mass',
+    'ounce': 'mass',
+    'ounces': 'mass',
     'ons': 'mass',
     'ml': 'volume',
+    'milliliter': 'volume',
+    'milliliters': 'volume',
+    'fl_oz': 'volume',
+    'fl oz': 'volume',
     'l': 'volume',
     'liter': 'volume',
     'liters': 'volume',
     'tsp': 'volume',
+    'tsps': 'volume',
+    'teaspoon': 'volume',
+    'teaspoons': 'volume',
     'tbsp': 'volume',
+    'tbsps': 'volume',
+    'tablespoon': 'volume',
+    'tablespoons': 'volume',
     'sdt': 'volume',
     'sdm': 'volume',
     'cup': 'volume',
+    'cups': 'volume',
     'gelas': 'volume',
     'pt': 'volume',
+    'pts': 'volume',
+    'pint': 'volume',
+    'pints': 'volume',
     'qt': 'volume',
+    'qts': 'volume',
+    'quart': 'volume',
+    'quarts': 'volume',
     'gal': 'volume',
+    'gals': 'volume',
+    'gallon': 'volume',
+    'gallons': 'volume',
     'pcs': 'count',
     'piece': 'count',
     'pieces': 'count',
@@ -318,11 +349,19 @@ class UnitConverter {
     'sesuai selera': 'count',
   };
 
+  static String _canonicalUnit(String raw) {
+    final trimmed = raw.toLowerCase().trim();
+    if (_toBase.containsKey(trimmed) && _type.containsKey(trimmed)) {
+      return trimmed;
+    }
+    return _parsedUnitAliases[trimmed] ?? _singularUnitAliases[trimmed] ?? trimmed;
+  }
+
   static ({double quantity, String unit}) normalize(
     double quantity,
     String unit,
   ) {
-    final u = unit.toLowerCase().trim();
+    final u = _canonicalUnit(unit);
     final factor = _toBase[u];
     if (factor == null) return (quantity: quantity, unit: unit);
 
@@ -383,8 +422,8 @@ class UnitConverter {
     double q2,
     String u2,
   ) {
-    final n1 = u1.toLowerCase().trim();
-    final n2 = u2.toLowerCase().trim();
+    final n1 = _canonicalUnit(u1);
+    final n2 = _canonicalUnit(u2);
 
     if (n1 == n2) {
       return normalize(q1 + q2, u1);
@@ -400,8 +439,12 @@ class UnitConverter {
       if (factor1 != null && factor2 != null) {
         final base1 = q1 * factor1;
         final base2 = q2 * factor2;
-        // For count family, we keep the original unit if they differ (best we can do without more logic)
-        if (type1 == 'count') return (quantity: q1 + q2, unit: u1);
+        if (type1 == 'count') {
+          if (factor1 != factor2 && (factor1 > 1 || factor2 > 1)) {
+            return (quantity: base1 + base2, unit: 'pcs');
+          }
+          return (quantity: q1 + q2, unit: u1);
+        }
 
         return normalize(base1 + base2, type1 == 'mass' ? 'g' : 'ml');
       }
@@ -758,7 +801,8 @@ class UnitConverter {
       double fraction = 0;
       if (fractionalPart.contains('/')) {
         final p = fractionalPart.split('/');
-        fraction = double.parse(p[0]) / double.parse(p[1]);
+        final denom = double.tryParse(p[1]) ?? 0;
+        if (denom != 0) fraction = (double.tryParse(p[0]) ?? 0) / denom;
       } else {
         fraction = double.parse(fractionalPart.replaceAll(',', '.'));
       }
@@ -772,7 +816,11 @@ class UnitConverter {
     if (fractionMatch != null) {
       final fracStr = fractionMatch.group(1)!;
       final parts = fracStr.split('/');
-      final qty = double.parse(parts[0]) / double.parse(parts[1]);
+      final denom = double.tryParse(parts[1]) ?? 0;
+      if (denom == 0) {
+        return (quantity: 0, unit: '', name: processedInput);
+      }
+      final qty = (double.tryParse(parts[0]) ?? 0) / denom;
       final unit = fractionMatch.group(2) ?? '';
       final name = fractionMatch.group(3)?.trim() ?? '';
       return (quantity: qty, unit: unit, name: name);
@@ -941,6 +989,16 @@ class UnitConverter {
 
     final words = lower.split(' ');
     for (var i = 0; i < words.length; i++) {
+      final word = words[i].trim().toLowerCase();
+      if (word == 'a' || word == 'an') {
+        final prev = i > 0 ? words[i - 1].trim().toLowerCase() : '';
+        if (prev == 'vitamin' || prev == 'grade' || prev == 'type' || prev == 'class' || prev == 'group') {
+          continue;
+        }
+        final next = i + 1 < words.length ? _canonicalUnit(words[i + 1]) : '';
+        final looksLikeQuantity = i == 0 || _type.containsKey(next);
+        if (!looksLikeQuantity) continue;
+      }
       final number = _spokenNumberValue(words[i]);
       if (number != null) {
         words[i] = number.toString();
@@ -998,12 +1056,13 @@ class UnitConverter {
   }
 
   static double? convert(double value, String fromUnit, String toUnit) {
-    final f = fromUnit.toLowerCase().trim();
-    final t = toUnit.toLowerCase().trim();
+    final f = _canonicalUnit(fromUnit);
+    final t = _canonicalUnit(toUnit);
     if (f == t) return value;
 
     final factorFrom = _toBase[f];
     final factorTo = _toBase[t];
+    if (factorTo == 0) return null;
 
     // Exact match in base map
     if (factorFrom != null && factorTo != null) {
@@ -1065,7 +1124,7 @@ class UnitConverter {
     String unit,
     bool isMetric,
   ) {
-    final u = unit.toLowerCase().trim();
+    final u = _canonicalUnit(unit);
     final roundedOrig = _roundSmart(quantity);
     final type = _type[u];
 
@@ -1218,24 +1277,28 @@ class UnitConverter {
 
     if (normalized == 'metric') {
       final fPattern = RegExp(
-        r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)?F\b',
-        caseSensitive: false,
+        r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)F\b',
       );
       return text.replaceAllMapped(fPattern, (match) {
+        final full = match.group(0) ?? '';
         final raw = double.tryParse(match.group(1) ?? '');
-        if (raw == null) return match.group(0)!;
+        if (raw == null) return full;
+        final hasDegreeMarker = full.contains('°') || full.toLowerCase().contains('degree');
+        if (!hasDegreeMarker && raw < 100) return full;
         final celsius = ((raw - 32.0) * 5.0 / 9.0 / 5.0).round() * 5;
         return '$celsius°C';
       });
     }
 
     final cPattern = RegExp(
-      r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)?C\b',
-      caseSensitive: false,
+      r'(\d+(?:\.\d+)?)\s*(?:°|degrees?\s*)C\b',
     );
     return text.replaceAllMapped(cPattern, (match) {
+      final full = match.group(0) ?? '';
       final raw = double.tryParse(match.group(1) ?? '');
-      if (raw == null) return match.group(0)!;
+      if (raw == null) return full;
+      final hasDegreeMarker = full.contains('°') || full.toLowerCase().contains('degree');
+      if (!hasDegreeMarker && raw < 50) return full;
       final fahrenheit = ((raw * 9.0 / 5.0 + 32.0) / 5.0).round() * 5;
       return '$fahrenheit°F';
     });

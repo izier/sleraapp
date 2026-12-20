@@ -1,7 +1,6 @@
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -80,7 +79,7 @@ void main() {
     expect(find.text('4'), findsOneWidget);
 
     // Tap plus button to increase servings
-    await tester.tap(find.byType(SleraIconButton).at(1));
+    await tester.tap(find.byKey(const Key('servings-increment')));
     await tester.pump();
     expect(find.text('5'), findsOneWidget);
 
@@ -105,6 +104,53 @@ void main() {
     expect(result!.servings, 5);
     expect(result!.type, 'breakfast');
     expect(result!.leftoversPlanned, true);
+    expect(result!.leftoverServings, 1);
+  });
+
+  testWidgets('clamps leftover servings to total servings when adjusted', (
+    tester,
+  ) async {
+    MealPlanScheduleResult? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.light().copyWith(
+          extensions: [AppThemeExtension.light],
+        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            key: const Key('open-sheet'),
+            onPressed: () async {
+              result = await MealPlanSchedulingSheet.show(
+                context: context,
+                recipeId: 'recipe_456',
+                recipeTitle: 'Nasi Goreng',
+                defaultServings: 2,
+                initialLeftoversPlanned: true,
+                initialLeftoverServings: 5,
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open-sheet')));
+    await tester.pumpAndSettle();
+
+    // Decrement servings from 2 to 1; leftover servings must clamp to 1
+    await tester.tap(find.byKey(const Key('servings-decrement')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('meal-plan-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.servings, 1);
+    expect(result!.leftoversPlanned, isTrue);
     expect(result!.leftoverServings, 1);
   });
 }

@@ -4,6 +4,7 @@ const {describe, it} = require("node:test");
 const {
   resolveTierFromProductId,
   verifyStorePurchase,
+  claimStorePurchaseTransaction,
   verifyAppleReceipt,
   verifyAndroidSubscription,
   verifyRevenueCatAuthHeader,
@@ -185,6 +186,80 @@ describe("Billing Verification & Tier Resolution Tests", () => {
       assert.equal(res.orderId, "1000000999");
       assert.equal(urls.length, 2);
       assert.ok(urls[1].includes("sandbox.itunes.apple.com"));
+    });
+
+    it("rejects Apple receipts missing expires_date_ms and rejects mismatched Android packageName", async () => {
+      const missingExp = await verifyAppleReceipt({
+        productId: "slera_plus_annual",
+        receiptData: "base64_payload",
+        sharedSecret: "secret_123",
+        httpClient: {
+          post: async () => ({
+            data: {
+              status: 0,
+              latest_receipt_info: [{product_id: "slera_plus_annual", transaction_id: "tx_no_exp"}],
+            },
+          }),
+        },
+      });
+      assert.equal(missingExp.ok, false);
+      assert.equal(missingExp.status, 403);
+      assert.equal(missingExp.reason, "subscription_expired");
+
+      const mismatch = await verifyStorePurchase({
+        platform: "android",
+        productId: "slera_pro_monthly",
+        verificationData: "tok_123",
+        packageName: "com.attacker.fake",
+        env: {ANDROID_PACKAGE_NAME: "app.slera"},
+      });
+      assert.equal(mismatch.ok, false);
+      assert.equal(mismatch.status, 400);
+      assert.equal(mismatch.reason, "package_name_mismatch");
+    });
+
+    it("prevents cross-account subscription replay in claimStorePurchaseTransaction", async () => {
+      const mockDb = createMockFirestore();
+      const verified = {
+        ok: true,
+        tier: "pro",
+        expiresAtMillis: Date.now() + 86400000,
+        orderId: "GPA.REPLAY-1",
+      };
+      const first = await claimStorePurchaseTransaction({
+        dbInstance: mockDb,
+        uid: "owner_uid",
+        platform: "android",
+        productId: "slera_pro_monthly",
+        verificationData: "tok_abc",
+        result: verified,
+        serverTimestamp: () => "TS",
+      });
+      assert.equal(first.ok, true);
+
+      const secondSameUser = await claimStorePurchaseTransaction({
+        dbInstance: mockDb,
+        uid: "owner_uid",
+        platform: "android",
+        productId: "slera_pro_monthly",
+        verificationData: "tok_abc",
+        result: verified,
+        serverTimestamp: () => "TS",
+      });
+      assert.equal(secondSameUser.ok, true);
+
+      const replay = await claimStorePurchaseTransaction({
+        dbInstance: mockDb,
+        uid: "attacker_uid",
+        platform: "android",
+        productId: "slera_pro_monthly",
+        verificationData: "tok_abc",
+        result: verified,
+        serverTimestamp: () => "TS",
+      });
+      assert.equal(replay.ok, false);
+      assert.equal(replay.status, 409);
+      assert.equal(replay.reason, "purchase_already_claimed");
     });
   });
 

@@ -897,6 +897,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         result = await service.scrapeVideoMetadata(
           tempUploadedUrl,
           sharedText: additionalContext,
+          creditLedgerId: creditSpend?.ledgerId,
+          creditAccountId: creditSpend?.accountId,
+          creditPeriodId: creditSpend?.periodId,
         );
         // Never persist an ephemeral deleted temporary Storage URL on the recipe.
         result = Map<String, dynamic>.from(result)
@@ -1301,6 +1304,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           result = await service.scrapeVideoMetadata(
             sourceUrl,
             sharedText: sharedText,
+            creditLedgerId: creditSpend?.ledgerId,
+            creditAccountId: creditSpend?.accountId,
+            creditPeriodId: creditSpend?.periodId,
           );
           backendCacheHit = result['cacheHit'] == true;
         } catch (e, st) {
@@ -1486,6 +1492,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           backendResult = await service.scrapeVideoMetadata(
             sourceUrl,
             sharedText: sharedText,
+            creditLedgerId: creditSpend?.ledgerId,
+            creditAccountId: creditSpend?.accountId,
+            creditPeriodId: creditSpend?.periodId,
           );
         } catch (e, st) {
           Logger.warn('PARSER: Backend scraper fallback error: $e\n$st');

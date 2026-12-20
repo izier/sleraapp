@@ -107,6 +107,12 @@ void main() {
       // 14. Molluscs
       expect(AllergenDictionary.matchesAllergy('molluscs', 'Cumi saus tiram'), isTrue);
       expect(AllergenDictionary.matchesAllergy('moluska', 'Kerang hijau rebus'), isTrue);
+
+      // Seafood prohibition covers fish, shellfish, and sauces for vegan/vegetarian filtering
+      expect(AllergenDictionary.matchesProhibition('seafood', 'Grilled salmon fillet'), isTrue);
+      expect(AllergenDictionary.matchesProhibition('seafood', 'Ikan bakar kecap'), isTrue);
+      expect(AllergenDictionary.matchesProhibition('seafood', 'Nasi goreng terasi'), isTrue);
+      expect(AllergenDictionary.matchesProhibition('seafood', 'Tofu stir fry with garlic'), isFalse);
     });
 
     test('matchDietaryRisks matches single-argument calls with one normalization pass', () {

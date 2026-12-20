@@ -9,10 +9,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -138,23 +137,17 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
     final isMediumUp = SleraBreakpoints.of(context).isMediumUp;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(
-        backgroundColor: AppColors.overlayDark,
-        surfaceTintColor: AppColors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
+      appBar: SleraDesktopAppBar(
+        glassColor: AppColors.overlayDark.withValues(alpha: 0.72),
+        borderColor: AppColors.textOnDark.withValues(alpha: 0.16),
+        foregroundColor: AppColors.textOnDark,
         leading: SleraBackButton(
           color: AppColors.textOnDark,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          widget.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
-        ),
+        title: widget.title,
         actions: [
           if (!kIsWeb) ...[
             if (_isSaving)
@@ -176,7 +169,6 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                 tooltip: t.savedToPhotos,
                 onPressed: _saveToPhotos,
               ),
-            const SizedBox(width: AppSpacing.sm),
           ],
           SleraIconButton.tonal(
             appIcon: AppIcons.share,
@@ -185,7 +177,6 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
             tooltip: t.shareAction,
             onPressed: _shareImage,
           ),
-          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: SafeArea(

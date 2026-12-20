@@ -96,6 +96,24 @@ describe("Creator Recipe Claim Validation Tests", () => {
     assert.equal(res.updateData.claimedFromAuthorId, "external_source");
   });
 
+  it("rejects claiming recipes attributed to reserved platform names like YouTube or TikTok", () => {
+    for (const platform of ["YouTube", "TikTok", "Instagram", "Facebook", "web"]) {
+      const res = evaluateRecipeClaim({
+        recipeData: {
+          authorId: "external_source",
+          sourceType: "imported",
+          sourceAuthor: platform,
+        },
+        user: {uid: "attacker_1", name: platform},
+        userHandles: [platform.toLowerCase()],
+        creatorHandle: platform,
+      });
+      assert.equal(res.ok, false);
+      assert.equal(res.status, 403);
+      assert.equal(res.reason, "generic_source_not_claimable");
+    }
+  });
+
   it("cleanParsedRecipeImport binds authorId and defaults imported visibility to private", () => {
     const cleaned = cleanParsedRecipeImport(
         {

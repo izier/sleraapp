@@ -277,12 +277,13 @@ class SleraHeaderPopupButton<T> extends StatelessWidget {
           child: PopupMenuButton<T>(
             tooltip: tooltip,
             padding: EdgeInsets.zero,
+            elevation: 6,
             color: isDarkForeground
                 ? AppColors.surfaceAltDark
                 : ext.surfaceElevatedColor,
             shape: SleraShapes.card(
-              radius: AppRadius.md,
-              side: BorderSide(color: resolvedBorderColor, width: 0.5),
+              radius: AppRadius.lg,
+              side: BorderSide(color: resolvedBorderColor, width: 0.75),
             ),
             onSelected: onSelected,
             itemBuilder: itemBuilder,

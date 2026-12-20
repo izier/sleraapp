@@ -438,9 +438,260 @@ const refundaicredit = onRequest(
     },
 );
 
+/**
+ * Verifies and marks an existing client-spent AI credit ledger entry as consumed,
+ * or spends a fresh credit server-side when no valid ledger reference is provided.
+ * Ensures direct HTTPS callers cannot bypass AI credit enforcement and legitimate
+ * app flows are never double-charged.
+ *
+ * @param {Object} params Credit verification/spend inputs.
+ * @return {Promise<Object>} Result with allowed, status, reason, and spend metadata.
+ */
+async function consumeOrSpendAiCredit({
+  dbInstance = db,
+  uid,
+  action = "recipe_web_import",
+  sourceId = "",
+  creditLedgerId = "",
+  creditAccountId = "",
+  creditPeriodId = "",
+  now = new Date(),
+  resolveAccount = resolveAiCreditAccount,
+  canAccessAccount = canAccessAiCreditAccount,
+  serverTimestamp = () => FieldValue.serverTimestamp(),
+}) {
+  const cost = AI_ACTION_COSTS[action];
+  if (!Number.isFinite(cost) || cost <= 0) {
+    return {allowed: false, status: 400, reason: "invalid_action", spentByServer: false};
+  }
+
+  const cleanLedgerId = safeString(creditLedgerId, 180);
+  const cleanAccountId = safeString(creditAccountId, 180);
+  const cleanPeriodId = safeString(creditPeriodId, 20);
+  const account = await resolveAccount(uid, now.getTime());
+
+  // 1. If client supplied a pre-spent ledger reference, verify & mark it consumed atomically.
+  if (cleanLedgerId) {
+    const targetAccountId = cleanAccountId || account.accountId;
+    const targetPeriodId = cleanPeriodId || aiCreditPeriodId(now);
+    const targetAccountRef = dbInstance.collection("ai_credit_accounts").doc(targetAccountId);
+    const targetAccountSnap = await targetAccountRef.get();
+    const hasAccess =
+      targetAccountSnap.exists &&
+      (targetAccountId === account.accountId || await canAccessAccount(uid, targetAccountSnap.data()));
+
+    if (hasAccess) {
+      const ledgerRef = targetAccountRef
+          .collection("periods")
+          .doc(targetPeriodId)
+          .collection("ledger")
+          .doc(cleanLedgerId);
+
+      const consumed = await dbInstance.runTransaction(async (transaction) => {
+        const snap = await transaction.get(ledgerRef);
+        if (!snap.exists) return {ok: false, reason: "ledger_not_found"};
+        const data = snap.data() || {};
+        if (data.userId !== uid) return {ok: false, reason: "forbidden"};
+        if (data.status !== "spent") return {ok: false, reason: "ledger_not_spent"};
+        if (data.consumedByFunction) return {ok: false, reason: "ledger_already_consumed"};
+        transaction.update(ledgerRef, {
+          consumedByFunction: "scrapevideometadata",
+          consumedAt: serverTimestamp(),
+        });
+        return {ok: true};
+      });
+
+      if (consumed.ok) {
+        return {
+          allowed: true,
+          status: 200,
+          spentByServer: false,
+          accountId: targetAccountId,
+          periodId: targetPeriodId,
+          ledgerId: cleanLedgerId,
+        };
+      }
+      return {
+        allowed: false,
+        status: 402,
+        reason: consumed.reason || "invalid_credit_ledger",
+        spentByServer: false,
+      };
+    }
+    return {
+      allowed: false,
+      status: 402,
+      reason: "invalid_credit_ledger",
+      spentByServer: false,
+    };
+  }
+
+  // 2. Otherwise spend a credit server-side inside a transaction.
+  const periodId = aiCreditPeriodId(now);
+  const dayId = aiCreditDayId(now);
+  const accountRef = dbInstance.collection("ai_credit_accounts").doc(account.accountId);
+  const periodRef = accountRef.collection("periods").doc(periodId);
+
+  const spendResult = await dbInstance.runTransaction(async (transaction) => {
+    const [accountSnapshot, periodSnapshot] = await transaction.getAll(accountRef, periodRef);
+    const accountData = accountSnapshot.exists ? accountSnapshot.data() || {} : {};
+    const periodData = periodSnapshot.exists ? periodSnapshot.data() || {} : {};
+
+    const outcome = computeCreditSpend({
+      account,
+      accountData,
+      periodData,
+      periodExists: periodSnapshot.exists,
+      cost,
+      dayId,
+      periodId,
+    });
+
+    const accountPayload = {
+      ownerType: account.ownerType,
+      ownerId: account.ownerId,
+      tier: account.tier,
+      monthlyCredits: account.entitlement.monthlyCredits,
+      dailyGuardrail: account.entitlement.dailyGuardrail,
+      maxAccounts: account.entitlement.maxAccounts,
+      maxKitchens: account.entitlement.maxKitchens,
+      updatedAt: serverTimestamp(),
+    };
+    if (!accountSnapshot.exists && accountData.bonusCredits === undefined) {
+      accountPayload.bonusCredits = 0;
+    }
+
+    const periodPayload = {
+      tier: account.tier,
+      monthlyGranted: account.entitlement.monthlyCredits,
+      monthlyUsed: outcome.monthlyUsed,
+      dailyGuardrail: account.entitlement.dailyGuardrail,
+      dailyUsed: outcome.dailyUsed,
+      dailyDate: dayId,
+      updatedAt: serverTimestamp(),
+    };
+    if (!periodSnapshot.exists || !outcome.sameGrant) {
+      periodPayload.createdAt = serverTimestamp();
+    }
+
+    transaction.set(accountRef, accountPayload, {merge: true});
+    transaction.set(periodRef, periodPayload, {merge: true});
+
+    if (!outcome.allowed) {
+      return {
+        allowed: false,
+        status: outcome.reason === "daily_guardrail" ? 429 : 402,
+        reason: outcome.reason,
+        spentByServer: false,
+      };
+    }
+
+    const ledgerRef = periodRef.collection("ledger").doc();
+    transaction.set(periodRef, {
+      monthlyUsed: outcome.nextMonthlyUsed,
+      dailyUsed: outcome.nextDailyUsed,
+      updatedAt: serverTimestamp(),
+    }, {merge: true});
+    if (outcome.bonusCost > 0) {
+      transaction.set(accountRef, {
+        bonusCredits: outcome.nextBonusCredits,
+        updatedAt: serverTimestamp(),
+      }, {merge: true});
+    }
+    transaction.set(ledgerRef, {
+      userId: uid,
+      action,
+      cost,
+      monthlyCost: outcome.monthlyCost,
+      bonusCost: outcome.bonusCost,
+      sourceId: safeString(sourceId, 240),
+      dayId,
+      status: "spent",
+      consumedByFunction: "scrapevideometadata",
+      createdAt: serverTimestamp(),
+    });
+
+    return {
+      allowed: true,
+      status: 200,
+      spentByServer: true,
+      accountId: account.accountId,
+      periodId,
+      ledgerId: ledgerRef.id,
+    };
+  });
+
+  return spendResult;
+}
+
+/**
+ * Refunds a credit that was spent directly by a server endpoint when no usable
+ * result was produced.
+ * @param {Object} params Refund parameters.
+ * @return {Promise<boolean>} Whether the refund succeeded.
+ */
+async function refundServerSpentAiCredit({
+  dbInstance = db,
+  uid,
+  creditResult,
+  now = new Date(),
+  serverTimestamp = () => FieldValue.serverTimestamp(),
+}) {
+  if (!creditResult || !creditResult.spentByServer || !creditResult.ledgerId) {
+    return false;
+  }
+  const dayId = aiCreditDayId(now);
+  const accountRef = dbInstance.collection("ai_credit_accounts").doc(creditResult.accountId);
+  const periodRef = accountRef.collection("periods").doc(creditResult.periodId);
+  const ledgerRef = periodRef.collection("ledger").doc(creditResult.ledgerId);
+
+  const outcome = await dbInstance.runTransaction(async (transaction) => {
+    const [accountSnap, periodSnap, ledgerSnap] = await transaction.getAll(
+        accountRef,
+        periodRef,
+        ledgerRef,
+    );
+    if (!ledgerSnap.exists) return false;
+    const ledger = ledgerSnap.data() || {};
+    if (ledger.userId !== uid || ledger.status !== "spent") return false;
+    const periodData = periodSnap.exists ? periodSnap.data() || {} : {};
+    const accountData = accountSnap.exists ? accountSnap.data() || {} : {};
+    const cost = Number(ledger.cost || 0);
+    const monthlyCost = ledger.monthlyCost !== undefined ? Math.max(0, Number(ledger.monthlyCost || 0)) : cost;
+    const bonusCost = Math.max(0, Number(ledger.bonusCost || 0));
+    const nextMonthlyUsed = Math.max(0, Number(periodData.monthlyUsed || 0) - monthlyCost);
+    const sameDay = periodData.dailyDate === ledger.dayId;
+    const nextDailyUsed = sameDay ?
+      Math.max(0, Number(periodData.dailyUsed || 0) - cost) :
+      Number(periodData.dailyUsed || 0);
+
+    transaction.set(periodRef, {
+      monthlyUsed: nextMonthlyUsed,
+      dailyUsed: nextDailyUsed,
+      refundDayDate: dayId,
+      updatedAt: serverTimestamp(),
+    }, {merge: true});
+    if (bonusCost > 0) {
+      transaction.set(accountRef, {
+        bonusCredits: Math.max(0, Number(accountData.bonusCredits || 0)) + bonusCost,
+        updatedAt: serverTimestamp(),
+      }, {merge: true});
+    }
+    transaction.update(ledgerRef, {
+      status: "refunded",
+      refundedAt: serverTimestamp(),
+    });
+    return true;
+  });
+
+  return outcome;
+}
+
 module.exports = {
   spendaicredit,
   refundaicredit,
+  consumeOrSpendAiCredit,
+  refundServerSpentAiCredit,
   computeCreditSpend,
   computeCreditRefund,
   BONUS_DAILY_CAP_FLOOR,

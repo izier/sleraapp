@@ -8,12 +8,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -55,7 +55,6 @@ class UserProfileDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
     final currentUserId = ref.watch(currentUserIdProvider);
     final isMe = currentUserId == userId;
     final isDesktop = SleraBreakpoints.isDesktop(
@@ -73,12 +72,9 @@ class UserProfileDetailPage extends ConsumerWidget {
         final canPop = Navigator.of(context).canPop();
         return Scaffold(
           appBar: canPop
-              ? AppBar(
-                  backgroundColor: ext.bgColor,
-                  surfaceTintColor: AppColors.transparent,
-                  scrolledUnderElevation: 0,
-                  leadingWidth: SleraBackButton.appBarLeadingWidth,
-                  leading: const SleraBackButton(),
+              ? const SleraDesktopAppBar(
+                  title: '',
+                  leading: SleraBackButton(),
                 )
               : null,
           body: SafeArea(
@@ -95,12 +91,9 @@ class UserProfileDetailPage extends ConsumerWidget {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.medium(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              leading: const SleraBackButton(),
+            const SleraSliverAppBar(
+              title: '',
+              leading: SleraBackButton(),
             ),
             SliverFillRemaining(child: bodyChild),
           ],
@@ -179,48 +172,30 @@ class _ProfileDetailContent extends ConsumerWidget {
                 ? SleraBreakpoints.profileMaxWidth
                 : (isBounded ? null : double.infinity);
 
-            final nestedScrollView = NestedScrollView(
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                if (isDesktop)
-                  SliverToBoxAdapter(
-                    child: canPop
-                        ? AdaptiveContentWidth(
-                            maxWidth: SleraBreakpoints.profileMaxWidth,
-                            padding: EdgeInsets.fromLTRB(
-                              sidePadding,
-                              AppSpacing.md,
-                              sidePadding,
-                              AppSpacing.sm,
-                            ),
-                            child: const Align(
-                              alignment: Alignment.centerLeft,
-                              child: SleraBackButton(),
-                            ),
-                          )
-                        : const SizedBox(height: AppSpacing.lg),
-                  )
-                else
-                  SliverAppBar.large(
-                    backgroundColor: ext.bgColor,
-                    surfaceTintColor: AppColors.transparent,
-                    scrolledUnderElevation: 0,
-                    title: Text(profile.displayName),
-                    leadingWidth: SleraBackButton.appBarLeadingWidth,
-                    leading: const SleraBackButton(),
-                    actionsPadding: EdgeInsetsDirectional.only(
-                      end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+            final nestedScrollView = SleraFloatingAppBarShell(
+              appBar: SleraFloatingPillBar(
+                title: profile.displayName,
+                maxWidth: isDesktop ? SleraBreakpoints.profileMaxWidth : null,
+                sidePadding: (!isDesktop && isMini) ? AppSpacing.sm : sidePadding,
+                leading: isDesktop
+                    ? (canPop ? const SleraBackButton() : null)
+                    : const SleraBackButton(),
+                automaticallyImplyLeading: !isDesktop,
+                actions: [
+                  if (isMe)
+                    SleraIconButton.tonal(
+                      appIcon: AppIcons.bookmark,
+                      tooltip: t.saved,
+                      onPressed: () => context.push(RouteNames.saved),
                     ),
-                    actions: [
-                      if (isMe)
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.bookmark,
-                          tooltip: t.saved,
-                          onPressed: () => context.push(RouteNames.saved),
-                        ),
-                      if (!isMe && isSignedIn)
-                        _ProfileMenuButton(userId: profile.id),
-                    ],
-                  ),
+                  if (!isMe && isSignedIn)
+                    _ProfileMenuButton(userId: profile.id),
+                ],
+              ),
+              builder: (context, topClearanceSliver) => NestedScrollView(
+                floatHeaderSlivers: false,
+                headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                  topClearanceSliver,
                 SliverToBoxAdapter(
                   child: AdaptiveContentWidth(
                     maxWidth: effectiveMaxWidth,
@@ -323,6 +298,7 @@ class _ProfileDetailContent extends ConsumerWidget {
                     userDisplayName: profile.displayName,
                   ),
                 ],
+              ),
               ),
             );
 

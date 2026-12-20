@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
@@ -92,13 +93,9 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
+          SleraSliverAppBar(
             leading: const SleraBackButton(),
-            title: Text(t.settings),
+            title: t.settings,
           ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(

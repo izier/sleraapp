@@ -11,8 +11,10 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -48,16 +50,11 @@ class NotificationPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
+          SleraSliverAppBar(
             leading: const SleraBackButton(),
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
-            title: Text(t.notifications),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            actionsPadding: EdgeInsetsDirectional.only(
-              end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-            ),
+            title: t.notifications,
+            sidePadding: isMini ? AppSpacing.sm : sidePadding,
+            actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
             actions: [
               SleraIconButton.tonal(
                 onPressed: hasNotifications
@@ -76,7 +73,6 @@ class NotificationPage extends ConsumerWidget {
                 appIcon: AppIcons.check,
                 tooltip: t.markAllNotificationsRead,
               ),
-              SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
               SleraIconButton.tonal(
                 onPressed: hasNotifications
                     ? () => _showClearAllDialog(context, ref)
@@ -157,6 +153,10 @@ class NotificationPage extends ConsumerWidget {
               useSliver: true,
               title: t.errorSomethingWentWrong,
               message: e.toString(),
+              action: SleraButton.outlined(
+                label: t.tryAgain,
+                onPressed: () => ref.invalidate(notificationsProvider),
+              ),
             ),
           ),
         ],

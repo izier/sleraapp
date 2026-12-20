@@ -13,6 +13,7 @@ import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../ds/slera_page_header.dart';
 import '../buttons/slera_button.dart';
 import '../buttons/slera_icon_button.dart';
 import '../loading/apple_loading_indicator.dart';
@@ -229,10 +230,11 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   Widget _buildPermissionDeniedView(AppLocalizations t) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(
-        backgroundColor: AppColors.transparent,
-        elevation: 0,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
+      appBar: SleraDesktopAppBar(
+        title: '',
+        glassColor: AppColors.overlayDark.withValues(alpha: 0.72),
+        borderColor: AppColors.textOnDark.withValues(alpha: 0.16),
+        foregroundColor: AppColors.textOnDark,
         leading: const SleraBackButton(color: AppColors.textOnDark),
       ),
       body: SafeArea(
@@ -457,15 +459,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   Widget _buildDesktopSimulationView(AppLocalizations t) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(
-        backgroundColor: AppColors.transparent,
-        elevation: 0,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
+      appBar: SleraDesktopAppBar(
+        title: t.barcodeScannerSimulationMode,
+        glassColor: AppColors.overlayDark.withValues(alpha: 0.72),
+        borderColor: AppColors.textOnDark.withValues(alpha: 0.16),
+        foregroundColor: AppColors.textOnDark,
         leading: const SleraBackButton(color: AppColors.textOnDark),
-        title: Text(
-          t.barcodeScannerSimulationMode,
-          style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
-        ),
       ),
       body: SafeArea(
         child: Padding(

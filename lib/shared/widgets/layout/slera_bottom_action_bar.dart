@@ -27,19 +27,19 @@ class SleraBottomActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final isDesktop = SleraBreakpoints.isDesktop(
-      MediaQuery.sizeOf(context).width,
-    );
+    final width = MediaQuery.sizeOf(context).width;
+    final isMediumUp = SleraBreakpoints.isMediumUp(width);
+    final isDesktop = SleraBreakpoints.isDesktop(width);
+    final resolvedMaxWidth = maxWidth ??
+        (isDesktop ? SleraBreakpoints.feedColumnMaxWidth : double.infinity);
 
     Widget inner = Padding(padding: padding, child: child);
-    if (isDesktop) {
+    if ((isMediumUp || maxWidth != null) && resolvedMaxWidth.isFinite) {
       inner = Align(
         alignment: Alignment.center,
         heightFactor: 1.0,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: maxWidth ?? SleraBreakpoints.feedColumnMaxWidth,
-          ),
+          constraints: BoxConstraints(maxWidth: resolvedMaxWidth),
           child: inner,
         ),
       );

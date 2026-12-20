@@ -29,14 +29,17 @@ class ChatDeleteModal extends StatelessWidget {
     String? message,
     bool showDeleteForEveryone = true,
   }) {
+    final t = AppLocalizations.of(context)!;
+    final resolvedTitle = title ?? t.chatDeleteChat;
     return AppBottomSheet.show<void>(
       context: context,
+      title: resolvedTitle,
       useRootNavigator: true,
       scrollable: false,
       child: ChatDeleteModal(
         onDeleteForEveryone: onDeleteForEveryone,
         onDeleteForMe: onDeleteForMe,
-        title: title,
+        title: resolvedTitle,
         message: message,
         showDeleteForEveryone: showDeleteForEveryone,
       ),
@@ -48,7 +51,6 @@ class ChatDeleteModal extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
 
-    final resolvedTitle = title ?? t.chatDeleteChat;
     final resolvedMessage = message ?? t.chatDeleteChatConfirm;
 
     return Column(
@@ -74,16 +76,6 @@ class ChatDeleteModal extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-
-        // Title
-        Text(
-          resolvedTitle,
-          textAlign: TextAlign.center,
-          style: AppTypography.title3Emphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
 
         // Description
         Text(

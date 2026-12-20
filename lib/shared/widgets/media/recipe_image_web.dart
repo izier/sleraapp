@@ -1,3 +1,4 @@
+import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
@@ -21,6 +22,7 @@ class WebRecipeImage extends StatefulWidget {
 }
 
 class _WebRecipeImageState extends State<WebRecipeImage> {
+  static final Set<String> _registeredViewIds = <String>{};
   late String _viewId;
 
   @override
@@ -38,18 +40,29 @@ class _WebRecipeImageState extends State<WebRecipeImage> {
   }
 
   void _registerView() {
-    _viewId = 'img-${identityHashCode(this)}-${widget.url.hashCode}';
-    ui_web.platformViewRegistry.registerViewFactory(_viewId, (int id) {
-      final img = web.HTMLImageElement()
-        ..src = widget.url
-        ..loading = 'lazy'
-        ..decoding = 'async'
-        ..style.pointerEvents = 'none'
-        ..style.width = '100%'
-        ..style.height = '100%'
-        ..style.objectFit = widget.fit == BoxFit.cover ? 'cover' : 'contain';
-      return img;
-    });
+    final fitMode = widget.fit == BoxFit.cover ? 'cover' : 'contain';
+    _viewId = 'img-${widget.url.hashCode}-$fitMode';
+    if (_registeredViewIds.add(_viewId)) {
+      final url = widget.url;
+      ui_web.platformViewRegistry.registerViewFactory(_viewId, (int id) {
+        final img = web.HTMLImageElement()
+          ..src = url
+          ..loading = 'eager'
+          ..decoding = 'async'
+          ..style.display = 'block'
+          ..style.pointerEvents = 'none'
+          ..style.width = '100%'
+          ..style.height = '100%'
+          ..style.objectFit = fitMode
+          ..onerror = (web.Event e) {
+            final target = e.target;
+            if (target != null) {
+              (target as web.HTMLImageElement).style.display = 'none';
+            }
+          }.toJS;
+        return img;
+      });
+    }
   }
 
   @override

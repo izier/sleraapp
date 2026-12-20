@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -446,23 +447,13 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       recipeControllerProvider.select((s) => s.isLoading),
     );
 
-    final ext = AppThemeExtension.of(context);
-
     if (user == null) {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
+            SleraSliverAppBar(
               leading: const SleraBackButton(),
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(
-                t.createRecipe,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: t.createRecipe,
             ),
             SliverFillRemaining(
               hasScrollBody: false,
@@ -499,23 +490,17 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       },
       child: Scaffold(
         bottomNavigationBar: SleraBottomActionBar(
-          child: AdaptiveContentWidth(
-            maxWidth: isBounded ? editorMaxWidth : double.infinity,
-            child: SleraButton.filled(
-              onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-              isLoading: isSaving,
-              label: t.saveRecipe,
-              width: double.infinity,
-            ),
+          maxWidth: isBounded ? editorMaxWidth : double.infinity,
+          child: SleraButton.filled(
+            onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
+            isLoading: isSaving,
+            label: t.saveRecipe,
+            width: double.infinity,
           ),
         ),
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: SleraBackButton(
                 appIcon: AppIcons.close,
                 onPressed: () {
@@ -526,20 +511,15 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   }
                 },
               ),
-              title: Text(
-                widget.recipe == null ? t.createRecipe : t.editRecipe,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: widget.recipe == null ? t.createRecipe : t.editRecipe,
+              sidePadding: sidePadding,
               actions: [
-                if (hasDraft) ...[
+                if (hasDraft)
                   SleraIconButton.tonal(
                     tooltip: t.clearDraft,
                     onPressed: _confirmClearDraft,
                     appIcon: AppIcons.delete,
                   ),
-                  SizedBox(width: sidePadding - 4),
-                ],
               ],
             ),
             SliverPadding(

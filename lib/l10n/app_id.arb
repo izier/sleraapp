@@ -3936,6 +3936,7 @@
   },
   "removeFromSaved": "Hapus dari simpanan",
   "saveToPhotos": "Simpan ke Galeri Foto",
+  "copyImage": "Salin Gambar",
   "subscriptionStatusTrialing": "Uji Coba Plus 14 Hari",
   "trialDaysRemainingBadge": "{days, plural, =0{Uji coba berakhir hari ini} =1{Sisa 1 hari uji coba} other{Sisa {days} hari uji coba}}",
   "@trialDaysRemainingBadge": {

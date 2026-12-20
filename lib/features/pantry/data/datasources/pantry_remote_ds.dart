@@ -114,10 +114,18 @@ class PantryRemoteDataSource {
           final qty = draft.amount > 0 ? draft.amount : 1.0;
           final unitPrice = price / qty;
           final normalized = UnitConverter.normalize(qty, rawUnit);
-          final baseUnitPrice = normalized.quantity > 0
-              ? price / normalized.quantity
-              : unitPrice;
           final unitFam = UnitConverter.unitFamily(rawUnit) ?? 'count';
+          final canonicalUnit = unitFam == 'mass'
+              ? 'kg'
+              : unitFam == 'volume'
+                  ? 'l'
+                  : 'pcs';
+          final canonicalQuantity = normalized.unit == 'g' || normalized.unit == 'ml'
+              ? normalized.quantity / 1000.0
+              : normalized.quantity;
+          final baseUnitPrice = canonicalQuantity > 0
+              ? price / canonicalQuantity
+              : unitPrice;
 
           await _firestore.collection('ingredient_price_contributions').add({
             'ingredientId': ingredientId,
@@ -130,8 +138,8 @@ class PantryRemoteDataSource {
             'quantity': qty,
             'unit': rawUnit,
             'unitPrice': unitPrice,
-            'baseUnit': normalized.unit,
-            'baseQuantity': normalized.quantity,
+            'baseUnit': canonicalUnit,
+            'baseQuantity': canonicalQuantity,
             'baseUnitPrice': baseUnitPrice,
             'unitFamily': unitFam,
             'currency': currencyCode,

@@ -111,5 +111,21 @@ void main() {
       expect(fromMap.items[0].title, 'Avocado Toast');
       expect(fromMap.items[1].title, 'Sourdough scoring video');
     });
+
+    test('falls back to recipeIds and biteIds lengths when items is empty', () {
+      const legacy = SleraCollection(
+        id: 'col_legacy',
+        userId: 'user_1',
+        ownerName: 'Alice',
+        title: 'Legacy Collection',
+        recipeIds: ['r1', 'r2', 'r3'],
+        biteIds: ['b1', 'b2'],
+        items: [],
+      );
+
+      expect(legacy.itemCount, 5);
+      expect(legacy.recipeCount, 3);
+      expect(legacy.biteCount, 2);
+    });
   });
 }

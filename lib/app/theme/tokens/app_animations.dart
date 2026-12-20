@@ -58,6 +58,28 @@ class AppAnimations {
   /// Emphasised -- Material 3 expressive nav indicator
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
 
+  // -- Calibrated Spring Physics (Liquid Native v3.0) ------------------------
+  /// Snappy micro-interactions: button press, chips, segmented thumb, toggles.
+  static const SpringDescription snappySpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 420.0,
+    damping: 32.0,
+  );
+
+  /// Fluid spatial transitions: tab slides, card morphs, sheets, HUD toasts.
+  static const SpringDescription fluidSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 320.0,
+    damping: 30.0,
+  );
+
+  /// Gentle ambient transitions: expanding panels and calm reveals.
+  static const SpringDescription gentleSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 240.0,
+    damping: 28.0,
+  );
+
   /// Returns true when the platform requests reduced motion
   /// (`MediaQuery.disableAnimationsOf`).
   static bool isReducedMotion(BuildContext context) {

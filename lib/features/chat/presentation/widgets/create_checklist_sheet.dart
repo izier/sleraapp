@@ -20,11 +20,12 @@ class CreateChecklistSheet extends ConsumerStatefulWidget {
   final bool embedded;
 
   static Future<void> show(BuildContext context, {required String roomId}) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<void>(
       context: context,
+      title: t.chatCreateChecklist,
       scrollable: false,
       maxHeightFactor: 0.88,
-      showDragHandle: false,
       contentPadding: EdgeInsets.zero,
       child: CreateChecklistSheet(roomId: roomId),
     );
@@ -91,34 +92,6 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
 
     final content = Column(
       children: [
-        // Header Bar (only if not embedded)
-        if (!widget.embedded) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                const Spacer(),
-                Text(
-                  t.chatCreateChecklist,
-                  style: AppTypography.title3Emphasized.copyWith(
-                    color: ext.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 40),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: ext.dividerColor),
-        ],
-
         // Scrollable Form Content
         Expanded(
           child: ListView(

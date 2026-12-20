@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -51,13 +51,9 @@ class SocialUserListPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
+          SleraSliverAppBar(
             leading: const SleraBackButton(),
-            title: Text(title),
+            title: title,
           ),
           SliverPadding(
             padding: EdgeInsets.only(

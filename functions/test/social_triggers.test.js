@@ -6,6 +6,7 @@ const {
   parseGeminiModerationVerdict,
   moderateBiteWithGemini,
   runBiteModerationPipeline,
+  countUniqueVideoReporters,
 } = require("../src/social_triggers");
 
 describe("Bites Video Post Moderation Tests", () => {
@@ -150,5 +151,21 @@ describe("Bites Video Post Moderation Tests", () => {
 
     assert.equal(decision.status, "approved");
     assert.equal(decision.auditAction, "video_post_auto_approved");
+  });
+
+  it("deduplicates repeated reports from the same user when counting Bite reporters", () => {
+    const duplicateDocs = [
+      {id: "r1", data: () => ({reporterUserId: "user_a"})},
+      {id: "r2", data: () => ({reporterUserId: "user_a"})},
+      {id: "r3", data: () => ({reporterUserId: "user_a"})},
+      {id: "r4", data: () => ({reporterUserId: "user_b"})},
+    ];
+    assert.equal(countUniqueVideoReporters(duplicateDocs), 2);
+
+    const distinctDocs = [
+      ...duplicateDocs,
+      {id: "r5", data: () => ({reporterUserId: "user_c"})},
+    ];
+    assert.equal(countUniqueVideoReporters(distinctDocs), 3);
   });
 });

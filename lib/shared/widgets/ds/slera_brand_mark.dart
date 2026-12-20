@@ -7,7 +7,7 @@ import '../../../core/constants/app_constants.dart';
 
 enum SleraBrandSize { sm, md, lg }
 
-/// Geometric twin-petal S mark from the Slera mini brand kit.
+/// Geometric twin-petal S mark fallback from the Slera brand kit.
 class SleraMarkGlyph extends StatelessWidget {
   const SleraMarkGlyph({
     super.key,
@@ -42,7 +42,6 @@ class _SleraPetalPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Upper-left to center petal
     final topPetal = Path()
       ..moveTo(w * 0.50, h * 0.08)
       ..cubicTo(w * 0.22, h * 0.08, w * 0.12, h * 0.28, w * 0.16, h * 0.50)
@@ -50,7 +49,6 @@ class _SleraPetalPainter extends CustomPainter {
       ..cubicTo(w * 0.72, h * 0.10, w * 0.60, h * 0.08, w * 0.50, h * 0.08)
       ..close();
 
-    // Center to lower-right petal
     final bottomPetal = Path()
       ..moveTo(w * 0.50, h * 0.92)
       ..cubicTo(w * 0.78, h * 0.92, w * 0.88, h * 0.72, w * 0.84, h * 0.50)
@@ -106,6 +104,7 @@ class SleraBrandMark extends StatelessWidget {
       SleraBrandSize.md => 24.0,
       SleraBrandSize.lg => 28.0,
     };
+    final decodeDim = (badgeDim * 3).round();
 
     final lockup = Row(
       mainAxisSize: MainAxisSize.min,
@@ -119,6 +118,8 @@ class SleraBrandMark extends StatelessWidget {
               AppConstants.logo,
               width: badgeDim,
               height: badgeDim,
+              cacheWidth: decodeDim,
+              cacheHeight: decodeDim,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(
                 width: badgeDim,
@@ -161,32 +162,60 @@ class SleraBrandMark extends StatelessWidget {
   }
 }
 
-/// Subtle 4.5% opacity geometric petal lattice derived from the Slera brand kit.
+/// Pluggable clean ambient backdrop slot (Liquid Native v3.0).
+/// Replaces the retired synthetic logo lattice with a calm grouped canvas and
+/// an optional [patternOverlay] slot reserved for a future Batik tessellation.
 class SleraBrandLatticeBackdrop extends StatelessWidget {
   const SleraBrandLatticeBackdrop({
     super.key,
     required this.child,
     this.opacity = 0.045,
     this.borderRadius,
+    this.patternOverlay,
+    this.showAmbientHalo = true,
   });
 
   final Widget child;
   final double opacity;
   final BorderRadius? borderRadius;
+  final Widget? patternOverlay;
+  final bool showAmbientHalo;
 
   @override
   Widget build(BuildContext context) {
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final haloColor = isDark
+        ? AppColors.ambientGlowDark
+        : AppColors.ambientGlowLight;
+
     final content = Stack(
       children: [
         Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(
-              painter: _SleraLatticePainter(
-                color: AppColors.primary.withValues(alpha: opacity),
+          child: ColoredBox(color: ext.bgGrouped),
+        ),
+        if (showAmbientHalo)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -1.0),
+                    radius: 1.4,
+                    colors: [
+                      haloColor,
+                      haloColor.withValues(alpha: 0.0),
+                    ],
+                    stops: const [0.0, 0.75],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        if (patternOverlay != null)
+          Positioned.fill(
+            child: IgnorePointer(child: patternOverlay!),
+          ),
         child,
       ],
     );
@@ -196,38 +225,5 @@ class SleraBrandLatticeBackdrop extends StatelessWidget {
   }
 }
 
-class _SleraLatticePainter extends CustomPainter {
-  const _SleraLatticePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    const cell = 72.0;
-    for (double y = 0; y < size.height; y += cell) {
-      for (double x = 0; x < size.width; x += cell) {
-        final petal = Path()
-          ..moveTo(x + 36, y + 12)
-          ..cubicTo(x + 18, y + 12, x + 12, y + 26, x + 16, y + 38)
-          ..cubicTo(x + 28, y + 40, x + 44, y + 30, x + 58, y + 18)
-          ..close();
-        final mirror = Path()
-          ..moveTo(x + 36, y + 60)
-          ..cubicTo(x + 54, y + 60, x + 60, y + 46, x + 56, y + 34)
-          ..cubicTo(x + 44, y + 32, x + 28, y + 42, x + 14, y + 54)
-          ..close();
-        canvas.drawPath(petal, paint);
-        canvas.drawPath(mirror, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SleraLatticePainter oldDelegate) =>
-      oldDelegate.color != color;
-}
+/// Semantic alias pointing to [SleraBrandLatticeBackdrop].
+typedef SleraBrandBackdropSlot = SleraBrandLatticeBackdrop;

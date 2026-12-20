@@ -23,7 +23,6 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
@@ -252,6 +251,10 @@ class _ShoppingListTabContentState
           child: AppEmptyState.error(
             title: t.errorSomethingWentWrong,
             message: error.toString(),
+            action: SleraButton.outlined(
+              label: t.tryAgain,
+              onPressed: () => ref.invalidate(shoppingListProvider),
+            ),
           ),
         ),
       ),
@@ -917,12 +920,23 @@ class _ShoppingListTabContentState
               added.keptForRetry,
             )
           : t.shoppingBoughtClearedToPantry(added.addedToPantry);
-      SleraToast.success(
-        context,
-        message,
-        actionLabel: t.tapToView,
-        openRoute: '${RouteNames.kitchen}?tab=pantry',
-      );
+      if (added.addedToPantry == 0 && added.keptForRetry > 0) {
+        SleraToast.error(context, message);
+      } else if (added.keptForRetry > 0) {
+        SleraToast.warning(
+          context,
+          message,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=pantry',
+        );
+      } else {
+        SleraToast.success(
+          context,
+          message,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=pantry',
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       SleraToast.error(context, _shoppingErrorMessage(e, t));
@@ -1251,94 +1265,66 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
   void _showOptions(BuildContext context, WidgetRef ref, AppLocalizations t) {
     final item = widget.item;
     final isChecked = _optimisticChecked ?? item.isChecked;
-    AppBottomSheet.show<void>(
+    AppBottomSheet.showActionMenu(
       context: context,
       title: t.menu,
       useNavbarPadding: true,
-      child: Builder(
-        builder: (menuContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (item.needsMapping)
-              SleraListTile(
-                contentPadding: EdgeInsets.zero,
-                leadingIcon: AppIcons.aiSparkles,
-                title: t.shoppingMapToGenericIngredient,
-                onTap: () {
-                  Navigator.of(menuContext).pop();
-                  _showProductMappingSheet(context, ref, t);
-                },
+      items: [
+        if (item.needsMapping)
+          SleraActionSheetItem(
+            appIcon: AppIcons.tag,
+            title: t.shoppingMapToGenericIngredient,
+            onTap: () => _showProductMappingSheet(context, ref, t),
+          ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.send,
+          title: t.sendToChatAction,
+          onTap: () {
+            ShareToChatSheet.show(
+              context,
+              content: ShareableShoppingListContent(
+                title: item.name,
+                items: [
+                  item.quantity.isNotEmpty
+                      ? '${item.quantity} ${item.name}'
+                      : item.name,
+                ],
               ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.send,
-              title: t.sendToChatAction,
-              onTap: () {
-                Navigator.of(menuContext).pop();
-                ShareToChatSheet.show(
-                  context,
-                  content: ShareableShoppingListContent(
-                    title: item.name,
-                    items: [
-                      item.quantity.isNotEmpty
-                          ? '${item.quantity} ${item.name}'
-                          : item.name,
-                    ],
-                  ),
-                );
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.tag,
-              title: t.shoppingCapturePriceAction,
-              onTap: () {
-                Navigator.of(menuContext).pop();
-                _showActualPriceSheet(context, ref, t);
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.edit,
-              title: t.edit,
-              onTap: () {
-                Navigator.of(menuContext).pop();
-                _showManualEditSheet(context, ref, t);
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.checkCircle,
-              title: isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
-              onTap: () async {
-                Navigator.of(menuContext).pop();
-                await _toggle(context, t, !isChecked);
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.delete,
-              title: t.delete,
-              destructive: true,
-              onTap: () async {
-                Navigator.of(
-                  menuContext,
-                  rootNavigator: true,
-                ).pop(); // Dismiss options immediately
-                try {
-                  await ref
-                      .read(shoppingListControllerProvider)
-                      .deleteItem(item.id);
-                } catch (e) {
-                  if (context.mounted) {
-                    SleraToast.error(context, _shoppingErrorMessage(e, t));
-                  }
-                }
-              },
-            ),
-          ],
+            );
+          },
         ),
-      ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.tag,
+          title: t.shoppingCapturePriceAction,
+          onTap: () => _showActualPriceSheet(context, ref, t),
+        ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.edit,
+          title: t.edit,
+          onTap: () => _showManualEditSheet(context, ref, t),
+        ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.checkCircle,
+          title: isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
+          onTap: () async => _toggle(context, t, !isChecked),
+        ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.delete,
+          title: t.delete,
+          destructive: true,
+          onTap: () async {
+            try {
+              await ref
+                  .read(shoppingListControllerProvider)
+                  .deleteItem(item.id);
+            } catch (e) {
+              if (context.mounted) {
+                SleraToast.error(context, _shoppingErrorMessage(e, t));
+              }
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -1666,14 +1652,11 @@ class _ActualPriceCaptureSheetState
   Future<void> _save() async {
     if (_isSaving) return;
     final t = AppLocalizations.of(context)!;
-    var raw = _priceController.text.trim().replaceAll(' ', '');
-    if (raw.contains(',') && !raw.contains('.')) {
-      raw = raw.replaceAll(',', '.');
-    } else if (raw.contains(',') && raw.contains('.')) {
-      raw = raw.replaceAll(',', '');
-    }
-    final parsedPrice = double.tryParse(raw);
-    if (parsedPrice == null || !parsedPrice.isFinite || parsedPrice <= 0) {
+    final parsedPrice = parseLocalizedPriceInput(
+      _priceController.text,
+      currency: _resolvedCurrency,
+    );
+    if (parsedPrice == null) {
       setState(() => _errorText = t.shoppingActualPriceInvalid);
       return;
     }
@@ -1805,4 +1788,45 @@ class _ActualPriceCaptureSheetState
       ],
     );
   }
+}
+
+/// Parses localized price input distinguishing thousands separators (e.g.
+/// `"25.000"` in IDR or `"25,000"` in USD) from decimal separators (e.g.
+/// `"12,50"` or `"25.000,50"`).
+double? parseLocalizedPriceInput(String rawInput, {String currency = 'IDR'}) {
+  var raw = rawInput
+      .trim()
+      .replaceAll(
+        RegExp(r'^(?:rp\.?|idr|usd|eur|gbp|\$|€|£)\s*', caseSensitive: false),
+        '',
+      )
+      .replaceAll(RegExp(r'\s+'), '');
+  if (raw.isEmpty) return null;
+
+  final dotThousands = RegExp(r'^\d{1,3}(?:\.\d{3})+$');
+  final commaThousands = RegExp(r'^\d{1,3}(?:,\d{3})+$');
+  final bothSeparators = raw.contains('.') && raw.contains(',');
+
+  if (bothSeparators) {
+    final lastDot = raw.lastIndexOf('.');
+    final lastComma = raw.lastIndexOf(',');
+    final lastSep = lastDot > lastComma ? '.' : ',';
+    final otherSep = lastSep == '.' ? ',' : '.';
+    final trailingDigits = raw.length - (raw.lastIndexOf(lastSep) + 1);
+    if (trailingDigits >= 1 && trailingDigits <= 2) {
+      raw = raw.replaceAll(otherSep, '').replaceAll(lastSep, '.');
+    } else {
+      raw = raw.replaceAll('.', '').replaceAll(',', '');
+    }
+  } else if (dotThousands.hasMatch(raw)) {
+    raw = raw.replaceAll('.', '');
+  } else if (commaThousands.hasMatch(raw)) {
+    raw = raw.replaceAll(',', '');
+  } else if (raw.contains(',')) {
+    raw = raw.replaceAll(',', '.');
+  }
+
+  final parsed = double.tryParse(raw);
+  if (parsed == null || !parsed.isFinite || parsed <= 0) return null;
+  return parsed;
 }

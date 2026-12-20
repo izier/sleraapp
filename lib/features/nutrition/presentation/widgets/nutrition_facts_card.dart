@@ -32,10 +32,18 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
     final t = AppLocalizations.of(context)!;
     final ext = AppThemeExtension.of(context);
 
-    final displayMultiplier = _showPerServing ? 1.0 : widget.servings.toDouble();
-    final data = widget.nutrition.scaled(displayMultiplier);
+    final servings = widget.servings > 0 ? widget.servings.toDouble() : 1.0;
+    final isPerRecipe = widget.nutrition.basis == 'per_recipe' && servings > 1;
+    final perServingData = isPerRecipe
+        ? widget.nutrition.scaled(1.0 / servings)
+        : widget.nutrition;
+    final data = _showPerServing
+        ? perServingData
+        : (isPerRecipe
+              ? widget.nutrition
+              : widget.nutrition.scaled(servings));
     final macroRatios = data.macroPercentages;
-    final healthTags = data.healthTags;
+    final healthTags = perServingData.healthTags;
 
     return SleraCard.elevated(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -110,7 +118,9 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
               const Spacer(),
               if (data.servingSize != null)
                 Text(
-                  data.servingSize!,
+                  _showPerServing
+                      ? data.servingSize!
+                      : '${widget.servings} × ${data.servingSize!}',
                   style: AppTypography.caption1.copyWith(
                     color: ext.textSecondary,
                   ),

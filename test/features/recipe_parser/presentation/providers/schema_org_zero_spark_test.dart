@@ -162,6 +162,9 @@ class _FakeRecipeImportService with Fake implements RecipeImportService {
   Future<Map<String, dynamic>> scrapeVideoMetadata(
     String url, {
     String? sharedText,
+    String? creditLedgerId,
+    String? creditAccountId,
+    String? creditPeriodId,
   }) async {
     return const {'needsMoreContent': true};
   }

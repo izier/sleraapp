@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -280,6 +280,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
             .orderBy('createdAt', descending: true)
             .limit(_recipePageSize)
             .get();
+        usedFallback = true;
       }
       final userId = ref.read(currentUserIdProvider);
       final privateDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -468,19 +469,28 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final missingById = needPantryMissingPrecompute ? <String, int>{} : null;
     final scoreById = needScorePrecompute ? <String, double>{} : null;
 
+    final queryTokens = q
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+
     var filtered = <Recipe>[];
     for (final recipe in _recipes) {
       final title = recipe.title.toLowerCase();
       final desc = recipe.description.toLowerCase();
       final tags = recipe.tags.join(' ').toLowerCase();
       final author = recipe.sourceAuthor?.toLowerCase() ?? '';
+      final ingredientsText = recipe.ingredients
+          .map((i) => i.name.toLowerCase())
+          .join(' ');
+      final hardwareText = recipe.hardware.join(' ').toLowerCase();
+      final originText = recipe.originRegion?.toLowerCase() ?? '';
+      final searchHaystack =
+          '$title $desc $tags $author $ingredientsText $hardwareText $originText';
 
       final matchesQuery =
-          q.isEmpty ||
-          title.contains(q) ||
-          desc.contains(q) ||
-          tags.contains(q) ||
-          author.contains(q);
+          queryTokens.isEmpty ||
+          queryTokens.every((token) => searchHaystack.contains(token));
       if (!matchesQuery) continue;
 
       if (_selectedTags.isNotEmpty) {
@@ -506,7 +516,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
           0,
           (total, step) => total + step.timers.fold(0, (s, t) => s + t),
         );
-        if (maxMinutes >= 0 && (computedTimerSeconds / 60) > maxMinutes) {
+        if (maxMinutes >= 0 &&
+            (computedTimerSeconds <= 0 ||
+                (computedTimerSeconds / 60) > maxMinutes)) {
           continue;
         }
       }
@@ -560,11 +572,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (_sortBy == 'popular') {
       filtered.sort((a, b) => b.likesCount.compareTo(a.likesCount));
     } else if (timerSecondsById != null) {
-      filtered.sort(
-        (a, b) => (timerSecondsById[a.id] ?? 0).compareTo(
-          timerSecondsById[b.id] ?? 0,
-        ),
-      );
+      filtered.sort((a, b) {
+        final aRaw = timerSecondsById[a.id] ?? 0;
+        final bRaw = timerSecondsById[b.id] ?? 0;
+        final aKey = aRaw > 0 ? aRaw : 1 << 30;
+        final bKey = bRaw > 0 ? bRaw : 1 << 30;
+        return aKey.compareTo(bKey);
+      });
     } else if (_sortBy == 'rating') {
       filtered.sort((a, b) => b.ratingAverage.compareTo(a.ratingAverage));
     } else if (missingById != null) {
@@ -871,7 +885,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
-    final pantryIndex = ref.watch(pantryMatchIndexProvider);
+    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
     final tier = ref.watch(
       authStateProvider.select(
         (s) => s.asData?.value?.subscriptionTier ?? SubscriptionTier.free,
@@ -884,11 +898,26 @@ class _SearchPageState extends ConsumerState<SearchPage>
       compactPadding: AppSpacing.screenPadding,
     );
 
-    final searchBarWidget = AppSearchBar(
-      controller: _searchController,
-      focusNode: _searchFocusNode,
-      hintText: t.searchRecipes,
-      onChanged: (value) {
+    final searchBarWidget = SleraLiquidGlass(
+      isPill: true,
+      height: AppSpacing.xxl,
+      blur: 18.0,
+      padding: EdgeInsets.zero,
+      child: Theme(
+        data: theme.copyWith(
+          searchBarTheme: theme.searchBarTheme.copyWith(
+            side: const WidgetStatePropertyAll(BorderSide.none),
+            shape: const WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
+            ),
+          ),
+        ),
+        child: AppSearchBar(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          hintText: t.searchRecipes,
+          backgroundColor: AppColors.transparent,
+          onChanged: (value) {
         if (value.isEmpty) {
           _searchDebounce?.cancel();
           setState(() {
@@ -947,6 +976,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
             ),
           ),
       ],
+    ),
+    ),
     );
 
     final filterButtonWidget = SleraIconButton.tonal(
@@ -990,164 +1021,74 @@ class _SearchPageState extends ConsumerState<SearchPage>
       }),
     ];
 
-    final nestedScrollView = NestedScrollView(
-      headerSliverBuilder: (context, innerBoxIsScrolled) => [
-        if (!isDesktop) ...[
-          SleraSliverAppBar(
-            title: t.searchTitle,
-            sidePadding: searchSidePadding,
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
-            leading: SleraBackButton(
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(RouteNames.home);
-                }
-              },
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.xs,
-              bottom: AppSpacing.sm,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: AdaptiveContentWidth(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: searchSidePadding,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(child: searchBarWidget),
-                          const SizedBox(width: AppSpacing.sm),
-                          filterButtonWidget,
-                        ],
-                      ),
-                    ),
-                    if (_isSearchFocused) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      SearchSuggestionsView(
-                        scope: SearchScope.explore,
-                        region: personalization.region,
-                        query: _searchController.text,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: searchSidePadding,
-                        ),
-                        onSelect: (selected) {
-                          _searchController.text = selected;
-                          _searchDebounce?.cancel();
-                          _searchFocusNode.unfocus();
-                          ref
-                              .read(
-                                searchHistoryProvider(
-                                  SearchScope.explore,
-                                ).notifier,
-                              )
-                              .addQuery(selected);
-                          setState(() {
-                            _query = selected;
-                            _isSearchFocused = false;
-                            _isDebouncing = false;
-                          });
-                          _loadMoreRecipes(clear: true);
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: searchSidePadding,
-                      ),
-                      child: Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: sortAndTagChips,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ] else
-          SliverToBoxAdapter(
+    final nestedScrollView = SleraFloatingAppBarShell(
+      appBar: SleraFloatingPillBar(
+        title: t.searchTitle,
+        maxWidth: isDesktop ? SleraBreakpoints.searchExploreMaxWidth : null,
+        sidePadding: searchSidePadding,
+        automaticallyImplyLeading: false,
+        leading: (!isDesktop || Navigator.of(context).canPop())
+            ? SleraBackButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(RouteNames.home);
+                  }
+                },
+              )
+            : null,
+      ),
+      builder: (context, topClearanceSliver) => NestedScrollView(
+        floatHeaderSlivers: false,
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          topClearanceSliver,
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _PinnedSearchBarDelegate(
+            height: 52.0,
             child: AdaptiveContentWidth(
-              maxWidth: SleraBreakpoints.searchExploreMaxWidth,
-              padding: EdgeInsets.fromLTRB(
-                searchSidePadding,
-                AppSpacing.md,
-                searchSidePadding,
-                AppSpacing.sm,
+              maxWidth: isDesktop
+                  ? SleraBreakpoints.searchExploreMaxWidth
+                  : double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: searchSidePadding,
+                vertical: AppSpacing.xs,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      if (Navigator.of(context).canPop()) ...[
-                        SleraBackButton(
-                          onPressed: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go(RouteNames.home);
-                            }
-                          },
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                      ],
-                      Text(
-                        t.searchTitle,
-                        style: AppTypography.title2Emphasized.copyWith(
-                          color: ext.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.lg),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const gap = AppSpacing.sm;
-                            const filterWidth = AppSpacing.hitTarget;
-                            final barWidth = math.max(
-                              0.0,
-                              math.min(
-                                SleraBreakpoints.searchBarMaxWidth,
-                                constraints.maxWidth - filterWidth - gap,
-                              ),
-                            );
-                            return Align(
-                              alignment: Alignment.center,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: barWidth,
-                                    child: searchBarWidget,
-                                  ),
-                                  const SizedBox(width: gap),
-                                  filterButtonWidget,
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_isSearchFocused) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Align(
+                  Expanded(child: searchBarWidget),
+                  const SizedBox(width: AppSpacing.sm),
+                  filterButtonWidget,
+                ],
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AdaptiveContentWidth(
+            maxWidth: isDesktop
+                ? SleraBreakpoints.searchExploreMaxWidth
+                : double.infinity,
+            padding: EdgeInsets.only(
+              top: AppSpacing.xs,
+              bottom: isDesktop ? AppSpacing.sm : AppSpacing.xs,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isSearchFocused) ...[
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: searchSidePadding,
+                    ),
+                    child: Align(
                       alignment: Alignment.center,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: SleraBreakpoints.searchBarMaxWidth,
+                        constraints: BoxConstraints(
+                          maxWidth: isDesktop
+                              ? SleraBreakpoints.searchBarMaxWidth
+                              : double.infinity,
                         ),
                         child: SearchSuggestionsView(
                           scope: SearchScope.explore,
@@ -1175,22 +1116,42 @@ class _SearchPageState extends ConsumerState<SearchPage>
                         ),
                       ),
                     ),
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  Align(
-                    alignment: Alignment.center,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                if (!isDesktop)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: searchSidePadding,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < sortAndTagChips.length; i++) ...[
+                          if (i > 0) const SizedBox(width: AppSpacing.sm),
+                          sortAndTagChips[i],
+                        ],
+                      ],
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: searchSidePadding,
+                    ),
                     child: Wrap(
-                      alignment: WrapAlignment.center,
+                      alignment: WrapAlignment.start,
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: sortAndTagChips,
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
+        ),
         SliverPersistentHeader(
           pinned: true,
           delegate: SliverSleraTabBarDelegate(
@@ -1244,6 +1205,20 @@ class _SearchPageState extends ConsumerState<SearchPage>
               error: _recipeError,
               errorMessage: _recipeErrorMessage(t, _recipeError),
               hasBaseList: _recipes.isNotEmpty,
+              hasActiveFilters:
+                  _hasServerFilters || _hasActiveClientFilters,
+              onResetFilters: () {
+                setState(() {
+                  _sortBy = 'newest';
+                  _selectedTags.clear();
+                  _filterDifficulty = 'All';
+                  _filterTime = 'Any';
+                  _filterPantryMatch = 'All';
+                  _filterDietary = 'All';
+                  _filterAllergens = false;
+                });
+                _loadMoreRecipes(clear: true);
+              },
               onRetry: _loadMoreRecipes,
               onTagTap: (tag) {
                 _searchController.text = tag;
@@ -1265,6 +1240,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
             t: t,
           ),
         ],
+      ),
       ),
     );
 
@@ -1412,6 +1388,8 @@ class _RecipesTabBody extends StatelessWidget {
     required this.error,
     required this.errorMessage,
     required this.hasBaseList,
+    required this.hasActiveFilters,
+    this.onResetFilters,
     required this.onRetry,
     required this.onTagTap,
     required this.t,
@@ -1425,6 +1403,8 @@ class _RecipesTabBody extends StatelessWidget {
   final Object? error;
   final String? errorMessage;
   final bool hasBaseList;
+  final bool hasActiveFilters;
+  final VoidCallback? onResetFilters;
   final VoidCallback onRetry;
   final ValueChanged<String> onTagTap;
   final AppLocalizations t;
@@ -1433,16 +1413,6 @@ class _RecipesTabBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty && recipes.isEmpty && !isLoading) {
-      return _searchMessageShell(
-        child: AppEmptyState.initial(
-          iconPair: AppIcons.aiSparkles,
-          title: t.searchLoadedRecipes,
-          message: t.searchRecipesEngage,
-        ),
-      );
-    }
-
     if (error != null && !hasBaseList) {
       return _searchMessageShell(
         child: AppEmptyState.error(
@@ -1453,12 +1423,32 @@ class _RecipesTabBody extends StatelessWidget {
       );
     }
 
+    if (trimmed.isEmpty &&
+        recipes.isEmpty &&
+        !isLoading &&
+        !hasActiveFilters &&
+        !hasBaseList) {
+      return _searchMessageShell(
+        child: AppEmptyState.initial(
+          iconPair: AppIcons.aiSparkles,
+          title: t.searchLoadedRecipes,
+          message: t.searchRecipesEngage,
+        ),
+      );
+    }
+
     if (recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
         child: AppEmptyState.searchEmpty(
           query: trimmed,
           title: t.noRecipesFound,
           message: t.tryAnotherSearchOrAddRecipe,
+          action: hasActiveFilters && onResetFilters != null
+              ? SleraButton.outlined(
+                  label: t.filterReset,
+                  onPressed: onResetFilters,
+                )
+              : null,
         ),
       );
     }
@@ -1939,6 +1929,38 @@ class _CollectionsTabBody extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+/// Transparent pinned header keeping the frosted search bar accessible while
+/// scrolling down while letting [SleraSliverAppBar] hide smoothly above it.
+class _PinnedSearchBarDelegate extends SliverPersistentHeaderDelegate {
+  const _PinnedSearchBarDelegate({
+    required this.height,
+    required this.child,
+  });
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox(height: height, child: child);
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedSearchBarDelegate oldDelegate) {
+    return oldDelegate.height != height || oldDelegate.child != child;
   }
 }
 

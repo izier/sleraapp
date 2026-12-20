@@ -783,7 +783,8 @@ service cloud.firestore {
           'addedByUserId',
           'addedByName',
           'lastModifiedByUserId',
-          'lastModifiedByName'
+          'lastModifiedByName',
+          'lastModifiedByCookId'
         ])
         && request.resource.data.householdId == householdId
         && requiredString('ingredientId', 160)
@@ -811,7 +812,8 @@ service cloud.firestore {
         && validString('addedByUserId', 128)
         && validString('addedByName', 120)
         && validString('lastModifiedByUserId', 128)
-        && validString('lastModifiedByName', 120);
+        && validString('lastModifiedByName', 120)
+        && validString('lastModifiedByCookId', 128);
     }
 
     function validPantryEvent() {
@@ -1400,6 +1402,27 @@ service cloud.firestore {
       && validOptionalList('imageUrls', 12)
       && validOptionalTimestamp('createdAt')
       && optionalNumberInRange('cookCountAtTime', 0, 10000);
+    }
+
+    function validRecipeReview() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'userName',
+        'userAvatar',
+        'photoUrl',
+        'comment',
+        'rating',
+        'createdAt',
+        'updatedAt'
+      ])
+      && requiredString('userId', 128)
+      && validString('userName', 120)
+      && validString('userAvatar', 2000)
+      && validString('photoUrl', 2000)
+      && validString('comment', 2000)
+      && optionalNumberInRange('rating', 1, 5)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('updatedAt');
     }
 
     function validReportCreate() {
@@ -2426,9 +2449,11 @@ service cloud.firestore {
       match /likes/{userId} {
         allow read: if recipeDocReadable(id);
         allow create: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow update: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
@@ -2437,9 +2462,11 @@ service cloud.firestore {
       match /saves/{userId} {
         allow read: if signedIn() && request.auth.uid == userId;
         allow create: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow update: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
@@ -2448,9 +2475,11 @@ service cloud.firestore {
       match /plans/{userId} {
         allow read: if signedIn() && request.auth.uid == userId;
         allow create: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow update: if signedIn()
+          && recipeDocReadable(id)
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
@@ -2460,9 +2489,11 @@ service cloud.firestore {
         allow read: if recipeDocReadable(id);
 
         allow create: if signedIn()
+          && recipeDocReadable(id)
           && validCommentCreate();
 
         allow update: if signedIn()
+          && recipeDocReadable(id)
           && resource.data.userId == request.auth.uid
           && validCommentOwnerTextUpdate();
 
@@ -2472,6 +2503,7 @@ service cloud.firestore {
         match /likes/{userId} {
           allow read: if recipeDocReadable(id);
           allow create: if signedIn()
+            && recipeDocReadable(id)
             && validCommentLike(userId);
           allow delete: if signedIn() && request.auth.uid == userId;
         }
@@ -2480,9 +2512,11 @@ service cloud.firestore {
           allow read: if recipeDocReadable(id);
 
           allow create: if signedIn()
+            && recipeDocReadable(id)
             && validReplyCreate(commentId);
 
           allow update: if signedIn()
+            && recipeDocReadable(id)
             && resource.data.userId == request.auth.uid
             && validCommentOwnerTextUpdate();
 
@@ -2492,6 +2526,7 @@ service cloud.firestore {
           match /likes/{userId} {
             allow read: if recipeDocReadable(id);
             allow create: if signedIn()
+              && recipeDocReadable(id)
               && validCommentLike(userId);
             allow delete: if signedIn() && request.auth.uid == userId;
           }
@@ -2501,10 +2536,14 @@ service cloud.firestore {
       match /reviews/{reviewId} {
         allow read: if recipeDocReadable(id);
         allow create: if signedIn()
-          && request.resource.data.userId == request.auth.uid;
+          && recipeDocReadable(id)
+          && request.resource.data.userId == request.auth.uid
+          && validRecipeReview();
         allow update: if signedIn()
+          && recipeDocReadable(id)
           && (resource.data.userId == request.auth.uid || isAdmin())
-          && request.resource.data.userId == resource.data.userId;
+          && request.resource.data.userId == resource.data.userId
+          && validRecipeReview();
         allow delete: if signedIn()
           && (resource.data.userId == request.auth.uid || isAdmin());
       }
@@ -2549,7 +2588,8 @@ service cloud.firestore {
       allow read: if recipeDocReadable(resource.data.recipeId);
 
       allow create: if signedIn()
-        && validRecipeRating();
+        && validRecipeRating()
+        && recipeDocReadable(request.resource.data.recipeId);
 
       allow update: if signedIn()
         && resource.data.userId == request.auth.uid
@@ -2983,10 +3023,7 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.hostUserId == request.auth.uid
-        && (
-          request.resource.data.get('householdId', '') == '' ||
-          isHouseholdMember(request.resource.data.get('householdId', ''))
-        );
+        && validGroupCookSession();
 
       allow update: if signedIn()
         && (
@@ -2994,7 +3031,9 @@ service cloud.firestore {
           (resource.data.get('householdId', '') != '' && isHouseholdMember(resource.data.get('householdId', ''))) ||
           isAdmin()
         )
-        && request.resource.data.get('hostUserId', '') == resource.data.get('hostUserId', '');
+        && request.resource.data.get('hostUserId', '') == resource.data.get('hostUserId', '')
+        && request.resource.data.get('householdId', '') == resource.data.get('householdId', '')
+        && validGroupCookSession();
 
       allow delete: if signedIn()
         && (
@@ -3029,6 +3068,10 @@ service cloud.firestore {
     // --------------------
     function validChatMessage(roomId) {
       return (
+        request.resource.data.get('text', '') is string &&
+        request.resource.data.get('text', '').size() <= 5000
+      )
+      && (
         request.resource.data.get('replyToId', null) == null ||
         (
           request.resource.data.replyToId is string &&
@@ -3046,6 +3089,60 @@ service cloud.firestore {
       );
     }
 
+    function otherParticipantNotBlocking(participants) {
+      let other = participants[0] == request.auth.uid ? participants[1] : participants[0];
+      return other is string &&
+        other.size() > 0 &&
+        !exists(/databases/$(database)/documents/users/$(other)/blocked_users/$(request.auth.uid));
+    }
+
+    function validChatRoomSelfLeave() {
+      let oldParticipants = resource.data.get('participantIds', []);
+      let newParticipants = request.resource.data.get('participantIds', []);
+      let oldAdmins = resource.data.get('adminUserIds', []);
+      let newAdmins = request.resource.data.get('adminUserIds', []);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'participantIds',
+          'participantNames',
+          'adminUserIds',
+          'unreadCounts'
+        ])
+        && oldParticipants is list
+        && newParticipants is list
+        && oldAdmins is list
+        && newAdmins is list
+        && request.auth.uid in oldParticipants
+        && !(request.auth.uid in newParticipants)
+        && newParticipants.size() == oldParticipants.size() - 1
+        && oldParticipants.hasAll(newParticipants)
+        && (
+          (
+            !(request.auth.uid in oldAdmins) &&
+            newAdmins == oldAdmins
+          ) ||
+          (
+            request.auth.uid in oldAdmins &&
+            oldAdmins.size() > 1 &&
+            !(request.auth.uid in newAdmins) &&
+            newAdmins.size() == oldAdmins.size() - 1 &&
+            oldAdmins.hasAll(newAdmins)
+          ) ||
+          (
+            request.auth.uid in oldAdmins &&
+            oldAdmins.size() == 1 &&
+            (
+              (newParticipants.size() == 0 && newAdmins.size() == 0) ||
+              (
+                newParticipants.size() > 0 &&
+                newAdmins.size() == 1 &&
+                !(request.auth.uid in newAdmins) &&
+                newAdmins[0] in newParticipants
+              )
+            )
+          )
+        );
+    }
+
     match /chat_rooms/{roomId} {
       allow read: if signedIn()
                   && (
@@ -3056,10 +3153,17 @@ service cloud.firestore {
                   );
 
       allow create: if signedIn()
+                    && request.resource.data.get('participantIds', []) is list
+                    && request.resource.data.get('participantIds', []).size() <= 100
                     && (
                       request.auth.uid in request.resource.data.get('participantIds', []) ||
                       request.auth.uid in request.resource.data.get('memberIds', []) ||
                       request.auth.uid in request.resource.data.get('adminUserIds', [])
+                    )
+                    && (
+                      request.resource.data.get('isGroup', false) == true ||
+                      request.resource.data.get('participantIds', []).size() != 2 ||
+                      otherParticipantNotBlocking(request.resource.data.participantIds)
                     );
 
       allow update: if signedIn()
@@ -3068,14 +3172,43 @@ service cloud.firestore {
                       request.auth.uid in resource.data.get('memberIds', []) ||
                       request.auth.uid in resource.data.get('adminUserIds', []) ||
                       isAdmin()
+                    )
+                    && (
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'lastMessage',
+                        'lastMessageTime',
+                        'lastMessageSenderId',
+                        'lastMessageSenderName',
+                        'unreadCounts',
+                        'pinnedByUsers',
+                        'mutedByUsers',
+                        'mutedUntil',
+                        'clearedAt',
+                        'deletedForUsers',
+                        'activeCallId',
+                        'pinnedMessageId',
+                        'pinnedMessageIds',
+                        'pinnedMessageText',
+                        'pinnedMessageSenderName',
+                        'isSharingRestricted',
+                        'updatedAt'
+                      ]) ||
+                      isAdmin() ||
+                      request.auth.uid in resource.data.get('adminUserIds', []) ||
+                      validChatRoomSelfLeave()
                     );
 
       allow delete: if signedIn()
                     && (
-                      request.auth.uid in resource.data.get('participantIds', []) ||
-                      request.auth.uid in resource.data.get('memberIds', []) ||
+                      isAdmin() ||
                       request.auth.uid in resource.data.get('adminUserIds', []) ||
-                      isAdmin()
+                      (
+                        resource.data.get('isGroup', false) != true &&
+                        (
+                          request.auth.uid in resource.data.get('participantIds', []) ||
+                          request.auth.uid in resource.data.get('memberIds', [])
+                        )
+                      )
                     );
 
       match /messages/{messageId} {
@@ -3092,11 +3225,23 @@ service cloud.firestore {
                       && request.resource.data.get('timestamp', null) == resource.data.get('timestamp', null)
                       && (
                         resource.data.senderId == request.auth.uid ||
-                        (
-                          request.resource.data.text == resource.data.text &&
-                          request.resource.data.get('type', '') == resource.data.get('type', '')
-                        ) ||
-                        isAdmin()
+                        isAdmin() ||
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'isRead',
+                          'readByUserIds',
+                          'deliveredToUserIds',
+                          'reactions',
+                          'isOpened',
+                          'openedByUserIds',
+                          'openedAt',
+                          'pollOptions',
+                          'pollClosed',
+                          'starredByUserIds',
+                          'checklistItems',
+                          'isChecklistCompleted',
+                          'deletedForUserIds',
+                          'isPinned'
+                        ])
                       );
 
         allow delete: if signedIn()
@@ -3142,6 +3287,18 @@ service cloud.firestore {
     // --------------------
     // Call Sessions (Audio & Video Calling)
     // --------------------
+    function isCallParticipant(callId) {
+      return signedIn()
+        && callId != null
+        && callId != ""
+        && exists(/databases/$(database)/documents/call_sessions/$(callId))
+        && (
+          get(/databases/$(database)/documents/call_sessions/$(callId)).data.get('callerId', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/call_sessions/$(callId)).data.get('receiverId', '') == request.auth.uid ||
+          request.auth.uid in get(/databases/$(database)/documents/call_sessions/$(callId)).data.get('participantIds', [])
+        );
+    }
+
     match /call_sessions/{callId} {
       allow get: if signedIn()
         && (
@@ -3175,6 +3332,7 @@ service cloud.firestore {
         )
         && request.resource.data.get('callerId', '') == resource.data.get('callerId', '')
         && request.resource.data.get('receiverId', '') == resource.data.get('receiverId', '')
+        && request.resource.data.get('participantIds', []) == resource.data.get('participantIds', [])
         && validCallSessionDocument();
 
       allow delete: if signedIn()
@@ -3194,6 +3352,7 @@ service cloud.firestore {
           );
 
         allow create: if signedIn()
+          && (isCallParticipant(callId) || isAdmin())
           && request.resource.data.get('senderId', '') == request.auth.uid
           && validCallSignalDocument();
 

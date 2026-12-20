@@ -800,5 +800,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(WebEmbedPointerGuard.modalOpen.value, isFalse);
     });
+
+    testWidgets(
+      'preferredInlineHeight clamps safely on short landscape screens',
+      (tester) async {
+        tester.view.physicalSize = const Size(812, 375);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        late double portraitHeight;
+        late double compactHeight;
+        late double landscapeHeight;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) {
+                portraitHeight = StepVideoSync.preferredInlineHeight(
+                  context,
+                  videoUrl: 'https://www.youtube.com/shorts/Pap9qlLcweI',
+                );
+                compactHeight = StepVideoSync.preferredInlineHeight(
+                  context,
+                  videoUrl: 'https://www.youtube.com/shorts/Pap9qlLcweI',
+                  compactPortrait: true,
+                );
+                landscapeHeight = StepVideoSync.preferredInlineHeight(
+                  context,
+                  videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        const maxExpected = 375.0 * 0.62;
+        expect(portraitHeight, lessThanOrEqualTo(maxExpected));
+        expect(compactHeight, lessThanOrEqualTo(maxExpected));
+        expect(landscapeHeight, lessThanOrEqualTo(maxExpected));
+      },
+    );
   });
 }

@@ -12,6 +12,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../services/ai/ai_providers.dart';
 import '../../../shared/utils/unit_converter.dart';
 import '../buttons/slera_button.dart';
+import '../layout/slera_grouped_section.dart';
 import '../media/barcode_scanner_view.dart';
 import '../tabs/slera_tabs.dart';
 import 'app_dropdown.dart';
@@ -682,17 +683,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                       }).toList();
 
                       return filtered.map(
-                        (u) => ListTile(
-                          title: Text(
-                            unitLabel(t, u),
-                            style: AppTypography.subheadlineEmphasized,
-                          ),
-                          subtitle: Text(
-                            u,
-                            style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                        (u) => SleraListTile(
+                          title: unitLabel(t, u),
+                          subtitle: u,
                           onTap: () {
                             setState(() => _unit = u);
                             controller.closeView(u);

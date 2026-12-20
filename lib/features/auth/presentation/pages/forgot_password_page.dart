@@ -13,11 +13,10 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../providers/auth_provider.dart';
@@ -68,77 +67,77 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final ext = AppThemeExtension.of(context);
 
     return Scaffold(
-      backgroundColor: ext.bgColor,
-      body: Stack(
-        children: [
-          // ── Scrollable Content ─────────────────────────────────────────────
-          SafeArea(
-            child: CustomScrollView(
-              slivers: [
-                SliverAppBar.large(
-                  pinned: true,
-                  backgroundColor: ext.bgColor,
-                  surfaceTintColor: AppColors.transparent,
-                  elevation: 0,
-                  scrolledUnderElevation: 0,
-                  leadingWidth: SleraBackButton.appBarLeadingWidth,
-                  leading: const SleraBackButton(),
-                  title: Text(t.forgotPassword),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                      width,
-                      compactPadding: AppSpacing.screenPadding,
-                    ),
-                    vertical: AppSpacing.lg,
+      backgroundColor: ext.bgGrouped,
+      body: SleraBrandBackdropSlot(
+        child: Stack(
+          children: [
+            // ── Scrollable Content ─────────────────────────────────────────────
+            SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  SleraSliverAppBar(
+                    leading: const SleraBackButton(),
+                    title: t.forgotPassword,
+                    includeTopSafeArea: false,
                   ),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      AdaptiveContentWidth(
-                        maxWidth: isBounded ? 560 : double.infinity,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SizedBox(height: AppSpacing.md),
-
-                            // Transition based on success status
-                            AnimatedSwitcher(
-                              duration: AppAnimations.medium,
-                              child: _sent
-                                  ? _buildSuccessView(context, t, ext)
-                                  : _buildFormView(
-                                      context,
-                                      t,
-                                      ext,
-                                      isLoading,
-                                      serverError,
-                                    ),
-                            ),
-                          ],
-                        ),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                        width,
+                        compactPadding: AppSpacing.screenPadding,
                       ),
-                    ]),
-                  ),
-                ),
-              ],
-            ),
-          ),
+                      vertical: AppSpacing.lg,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        AdaptiveContentWidth(
+                          maxWidth: isBounded ? 420 : double.infinity,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SizedBox(height: AppSpacing.md),
 
-          // Loading overlay
-          if (isLoading) ...[
-            const ModalBarrier(
-              dismissible: false,
-              color: AppColors.overlayLight,
-            ),
-            const Center(
-              child: SleraCard.elevated(
-                padding: EdgeInsets.all(AppSpacing.lg),
-                child: AppleLoadingIndicator(),
+                              // Transition based on success status
+                              AnimatedSwitcher(
+                                duration: AppAnimations.resolve(
+                                  context,
+                                  AppAnimations.medium,
+                                ),
+                                child: _sent
+                                    ? _buildSuccessView(context, t, ext)
+                                    : _buildFormView(
+                                        context,
+                                        t,
+                                        ext,
+                                        isLoading,
+                                        serverError,
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ],
               ),
             ),
+
+            // Loading overlay
+            if (isLoading) ...[
+              const ModalBarrier(
+                dismissible: false,
+                color: AppColors.overlayLight,
+              ),
+              const Center(
+                child: SleraSurfaceCard(
+                  padding: EdgeInsets.all(AppSpacing.lg),
+                  child: AppleLoadingIndicator(),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -150,8 +149,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     bool isLoading,
     String? serverError,
   ) {
-    return SleraCard.elevated(
+    return SleraSurfaceCard(
       key: const ValueKey('form_view'),
+      variant: SleraSurfaceVariant.stage,
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,8 +241,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     AppLocalizations t,
     AppThemeExtension ext,
   ) {
-    return SleraCard.elevated(
+    return SleraSurfaceCard(
       key: const ValueKey('success_view'),
+      variant: SleraSurfaceVariant.stage,
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

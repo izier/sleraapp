@@ -123,7 +123,15 @@ class IngredientCostResolver {
     required PantryLine line,
   }) {
     final price = line.lastPurchasePrice;
-    if (price == null || price <= 0 || line.quantityValue <= 0) return null;
+    // Do not divide original lastPurchasePrice by a depleted/uncertain remaining quantity,
+    // which inflates unit cost dramatically as pantry stock is consumed.
+    if (price == null ||
+        price <= 0 ||
+        line.quantityValue <= 0 ||
+        line.status == 'empty' ||
+        line.quantityConfidence < 0.7) {
+      return null;
+    }
 
     return fromPricedQuantity(
       itemId: itemId,

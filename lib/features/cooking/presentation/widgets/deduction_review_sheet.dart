@@ -106,7 +106,47 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
           t.cookingDeductionMessage,
           style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Text(
+              '${_usedIds.length}/${widget.recipe.ingredients.length}',
+              style: AppTypography.caption1Emphasized.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+            const Spacer(),
+            InkWell(
+              borderRadius: AppRadius.pillRadius,
+              onTap: () {
+                setState(() {
+                  if (_usedIds.length == widget.recipe.ingredients.length) {
+                    _usedIds.clear();
+                  } else {
+                    _usedIds.addAll(
+                      widget.recipe.ingredients.map((ing) => ing.id),
+                    );
+                  }
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Text(
+                  _usedIds.length == widget.recipe.ingredients.length
+                      ? t.clearAll
+                      : t.selectAction,
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: ext.primaryText,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Flexible(
           child: ListView.separated(
             shrinkWrap: true,

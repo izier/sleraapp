@@ -24,7 +24,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byKey(const Key('content'))).width, 1280);
+    expect(tester.getSize(find.byKey(const Key('content'))).width, 1160);
   });
 
   testWidgets('AdaptiveTwoPaneLayout shows one pane on compact widths', (

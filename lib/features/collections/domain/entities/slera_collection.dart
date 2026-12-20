@@ -131,8 +131,12 @@ class SleraCollection {
   final DateTime? updatedAt;
 
   int get itemCount => items.isNotEmpty ? items.length : (recipeIds.length + biteIds.length);
-  int get recipeCount => items.where((i) => i.type == CollectionItemType.recipe).length;
-  int get biteCount => items.where((i) => i.type == CollectionItemType.bite).length;
+  int get recipeCount => items.isNotEmpty
+      ? items.where((i) => i.type == CollectionItemType.recipe).length
+      : recipeIds.length;
+  int get biteCount => items.isNotEmpty
+      ? items.where((i) => i.type == CollectionItemType.bite).length
+      : biteIds.length;
 
   bool isOwner(String currentUserId) => userId == currentUserId;
   bool isCollaborator(String currentUserId) =>

@@ -170,42 +170,44 @@ class CollectionsController {
     final userName =
         user.displayName.isNotEmpty ? user.displayName : user.username;
     final docRef = _firestore.collection('collections').doc(collectionId);
-    final snapshot = await docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) return;
+    await _firestore.runTransaction((tx) async {
+      final snapshot = await tx.get(docRef);
+      if (!snapshot.exists || snapshot.data() == null) return;
 
-    final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
+      final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
 
-    final existingIndex = collection.items.indexWhere(
-      (i) => i.refId == refId && i.type == type,
-    );
-    if (existingIndex >= 0) return;
+      final existingIndex = collection.items.indexWhere(
+        (i) => i.refId == refId && i.type == type,
+      );
+      if (existingIndex >= 0) return;
 
-    final newItem = CollectionItem(
-      id: '${type.name}_${refId}_${DateTime.now().millisecondsSinceEpoch}',
-      type: type,
-      refId: refId,
-      title: title,
-      thumbnailUrl: thumbnailUrl,
-      authorName: authorName,
-      addedByUserId: user.id,
-      addedByName: userName,
-      addedAt: DateTime.now(),
-    );
+      final newItem = CollectionItem(
+        id: '${type.name}_${refId}_${DateTime.now().millisecondsSinceEpoch}',
+        type: type,
+        refId: refId,
+        title: title,
+        thumbnailUrl: thumbnailUrl,
+        authorName: authorName,
+        addedByUserId: user.id,
+        addedByName: userName,
+        addedAt: DateTime.now(),
+      );
 
-    final updatedItems = [newItem, ...collection.items];
-    final updatedRecipeIds = type == CollectionItemType.recipe
-        ? {...collection.recipeIds, refId}.toList()
-        : collection.recipeIds;
-    final updatedBiteIds = type == CollectionItemType.bite
-        ? {...collection.biteIds, refId}.toList()
-        : collection.biteIds;
+      final updatedItems = [newItem, ...collection.items];
+      final updatedRecipeIds = type == CollectionItemType.recipe
+          ? {...collection.recipeIds, refId}.toList()
+          : collection.recipeIds;
+      final updatedBiteIds = type == CollectionItemType.bite
+          ? {...collection.biteIds, refId}.toList()
+          : collection.biteIds;
 
-    await docRef.update({
-      'items': updatedItems.map((i) => i.toMap()).toList(),
-      'recipeIds': updatedRecipeIds,
-      'biteIds': updatedBiteIds,
-      'coverImageUrl': collection.coverImageUrl ?? thumbnailUrl,
-      'updatedAt': FieldValue.serverTimestamp(),
+      tx.update(docRef, {
+        'items': updatedItems.map((i) => i.toMap()).toList(),
+        'recipeIds': updatedRecipeIds,
+        'biteIds': updatedBiteIds,
+        'coverImageUrl': collection.coverImageUrl ?? thumbnailUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -214,27 +216,30 @@ class CollectionsController {
     required String itemId,
   }) async {
     final docRef = _firestore.collection('collections').doc(collectionId);
-    final snapshot = await docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) return;
+    await _firestore.runTransaction((tx) async {
+      final snapshot = await tx.get(docRef);
+      if (!snapshot.exists || snapshot.data() == null) return;
 
-    final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
-    final itemToRemove =
-        collection.items.where((i) => i.id == itemId).firstOrNull;
-    if (itemToRemove == null) return;
+      final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
+      final itemToRemove =
+          collection.items.where((i) => i.id == itemId).firstOrNull;
+      if (itemToRemove == null) return;
 
-    final updatedItems = collection.items.where((i) => i.id != itemId).toList();
-    final updatedRecipeIds = itemToRemove.type == CollectionItemType.recipe
-        ? collection.recipeIds.where((r) => r != itemToRemove.refId).toList()
-        : collection.recipeIds;
-    final updatedBiteIds = itemToRemove.type == CollectionItemType.bite
-        ? collection.biteIds.where((b) => b != itemToRemove.refId).toList()
-        : collection.biteIds;
+      final updatedItems =
+          collection.items.where((i) => i.id != itemId).toList();
+      final updatedRecipeIds = itemToRemove.type == CollectionItemType.recipe
+          ? collection.recipeIds.where((r) => r != itemToRemove.refId).toList()
+          : collection.recipeIds;
+      final updatedBiteIds = itemToRemove.type == CollectionItemType.bite
+          ? collection.biteIds.where((b) => b != itemToRemove.refId).toList()
+          : collection.biteIds;
 
-    await docRef.update({
-      'items': updatedItems.map((i) => i.toMap()).toList(),
-      'recipeIds': updatedRecipeIds,
-      'biteIds': updatedBiteIds,
-      'updatedAt': FieldValue.serverTimestamp(),
+      tx.update(docRef, {
+        'items': updatedItems.map((i) => i.toMap()).toList(),
+        'recipeIds': updatedRecipeIds,
+        'biteIds': updatedBiteIds,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -245,25 +250,28 @@ class CollectionsController {
     String? avatarUrl,
   }) async {
     final docRef = _firestore.collection('collections').doc(collectionId);
-    final snapshot = await docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) return;
+    await _firestore.runTransaction((tx) async {
+      final snapshot = await tx.get(docRef);
+      if (!snapshot.exists || snapshot.data() == null) return;
 
-    final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
-    final updatedCollabIds = {...collection.collaboratorIds, userId}.toList();
-    final updatedCollabs =
-        Map<String, Map<String, dynamic>>.from(collection.collaborators);
-    updatedCollabs[userId] = {
-      'name': name,
-      'avatarUrl': avatarUrl ?? '',
-      'role': 'editor',
-    };
+      final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
+      final updatedCollabIds = {...collection.collaboratorIds, userId}.toList();
+      final updatedCollabs =
+          Map<String, Map<String, dynamic>>.from(collection.collaborators);
+      updatedCollabs[userId] = {
+        'name': name,
+        'avatarUrl': avatarUrl ?? '',
+        'role': 'editor',
+      };
 
-    await docRef.update({
-      'isCollaborative': true,
-      'visibility': 'shared',
-      'collaboratorIds': updatedCollabIds,
-      'collaborators': updatedCollabs,
-      'updatedAt': FieldValue.serverTimestamp(),
+      tx.update(docRef, {
+        'isCollaborative': true,
+        'visibility':
+            collection.visibility == 'public' ? 'public' : 'shared',
+        'collaboratorIds': updatedCollabIds,
+        'collaborators': updatedCollabs,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -272,21 +280,25 @@ class CollectionsController {
     required String userId,
   }) async {
     final docRef = _firestore.collection('collections').doc(collectionId);
-    final snapshot = await docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) return;
+    await _firestore.runTransaction((tx) async {
+      final snapshot = await tx.get(docRef);
+      if (!snapshot.exists || snapshot.data() == null) return;
 
-    final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
-    final updatedCollabIds =
-        collection.collaboratorIds.where((id) => id != userId).toList();
-    final updatedCollabs =
-        Map<String, Map<String, dynamic>>.from(collection.collaborators)
-          ..remove(userId);
+      final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
+      if (userId == collection.userId) return;
 
-    await docRef.update({
-      'collaboratorIds': updatedCollabIds,
-      'collaborators': updatedCollabs,
-      'isCollaborative': updatedCollabIds.length > 1,
-      'updatedAt': FieldValue.serverTimestamp(),
+      final updatedCollabIds =
+          collection.collaboratorIds.where((id) => id != userId).toList();
+      final updatedCollabs =
+          Map<String, Map<String, dynamic>>.from(collection.collaborators)
+            ..remove(userId);
+
+      tx.update(docRef, {
+        'collaboratorIds': updatedCollabIds,
+        'collaborators': updatedCollabs,
+        'isCollaborative': updatedCollabIds.length > 1,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 

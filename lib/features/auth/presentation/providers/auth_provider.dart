@@ -925,6 +925,95 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
+  /// Provider IDs currently linked to the signed-in Firebase Auth user.
+  Set<String> get linkedProviderIds {
+    final user = _auth.currentUser;
+    if (user == null) return const {};
+    return user.providerData.map((p) => p.providerId).toSet();
+  }
+
+  /// Links Google Sign-In to the currently signed-in account.
+  Future<void> linkGoogleAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    try {
+      if (kIsWeb) {
+        final provider = GoogleAuthProvider();
+        provider.setCustomParameters({'prompt': 'select_account'});
+        await user.linkWithPopup(provider);
+      } else {
+        await _ensureGoogleSignInInitialized();
+        final account = await GoogleSignIn.instance.authenticate();
+        final auth = account.authentication;
+        if (auth.idToken == null) {
+          throw const AuthException(AuthErrorType.invalidCredential);
+        }
+        final credential = GoogleAuthProvider.credential(idToken: auth.idToken);
+        await user.linkWithCredential(credential);
+      }
+      await user.reload();
+      await refreshProfile();
+    } on GoogleSignInException catch (e, st) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return;
+      Logger.error('Google account link cancelled/failed', e, st);
+      throw mapFirebaseAuthException(e);
+    } catch (e, st) {
+      Logger.error('Google account link failed', e, st);
+      throw mapFirebaseAuthException(e);
+    }
+  }
+
+  /// Links Email & Password login to the currently signed-in account.
+  Future<void> linkEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    final cleanEmail = email.trim();
+    if (!cleanEmail.contains('@')) {
+      throw const AuthException(AuthErrorType.invalidEmail);
+    }
+    if (!PasswordPolicy.isValid(password)) {
+      throw const AuthException(AuthErrorType.weakPassword);
+    }
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: cleanEmail,
+        password: password,
+      );
+      await user.linkWithCredential(credential);
+      await user.reload();
+      await refreshProfile();
+    } catch (e, st) {
+      Logger.error('Email/password account link failed', e, st);
+      throw mapFirebaseAuthException(e);
+    }
+  }
+
+  /// Unlinks [providerId] while ensuring at least one sign-in method remains.
+  Future<void> unlinkProvider(String providerId) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    if (user.providerData.length <= 1) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    try {
+      await user.unlink(providerId);
+      await user.reload();
+      await refreshProfile();
+    } catch (e, st) {
+      Logger.error('Provider unlink failed for $providerId', e, st);
+      throw mapFirebaseAuthException(e);
+    }
+  }
+
   Future<void> _ensurePrivateHousehold(AppUser user) async {
     final householdId = 'private_${user.id}';
     final householdRef = _firestore.collection('households').doc(householdId);

@@ -14,6 +14,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -503,16 +504,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     };
 
     return Scaffold(
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        surfaceTintColor: AppColors.transparent,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
+      extendBodyBehindAppBar: true,
+      appBar: SleraDesktopAppBar(
         leading: const SleraBackButton(),
-        title: Text(
-          t.groupInfoTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: t.groupInfoTitle,
         actions: [
           SleraIconButton.tonal(
             appIcon: AppIcons.more,
@@ -535,8 +530,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   ),
                   SleraActionSheetItem(
                     title: isSharingRestricted
-                        ? 'Enable sharing'
-                        : 'Disable sharing',
+                        ? t.enableSharing
+                        : t.disableSharing,
                     appIcon: isSharingRestricted
                         ? AppIcons.share
                         : AppIcons.block,
@@ -576,7 +571,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
-      body: ListView(
+      body: Builder(
+        builder: (bodyContext) => ListView(
+          padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(bodyContext).top,
+          ),
         children: [
           AdaptiveContentWidth(
             maxWidth: 680,
@@ -1318,12 +1317,13 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           ),
 
           SizedBox(
-            height: AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+            height: AppSpacing.xxl + MediaQuery.paddingOf(bodyContext).bottom,
           ),
               ],
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -99,7 +99,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
     _servings = (widget.initialServings ?? widget.defaultServings).clamp(1, 999);
     _leftoversPlanned = widget.initialLeftoversPlanned;
     _leftoverServings = _leftoversPlanned
-        ? widget.initialLeftoverServings.clamp(1, 999)
+        ? widget.initialLeftoverServings.clamp(1, _servings)
         : widget.initialLeftoverServings;
   }
 
@@ -252,7 +252,14 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
             _StepperControl(
               value: _servings,
               minValue: 1,
-              onDecrement: () => setState(() => _servings--),
+              decrementKey: const Key('servings-decrement'),
+              incrementKey: const Key('servings-increment'),
+              onDecrement: () => setState(() {
+                _servings--;
+                if (_leftoversPlanned && _leftoverServings > _servings) {
+                  _leftoverServings = _servings;
+                }
+              }),
               onIncrement: () => setState(() => _servings++),
             ),
           ],
@@ -288,8 +295,12 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
               onChanged: (val) {
                 setState(() {
                   _leftoversPlanned = val;
-                  if (val && _leftoverServings == 0) {
-                    _leftoverServings = 1;
+                  if (val) {
+                    if (_leftoverServings <= 0) {
+                      _leftoverServings = 1;
+                    } else if (_leftoverServings > _servings) {
+                      _leftoverServings = _servings;
+                    }
                   }
                 });
               },
@@ -315,8 +326,11 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                 ),
               ),
               _StepperControl(
-                value: _leftoverServings < 1 ? 1 : _leftoverServings,
+                value: _leftoverServings.clamp(1, _servings),
                 minValue: 1,
+                maxValue: _servings,
+                decrementKey: const Key('leftover-decrement'),
+                incrementKey: const Key('leftover-increment'),
                 onDecrement: () => setState(() => _leftoverServings--),
                 onIncrement: () => setState(() => _leftoverServings++),
               ),
@@ -348,7 +362,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                       servings: _servings,
                       leftoversPlanned: _leftoversPlanned,
                       leftoverServings: _leftoversPlanned
-                          ? (_leftoverServings < 1 ? 1 : _leftoverServings)
+                          ? _leftoverServings.clamp(1, _servings)
                           : 0,
                     ),
                   );
@@ -369,12 +383,18 @@ class _StepperControl extends StatelessWidget {
   const _StepperControl({
     required this.value,
     required this.minValue,
+    this.maxValue,
+    this.decrementKey,
+    this.incrementKey,
     required this.onDecrement,
     required this.onIncrement,
   });
 
   final int value;
   final int minValue;
+  final int? maxValue;
+  final Key? decrementKey;
+  final Key? incrementKey;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
 
@@ -382,10 +402,12 @@ class _StepperControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final canDecrement = value > minValue;
+    final canIncrement = maxValue == null || value < maxValue!;
 
     return Row(
       children: [
         SleraIconButton.ghost(
+          key: decrementKey,
           appIcon: AppIcons.removeCircle,
           size: SleraIconButtonSize.medium,
           iconColor: canDecrement ? ext.primaryText : ext.textTertiary,
@@ -401,10 +423,11 @@ class _StepperControl extends StatelessWidget {
           ),
         ),
         SleraIconButton.ghost(
+          key: incrementKey,
           appIcon: AppIcons.addCircle,
           size: SleraIconButtonSize.medium,
-          iconColor: ext.primaryText,
-          onPressed: onIncrement,
+          iconColor: canIncrement ? ext.primaryText : ext.textTertiary,
+          onPressed: canIncrement ? onIncrement : null,
         ),
       ],
     );

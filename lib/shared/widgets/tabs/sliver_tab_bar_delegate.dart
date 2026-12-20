@@ -50,8 +50,8 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
   final AlignmentGeometry desktopAlignment;
   final double? maxWidth;
 
-  /// Height for the pinned capsule row including padding.
-  static const double height = 56.0;
+  /// Height for the pinned floating capsule row including vertical breathing room.
+  static const double height = 60.0;
 
   @override
   double get minExtent => height;
@@ -65,7 +65,6 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final theme = Theme.of(context);
     final isDesktop = SleraBreakpoints.isDesktop(
       MediaQuery.sizeOf(context).width,
     );
@@ -91,15 +90,18 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
       );
     }
 
-    return Container(
+    return SizedBox(
       key: containerKey,
       height: height,
-      color: theme.scaffoldBackgroundColor,
-      alignment: Alignment.center,
-      padding:
-          padding ??
-          const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
-      child: child,
+      child: Padding(
+        padding:
+            padding ??
+            const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+        child: Align(
+          alignment: Alignment.center,
+          child: child,
+        ),
+      ),
     );
   }
 

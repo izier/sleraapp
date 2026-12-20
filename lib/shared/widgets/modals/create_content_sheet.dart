@@ -27,7 +27,7 @@ Future<void> showCreateContentSheet(BuildContext context, WidgetRef ref) {
       ),
       SleraActionSheetItem(
         title: t.recipeParser,
-        appIcon: AppIcons.aiSparkles,
+        appIcon: AppIcons.cloudDownload,
         onTap: () {
           if (!requireSignedInUser(context, ref)) return;
           RecipeImportSheet.show(context);

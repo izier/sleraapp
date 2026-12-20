@@ -26,8 +26,8 @@ class ShoppingSummaryCard extends ConsumerWidget {
     final remaining = items.where((item) => !item.isChecked).length;
     final done = items.length - remaining;
     final totalPrice = items.fold<double>(0, (double sum, item) {
-      final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
-      return sum + ((item.price ?? 0) * qty);
+      final price = item.price;
+      return sum + (price != null && price > 0 ? price : 0.0);
     });
     final tripEstimateAsync = ref.watch(shoppingTripPriceEstimateProvider);
 

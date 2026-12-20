@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/ds/slera_liquid_glass.dart';
 
 class MuteStep {
   const MuteStep({
@@ -123,23 +124,38 @@ class ChatMuteModal extends StatefulWidget {
     required void Function(Duration? duration) onMute,
     int initialStepIndex = 6,
   }) {
-    return showDialog<void>(
+    final reduceMotion = AppAnimations.isReducedMotion(context);
+    return showGeneralDialog<void>(
       context: context,
       useRootNavigator: true,
       barrierDismissible: true,
-      builder: (ctx) {
-        final ext = AppThemeExtension.of(ctx);
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: AppColors.black.withValues(alpha: 0.40),
+      transitionDuration: reduceMotion ? Duration.zero : AppAnimations.medium,
+      pageBuilder: (ctx, _, _) {
         return Dialog(
-          backgroundColor: ext.surfaceElevatedColor,
-          shape: SleraShapes.card(
-            radius: AppRadius.dialog,
-            side: BorderSide(color: ext.borderHairline, width: 0.5),
+          backgroundColor: AppColors.transparent,
+          surfaceTintColor: AppColors.transparent,
+          elevation: 0,
+          child: SleraLiquidGlass(
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            child: ChatMuteModal(
+              onMute: onMute,
+              initialStepIndex: initialStepIndex,
+            ),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: ChatMuteModal(
-            onMute: onMute,
-            initialStepIndex: initialStepIndex,
-          ),
+        );
+      },
+      transitionBuilder: (context, animation, _, dialogChild) {
+        if (reduceMotion) return dialogChild;
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppAnimations.springCurve,
+          reverseCurve: AppAnimations.exit,
+        );
+        return ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: dialogChild,
         );
       },
     );

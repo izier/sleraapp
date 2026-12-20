@@ -6,6 +6,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
 
@@ -36,112 +37,60 @@ class KitchenToolsSheet extends ConsumerWidget {
           style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
-        _ToolTile(
-          svgIcon: SleraIcons.sparklesFill,
-          iconColor: ext.primaryText,
-          iconBg: ext.tonalBg,
-          title: t.pantryChefBannerTitle,
-          subtitle: t.pantryChefBannerSubtitle,
-          onTap: () {
-            Navigator.pop(context);
-            PantryChefSheet.show(context);
-          },
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _ToolTile(
-          svgIcon: SleraIcons.person_2Fill,
-          iconColor: ext.warningText,
-          iconBg: ext.warningBg,
-          title: t.householdSettings,
-          subtitle: t.settingsHouseholdBoundary,
-          onTap: () {
-            Navigator.pop(context);
-            context.push(RouteNames.householdSettings);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _ToolTile extends StatelessWidget {
-  const _ToolTile({
-    required this.svgIcon,
-    required this.iconColor,
-    required this.iconBg,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String svgIcon;
-  final Color iconColor;
-  final Color iconBg;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ext = AppThemeExtension.of(context);
-
-    return Material(
-      color: ext.surfaceAltColor,
-      borderRadius: AppRadius.lgRadius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.lgRadius,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: AppSpacing.xxl,
-                height: AppSpacing.xxl,
+        SleraGroupedSection(
+          dividerIndent: 68,
+          children: [
+            SleraListTile(
+              leading: Container(
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: iconBg,
+                  color: ext.surfaceAltColor,
+                  borderRadius: AppRadius.mdRadius,
+                ),
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.cook,
+                    size: AppIconSize.control,
+                    color: ext.textPrimary,
+                  ),
+                ),
+              ),
+              title: t.pantryChefBannerTitle,
+              subtitle: t.pantryChefBannerSubtitle,
+              showChevron: true,
+              onTap: () {
+                Navigator.pop(context);
+                PantryChefSheet.show(context);
+              },
+            ),
+            SleraListTile(
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: ext.surfaceAltColor,
                   borderRadius: AppRadius.mdRadius,
                 ),
                 child: Center(
                   child: AppIcon.svg(
-                    svgIcon,
+                    SleraIcons.person_2Fill,
                     size: AppIconSize.control,
-                    color: iconColor,
+                    color: ext.textPrimary,
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.headline.copyWith(
-                        color: ext.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption1.copyWith(
-                        color: ext.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              AppIcon.svg(
-                SleraIcons.chevron_forward,
-                color: ext.textTertiary,
-                size: AppIconSize.inline,
-              ),
-            ],
-          ),
+              title: t.householdSettings,
+              subtitle: t.settingsHouseholdBoundary,
+              showChevron: true,
+              onTap: () {
+                Navigator.pop(context);
+                context.push(RouteNames.householdSettings);
+              },
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

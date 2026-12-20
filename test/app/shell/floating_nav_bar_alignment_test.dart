@@ -39,7 +39,7 @@ void main() {
     ),
   ];
 
-  test('AppTypography & AppColors match Tactile Swiss Minimalism contract', () {
+  test('AppTypography & AppColors match Liquid Native v3.0 contract', () {
     expect(AppTypography.fontFamily, 'Plus Jakarta Sans');
     expect(AppTypography.largeTitle.fontFamily, 'Plus Jakarta Sans');
     expect(AppTypography.largeTitle.letterSpacing, -1.53);
@@ -56,9 +56,9 @@ void main() {
     );
 
     expect(AppColors.bgLight, const Color(0xFFFFFFFF));
-    expect(AppColors.surfaceLight, const Color(0xFFFAFAFA));
-    expect(AppColors.surfaceAlt, const Color(0xFFF4F4F5));
-    expect(AppColors.borderLight, const Color(0xFFE4E4E7));
+    expect(AppColors.surfaceLight, const Color(0xFFFFFFFF));
+    expect(AppColors.surfaceAlt, const Color(0xFFEFEFF2));
+    expect(AppColors.borderLight, const Color(0x1409090B));
     expect(AppColors.textPrimary, const Color(0xFF09090B));
     expect(AppColors.textSecondary, const Color(0xFF52525B));
 
@@ -71,7 +71,7 @@ void main() {
 
     expect(AppColors.primary, const Color(0xFFFF383C));
     expect(AppColors.primaryText, const Color(0xFFC81E24));
-    expect(AppColors.primaryTextDark, const Color(0xFFFF7A7D));
+    expect(AppColors.primaryTextDark, const Color(0xFFFF8E91));
     expect(AppColors.primarySurface, const Color(0xFFFFF1F1));
     expect(AppColors.primarySurfaceDark, const Color(0x29FF383C));
   });
@@ -109,22 +109,19 @@ void main() {
         expect(find.byType(BackdropFilter), findsWidgets);
         expect(find.text('5'), findsOneWidget);
 
+        expect(find.byKey(const ValueKey('floating_nav_active_pill')), findsOneWidget);
+        final activePill = tester.widget<AnimatedAlign>(
+          find.byKey(const ValueKey('floating_nav_active_pill')),
+        );
+        final expectedX = -1.0 + (2.0 * activeIndex / (items.length - 1));
+        expect((activePill.alignment as Alignment).x, closeTo(expectedX, 0.001));
+
         for (var i = 0; i < items.length; i++) {
           final itemFinder = find.byKey(ValueKey('floating_nav_item_$i'));
           expect(itemFinder, findsOneWidget);
-
-          final container = tester.widget<AnimatedContainer>(
-            find.descendant(
-              of: itemFinder,
-              matching: find.byType(AnimatedContainer),
-            ),
-          );
-          final decoration = container.decoration! as BoxDecoration;
           if (i == activeIndex) {
-            expect(decoration.color, AppColors.primarySurface);
             expect(find.text(items[i].label!), findsOneWidget);
           } else {
-            expect(decoration.color, AppColors.transparent);
             expect(find.text(items[i].label!), findsNothing);
           }
         }

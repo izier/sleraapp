@@ -69,6 +69,8 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
 class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
   var _startedInitialInput = false;
   var _selectedMultiIndex = 0;
+  String? _lastJobId;
+  final Map<int, String> _savedMultiRecipeIds = {};
   final Set<String> _trackedFallbackJobIds = {};
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
@@ -274,9 +276,24 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
       );
     } catch (e, st) {
       Logger.warn('RecipeImportSheet: pickVideo failed: $e\n$st');
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
       return;
     }
     if (picked == null || !mounted) return;
+
+    final fileSize = await picked.length();
+    if (!mounted) return;
+    if (fileSize > RecipeParserController.maxLocalVideoBytes) {
+      SleraToast.error(
+        context,
+        t.recipeImportVideoTooLarge(
+          RecipeParserController.maxLocalVideoBytes ~/ (1024 * 1024),
+        ),
+      );
+      return;
+    }
 
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
@@ -529,14 +546,20 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
         state.maybeWhen(
           data: (job) {
             if (job == null) return const SizedBox.shrink();
+            if (_lastJobId != job.id) {
+              _lastJobId = job.id;
+              _selectedMultiIndex = 0;
+              _savedMultiRecipeIds.clear();
+            }
             final recipes = job.allParsedRecipes;
             if (recipes.isEmpty) return const SizedBox.shrink();
             final safeIndex = _selectedMultiIndex.clamp(0, recipes.length - 1);
             final selectedRecipe = recipes[safeIndex];
             final importedIds = job.allImportedRecipeIds;
-            final selectedImportedId = safeIndex < importedIds.length
-                ? importedIds[safeIndex]
-                : (safeIndex == 0 ? job.importedRecipeId : null);
+            final selectedImportedId = (safeIndex < importedIds.length
+                    ? importedIds[safeIndex]
+                    : (safeIndex == 0 ? job.importedRecipeId : null)) ??
+                _savedMultiRecipeIds[safeIndex];
 
             return Padding(
               padding: const EdgeInsets.only(top: AppSpacing.lg),
@@ -581,6 +604,10 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                     sourceJobId: job.id,
                     status: job.status,
                     importedRecipeId: selectedImportedId,
+                    totalRecipes: recipes.length,
+                    onRecipeSaved: (id) {
+                      setState(() => _savedMultiRecipeIds[safeIndex] = id);
+                    },
                     nationalPriceEstimates: safeIndex == 0
                         ? job.nationalPriceEstimates
                         : const [],
@@ -818,6 +845,8 @@ class _ParsedRecipePreview extends ConsumerStatefulWidget {
     required this.status,
     required this.importedRecipeId,
     required this.nationalPriceEstimates,
+    this.totalRecipes = 1,
+    this.onRecipeSaved,
   });
 
   final Recipe recipe;
@@ -826,6 +855,8 @@ class _ParsedRecipePreview extends ConsumerStatefulWidget {
   final RecipeImportStatus status;
   final String? importedRecipeId;
   final List<GeneratedIngredientPriceEstimate> nationalPriceEstimates;
+  final int totalRecipes;
+  final ValueChanged<String>? onRecipeSaved;
 
   @override
   ConsumerState<_ParsedRecipePreview> createState() =>
@@ -1067,13 +1098,27 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       }
                       if (!context.mounted) return;
 
+                      final isPublicUrlImport =
+                          (recipe.sourceUrl?.trim().isNotEmpty ?? false);
+                      if (widget.totalRecipes > 1) {
+                        widget.onRecipeSaved?.call(id);
+                        setState(() => _isImporting = false);
+                        SleraToast.success(
+                          context,
+                          isPublicUrlImport
+                              ? t.recipeImported
+                              : t.recipeSavedPrivately,
+                          actionLabel: t.openRecipe,
+                          openRoute: RouteNames.recipeDetailPath(id),
+                        );
+                        return;
+                      }
+
                       await controller.reset();
                       if (!context.mounted) return;
 
                       final router = GoRouter.of(context);
                       final navigator = Navigator.of(context);
-                      final isPublicUrlImport =
-                          (recipe.sourceUrl?.trim().isNotEmpty ?? false);
                       SleraToast.success(
                         context,
                         isPublicUrlImport

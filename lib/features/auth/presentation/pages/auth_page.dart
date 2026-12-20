@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
@@ -11,7 +11,6 @@ import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -43,8 +42,7 @@ class AuthPage extends ConsumerStatefulWidget {
   ConsumerState<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends ConsumerState<AuthPage>
-    with SingleTickerProviderStateMixin {
+class _AuthPageState extends ConsumerState<AuthPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _passwordConfirmController = TextEditingController();
@@ -102,15 +100,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ext = AppThemeExtension.of(context);
     final locale = ref.watch(localeProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
+    final reduceMotion = AppAnimations.isReducedMotion(context);
 
     String? serverError;
     if (signInState.hasError) {
       final error = signInState.error;
-      if (error is AuthException) {
-        serverError = localizeAuthError(error, t);
-      } else {
-        serverError = t.errorUnknown;
-      }
+      serverError = error is AuthException
+          ? localizeAuthError(error, t)
+          : t.errorUnknown;
     }
 
     ref.listen<AsyncValue<AppUser?>>(authStateProvider, (prev, next) {
@@ -142,73 +140,86 @@ class _AuthPageState extends ConsumerState<AuthPage>
       statusBarColor: AppColors.transparent,
       statusBarIconBrightness: isDarkMode ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDarkMode ? Brightness.dark : Brightness.light,
-      systemNavigationBarColor: isDarkMode
-          ? AppColors.bgDark
-          : AppColors.bgLight,
+      systemNavigationBarColor: ext.bgGrouped,
       systemNavigationBarDividerColor: AppColors.transparent,
-      systemNavigationBarIconBrightness: isDarkMode
-          ? Brightness.light
-          : Brightness.dark,
+      systemNavigationBarIconBrightness:
+          isDarkMode ? Brightness.light : Brightness.dark,
     );
+
+    final registrationFields = !_isLogin
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Column(
+              children: [
+                _buildTextField(
+                  controller: _usernameController,
+                  labelText: t.username,
+                  errorText: _usernameError,
+                  icon: AppIcons.at,
+                  onChanged: (_) {
+                    if (_usernameError != null) {
+                      setState(() => _usernameError = null);
+                    }
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _buildTextField(
+                  controller: _displayNameController,
+                  labelText: t.displayName,
+                  icon: AppIcons.profile,
+                ),
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemOverlay,
       child: Scaffold(
-        backgroundColor: ext.bgColor,
-        body: Stack(
-          children: [
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: SleraBrandLatticeBackdrop(child: SizedBox.expand()),
-              ),
-            ),
-            // ── Scrollable Auth Container ──────────────────────────────────────
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, viewportConstraints) {
+        backgroundColor: ext.bgGrouped,
+        body: SleraBrandBackdropSlot(
+          child: Stack(
+            children: [
+              // Scrollable single-card Auth flow
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final topInset = MediaQuery.paddingOf(context).top;
+                  final bottomInset = MediaQuery.paddingOf(context).bottom;
                   final minBodyHeight = math.max(
                     0.0,
-                    viewportConstraints.maxHeight - kToolbarHeight,
+                    constraints.maxHeight - (topInset + 72 + bottomInset),
                   );
                   return CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
                     slivers: [
-                      SliverAppBar(
-                        pinned: true,
-                        backgroundColor: AppColors.transparent,
-                        surfaceTintColor: AppColors.transparent,
-                        elevation: 0,
-                        scrolledUnderElevation: 0,
-                        leadingWidth: SleraBackButton.appBarLeadingWidth,
-                        leading: SleraBackButton(
-                          onPressed: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go(RouteNames.landing);
-                            }
-                          },
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          SleraBreakpoints.contentSidePaddingForWidth(
+                            width,
+                            compactPadding: AppSpacing.screenPadding,
+                          ),
+                          topInset + 76,
+                          SleraBreakpoints.contentSidePaddingForWidth(
+                            width,
+                            compactPadding: AppSpacing.screenPadding,
+                          ),
+                          bottomInset + AppSpacing.lg,
                         ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: minBodyHeight),
-                          child: Center(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal:
-                                    SleraBreakpoints.contentSidePaddingForWidth(
-                                      width,
-                                      compactPadding: AppSpacing.screenPadding,
-                                    ),
-                                vertical: isMini ? AppSpacing.sm : AppSpacing.md,
-                              ),
+                        sliver: SliverToBoxAdapter(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: minBodyHeight,
+                            ),
+                            child: Center(
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                   maxWidth: isBounded ? 420 : double.infinity,
                                 ),
                                 child: SleraSurfaceCard(
-                                  padding: EdgeInsets.all(isMini ? 18 : 26),
+                                  variant: SleraSurfaceVariant.stage,
+                                  padding: EdgeInsets.all(isMini ? 20 : 28),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     crossAxisAlignment:
@@ -219,389 +230,345 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           size: SleraBrandSize.lg,
                                         ),
                                       ),
-
-                              SizedBox(
-                                height: isMini ? AppSpacing.sm : AppSpacing.md,
-                              ),
-
-                              // Header Section
-                              Align(
-                                alignment: Alignment.center,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      _isLogin
-                                          ? t.logInToYourAccount
-                                          : t.createANewAccount,
-                                      textAlign: TextAlign.center,
-                                      style: AppTypography.title2Emphasized
-                                          .copyWith(color: ext.textPrimary),
-                                    ),
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Text(
-                                      _isLogin
-                                          ? t.authLoginSubtitle
-                                          : t.authRegisterSubtitle,
-                                      textAlign: TextAlign.center,
-                                      style: AppTypography.subheadline.copyWith(
-                                        color: ext.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              SizedBox(
-                                height: isMini ? AppSpacing.md : AppSpacing.lg,
-                              ),
-
-                              // Form panel
-                              SleraCard.elevated(
-                                padding: EdgeInsets.all(
-                                  isMini
-                                      ? AppSpacing.md
-                                      : AppSpacing.cardPadding,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // EMAIL FIELD
-                                    _buildTextField(
-                                      controller: _emailController,
-                                      labelText: t.email,
-                                      errorText: _emailError,
-                                      icon: AppIcons.mail,
-                                      keyboardType: TextInputType.emailAddress,
-                                      onChanged: (_) {
-                                        if (_emailError != null) {
-                                          setState(() => _emailError = null);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(height: AppSpacing.md),
-
-                                    // REGISTRATION ADDITIONAL FIELDS
-                                    AnimatedSize(
-                                      duration: AppAnimations.medium,
-                                      curve: AppAnimations.emphasized,
-                                      alignment: Alignment.topCenter,
-                                      child: !_isLogin
-                                          ? Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: AppSpacing.xs,
-                                              ),
-                                              child: Column(
-                                                children: [
-                                                  _buildTextField(
-                                                    controller:
-                                                        _usernameController,
-                                                    labelText: t.username,
-                                                    errorText: _usernameError,
-                                                    icon: AppIcons.at,
-                                                    onChanged: (_) {
-                                                      if (_usernameError !=
-                                                          null) {
-                                                        setState(
-                                                          () => _usernameError =
-                                                              null,
-                                                        );
-                                                      }
-                                                    },
-                                                  ),
-                                                  const SizedBox(
-                                                    height: AppSpacing.md,
-                                                  ),
-                                                  _buildTextField(
-                                                    controller:
-                                                        _displayNameController,
-                                                    labelText: t.displayName,
-                                                    icon: AppIcons.profile,
-                                                  ),
-                                                  const SizedBox(
-                                                    height: AppSpacing.md,
-                                                  ),
-                                                ],
-                                              ),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-
-                                    // PASSWORD FIELD
-                                    _buildTextField(
-                                      controller: _passwordController,
-                                      labelText: t.password,
-                                      errorText: _passwordError,
-                                      icon: AppIcons.lock,
-                                      obscureText: _isObscured,
-                                      onChanged: (_) {
-                                        setState(() {
-                                          _passwordError = null;
-                                          if (_passwordConfirmError != null) {
-                                            _passwordConfirmError = null;
-                                          }
-                                        });
-                                      },
-                                      suffixIcon: SleraIconButton.ghost(
-                                        appIcon: _isObscured
-                                            ? AppIcons.eyeSlash
-                                            : AppIcons.eye,
-                                        size: SleraIconButtonSize.small,
-                                        iconColor: ext.textTertiary,
-                                        onPressed: () => setState(
-                                          () => _isObscured = !_isObscured,
-                                        ),
-                                      ),
-                                    ),
-                                    if (!_isLogin) ...[
-                                      _buildPasswordRequirements(locale, ext),
-                                    ],
-
-                                    // CONFIRM PASSWORD (REGISTER ONLY)
-                                    if (!_isLogin) ...[
                                       const SizedBox(height: AppSpacing.md),
-                                      _buildTextField(
-                                        controller: _passwordConfirmController,
-                                        labelText: t.confirmPassword,
-                                        errorText: _passwordConfirmError,
-                                        icon: AppIcons.lockShield,
-                                        obscureText: _isObscured,
-                                        suffixIcon: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (_passwordConfirmController
-                                                .text
-                                                .isNotEmpty) ...[
-                                              AppIcon(
+                                      Text(
+                                        _isLogin
+                                            ? t.logInToYourAccount
+                                            : t.createANewAccount,
+                                        textAlign: TextAlign.center,
+                                        style: AppTypography.title2Emphasized
+                                            .copyWith(color: ext.textPrimary),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        _isLogin
+                                            ? t.authLoginSubtitle
+                                            : t.authRegisterSubtitle,
+                                        textAlign: TextAlign.center,
+                                        style: AppTypography.subheadline
+                                            .copyWith(
+                                              color: ext.textSecondary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.lg),
+
+                                      // Gliding Login / Register switcher
+                                      SleraSegmentedControl<bool>(
+                                        expand: true,
+                                        value: _isLogin,
+                                        onChanged: isLoading
+                                            ? (_) {}
+                                            : (next) {
+                                                notifier.clearError();
                                                 _passwordConfirmController
-                                                            .text ==
-                                                        _passwordController.text
-                                                    ? AppIcons.checkCircle
-                                                    : AppIcons.close,
-                                                selected: true,
-                                                size: AppIconSize.inline,
-                                                color:
-                                                    _passwordConfirmController
-                                                            .text ==
-                                                        _passwordController.text
-                                                    ? ext.successText
-                                                    : ext.errorText,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.xs,
-                                              ),
-                                            ],
-                                            SleraIconButton.ghost(
-                                              appIcon: _isObscured
-                                                  ? AppIcons.eyeSlash
-                                                  : AppIcons.eye,
-                                              size: SleraIconButtonSize.small,
-                                              iconColor: ext.textTertiary,
-                                              onPressed: () => setState(
-                                                () =>
-                                                    _isObscured = !_isObscured,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        onChanged: (_) {
-                                          setState(() {
-                                            _passwordConfirmError = null;
-                                          });
-                                        },
-                                      ),
-                                      _buildConfirmPasswordStatus(locale, ext),
-                                    ],
-
-                                    if (!_isLogin) ...[
-                                      const SizedBox(height: AppSpacing.md),
-                                      Row(
-                                        children: [
-                                          Checkbox(
-                                            value: _agreeToTerms,
-                                            activeColor: AppColors.primary,
-                                            onChanged: (val) {
-                                              setState(() {
-                                                _agreeToTerms = val ?? false;
-                                              });
-                                            },
+                                                    .clear();
+                                                setState(() => _isLogin = next);
+                                              },
+                                        options: [
+                                          SleraSegmentedOption(
+                                            value: true,
+                                            label: t.login,
                                           ),
-                                          Expanded(
-                                            child: _buildLegalLinksWrap(
-                                              context: context,
-                                              locale: locale,
-                                              ext: ext,
-                                              prefix: locale.languageCode == 'id'
-                                                  ? 'Saya menyetujui '
-                                                  : 'I agree to the ',
-                                            ),
+                                          SleraSegmentedOption(
+                                            value: false,
+                                            label: t.createAccount,
                                           ),
                                         ],
                                       ),
-                                    ] else ...[
-                                      const SizedBox(height: AppSpacing.md),
-                                      _buildLegalLinksWrap(
-                                        context: context,
-                                        locale: locale,
-                                        ext: ext,
-                                        prefix: locale.languageCode == 'id'
-                                            ? 'Dengan masuk, Anda menyetujui '
-                                            : 'By signing in, you agree to the ',
-                                      ),
-                                    ],
+                                      const SizedBox(height: AppSpacing.lg),
 
-                                    // Server-side Error Display
-                                    if (serverError != null) ...[
+                                      // Single clean form (no nested card)
+                                      _buildTextField(
+                                        controller: _emailController,
+                                        labelText: t.email,
+                                        errorText: _emailError,
+                                        icon: AppIcons.mail,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        onChanged: (_) {
+                                          if (_emailError != null) {
+                                            setState(() => _emailError = null);
+                                          }
+                                        },
+                                      ),
                                       const SizedBox(height: AppSpacing.md),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.md,
-                                          vertical: AppSpacing.sm,
+
+                                      if (reduceMotion)
+                                        registrationFields
+                                      else
+                                        AnimatedSize(
+                                          duration: AppAnimations.medium,
+                                          curve: AppAnimations.springCurve,
+                                          alignment: Alignment.topCenter,
+                                          child: registrationFields,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: ext.errorBg,
-                                          borderRadius: AppRadius.smRadius,
-                                          border: Border.all(
-                                            color: ext.errorText.withValues(
-                                              alpha: 0.25,
-                                            ),
+
+                                      _buildTextField(
+                                        controller: _passwordController,
+                                        labelText: t.password,
+                                        errorText: _passwordError,
+                                        icon: AppIcons.lock,
+                                        obscureText: _isObscured,
+                                        onChanged: (_) {
+                                          setState(() {
+                                            _passwordError = null;
+                                            if (_passwordConfirmError != null) {
+                                              _passwordConfirmError = null;
+                                            }
+                                          });
+                                        },
+                                        suffixIcon: SleraIconButton.ghost(
+                                          appIcon: _isObscured
+                                              ? AppIcons.eyeSlash
+                                              : AppIcons.eye,
+                                          size: SleraIconButtonSize.small,
+                                          iconColor: ext.textTertiary,
+                                          onPressed: () => setState(
+                                            () => _isObscured = !_isObscured,
                                           ),
                                         ),
-                                        child: Row(
+                                      ),
+
+                                      if (!_isLogin) ...[
+                                        _buildPasswordRequirements(locale, ext),
+                                        const SizedBox(height: AppSpacing.md),
+                                        _buildTextField(
+                                          controller:
+                                              _passwordConfirmController,
+                                          labelText: t.confirmPassword,
+                                          errorText: _passwordConfirmError,
+                                          icon: AppIcons.lockShield,
+                                          obscureText: _isObscured,
+                                          suffixIcon: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (_passwordConfirmController
+                                                  .text
+                                                  .isNotEmpty) ...[
+                                                AppIcon(
+                                                  _passwordConfirmController
+                                                              .text ==
+                                                          _passwordController
+                                                              .text
+                                                      ? AppIcons.checkCircle
+                                                      : AppIcons.close,
+                                                  selected: true,
+                                                  size: AppIconSize.inline,
+                                                  color:
+                                                      _passwordConfirmController
+                                                                  .text ==
+                                                              _passwordController
+                                                                  .text
+                                                      ? ext.successText
+                                                      : ext.errorText,
+                                                ),
+                                                const SizedBox(
+                                                  width: AppSpacing.xs,
+                                                ),
+                                              ],
+                                              SleraIconButton.ghost(
+                                                appIcon: _isObscured
+                                                    ? AppIcons.eyeSlash
+                                                    : AppIcons.eye,
+                                                size: SleraIconButtonSize.small,
+                                                iconColor: ext.textTertiary,
+                                                onPressed: () => setState(
+                                                  () => _isObscured =
+                                                      !_isObscured,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          onChanged: (_) {
+                                            setState(() {
+                                              _passwordConfirmError = null;
+                                            });
+                                          },
+                                        ),
+                                        _buildConfirmPasswordStatus(
+                                          locale,
+                                          ext,
+                                        ),
+                                      ],
+
+                                      const SizedBox(height: AppSpacing.md),
+
+                                      if (!_isLogin)
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(
+                                              () => _agreeToTerms =
+                                                  !_agreeToTerms,
+                                            );
+                                          },
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              AnimatedContainer(
+                                                duration: AppAnimations.resolve(
+                                                  context,
+                                                  AppAnimations.fast,
+                                                ),
+                                                curve:
+                                                    AppAnimations.springCurve,
+                                                width: 22,
+                                                height: 22,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: _agreeToTerms
+                                                      ? AppColors.primary
+                                                      : ext.surfaceAltColor,
+                                                  border: Border.all(
+                                                    color: _agreeToTerms
+                                                        ? AppColors.primary
+                                                        : ext.borderHairline,
+                                                    width: 1.2,
+                                                  ),
+                                                ),
+                                                child: _agreeToTerms
+                                                    ? const Center(
+                                                        child: AppIcon(
+                                                          AppIcons.checkCircle,
+                                                          selected: true,
+                                                          size: 13,
+                                                          color: AppColors
+                                                              .textOnPrimary,
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: _buildLegalLinksWrap(
+                                                  context: context,
+                                                  locale: locale,
+                                                  ext: ext,
+                                                  prefix:
+                                                      locale.languageCode ==
+                                                          'id'
+                                                      ? 'Saya menyetujui '
+                                                      : 'I agree to the ',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      else
+                                        _buildLegalLinksWrap(
+                                          context: context,
+                                          locale: locale,
+                                          ext: ext,
+                                          prefix: locale.languageCode == 'id'
+                                              ? 'Dengan masuk, Anda menyetujui '
+                                              : 'By signing in, you agree to the ',
+                                        ),
+
+                                      if (serverError != null) ...[
+                                        const SizedBox(height: AppSpacing.md),
+                                        SleraStatusBanner(
+                                          message: serverError,
+                                          tone: SleraStatusTone.error,
+                                        ),
+                                      ],
+                                      const SizedBox(height: AppSpacing.lg),
+
+                                      SleraButton.filled(
+                                        width: double.infinity,
+                                        label: _isLogin
+                                            ? t.login
+                                            : t.createAccount,
+                                        onPressed: isLoading
+                                            ? null
+                                            : () {
+                                                HapticFeedback.mediumImpact();
+                                                _submit();
+                                              },
+                                      ),
+
+                                      const SizedBox(height: AppSpacing.lg),
+
+                                      LayoutBuilder(
+                                        builder: (context, constraints) => Row(
                                           children: [
-                                            AppIcon(
-                                              AppIcons.error,
-                                              selected: true,
-                                              color: ext.errorText,
-                                              size: AppIconSize.control,
+                                            Expanded(
+                                              child: Divider(
+                                                color: ext.dividerColor,
+                                              ),
                                             ),
-                                            const SizedBox(
-                                              width: AppSpacing.sm,
+                                            ConstrainedBox(
+                                              constraints: BoxConstraints(
+                                                maxWidth: math.max(
+                                                  0.0,
+                                                  constraints.maxWidth - 48,
+                                                ),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                    ),
+                                                child: Text(
+                                                  t.orContinueWith,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTypography.caption1
+                                                      .copyWith(
+                                                        color: ext.textTertiary,
+                                                      ),
+                                                ),
+                                              ),
                                             ),
                                             Expanded(
-                                              child: Text(
-                                                serverError,
-                                                style: AppTypography
-                                                    .footnoteEmphasized
-                                                    .copyWith(
-                                                      color: ext.errorText,
-                                                    ),
+                                              child: Divider(
+                                                color: ext.dividerColor,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                    ],
-                                    const SizedBox(height: AppSpacing.lg),
+                                      const SizedBox(height: AppSpacing.md),
 
-                                    // SUBMIT CTA BUTTON
-                                    SleraButton.filled(
-                                      width: double.infinity,
-                                      label: _isLogin
-                                          ? t.login
-                                          : t.createAccount,
-                                      onPressed: isLoading
-                                          ? null
-                                          : () {
-                                              HapticFeedback.mediumImpact();
-                                              _submit();
-                                            },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.xl),
-
-                              // Social continue text
-                              Center(
-                                child: Text(
-                                  t.orContinueWith,
-                                  style: AppTypography.caption1.copyWith(
-                                    color: ext.textTertiary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-
-                              // SOCIAL BUTTONS (Apple Sign-In hidden pending Apple credentials)
-                              _buildSocialButton(
-                                iconPath: AppConstants.google,
-                                label: t.brandGoogle,
-                                isLoading: _isGoogleLoading,
-                                onPressed: isLoading
-                                    ? null
-                                    : () async {
-                                        HapticFeedback.lightImpact();
-                                        setState(() => _isGoogleLoading = true);
-                                        try {
-                                          await notifier.signInGoogle();
-                                        } finally {
-                                          if (mounted) {
-                                            setState(
-                                              () => _isGoogleLoading = false,
-                                            );
-                                          }
-                                        }
-                                      },
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-
-                              // FORGOT PASSWORD
-                              if (_isLogin)
-                                Center(
-                                  child: SleraButton.ghost(
-                                    label: t.forgotPassword,
-                                    foregroundColor: ext.primaryText,
-                                    onPressed: () =>
-                                        context.push(RouteNames.forgotPassword),
-                                  ),
-                                ),
-
-                              // SWITCH MODE CTA
-                              Center(
-                                child: SleraButton.ghost(
-                                  onPressed: isLoading
-                                      ? null
-                                      : () {
-                                          HapticFeedback.lightImpact();
-                                          notifier.clearError();
-                                          _passwordConfirmController.clear();
-                                          setState(() => _isLogin = !_isLogin);
-                                        },
-                                  child: Text.rich(
-                                    TextSpan(
-                                      style: AppTypography.footnote.copyWith(
-                                        color: ext.textPrimary,
+                                      _buildSocialButton(
+                                        iconPath: AppConstants.google,
+                                        label: t.brandGoogle,
+                                        isLoading: _isGoogleLoading,
+                                        onPressed: isLoading
+                                            ? null
+                                            : () async {
+                                                HapticFeedback.lightImpact();
+                                                setState(
+                                                  () => _isGoogleLoading = true,
+                                                );
+                                                try {
+                                                  await notifier.signInGoogle();
+                                                } finally {
+                                                  if (mounted) {
+                                                    setState(
+                                                      () => _isGoogleLoading =
+                                                          false,
+                                                    );
+                                                  }
+                                                }
+                                              },
                                       ),
-                                      children: [
-                                        TextSpan(
-                                          text: _isLogin
-                                              ? "${t.dontHaveAnAccount.split('?').first}? "
-                                              : "${t.alreadyHaveAnAccount.split('?').first}? ",
-                                          style: AppTypography.footnote
-                                              .copyWith(
-                                                color: ext.textSecondary,
-                                              ),
-                                        ),
-                                        TextSpan(
-                                          text: _isLogin
-                                              ? t.createAccount
-                                              : t.login,
-                                          style: AppTypography
-                                              .footnoteEmphasized
-                                              .copyWith(color: ext.primaryText),
+
+                                      if (_isLogin) ...[
+                                        const SizedBox(height: AppSpacing.sm),
+                                        Center(
+                                          child: SleraButton.ghost(
+                                            label: t.forgotPassword,
+                                            foregroundColor: ext.primaryText,
+                                            onPressed: () => context.push(
+                                              RouteNames.forgotPassword,
+                                            ),
+                                          ),
                                         ),
                                       ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                height: isMini
-                                    ? AppSpacing.md
-                                    : AppSpacing.lg,
-                              ),
                                     ],
                                   ),
                                 ),
@@ -614,14 +581,57 @@ class _AuthPageState extends ConsumerState<AuthPage>
                   );
                 },
               ),
-            ),
 
-            // LOADING OVERLAY
-            if (isLoading)
-              Positioned.fill(
-                child: AppleLoadingOverlay(message: t.loading),
+              // Floating Liquid-Glass Top AppBar
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SleraLiquidAppBar(
+                  maxWidth: 460,
+                  outerHorizontalPadding: isMini ? 12 : AppSpacing.md,
+                  innerHorizontalPadding: 8,
+                  leading: SleraBackButton(
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(RouteNames.landing);
+                      }
+                    },
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SleraSegmentedControl<String>(
+                        compact: true,
+                        value: locale.languageCode == 'id' ? 'id' : 'en',
+                        onChanged: (next) =>
+                            settingsNotifier.setLocale(Locale(next)),
+                        options: const [
+                          SleraSegmentedOption(value: 'id', label: 'ID'),
+                          SleraSegmentedOption(value: 'en', label: 'EN'),
+                        ],
+                      ),
+                      const SizedBox(width: 6),
+                      SleraIconButton.tonal(
+                        appIcon: isDarkMode ? AppIcons.sun : AppIcons.moon,
+                        size: SleraIconButtonSize.small,
+                        onPressed: () => settingsNotifier.setThemeMode(
+                          isDarkMode ? ThemeMode.light : ThemeMode.dark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-          ],
+
+              if (isLoading)
+                Positioned.fill(
+                  child: AppleLoadingOverlay(message: t.loading),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -657,9 +667,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
     bool isLoading = false,
   }) {
     final ext = AppThemeExtension.of(context);
-
     return SleraButton.outlined(
-      backgroundColor: ext.surfaceElevatedColor,
+      backgroundColor: ext.surfaceAltColor,
       onPressed: isLoading ? null : onPressed,
       isLoading: isLoading,
       child: Row(
@@ -743,14 +752,12 @@ class _AuthPageState extends ConsumerState<AuthPage>
     }
 
     setState(() {});
-
     if (hasError) return;
 
     if (_isLogin) {
       await notifier.signInEmail(email, password);
     } else {
       if (!_agreeToTerms) {
-        final t = AppLocalizations.of(context)!;
         SleraToast.error(context, t.errorMustAgreeTerms);
         return;
       }
@@ -832,20 +839,12 @@ class _AuthPageState extends ConsumerState<AuthPage>
   Widget _buildPasswordRequirements(Locale locale, AppThemeExtension ext) {
     final t = AppLocalizations.of(context)!;
     final password = _passwordController.text;
-
-    final hasLen = PasswordPolicy.hasMinLength(password);
-    final hasUpper = PasswordPolicy.hasUppercase(password);
-    final hasNum = PasswordPolicy.hasNumber(password);
-    final hasSpec = PasswordPolicy.hasSpecialChar(password);
-
     final reqs = [
-      (hasLen, t.authReqMinLength),
-      (hasUpper, t.authReqUppercase),
-      (hasNum, t.authReqNumber),
-      (hasSpec, t.authReqSymbol),
+      (PasswordPolicy.hasMinLength(password), t.authReqMinLength),
+      (PasswordPolicy.hasUppercase(password), t.authReqUppercase),
+      (PasswordPolicy.hasNumber(password), t.authReqNumber),
+      (PasswordPolicy.hasSpecialChar(password), t.authReqSymbol),
     ];
-
-    final mutedColor = ext.textTertiary;
 
     return Padding(
       padding: const EdgeInsets.only(
@@ -857,8 +856,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: reqs.map((req) {
           final isMet = req.$1;
-          final label = req.$2;
-          final color = isMet ? ext.successText : mutedColor;
+          final color = isMet ? ext.successText : ext.textTertiary;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
             child: Row(
@@ -875,13 +873,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
                         height: AppIconSize.inline,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: mutedColor, width: 1.5),
+                          border: Border.all(
+                            color: ext.textTertiary,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                 const SizedBox(width: AppSpacing.xs6),
                 Expanded(
                   child: Text(
-                    label,
+                    req.$2,
                     style:
                         (isMet
                                 ? AppTypography.caption1Emphasized

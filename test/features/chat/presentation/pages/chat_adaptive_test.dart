@@ -19,6 +19,7 @@ import 'package:slera/features/profile/domain/entities/user_profile.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
 import 'package:slera/features/social/presentation/providers/social_actions_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/ds/slera_page_header.dart';
 import 'package:slera/shared/widgets/layout/slera_breakpoints.dart';
 import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
@@ -282,7 +283,7 @@ void main() {
         )!;
         expect(tester.takeException(), isNull);
         expect(find.text(t.chatSelectConversationTitle), findsNothing);
-        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(SleraSliverAppBar), findsOneWidget);
       }
     });
   });

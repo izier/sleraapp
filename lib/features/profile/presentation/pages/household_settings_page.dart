@@ -12,6 +12,7 @@ import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/sharing/share_card_service.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
@@ -155,10 +156,24 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     return _HouseholdSettingsShell(
       title: t.householdSettings,
       embedded: isEmbedded,
-      standaloneAppBar: false,
+      standaloneAppBar: !householdAsync.hasValue || householdAsync.hasError,
       child: householdAsync.when(
         loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (_, _) => const Center(child: AppleLoadingIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.screenPadding),
+            child: AppEmptyState.error(
+              title: t.errorSomethingWentWrong,
+              message: e.toString(),
+              action: SleraButton.outlined(
+                label: t.tryAgain,
+                onPressed: () => ref.invalidate(
+                  householdDocProvider(user.currentHouseholdId!),
+                ),
+              ),
+            ),
+          ),
+        ),
         data: (rawData) {
           final data = rawData ?? const <String, dynamic>{};
           final memberIds = List<String>.from(data['memberIds'] ?? []);
@@ -171,13 +186,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
             ),
             slivers: [
               if (!isEmbedded)
-                SliverAppBar.large(
-                  backgroundColor: AppThemeExtension.of(context).bgColor,
-                  surfaceTintColor: AppColors.transparent,
-                  scrolledUnderElevation: 0,
-                  leadingWidth: SleraBackButton.appBarLeadingWidth,
+                SleraSliverAppBar(
                   leading: const SleraBackButton(),
-                  title: Text(t.householdSettings),
+                  title: t.householdSettings,
                 ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
@@ -780,10 +791,9 @@ class _HouseholdSettingsShell extends StatelessWidget {
 
     return Scaffold(
       appBar: standaloneAppBar
-          ? AppBar(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+          ? SleraDesktopAppBar(
               leading: const SleraBackButton(),
-              title: Text(title),
+              title: title,
             )
           : null,
       body: child,

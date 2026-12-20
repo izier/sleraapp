@@ -12,6 +12,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/kitchen_quantity_stepper.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
@@ -19,7 +20,6 @@ import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
-import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
@@ -177,64 +177,51 @@ class PantryListContent extends ConsumerStatefulWidget {
     PantryItem item, // Explicit type for clarity
     AppLocalizations t,
   ) {
-    AppBottomSheet.show<void>(
+    AppBottomSheet.showActionMenu(
       context: context,
       title: t.menu,
       useNavbarPadding: true,
-      child: Builder(
-        builder: (menuContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.send,
-              title: t.sendToChatAction,
-              onTap: () {
-                Navigator.pop(menuContext);
-                ShareToChatSheet.show(
-                  context,
-                  content: ShareablePantryItemContent(
-                    name: item.name,
-                    amount: item.amount,
-                    unit: item.unit,
-                  ),
-                );
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.edit,
-              title: t.edit,
-              onTap: () {
-                Navigator.pop(menuContext);
-                _showManualEditSheet(context, ref, item, t);
-              },
-            ),
-            SleraListTile(
-              contentPadding: EdgeInsets.zero,
-              leadingIcon: AppIcons.delete,
-              title: t.delete,
-              destructive: true,
-              onTap: () async {
-                final user = ref.read(authStateProvider).value;
-                Navigator.of(menuContext, rootNavigator: true).pop(); // Dismiss menu immediately
-                if (user != null) {
-                  try {
-                    final householdId = await resolvePantryHouseholdId(user);
-                    await ref
-                        .read(pantryRepositoryProvider)
-                        .deleteLine(householdId: householdId, lineId: item.id);
-                  } catch (e) {
-                    if (context.mounted) {
-                      SleraToast.error(context, e.toString());
-                    }
-                  }
-                }
-              },
-            ),
-          ],
+      items: [
+        SleraActionSheetItem(
+          appIcon: AppIcons.send,
+          title: t.sendToChatAction,
+          onTap: () {
+            ShareToChatSheet.show(
+              context,
+              content: ShareablePantryItemContent(
+                name: item.name,
+                amount: item.amount,
+                unit: item.unit,
+              ),
+            );
+          },
         ),
-      ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.edit,
+          title: t.edit,
+          onTap: () => _showManualEditSheet(context, ref, item, t),
+        ),
+        SleraActionSheetItem(
+          appIcon: AppIcons.delete,
+          title: t.delete,
+          destructive: true,
+          onTap: () async {
+            final user = ref.read(authStateProvider).value;
+            if (user != null) {
+              try {
+                final householdId = await resolvePantryHouseholdId(user);
+                await ref
+                    .read(pantryRepositoryProvider)
+                    .deleteLine(householdId: householdId, lineId: item.id);
+              } catch (e) {
+                if (context.mounted) {
+                  SleraToast.error(context, e.toString());
+                }
+              }
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -416,8 +403,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           (
             name: line.displayName,
             quantity: line.quantityValue > 0
-                ? line.quantityValue.toString()
-                : '1',
+                ? (line.quantityUnit.trim().isNotEmpty
+                      ? '${line.quantityValue} ${line.quantityUnit.trim()}'
+                      : line.quantityValue.toString())
+                : (line.quantityUnit.trim().isNotEmpty
+                      ? '1 ${line.quantityUnit.trim()}'
+                      : '1'),
             category: line.category.isNotEmpty ? line.category : null,
             storageType: line.storageType.isNotEmpty ? line.storageType : null,
             price: null,
@@ -449,7 +440,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     final t = AppLocalizations.of(context)!;
     final prevLine = line;
 
-    final newQty = (line.quantityValue > 1.0) ? line.quantityValue - 1.0 : 0.0;
+    final newQty = KitchenQuantityStepper.decrement(
+      line.quantityValue,
+      line.quantityUnit,
+    );
     final newStatus = newQty <= 0 ? 'empty' : (line.status ?? 'in_stock');
     final newConfidence = newQty <= 0 ? 0.0 : line.quantityConfidence;
 
@@ -520,6 +514,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           .deleteLine(householdId: householdId, lineId: line.id);
     } catch (e, st) {
       debugPrint('[PantryListContent] _discardLeftover error: $e\n$st');
+      if (mounted) {
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.errorSomethingWentWrong,
+        );
+      }
     }
   }
 
@@ -551,6 +551,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           );
     } catch (e, st) {
       debugPrint('[PantryListContent] _finishAllLeftover error: $e\n$st');
+      if (mounted) {
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.errorSomethingWentWrong,
+        );
+      }
     }
   }
 
@@ -1373,6 +1379,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           AppEmptyState.error(
             title: t.errorSomethingWentWrong,
             message: e.toString(),
+            action: SleraButton.outlined(
+              label: t.tryAgain,
+              onPressed: () => ref.invalidate(pantryLinesProvider),
+            ),
           ),
         ],
       ),

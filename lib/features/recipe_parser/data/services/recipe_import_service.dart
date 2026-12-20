@@ -269,6 +269,9 @@ class RecipeImportService {
   Future<Map<String, dynamic>> scrapeVideoMetadata(
     String url, {
     String? sharedText,
+    String? creditLedgerId,
+    String? creditAccountId,
+    String? creditPeriodId,
   }) async {
     final detectedPlatform =
         WebRecipeExtractor.videoPlatformForUrl(url) ?? 'web';
@@ -294,6 +297,12 @@ class RecipeImportService {
           'url': url,
           if (sharedText != null && sharedText.trim().isNotEmpty)
             'sharedText': sharedText.trim(),
+          if (creditLedgerId != null && creditLedgerId.trim().isNotEmpty)
+            'creditLedgerId': creditLedgerId.trim(),
+          if (creditAccountId != null && creditAccountId.trim().isNotEmpty)
+            'creditAccountId': creditAccountId.trim(),
+          if (creditPeriodId != null && creditPeriodId.trim().isNotEmpty)
+            'creditPeriodId': creditPeriodId.trim(),
         },
         options: Options(
           headers: await _headers(idToken),

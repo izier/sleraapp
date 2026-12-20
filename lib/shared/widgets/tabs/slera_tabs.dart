@@ -11,6 +11,7 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../ds/slera_liquid_glass.dart';
 import '../layout/slera_breakpoints.dart';
 
 /// Item configuration for a [SleraTabBar].
@@ -110,9 +111,10 @@ class SleraTabBar<T extends Object> extends StatelessWidget
 
     final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final containerBg = ext.surfaceAltColor;
-    final activeThumbColor = isDark ? ext.surfaceElevatedColor : ext.cardColor;
+    final activeThumbColor = ext.surfaceElevatedColor.withValues(
+      alpha: isDark ? 0.88 : 0.92,
+    );
+    final activeThumbBorder = isDark ? ext.glassBorder : ext.borderHairline;
 
     final double animValue;
     final int activeIndex;
@@ -137,6 +139,9 @@ class SleraTabBar<T extends Object> extends StatelessWidget
         controller: controller,
         animValue: animValue,
         activeIndex: activeIndex,
+        activeThumbColor: activeThumbColor,
+        activeThumbBorder: activeThumbBorder,
+        isDark: isDark,
         ext: ext,
       );
       if (padding != null) {
@@ -219,24 +224,28 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           decoration: BoxDecoration(
             color: activeThumbColor,
             borderRadius: AppRadius.pillRadius,
+            border: Border.all(color: activeThumbBorder, width: 0.7),
             boxShadow: isDark
                 ? AppShadows.tabThumbDark
                 : AppShadows.tabThumbLight,
           ),
         );
 
-        return Container(
+        return SleraLiquidGlass(
+          isPill: true,
+          blur: 22.0,
           width: double.infinity,
-          height: height,
-          decoration: BoxDecoration(
-            color: containerBg,
-            borderRadius: AppRadius.buttonRadius,
-            border: Border.all(color: ext.borderHairline, width: borderWidth),
-          ),
+          constraints: const BoxConstraints(minHeight: height),
+          borderWidth: borderWidth,
           padding: const EdgeInsets.all(innerPadding),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
+          shadows: isDark
+              ? AppShadows.floatingNavDark
+              : AppShadows.floatingNav,
+          child: SizedBox(
+            height: height - (innerPadding * 2) - (borderWidth * 2),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
               if (controller != null)
                 Positioned(
                   left: thumbLeft,
@@ -315,7 +324,8 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                   );
                 }),
               ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -497,67 +507,101 @@ class SleraTabBar<T extends Object> extends StatelessWidget
     required TabController? controller,
     required double animValue,
     required int activeIndex,
+    required Color activeThumbColor,
+    required Color activeThumbBorder,
+    required bool isDark,
     required AppThemeExtension ext,
   }) {
-    return Container(
+    const double innerPadding = 3.0;
+    const double borderWidth = 0.9;
+    final alignmentX = items.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * animValue / (items.length - 1));
+    final thumbWidget = DecoratedBox(
+      decoration: BoxDecoration(
+        color: activeThumbColor,
+        borderRadius: AppRadius.pillRadius,
+        border: Border.all(color: activeThumbBorder, width: 0.7),
+        boxShadow: isDark ? AppShadows.tabThumbDark : AppShadows.tabThumbLight,
+      ),
+    );
+
+    return SleraLiquidGlass(
+      isPill: true,
+      blur: 22.0,
       width: double.infinity,
+      borderWidth: borderWidth,
       constraints: const BoxConstraints(minHeight: height),
-      decoration: showDesktopDivider
-          ? BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: ext.borderHairline, width: 0.5),
-              ),
-            )
-          : null,
-      child: Align(
-        alignment: desktopAlignment,
-        heightFactor: 1.0,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(items.length, (i) {
-              final double tabActivation = controller != null
-                  ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
-                  : (i == activeIndex ? 1.0 : 0.0);
-              final item = items[i];
-
-              void handleTap() {
-                HapticFeedback.selectionClick();
-                if (controller != null) {
-                  controller.animateTo(i);
-                } else {
-                  onChanged?.call(item.value);
-                }
-              }
-
-              Widget buildTab(double animT) {
-                return _DesktopTabButton(
-                  item: item,
-                  activation: animT,
-                  isSelected: i == activeIndex,
-                  ext: ext,
-                  onTap: handleTap,
-                );
-              }
-
-              final tabWidget = controller != null
-                  ? buildTab(tabActivation)
-                  : TweenAnimationBuilder<double>(
-                      tween: Tween<double>(end: tabActivation),
+      padding: const EdgeInsets.all(innerPadding),
+      shadows: isDark
+          ? AppShadows.floatingNavDark
+          : AppShadows.floatingNav,
+      child: SizedBox(
+        height: height - (innerPadding * 2) - (borderWidth * 2),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: controller != null
+                  ? Align(
+                      alignment: Alignment(alignmentX, 0),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / items.length,
+                        heightFactor: 1,
+                        child: thumbWidget,
+                      ),
+                    )
+                  : AnimatedAlign(
                       duration: AppAnimations.medium,
-                      curve: AppAnimations.emphasized,
-                      builder: (context, val, _) => buildTab(val),
-                    );
+                      curve: AppAnimations.springCurve,
+                      alignment: Alignment(alignmentX, 0),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / items.length,
+                        heightFactor: 1,
+                        child: thumbWidget,
+                      ),
+                    ),
+            ),
+            Row(
+              children: List.generate(items.length, (i) {
+                final double tabActivation = controller != null
+                    ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
+                    : (i == activeIndex ? 1.0 : 0.0);
+                final item = items[i];
 
-              if (i == items.length - 1) return tabWidget;
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.xs),
-                child: tabWidget,
-              );
-            }),
-          ),
+                void handleTap() {
+                  HapticFeedback.selectionClick();
+                  if (controller != null) {
+                    controller.animateTo(i);
+                  } else {
+                    onChanged?.call(item.value);
+                  }
+                }
+
+                final tabWidget = controller != null
+                    ? _DesktopTabButton(
+                        item: item,
+                        activation: tabActivation,
+                        isSelected: i == activeIndex,
+                        ext: ext,
+                        onTap: handleTap,
+                      )
+                    : TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: tabActivation),
+                        duration: AppAnimations.medium,
+                        curve: AppAnimations.emphasized,
+                        builder: (context, val, _) => _DesktopTabButton(
+                          item: item,
+                          activation: val,
+                          isSelected: i == activeIndex,
+                          ext: ext,
+                          onTap: handleTap,
+                        ),
+                      );
+
+                return Expanded(child: tabWidget);
+              }),
+            ),
+          ],
         ),
       ),
     );
@@ -631,9 +675,6 @@ class _DesktopTabButtonState<T extends Object>
     final effectiveColor =
         Color.lerp(ext.textSecondary, ext.textPrimary, curvedT) ??
         ext.textPrimary;
-    final indicatorColor =
-        Color.lerp(ext.primaryText, AppColors.primary, curvedT) ??
-        AppColors.primary;
     final effectiveStyle = AppTypography.subheadlineEmphasized.copyWith(
       color: effectiveColor,
     );
@@ -657,102 +698,76 @@ class _DesktopTabButtonState<T extends Object>
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: SleraTabBar.height),
-            child: Stack(
+            constraints: const BoxConstraints(
+              minHeight: SleraTabBar.height - 7.8,
+            ),
+            child: AnimatedContainer(
+              duration: AppAnimations.fast,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.base,
+                vertical: AppSpacing.xs6,
+              ),
+              decoration: BoxDecoration(
+                color: _isHovered && !widget.isSelected
+                    ? ext.surfaceAltColor.withValues(alpha: 0.45)
+                    : AppColors.transparent,
+                borderRadius: AppRadius.pillRadius,
+              ),
               alignment: Alignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xs,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (item.iconPair != null)
+                    AppIcon(
+                      item.iconPair!,
+                      selected: widget.isSelected,
+                      size: AppIconSize.inline,
+                      color: effectiveColor,
+                    )
+                  else if (item.svgAsset != null)
+                    AppIcon.svg(
+                      item.svgAsset!,
+                      size: AppIconSize.inline,
+                      color: effectiveColor,
+                    )
+                  else if (item.icon != null)
+                    Icon(
+                      item.icon,
+                      size: AppIconSize.inline,
+                      color: effectiveColor,
+                    ),
+                  if (item.icon != null ||
+                      item.svgAsset != null ||
+                      item.iconPair != null)
+                    const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: effectiveStyle,
                   ),
-                  child: AnimatedContainer(
-                    duration: AppAnimations.fast,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _isHovered
-                          ? ext.surfaceAltColor.withValues(alpha: 0.7)
-                          : AppColors.transparent,
-                      borderRadius: AppRadius.smRadius,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (item.iconPair != null)
-                          AppIcon(
-                            item.iconPair!,
-                            selected: widget.isSelected,
-                            size: AppIconSize.inline,
-                            color: effectiveColor,
-                          )
-                        else if (item.svgAsset != null)
-                          AppIcon.svg(
-                            item.svgAsset!,
-                            size: AppIconSize.inline,
-                            color: effectiveColor,
-                          )
-                        else if (item.icon != null)
-                          Icon(
-                            item.icon,
-                            size: AppIconSize.inline,
-                            color: effectiveColor,
-                          ),
-                        if (item.icon != null ||
-                            item.svgAsset != null ||
-                            item.iconPair != null)
-                          const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: effectiveStyle,
-                        ),
-                        if (item.badge != null) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
-                              vertical: AppSpacing.xxs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: AppRadius.pillRadius,
-                            ),
-                            child: Text(
-                              item.badge!,
-                              style: AppTypography.caption2Emphasized.copyWith(
-                                color: badgeTextColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                if (curvedT > 0.01)
-                  Positioned(
-                    left: AppSpacing.sm,
-                    right: AppSpacing.sm,
-                    bottom: 0,
-                    height: 2.0,
-                    child: Align(
-                      alignment: Alignment.center,
-                      child: FractionallySizedBox(
-                        widthFactor: curvedT,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: indicatorColor,
-                            borderRadius: AppRadius.pillRadius,
-                          ),
+                  if (item.badge != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xxs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: AppRadius.pillRadius,
+                      ),
+                      child: Text(
+                        item.badge!,
+                        style: AppTypography.caption2Emphasized.copyWith(
+                          color: badgeTextColor,
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
           ),
         ),

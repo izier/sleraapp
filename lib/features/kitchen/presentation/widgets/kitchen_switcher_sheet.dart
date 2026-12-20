@@ -11,6 +11,7 @@ import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
@@ -127,126 +128,117 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
     final canCreateMore = ownedCount < entitlement.maxKitchens;
     final isPro = user.subscriptionTier == SubscriptionTier.pro;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (households.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              child: Center(
-                child: Text(
-                  t.householdNoHousehold,
-                  style: AppTypography.subheadline.copyWith(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (households.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Center(
+              child: Text(
+                t.householdNoHousehold,
+                style: AppTypography.subheadline.copyWith(
+                  color: appTheme.textSecondary,
+                ),
+              ),
+            ),
+          )
+        else ...[
+          SleraGroupedSection(
+            header: t.yourKitchens,
+            dividerIndent: 68,
+            children: [
+              for (final household in households)
+                _KitchenTile(
+                  household: household,
+                  isActive: household.id == user.currentHouseholdId,
+                  isSwitching: _switchingId == household.id,
+                  currentUserId: user.id,
+                  onTap: () => _switchKitchen(household.id),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+
+        // Create Kitchen Action
+        if (canCreateMore) ...[
+          SleraButton.tonal(
+            width: double.infinity,
+            isLoading: _isCreating,
+            icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
+            label: t.createKitchen,
+            onPressed: _isCreating ? null : _showCreateDialog,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ] else if (!isPro) ...[
+          // Pro Upgrade Card
+          SleraCard.outlined(
+            borderColor: appTheme.tonalBorder,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.aiSparkles,
+                      color: appTheme.primaryText,
+                      size: AppIconSize.control,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        t.multiKitchenProTitle,
+                        style: AppTypography.subheadlineEmphasized.copyWith(
+                          color: appTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  t.multiKitchenProDescription,
+                  style: AppTypography.caption1.copyWith(
                     color: appTheme.textSecondary,
                   ),
                 ),
-              ),
-            )
-          else ...[
-            Text(
-              t.yourKitchens,
-              style: AppTypography.footnoteEmphasized.copyWith(
-                color: appTheme.textSecondary,
-              ),
+                const SizedBox(height: AppSpacing.sm),
+                SleraButton.filled(
+                  width: double.infinity,
+                  icon: const AppIcon(
+                    AppIcons.arrowUp,
+                    size: AppIconSize.inline,
+                    color: AppColors.textOnPrimary,
+                  ),
+                  label: t.upgradeToPro,
+                  onPressed: () => AppPaywallSheet.show(
+                    context,
+                    reason: t.multiKitchenProDescription,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            for (final household in households) ...[
-              _KitchenTile(
-                household: household,
-                isActive: household.id == user.currentHouseholdId,
-                isSwitching: _switchingId == household.id,
-                currentUserId: user.id,
-                onTap: () => _switchKitchen(household.id),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-            ],
-          ],
+          ),
           const SizedBox(height: AppSpacing.sm),
-
-          // Create Kitchen Action
-          if (canCreateMore) ...[
-            SleraButton.tonal(
-              width: double.infinity,
-              isLoading: _isCreating,
-              icon: const AppIcon(AppIcons.add, size: AppIconSize.inline),
-              label: t.createKitchen,
-              onPressed: _isCreating ? null : _showCreateDialog,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ] else if (!isPro) ...[
-            // Pro Upgrade Card
-            SleraCard.outlined(
-              borderColor: appTheme.tonalBorder,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      AppIcon(
-                        AppIcons.aiSparkles,
-                        color: appTheme.primaryText,
-                        size: AppIconSize.control,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          t.multiKitchenProTitle,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: appTheme.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    t.multiKitchenProDescription,
-                    style: AppTypography.caption1.copyWith(
-                      color: appTheme.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SleraButton.filled(
-                    width: double.infinity,
-                    icon: const AppIcon(
-                      AppIcons.arrowUp,
-                      size: AppIconSize.inline,
-                      color: AppColors.textOnPrimary,
-                    ),
-                    label: t.upgradeToPro,
-                    onPressed: () => AppPaywallSheet.show(
-                      context,
-                      reason: t.multiKitchenProDescription,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-
-          // Link to Manage Settings
-          SleraButton.outlined(
-            width: double.infinity,
-            icon: AppIcon(
-              AppIcons.settings,
-              size: AppIconSize.inline,
-              color: appTheme.primaryText,
-            ),
-            label: t.householdSettings,
-            onPressed: () {
-              Navigator.pop(context);
-              context.push(RouteNames.householdSettings);
-            },
-          ),
-          SizedBox(
-            height: MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
-          ),
         ],
-      ),
+
+        // Link to Manage Settings
+        SleraButton.outlined(
+          width: double.infinity,
+          icon: AppIcon(
+            AppIcons.settings,
+            size: AppIconSize.inline,
+            color: appTheme.primaryText,
+          ),
+          label: t.householdSettings,
+          onPressed: () {
+            Navigator.pop(context);
+            context.push(RouteNames.householdSettings);
+          },
+        ),
+      ],
     );
   }
 }
@@ -269,85 +261,56 @@ class _KitchenTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appTheme = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
     final isOwner = household.isOwner(currentUserId);
 
-    return SleraCard(
-      variant: isActive ? SleraCardVariant.tonal : SleraCardVariant.outlined,
-      borderColor: isActive ? appTheme.tonalBorder : appTheme.borderHairline,
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      onTap: isActive || isSwitching ? null : onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: isActive ? appTheme.tonalBg : appTheme.surfaceAltColor,
-              shape: BoxShape.circle,
-            ),
-            child: AppIcon(
-              AppIcons.home,
-              selected: isActive,
-              color: isActive ? appTheme.primaryText : appTheme.textSecondary,
-              size: AppIconSize.control,
-            ),
+    return SleraListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: isActive
+              ? appTheme.primaryText.withValues(alpha: isDark ? 0.18 : 0.12)
+              : appTheme.surfaceAltColor,
+          borderRadius: AppRadius.mdRadius,
+        ),
+        child: Center(
+          child: AppIcon(
+            AppIcons.home,
+            selected: isActive,
+            color: isActive ? appTheme.primaryText : appTheme.textSecondary,
+            size: AppIconSize.control,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        household.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.subheadlineEmphasized.copyWith(
-                          color: appTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (isActive) ...[
-                      const SizedBox(width: AppSpacing.xs),
+        ),
+      ),
+      title: household.name,
+      subtitle:
+          '${isOwner ? t.owner : t.members} • ${household.memberCount} member(s)',
+      trailing: isSwitching
+          ? const AppleLoadingIndicator.small()
+          : (isActive
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       SleraBadge(
                         label: t.activeKitchen,
                         tone: SleraBadgeTone.primary,
                         compact: true,
                         solid: true,
                       ),
+                      const SizedBox(width: AppSpacing.xs),
+                      AppIcon(
+                        AppIcons.checkCircle,
+                        selected: true,
+                        color: appTheme.primaryText,
+                        size: AppIconSize.control,
+                      ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  '${isOwner ? t.owner : t.members} • ${household.memberCount} member(s)',
-                  style: AppTypography.caption1.copyWith(
-                    color: appTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isSwitching)
-            const AppleLoadingIndicator.small()
-          else if (isActive)
-            AppIcon(
-              AppIcons.checkCircle,
-              selected: true,
-              color: appTheme.primaryText,
-              size: AppIconSize.control,
-            )
-          else
-            AppIcon(
-              AppIcons.forward,
-              color: appTheme.textTertiary,
-              size: AppIconSize.inline,
-            ),
-        ],
-      ),
+                  )
+                : null),
+      showChevron: !isActive && !isSwitching,
+      onTap: isActive || isSwitching ? null : onTap,
     );
   }
 }

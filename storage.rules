@@ -5,7 +5,35 @@ service firebase.storage {
     function isChatParticipant(roomId) {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/chat_rooms/$(roomId))
-        && request.auth.uid in firestore.get(/databases/(default)/documents/chat_rooms/$(roomId)).data.participantIds;
+        && (
+          request.auth.uid in firestore.get(/databases/(default)/documents/chat_rooms/$(roomId)).data.get('participantIds', []) ||
+          request.auth.uid in firestore.get(/databases/(default)/documents/chat_rooms/$(roomId)).data.get('memberIds', []) ||
+          request.auth.uid in firestore.get(/databases/(default)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
+        );
+    }
+
+    function isAllowedImage(maxMb) {
+      return request.resource != null
+        && request.resource.size < maxMb * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|heic|heif|gif)');
+    }
+
+    function isAllowedVideo(maxMb) {
+      return request.resource != null
+        && request.resource.size < maxMb * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+
+    function isAllowedChatMedia() {
+      return request.resource != null
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches('(image/(jpeg|jpg|png|webp|heic|heif|gif)|video/.*|audio/.*)');
+    }
+
+    function isAllowedUserAsset() {
+      return request.resource != null
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('(image/(jpeg|jpg|png|webp|heic|heif|gif)|video/.*|audio/.*|application/pdf)');
     }
 
     // --------------------
@@ -13,36 +41,50 @@ service firebase.storage {
     // --------------------
     match /bites/{userId}/{fileName} {
       allow read: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null
-                    && request.auth.uid == userId
-                    && request.resource.size < 100 * 1024 * 1024
-                    && request.resource.contentType.matches('video/.*');
-      allow update, delete: if request.auth != null
-                            && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedVideo(100);
+      allow delete: if request.auth != null
+                    && request.auth.uid == userId;
     }
 
     // --------------------
-    // User Profile & Private Temp Assets
+    // User Profile & Private Temp Assets (includes temp_recipe_parse media)
     // --------------------
     match /users/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedUserAsset();
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Recipe Image Uploads
     // --------------------
     match /recipes/{userId}/private/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedImage(15);
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     match /recipes/{userId}/public/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedImage(15);
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // Legacy flat recipe image path: restrict SDK reads/writes to owner
     match /recipes/{userId}/{fileName} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedImage(15);
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
@@ -50,7 +92,10 @@ service firebase.storage {
     // --------------------
     match /avatars/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && isAllowedImage(10);
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
@@ -60,15 +105,16 @@ service firebase.storage {
       allow read: if isChatParticipant(roomId);
       allow create, update: if isChatParticipant(roomId)
                             && request.auth.uid == userId
-                            && request.resource.size < 50 * 1024 * 1024;
+                            && isAllowedChatMedia();
       allow delete: if isChatParticipant(roomId)
                     && request.auth.uid == userId;
     }
 
+    // Group avatars (uploaded directly under roomId without uploaderId metadata)
     match /chat_rooms/{roomId}/{fileName} {
       allow read: if isChatParticipant(roomId);
       allow create, update: if isChatParticipant(roomId)
-                            && request.resource.size < 50 * 1024 * 1024;
+                            && isAllowedImage(10);
       allow delete: if isChatParticipant(roomId);
     }
   }

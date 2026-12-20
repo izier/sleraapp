@@ -5,11 +5,10 @@ import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -94,61 +93,34 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                   );
                 }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.sm,
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: SleraGroupedSection(
+                    dividerIndent: 68,
+                    children: [
+                      for (final recipe in filtered)
+                        SleraListTile(
+                          leading: RecipeImage(
+                            url: recipe.mainImageUrl,
+                            width: 40,
+                            height: 40,
+                            borderRadius: AppRadius.mdRadius,
+                          ),
+                          title: recipe.title,
+                          subtitle:
+                              '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
+                          trailing: widget.selectedRecipeId == recipe.id
+                              ? AppIcon(
+                                  AppIcons.checkCircle,
+                                  selected: true,
+                                  color: ext.primaryText,
+                                )
+                              : null,
+                          showChevron: widget.selectedRecipeId != recipe.id,
+                          onTap: () => Navigator.of(context).pop(recipe),
+                        ),
+                    ],
                   ),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final recipe = filtered[index];
-                    final isSelected = widget.selectedRecipeId == recipe.id;
-
-                    return SleraCard(
-                      variant: isSelected
-                          ? SleraCardVariant.tonal
-                          : SleraCardVariant.outlined,
-                      borderColor: isSelected
-                          ? ext.tonalBorder
-                          : ext.borderHairline,
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
-                        onTap: () => Navigator.of(context).pop(recipe),
-                        leading: RecipeImage(
-                          url: recipe.mainImageUrl,
-                          width: AppSpacing.hitTarget,
-                          height: AppSpacing.hitTarget,
-                          borderRadius: AppRadius.smRadius,
-                        ),
-                        title: Text(
-                          recipe.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: ext.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
-                          style: AppTypography.caption1.copyWith(
-                            color: ext.textSecondary,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? AppIcon(
-                                AppIcons.checkCircle,
-                                selected: true,
-                                color: ext.primaryText,
-                              )
-                            : AppIcon(
-                                AppIcons.forward,
-                                size: AppIconSize.inline,
-                                color: ext.textTertiary,
-                              ),
-                      ),
-                    );
-                  },
                 );
               },
               loading: () => const Center(child: AppleLoadingIndicator()),

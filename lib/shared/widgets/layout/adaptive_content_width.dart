@@ -9,12 +9,14 @@ class AdaptiveContentWidth extends StatelessWidget {
     this.maxWidth,
     this.padding,
     this.alignment = Alignment.topCenter,
+    this.shrinkWrapHeight = false,
   });
 
   final Widget child;
   final double? maxWidth;
   final EdgeInsetsGeometry? padding;
   final AlignmentGeometry alignment;
+  final bool shrinkWrapHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +30,7 @@ class AdaptiveContentWidth extends StatelessWidget {
 
         Widget content = Align(
           alignment: alignment,
+          heightFactor: shrinkWrapHeight ? 1.0 : null,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: resolvedMaxWidth),
             child: child,

@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -37,6 +37,8 @@ import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/utils/auth_error_localizer.dart';
+import '../../../../core/errors/auth_exceptions.dart';
 import '../../../cooking/presentation/widgets/cooking_voice_commands_help_sheet.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../providers/social_provider.dart';
@@ -118,6 +120,10 @@ class AccountSettingsPage extends ConsumerWidget {
             ),
           ],
         ),
+        if (user != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _LinkedAccountsSection(user: user, notifier: notifier),
+        ],
         const SizedBox(height: AppSpacing.md),
         SleraButton.tonal(
           label: t.logout,
@@ -130,17 +136,19 @@ class AccountSettingsPage extends ConsumerWidget {
                   if (context.mounted) context.go(RouteNames.landing);
                 },
         ),
-        const SizedBox(height: AppSpacing.base),
-        SleraButton.destructive(
-          label: t.deleteAccount,
-          width: double.infinity,
-          icon: const AppIcon(
-            AppIcons.personRemove,
-            size: AppIconSize.control,
-          ),
-          onPressed: user == null
-              ? null
-              : () => _confirmDeleteAccount(context, notifier),
+        const SizedBox(height: AppSpacing.lg),
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              leadingIcon: AppIcons.personRemove,
+              title: t.deleteAccount,
+              destructive: true,
+              enabled: user != null,
+              onTap: user == null
+                  ? null
+                  : () => _confirmDeleteAccount(context, notifier),
+            ),
+          ],
         ),
       ],
     );
@@ -170,6 +178,269 @@ class AccountSettingsPage extends ConsumerWidget {
       if (!context.mounted) return;
       SleraToast.error(context, t.errorSomethingWentWrong);
     }
+  }
+}
+
+class _LinkedAccountsSection extends StatefulWidget {
+  const _LinkedAccountsSection({
+    required this.user,
+    required this.notifier,
+  });
+
+  final AppUser user;
+  final AuthNotifier notifier;
+
+  @override
+  State<_LinkedAccountsSection> createState() => _LinkedAccountsSectionState();
+}
+
+class _LinkedAccountsSectionState extends State<_LinkedAccountsSection> {
+  bool _busy = false;
+
+  Future<void> _linkGoogle(bool isId, AppLocalizations t) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.notifier.linkGoogleAccount();
+      if (!mounted) return;
+      SleraToast.success(
+        context,
+        isId ? 'Akun Google berhasil dihubungkan.' : 'Google account linked.',
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      SleraToast.error(context, localizeAuthError(e, t));
+    } catch (_) {
+      if (!mounted) return;
+      SleraToast.error(context, t.errorSomethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showLinkEmailDialog(bool isId, AppLocalizations t) async {
+    if (_busy) return;
+    final linked = await showDialog<bool>(
+      context: context,
+      builder: (_) => _LinkEmailDialog(
+        initialEmail: widget.user.email,
+        isId: isId,
+        notifier: widget.notifier,
+      ),
+    );
+    if (linked == true && mounted) {
+      setState(() {});
+      SleraToast.success(
+        context,
+        isId
+            ? 'Email & kata sandi berhasil dihubungkan.'
+            : 'Email & password linked.',
+      );
+    }
+  }
+
+  Future<void> _unlink(String providerId, String label, bool isId, AppLocalizations t) async {
+    if (_busy) return;
+    final confirmed = await AdaptiveDialog.showConfirmation(
+      context: context,
+      title: isId ? 'Putuskan $label?' : 'Disconnect $label?',
+      message: isId
+          ? 'Kamu tetap bisa masuk dengan metode lain yang terhubung.'
+          : 'You can still sign in with your other linked method.',
+      confirmText: isId ? 'Putuskan' : 'Disconnect',
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.notifier.unlinkProvider(providerId);
+      if (!mounted) return;
+      SleraToast.success(
+        context,
+        isId ? 'Tautan $label diputuskan.' : '$label disconnected.',
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      SleraToast.error(context, localizeAuthError(e, t));
+    } catch (_) {
+      if (!mounted) return;
+      SleraToast.error(context, t.errorSomethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final isId = Localizations.localeOf(context).languageCode == 'id';
+    final providers = widget.notifier.linkedProviderIds;
+    final hasPassword = providers.contains('password');
+    final hasGoogle = providers.contains('google.com');
+    final canUnlink = providers.length > 1;
+    final ext = AppThemeExtension.of(context);
+
+    return SleraGroupedSection(
+      header: isId ? 'Akun terhubung' : 'Linked accounts',
+      children: [
+        SleraListTile(
+          leadingIcon: AppIcons.mail,
+          title: isId ? 'Email & Kata Sandi' : 'Email & Password',
+          subtitle: hasPassword
+              ? (widget.user.email.isNotEmpty
+                    ? widget.user.email
+                    : (isId ? 'Terhubung' : 'Connected'))
+              : (isId ? 'Belum terhubung' : 'Not connected'),
+          trailing: hasPassword
+              ? (canUnlink
+                    ? SleraButton.ghost(
+                        label: isId ? 'Putuskan' : 'Unlink',
+                        foregroundColor: ext.errorText,
+                        onPressed: _busy
+                            ? null
+                            : () => _unlink(
+                                'password',
+                                isId ? 'Email & Kata Sandi' : 'Email & Password',
+                                isId,
+                                t,
+                              ),
+                      )
+                    : Text(
+                        isId ? 'Terhubung' : 'Connected',
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.successText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ))
+              : SleraButton.tonal(
+                  label: isId ? 'Tautkan' : 'Link',
+                  onPressed: _busy ? null : () => _showLinkEmailDialog(isId, t),
+                ),
+        ),
+        SleraListTile(
+          leadingIcon: AppIcons.globe,
+          title: t.brandGoogle,
+          subtitle: hasGoogle
+              ? (isId ? 'Terhubung' : 'Connected')
+              : (isId ? 'Belum terhubung' : 'Not connected'),
+          trailing: hasGoogle
+              ? (canUnlink
+                    ? SleraButton.ghost(
+                        label: isId ? 'Putuskan' : 'Unlink',
+                        foregroundColor: ext.errorText,
+                        onPressed: _busy
+                            ? null
+                            : () => _unlink('google.com', t.brandGoogle, isId, t),
+                      )
+                    : Text(
+                        isId ? 'Terhubung' : 'Connected',
+                        style: AppTypography.caption1.copyWith(
+                          color: ext.successText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ))
+              : SleraButton.tonal(
+                  label: isId ? 'Tautkan' : 'Link',
+                  onPressed: _busy ? null : () => _linkGoogle(isId, t),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LinkEmailDialog extends StatefulWidget {
+  const _LinkEmailDialog({
+    required this.initialEmail,
+    required this.isId,
+    required this.notifier,
+  });
+
+  final String initialEmail;
+  final bool isId;
+  final AuthNotifier notifier;
+
+  @override
+  State<_LinkEmailDialog> createState() => _LinkEmailDialogState();
+}
+
+class _LinkEmailDialogState extends State<_LinkEmailDialog> {
+  late final _emailCtrl = TextEditingController(text: widget.initialEmail);
+  final _passwordCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final t = AppLocalizations.of(context)!;
+    try {
+      await widget.notifier.linkEmailPassword(
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = localizeAuthError(e, t);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = t.errorSomethingWentWrong;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isId = widget.isId;
+    return AlertDialog(
+      title: Text(isId ? 'Tautkan Email & Kata Sandi' : 'Link Email & Password'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _emailCtrl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passwordCtrl,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: isId ? 'Kata sandi baru' : 'New password',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: Text(isId ? 'Batal' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(isId ? 'Simpan' : 'Link'),
+        ),
+      ],
+    );
   }
 }
 
@@ -1413,13 +1684,9 @@ class SettingsDetailScaffold extends StatelessWidget {
             ),
           )
         else
-          SliverAppBar.large(
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
+          SleraSliverAppBar(
             leading: SleraBackButton(onPressed: onBackPressed),
-            title: Text(title),
+            title: title,
             actions: actions,
           ),
         SliverPadding(

@@ -377,6 +377,117 @@ void main() {
       expect(container.read(cookingProvider).sessions, isEmpty);
     },
   );
+
+  test('setTimer grows duration so extended running timers do not clamp down', () {
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+        notificationServiceProvider.overrideWithValue(
+          _FakeNotificationService(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(cookingProvider.notifier);
+    final recipe = _recipe();
+    notifier.startCooking(recipe);
+    final timerId = container
+        .read(cookingProvider)
+        .sessions[recipe.id]!
+        .timers
+        .single
+        .id;
+
+    notifier.toggleTimer(recipe.id, timerId);
+    notifier.setTimer(recipe.id, timerId, 180);
+
+    final updated = container
+        .read(cookingProvider)
+        .sessions[recipe.id]!
+        .timers
+        .single;
+    expect(updated.duration, 180);
+    expect(updated.remaining, 180);
+    expect(updated.isRunning, isTrue);
+    expect(updated.currentRemaining, greaterThan(60));
+  });
+
+  test('step navigation preserves running timers and clears stopped ones', () {
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+        notificationServiceProvider.overrideWithValue(
+          _FakeNotificationService(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(cookingProvider.notifier);
+    final recipe = _multiStepRecipe();
+    notifier.startCooking(recipe);
+    final step0TimerId = container
+        .read(cookingProvider)
+        .sessions[recipe.id]!
+        .timers
+        .single
+        .id;
+
+    notifier.toggleTimer(recipe.id, step0TimerId);
+    notifier.nextStep(recipe.id);
+
+    final afterNext = container
+        .read(cookingProvider)
+        .sessions[recipe.id]!;
+    expect(afterNext.currentStepIndex, 1);
+    expect(afterNext.timers.any((t) => t.id == step0TimerId && t.isRunning), isTrue);
+    expect(afterNext.timers.length, 2);
+
+    // Pause step 0 timer and jump back to step 0 — stopped step 1 timer should drop
+    notifier.toggleTimer(recipe.id, step0TimerId);
+    notifier.previousStep(recipe.id);
+    final afterPrev = container
+        .read(cookingProvider)
+        .sessions[recipe.id]!;
+    expect(afterPrev.currentStepIndex, 0);
+    expect(afterPrev.timers.length, 1);
+  });
+
+  test('toggleIngredient removes adjustedQuantities when unchecking', () {
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith((ref) => _FakeAuthNotifier()),
+        notificationServiceProvider.overrideWithValue(
+          _FakeNotificationService(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(cookingProvider.notifier);
+    final recipe = _recipe();
+    notifier.startCooking(recipe);
+
+    notifier.toggleIngredient(recipe.id, 'rice-row-1');
+    var session = container.read(cookingProvider).sessions[recipe.id]!;
+    expect(session.checkedIngredients, contains('rice-row-1'));
+    expect(session.adjustedQuantities, contains('rice-row-1'));
+
+    notifier.toggleIngredient(recipe.id, 'rice-row-1');
+    session = container.read(cookingProvider).sessions[recipe.id]!;
+    expect(session.checkedIngredients, isNot(contains('rice-row-1')));
+    expect(session.adjustedQuantities, isNot(contains('rice-row-1')));
+  });
+}
+
+Recipe _multiStepRecipe() {
+  return _recipe().copyWith(
+    steps: const [
+      Step(index: 0, instruction: 'Simmer broth', timers: [120]),
+      Step(index: 1, instruction: 'Toast garlic', timers: [45]),
+    ],
+  );
 }
 
 Recipe _recipe({String id = 'recipe-1'}) {

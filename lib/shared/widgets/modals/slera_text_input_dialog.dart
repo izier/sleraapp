@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../ds/slera_liquid_glass.dart';
 import '../inputs/app_text_field.dart';
 import '../layout/slera_breakpoints.dart';
 import 'adaptive_dialog.dart';
@@ -21,9 +24,14 @@ Future<String?> showSleraTextInputDialog(
   TextInputType keyboardType = TextInputType.text,
   String? Function(String?)? validator,
 }) {
-  return showDialog<String>(
+  final reduceMotion = AppAnimations.isReducedMotion(context);
+  return showGeneralDialog<String>(
     context: context,
-    builder: (_) => _SleraTextInputDialog(
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: AppColors.black.withValues(alpha: 0.40),
+    transitionDuration: reduceMotion ? Duration.zero : AppAnimations.medium,
+    pageBuilder: (_, _, _) => _SleraTextInputDialog(
       title: title,
       hintText: hintText,
       cancelLabel: cancelLabel,
@@ -33,6 +41,18 @@ Future<String?> showSleraTextInputDialog(
       keyboardType: keyboardType,
       validator: validator,
     ),
+    transitionBuilder: (context, animation, _, dialogChild) {
+      if (reduceMotion) return dialogChild;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppAnimations.springCurve,
+        reverseCurve: AppAnimations.exit,
+      );
+      return ScaleTransition(
+        scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+        child: dialogChild,
+      );
+    },
   );
 }
 
@@ -85,7 +105,6 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final isMini = SleraBreakpoints.of(context).isMini;
     final horizontalInset = isMini ? AppSpacing.md : AppSpacing.lg;
@@ -94,14 +113,9 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
     final innerVertical = isMini ? AppSpacing.md20 : AppSpacing.lg;
 
     return Dialog(
-      shape:
-          theme.dialogTheme.shape ??
-          SleraShapes.card(
-            radius: AppRadius.dialog,
-            side: BorderSide(color: ext.borderHairline, width: 0.5),
-          ),
-      backgroundColor:
-          theme.dialogTheme.backgroundColor ?? ext.surfaceElevatedColor,
+      backgroundColor: AppColors.transparent,
+      surfaceTintColor: AppColors.transparent,
+      elevation: 0,
       insetPadding: EdgeInsets.symmetric(
         horizontal: horizontalInset,
         vertical: verticalInset,
@@ -110,12 +124,14 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
         constraints: const BoxConstraints(
           maxWidth: SleraBreakpoints.dialogMaxWidth,
         ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: innerHorizontal,
-            vertical: innerVertical,
-          ),
-          child: Column(
+        child: SleraLiquidGlass(
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: innerHorizontal,
+              vertical: innerVertical,
+            ),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -168,6 +184,7 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

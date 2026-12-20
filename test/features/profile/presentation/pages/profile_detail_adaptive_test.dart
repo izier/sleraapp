@@ -33,7 +33,7 @@ import 'package:slera/features/social/presentation/providers/repost_provider.dar
 import 'package:slera/features/social/presentation/providers/social_actions_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
-import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/ds/slera_ds.dart';
 import 'package:slera/shared/widgets/inputs/app_search_bar.dart';
 import 'package:slera/shared/widgets/layout/slera_breakpoints.dart';
 import 'package:slera/shared/widgets/media/user_avatar.dart';
@@ -456,7 +456,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          expect(find.byType(SliverAppBar), findsOneWidget);
+          expect(find.byType(SleraFloatingPillBar), findsOneWidget);
 
           await tester.drag(
             find.byType(NestedScrollView),

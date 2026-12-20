@@ -46,9 +46,9 @@ class SleraUniversalCaptureBar extends StatelessWidget {
       child: Row(
         children: [
           AppIcon(
-            AppIcons.aiSparkles,
+            AppIcons.link,
             size: AppIconSize.control,
-            color: ext.primaryText,
+            color: ext.textTertiary,
           ),
           const SizedBox(width: 10),
           Expanded(

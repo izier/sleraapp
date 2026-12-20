@@ -1,8 +1,6 @@
-import 'dart:ui';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/ds/slera_liquid_glass.dart';
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../theme/app_theme_extension.dart';
 import '../../theme/tokens/app_animations.dart';
@@ -51,9 +49,6 @@ class FloatingNavBar extends StatelessWidget {
     final navShadows = isDark
         ? AppShadows.floatingNavDark
         : AppShadows.floatingNav;
-    final frostedSurface = kIsWeb
-        ? ext.surfaceElevatedColor.withValues(alpha: isDark ? 0.94 : 0.96)
-        : ext.glassBg;
     final activePillColor = isDark
         ? AppColors.primarySurfaceDark
         : AppColors.primarySurface;
@@ -61,69 +56,74 @@ class FloatingNavBar extends StatelessWidget {
         ? AppColors.navInactiveDark
         : AppColors.navInactive;
     final safeIndex = items.isEmpty
-        ? -1
+        ? 0
         : currentIndex.clamp(0, items.length - 1).toInt();
-
-    final navPillSurface = Container(
-      constraints: BoxConstraints(minHeight: isMini ? 52.0 : 58.0),
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: frostedSurface,
-        borderRadius: AppRadius.pillRadius,
-        border: Border.all(color: ext.glassBorder, width: 1.0),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: _FloatingNavPillItem(
-                key: ValueKey('floating_nav_item_$i'),
-                item: items[i],
-                isSelected: i == safeIndex,
-                isMini: isMini,
-                activePillColor: activePillColor,
-                activeColor: AppColors.navActive,
-                inactiveColor: inactiveColor,
-                onTap: () => onTap(i),
-              ),
-            ),
-        ],
-      ),
-    );
+    final alignmentX = items.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * safeIndex / (items.length - 1));
+    final duration = AppAnimations.resolve(context, AppAnimations.base);
 
     final navPill = RepaintBoundary(
       child: MediaQuery.withClampedTextScaling(
-        minScaleFactor: 0.85,
-        maxScaleFactor: 1.15,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.pillRadius,
-            boxShadow: navShadows,
-          ),
-          child: ClipRRect(
-            borderRadius: AppRadius.pillRadius,
-            child: kIsWeb
-                ? navPillSurface
-                : BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                    child: navPillSurface,
+      minScaleFactor: 0.85,
+      maxScaleFactor: 1.15,
+      child: SleraLiquidGlass(
+        isPill: true,
+        shadows: navShadows,
+        constraints: BoxConstraints(minHeight: isMini ? 52.0 : 58.0),
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (items.isNotEmpty)
+              Positioned.fill(
+                child: AnimatedAlign(
+                  key: const ValueKey('floating_nav_active_pill'),
+                  duration: duration,
+                  curve: AppAnimations.springCurve,
+                  alignment: Alignment(alignmentX, 0),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / items.length,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: activePillColor,
+                        borderRadius: AppRadius.pillRadius,
+                      ),
+                    ),
                   ),
-          ),
+                ),
+              ),
+            Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: _FloatingNavPillItem(
+                      key: ValueKey('floating_nav_item_$i'),
+                      item: items[i],
+                      isSelected: i == safeIndex,
+                      isMini: isMini,
+                      activeColor: AppColors.navActive,
+                      inactiveColor: inactiveColor,
+                      onTap: () => onTap(i),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
+    ),
     );
 
     final Widget barContent;
     if (onSearchTap != null) {
       final searchSize = isMini ? 52.0 : 58.0;
-      final searchButtonSurface = Container(
+      final searchButton = SleraLiquidGlass(
+        isPill: true,
         width: searchSize,
         height: searchSize,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: frostedSurface,
-          border: Border.all(color: ext.glassBorder, width: 1.0),
-        ),
+        shadows: navShadows,
         child: Semantics(
           button: true,
           label: searchTooltip ?? 'Search',
@@ -143,22 +143,6 @@ class FloatingNavBar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      );
-      final searchButton = RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: navShadows,
-          ),
-          child: ClipOval(
-            child: kIsWeb
-                ? searchButtonSurface
-                : BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                    child: searchButtonSurface,
-                  ),
           ),
         ),
       );
@@ -201,7 +185,6 @@ class _FloatingNavPillItem extends StatelessWidget {
     required this.item,
     required this.isSelected,
     required this.isMini,
-    required this.activePillColor,
     required this.activeColor,
     required this.inactiveColor,
     required this.onTap,
@@ -210,7 +193,6 @@ class _FloatingNavPillItem extends StatelessWidget {
   final BottomNavigationBarItem item;
   final bool isSelected;
   final bool isMini;
-  final Color activePillColor;
   final Color activeColor;
   final Color inactiveColor;
   final VoidCallback onTap;
@@ -220,6 +202,23 @@ class _FloatingNavPillItem extends StatelessWidget {
     final fgColor = isSelected ? activeColor : inactiveColor;
     final label = item.label ?? '';
 
+    final labelWidget = isSelected && label.isNotEmpty
+        ? Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.caption2Emphasized.copyWith(
+                fontSize: isMini ? 10.5 : 11.0,
+                color: activeColor,
+                height: 1.1,
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
+
     return Semantics(
       button: true,
       selected: isSelected,
@@ -228,18 +227,14 @@ class _FloatingNavPillItem extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: AppRadius.pillRadius,
+          splashColor: AppColors.transparent,
+          highlightColor: AppColors.transparent,
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppAnimations.resolve(context, AppAnimations.fast),
-            curve: AppAnimations.springCurve,
+          child: Container(
             constraints: BoxConstraints(minHeight: isMini ? 44.0 : 50.0),
             padding: EdgeInsets.symmetric(
               horizontal: isMini ? 2.0 : AppSpacing.xs,
               vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected ? activePillColor : AppColors.transparent,
-              borderRadius: AppRadius.pillRadius,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -252,20 +247,7 @@ class _FloatingNavPillItem extends StatelessWidget {
                   ),
                   child: isSelected ? item.activeIcon : item.icon,
                 ),
-                if (isSelected && label.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.caption2Emphasized.copyWith(
-                      fontSize: isMini ? 10.5 : 11.0,
-                      color: activeColor,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
+                labelWidget,
               ],
             ),
           ),

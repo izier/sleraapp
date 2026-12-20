@@ -5,7 +5,6 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
@@ -50,7 +49,12 @@ class BlockedUsersPage extends ConsumerWidget {
                       final profileAsync = ref.watch(userProfileProvider(id));
                       return profileAsync.when(
                         data: (profile) {
-                          if (profile == null) return const SizedBox.shrink();
+                          if (profile == null) {
+                            return _BlockedUserFallbackTile(
+                              userId: id,
+                              title: t.errorLoadingUser,
+                            );
+                          }
                           return _BlockedUserTile(profile: profile);
                         },
                         loading: () => SleraListTile(
@@ -63,17 +67,9 @@ class BlockedUsersPage extends ConsumerWidget {
                           ),
                           title: t.loadingProfile,
                         ),
-                        error: (_, _) => SleraListTile(
+                        error: (_, _) => _BlockedUserFallbackTile(
+                          userId: id,
                           title: t.errorLoadingUser,
-                          trailing: SleraIconButton.ghost(
-                            appIcon: AppIcons.close,
-                            size: SleraIconButtonSize.small,
-                            onPressed: () {
-                              ref
-                                  .read(socialActionsProvider.notifier)
-                                  .unblockUser(id);
-                            },
-                          ),
                         ),
                       );
                     },
@@ -93,6 +89,64 @@ class BlockedUsersPage extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BlockedUserFallbackTile extends ConsumerStatefulWidget {
+  const _BlockedUserFallbackTile({
+    required this.userId,
+    required this.title,
+  });
+
+  final String userId;
+  final String title;
+
+  @override
+  ConsumerState<_BlockedUserFallbackTile> createState() =>
+      _BlockedUserFallbackTileState();
+}
+
+class _BlockedUserFallbackTileState
+    extends ConsumerState<_BlockedUserFallbackTile> {
+  bool _isUnblocking = false;
+
+  Future<void> _unblock() async {
+    setState(() => _isUnblocking = true);
+    try {
+      await ref
+          .read(socialActionsProvider.notifier)
+          .unblockUser(widget.userId);
+      if (mounted) {
+        final t = AppLocalizations.of(context)!;
+        SleraToast.success(context, t.userUnblockSuccess(widget.userId));
+      }
+    } catch (e) {
+      if (mounted) {
+        final t = AppLocalizations.of(context)!;
+        AdaptiveDialog.showAlert(
+          context: context,
+          title: t.errorTitle,
+          message: t.failedToUnblockUser(e.toString()),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUnblocking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return SleraListTile(
+      leading: const UserAvatar(url: null, radius: 18),
+      title: widget.title,
+      trailing: SleraButton.filled(
+        label: t.unblock,
+        size: SleraButtonSize.small,
+        isLoading: _isUnblocking,
+        onPressed: _isUnblocking ? null : _unblock,
+      ),
     );
   }
 }

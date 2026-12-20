@@ -77,17 +77,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         body: CustomScrollView(
           slivers: [
             if (isDesktop)
-              SliverToBoxAdapter(
-                child: AdaptiveContentWidth(
-                  maxWidth: SleraBreakpoints.workspaceMaxWidth,
-                  padding: EdgeInsets.fromLTRB(
-                    sidePadding,
-                    AppSpacing.md,
-                    sidePadding,
-                    0,
-                  ),
-                  child: SleraPageHeader(title: t.activity),
-                ),
+              SleraSliverAppBar(
+                title: t.activity,
+                maxWidth: SleraBreakpoints.workspaceMaxWidth,
+                sidePadding: sidePadding,
               )
             else
               SleraSliverAppBar(
@@ -122,10 +115,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     if (useSplitWorkspace) {
       final canPop = Navigator.of(context).canPop();
       return Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: SleraDesktopAppBar(
           automaticallyImplyLeading: canPop,
           title: t.activity,
           sidePadding: sidePadding,
+          maxWidth: SleraBreakpoints.workspaceMaxWidth,
           actions: [
             SleraIconButton.tonal(
               appIcon: AppIcons.chartBar,
@@ -134,16 +129,17 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             ),
           ],
         ),
-        body: SafeArea(
-          top: false,
-          child: AdaptiveContentWidth(
-            maxWidth: SleraBreakpoints.workspaceMaxWidth,
-            padding: EdgeInsets.fromLTRB(
-              sidePadding,
-              AppSpacing.md,
-              sidePadding,
-              AppSpacing.md,
-            ),
+        body: Builder(
+          builder: (bodyContext) => SafeArea(
+            top: false,
+            child: AdaptiveContentWidth(
+              maxWidth: SleraBreakpoints.workspaceMaxWidth,
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
+                MediaQuery.paddingOf(bodyContext).top + AppSpacing.md,
+                sidePadding,
+                AppSpacing.md,
+              ),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final availableWidth = constraints.maxWidth;
@@ -178,6 +174,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 );
               },
             ),
+          ),
           ),
         ),
       );
@@ -2054,7 +2051,6 @@ void _showUnscheduledPlanActions(
             ),
             SleraListTile(
               leadingIcon: AppIcons.send,
-              leadingTone: ext.primaryText,
               title: t.sendToSleraChat,
               showChevron: true,
               onTap: () {

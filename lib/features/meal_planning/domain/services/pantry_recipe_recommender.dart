@@ -238,7 +238,7 @@ class PantryRecipeRecommender {
       if (daysUntilExpiration != null) {
         final boost = _expirationBoost(daysUntilExpiration);
         score += boost;
-        if (daysUntilExpiration <= 7) {
+        if (daysUntilExpiration >= 0 && daysUntilExpiration <= 7) {
           expiring.add(line.displayName);
         }
       }
@@ -384,7 +384,8 @@ class PantryRecipeRecommender {
   }
 
   double _expirationBoost(int daysUntilExpiration) {
-    if (daysUntilExpiration <= 0) return 42;
+    if (daysUntilExpiration < 0) return 0;
+    if (daysUntilExpiration == 0) return 42;
     if (daysUntilExpiration <= 2) return 34;
     if (daysUntilExpiration <= 5) return 22;
     if (daysUntilExpiration <= 7) return 12;
@@ -395,14 +396,18 @@ class PantryRecipeRecommender {
     String normalizedIngredient,
     Map<String, double> missingIngredientCosts,
   ) {
-    return missingIngredientCosts[normalizedIngredient] ??
-        missingIngredientCosts.entries
-            .where(
-              (entry) =>
-                  entry.key.contains(normalizedIngredient) ||
-                  normalizedIngredient.contains(entry.key),
-            )
-            .fold<double>(0, (sum, entry) => sum + entry.value);
+    final exact = missingIngredientCosts[normalizedIngredient];
+    if (exact != null) return exact;
+    MapEntry<String, double>? best;
+    for (final entry in missingIngredientCosts.entries) {
+      if (entry.key.contains(normalizedIngredient) ||
+          normalizedIngredient.contains(entry.key)) {
+        if (best == null || entry.key.length > best.key.length) {
+          best = entry;
+        }
+      }
+    }
+    return best?.value ?? 0;
   }
 }
 

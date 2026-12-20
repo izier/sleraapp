@@ -70,7 +70,7 @@ class RecipeCard extends ConsumerWidget {
     final ext = AppThemeExtension.of(context);
     final t = AppLocalizations.of(context)!;
     final duration = recipeTotalDurationLabel(t, recipe);
-    final pantryIndex = ref.watch(pantryMatchIndexProvider);
+    final pantryIndex = ref.watch(pantryMatchIndexWithStaplesProvider);
     final cardPrefs = ref.watch(
       personalizationProvider.select((s) {
         final p = s.asData?.value;
@@ -754,7 +754,6 @@ class _StandardRecipeMenu extends ConsumerWidget {
 
   void _shareRecipe(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
 
     AppBottomSheet.show(
       context: context,
@@ -766,7 +765,6 @@ class _StandardRecipeMenu extends ConsumerWidget {
           children: [
             SleraListTile(
               leadingIcon: AppIcons.chat,
-              leadingTone: ext.primaryText,
               title: t.chatShareToSlera,
               onTap: () {
                 Navigator.of(sheetContext, rootNavigator: true).pop();
@@ -775,7 +773,6 @@ class _StandardRecipeMenu extends ConsumerWidget {
             ),
             SleraListTile(
               leadingIcon: AppIcons.share,
-              leadingTone: ext.warningText,
               title: t.chatShareToOther,
               onTap: () {
                 Navigator.of(sheetContext, rootNavigator: true).pop();
@@ -813,7 +810,6 @@ class _StandardRecipeMenu extends ConsumerWidget {
               children: [
                 SleraListTile(
                   leadingIcon: AppIcons.add,
-                  leadingTone: ext.primaryText,
                   title: t.newMessage,
                   onTap: () {
                     Navigator.of(sheetContext, rootNavigator: true).pop();

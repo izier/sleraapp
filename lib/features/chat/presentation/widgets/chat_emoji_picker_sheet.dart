@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/services/chat_emoji_dataset.dart';
@@ -21,8 +20,10 @@ class ChatEmojiPickerSheet extends ConsumerStatefulWidget {
   final String? activeEmoji;
 
   static Future<String?> show(BuildContext context, {String? activeEmoji}) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<String>(
       context: context,
+      title: t.reactions,
       scrollable: false,
       maxHeightFactor: 0.72,
       contentPadding: EdgeInsets.zero,
@@ -104,36 +105,7 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Header Row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.sm,
-              AppSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.reactions,
-                    style: AppTypography.headline.copyWith(
-                      color: ext.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                SleraIconButton.ghost(
-                  size: SleraIconButtonSize.small,
-                  appIcon: AppIcons.close,
-                  iconColor: ext.textSecondary,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-
-          // 2. Full-Width Search Bar with Quick Mood Filters (Telegram PC style)
+          // Full-Width Search Bar with Quick Mood Filters (Telegram PC style)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,

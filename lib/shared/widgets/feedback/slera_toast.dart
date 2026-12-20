@@ -9,10 +9,10 @@ import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
-import '../../../app/theme/tokens/app_shadows.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../ds/slera_liquid_glass.dart';
 import '../loading/loading_widgets.dart';
 
 /// Semantic variants for [SleraToast].
@@ -34,6 +34,7 @@ class SleraToast {
 
   static OverlayEntry? _currentEntry;
   static VoidCallback? _cancelCurrentTimer;
+  static int _toastGeneration = 0;
 
   /// Show a toast with customizable variant and optional openable context.
   static void show(
@@ -96,6 +97,7 @@ class SleraToast {
     }
 
     HapticFeedback.lightImpact();
+    final gen = ++_toastGeneration;
 
     late final OverlayEntry entry;
     entry = OverlayEntry(
@@ -107,10 +109,12 @@ class SleraToast {
         onAction: resolvedAction,
         isRouteAction: openRoute != null || actionLabel == null,
         onRegisterTimerCancel: (cancelFn) {
-          _cancelCurrentTimer = cancelFn;
+          if (_toastGeneration == gen) {
+            _cancelCurrentTimer = cancelFn;
+          }
         },
         onDismiss: () {
-          if (_currentEntry == entry) {
+          if (_currentEntry == entry && _toastGeneration == gen) {
             dismiss();
           }
         },
@@ -229,6 +233,7 @@ class SleraToast {
 
   /// Dismiss currently displayed toast if present.
   static void dismiss() {
+    _toastGeneration++;
     _cancelCurrentTimer?.call();
     _cancelCurrentTimer = null;
     if (_currentEntry != null) {
@@ -301,9 +306,10 @@ class _SleraToastWidget extends StatefulWidget {
 class _SleraToastWidgetState extends State<_SleraToastWidget>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _scaleAnimation;
   Timer? _dismissTimer;
+  bool _isExiting = false;
 
   @override
   void initState() {
@@ -311,29 +317,46 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
     _controller = AnimationController(
       vsync: this,
       duration: AppAnimations.medium,
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: AppAnimations.enter,
+      reverseDuration: AppAnimations.fast,
     );
 
     _slideAnimation =
-        Tween<Offset>(begin: const Offset(0, -0.4), end: Offset.zero).animate(
+        Tween<Offset>(begin: const Offset(0, -0.35), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _controller,
             curve: AppAnimations.springCurve,
+            reverseCurve: AppAnimations.exit,
           ),
         );
 
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: AppAnimations.springCurve,
+        reverseCurve: AppAnimations.exit,
+      ),
+    );
+
     widget.onRegisterTimerCancel(_cancelTimer);
-    _dismissTimer = Timer(widget.duration, () {
-      if (mounted) {
-        widget.onDismiss();
-      }
-    });
+    _dismissTimer = Timer(widget.duration, _exitAndDismiss);
 
     _controller.forward();
+  }
+
+  Future<void> _exitAndDismiss() async {
+    if (_isExiting || !mounted) return;
+    _isExiting = true;
+    _cancelTimer();
+    if (AppAnimations.isReducedMotion(context)) {
+      widget.onDismiss();
+      return;
+    }
+    try {
+      await _controller.reverse();
+    } catch (_) {}
+    if (mounted) {
+      widget.onDismiss();
+    }
   }
 
   void _cancelTimer() {
@@ -359,7 +382,6 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPadding = MediaQuery.paddingOf(context).top;
     final hasAction = widget.actionLabel != null && widget.onAction != null;
 
@@ -369,10 +391,10 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
       right: AppSpacing.md,
       child: Align(
         alignment: Alignment.topCenter,
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: SlideTransition(
-            position: _slideAnimation,
+        child: SlideTransition(
+          position: _slideAnimation,
+          child: ScaleTransition(
+            scale: _scaleAnimation,
             child: Dismissible(
               key: const ValueKey('slera_toast_dismissible'),
               direction: DismissDirection.up,
@@ -381,8 +403,9 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                 color: AppColors.transparent,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: hasAction ? _triggerAction : null,
-                  child: Container(
+                  onTap: hasAction ? _triggerAction : _exitAndDismiss,
+                  child: SleraLiquidGlass(
+                    isPill: true,
                     constraints: const BoxConstraints(
                       maxWidth: 440.0,
                       minHeight: AppSpacing.hitTarget,
@@ -390,15 +413,6 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.base,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: ext.surfaceElevatedColor,
-                      shape: SleraShapes.pill(
-                        side: BorderSide(color: ext.borderHairline, width: 0.6),
-                      ),
-                      shadows: isDark
-                          ? AppShadows.floatingNavDark
-                          : AppShadows.floatingNav,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

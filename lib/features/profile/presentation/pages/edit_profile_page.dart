@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -54,6 +55,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   final _picker = ImagePicker();
   String? _localAvatarPath;
+  var _removeAvatar = false;
 
   String? _usernameError;
   var _saving = false;
@@ -100,17 +102,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: const SleraBackButton(),
-              title: Text(
-                t.editProfile,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: t.editProfile,
             ),
             SliverFillRemaining(
               child: Center(
@@ -131,19 +125,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
+          SleraSliverAppBar(
             leading: const SleraBackButton(),
-            title: Text(
-              t.editProfile,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            title: t.editProfile,
             actions: [
-              if (!user.emailVerified && isBounded) ...[
+              if (!user.emailVerified && isBounded)
                 SleraButton.ghost(
                   label: t.verifyEmail,
                   size: SleraButtonSize.small,
@@ -154,8 +140,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     SleraToast.info(context, t.verificationEmailSent);
                   },
                 ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
               SleraButton.ghost(
                 label: t.save,
                 size: SleraButtonSize.small,
@@ -258,7 +242,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     child: Stack(
                       children: [
                         UserAvatar(
-                          url: _localAvatarPath ?? user.avatarUrl,
+                          url: _removeAvatar
+                              ? null
+                              : (_localAvatarPath ?? user.avatarUrl),
                           radius: 50,
                         ),
                         Positioned(
@@ -270,7 +256,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               side: BorderSide(color: ext.bgColor, width: 2.5),
                             ),
                             child: InkWell(
-                              onTap: _pickAvatar,
+                              onTap: () => _pickAvatar(user.avatarUrl),
                               customBorder: const CircleBorder(),
                               child: const SizedBox(
                                 width: AppSpacing.xxl,
@@ -366,23 +352,59 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     );
   }
 
-  Future<void> _pickAvatar() async {
+  Future<void> _pickAvatar(String? currentAvatarUrl) async {
+    final t = AppLocalizations.of(context)!;
+    final canRemove =
+        _localAvatarPath != null ||
+        (!_removeAvatar &&
+            currentAvatarUrl != null &&
+            currentAvatarUrl.isNotEmpty);
     final source = await AppBottomSheet.showImageSourcePicker(
       context,
-      title: 'Profile Photo',
-      onRemove: _localAvatarPath != null
+      title: t.editProfile,
+      onRemove: canRemove
           ? () {
-              setState(() => _localAvatarPath = null);
-              Navigator.of(context).pop();
+              setState(() {
+                _localAvatarPath = null;
+                _removeAvatar = true;
+              });
             }
           : null,
     );
-    if (source != null) {
+    if (source == null || !mounted) return;
+    try {
       final image = await _picker.pickImage(source: source);
-      if (image != null) {
-        setState(() => _localAvatarPath = image.path);
+      if (image != null && mounted) {
+        setState(() {
+          _localAvatarPath = image.path;
+          _removeAvatar = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     }
+  }
+
+  String? _normalizeWebsiteUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('javascript:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('file:') ||
+        lower.startsWith('vbscript:')) {
+      return null;
+    }
+    final candidate = trimmed.contains('://') ? trimmed : 'https://$trimmed';
+    final uri = Uri.tryParse(candidate);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 
   Future<void> _save(
@@ -402,13 +424,19 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       return;
     }
 
+    final normalizedWebsite = _normalizeWebsiteUrl(_websiteController.text);
+    if (normalizedWebsite == null) {
+      SleraToast.error(context, t.errorSomethingWentWrong);
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       if (usernameChanged) {
         username = await _updateUsername(username);
       }
 
-      String? avatarUrl = currentAvatarUrl;
+      String? avatarUrl = _removeAvatar ? null : currentAvatarUrl;
       if (_localAvatarPath != null) {
         avatarUrl = await ref
             .read(storageServiceProvider)
@@ -418,13 +446,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       final resolvedDisplay = displayName.isEmpty ? username : displayName;
       final bio = _bioController.text.trim();
       final location = _locationController.text.trim();
-      final website = _websiteController.text.trim();
+      final website = normalizedWebsite;
       final Map<String, dynamic> socialLinks = {
-        if (_instagramController.text.isNotEmpty)
+        if (_instagramController.text.trim().isNotEmpty)
           'instagram': _instagramController.text.trim(),
-        if (_tiktokController.text.isNotEmpty)
+        if (_tiktokController.text.trim().isNotEmpty)
           'tiktok': _tiktokController.text.trim(),
-        if (_youtubeController.text.isNotEmpty)
+        if (_youtubeController.text.trim().isNotEmpty)
           'youtube': _youtubeController.text.trim(),
       };
 
@@ -446,7 +474,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       final authUser = FirebaseAuth.instance.currentUser;
       if (authUser != null) {
         await authUser.updateDisplayName(resolvedDisplay);
-        if (avatarUrl != null) {
+        if (avatarUrl != null || _removeAvatar) {
           await authUser.updatePhotoURL(avatarUrl);
         }
       }

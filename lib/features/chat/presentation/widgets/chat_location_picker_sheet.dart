@@ -53,11 +53,12 @@ class ChatLocationPickerSheet extends StatefulWidget {
   final ValueChanged<ChatLocationResult>? onLocationSelected;
 
   static Future<ChatLocationResult?> show(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<ChatLocationResult>(
       context: context,
+      title: t.chatShareLocation,
       scrollable: false,
       maxHeightFactor: 0.9,
-      showDragHandle: false,
       contentPadding: EdgeInsets.zero,
       child: const ChatLocationPickerSheet(),
     );
@@ -388,33 +389,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
 
     final content = Column(
       children: [
-        // Header Bar (only if not embedded)
-        if (!widget.embedded)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                SleraIconButton.ghost(
-                  appIcon: AppIcons.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                const Spacer(),
-                Text(
-                  t.chatShareLocation,
-                  style: AppTypography.title3Emphasized.copyWith(
-                    color: ext.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 40),
-              ],
-            ),
-          ),
-
-          // Search Bar for Finding Any Global Location
+        // Search Bar for Finding Any Global Location
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: AppTextField(

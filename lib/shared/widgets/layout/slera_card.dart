@@ -156,10 +156,13 @@ class _SleraCardState extends State<SleraCard> {
     final resolvedBorderColor = widget.borderColor ?? _resolveBorderColor(ext);
     final hasBorder = resolvedBorderColor != AppColors.transparent;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderSide = hasBorder
         ? BorderSide(
             color: resolvedBorderColor,
-            width: widget.variant == SleraCardVariant.outlined ? 1.0 : 0.5,
+            width: widget.variant == SleraCardVariant.outlined
+                ? 1.0
+                : (isDark ? 0.75 : 1.0),
           )
         : BorderSide.none;
 

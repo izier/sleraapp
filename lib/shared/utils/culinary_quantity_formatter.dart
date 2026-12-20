@@ -16,7 +16,7 @@ enum QuantityDisplayStyle {
 class CulinaryQuantityFormatter {
   const CulinaryQuantityFormatter._();
 
-  static const _fractionDenominators = [2, 3, 4, 5];
+  static const _fractionDenominators = [2, 3, 4, 5, 8];
 
   static String displayIngredient({
     required String name,
@@ -272,9 +272,12 @@ class CulinaryQuantityFormatter {
   }
 
   static String _formatFraction(double value) {
+    if (!value.isFinite || value <= 0) return '';
     final whole = value.floor();
     final fraction = value - whole;
     if (fraction < 0.01) return whole.toString();
+    // Avoid snapping small decimals (e.g. 0.02 kg or 0.05 l) up to 1/5 (0.20).
+    if (whole == 0 && value < 0.1) return _formatDecimal(value);
 
     var bestNumerator = 0;
     var bestDenominator = 1;
@@ -290,8 +293,7 @@ class CulinaryQuantityFormatter {
     }
 
     if (bestNumerator <= 0) {
-      bestNumerator = 1;
-      bestDenominator = 5;
+      return _formatDecimal(value);
     }
 
     if (bestNumerator >= bestDenominator) {

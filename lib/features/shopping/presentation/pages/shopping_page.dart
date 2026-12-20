@@ -7,6 +7,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -25,7 +26,6 @@ class ShoppingPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
     final authState = ref.watch(authStateProvider);
     if (authState.value == null) {
       if (authState.isLoading) {
@@ -37,15 +37,12 @@ class ShoppingPage extends ConsumerWidget {
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: [
-            SliverAppBar.large(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: Navigator.of(context).canPop()
                   ? const SleraBackButton()
                   : null,
-              title: Text(t.shopping),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
+              automaticallyImplyLeading: false,
+              title: t.shopping,
             ),
             AppEmptyState.empty(
               useSliver: true,
@@ -77,15 +74,14 @@ class ShoppingPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
+          SleraSliverAppBar(
             leading: Navigator.of(context).canPop()
                 ? const SleraBackButton()
                 : null,
-            title: Text(t.shopping),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
+            automaticallyImplyLeading: false,
+            title: t.shopping,
+            sidePadding: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+            actionGap: isMini ? AppSpacing.xs : AppSpacing.xs6,
             actions: [
               SleraIconButton.tonal(
                 size: actionSize,
@@ -97,7 +93,6 @@ class ShoppingPage extends ConsumerWidget {
                       !inStoreMode;
                 },
               ),
-              SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.xs6),
               SleraIconButton.tonal(
                 size: actionSize,
                 appIcon: AppIcons.add,
@@ -105,7 +100,6 @@ class ShoppingPage extends ConsumerWidget {
                 onPressed: () =>
                     ShoppingListTabContent.showAddSheet(context, ref),
               ),
-              if (isMini) const SizedBox(width: AppSpacing.xs),
             ],
           ),
           SliverFillRemaining(

@@ -1,3 +1,4 @@
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../nutrition/domain/entities/product_sku.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../entities/basket_optimization_result.dart';
@@ -119,35 +120,60 @@ class BasketOptimizationService {
         );
 
         double unitPrice = 0.0;
+        double lineTotal = 0.0;
         bool isEstimated = false;
+        final unitFamily = UnitConverter.unitFamily(item.quantityUnit);
+        final normalizedItemQty = UnitConverter.normalize(qty, item.quantityUnit);
+        final canonicalQty = (unitFamily == 'mass' || unitFamily == 'volume')
+            ? ((normalizedItemQty.unit == 'g' || normalizedItemQty.unit == 'ml')
+                  ? normalizedItemQty.quantity / 1000.0
+                  : normalizedItemQty.quantity)
+            : qty;
 
         if (matchedSku != null) {
           final obs = matchedSku.priceFor(effectiveRegion, chainId);
-          if (obs != null && obs.lastPrice > 0) {
-            unitPrice = obs.lastPrice;
-          } else if (matchedSku.nationalAveragePrice != null &&
-              matchedSku.nationalAveragePrice! > 0) {
-            unitPrice = matchedSku.nationalAveragePrice!;
-            isEstimated = true;
+          final skuPackPrice = (obs != null && obs.lastPrice > 0)
+              ? obs.lastPrice
+              : ((matchedSku.nationalAveragePrice != null &&
+                        matchedSku.nationalAveragePrice! > 0)
+                    ? matchedSku.nationalAveragePrice!
+                    : 0.0);
+          if (skuPackPrice > 0) {
+            isEstimated = obs == null || obs.lastPrice <= 0;
+            if (!isEstimated) matchedCount++;
+            final packGrams = matchedSku.packageGrams;
+            double packCount = qty;
+            if ((unitFamily == 'mass' || unitFamily == 'volume') &&
+                packGrams != null &&
+                packGrams > 0) {
+              packCount = (canonicalQty * 1000.0) / packGrams;
+            }
+            lineTotal = skuPackPrice * packCount;
+            unitPrice = qty > 0 ? lineTotal / qty : skuPackPrice;
           }
         }
 
-        if (unitPrice <= 0) {
-          final benchmark =
-              fallbackIngredientPrices[ingredientId] ??
-              (item.price != null && item.price! > 0 ? item.price! : 15000.0);
+        if (lineTotal <= 0) {
           final modifier = _storeTypePriceModifier(
             chainId,
             chainType,
             ingredientId,
           );
-          unitPrice = benchmark * modifier;
+          final fallbackPerCanonical = fallbackIngredientPrices[ingredientId];
+          if (fallbackPerCanonical != null && fallbackPerCanonical > 0) {
+            lineTotal = fallbackPerCanonical * modifier * canonicalQty;
+            unitPrice = qty > 0 ? lineTotal / qty : fallbackPerCanonical * modifier;
+          } else if (item.price != null && item.price! > 0) {
+            // ShoppingListItem.price is already a line total, not a per-unit price.
+            lineTotal = item.price! * modifier;
+            unitPrice = qty > 0 ? lineTotal / qty : lineTotal;
+          } else {
+            final fallbackLine = 15000.0 * modifier;
+            lineTotal = fallbackLine;
+            unitPrice = qty > 0 ? lineTotal / qty : fallbackLine;
+          }
           isEstimated = true;
-        } else {
-          matchedCount++;
         }
-
-        final lineTotal = unitPrice * qty;
         chainTotal += lineTotal;
 
         itemBreakdowns.add(

@@ -13,6 +13,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -92,17 +93,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: const SleraBackButton(),
-              title: Text(
-                t.activityStatsTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
+              title: t.activityStatsTitle,
             ),
             AppEmptyState.empty(
               useSliver: true,
@@ -698,17 +691,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          SliverAppBar.large(
+          SleraSliverAppBar(
             leading: const SleraBackButton(),
-            leadingWidth: SleraBackButton.appBarLeadingWidth,
-            title: Text(
-              t.activityStatsTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            backgroundColor: ext.bgColor,
-            surfaceTintColor: AppColors.transparent,
-            scrolledUnderElevation: 0,
+            title: t.activityStatsTitle,
           ),
           ...bodySlivers,
         ],

@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_animations.dart';
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../buttons/slera_button.dart';
+import '../ds/slera_liquid_glass.dart';
 import '../layout/slera_breakpoints.dart';
 
 class AdaptiveDialog extends StatelessWidget {
@@ -50,16 +53,33 @@ class AdaptiveDialog extends StatelessWidget {
         ),
       );
     }
-    return showDialog<T>(
+    final reduceMotion = AppAnimations.isReducedMotion(context);
+    return showGeneralDialog<T>(
       context: context,
       useRootNavigator: useRootNavigator,
       barrierDismissible: barrierDismissible,
-      builder: (dialogContext) => AdaptiveDialog(
+      barrierLabel:
+          MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: AppColors.black.withValues(alpha: 0.40),
+      transitionDuration: reduceMotion ? Duration.zero : AppAnimations.medium,
+      pageBuilder: (dialogContext, _, _) => AdaptiveDialog(
         title: title,
         content: content,
         contentWidget: contentWidget,
         actions: actions,
       ),
+      transitionBuilder: (context, animation, _, dialogChild) {
+        if (reduceMotion) return dialogChild;
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppAnimations.springCurve,
+          reverseCurve: AppAnimations.exit,
+        );
+        return ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: dialogChild,
+        );
+      },
     );
   }
 
@@ -139,7 +159,6 @@ class AdaptiveDialog extends StatelessWidget {
       );
     }
 
-    final theme = Theme.of(context);
     final ext = AppThemeExtension.of(context);
     final isMini = SleraBreakpoints.of(context).isMini;
     final horizontalInset = isMini ? AppSpacing.md : AppSpacing.lg;
@@ -148,14 +167,9 @@ class AdaptiveDialog extends StatelessWidget {
     final innerVertical = isMini ? AppSpacing.md20 : AppSpacing.lg;
 
     return Dialog(
-      shape:
-          theme.dialogTheme.shape ??
-          SleraShapes.card(
-            radius: AppRadius.dialog,
-            side: BorderSide(color: ext.borderHairline, width: 0.5),
-          ),
-      backgroundColor:
-          theme.dialogTheme.backgroundColor ?? ext.surfaceElevatedColor,
+      backgroundColor: AppColors.transparent,
+      surfaceTintColor: AppColors.transparent,
+      elevation: 0,
       insetPadding: EdgeInsets.symmetric(
         horizontal: horizontalInset,
         vertical: verticalInset,
@@ -164,38 +178,41 @@ class AdaptiveDialog extends StatelessWidget {
         constraints: const BoxConstraints(
           maxWidth: SleraBreakpoints.dialogMaxWidth,
         ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: innerHorizontal,
-            vertical: innerVertical,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                title,
-                style: AppTypography.title3Emphasized.copyWith(
-                  color: ext.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Flexible(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: DefaultTextStyle.merge(
-                    style: AppTypography.subheadline.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                    child: body,
+        child: SleraLiquidGlass(
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: innerHorizontal,
+              vertical: innerVertical,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.title3Emphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                 ),
-              ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.lg),
-                SleraDialogActionBar(actions: actions),
+                const SizedBox(height: AppSpacing.sm),
+                Flexible(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: DefaultTextStyle.merge(
+                      style: AppTypography.subheadline.copyWith(
+                        color: ext.textSecondary,
+                      ),
+                      child: body,
+                    ),
+                  ),
+                ),
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  SleraDialogActionBar(actions: actions),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

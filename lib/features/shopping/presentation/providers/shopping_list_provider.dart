@@ -197,6 +197,10 @@ void mergeShoppingItemIntoList(
     nextCoverage.unit,
   );
 
+  final mergedPrice = (existing.price == null && nextItem.price == null)
+      ? null
+      : (existing.price ?? 0) + (nextItem.price ?? 0);
+
   items[existingIndex] = existing.copyWith(
     quantity: _shoppingQuantityLabel(merged.quantity, merged.unit),
     quantityValue: merged.quantity,
@@ -211,7 +215,7 @@ void mergeShoppingItemIntoList(
     recipeNeededQuantityLabel: hasRecipeCoverage
         ? _shoppingQuantityLabel(mergedCoverage.quantity, mergedCoverage.unit)
         : existing.recipeNeededQuantityLabel,
-    price: (existing.price ?? 0) + (nextItem.price ?? 0),
+    price: mergedPrice,
     warning: existing.warning ?? nextItem.warning,
     ingredientId: existing.ingredientId ?? nextItem.ingredientId,
     needsMapping: existing.needsMapping && nextItem.needsMapping,

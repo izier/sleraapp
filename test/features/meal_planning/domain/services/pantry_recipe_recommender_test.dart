@@ -106,6 +106,43 @@ void main() {
       );
     });
 
+    test('does not boost already-expired items as expiring soon', () {
+      final now = DateTime(2026, 5, 31, 10);
+      const recommender = PantryRecipeRecommender();
+      final result = recommender.recommend(
+        recipes: [
+          _recipe(
+            id: 'expired-milk-pancake',
+            title: 'Milk Pancake',
+            ingredients: [_ingredient('milk')],
+          ),
+          _recipe(
+            id: 'fresh-tomato-soup',
+            title: 'Tomato Soup',
+            ingredients: [_ingredient('tomato')],
+          ),
+        ],
+        pantryLines: [
+          _line(
+            name: 'milk',
+            now: now,
+            expirationExpected: now.subtract(const Duration(days: 5)),
+          ),
+          _line(
+            name: 'tomato',
+            now: now,
+            expirationExpected: now.add(const Duration(days: 1)),
+          ),
+        ],
+        now: now,
+      );
+      expect(result.suggestions.first.recipe.id, 'fresh-tomato-soup');
+      final milkSuggestion = result.suggestions.firstWhere(
+        (s) => s.recipe.id == 'expired-milk-pancake',
+      );
+      expect(milkSuggestion.expiringIngredients, isEmpty);
+    });
+
     test('hides recipes that conflict with allergies or food rules', () {
       final now = DateTime(2026, 5, 31, 10);
       const recommender = PantryRecipeRecommender();

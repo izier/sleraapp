@@ -14,6 +14,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/ds/slera_liquid_glass.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -316,16 +317,15 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
       builder: (ctx) => Center(
         child: Material(
           color: AppColors.transparent,
-          child: Container(
+          child: SleraLiquidGlass(
+            isPill: true,
+            color: AppColors.glassDark,
+            borderColor: AppColors.glassBorderDark,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm + 2,
               vertical: AppSpacing.xs6,
             ),
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceAltDark,
-              borderRadius: AppRadius.pillRadius,
-              boxShadow: AppShadows.floatingNavDark,
-            ),
+            shadows: AppShadows.floatingNavDark,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

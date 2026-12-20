@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -34,6 +35,28 @@ final ThemeData _resolvedDarkTheme = appDarkTheme.copyWith(
   extensions: [AppThemeExtension.dark],
 );
 
+/// Unified scroll behavior enabling fluid touch, mouse, trackpad, and stylus
+/// drag scrolling with elastic platform feel on both Native and Web.
+class SleraScrollBehavior extends MaterialScrollBehavior {
+  const SleraScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
+}
+
 class SleraApp extends ConsumerStatefulWidget {
   const SleraApp({super.key});
 
@@ -65,12 +88,15 @@ class _SleraAppState extends ConsumerState<SleraApp> {
       _ensureNotificationsInitialized();
       unawaited(_initHomeWidgetDeepLinks());
       unawaited(_initAds());
+      unawaited(
+        ref.read(inAppBillingServiceProvider).syncAuthUser(initialUserId),
+      );
     } else if (initialUserId != null) {
       _ensureNotificationsInitialized();
+      unawaited(
+        ref.read(inAppBillingServiceProvider).syncAuthUser(initialUserId),
+      );
     }
-    unawaited(
-      ref.read(inAppBillingServiceProvider).syncAuthUser(initialUserId),
-    );
   }
 
   Future<void> _initAds() async {
@@ -149,6 +175,8 @@ class _SleraAppState extends ConsumerState<SleraApp> {
       theme: _resolvedLightTheme,
       darkTheme: _resolvedDarkTheme,
       themeMode: ref.watch(themeModeProvider),
+      themeAnimationDuration: Duration.zero,
+      scrollBehavior: const SleraScrollBehavior(),
       routerConfig: router,
       localizationsDelegates: const [
         AppLocalizations.delegate,

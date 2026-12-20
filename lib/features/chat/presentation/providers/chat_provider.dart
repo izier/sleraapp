@@ -857,8 +857,7 @@ class ChatController {
       final roomRef = FirebaseFirestore.instance
           .collection('chat_rooms')
           .doc(roomId);
-      final roomSnapshot = await roomRef.get();
-      final roomData = roomSnapshot.data();
+      final roomData = roomSnap.data();
       final participantIds = List<String>.from(
         roomData?['participantIds'] ?? [],
       );
@@ -1862,32 +1861,17 @@ class ChatController {
     final snapshot = await roomRef.get();
     if (!snapshot.exists) return;
 
-    final data = snapshot.data()!;
-    final participantIds = List<String>.from(data['participantIds'] ?? []);
-    final participantNames = Map<String, String>.from(
-      data['participantNames'] ?? {},
+    final initialParticipants = List<String>.from(
+      snapshot.data()?['participantIds'] ?? [],
     );
-    final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
+    if (!initialParticipants.contains(user.id)) return;
+
     final userName = user.displayName.isNotEmpty
         ? user.displayName
         : user.username;
 
-    participantIds.remove(user.id);
-    participantNames.remove(user.id);
-    adminUserIds.remove(user.id);
-
-    // If the departing user was the last admin and there are still members, auto-promote first remaining member
-    if (adminUserIds.isEmpty && participantIds.isNotEmpty) {
-      adminUserIds.add(participantIds.first);
-    }
-
-    await roomRef.update({
-      'participantIds': participantIds,
-      'participantNames': participantNames,
-      'adminUserIds': adminUserIds,
-      'unreadCounts.${user.id}': FieldValue.delete(),
-    });
-
+    // Write the system message while the user is still a participant so
+    // Firestore security rules permit the write.
     await roomRef.collection('messages').add({
       'senderId': user.id,
       'text': '$userName left the group',
@@ -1895,6 +1879,36 @@ class ChatController {
       'isSystemMessage': true,
       'timestamp': FieldValue.serverTimestamp(),
       'isRead': true,
+    });
+
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final txSnap = await tx.get(roomRef);
+      if (!txSnap.exists || txSnap.data() == null) return;
+      final data = txSnap.data()!;
+      final participantIds = List<String>.from(data['participantIds'] ?? []);
+      if (!participantIds.contains(user.id)) return;
+
+      final participantNames = Map<String, String>.from(
+        data['participantNames'] ?? {},
+      );
+      final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
+
+      participantIds.remove(user.id);
+      participantNames.remove(user.id);
+      adminUserIds.remove(user.id);
+
+      // If the departing user was the last admin and there are still members,
+      // auto-promote first remaining member.
+      if (adminUserIds.isEmpty && participantIds.isNotEmpty) {
+        adminUserIds.add(participantIds.first);
+      }
+
+      tx.update(roomRef, {
+        'participantIds': participantIds,
+        'participantNames': participantNames,
+        'adminUserIds': adminUserIds,
+        'unreadCounts.${user.id}': FieldValue.delete(),
+      });
     });
   }
 
@@ -2190,7 +2204,8 @@ class ChatController {
     required String newText,
   }) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null || newText.trim().isEmpty) return;
+    final trimmed = newText.trim();
+    if (user == null || trimmed.isEmpty || trimmed.length > 4000) return;
 
     final messageRef = FirebaseFirestore.instance
         .collection('chat_rooms')
@@ -2199,7 +2214,7 @@ class ChatController {
         .doc(messageId);
 
     await messageRef.update({
-      'text': newText.trim(),
+      'text': trimmed,
       'isEdited': true,
       'editedAt': FieldValue.serverTimestamp(),
     });

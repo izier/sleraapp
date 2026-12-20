@@ -39,6 +39,7 @@ function normalizeStoreType(value) {
   const normalized = normalizedIdPart(value);
   if ([
     "traditional_market",
+    "minimarket",
     "supermarket",
     "specialty",
     "online",
@@ -48,6 +49,15 @@ function normalizeStoreType(value) {
     return normalized;
   }
 
+  if (
+    normalized.includes("minimarket") ||
+    normalized.includes("indomaret") ||
+    normalized.includes("alfamart") ||
+    normalized.includes("alfamidi") ||
+    normalized.includes("convenience")
+  ) {
+    return "minimarket";
+  }
   if (
     normalized.includes("market") ||
     normalized.includes("pasar") ||
@@ -88,13 +98,14 @@ function normalizeStoreType(value) {
  */
 function normalizeUnitFamily(rawUnit) {
   const u = normalizedIdPart(rawUnit);
+  if (u === "mass" || u === "volume" || u === "count") return u;
   const massUnits = [
-    "g", "gram", "grams", "kg", "kilo", "kilogram", "kilograms",
+    "g", "gr", "gram", "grams", "kg", "kilo", "kilogram", "kilograms",
     "ons", "ounce", "oz", "lb", "lbs", "pound", "pounds",
   ];
   const volumeUnits = [
     "ml", "milliliter", "milliliters", "l", "liter", "liters", "litre",
-    "cup", "cups", "tbsp", "sdm", "tsp", "sdt", "fl_oz",
+    "cup", "cups", "tbsp", "sdm", "tsp", "sdt", "fl_oz", "floz",
   ];
   if (massUnits.includes(u)) return "mass";
   if (volumeUnits.includes(u)) return "volume";
@@ -110,7 +121,7 @@ function toBaseUnitFactor(rawUnit) {
   const u = normalizedIdPart(rawUnit);
   // Mass -> Base: kg
   if (u === "kg" || u === "kilo" || u === "kilogram" || u === "kilograms") return 1.0;
-  if (u === "g" || u === "gram" || u === "grams") return 0.001;
+  if (u === "g" || u === "gr" || u === "gram" || u === "grams") return 0.001;
   if (u === "ons") return 0.1;
   if (u === "oz" || u === "ounce") return 0.02835;
   if (u === "lb" || u === "pound" || u === "lbs" || u === "pounds") return 0.4536;
@@ -118,6 +129,7 @@ function toBaseUnitFactor(rawUnit) {
   // Volume -> Base: l
   if (u === "l" || u === "liter" || u === "liters" || u === "litre") return 1.0;
   if (u === "ml" || u === "milliliter" || u === "milliliters") return 0.001;
+  if (u === "fl_oz" || u === "floz") return 0.0295735;
   if (u === "cup" || u === "cups") return 0.24;
   if (u === "tbsp" || u === "sdm") return 0.015;
   if (u === "tsp" || u === "sdt") return 0.005;
@@ -326,10 +338,12 @@ function normalizePriceContribution(data, now = new Date()) {
   const unitFamily = normalizeUnitFamily(data.unitFamily || rawUnit);
   const baseUnit = canonicalBaseUnit(unitFamily);
   const factor = toBaseUnitFactor(rawUnit);
-  const baseQuantity = Number(data.baseQuantity) > 0 ?
+  const clientBaseUnit = normalizedIdPart(data.baseUnit);
+  const clientMatchesCanonical = clientBaseUnit === baseUnit;
+  const baseQuantity = clientMatchesCanonical && Number(data.baseQuantity) > 0 ?
     Number(data.baseQuantity) :
     (rawQuantity * factor);
-  const baseUnitPrice = Number(data.baseUnitPrice) > 0 ?
+  const baseUnitPrice = clientMatchesCanonical && Number(data.baseUnitPrice) > 0 ?
     normalizedPrice(data.baseUnitPrice) :
     (baseQuantity > 0 ? normalizedPrice(rawPrice / baseQuantity) : rawPrice);
 

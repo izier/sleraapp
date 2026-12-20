@@ -3950,6 +3950,7 @@
   },
   "removeFromSaved": "Remove from Saved",
   "saveToPhotos": "Save to Photos",
+  "copyImage": "Copy Image",
   "subscriptionStatusTrialing": "14-Day Plus Trial",
   "trialDaysRemainingBadge": "{days, plural, =0{Trial ends today} =1{1 day left in trial} other{{days} days left in trial}}",
   "@trialDaysRemainingBadge": {

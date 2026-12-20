@@ -66,20 +66,33 @@ class StepVideoSync extends StatefulWidget {
     double? explicitHeight,
   }) {
     final screenSize = MediaQuery.sizeOf(context);
+    final maxHeight = math.max(140.0, screenSize.height * 0.62);
     final isPortrait =
         (videoUrl != null && isPortraitSocialVideoUrl(videoUrl)) ||
         (fallbackSourceUrl != null &&
             isPortraitSocialVideoUrl(fallbackSourceUrl));
     if (isPortrait) {
       if (compactPortrait) {
+        final maxCompact = math.min(400.0, maxHeight);
+        final minCompact = math.min(320.0, maxCompact);
         return (explicitHeight ?? (screenSize.height * 0.44))
-            .clamp(320.0, 400.0)
+            .clamp(minCompact, maxCompact)
             .toDouble();
       }
-      return (screenSize.height * 0.56).clamp(380.0, 520.0).toDouble();
+      final maxPortrait = math.min(520.0, maxHeight);
+      final minPortrait = math.min(380.0, maxPortrait);
+      return (screenSize.height * 0.56)
+          .clamp(minPortrait, maxPortrait)
+          .toDouble();
     }
-    return explicitHeight ??
-        (screenSize.width * (9 / 16)).clamp(210.0, 320.0).toDouble();
+    if (explicitHeight != null) {
+      return explicitHeight.clamp(120.0, maxHeight).toDouble();
+    }
+    final maxLandscape = math.min(320.0, maxHeight);
+    final minLandscape = math.min(210.0, maxLandscape);
+    return (screenSize.width * (9 / 16))
+        .clamp(minLandscape, maxLandscape)
+        .toDouble();
   }
 
   @override

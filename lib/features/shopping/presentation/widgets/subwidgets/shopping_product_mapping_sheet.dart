@@ -18,10 +18,20 @@ import 'package:slera/shared/widgets/inputs/app_search_bar.dart';
 import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:slera/shared/widgets/layout/slera_grouped_section.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 
 class ProductMappingSheet extends ConsumerStatefulWidget {
   const ProductMappingSheet({super.key, required this.item});
   final ShoppingListItem item;
+
+  static Future<void> show(BuildContext context, {required ShoppingListItem item}) {
+    final t = AppLocalizations.of(context)!;
+    return AppBottomSheet.show<void>(
+      context: context,
+      title: t.resolveMappingTitle,
+      child: ProductMappingSheet(item: item),
+    );
+  }
 
   @override
   ConsumerState<ProductMappingSheet> createState() =>
@@ -128,26 +138,19 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                 ),
               )
             else
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: ingredients.length,
-                itemBuilder: (context, idx) {
-                  final ingredient = ingredients[idx];
-                  final category = ingredient.category;
-
-                  return SleraListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leadingIcon: category == 'Protein'
-                        ? AppIcons.aiSparkles
-                        : AppIcons.tag,
-                    leadingTone: ext.primaryText,
-                    title: ingredient.displayName,
-                    subtitle: category,
-                    enabled: !_isSubmitting,
-                    onTap: () => _mapItem(ingredient.id),
-                  );
-                },
+              SleraGroupedSection(
+                dividerIndent: 68,
+                children: [
+                  for (final ingredient in ingredients)
+                    SleraListTile(
+                      leadingIcon: AppIcons.tag,
+                      title: ingredient.displayName,
+                      subtitle: ingredient.category,
+                      enabled: !_isSubmitting,
+                      showChevron: true,
+                      onTap: () => _mapItem(ingredient.id),
+                    ),
+                ],
               ),
           ],
         );

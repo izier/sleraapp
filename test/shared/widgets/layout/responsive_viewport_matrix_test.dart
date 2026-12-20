@@ -20,6 +20,7 @@ import 'package:slera/app/theme/app_theme_data.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_icons.dart';
+import 'package:slera/shared/widgets/ds/slera_page_header.dart';
 import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
 import 'package:slera/core/monetization/ai_credit_snapshot_provider.dart';
@@ -2094,7 +2095,7 @@ void main() {
                   tester.element(find.byType(HomePage)),
                 )!;
                 if (vp.size.width >= 1024) {
-                  expect(find.byType(SliverAppBar), findsNothing);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                   expect(find.text(homeT.quickActionsTitle), findsOneWidget);
                   expect(
                     find.text(homeT.pantryReadySummaryTitle),
@@ -2102,7 +2103,7 @@ void main() {
                   );
                   expect(find.text(homeT.exploreTags), findsOneWidget);
                 } else {
-                  expect(find.byType(SliverAppBar), findsOneWidget);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                   expect(find.text(homeT.quickActionsTitle), findsNothing);
                 }
 
@@ -2119,7 +2120,7 @@ void main() {
                 expect(tester.takeException(), isNull);
                 expect(find.byType(SearchPage), findsOneWidget);
                 if (isDesktop) {
-                  expect(find.byType(SliverAppBar), findsNothing);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                   expect(
                     tester.getSize(find.byType(AppSearchBar)).width,
                     lessThanOrEqualTo(SleraBreakpoints.searchBarMaxWidth + 0.1),
@@ -2131,7 +2132,7 @@ void main() {
                     isTrue,
                   );
                 } else {
-                  expect(find.byType(SliverAppBar), findsOneWidget);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                   expect(
                     tester
                         .widget<RecipeCard>(find.byType(RecipeCard).first)
@@ -2154,7 +2155,7 @@ void main() {
                 expect(find.byType(ProfilePage), findsOneWidget);
                 expect(find.byType(ProfileHeader), findsOneWidget);
                 if (isDesktop) {
-                  expect(find.byType(SliverAppBar), findsNothing);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                   expect(
                     tester.getSize(find.byType(ProfileHeader)).width,
                     lessThanOrEqualTo(SleraBreakpoints.profileMaxWidth + 0.1),
@@ -2164,7 +2165,7 @@ void main() {
                     lessThanOrEqualTo(480.0 + 0.1),
                   );
                 } else {
-                  expect(find.byType(SliverAppBar), findsOneWidget);
+                  expect(find.byType(SleraFloatingPillBar), findsOneWidget);
                 }
               },
             );

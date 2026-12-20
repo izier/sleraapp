@@ -7803,6 +7803,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get saveToPhotos => 'Simpan ke Galeri Foto';
 
   @override
+  String get copyImage => 'Salin Gambar';
+
+  @override
   String get subscriptionStatusTrialing => 'Uji Coba Plus 14 Hari';
 
   @override

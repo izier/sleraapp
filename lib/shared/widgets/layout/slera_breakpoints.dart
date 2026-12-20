@@ -30,13 +30,14 @@ class SleraBreakpoints {
   static const double dialogMaxWidth = 440.0;
   static const double bottomSheetMaxWidth = 600.0;
 
+  static const double pageMaxWidth = 1160.0;
   static const double feedColumnMaxWidth = 600.0;
   static const double rightSidebarWidth = 300.0;
-  static const double homeContainerMaxWidth = 1000.0;
-  static const double searchExploreMaxWidth = 1180.0;
-  static const double profileMaxWidth = 935.0;
-  static const double workspaceMaxWidth = 1200.0;
-  static const double searchBarMaxWidth = 560.0;
+  static const double homeContainerMaxWidth = pageMaxWidth;
+  static const double searchExploreMaxWidth = pageMaxWidth;
+  static const double profileMaxWidth = pageMaxWidth;
+  static const double workspaceMaxWidth = pageMaxWidth;
+  static const double searchBarMaxWidth = pageMaxWidth;
   static const double desktopModalMaxWidth = 540.0;
 
   static bool isDesktop(double width) => classifyWidth(width).isExpandedUp;
@@ -75,7 +76,7 @@ class SleraBreakpoints {
       SleraScreenClass.compact => double.infinity,
       SleraScreenClass.medium => 760,
       SleraScreenClass.expanded => 1040,
-      SleraScreenClass.large => 1280,
+      SleraScreenClass.large => pageMaxWidth,
     };
   }
 

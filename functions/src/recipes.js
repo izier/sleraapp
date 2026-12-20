@@ -985,6 +985,21 @@ const backfillrecipesearchindex = onRequest(async (req, res) => {
   }
 });
 
+const RESERVED_PLATFORM_HANDLES = new Set([
+  "youtube",
+  "tiktok",
+  "instagram",
+  "facebook",
+  "pinterest",
+  "reddit",
+  "twitter",
+  "x",
+  "web",
+  "unknown",
+  "external_source",
+  "slera",
+]);
+
 /**
  * Normalizes a creator handle for case-insensitive comparison.
  * @param {*} value Raw handle or username.
@@ -1030,6 +1045,13 @@ function evaluateRecipeClaim({
   const attributedSourceAuthor = normalizeClaimHandle(data.sourceAuthor);
   const attributedAuthorName = normalizeClaimHandle(data.authorName);
   const targetAttribution = attributedSourceAuthor || attributedAuthorName;
+  if (
+    !isAdmin &&
+    (RESERVED_PLATFORM_HANDLES.has(claimHandle) ||
+      RESERVED_PLATFORM_HANDLES.has(targetAttribution))
+  ) {
+    return {ok: false, status: 403, reason: "generic_source_not_claimable"};
+  }
   if (!isAdmin && (!targetAttribution || targetAttribution !== claimHandle)) {
     return {ok: false, status: 403, reason: "source_attribution_mismatch"};
   }
@@ -1073,31 +1095,32 @@ const claimcreatorrecipe = onRequest(
         }
 
         const docRef = db.collection("recipes").doc(recipeId);
-        const [doc, publicUserDoc] = await Promise.all([
-          docRef.get(),
-          db.collection("users_public").doc(user.uid).get(),
-        ]);
-        if (!doc.exists) {
-          return res.status(404).json({reason: "recipe_not_found"});
-        }
+        const publicUserRef = db.collection("users_public").doc(user.uid);
+        const txResult = await db.runTransaction(async (transaction) => {
+          const [doc, publicUserDoc] = await transaction.getAll(docRef, publicUserRef);
+          if (!doc.exists) {
+            return {ok: false, status: 404, reason: "recipe_not_found"};
+          }
 
-        const publicData = publicUserDoc.exists ? (publicUserDoc.data() || {}) : {};
-        const evaluation = evaluateRecipeClaim({
-          recipeData: doc.data(),
-          user,
-          userHandles: [
-            publicData.username,
-            publicData.displayName,
-            user.name,
-          ],
-          creatorHandle,
+          const publicData = publicUserDoc.exists ? (publicUserDoc.data() || {}) : {};
+          const evaluation = evaluateRecipeClaim({
+            recipeData: doc.data(),
+            user,
+            userHandles: [publicData.username],
+            creatorHandle,
+          });
+
+          if (!evaluation.ok) {
+            return evaluation;
+          }
+
+          transaction.update(docRef, evaluation.updateData);
+          return evaluation;
         });
 
-        if (!evaluation.ok) {
-          return res.status(evaluation.status).json({reason: evaluation.reason});
+        if (!txResult.ok) {
+          return res.status(txResult.status).json({reason: txResult.reason});
         }
-
-        await docRef.update(evaluation.updateData);
 
         return res.status(200).json({recipeId, success: true});
       } catch (error) {

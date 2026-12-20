@@ -686,6 +686,26 @@ const onVideoSaveDeleted = onDocumentDeleted(
     },
 );
 
+/**
+ * Counts distinct reporters from video_reports documents so one user cannot
+ * auto-flag a Bite by filing repeated duplicate reports.
+ * @param {Array<Object>} docs Snapshot docs.
+ * @return {number} Unique reporter count.
+ */
+function countUniqueVideoReporters(docs) {
+  const unique = new Set();
+  for (const doc of Array.isArray(docs) ? docs : []) {
+    const data = doc && typeof doc.data === "function" ? (doc.data() || {}) : (doc || {});
+    const reporterId = safeString(data.reporterUserId, 180);
+    if (reporterId) {
+      unique.add(`u:${reporterId}`);
+    } else if (doc && doc.id) {
+      unique.add(`doc:${doc.id}`);
+    }
+  }
+  return unique.size;
+}
+
 // VIDEO REPORTS MODERATION TRIGGER
 const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async (event) => {
   if (!event.data) return;
@@ -696,10 +716,11 @@ const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async
   const reportsSnapshot = await db
       .collection("video_reports")
       .where("postId", "==", postId)
-      .count()
+      .limit(50)
       .get();
 
-  const reportCount = reportsSnapshot.data().count;
+  const reportCount = reportsSnapshot.size;
+  const uniqueReporterCount = countUniqueVideoReporters(reportsSnapshot.docs);
 
   const writes = [
     db.collection("audit_logs").add({
@@ -708,25 +729,31 @@ const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async
       postId: postId,
       reporterUserId: reportData.reporterUserId || "anonymous",
       totalReportsForPost: reportCount,
+      uniqueReportersForPost: uniqueReporterCount,
       timestamp: FieldValue.serverTimestamp(),
     }),
   ];
 
-  // Auto-flag post if report count threshold reached (>= 3 reports)
-  if (reportCount >= 3) {
-    writes.push(
-        db.collection("video_posts").doc(postId).update({
-          status: "flagged_moderation",
-          flaggedAt: FieldValue.serverTimestamp(),
-          flagReason: "exceeded_user_report_threshold",
-        }),
-        db.collection("audit_logs").add({
-          action: "video_post_auto_flagged",
-          postId: postId,
-          totalReports: reportCount,
-          timestamp: FieldValue.serverTimestamp(),
-        }),
-    );
+  // Auto-flag post only once >= 3 distinct reporters have reported it
+  if (uniqueReporterCount >= 3) {
+    const postRef = db.collection("video_posts").doc(postId);
+    const postSnap = await postRef.get();
+    if (postSnap.exists) {
+      writes.push(
+          postRef.update({
+            status: "flagged_moderation",
+            flaggedAt: FieldValue.serverTimestamp(),
+            flagReason: "exceeded_user_report_threshold",
+          }),
+          db.collection("audit_logs").add({
+            action: "video_post_auto_flagged",
+            postId: postId,
+            totalReports: reportCount,
+            uniqueReporters: uniqueReporterCount,
+            timestamp: FieldValue.serverTimestamp(),
+          }),
+      );
+    }
   }
 
   await Promise.all(writes);
@@ -1072,6 +1099,7 @@ module.exports = {
   onVideoLikeDeleted,
   onVideoSaveCreated,
   onVideoSaveDeleted,
+  countUniqueVideoReporters,
   onVideoReportCreated,
   onUserRepostCreated,
   onUserRepostDeleted,

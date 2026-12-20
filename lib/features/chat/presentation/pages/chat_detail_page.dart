@@ -15,6 +15,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -334,121 +335,117 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
     };
 
     return Scaffold(
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        surfaceTintColor: AppColors.transparent,
-        leadingWidth: SleraBackButton.appBarLeadingWidth,
-        leading: const SleraBackButton(),
-        title: Text(
-          t.chatDetails,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          SleraIconButton.tonal(
-            appIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
-            selected: true,
-            iconColor: isPinned ? ext.primaryText : null,
-            tooltip: isPinned ? t.chatUnpin : t.chatPin,
-            onPressed: () {
-              ref
-                  .read(chatControllerProvider)
-                  .togglePinChat(roomId: widget.roomId, isPinned: !isPinned);
-            },
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          SleraIconButton.tonal(
-            appIcon: AppIcons.more,
-            tooltip: t.chatOptions,
-            onPressed: () {
-              final blockedUsers = ref.read(blockedUsersProvider).value ?? {};
-              final isBlockedByMe =
-                  widget.otherParticipantId != null &&
-                  blockedUsers.contains(widget.otherParticipantId);
-              AppBottomSheet.showActionMenu(
-                context: context,
-                items: [
-                  SleraActionSheetItem(
-                    title: isMuted
-                        ? t.chatUnmuteNotifications
-                        : t.chatMuteNotifications,
-                    appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
-                    onTap: () => _showMuteDialog(context, currentRoom),
-                  ),
-                  SleraActionSheetItem(
-                    title: currentRoom.isSharingRestricted
-                        ? 'Enable sharing'
-                        : 'Disable sharing',
-                    appIcon: currentRoom.isSharingRestricted
-                        ? AppIcons.share
-                        : AppIcons.block,
-                    onTap: () async {
-                      final newRestricted = !currentRoom.isSharingRestricted;
-                      await ref
-                          .read(chatControllerProvider)
-                          .toggleSharingRestriction(
-                            roomId: widget.roomId,
-                            isSharingRestricted: newRestricted,
-                          );
-                      if (context.mounted) {
-                        SleraToast.info(
-                          context,
-                          newRestricted
-                              ? t.sharingRestrictedToast
-                              : t.sharingEnabledToast,
-                        );
-                      }
-                    },
-                  ),
-                  SleraActionSheetItem(
-                    title: t.chatClearHistory,
-                    appIcon: AppIcons.undo,
-                    iconColor: ext.warningText,
-                    showDividerBefore: true,
-                    onTap: () => _confirmClearHistory(context),
-                  ),
-                  if (widget.otherParticipantId != null)
+      body: SleraFloatingAppBarShell(
+        appBar: SleraFloatingPillBar(
+          leading: const SleraBackButton(),
+          title: t.chatDetails,
+          actions: [
+            SleraIconButton.tonal(
+              appIcon: isPinned ? AppIcons.pinSlash : AppIcons.pin,
+              selected: true,
+              iconColor: isPinned ? ext.primaryText : null,
+              tooltip: isPinned ? t.chatUnpin : t.chatPin,
+              onPressed: () {
+                ref
+                    .read(chatControllerProvider)
+                    .togglePinChat(roomId: widget.roomId, isPinned: !isPinned);
+              },
+            ),
+            SleraIconButton.tonal(
+              appIcon: AppIcons.more,
+              tooltip: t.chatOptions,
+              onPressed: () {
+                final blockedUsers =
+                    ref.read(blockedUsersProvider).value ?? {};
+                final isBlockedByMe =
+                    widget.otherParticipantId != null &&
+                    blockedUsers.contains(widget.otherParticipantId);
+                AppBottomSheet.showActionMenu(
+                  context: context,
+                  items: [
                     SleraActionSheetItem(
-                      title: isBlockedByMe ? 'Unblock user' : 'Block user',
-                      appIcon: AppIcons.block,
-                      destructive: !isBlockedByMe,
+                      title: isMuted
+                          ? t.chatUnmuteNotifications
+                          : t.chatMuteNotifications,
+                      appIcon: isMuted ? AppIcons.bell : AppIcons.bellSlash,
+                      onTap: () => _showMuteDialog(context, currentRoom),
+                    ),
+                    SleraActionSheetItem(
+                      title: currentRoom.isSharingRestricted
+                          ? t.enableSharing
+                          : t.disableSharing,
+                      appIcon: currentRoom.isSharingRestricted
+                          ? AppIcons.share
+                          : AppIcons.block,
                       onTap: () async {
-                        if (isBlockedByMe) {
-                          await ref
-                              .read(socialActionsProvider.notifier)
-                              .unblockUser(widget.otherParticipantId!);
-                          if (context.mounted) {
-                            SleraToast.success(context, t.userUnblocked);
-                          }
-                        } else {
-                          await ref
-                              .read(socialActionsProvider.notifier)
-                              .blockUser(widget.otherParticipantId!);
-                          if (context.mounted) {
-                            SleraToast.info(
-                              context,
-                              t.userBlocked,
-                              openRoute: RouteNames.blockedUsers,
+                        final newRestricted =
+                            !currentRoom.isSharingRestricted;
+                        await ref
+                            .read(chatControllerProvider)
+                            .toggleSharingRestriction(
+                              roomId: widget.roomId,
+                              isSharingRestricted: newRestricted,
                             );
-                          }
+                        if (context.mounted) {
+                          SleraToast.info(
+                            context,
+                            newRestricted
+                                ? t.sharingRestrictedToast
+                                : t.sharingEnabledToast,
+                          );
                         }
                       },
                     ),
-                  SleraActionSheetItem(
-                    title: t.chatDeleteChat,
-                    appIcon: AppIcons.delete,
-                    destructive: true,
-                    onTap: () => _confirmDeleteChat(context),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(width: AppSpacing.md),
-        ],
-      ),
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                    SleraActionSheetItem(
+                      title: t.chatClearHistory,
+                      appIcon: AppIcons.undo,
+                      iconColor: ext.warningText,
+                      showDividerBefore: true,
+                      onTap: () => _confirmClearHistory(context),
+                    ),
+                    if (widget.otherParticipantId != null)
+                      SleraActionSheetItem(
+                        title: isBlockedByMe ? t.unblockUser : t.blockUser,
+                        appIcon: AppIcons.block,
+                        destructive: !isBlockedByMe,
+                        onTap: () async {
+                          if (isBlockedByMe) {
+                            await ref
+                                .read(socialActionsProvider.notifier)
+                                .unblockUser(widget.otherParticipantId!);
+                            if (context.mounted) {
+                              SleraToast.success(context, t.userUnblocked);
+                            }
+                          } else {
+                            await ref
+                                .read(socialActionsProvider.notifier)
+                                .blockUser(widget.otherParticipantId!);
+                            if (context.mounted) {
+                              SleraToast.info(
+                                context,
+                                t.userBlocked,
+                                openRoute: RouteNames.blockedUsers,
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    SleraActionSheetItem(
+                      title: t.chatDeleteChat,
+                      appIcon: AppIcons.delete,
+                      destructive: true,
+                      onTap: () => _confirmDeleteChat(context),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        builder: (context, topClearanceSliver) => NestedScrollView(
+          floatHeaderSlivers: false,
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            topClearanceSliver,
           SliverToBoxAdapter(
             child: AdaptiveContentWidth(
               maxWidth: 760,
@@ -1068,6 +1065,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                     ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -138,47 +138,39 @@ class ProfilePage extends ConsumerWidget {
                 ? math.max(sidePadding, (availableWidth - boundedMaxWidth) / 2)
                 : sidePadding;
 
-            final nestedScrollView = NestedScrollView(
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                if (isDesktop)
-                  SliverToBoxAdapter(
-                    child: AdaptiveContentWidth(
-                      maxWidth: maxWidth,
-                      padding: EdgeInsets.fromLTRB(
-                        sidePadding,
-                        AppSpacing.md,
-                        sidePadding,
-                        AppSpacing.md,
-                      ),
-                      child: SleraPageHeader(title: t.profile),
+            final nestedScrollView = SleraFloatingAppBarShell(
+              appBar: SleraFloatingPillBar(
+                title: t.profile,
+                maxWidth: isDesktop ? maxWidth : null,
+                sidePadding: (!isDesktop && isMini) ? AppSpacing.sm : sidePadding,
+                actionGap: (!isDesktop && isMini) ? AppSpacing.xs : AppSpacing.sm,
+                actions: [
+                  if (!isDesktop)
+                    SleraIconButton.tonal(
+                      appIcon: AppIcons.bookmark,
+                      tooltip: t.saved,
+                      onPressed: () => context.push(RouteNames.saved),
                     ),
-                  )
-                else
-                  SleraSliverAppBar(
-                    title: t.profile,
-                    sidePadding: isMini ? AppSpacing.sm : sidePadding,
-                    actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
-                    actions: [
-                      SleraIconButton.tonal(
-                        appIcon: AppIcons.bookmark,
-                        tooltip: t.saved,
-                        onPressed: () => context.push(RouteNames.saved),
-                      ),
-                      SleraIconButton.tonal(
-                        appIcon: AppIcons.add,
-                        tooltip: t.create,
-                        onPressed: () => showCreateContentSheet(context, ref),
-                      ),
-                      SleraIconButton.tonal(
-                        appIcon: AppIcons.list,
-                        tooltip: t.settings,
-                        onPressed: () => context.push(RouteNames.profileMenu),
-                      ),
-                    ],
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.add,
+                    tooltip: t.create,
+                    onPressed: () => showCreateContentSheet(context, ref),
                   ),
+                  if (!isDesktop)
+                    SleraIconButton.tonal(
+                      appIcon: AppIcons.list,
+                      tooltip: t.settings,
+                      onPressed: () => context.push(RouteNames.profileMenu),
+                    ),
+                ],
+              ),
+              builder: (context, topClearanceSliver) => NestedScrollView(
+                floatHeaderSlivers: false,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                  topClearanceSliver,
                 SliverToBoxAdapter(
                   child: AdaptiveContentWidth(
                     maxWidth: maxWidth,
@@ -275,6 +267,7 @@ class ProfilePage extends ConsumerWidget {
                     userDisplayName: user.displayName,
                   ),
                 ],
+              ),
               ),
             );
 

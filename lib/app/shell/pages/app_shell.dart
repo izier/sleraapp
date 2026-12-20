@@ -318,35 +318,40 @@ class AppShellNavigationFrame extends StatelessWidget {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
+      backgroundColor: isDark ? ext.bgColor : ext.bgGrouped,
       body: Row(
         children: [
           SafeArea(
             right: false,
-            child: SleraSidebarNav(
-              isExtended: isExtended,
-              ext: ext,
-              items: items,
-              currentIndex: safeIndex,
-              onSelectNav: onTap,
-              brandTitle: brandTitle,
-              onSearchTap: onSearchTap,
-              searchTooltip: searchTooltip,
-              onNotificationsTap: onNotificationsTap,
-              notificationsTooltip: notificationsTooltip,
-              unreadNotificationsCount: unreadNotificationsCount,
-              onChatTap: onChatTap,
-              chatTooltip: chatTooltip,
-              unreadChatsCount: unreadChatsCount,
-              onCreateTap: onCreateTap,
-              createLabel: createLabel,
-              isDark: isDark,
-              onToggleTheme: onToggleTheme,
-              languageCode: languageCode,
-              onChangeLanguage: onChangeLanguage,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+              child: RepaintBoundary(
+                child: SleraSidebarNav(
+                  isExtended: isExtended,
+                  ext: ext,
+                  items: items,
+                  currentIndex: safeIndex,
+                  onSelectNav: onTap,
+                  brandTitle: brandTitle,
+                  onSearchTap: onSearchTap,
+                  searchTooltip: searchTooltip,
+                  onNotificationsTap: onNotificationsTap,
+                  notificationsTooltip: notificationsTooltip,
+                  unreadNotificationsCount: unreadNotificationsCount,
+                  onChatTap: onChatTap,
+                  chatTooltip: chatTooltip,
+                  unreadChatsCount: unreadChatsCount,
+                  onCreateTap: onCreateTap,
+                  createLabel: createLabel,
+                  isDark: isDark,
+                  onToggleTheme: onToggleTheme,
+                  languageCode: languageCode,
+                  onChangeLanguage: onChangeLanguage,
+                ),
+              ),
             ),
           ),
-          VerticalDivider(width: 1, thickness: 0.5, color: ext.borderHairline),
-          Expanded(child: body),
+          Expanded(child: RepaintBoundary(child: body)),
         ],
       ),
     );
@@ -411,9 +416,9 @@ class SleraSidebarNav extends StatelessWidget {
     final horizontalInset = isExtended ? AppSpacing.md : AppSpacing.sm;
     final hasFooterControls = onToggleTheme != null || onChangeLanguage != null;
 
-    return Container(
+    return SleraLiquidGlass(
       width: sidebarWidth,
-      color: ext.glassBg,
+      borderRadius: BorderRadius.circular(24),
       padding: EdgeInsets.fromLTRB(
         horizontalInset,
         AppSpacing.md,

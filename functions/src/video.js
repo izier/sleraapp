@@ -15,6 +15,8 @@ const {
   dedupeCanonicalImageUrls,
 } = require("./image_url");
 const {runWithModelFallback} = require("./ai_models");
+const {assertSafeExternalUrl, safeAxiosGet} = require("./url_safety");
+const {consumeOrSpendAiCredit, refundServerSpentAiCredit} = require("./ai_credits");
 
 const INSUFFICIENT_REASON =
   "This source does not provide enough readable recipe evidence.";
@@ -1071,7 +1073,7 @@ function decodeJsonEscapedString(raw) {
  */
 async function resolveSocialRedirectUrl(url) {
   try {
-    const res = await axios.get(url, {
+    const res = await safeAxiosGet(url, {
       timeout: 8000,
       maxRedirects: 8,
       validateStatus: (s) => s >= 200 && s < 500,
@@ -3207,7 +3209,7 @@ async function uploadMediaForGemini(
   );
 
   try {
-    const response = await axios.get(mediaUrl, {
+    const response = await safeAxiosGet(mediaUrl, {
       responseType: "stream",
       timeout: 120000,
       maxRedirects: 6,
@@ -3354,9 +3356,10 @@ async function fetchInlineImagesForGemini(
 
   const settled = await Promise.allSettled(
       uniqueUrls.map(async (imgUrl) => {
-        const res = await axios.get(imgUrl, {
+        const res = await safeAxiosGet(imgUrl, {
           responseType: "arraybuffer",
           timeout: 12000,
+          maxRedirects: 4,
           maxContentLength: MAX_INLINE_IMAGE_BYTES,
           maxBodyLength: MAX_INLINE_IMAGE_BYTES,
           validateStatus: (s) => s >= 200 && s < 300,
@@ -4037,7 +4040,7 @@ async function scrapeStandardPageEvidence(url, options = {}) {
   let responseData = null;
   let responseContentType = "";
   try {
-    const response = await httpClient.get(directUrl, {
+    const response = await safeAxiosGet(directUrl, {
       timeout: 15000,
       maxContentLength: 10 * 1024 * 1024,
       headers: {
@@ -4045,6 +4048,9 @@ async function scrapeStandardPageEvidence(url, options = {}) {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
         "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
       },
+    }, {
+      httpClient,
+      dnsLookup: options.dnsLookup,
     });
     responseData = response.data;
     responseContentType = String(response.headers["content-type"] || "").toLowerCase();
@@ -4847,13 +4853,29 @@ const scrapevideometadata = onRequest(
         });
       }
 
-      const {url, sharedText, schemaOnly} = req.body || {};
+      const {
+        url,
+        sharedText,
+        schemaOnly,
+        creditLedgerId,
+        creditAccountId,
+        creditPeriodId,
+      } = req.body || {};
       const isSchemaOnly = schemaOnly === true;
 
       if (!url) {
         return res.status(400).json({
           needsMoreContent: true,
           reason: "Missing URL.",
+        });
+      }
+
+      try {
+        await assertSafeExternalUrl(url);
+      } catch (_) {
+        return res.status(400).json({
+          needsMoreContent: true,
+          reason: "invalid_or_disallowed_url",
         });
       }
 
@@ -4939,6 +4961,37 @@ const scrapevideometadata = onRequest(
           reason: "Server configuration error.",
         });
       }
+
+      const creditAction = isVideoSocialUrl(url) || isDirectVideoFileUrl(url) ?
+        "recipe_video_import" :
+        "recipe_web_import";
+      const creditResult = await consumeOrSpendAiCredit({
+        uid: userToken.uid,
+        action: creditAction,
+        sourceId: String(url).slice(0, 240),
+        creditLedgerId: typeof creditLedgerId === "string" ? creditLedgerId : "",
+        creditAccountId: typeof creditAccountId === "string" ? creditAccountId : "",
+        creditPeriodId: typeof creditPeriodId === "string" ? creditPeriodId : "",
+      });
+      if (!creditResult.allowed) {
+        return res.status(creditResult.status || 402).json({
+          needsMoreContent: true,
+          reason: creditResult.reason || "insufficient_credits",
+        });
+      }
+
+      const refundIfServerSpent = async () => {
+        if (creditResult.spentByServer) {
+          await refundServerSpentAiCredit({
+            uid: userToken.uid,
+            creditResult,
+          }).catch((refundErr) => {
+            logger.warn("Auto-refund for server-spent AI credit failed", {
+              message: refundErr.message,
+            });
+          });
+        }
+      };
 
       const genAI = new GoogleGenerativeAI(apiKey);
       const fileManager = new GoogleAIFileManager(apiKey);
@@ -5325,6 +5378,7 @@ const scrapevideometadata = onRequest(
           logger.info(
               "No multimodal media available and text evidence lacks recipe signals. Rejecting to prevent hallucination.",
           );
+          await refundIfServerSpent();
           return res.status(200).json(
               needsMoreContent(
                   "Slera could not read enough recipe details from this link.",
@@ -5520,6 +5574,9 @@ const scrapevideometadata = onRequest(
           recipeJson = Object.assign({}, recipeJson, socialUploadExtra);
         }
 
+        if (recipeJson && recipeJson.needsMoreContent === true) {
+          await refundIfServerSpent();
+        }
         return res.status(200).json(recipeJson);
       } catch (error) {
         logger.error(`Scrape failed for URL: ${url}`, {
@@ -5538,6 +5595,7 @@ const scrapevideometadata = onRequest(
           return await sendCachedSuccessResponse(scrapedStandard.schemaRecipe);
         }
 
+        await refundIfServerSpent();
         return res.status(200).json({
           needsMoreContent: true,
           reason: "Link currently unavailable for parsing.",

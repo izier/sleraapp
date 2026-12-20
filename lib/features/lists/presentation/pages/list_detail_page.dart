@@ -14,6 +14,7 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_dropdown.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
@@ -218,12 +219,9 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           if (list == null) {
             return CustomScrollView(
               slivers: [
-                SliverAppBar.large(
+                SleraSliverAppBar(
                   leading: const SleraBackButton(),
-                  leadingWidth: SleraBackButton.appBarLeadingWidth,
-                  backgroundColor: ext.bgColor,
-                  surfaceTintColor: AppColors.transparent,
-                  scrolledUnderElevation: 0,
+                  title: t.collectionNotFoundTitle,
                 ),
                 AppEmptyState.empty(
                   useSliver: true,
@@ -259,15 +257,11 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           return CustomScrollView(
             slivers: [
               // Hero AppBar
-              SliverAppBar.large(
+              SleraSliverAppBar(
                 leading: const SleraBackButton(),
-                leadingWidth: SleraBackButton.appBarLeadingWidth,
-                backgroundColor: ext.bgColor,
-                surfaceTintColor: AppColors.transparent,
-                scrolledUnderElevation: 0,
-                title: Text(list.title),
+                title: list.title,
                 actions: [
-                  if (list.isCollaborative) ...[
+                  if (list.isCollaborative)
                     SleraIconButton.tonal(
                       appIcon: AppIcons.people,
                       tooltip: t.collaboratorsTitle,
@@ -277,8 +271,6 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                         currentUserId,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
                   SleraIconButton.tonal(
                     appIcon: AppIcons.more,
                     tooltip: t.menu,
@@ -578,12 +570,9 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
         loading: () => const Center(child: AppleLoadingIndicator()),
         error: (e, _) => CustomScrollView(
           slivers: [
-            SliverAppBar.large(
+            SleraSliverAppBar(
               leading: const SleraBackButton(),
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
+              title: t.errorSomethingWentWrong,
             ),
             AppEmptyState.error(
               useSliver: true,

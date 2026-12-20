@@ -63,6 +63,12 @@ class PantryMatchIndex {
           ? PantryIngredientIds.localFromDisplayName(displayName)
           : 'unknown_ingredient';
 
+      if (item.status == 'empty' || item.effectiveConfidence <= 0.2) {
+        if (pId.isNotEmpty) explicitEmpty.add(pId);
+        if (localId != 'unknown_ingredient') explicitEmpty.add(localId);
+        continue;
+      }
+
       final isDecaying =
           item.effectiveConfidence < 0.75 || item.quantityConfidence < 0.75;
       if (isDecaying ||
@@ -82,12 +88,6 @@ class PantryMatchIndex {
           line: item,
           lowerName: displayName.toLowerCase(),
         ));
-      }
-
-      if (item.status == 'empty' || item.effectiveConfidence <= 0.2) {
-        if (pId.isNotEmpty) explicitEmpty.add(pId);
-        if (localId != 'unknown_ingredient') explicitEmpty.add(localId);
-        continue;
       }
 
       if (item.effectiveConfidence < 0.5) continue;

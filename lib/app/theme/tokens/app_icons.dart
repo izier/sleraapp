@@ -1053,9 +1053,9 @@ class AppIcon extends StatelessWidget {
           ? baseColor.withValues(alpha: baseColor.a * opacity)
           : baseColor;
 
-      // Preserve exact `effectiveSize` inside min-constrained slots such as InputDecoration.prefixIcon.
-      // All SleraIcons SVGs use `currentColor`, avoiding offscreen `saveLayer` overhead per icon.
-      final usesCurrentColor = asset.startsWith(SleraIcons.basePath);
+      // Parse and cache each SVG asset once (independent of color) so
+      // active/inactive and light/dark color switches tint synchronously with
+      // zero async `svg.cache` misses or asset re-fetches.
       return Center(
         widthFactor: 1,
         heightFactor: 1,
@@ -1067,12 +1067,7 @@ class AppIcon extends StatelessWidget {
             height: effectiveSize,
             fit: BoxFit.contain,
             semanticsLabel: semanticLabel,
-            theme: usesCurrentColor
-                ? SvgTheme(currentColor: effectiveColor)
-                : const SvgTheme(),
-            colorFilter: usesCurrentColor
-                ? null
-                : ColorFilter.mode(effectiveColor, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(effectiveColor, BlendMode.srcIn),
           ),
         ),
       );

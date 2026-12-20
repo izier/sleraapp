@@ -330,22 +330,38 @@ class _SharePlateSheetState extends ConsumerState<SharePlateSheet> {
                   'updatedAt': FieldValue.serverTimestamp(),
                 });
           } else {
-            final rating = RecipeRating(
-              id: '',
-              recipeId: parentRecipeId,
-              userId: user.id,
-              username: user.username,
-              avatarUrl: user.avatarUrl,
-              rating: effectiveRating,
-              comment: caption,
-              notes: _tweakController.text.trim(),
-              imageUrls: uploadedUrls,
-              createdAt: DateTime.now(),
-              cookCountAtTime: cookCount,
-            );
-            await FirebaseFirestore.instance
+            final existingSnap = await FirebaseFirestore.instance
                 .collection('recipe_ratings')
-                .add(rating.toMap());
+                .where('recipeId', isEqualTo: parentRecipeId)
+                .where('userId', isEqualTo: user.id)
+                .limit(1)
+                .get();
+            if (existingSnap.docs.isNotEmpty) {
+              await existingSnap.docs.first.reference.update({
+                'rating': effectiveRating,
+                'comment': caption,
+                'notes': _tweakController.text.trim(),
+                'imageUrls': uploadedUrls,
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            } else {
+              final rating = RecipeRating(
+                id: '',
+                recipeId: parentRecipeId,
+                userId: user.id,
+                username: user.username,
+                avatarUrl: user.avatarUrl,
+                rating: effectiveRating,
+                comment: caption,
+                notes: _tweakController.text.trim(),
+                imageUrls: uploadedUrls,
+                createdAt: DateTime.now(),
+                cookCountAtTime: cookCount,
+              );
+              await FirebaseFirestore.instance
+                  .collection('recipe_ratings')
+                  .add(rating.toMap());
+            }
           }
         } catch (_) {}
       }

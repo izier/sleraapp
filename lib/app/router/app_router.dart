@@ -46,7 +46,6 @@ import 'package:slera/features/personalization/presentation/providers/personaliz
 import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
-import 'package:slera/app/theme/tokens/app_animations.dart';
 import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
 import 'package:slera/app/router/route_names.dart';
 import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
@@ -68,7 +67,13 @@ final guestModeProvider = NotifierProvider<GuestModeNotifier, bool>(
   GuestModeNotifier.new,
 );
 
-Recipe? recipeRouteExtra(Object? extra) => extra is Recipe ? extra : null;
+Recipe? recipeRouteExtra(Object? extra) {
+  if (extra is Recipe) return extra;
+  if (extra is Map && extra['recipe'] is Recipe) {
+    return extra['recipe'] as Recipe;
+  }
+  return null;
+}
 
 enum PersonalizationGateState { unknown, needsOnboarding, completed }
 
@@ -636,7 +641,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.cooking,
         builder: (context, state) {
           final recipe = recipeRouteExtra(state.extra);
-          return _CookingRoutePage(recipe: recipe);
+          final recipeId = mapRouteExtra(state.extra)['recipeId']?.toString();
+          return _CookingRoutePage(recipe: recipe, recipeId: recipeId);
         },
       ),
       GoRoute(
@@ -779,9 +785,10 @@ class _RouteFallbackPage extends ConsumerWidget {
 }
 
 class _CookingRoutePage extends ConsumerStatefulWidget {
-  const _CookingRoutePage({required this.recipe});
+  const _CookingRoutePage({required this.recipe, this.recipeId});
 
   final Recipe? recipe;
+  final String? recipeId;
 
   @override
   ConsumerState<_CookingRoutePage> createState() => _CookingRoutePageState();
@@ -807,7 +814,13 @@ class _CookingRoutePageState extends ConsumerState<_CookingRoutePage> {
   @override
   Widget build(BuildContext context) {
     final sessionRecipe = ref.watch(
-      cookingProvider.select((s) => s.activeSession?.recipe),
+      cookingProvider.select((s) {
+        final id = widget.recipeId;
+        if (id != null && id.isNotEmpty) {
+          return s.sessions[id]?.recipe ?? s.activeSession?.recipe;
+        }
+        return s.activeSession?.recipe;
+      }),
     );
     if (sessionRecipe != null &&
         (_stickyRecipe == null || _stickyRecipe!.id == sessionRecipe.id)) {
@@ -830,10 +843,10 @@ class _CookingRoutePageState extends ConsumerState<_CookingRoutePage> {
   }
 }
 
-/// Smooth horizontal slide + cross-fade container for [StatefulShellRoute]
-/// branches that keeps every branch mounted and alive ([Offstage] +
-/// [TickerMode]) while animating tab switches.
-class _AnimatedBranchContainer extends StatefulWidget {
+/// Zero-`saveLayer` container for [StatefulShellRoute] branches that keeps
+/// every branch mounted and alive ([IndexedStack] + [TickerMode] +
+/// [RepaintBoundary]) so tab switches are instant across all platforms.
+class _AnimatedBranchContainer extends StatelessWidget {
   const _AnimatedBranchContainer({
     required this.currentIndex,
     required this.children,
@@ -843,106 +856,18 @@ class _AnimatedBranchContainer extends StatefulWidget {
   final List<Widget> children;
 
   @override
-  State<_AnimatedBranchContainer> createState() =>
-      _AnimatedBranchContainerState();
-}
-
-class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late Animation<double> _progress;
-  int _previousIndex = 0;
-  int _direction = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _previousIndex = widget.currentIndex;
-    _controller = AnimationController(
-      vsync: this,
-      duration: AppAnimations.base,
-      value: 1.0,
-    );
-    _progress = CurvedAnimation(
-      parent: _controller,
-      curve: AppAnimations.spring,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _AnimatedBranchContainer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.currentIndex != oldWidget.currentIndex) {
-      _previousIndex = oldWidget.currentIndex;
-      _direction = widget.currentIndex >= _previousIndex ? 1 : -1;
-      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-        _controller.value = 1.0;
-      } else {
-        _controller.forward(from: 0.0);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _progress,
-      builder: (context, _) {
-        final t = _progress.value;
-        final isAnimating = _controller.isAnimating && t < 1.0;
-        return Stack(
-          fit: StackFit.expand,
-          children: List<Widget>.generate(widget.children.length, (index) {
-            final isCurrent = index == widget.currentIndex;
-            final isExiting = isAnimating && index == _previousIndex;
-            final isVisible = isCurrent || isExiting;
-
-            Widget child = TickerMode(
-              enabled: isCurrent,
-              child: Offstage(
-                offstage: !isVisible,
-                child: widget.children[index],
-              ),
-            );
-
-            if (!isVisible || !isAnimating) {
-              return child;
-            }
-
-            if (isExiting) {
-              return IgnorePointer(
-                child: FadeTransition(
-                  opacity: ReverseAnimation(_progress),
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: Offset.zero,
-                      end: Offset(-0.025 * _direction, 0.0),
-                    ).animate(_progress),
-                    child: child,
-                  ),
-                ),
-              );
-            }
-
-            return FadeTransition(
-              opacity: _progress,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: Offset(0.04 * _direction, 0.0),
-                  end: Offset.zero,
-                ).animate(_progress),
-                child: child,
-              ),
-            );
-          }),
+    return IndexedStack(
+      index: currentIndex,
+      children: List<Widget>.generate(children.length, (index) {
+        final isCurrent = index == currentIndex;
+        return RepaintBoundary(
+          child: TickerMode(
+            enabled: isCurrent,
+            child: children[index],
+          ),
         );
-      },
+      }),
     );
   }
 }

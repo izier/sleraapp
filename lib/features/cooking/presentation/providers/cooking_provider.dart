@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -80,6 +81,7 @@ class StepTimer {
   }
 
   StepTimer copyWith({
+    int? duration,
     int? remaining,
     bool? isRunning,
     Object? startTime = _unset,
@@ -87,7 +89,7 @@ class StepTimer {
   }) {
     return StepTimer(
       id: id,
-      duration: duration,
+      duration: duration ?? this.duration,
       remaining: remaining ?? this.remaining,
       isRunning: isRunning ?? this.isRunning,
       startTime: identical(startTime, _unset)
@@ -878,7 +880,36 @@ class CookingNotifier extends StateNotifier<CookingState> {
                   }
                 case DepletionState.low:
                   final curVal = _doubleFromAny(quantity['value']);
-                  quantity['value'] = curVal > 1.0 ? 1.0 : curVal;
+                  final rawUnit =
+                      quantity['unit']?.toString().trim().toLowerCase() ?? '';
+                  if (const {
+                    'g',
+                    'gr',
+                    'gram',
+                    'grams',
+                    'ml',
+                    'milliliter',
+                    'milliliters',
+                  }.contains(rawUnit)) {
+                    final lowCap = math.max(curVal * 0.2, 50.0);
+                    quantity['value'] = math.min(curVal, lowCap);
+                  } else if (const {
+                    'kg',
+                    'kilogram',
+                    'kilograms',
+                    'l',
+                    'liter',
+                    'liters',
+                    'litre',
+                    'litres',
+                    'lb',
+                    'lbs',
+                  }.contains(rawUnit)) {
+                    final lowCap = math.max(curVal * 0.2, 0.1);
+                    quantity['value'] = math.min(curVal, lowCap);
+                  } else {
+                    quantity['value'] = curVal > 1.0 ? 1.0 : curVal;
+                  }
                   lineData['quantity'] = quantity;
                   lineData['quantityConfidence'] = 0.35;
                   lineData['status'] = 'unsure';
@@ -1403,7 +1434,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       lineData['quantity'] = quantity;
       lineData['quantityConfidence'] = newConfidence;
 
-      if (newQty <= 0 || newConfidence <= 0.2) {
+      if (newQty <= 0) {
         lineData['status'] = 'empty';
       } else if (newConfidence >= 0.8) {
         lineData['status'] = 'in_stock';
@@ -1470,6 +1501,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     if (nextChecked.contains(ingredientId)) {
       nextChecked.remove(ingredientId);
+      nextAdjusted.remove(ingredientId);
     } else {
       nextChecked.add(ingredientId);
       // Auto-set default quantity if not already adjusted
@@ -1513,16 +1545,45 @@ class CookingNotifier extends StateNotifier<CookingState> {
     unawaited(_persist(recipeId));
   }
 
+  ({List<StepTimer> timers, List<StepTimer> dropped}) _mergeTimersForStepChange(
+    RecipeCookingState session,
+    int targetIndex,
+  ) {
+    final nextStepTimers = _createTimersForStep(session.recipe, targetIndex);
+    final preservedRunning = <String, StepTimer>{
+      for (final t in session.timers)
+        if (t.isRunning && t.currentRemaining > 0) t.id: t,
+    };
+    final merged = <StepTimer>[];
+    final seenIds = <String>{};
+    for (final t in nextStepTimers) {
+      final preserved = preservedRunning[t.id];
+      merged.add(preserved ?? t);
+      seenIds.add(t.id);
+    }
+    for (final entry in preservedRunning.entries) {
+      if (!seenIds.contains(entry.key)) {
+        merged.add(entry.value);
+        seenIds.add(entry.key);
+      }
+    }
+    final dropped = session.timers
+        .where((t) => !seenIds.contains(t.id))
+        .toList();
+    return (timers: merged, dropped: dropped);
+  }
+
   void nextStep(String recipeId) {
     final session = state.sessions[recipeId];
     if (session == null) return;
 
     if (session.currentStepIndex < session.recipe.steps.length - 1) {
-      unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
       final nextIndex = session.currentStepIndex + 1;
+      final merged = _mergeTimersForStepChange(session, nextIndex);
+      unawaited(_cancelSessionTimerAlarms(recipeId, merged.dropped));
       final nextSession = session.copyWith(
         currentStepIndex: nextIndex,
-        timers: _createTimersForStep(session.recipe, nextIndex),
+        timers: merged.timers,
         updatedAt: DateTime.now(),
       );
       state = state.copyWith(
@@ -1538,11 +1599,12 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (session == null) return;
 
     if (session.currentStepIndex > 0) {
-      unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
       final prevIndex = session.currentStepIndex - 1;
+      final merged = _mergeTimersForStepChange(session, prevIndex);
+      unawaited(_cancelSessionTimerAlarms(recipeId, merged.dropped));
       final nextSession = session.copyWith(
         currentStepIndex: prevIndex,
-        timers: _createTimersForStep(session.recipe, prevIndex),
+        timers: merged.timers,
         updatedAt: DateTime.now(),
       );
       state = state.copyWith(
@@ -1559,10 +1621,11 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (stepIndex < 0 || stepIndex >= session.recipe.steps.length) return;
     if (stepIndex == session.currentStepIndex) return;
 
-    unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
+    final merged = _mergeTimersForStepChange(session, stepIndex);
+    unawaited(_cancelSessionTimerAlarms(recipeId, merged.dropped));
     final nextSession = session.copyWith(
       currentStepIndex: stepIndex,
-      timers: _createTimersForStep(session.recipe, stepIndex),
+      timers: merged.timers,
       updatedAt: DateTime.now(),
     );
     state = state.copyWith(
@@ -1624,6 +1687,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       if (t.id != timerId) return t;
       final shouldKeepRunning = t.isRunning && nextSeconds > 0;
       final nextTimer = t.copyWith(
+        duration: math.max(t.duration, nextSeconds),
         remaining: nextSeconds,
         isRunning: shouldKeepRunning,
         remainingAtStart: shouldKeepRunning ? nextSeconds : null,

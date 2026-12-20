@@ -14,6 +14,8 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../shared/widgets/ds/slera_liquid_glass.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
@@ -1014,19 +1016,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        surfaceTintColor: AppColors.transparent,
-        automaticallyImplyLeading: !widget.embedded,
-        leadingWidth: widget.embedded
-            ? (isSelectionMode ? SleraBackButton.appBarLeadingWidth : 0)
-            : SleraBackButton.appBarLeadingWidth,
-        titleSpacing: widget.embedded && !isSelectionMode
-            ? AppSpacing.md
-            : (isMini ? AppSpacing.xs : null),
-        actionsPadding: EdgeInsetsDirectional.only(
-          end: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-        ),
+      extendBodyBehindAppBar: true,
+      appBar: SleraDesktopAppBar(
+        automaticallyImplyLeading: false,
+        sidePadding: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+        actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
         leading: isSelectionMode
             ? SleraBackButton(
                 appIcon: AppIcons.close,
@@ -1035,12 +1029,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         {},
               )
             : (widget.embedded ? null : const SleraBackButton()),
-        title: isSelectionMode
+        titleWidget: isSelectionMode
             ? Text(
                 t.chatSelected(selectedIds.length),
                 style: AppTypography.headline.copyWith(color: ext.textPrimary),
               )
             : InkWell(
+                borderRadius: AppRadius.mdRadius,
                 onTap: () async {
                   if (currentRoom.isGroup) {
                     final targetMessageId = await context.push<String>(
@@ -1068,9 +1063,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                   }
                 },
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -1149,8 +1147,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         items: [
                           SleraActionSheetItem(
                             title: currentRoom.isGroup
-                                ? 'Group info'
-                                : 'View profile',
+                                ? t.groupInfoTitle
+                                : t.viewProfileAction,
                             appIcon: AppIcons.info,
                             onTap: () async {
                               if (currentRoom.isGroup) {
@@ -1333,8 +1331,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             if (widget.otherParticipantId != null)
                               SleraActionSheetItem(
                                 title: isBlockedByMe
-                                    ? 'Unblock user'
-                                    : 'Block user',
+                                    ? t.unblockUser
+                                    : t.blockUser,
                                 appIcon: AppIcons.block,
                                 destructive: !isBlockedByMe,
                                 onTap: () async {
@@ -1380,12 +1378,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             ),
         ],
       ),
-      body: Center(
-        child: AdaptiveContentWidth(
-          maxWidth: 840,
-          child: Column(
-            children: [
-              if (_isSearching)
+      body: Builder(
+        builder: (bodyContext) => Padding(
+          padding: EdgeInsets.only(
+            top: widget.embedded
+                ? 74.0
+                : MediaQuery.paddingOf(bodyContext).top,
+          ),
+        child: Center(
+          child: AdaptiveContentWidth(
+            maxWidth: 840,
+            child: Column(
+              children: [
+                if (_isSearching)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
@@ -1940,6 +1945,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           ),
         ),
       ),
+      ),
+      ),
     );
   }
 
@@ -2305,7 +2312,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                 .read(chatControllerProvider)
                                 .shareShoppingList(
                                   roomId: widget.roomId,
-                                  title: 'Shopping List',
+                                  title: t.shopping,
                                   items: allFormatted,
                                 );
                           },
@@ -3100,22 +3107,15 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(ctx).width - AppSpacing.xl,
             ),
-            child: Container(
+            child: SleraLiquidGlass(
+              isPill: true,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.xs + 2,
               ),
-              decoration: BoxDecoration(
-                color: ext.surfaceElevatedColor,
-                borderRadius: AppRadius.pillRadius,
-                border: Border.all(
-                  color: ext.borderHairline,
-                  width: 0.5,
-                ),
-                boxShadow: isDark
-                    ? AppShadows.floatingNavDark
-                    : AppShadows.floatingNav,
-              ),
+              shadows: isDark
+                  ? AppShadows.floatingNavDark
+                  : AppShadows.floatingNav,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -5875,7 +5875,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 if (onSave != null)
                                   _ActionItem(
                                     icon: AppIcons.cloudDownload,
-                                    title: 'Save to Photos',
+                                    title: t.saveToPhotos,
                                     onTap: () {
                                       Navigator.of(
                                         context,
@@ -5903,7 +5903,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 if (onCopyImage != null)
                                   _ActionItem(
                                     icon: AppIcons.gallery,
-                                    title: 'Copy Image',
+                                    title: t.copyImage,
                                     onTap: () {
                                       Navigator.of(
                                         context,

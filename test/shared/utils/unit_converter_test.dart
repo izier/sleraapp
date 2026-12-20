@@ -489,6 +489,25 @@ void main() {
         ),
         equals('Bake at 350°F for 25 minutes.'),
       );
+      expect(
+        UnitConverter.convertTemperaturesInText(
+          'Mix 2 c flour with water',
+          measurementSystem: 'imperial',
+        ),
+        equals('Mix 2 c flour with water'),
+      );
+    });
+
+    test('handles plural/aliased units, count multipliers, gr, fl_oz, and vitamin A', () {
+      expect(UnitConverter.convert(2, 'cups', 'ml'), closeTo(480.0, 0.1));
+      expect(UnitConverter.convert(1, 'pound', 'g'), closeTo(453.59, 0.1));
+      expect(UnitConverter.convert(500, 'gr', 'kg'), closeTo(0.5, 0.001));
+      expect(UnitConverter.convert(1, 'fl_oz', 'ml'), closeTo(29.57, 0.05));
+      expect(UnitConverter.add(1, 'dozen', 2, 'pcs'), (quantity: 14.0, unit: 'pcs'));
+      expect(UnitConverter.convert(1, 'pcs', 'secukupnya'), isNull);
+      expect(UnitConverter.parseSmart('1 vitamin a capsule').name, contains('vitamin a'));
+      expect(CulinaryQuantityFormatter.formatNumber(0.02), '0.02');
+      expect(CulinaryQuantityFormatter.formatNumber(0.05), '0.05');
     });
   });
 }

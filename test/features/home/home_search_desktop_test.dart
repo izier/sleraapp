@@ -41,6 +41,7 @@ import 'package:slera/features/social/presentation/providers/social_actions_prov
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/services/feature_flags/feature_flag_service.dart';
 import 'package:slera/shared/widgets/inputs/app_search_bar.dart';
+import 'package:slera/shared/widgets/ds/slera_page_header.dart';
 import 'package:slera/shared/widgets/layout/slera_breakpoints.dart';
 import 'package:slera/shared/widgets/tabs/slera_tabs.dart';
 
@@ -410,8 +411,8 @@ void main() {
         await pumpHomeAtSize(tester, const Size(1440, 900));
         expect(tester.takeException(), isNull);
 
-        // Mobile SliverAppBar actions are removed on desktop
-        expect(find.byType(SliverAppBar), findsNothing);
+        // Unified pill SleraFloatingPillBar is present on desktop without mobile action buttons
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
         expect(find.byTooltip('Create'), findsNothing);
         expect(find.byTooltip('Notifications'), findsNothing);
         expect(find.byTooltip('Chat'), findsNothing);
@@ -463,7 +464,7 @@ void main() {
         await pumpHomeAtSize(tester, const Size(900, 800));
         expect(tester.takeException(), isNull);
 
-        expect(find.byType(SliverAppBar), findsNothing);
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
         expect(find.text('Quick Actions'), findsNothing);
         expect(find.text('Explore Tags'), findsNothing);
         expect(find.text('For You'), findsOneWidget);
@@ -481,7 +482,7 @@ void main() {
         await pumpHomeAtSize(tester, const Size(390, 844));
         expect(tester.takeException(), isNull);
 
-        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
         expect(find.byTooltip('Create'), findsOneWidget);
         expect(find.byTooltip('Notifications'), findsOneWidget);
         expect(find.byTooltip('Chat'), findsOneWidget);
@@ -583,7 +584,8 @@ void main() {
         await pumpSearchAtSize(tester, const Size(1440, 900));
         expect(tester.takeException(), isNull);
 
-        expect(find.byType(SliverAppBar), findsNothing);
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
+        expect(find.byType(AppSearchBar), findsOneWidget);
         expect(find.text('Search'), findsOneWidget);
         expect(find.text('Recipes'), findsAtLeastNWidgets(1));
         expect(find.text('Lists'), findsOneWidget);
@@ -644,7 +646,8 @@ void main() {
         await pumpSearchAtSize(tester, const Size(840, 800));
         expect(tester.takeException(), isNull);
 
-        expect(find.byType(SliverAppBar), findsNothing);
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
+        expect(find.byType(AppSearchBar), findsOneWidget);
         expect(find.byType(SleraTabBar<int>), findsOneWidget);
 
         final recipeCards = find.byType(RecipeCard);
@@ -665,7 +668,8 @@ void main() {
         await pumpSearchAtSize(tester, const Size(390, 844));
         expect(tester.takeException(), isNull);
 
-        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(SleraFloatingPillBar), findsOneWidget);
+        expect(find.byType(AppSearchBar), findsOneWidget);
         expect(find.text('Creators'), findsOneWidget);
         expect(find.text('People'), findsNothing);
 
@@ -678,6 +682,18 @@ void main() {
         final top0 = tester.getTopLeft(recipeCards.at(0)).dy;
         final top1 = tester.getTopLeft(recipeCards.at(1)).dy;
         expect(top1, greaterThan(top0 + 40));
+
+        // Scroll down and confirm the single search bar remains pinned.
+        await tester.drag(
+          find.byType(NestedScrollView),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppSearchBar), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.byType(AppSearchBar)).dy,
+          greaterThanOrEqualTo(0.0),
+        );
       },
     );
   });

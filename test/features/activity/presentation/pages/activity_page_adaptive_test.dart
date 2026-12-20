@@ -30,6 +30,7 @@ import 'package:slera/features/social/presentation/providers/social_actions_prov
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
 import 'package:slera/shared/widgets/buttons/slera_icon_button.dart';
+import 'package:slera/shared/widgets/ds/slera_page_header.dart';
 import 'package:slera/shared/widgets/layout/slera_breakpoints.dart';
 import 'package:slera/shared/widgets/layout/slera_card.dart';
 
@@ -282,7 +283,7 @@ void main() {
       )!;
       expect(tester.takeException(), isNull);
       expect(find.text(t.unscheduledShelf), findsNothing);
-      expect(find.byType(SliverAppBar), findsOneWidget);
+      expect(find.byType(SleraSliverAppBar), findsOneWidget);
     });
 
     testWidgets(

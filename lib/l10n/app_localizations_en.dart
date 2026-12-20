@@ -7935,6 +7935,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveToPhotos => 'Save to Photos';
 
   @override
+  String get copyImage => 'Copy Image';
+
+  @override
   String get subscriptionStatusTrialing => '14-Day Plus Trial';
 
   @override

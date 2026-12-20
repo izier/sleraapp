@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/feature_flags/app_features.dart';
@@ -16,6 +15,7 @@ import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/layout/adaptive_app_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -48,19 +48,15 @@ class PantryPage extends ConsumerWidget {
       if (authState.isLoading) {
         return const Scaffold(body: AppleLoadingView());
       }
-      final ext = AppThemeExtension.of(context);
       return Scaffold(
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
-              leadingWidth: SleraBackButton.appBarLeadingWidth,
+            SleraSliverAppBar(
               leading: Navigator.of(context).canPop()
                   ? const SleraBackButton()
                   : null,
-              title: Text(t.pantry),
-              backgroundColor: ext.bgColor,
-              surfaceTintColor: AppColors.transparent,
-              scrolledUnderElevation: 0,
+              automaticallyImplyLeading: false,
+              title: t.pantry,
             ),
             AppEmptyState.empty(
               useSliver: true,

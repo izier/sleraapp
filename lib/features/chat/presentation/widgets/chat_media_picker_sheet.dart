@@ -63,8 +63,10 @@ class ChatMediaPickerSheet extends ConsumerStatefulWidget {
   final String? roomId;
 
   static Future<ChatMediaPickerResult?> show(BuildContext context, {String? roomId}) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<ChatMediaPickerResult>(
       context: context,
+      title: t.tabMedia,
       scrollable: false,
       maxHeightFactor: 0.88,
       child: ChatMediaPickerSheet(roomId: roomId),
@@ -467,7 +469,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                           }).toList();
                           ref.read(chatControllerProvider).shareShoppingList(
                                 roomId: widget.roomId!,
-                                title: 'Shopping List',
+                                title: t.shopping,
                                 items: allFormatted,
                               );
                           Navigator.of(context).pop();
@@ -484,7 +486,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       final qtyStr = item.quantityUnit.isNotEmpty
                           ? '${item.quantity} ${item.quantityUnit}'
                           : item.quantity;
-                      return ListTile(
+                      return SleraListTile(
                         leading: item.isChecked
                             ? AppIcon(
                                 AppIcons.checkCircle,
@@ -495,23 +497,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                 AppIcons.circle,
                                 color: ext.textTertiary,
                               ),
-                        title: Text(
-                          item.name,
-                          style: AppTypography.subheadline.copyWith(
-                            color: item.isChecked
-                                ? ext.textSecondary
-                                : ext.textPrimary,
-                            decoration: item.isChecked
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        subtitle: Text(
-                          qtyStr,
-                          style: AppTypography.caption1.copyWith(
-                            color: ext.textSecondary,
-                          ),
-                        ),
+                        title: item.name,
+                        subtitle: qtyStr,
                         onTap: () {
                           if (widget.roomId != null) {
                             ref.read(chatControllerProvider).shareShoppingList(
@@ -573,16 +560,12 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
         top: false,
         child: Column(
           children: [
-            // Top Header: Close, Album Dropdown ("Gallery ▾"), More Options ("⋮")
+            // Album Dropdown ("Gallery ▾") and More Options ("⋮")
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               child: Row(
                 children: [
-                  SleraIconButton.ghost(
-                    size: SleraIconButtonSize.small,
-                    appIcon: AppIcons.close,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+                  const SizedBox(width: 40),
                   const Spacer(),
 
                   // Album Dropdown Button / Header Title
@@ -792,36 +775,25 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                   final dur = _formatDuration(asset.duration);
                                   final dateStr = _formatDate(asset.createDateTime);
 
-                                  return ListTile(
+                                  return SleraListTile(
                                     leading: Container(
-                                      width: 44,
-                                      height: 44,
+                                      width: 40,
+                                      height: 40,
                                       decoration: BoxDecoration(
                                         color: ext.surfaceAltColor,
-                                        borderRadius: AppRadius.buttonRadius,
+                                        borderRadius: AppRadius.mdRadius,
                                       ),
                                       child: AppIcon(
                                         icon,
                                         selected: asset.type != AssetType.image,
                                         color: ext.primaryText,
-                                        size: 22,
+                                        size: AppIconSize.control,
                                       ),
                                     ),
-                                    title: Text(
-                                      asset.title ?? 'Document $index',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: (isSelected
-                                              ? AppTypography.subheadlineEmphasized
-                                              : AppTypography.subheadline)
-                                          .copyWith(color: ext.textPrimary),
-                                    ),
-                                    subtitle: Text(
-                                      dur.isNotEmpty ? '$dur • $dateStr' : dateStr,
-                                      style: AppTypography.caption1.copyWith(
-                                        color: ext.textSecondary,
-                                      ),
-                                    ),
+                                    title: asset.title ?? 'Document $index',
+                                    subtitle: dur.isNotEmpty
+                                        ? '$dur • $dateStr'
+                                        : dateStr,
                                     trailing: AnimatedContainer(
                                       duration: AppAnimations.fast,
                                       width: 24,

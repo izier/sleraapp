@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -212,13 +213,13 @@ ThemeData _buildTheme({
     platform: TargetPlatform.iOS,
     visualDensity: VisualDensity.standard,
     canvasColor: ext.cardColor,
-    scaffoldBackgroundColor: ext.bgColor,
+    scaffoldBackgroundColor: isDark ? ext.bgColor : ext.bgGrouped,
     colorScheme: colorScheme,
     extensions: [ext],
     iconTheme: IconThemeData(color: ext.textPrimary, size: AppIconSize.nav),
 
     appBarTheme: AppBarTheme(
-      backgroundColor: ext.bgColor,
+      backgroundColor: isDark ? ext.bgColor : ext.bgGrouped,
       foregroundColor: ext.textPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -307,7 +308,7 @@ ThemeData _buildTheme({
       shadowColor: AppColors.transparent,
       margin: EdgeInsets.zero,
       shape: SleraShapes.card(
-        side: BorderSide(color: ext.borderHairline, width: 0.5),
+        side: BorderSide(color: ext.borderHairline, width: 1.0),
       ),
     ),
 
@@ -757,7 +758,15 @@ ThemeData _buildTheme({
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: _GrubPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: kIsWeb
+            ? _InstantPageTransitionsBuilder()
+            : CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: kIsWeb
+            ? _InstantPageTransitionsBuilder()
+            : CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: _GrubPageTransitionsBuilder(),
+        TargetPlatform.linux: _GrubPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: _GrubPageTransitionsBuilder(),
       },
     ),
   );
@@ -791,6 +800,21 @@ TextTheme _buildTextTheme({
 //  8a. CUSTOM PAGE TRANSITION
 // ─────────────────────────────────────────────────────────────────────────────
 
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
+}
+
 class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
   const _GrubPageTransitionsBuilder();
 
@@ -802,28 +826,20 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (kIsWeb) return child;
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
       reverseCurve: AppAnimations.exit,
     );
-    final secondary = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: AppAnimations.exit,
-    );
 
+    // Pure GPU slide without nested full-screen FadeTransition `saveLayer`s.
     return SlideTransition(
       position: Tween<Offset>(
-        begin: const Offset(0.04, 0),
+        begin: const Offset(0.06, 0),
         end: Offset.zero,
       ).animate(enter),
-      child: FadeTransition(
-        opacity: Tween<double>(begin: 0.0, end: 1.0).animate(enter),
-        child: FadeTransition(
-          opacity: Tween<double>(begin: 1.0, end: 0.85).animate(secondary),
-          child: child,
-        ),
-      ),
+      child: child,
     );
   }
 }

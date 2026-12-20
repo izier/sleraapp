@@ -15,6 +15,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/badges/slera_badge.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/ds/slera_page_header.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -1517,35 +1518,42 @@ class _CookingPageState extends ConsumerState<CookingPage>
       ];
     }
 
+    final stepCount = steps.length;
+    final safeStepNumber = stepCount > 0
+        ? (session.currentStepIndex.clamp(0, stepCount - 1) + 1)
+        : 0;
+    final progressValue = stepCount > 0
+        ? (safeStepNumber / stepCount).clamp(0.0, 1.0)
+        : 1.0;
+
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           ref.read(isCookingPageActiveProvider.notifier).state = false;
-        } else {
-          _showCancelDialog(context, ref);
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: isAlarmActive ? AppColors.error : ext.bgColor,
-          surfaceTintColor: AppColors.transparent,
-          scrolledUnderElevation: 0,
-          leadingWidth: SleraBackButton.appBarLeadingWidth,
-          titleSpacing: isMini ? AppSpacing.sm : null,
-          actionsPadding: isPhone
-              ? EdgeInsetsDirectional.only(
-                  end: isMini ? AppSpacing.sm : AppSpacing.base,
-                )
-              : null,
+        appBar: SleraDesktopAppBar(
+          glassColor: isAlarmActive ? AppColors.error.withValues(alpha: 0.88) : null,
+          foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
+          sidePadding: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
+          actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
           leading: SleraBackButton(
             backgroundColor: isAlarmActive
                 ? AppColors.textOnPrimary.withValues(alpha: 0.18)
                 : null,
             color: isAlarmActive ? AppColors.textOnPrimary : null,
-            onPressed: () => _showCancelDialog(context, ref),
+            onPressed: () {
+              ref.read(isCookingPageActiveProvider.notifier).state = false;
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
           ),
-          title: Column(
+          titleWidget: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1562,8 +1570,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
               ),
               Text(
                 t.onboardingStepProgress(
-                  session.currentStepIndex + 1,
-                  steps.length,
+                  safeStepNumber,
+                  stepCount,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1615,7 +1623,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   child: Column(
                     children: [
                       AppleLinearProgressIndicator(
-                        value: (session.currentStepIndex + 1) / steps.length,
+                        value: progressValue,
                         backgroundColor: ext.surfaceAltColor,
                       ),
                       Consumer(
@@ -1839,7 +1847,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                   );
                                   inlineHeight = _isCookingVideoExpanded
                                       ? (useWideStation
-                                            ? 440.0
+                                            ? math.min(440.0, maxAllowedHeight)
                                             : (constraints.maxHeight * 0.54)
                                                   .clamp(
                                                     minExpanded,
@@ -1847,10 +1855,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                                   )
                                                   .toDouble())
                                       : (useWideStation
-                                            ? 300.0
+                                            ? math.min(300.0, maxAllowedHeight)
                                             : (constraints.maxHeight * 0.34)
                                                   .clamp(
-                                                    minCollapsed,
+                                                    math.min(
+                                                      minCollapsed,
+                                                      maxCollapsed,
+                                                    ),
                                                     maxCollapsed,
                                                   )
                                                   .toDouble());
@@ -1862,12 +1873,16 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                           constraints.maxWidth -
                                               AppSpacing.md * 2,
                                         );
-                                  final minLandscape = isMini ? 150.0 : 180.0;
+                                  final maxLandscape = math.min(
+                                    _isCookingVideoExpanded ? 320.0 : 230.0,
+                                    maxAllowedHeight,
+                                  );
+                                  final minLandscape = math.min(
+                                    isMini ? 150.0 : 180.0,
+                                    maxLandscape,
+                                  );
                                   inlineHeight = (baseWidth * (9 / 16))
-                                      .clamp(
-                                        minLandscape,
-                                        _isCookingVideoExpanded ? 320.0 : 230.0,
-                                      )
+                                      .clamp(minLandscape, maxLandscape)
                                       .toDouble();
                                 }
                                 return Padding(
@@ -1936,6 +1951,22 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                   CookingTimer(recipeId: widget.recipe.id),
                                 ],
                                 if (session.handsFreeMode) ...[
+                                  if (steps.isEmpty ||
+                                      session.currentStepIndex >=
+                                          steps.length - 1) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    _buildStepNavigationRow(
+                                      ext: ext,
+                                      t: t,
+                                      session: session,
+                                      steps: steps,
+                                      isAlarmActive: isAlarmActive,
+                                      useWideStation: useWideStation,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: stageHorizontalPadding,
+                                      ),
+                                    ),
+                                  ],
                                   SizedBox(height: handsFreeSpacer),
                                 ] else ...[
                                   const SizedBox(height: AppSpacing.lg),
@@ -2020,6 +2051,21 @@ class _CookingPageState extends ConsumerState<CookingPage>
                           CookingTimer(recipeId: widget.recipe.id),
                         ],
                         if (session.handsFreeMode) ...[
+                          if (steps.isEmpty ||
+                              session.currentStepIndex >= steps.length - 1) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            _buildStepNavigationRow(
+                              ext: ext,
+                              t: t,
+                              session: session,
+                              steps: steps,
+                              isAlarmActive: isAlarmActive,
+                              useWideStation: useWideStation,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: stageHorizontalPadding,
+                              ),
+                            ),
+                          ],
                           SizedBox(height: handsFreeSpacer),
                         ] else ...[
                           const SizedBox(height: AppSpacing.xl),
@@ -2136,16 +2182,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       final state = ref.read(cookingProvider);
                       final session = state.sessions[widget.recipe.id];
                       if (session == null || session.timers.isEmpty) return;
-                      final firstInactive = session.timers.firstWhere(
-                        (t) => !t.isRunning && t.currentRemaining > 0,
-                        orElse: () => session.timers.firstWhere(
-                          (t) => !t.isRunning,
-                          orElse: () => session.timers.first,
-                        ),
-                      );
+                      final inactive = session.timers
+                          .where((t) => !t.isRunning && t.currentRemaining > 0)
+                          .firstOrNull;
+                      if (inactive == null) return;
                       ref
                           .read(cookingProvider.notifier)
-                          .toggleTimer(widget.recipe.id, firstInactive.id);
+                          .toggleTimer(widget.recipe.id, inactive.id);
                     },
                     onPauseTimer: () {
                       ref
@@ -2156,16 +2199,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       final state = ref.read(cookingProvider);
                       final session = state.sessions[widget.recipe.id];
                       if (session == null || session.timers.isEmpty) return;
-                      final firstInactive = session.timers.firstWhere(
-                        (t) => !t.isRunning && t.currentRemaining > 0,
-                        orElse: () => session.timers.firstWhere(
-                          (t) => !t.isRunning,
-                          orElse: () => session.timers.first,
-                        ),
-                      );
+                      final inactive = session.timers
+                          .where((t) => !t.isRunning && t.currentRemaining > 0)
+                          .firstOrNull;
+                      if (inactive == null) return;
                       ref
                           .read(cookingProvider.notifier)
-                          .toggleTimer(widget.recipe.id, firstInactive.id);
+                          .toggleTimer(widget.recipe.id, inactive.id);
                     },
                     onRestartTimer: () {
                       ref

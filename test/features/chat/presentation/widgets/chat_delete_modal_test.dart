@@ -22,15 +22,22 @@ void main() {
     testWidgets('renders modal with custom title, message, and action buttons', (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
-          ChatDeleteModal(
-            title: 'Delete Chat',
-            message: 'Are you sure you want to delete this conversation?',
-            onDeleteForEveryone: () {},
-            onDeleteForMe: () {},
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ChatDeleteModal.show(
+                context,
+                title: 'Delete Chat',
+                message: 'Are you sure you want to delete this conversation?',
+                onDeleteForEveryone: () {},
+                onDeleteForMe: () {},
+              ),
+              child: const Text('Open'),
+            ),
           ),
         ),
       );
 
+      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
       expect(find.text('Delete Chat'), findsOneWidget);

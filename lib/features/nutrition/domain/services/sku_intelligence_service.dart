@@ -13,10 +13,13 @@ import '../entities/sku_match_result.dart';
 
 final RegExp _skuSlugNonAlnumRegex = RegExp(r'[^a-z0-9]+');
 final RegExp _skuSlugEdgeUnderscoreRegex = RegExp(r'^_+|_+$');
-final RegExp _skuKgQuantityRegex = RegExp(r'([\d\.,]+)\s*kg');
-final RegExp _skuGQuantityRegex = RegExp(r'([\d\.,]+)\s*g');
-final RegExp _skuLQuantityRegex = RegExp(r'([\d\.,]+)\s*l');
-final RegExp _skuMlQuantityRegex = RegExp(r'([\d\.,]+)\s*ml');
+final RegExp _skuKgQuantityRegex = RegExp(r'([\d\.,]+)\s*kg(?:\b|$)');
+final RegExp _skuGQuantityRegex = RegExp(r'([\d\.,]+)\s*g(?:r|rams?)?(?:\b|$)');
+final RegExp _skuLbQuantityRegex = RegExp(r'([\d\.,]+)\s*(?:lbs?|pounds?)(?:\b|$)');
+final RegExp _skuOzQuantityRegex = RegExp(r'([\d\.,]+)\s*(?:fl\.?\s*oz|oz|ounces?)(?:\b|$)');
+final RegExp _skuGalQuantityRegex = RegExp(r'([\d\.,]+)\s*(?:gal|gallons?)(?:\b|$)');
+final RegExp _skuLQuantityRegex = RegExp(r'([\d\.,]+)\s*l(?:iters?|itres?)?(?:\b|$)');
+final RegExp _skuMlQuantityRegex = RegExp(r'([\d\.,]+)\s*ml(?:\b|$)');
 
 /// Service responsible for managing Slera's proprietary SKU catalog,
 /// dual-intake ingestion (Barcode + OpenFoodFacts vs Receipt OCR + Store POS aliases),
@@ -233,8 +236,10 @@ class SkuIntelligenceService {
     // 2. Submit Price Observation Telemetry if price is valid
     if (price > 0 && userId.isNotEmpty && effectiveIngredientId.isNotEmpty) {
       try {
-        final packageGrams = sku?.packageGrams ?? 1000.0;
-        final baseUnitPrice = (price / packageGrams) * 1000.0;
+        final rawPackageGrams = sku?.packageGrams ?? 1000.0;
+        final packageGrams = rawPackageGrams > 0 ? rawPackageGrams : 1000.0;
+        final baseQuantityKg = packageGrams / 1000.0;
+        final baseUnitPrice = price / baseQuantityKg;
 
         await _firestore.collection('ingredient_price_contributions').add({
           'ingredientId': effectiveIngredientId,
@@ -242,11 +247,11 @@ class SkuIntelligenceService {
           'region': effectiveRegion,
           'city': effectiveCity,
           'price': price,
-          'quantity': packageGrams / 1000.0,
-          'unit': sku?.netWeightUnit ?? 'kg',
-          'unitPrice': price,
-          'baseUnit': sku?.netWeightUnit ?? 'kg',
-          'baseQuantity': 1.0,
+          'quantity': baseQuantityKg,
+          'unit': 'kg',
+          'unitPrice': baseUnitPrice,
+          'baseUnit': 'kg',
+          'baseQuantity': baseQuantityKg,
           'baseUnitPrice': baseUnitPrice,
           'unitFamily': 'mass',
           'currency': 'IDR',
@@ -351,9 +356,27 @@ class SkuIntelligenceService {
       if (val != null) return val * 1000.0;
     }
 
-    final gMatch = _skuGQuantityRegex.firstMatch(q);
-    if (gMatch != null) {
-      return double.tryParse(gMatch.group(1)!.replaceAll(',', '.'));
+    final lbMatch = _skuLbQuantityRegex.firstMatch(q);
+    if (lbMatch != null) {
+      final val = double.tryParse(lbMatch.group(1)!.replaceAll(',', '.'));
+      if (val != null) return val * 453.592;
+    }
+
+    final ozMatch = _skuOzQuantityRegex.firstMatch(q);
+    if (ozMatch != null) {
+      final val = double.tryParse(ozMatch.group(1)!.replaceAll(',', '.'));
+      if (val != null) return val * 28.3495;
+    }
+
+    final galMatch = _skuGalQuantityRegex.firstMatch(q);
+    if (galMatch != null) {
+      final val = double.tryParse(galMatch.group(1)!.replaceAll(',', '.'));
+      if (val != null) return val * 3785.41;
+    }
+
+    final mlMatch = _skuMlQuantityRegex.firstMatch(q);
+    if (mlMatch != null) {
+      return double.tryParse(mlMatch.group(1)!.replaceAll(',', '.'));
     }
 
     final lMatch = _skuLQuantityRegex.firstMatch(q);
@@ -362,9 +385,9 @@ class SkuIntelligenceService {
       if (val != null) return val * 1000.0; // Approximation 1L = 1000g
     }
 
-    final mlMatch = _skuMlQuantityRegex.firstMatch(q);
-    if (mlMatch != null) {
-      return double.tryParse(mlMatch.group(1)!.replaceAll(',', '.'));
+    final gMatch = _skuGQuantityRegex.firstMatch(q);
+    if (gMatch != null) {
+      return double.tryParse(gMatch.group(1)!.replaceAll(',', '.'));
     }
 
     return null;

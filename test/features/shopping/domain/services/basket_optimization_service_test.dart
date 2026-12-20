@@ -167,5 +167,29 @@ void main() {
       expect(split.secondaryItems, contains('Bawang Merah 500g'));
       expect(split.savingsVsBestSingleStore, greaterThan(0));
     });
+
+    test('does not multiply line-total item.price by gram quantity (500 g beef)', () {
+      const items = [
+        ShoppingListItem(
+          id: 'item_beef',
+          name: 'Daging Sapi',
+          quantity: '500 g',
+          quantityValue: 500.0,
+          quantityUnit: 'g',
+          category: 'Meat',
+          ingredientId: 'beef_unknown_fallback',
+          price: 60000,
+          isChecked: false,
+          pantrySynced: false,
+          createdAt: 1000,
+        ),
+      ];
+      final result = service.optimizeBasket(
+        items: items,
+        region: 'id_dki_jakarta',
+      );
+      expect(result.cheapestStore, isNotNull);
+      expect(result.cheapestStore!.totalCost, lessThan(100000));
+    });
   });
 }

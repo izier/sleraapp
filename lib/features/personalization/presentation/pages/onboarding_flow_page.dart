@@ -84,7 +84,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         GoRouterState.of(context).uri.queryParameters['source'] == 'settings';
 
     try {
-      await ref.read(personalizationControllerProvider).save(_data);
+      final trimmedData = _data.copyWith(
+        city: _data.city?.trim(),
+        district: _data.district?.trim(),
+        subdistrict: _data.subdistrict?.trim(),
+        address: _data.address?.trim(),
+      );
+      await ref.read(personalizationControllerProvider).save(trimmedData);
       final user = ref.read(authStateProvider).value;
       if (user != null && _selectedStaples.isNotEmpty) {
         try {
@@ -156,7 +162,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     final safeStep = _currentStep.clamp(0, totalSteps - 1);
 
     return PopScope(
-      canPop: safeStep == 0 || isFromSettings,
+      canPop: safeStep == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (safeStep > 0 && !_isSaving) {
@@ -212,7 +218,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                             ),
                           ),
                           const Spacer(),
-                          if (isFromSettings)
+                          if (isFromSettings) ...[
+                            SleraButton.ghost(
+                              label: t.save,
+                              size: SleraButtonSize.small,
+                              onPressed: _isSaving ? null : _save,
+                            ),
                             SleraIconButton.ghost(
                               appIcon: AppIcons.close,
                               tooltip: MaterialLocalizations.of(
@@ -220,8 +231,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                               ).closeButtonTooltip,
                               onPressed: () => context.pop(),
                               iconColor: theme.colorScheme.onSurfaceVariant,
-                            )
-                          else
+                            ),
+                          ] else
                             SleraButton.ghost(
                               label: t.personalizationSkip,
                               size: SleraButtonSize.small,
@@ -915,7 +926,7 @@ class _RegionStepState extends State<_RegionStep> {
                     hint: t.personalizationDistrictHint,
                     svgAsset: SleraIcons.location_district,
                     controller: _districtController,
-                    onChanged: (v) => widget.onDistrictChanged?.call(v.trim()),
+                    onChanged: (v) => widget.onDistrictChanged?.call(v),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   _LocationInputField(
@@ -923,8 +934,7 @@ class _RegionStepState extends State<_RegionStep> {
                     hint: t.personalizationSubdistrictHint,
                     svgAsset: SleraIcons.location_subdistrict,
                     controller: _subdistrictController,
-                    onChanged: (v) =>
-                        widget.onSubdistrictChanged?.call(v.trim()),
+                    onChanged: (v) => widget.onSubdistrictChanged?.call(v),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   _LocationInputField(
@@ -932,7 +942,7 @@ class _RegionStepState extends State<_RegionStep> {
                     hint: t.personalizationAddressHint,
                     svgAsset: SleraIcons.location_address,
                     controller: _addressController,
-                    onChanged: (v) => widget.onAddressChanged?.call(v.trim()),
+                    onChanged: (v) => widget.onAddressChanged?.call(v),
                   ),
                 ],
               ),
@@ -1088,7 +1098,7 @@ class _HouseholdStep extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           Slider(
-            value: size.toDouble(),
+            value: size.clamp(1, 10).toDouble(),
             min: 1,
             max: 10,
             divisions: 9,

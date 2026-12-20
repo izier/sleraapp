@@ -39,6 +39,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     this.bgGrouped = AppColors.bgGroupedLight,
     this.glassBg = AppColors.glassLight,
     this.glassBorder = AppColors.glassBorderLight,
+    this.glassSpecular = AppColors.glassSpecularLight,
   });
 
   final Color bgColor;
@@ -72,6 +73,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
   final Color bgGrouped;
   final Color glassBg;
   final Color glassBorder;
+  final Color glassSpecular;
 
   /// Resolves [AppThemeExtension] safely from [context], falling back to the
   /// matching brightness preset if a standalone test widget didn't attach one.
@@ -144,6 +146,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     bgGrouped: AppColors.bgGroupedDark,
     glassBg: AppColors.glassDark,
     glassBorder: AppColors.glassBorderDark,
+    glassSpecular: AppColors.glassSpecularDark,
   );
 
   @override
@@ -179,6 +182,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     Color? bgGrouped,
     Color? glassBg,
     Color? glassBorder,
+    Color? glassSpecular,
   }) {
     return AppThemeExtension(
       bgColor: bgColor ?? this.bgColor,
@@ -212,6 +216,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       bgGrouped: bgGrouped ?? this.bgGrouped,
       glassBg: glassBg ?? this.glassBg,
       glassBorder: glassBorder ?? this.glassBorder,
+      glassSpecular: glassSpecular ?? this.glassSpecular,
     );
   }
 
@@ -258,6 +263,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       bgGrouped: Color.lerp(bgGrouped, other.bgGrouped, t)!,
       glassBg: Color.lerp(glassBg, other.glassBg, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
+      glassSpecular: Color.lerp(glassSpecular, other.glassSpecular, t)!,
     );
   }
 }

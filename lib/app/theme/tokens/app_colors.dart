@@ -29,22 +29,25 @@ class AppColors {
   static const Color secondaryLight = Color(0xFFFFB347);
   static const Color secondaryDark = Color(0xFFB85D00);
 
-  // ── Neutrals — Light Mode (Editorial Liquid Minimalism v2.0) ──────────────
+  // ── Neutrals — Light Mode (Liquid Native v3.0) ────────────────────────────
   static const Color bgLight = Color(0xFFFFFFFF);
   static const Color bgGroupedLight = Color(0xFFF5F5F7);
-  static const Color surfaceLight = Color(0xFFFAFAFA);
-  static const Color surfaceAlt = Color(0xFFF4F4F5);
+  static const Color surfaceLight = Color(0xFFFFFFFF);
+  static const Color surfaceAlt = Color(0xFFEFEFF2);
   static const Color surfaceElevatedLight = Color(0xFFFFFFFF);
-  static const Color cardLight = Color(0xFFFAFAFA);
-  static const Color dividerLight = Color(0xFFE4E4E7);
-  static const Color borderLight = Color(0xFFE4E4E7);
-  static const Color glassLight = Color(0xC7FFFFFF); // 0.78 white liquid glass
-  static const Color glassBorderLight = Color(0x1409090B); // 8% ink hairline
+  static const Color cardLight = Color(0xFFFFFFFF);
+  static const Color dividerLight = Color(0x1409090B);
+  static const Color borderLight = Color(0x1409090B);
+  static const Color glassLight = Color(0x99FFFFFF); // 0.60 frosted glass
+  static const Color glassBorderLight = Color(0x2409090B); // 14% crisp edge
+  static const Color glassSpecularLight = Color(0xB8FFFFFF); // 0.72 top rim
+  static const Color ambientGlowLight = Color(0x0AFF383C); // 4% brand halo
+  static const Color ambientTintLight = Color(0x0809090B); // 3% neutral tint
   static const Color outlineVariantLight = Color(0xFFD4D4D8);
-  static const Color shimmerBase = Color(0xFFF4F4F5);
+  static const Color shimmerBase = Color(0xFFEFEFF2);
   static const Color shimmerHighlight = Color(0xFFFFFFFF);
 
-  // ── Neutrals — Dark Mode (Editorial Liquid Minimalism v2.0) ───────────────
+  // ── Neutrals — Dark Mode (Liquid Native v3.0) ─────────────────────────────
   static const Color bgDark = Color(0xFF09090B);
   static const Color bgGroupedDark = Color(0xFF121215);
   static const Color surfaceDark = Color(0xFF18181B);
@@ -53,21 +56,24 @@ class AppColors {
   static const Color cardDark = Color(0xFF18181B);
   static const Color dividerDark = Color(0x1AFFFFFF);
   static const Color borderDark = Color(0x1AFFFFFF);
-  static const Color glassDark = Color(0xC218181B); // 0.76 dark liquid glass
-  static const Color glassBorderDark = Color(0x1FFFFFFF); // 12% white specular rim
+  static const Color glassDark = Color(0x9E18181B); // 0.62 frosted glass
+  static const Color glassBorderDark = Color(0x2EFFFFFF); // 18% specular edge
+  static const Color glassSpecularDark = Color(0x29FFFFFF); // 0.16 top rim
+  static const Color ambientGlowDark = Color(0x14FF383C); // 8% brand halo
+  static const Color ambientTintDark = Color(0x0FFFFFFF); // 6% neutral tint
   static const Color outlineVariantDark = Color(0xFF27272A);
 
   // ── Text — Light Mode (WCAG AA tuned) ─────────────────────────────────────
   static const Color textPrimary = Color(0xFF09090B);
   static const Color textSecondary = Color(0xFF52525B);
-  static const Color textTertiary = Color(0xFF71717A);
+  static const Color textTertiary = Color(0xFF5E5E66);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
   static const Color textOnDark = Color(0xFFFFFFFF);
 
   // ── Text — Dark Mode (WCAG AA tuned) ──────────────────────────────────────
   static const Color textPrimaryDark = Color(0xFFFAFAFA);
   static const Color textSecondaryDark = Color(0xFFA1A1AA);
-  static const Color textTertiaryDark = Color(0xFF8E8E95);
+  static const Color textTertiaryDark = Color(0xFF9898A0);
 
   // ── Tonal & Control Surfaces ──────────────────────────────────────────────
   static const Color tonalBorderLight = Color(0x26FF383C);
@@ -131,7 +137,7 @@ class AppColors {
   static const Color navBg = Color(0xE018181B); // dark frosted chrome (0.88)
   static const Color navBgLight = Color(0xE0FFFFFF); // light frosted chrome (0.88)
   static const Color navActive = Color(0xFFFF383C);
-  static const Color navInactive = Color(0xFF71717A);
+  static const Color navInactive = Color(0xFF5E5E66);
   static const Color navInactiveDark = Color(0xFFA1A1AA);
 
   // ── AI & Probabilistic ────────────────────────────────────────────────────

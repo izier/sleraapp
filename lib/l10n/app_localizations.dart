@@ -14390,6 +14390,12 @@ abstract class AppLocalizations {
   /// **'Save to Photos'**
   String get saveToPhotos;
 
+  /// No description provided for @copyImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Image'**
+  String get copyImage;
+
   /// No description provided for @subscriptionStatusTrialing.
   ///
   /// In en, this message translates to:

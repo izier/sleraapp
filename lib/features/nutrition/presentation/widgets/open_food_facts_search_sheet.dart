@@ -9,6 +9,7 @@ import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -25,8 +26,10 @@ class OpenFoodFactsSearchSheet extends ConsumerStatefulWidget {
   const OpenFoodFactsSearchSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<void>(
       context: context,
+      title: t.openFoodFactsSearch,
       scrollable: false,
       maxHeightFactor: 0.88,
       child: const OpenFoodFactsSearchSheet(),
@@ -191,80 +194,55 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                         );
                       }
 
-                      return ListView.separated(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        itemCount: products.length,
-                        separatorBuilder: (_, _) =>
-                            Divider(height: 1, color: ext.dividerColor),
-                        itemBuilder: (context, index) {
-                          final product = products[index];
-
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.xs,
-                            ),
-                            leading: product.imageUrl != null
-                                ? ClipRRect(
-                                    borderRadius: AppRadius.smRadius,
-                                    child: CachedNetworkImage(
-                                      imageUrl: product.imageUrl!,
-                                      width: 48,
-                                      height: 48,
-                                      fit: BoxFit.contain,
-                                      memCacheWidth: 144,
-                                    ),
-                                  )
-                                : Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: ext.surfaceAltColor,
-                                      borderRadius: AppRadius.smRadius,
-                                    ),
-                                    child: Center(
-                                      child: AppIcon(
-                                        AppIcons.pantry,
-                                        size: AppIconSize.nav,
-                                        color: ext.textSecondary,
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: SleraGroupedSection(
+                          dividerIndent: 68,
+                          children: [
+                            for (final product in products)
+                              SleraListTile(
+                                leading: product.imageUrl != null
+                                    ? ClipRRect(
+                                        borderRadius: AppRadius.mdRadius,
+                                        child: CachedNetworkImage(
+                                          imageUrl: product.imageUrl!,
+                                          width: 40,
+                                          height: 40,
+                                          fit: BoxFit.contain,
+                                          memCacheWidth: 120,
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          color: ext.surfaceAltColor,
+                                          borderRadius: AppRadius.mdRadius,
+                                        ),
+                                        child: Center(
+                                          child: AppIcon(
+                                            AppIcons.pantry,
+                                            size: AppIconSize.control,
+                                            color: ext.textSecondary,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                            title: Text(
-                              product.name,
-                              style: AppTypography.bodyEmphasized.copyWith(
-                                color: ext.textPrimary,
+                                title: product.name,
+                                subtitle: product.brand,
+                                trailing: product.nutriScore != null
+                                    ? NutriScoreBadge(
+                                        grade: product.nutriScore!,
+                                        size: NutriScoreSize.small,
+                                      )
+                                    : null,
+                                showChevron: product.nutriScore == null,
+                                onTap: () =>
+                                    ScannedProductModal.show(context, product),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Row(
-                              children: [
-                                if (product.brand != null)
-                                  Expanded(
-                                    child: Text(
-                                      product.brand!,
-                                      style: AppTypography.caption1.copyWith(
-                                        color: ext.primaryText,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                if (product.nutriScore != null)
-                                  NutriScoreBadge(
-                                    grade: product.nutriScore!,
-                                    size: NutriScoreSize.small,
-                                  ),
-                              ],
-                            ),
-                            trailing: AppIcon(
-                              AppIcons.forward,
-                              size: AppIconSize.inline,
-                              color: ext.textTertiary,
-                            ),
-                            onTap: () => ScannedProductModal.show(context, product),
-                          );
-                        },
+                          ],
+                        ),
                       );
                     },
                     loading: () => const Center(child: AppleLoadingIndicator()),

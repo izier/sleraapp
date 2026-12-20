@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_router.dart';
@@ -11,181 +11,82 @@ import '../../../../app/theme/tokens/app_animations.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/ds/slera_ds.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
-class _StageDish {
-  const _StageDish({
-    required this.id,
-    required this.nameId,
-    required this.nameEn,
-    required this.urlId,
-    required this.urlEn,
-    required this.sourceLabelId,
-    required this.sourceLabelEn,
-    required this.costPerServingIdr,
-    required this.costPerServingUsdCents,
-    required this.minutes,
-    required this.baseServings,
-    required this.pantryHave,
-    required this.pantryNeed,
-    required this.ingredientsId,
-    required this.ingredientsEn,
-    required this.stepsId,
-    required this.stepsEn,
-    required this.tweakNoteId,
-    required this.tweakNoteEn,
+class _LandingMockPricing {
+  const _LandingMockPricing({
+    required this.ramenPrice,
+    required this.eggPrice,
+    required this.onionPrice,
+    required this.locale,
+    required this.symbol,
+    required this.decimalDigits,
   });
 
-  final String id;
-  final String nameId;
-  final String nameEn;
-  final String urlId;
-  final String urlEn;
-  final String sourceLabelId;
-  final String sourceLabelEn;
-  final int costPerServingIdr;
-  final int costPerServingUsdCents;
-  final int minutes;
-  final int baseServings;
-  final int pantryHave;
-  final int pantryNeed;
-  final List<String> ingredientsId;
-  final List<String> ingredientsEn;
-  final List<String> stepsId;
-  final List<String> stepsEn;
-  final String tweakNoteId;
-  final String tweakNoteEn;
+  factory _LandingMockPricing.forLocale(Locale locale) {
+    if (locale.languageCode.toLowerCase() == 'id') {
+      return const _LandingMockPricing(
+        ramenPrice: 45000,
+        eggPrice: 3000,
+        onionPrice: 2000,
+        locale: 'id_ID',
+        symbol: 'Rp ',
+        decimalDigits: 0,
+      );
+    }
+    return const _LandingMockPricing(
+      ramenPrice: 4.50,
+      eggPrice: 0.60,
+      onionPrice: 0.40,
+      locale: 'en_US',
+      symbol: '\$',
+      decimalDigits: 2,
+    );
+  }
+
+  final double ramenPrice;
+  final double eggPrice;
+  final double onionPrice;
+  final String locale;
+  final String symbol;
+  final int decimalDigits;
+
+  String format(double amount) {
+    return NumberFormat.currency(
+      locale: locale,
+      symbol: symbol,
+      decimalDigits: decimalDigits,
+    ).format(amount);
+  }
 }
 
-const _stageDishes = <_StageDish>[
-  _StageDish(
-    id: 'ayam',
-    nameId: 'Ayam Bakar Madu',
-    nameEn: 'Honey Grilled Chicken',
-    urlId: 'https://cook-notes.id/ayam-bakar-madu',
-    urlEn: 'https://cook-notes.com/honey-grilled-chicken',
-    sourceLabelId: '0 Sparks · Schema.org',
-    sourceLabelEn: '0 Sparks · Schema.org',
-    costPerServingIdr: 19000,
-    costPerServingUsdCents: 190,
-    minutes: 25,
-    baseServings: 2,
-    pantryHave: 4,
-    pantryNeed: 1,
-    ingredientsId: [
-      '400 g dada ayam fillet',
-      '2 sdm madu murni',
-      '3 siung bawang putih',
-      '1 sdm kecap manis',
-      '1 buah jeruk nipis',
-    ],
-    ingredientsEn: [
-      '400 g chicken breast fillet',
-      '2 tbsp pure honey',
-      '3 cloves garlic',
-      '1 tbsp sweet soy sauce',
-      '1 fresh lime',
-    ],
-    stepsId: [
-      'Marinasi ayam dengan bawang putih, madu, dan kecap selama 10 menit.',
-      'Panggang di teflon atau air fryer 180°C selama 15 menit sambil dioles.',
-    ],
-    stepsEn: [
-      'Marinate chicken with garlic, honey, and soy sauce for 10 minutes.',
-      'Grill on skillet or air fryer at 180°C for 15 minutes, basting halfway.',
-    ],
-    tweakNoteId: 'Catatan masak lalu: kurangi kecap ½ sdm biar tidak cepat gosong.',
-    tweakNoteEn: 'Last cook note: reduce sweet soy by ½ tbsp to prevent charring.',
-  ),
-  _StageDish(
-    id: 'ramen',
-    nameId: 'Ramen Bawang Pedas',
-    nameEn: 'Spicy Garlic Ramen',
-    urlId: 'https://recipe-blog.id/ramen-bawang',
-    urlEn: 'https://recipe-blog.com/ramen-recipe',
-    sourceLabelId: '0 Sparks · Schema.org',
-    sourceLabelEn: '0 Sparks · Schema.org',
-    costPerServingIdr: 22500,
-    costPerServingUsdCents: 225,
-    minutes: 15,
-    baseServings: 2,
-    pantryHave: 3,
-    pantryNeed: 2,
-    ingredientsId: [
-      '2 bungkus mi ramen segar',
-      '2 butir telur rebus',
-      '4 siung bawang putih cincang',
-      '1 batang daun bawang',
-      '1 sdm minyak cabai',
-    ],
-    ingredientsEn: [
-      '2 packs fresh ramen noodles',
-      '2 soft-boiled eggs',
-      '4 cloves minced garlic',
-      '1 stalk scallion',
-      '1 tbsp chili oil',
-    ],
-    stepsId: [
-      'Tumis bawang putih hingga harum, tuang kaldu dan minyak cabai.',
-      'Rebus mi 3 menit lalu sajikan hangat dengan telur rebus.',
-    ],
-    stepsEn: [
-      'Saute minced garlic until fragrant, then simmer broth with chili oil.',
-      'Boil noodles 3 minutes and top with soft-boiled eggs.',
-    ],
-    tweakNoteId: 'Catatan masak lalu: rebus telur 6 menit 30 detik untuk kuning lembut.',
-    tweakNoteEn: 'Last cook note: boil eggs 6m 30s for jammy yolks.',
-  ),
-  _StageDish(
-    id: 'nasgor',
-    nameId: 'Nasi Goreng Kampung',
-    nameEn: 'Village Fried Rice',
-    urlId: 'https://dapur-harian.id/nasgor-kampung',
-    urlEn: 'https://daily-kitchen.com/village-fried-rice',
-    sourceLabelId: '0 Sparks · Schema.org',
-    sourceLabelEn: '0 Sparks · Schema.org',
-    costPerServingIdr: 13000,
-    costPerServingUsdCents: 130,
-    minutes: 12,
-    baseServings: 2,
-    pantryHave: 5,
-    pantryNeed: 0,
-    ingredientsId: [
-      '2 piring nasi putih dingin',
-      '2 butir telur ayam',
-      '5 siung bawang merah',
-      '3 buah cabai rawit merah',
-      '100 g sawi hijau',
-    ],
-    ingredientsEn: [
-      '2 bowls day-old white rice',
-      '2 eggs',
-      '5 shallots',
-      '3 bird\'s eye chilies',
-      '100 g choy sum greens',
-    ],
-    stepsId: [
-      'Orak-arik telur, masukkan bumbu halus bawang dan cabai.',
-      'Besarkan api, masukkan nasi dan sawi lalu aduk cepat 4 menit.',
-    ],
-    stepsEn: [
-      'Scramble eggs, then sear crushed shallots and chilies.',
-      'Turn heat high, toss in rice and greens, and stir-fry 4 minutes.',
-    ],
-    tweakNoteId: 'Semua bahan tersedia di dapur. Cocok untuk habiskan nasi kemarin.',
-    tweakNoteEn: 'All ingredients on hand. Good way to use yesterday\'s rice.',
-  ),
-];
+class _WalkthroughStep {
+  const _WalkthroughStep({
+    required this.shortLabel,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.builder,
+  });
 
+  final String shortLabel;
+  final String title;
+  final String description;
+  final AppIconPair icon;
+  final WidgetBuilder builder;
+}
+
+/// Non-scrolling, full-viewport Liquid Native v3.0 interactive app walkthrough
+/// inspired by Slera's original `eedcf4d` walkthrough architecture.
 class LandingPage extends ConsumerStatefulWidget {
   const LandingPage({super.key});
 
@@ -194,217 +95,184 @@ class LandingPage extends ConsumerStatefulWidget {
 }
 
 class _LandingPageState extends ConsumerState<LandingPage> {
-  final _scrollController = ScrollController();
-  final _howKey = GlobalKey();
-  final _kitchenKey = GlobalKey();
+  final PageController _pageController = PageController();
+  int _currentStep = 0;
+  bool? _wasDesktop;
 
-  final ValueNotifier<({int dishIndex, int stageMode, int servingMultiplier})>
-  _stageState = ValueNotifier((
-    dishIndex: 0,
-    stageMode: 0,
-    servingMultiplier: 1,
-  ));
-  final ValueNotifier<int?> _openFaqIndex = ValueNotifier<int?>(null);
+  // Step 1: Capture mock state (finite tap transition — zero background timers)
+  bool _captured = true;
+  double _servingScale = 1.0;
+
+  // Step 2: Pantry mock state
+  final Map<String, int> _pantryStock = {
+    'garlic': 3,
+    'egg': 0,
+    'noodles': 2,
+  };
+
+  // Step 3: Shopping checklist mock state
+  final Map<String, bool> _shoppingChecked = {
+    'egg': false,
+    'onion': false,
+  };
+
+  // Step 4: Guided cooking mock state
+  int _cookStepIndex = 1;
+  bool _timerRunning = false;
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    _stageState.dispose();
-    _openFaqIndex.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
-  void _enterGuestHome() {
-    ref.read(guestModeProvider.notifier).enterGuestMode();
-    context.go(RouteNames.home);
-  }
-
-  void _scrollToSection(GlobalKey key) {
-    final targetContext = key.currentContext;
-    if (targetContext == null) return;
-    Scrollable.ensureVisible(
-      targetContext,
-      duration: AppAnimations.resolve(targetContext, AppAnimations.medium),
-      curve: AppAnimations.spring,
-    );
-  }
-
-  String _formatDishCost(_StageDish dish, bool isId, int servingMultiplier) {
-    final servings = dish.baseServings * servingMultiplier;
-    if (isId) {
-      final total = dish.costPerServingIdr * servings;
-      final thousands = total ~/ 1000;
-      final rem = (total % 1000).toString().padLeft(3, '0');
-      return 'Rp $thousands.$rem';
+  void _goToStep(int index) {
+    if (index == _currentStep) return;
+    HapticFeedback.selectionClick();
+    setState(() => _currentStep = index);
+    if (_pageController.hasClients) {
+      final reduceMotion = AppAnimations.isReducedMotion(context);
+      if (reduceMotion) {
+        _pageController.jumpToPage(index);
+      } else {
+        _pageController.animateToPage(
+          index,
+          duration: AppAnimations.medium,
+          curve: AppAnimations.springCurve,
+        );
+      }
     }
-    final totalCents = dish.costPerServingUsdCents * servings;
-    final dollars = totalCents ~/ 100;
-    final cents = (totalCents % 100).toString().padLeft(2, '0');
-    return '\$$dollars.$cents';
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
-    final settings = ref.watch(appSettingsProvider);
-    final settingsNotifier = ref.read(appSettingsProvider.notifier);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final localeCode = settings.locale.languageCode == 'id' ? 'id' : 'en';
-    final isId = localeCode == 'id';
-    final width = MediaQuery.sizeOf(context).width;
-    final screenClass = SleraBreakpoints.classifyWidth(width);
-    final isCompact = screenClass.isPhone;
-    final isTwoColumnHero = width >= SleraBreakpoints.homeContainerMaxWidth;
-    final isDesktopNav = screenClass.isExpandedUp;
-    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
-
-    final systemOverlay = SystemUiOverlayStyle(
-      statusBarColor: AppColors.transparent,
-      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-      systemNavigationBarColor: ext.bgColor,
-      systemNavigationBarIconBrightness: isDark
-          ? Brightness.light
-          : Brightness.dark,
+    final (locale, themeMode) = ref.watch(
+      appSettingsProvider.select((s) => (s.locale, s.themeMode)),
     );
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isId = locale.languageCode == 'id';
+    final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = width >= 1024;
+    if (_wasDesktop == true && !isDesktop) {
+      final targetStep = _currentStep;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageController.hasClients) {
+          _pageController.jumpToPage(targetStep);
+        }
+      });
+    }
+    _wasDesktop = isDesktop;
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
+    final pricing = _LandingMockPricing.forLocale(locale);
+    final topInset = MediaQuery.paddingOf(context).top;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemOverlay,
-      child: Scaffold(
-        backgroundColor: ext.bgColor,
-        body: Column(
+    final steps = <_WalkthroughStep>[
+      _WalkthroughStep(
+        shortLabel: t.landingStageModeCapture,
+        title: t.landingStepCaptureTitle,
+        description: t.landingStepCaptureDesc,
+        icon: AppIcons.link,
+        builder: (ctx) => _buildCaptureStage(ctx, t, pricing, isId),
+      ),
+      _WalkthroughStep(
+        shortLabel: t.landingStageModePantry,
+        title: t.landingStepPantryTitle,
+        description: t.landingStepPantryDesc,
+        icon: AppIcons.pantry,
+        builder: (ctx) => _buildPantryStage(ctx, t, isId),
+      ),
+      _WalkthroughStep(
+        shortLabel: t.shopping,
+        title: t.landingStepShoppingTitle,
+        description: t.landingStepShoppingDesc,
+        icon: AppIcons.shopping,
+        builder: (ctx) => _buildShoppingStage(ctx, t, pricing, isId),
+      ),
+      _WalkthroughStep(
+        shortLabel: t.landingStageModeCook,
+        title: t.landingStepCookingTitle,
+        description: t.landingStepCookingDesc,
+        icon: AppIcons.cook,
+        builder: (ctx) => _buildCookingStage(ctx, t, isId),
+      ),
+    ];
+
+    return Scaffold(
+      backgroundColor: ext.bgGrouped,
+      body: SleraBrandBackdropSlot(
+        child: Stack(
           children: [
-            _buildStickyHeader(
-              context: context,
-              t: t,
-              ext: ext,
-              isDark: isDark,
-              isDesktopNav: isDesktopNav,
-              isCompact: isCompact,
-              showWordmark: screenClass != SleraScreenClass.mini,
-              sidePadding: sidePadding,
-              localeCode: localeCode,
-              onToggleTheme: () => settingsNotifier.setThemeMode(
-                isDark ? ThemeMode.light : ThemeMode.dark,
-              ),
-              onChangeLocale: (next) =>
-                  settingsNotifier.setLocale(Locale(next)),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                physics: kIsWeb
-                    ? const ClampingScrollPhysics()
-                    : const BouncingScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    RepaintBoundary(
-                      child: _buildContentBand(
-                        sidePadding: sidePadding,
-                        verticalPadding: isCompact
-                            ? AppSpacing.lg
-                            : AppSpacing.xxl,
-                        child: _buildAsymmetricHero(
-                          context: context,
-                          t: t,
-                          ext: ext,
-                          isId: isId,
-                          isCompact: isCompact,
-                          isTwoColumn: isTwoColumnHero,
-                        ),
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: ext.dividerColor,
-                    ),
-                    RepaintBoundary(
-                      child: Container(
-                        key: _howKey,
-                        child: _buildContentBand(
-                          sidePadding: sidePadding,
-                          verticalPadding: isCompact
-                              ? AppSpacing.xl
-                              : AppSpacing.xxxl,
-                          child: _buildKitchenLoopLedger(
-                            t: t,
-                            ext: ext,
-                            isTwoColumn: isTwoColumnHero,
-                            isCompact: isCompact,
-                          ),
-                        ),
-                      ),
-                    ),
-                    RepaintBoundary(
-                      child: Container(
-                        key: _kitchenKey,
-                        decoration: BoxDecoration(
-                          color: ext.bgGrouped,
-                          border: Border(
-                            top: BorderSide(color: ext.dividerColor, width: 1),
-                            bottom: BorderSide(
-                              color: ext.dividerColor,
-                              width: 1,
-                            ),
-                          ),
-                        ),
-                        child: _buildContentBand(
-                          sidePadding: sidePadding,
-                          verticalPadding: isCompact
-                              ? AppSpacing.xl
-                              : AppSpacing.xxxl,
-                          child: _buildSparksAndTiersBand(
-                            t: t,
-                            ext: ext,
-                            isTwoColumn: isTwoColumnHero,
-                            isCompact: isCompact,
-                          ),
-                        ),
-                      ),
-                    ),
-                    RepaintBoundary(
-                      child: _buildContentBand(
-                        sidePadding: sidePadding,
-                        verticalPadding: isCompact
-                            ? AppSpacing.xl
-                            : AppSpacing.xxxl,
-                        child: _buildTrustAndClosingBand(
-                          context: context,
-                          t: t,
-                          ext: ext,
-                          isTwoColumn: isTwoColumnHero,
-                          isCompact: isCompact,
-                        ),
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: ext.dividerColor,
-                    ),
-                    RepaintBoundary(
-                      child: _buildContentBand(
-                        sidePadding: sidePadding,
-                        verticalPadding: isCompact
-                            ? AppSpacing.xl
-                            : AppSpacing.xxxl,
-                        child: _buildFaqSection(
-                          t: t,
-                          ext: ext,
-                          isTwoColumn: isTwoColumnHero,
-                        ),
-                      ),
-                    ),
-                    RepaintBoundary(
-                      child: _buildFooter(
+            // Main non-scrolling viewport content
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isDesktop ? 32 : (isMini ? 12 : 16),
+                  topInset + 74,
+                  isDesktop ? 32 : (isMini ? 12 : 16),
+                  bottomInset + (isDesktop ? 24 : 14),
+                ),
+                child: isDesktop
+                    ? _buildDesktopWalkthrough(
+                        context: context,
                         t: t,
                         ext: ext,
-                        sidePadding: sidePadding,
-                        isCompact: isCompact,
+                        isId: isId,
+                        steps: steps,
+                      )
+                    : _buildCompactWalkthrough(
+                        context: context,
+                        t: t,
+                        ext: ext,
+                        isId: isId,
+                        isMini: isMini,
+                        steps: steps,
                       ),
+              ),
+            ),
+
+            // Unified floating frosted top appbar
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SleraLiquidAppBar(
+                maxWidth: isDesktop ? 1160 : double.infinity,
+                outerHorizontalPadding: isDesktop ? 32 : (isMini ? 12 : 16),
+                innerHorizontalPadding: 10,
+                height: 56,
+                leading: const SleraBrandMark(size: SleraBrandSize.sm),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SleraSegmentedControl<String>(
+                      compact: true,
+                      value: isId ? 'id' : 'en',
+                      onChanged: (next) =>
+                          settingsNotifier.setLocale(Locale(next)),
+                      options: const [
+                        SleraSegmentedOption(value: 'id', label: 'ID'),
+                        SleraSegmentedOption(value: 'en', label: 'EN'),
+                      ],
+                    ),
+                    const SizedBox(width: 6),
+                    SleraIconButton.tonal(
+                      appIcon: isDark ? AppIcons.sun : AppIcons.moon,
+                      size: SleraIconButtonSize.small,
+                      tooltip: t.landingToggleTheme,
+                      onPressed: () {
+                        final nextDark = themeMode == ThemeMode.dark
+                            ? ThemeMode.light
+                            : (themeMode == ThemeMode.light
+                                  ? ThemeMode.dark
+                                  : (isDark
+                                        ? ThemeMode.light
+                                        : ThemeMode.dark));
+                        settingsNotifier.setThemeMode(nextDark);
+                      },
                     ),
                   ],
                 ),
@@ -416,1297 +284,811 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     );
   }
 
-  Widget _buildContentBand({
-    required double sidePadding,
-    required double verticalPadding,
-    required Widget child,
-  }) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: SleraBreakpoints.workspaceMaxWidth,
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: sidePadding,
-            vertical: verticalPadding,
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStickyHeader({
-    required BuildContext context,
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required bool isDark,
-    required bool isDesktopNav,
-    required bool isCompact,
-    required bool showWordmark,
-    required double sidePadding,
-    required String localeCode,
-    required VoidCallback onToggleTheme,
-    required ValueChanged<String> onChangeLocale,
-  }) {
-    final gap = isCompact ? AppSpacing.xs : AppSpacing.sm;
-
-    return Container(
-      height: AppSpacing.xxxl + MediaQuery.paddingOf(context).top,
-      padding: EdgeInsets.only(
-        top: MediaQuery.paddingOf(context).top,
-        left: sidePadding,
-        right: sidePadding,
-      ),
-      decoration: BoxDecoration(
-        color: ext.bgColor,
-        border: Border(
-          bottom: BorderSide(color: ext.dividerColor, width: 1),
-        ),
-      ),
-      child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: SleraBreakpoints.workspaceMaxWidth,
-              ),
-              child: Row(
-                children: [
-                  SleraBrandMark(
-                    size: SleraBrandSize.sm,
-                    showWordmark: showWordmark,
-                  ),
-                  if (isDesktopNav) ...[
-                    const SizedBox(width: AppSpacing.base),
-                    Expanded(
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton(
-                                onPressed: () => _scrollToSection(_howKey),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                  ),
-                                ),
-                                child: Text(
-                                  t.landingNavHowItWorks,
-                                  style: AppTypography.subheadlineEmphasized
-                                      .copyWith(color: ext.textPrimary),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              TextButton(
-                                onPressed: () => _scrollToSection(_kitchenKey),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                  ),
-                                ),
-                                child: Text(
-                                  t.landingNavKitchen,
-                                  style: AppTypography.subheadlineEmphasized
-                                      .copyWith(color: ext.textPrimary),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              TextButton(
-                                onPressed: () =>
-                                    context.go(RouteNames.privacy),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                  ),
-                                ),
-                                child: Text(
-                                  t.landingNavPrivacy,
-                                  style: AppTypography.subheadlineEmphasized
-                                      .copyWith(color: ext.textPrimary),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ] else
-                    const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    flex: isDesktopNav ? 0 : 1,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            KeyedSubtree(
-                              key: const Key('landing_lang_toggle'),
-                              child: SleraSegmentedControl<String>(
-                                compact: true,
-                                value: localeCode,
-                                onChanged: onChangeLocale,
-                                options: const [
-                                  SleraSegmentedOption(
-                                    value: 'id',
-                                    label: 'ID',
-                                  ),
-                                  SleraSegmentedOption(
-                                    value: 'en',
-                                    label: 'EN',
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: gap),
-                            Tooltip(
-                              message: t.landingToggleTheme,
-                              child: SleraIconButton.tonal(
-                                appIcon: isDark ? AppIcons.sun : AppIcons.moon,
-                                size: SleraIconButtonSize.small,
-                                onPressed: onToggleTheme,
-                              ),
-                            ),
-                            SizedBox(width: gap),
-                            TextButton(
-                              onPressed: () =>
-                                  context.go('${RouteNames.auth}?mode=login'),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(
-                                  AppSpacing.hitTarget,
-                                  AppSpacing.hitTarget,
-                                ),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: isCompact
-                                      ? AppSpacing.xs6
-                                      : AppSpacing.sm,
-                                ),
-                              ),
-                              child: Text(
-                                t.login,
-                                style: AppTypography.subheadlineEmphasized
-                                    .copyWith(color: ext.textPrimary),
-                              ),
-                            ),
-                            if (isDesktopNav) ...[
-                              SizedBox(width: gap),
-                              SleraButton.filled(
-                                size: SleraButtonSize.small,
-                                label: t.getStarted,
-                                onPressed: () => context.go(
-                                  '${RouteNames.auth}?mode=register',
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-  }
-
-  Widget _buildAsymmetricHero({
+  Widget _buildDesktopWalkthrough({
     required BuildContext context,
     required AppLocalizations t,
     required AppThemeExtension ext,
     required bool isId,
-    required bool isCompact,
-    required bool isTwoColumn,
+    required List<_WalkthroughStep> steps,
   }) {
-    final copyColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          t.landingHeroLine1,
-          style: AppTypography.largeTitleEmphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          t.landingHeroSubtitle,
-          style: AppTypography.callout.copyWith(
-            color: ext.textSecondary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
+    final active = steps[_currentStep];
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SleraButton.filled(
-              size: SleraButtonSize.large,
-              label: t.getStarted,
-              onPressed: () =>
-                  context.go('${RouteNames.auth}?mode=register'),
-            ),
-            SleraButton.tonal(
-              size: SleraButtonSize.large,
-              label: t.browseAsGuest,
-              onPressed: _enterGuestHome,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xxs),
-              child: AppIcon(
-                AppIcons.checkCircle,
-                size: AppIconSize.xs,
-                color: ext.primaryText,
+            // Left: calm editorial headline, 4-step selector, CTAs
+            Expanded(
+              flex: 5,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isId ? 'Lihat. Masak.' : 'See it. Cook it.',
+                      style: AppTypography.largeTitle.copyWith(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.8,
+                        height: 1.04,
+                        color: ext.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      active.description,
+                      style: AppTypography.body.copyWith(
+                        color: ext.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SleraGroupedSection(
+                      dividerIndent: 60,
+                      children: [
+                        for (var i = 0; i < steps.length; i++)
+                          _DesktopStepRow(
+                            step: steps[i],
+                            selected: i == _currentStep,
+                            ext: ext,
+                            onTap: () => _goToStep(i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SleraButton.filled(
+                          label: t.getStarted,
+                          onPressed: () {
+                            HapticFeedback.mediumImpact();
+                            context.push(RouteNames.auth);
+                          },
+                        ),
+                        SleraButton.tonal(
+                          label: t.browseAsGuest,
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            ref.read(guestModeProvider.notifier).enterGuestMode();
+                            context.go(RouteNames.home);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs6),
+            const SizedBox(width: 48),
+            // Right: elevated interactive app stage
             Expanded(
-              child: Text(
-                t.landingHeroTrust,
-                style: AppTypography.caption1Emphasized.copyWith(
-                  color: ext.textSecondary,
+              flex: 5,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 440,
+                    maxHeight: 540,
+                  ),
+                  child: SleraSurfaceCard(
+                    key: const Key('landing_capture_preview_card'),
+                    variant: SleraSurfaceVariant.stage,
+                    padding: EdgeInsets.zero,
+                    child: PageView.builder(
+                      controller: _pageController,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: steps.length,
+                      onPageChanged: (index) {
+                        setState(() => _currentStep = index);
+                      },
+                      itemBuilder: (ctx, index) => SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.all(24),
+                        child: steps[index].builder(ctx),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
         ),
-      ],
-    );
-
-    final specimen = _buildInteractiveKitchenStage(
-      t: t,
-      ext: ext,
-      isId: isId,
-      isCompact: isCompact,
-    );
-
-    if (isTwoColumn) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 10,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: copyColumn,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xl),
-          Expanded(flex: 11, child: specimen),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        copyColumn,
-        const SizedBox(height: AppSpacing.lg),
-        specimen,
-      ],
+      ),
     );
   }
 
-  Widget _buildInteractiveKitchenStage({
+  Widget _buildCompactWalkthrough({
+    required BuildContext context,
     required AppLocalizations t,
     required AppThemeExtension ext,
     required bool isId,
-    required bool isCompact,
+    required bool isMini,
+    required List<_WalkthroughStep> steps,
   }) {
-    return ValueListenableBuilder<
-      ({int dishIndex, int stageMode, int servingMultiplier})
-    >(
-      valueListenable: _stageState,
-      builder: (context, stage, _) {
-        final dish = _stageDishes[stage.dishIndex];
-        final dishName = isId ? dish.nameId : dish.nameEn;
-        final ingredients = isId ? dish.ingredientsId : dish.ingredientsEn;
-        final steps = isId ? dish.stepsId : dish.stepsEn;
-        final cost = _formatDishCost(dish, isId, stage.servingMultiplier);
-        final totalServings = dish.baseServings * stage.servingMultiplier;
-        final reduceMotion = AppAnimations.isReducedMotion(context);
+    final active = steps[_currentStep];
+    final reduceMotion = AppAnimations.isReducedMotion(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Step switcher capsule
+        SleraSegmentedControl<int>(
+          compact: true,
+          expand: true,
+          value: _currentStep,
+          onChanged: _goToStep,
+          options: [
+            for (var i = 0; i < steps.length; i++)
+              SleraSegmentedOption(
+                value: i,
+                label: steps[i].shortLabel,
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
 
-        return RepaintBoundary(
+        // Interactive swipeable app stage
+        Expanded(
           child: SleraSurfaceCard(
             key: const Key('landing_capture_preview_card'),
             variant: SleraSurfaceVariant.stage,
-            padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: isCompact ? 0 : 640,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SleraFilterChipBar<int>(
-                        value: stage.dishIndex,
-                        onChanged: (idx) => _stageState.value = (
-                          dishIndex: idx,
-                          stageMode: stage.stageMode,
-                          servingMultiplier: stage.servingMultiplier,
-                        ),
-                        options: [
-                          for (var i = 0; i < _stageDishes.length; i++)
-                            SleraFilterChipOption<int>(
-                              value: i,
-                              label: isId
-                                  ? _stageDishes[i].nameId
-                                  : _stageDishes[i].nameEn,
-                            ),
-                        ],
-                      ),
-                      SleraSegmentedControl<int>(
-                        compact: true,
-                        value: stage.stageMode,
-                        onChanged: (m) => _stageState.value = (
-                          dishIndex: stage.dishIndex,
-                          stageMode: m,
-                          servingMultiplier: stage.servingMultiplier,
-                        ),
-                        options: [
-                          SleraSegmentedOption(
-                            value: 0,
-                            label: t.landingStageModeCapture,
-                          ),
-                          SleraSegmentedOption(
-                            value: 1,
-                            label: t.landingStageModePantry,
-                          ),
-                          SleraSegmentedOption(
-                            value: 2,
-                            label: t.landingStageModeCook,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                    child: Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: ext.dividerColor,
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              dishName,
-                              style: AppTypography.title3Emphasized.copyWith(
-                                color: ext.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _buildMultiplierRow(
-                            context: context,
-                            ext: ext,
-                            servingMultiplier: stage.servingMultiplier,
-                            onSelect: (mult) => _stageState.value = (
-                              dishIndex: stage.dishIndex,
-                              stageMode: stage.stageMode,
-                              servingMultiplier: mult,
-                            ),
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: AppSpacing.base),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols =
-                            constraints.maxWidth >=
-                                SleraBreakpoints.desktopModalMaxWidth
-                            ? 4
-                            : 2;
-                        final tileWidth =
-                            (constraints.maxWidth -
-                                ((cols - 1) * AppSpacing.sm)) /
-                            cols;
-                        return Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: [
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: isId ? 'Waktu masak' : 'Cook time',
-                                value:
-                                    '${dish.minutes} ${isId ? 'mnt' : 'min'}',
-                              ),
-                            ),
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: t.servings,
-                                value: '$totalServings ${t.perServingShort}',
-                              ),
-                            ),
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: isId ? 'Estimasi biaya' : 'Est. cost',
-                                value: cost,
-                              ),
-                            ),
-                            SizedBox(
-                              width: tileWidth,
-                              child: SleraMetricTile(
-                                label: isId ? 'Stok dapur' : 'In stock',
-                                value:
-                                    '${dish.pantryHave}/${dish.pantryHave + dish.pantryNeed}',
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Builder(
-                      builder: (context) {
-                        final stageBody = Column(
-                          key: ValueKey('${stage.dishIndex}_${stage.stageMode}'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (stage.stageMode == 0) ...[
-                              Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.base,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ext.surfaceElevatedColor,
-                          borderRadius: AppRadius.mdRadius,
-                          border: Border.all(color: ext.borderHairline),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                AppIcon(
-                                  AppIcons.link,
-                                  size: AppIconSize.inline,
-                                  color: ext.primaryText,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    isId ? dish.urlId : dish.urlEn,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.footnote.copyWith(
-                                      color: ext.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              isId ? dish.sourceLabelId : dish.sourceLabelEn,
-                              style: AppTypography.caption2Emphasized
-                                  .copyWith(color: ext.primaryText)
-                                  .tabularFigures(),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.base),
-                      SleraGroupedList(
-                        header: t.ingredients,
-                        children: [
-                          for (final item in ingredients)
-                            SleraListRow(
-                              leadingIcon: AppIcons.checkCircle,
-                              leadingTone: AppColors.primary,
-                              title: item,
-                            ),
-                        ],
-                      ),
-                    ] else if (stage.stageMode == 1) ...[
-                      SleraGroupedList(
-                        header: t.landingMockCabinetInventory,
-                        footer: dish.pantryNeed == 0
-                            ? (isId
-                                  ? 'Semua bahan sudah tersedia di dapur.'
-                                  : 'Everything for this dish is already in your pantry.')
-                            : (isId
-                                  ? '${dish.pantryHave} bahan ada di rumah · ${dish.pantryNeed} masuk daftar belanja.'
-                                  : '${dish.pantryHave} on hand · ${dish.pantryNeed} added to shopping list.'),
-                        children: [
-                          for (var i = 0; i < ingredients.length; i++)
-                            SleraListRow(
-                              leadingIcon: i < dish.pantryHave
-                                  ? AppIcons.checkCircle
-                                  : AppIcons.shopping,
-                              leadingTone: i < dish.pantryHave
-                                  ? AppColors.success
-                                  : AppColors.primary,
-                              title: ingredients[i],
-                              trailingText: i < dish.pantryHave
-                                  ? (isId ? 'Di dapur' : 'In pantry')
-                                  : (isId ? 'Beli' : 'To buy'),
-                            ),
-                        ],
-                      ),
-                    ] else ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.base,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ext.surfaceElevatedColor,
-                          borderRadius: AppRadius.mdRadius,
-                          border: Border.all(color: ext.borderHairline),
-                        ),
-                        child: Row(
-                          children: [
-                            AppIcon(
-                              AppIcons.timer,
-                              size: AppIconSize.inline,
-                              color: ext.primaryText,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                isId
-                                    ? 'Mode Masak bebas genggam · Timer suara & layar tetap menyala'
-                                    : 'Hands-free Cook Mode · Voice timers & keep-screen-on',
-                                style: AppTypography.footnoteEmphasized
-                                    .copyWith(color: ext.textPrimary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.base),
-                              SleraGroupedList(
-                                header: t.steps,
-                                dividerIndent: AppSpacing.md,
-                                footer:
-                                    isId ? dish.tweakNoteId : dish.tweakNoteEn,
-                                children: [
-                                  for (var i = 0; i < steps.length; i++)
-                                    SleraListRow(title: '${i + 1}. ${steps[i]}'),
-                                ],
-                              ),
-                            ],
-                          ],
-                        );
-                        if (reduceMotion) return stageBody;
-                        return AnimatedSize(
-                          duration: AppAnimations.base,
-                          curve: AppAnimations.spring,
-                          alignment: Alignment.topCenter,
-                          child: AnimatedSwitcher(
-                            duration: AppAnimations.fast,
-                            switchInCurve: AppAnimations.spring,
-                            switchOutCurve: AppAnimations.exit,
-                            layoutBuilder: (currentChild, previousChildren) =>
-                                Stack(
-                                  alignment: Alignment.topCenter,
-                                  children: [
-                                    ...previousChildren,
-                                    ?currentChild,
-                                  ],
-                                ),
-                            child: stageBody,
-                          ),
-                        );
-                      },
-                    ),
+            padding: EdgeInsets.zero,
+            child: PageView.builder(
+              controller: _pageController,
+              physics: const BouncingScrollPhysics(),
+              itemCount: steps.length,
+              onPageChanged: (index) => setState(() => _currentStep = index),
+              itemBuilder: (ctx, index) => SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.all(isMini ? 16 : 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    steps[index].builder(ctx),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMultiplierRow({
-    required BuildContext context,
-    required AppThemeExtension ext,
-    required int servingMultiplier,
-    required ValueChanged<int> onSelect,
-  }) {
-    final duration = AppAnimations.resolve(context, AppAnimations.fast);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xxs),
-      decoration: BoxDecoration(
-        color: ext.surfaceElevatedColor,
-        borderRadius: AppRadius.pillRadius,
-        border: Border.all(color: ext.borderHairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final mult in const [1, 2, 4])
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onSelect(mult),
-              child: AnimatedContainer(
-                duration: duration,
-                curve: AppAnimations.springCurve,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: servingMultiplier == mult
-                      ? ext.textPrimary
-                      : AppColors.transparent,
-                  borderRadius: AppRadius.pillRadius,
-                ),
-                child: Text(
-                  '$mult×',
-                  style: AppTypography.caption2Emphasized
-                      .copyWith(
-                        color: servingMultiplier == mult
-                            ? ext.bgColor
-                            : ext.textSecondary,
-                      )
-                      .tabularFigures(),
-                ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildKitchenLoopLedger({
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required bool isTwoColumn,
-    required bool isCompact,
-  }) {
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.landingLedgerKicker.toUpperCase(),
-          style: AppTypography.caption2Emphasized.copyWith(
-            color: ext.primaryText,
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          t.landingLedgerTitle,
-          style: AppTypography.title1Emphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          t.landingLedgerSubtitle,
-          style: AppTypography.subheadline.copyWith(
-            color: ext.textSecondary,
-          ),
-        ),
-      ],
-    );
+        const SizedBox(height: 12),
 
-    final steps = [
-      ('01', t.landingLedger1Title, t.landingLedger1Body),
-      ('02', t.landingLedger2Title, t.landingLedger2Body),
-      ('03', t.landingLedger3Title, t.landingLedger3Body),
-      ('04', t.landingLedger4Title, t.landingLedger4Body),
-    ];
-
-    final ledger = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Divider(height: 1, thickness: 1, color: ext.dividerColor),
-        for (final item in steps) ...[
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: isCompact ? AppSpacing.md : AppSpacing.md20,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: AppSpacing.xl,
-                  child: Text(
-                    item.$1,
-                    style: AppTypography.footnoteEmphasized
-                        .copyWith(color: ext.textTertiary)
-                        .tabularFigures(),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.base),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.$2,
-                        style: AppTypography.headline.copyWith(
-                          color: ext.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        item.$3,
-                        style: AppTypography.subheadline.copyWith(
-                          color: ext.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: ext.dividerColor),
-        ],
-      ],
-    );
-
-    if (isTwoColumn) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(flex: 4, child: intro),
-          const SizedBox(width: AppSpacing.xxl),
-          Expanded(flex: 7, child: ledger),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        intro,
-        const SizedBox(height: AppSpacing.lg),
-        ledger,
-      ],
-    );
-  }
-
-  Widget _buildSparksAndTiersBand({
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required bool isTwoColumn,
-    required bool isCompact,
-  }) {
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.landingSparksKicker.toUpperCase(),
-          style: AppTypography.caption2Emphasized.copyWith(
-            color: ext.primaryText,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          t.landingSparksTitle,
-          style: AppTypography.title1Emphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: SleraBreakpoints.feedColumnMaxWidth,
-          ),
+        // Concise step caption + animated dots
+        AnimatedSwitcher(
+          duration: AppAnimations.resolve(context, AppAnimations.fast),
           child: Text(
-            t.landingSparksSubtitle,
-            style: AppTypography.subheadline.copyWith(
-              color: ext.textSecondary,
-            ),
+            active.title,
+            key: ValueKey('title_$_currentStep'),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.headline.copyWith(color: ext.textPrimary),
           ),
         ),
-      ],
-    );
-
-    final sparksCard = SleraSurfaceCard(
-      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.landingSparksFreeHeader,
-            style: AppTypography.headline.copyWith(color: ext.successText),
-          ),
-          const SizedBox(height: AppSpacing.xs6),
-          Text(
-            t.landingSparksFreeItems,
-            style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
-          ),
-          Text(
-            t.landingSparksPaidHeader,
-            style: AppTypography.headline.copyWith(color: ext.primaryText),
-          ),
-          const SizedBox(height: AppSpacing.xs6),
-          Text(
-            t.landingSparksPaidItems,
-            style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
-          ),
-        ],
-      ),
-    );
-
-    final tiersCard = SleraSurfaceCard(
-      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildTierRow(
-            ext: ext,
-            title: t.landingTierFreeTitle,
-            body: t.landingTierFreeBody,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
-          ),
-          _buildTierRow(
-            ext: ext,
-            title: t.landingTierPlusTitle,
-            body: t.landingTierPlusBody,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Divider(height: 1, thickness: 1, color: ext.dividerColor),
-          ),
-          _buildTierRow(
-            ext: ext,
-            title: t.landingTierProTitle,
-            body: t.landingTierProBody,
-          ),
-        ],
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        const SizedBox(height: AppSpacing.lg),
-        if (isTwoColumn)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: sparksCard),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(child: tiersCard),
-              ],
-            ),
-          )
-        else ...[
-          sparksCard,
-          const SizedBox(height: AppSpacing.md),
-          tiersCard,
-        ],
-      ],
-    );
-  }
-
-  Widget _buildTierRow({
-    required AppThemeExtension ext,
-    required String title,
-    required String body,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: AppTypography.headline.copyWith(color: ext.textPrimary),
-        ),
-        const SizedBox(height: AppSpacing.xs6),
-        Text(
-          body,
-          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTrustAndClosingBand({
-    required BuildContext context,
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required bool isTwoColumn,
-    required bool isCompact,
-  }) {
-    final trustCol = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.landingTrustKicker.toUpperCase(),
-          style: AppTypography.caption2Emphasized.copyWith(
-            color: ext.primaryText,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          t.landingTrustTitle,
-          style: AppTypography.title2Emphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        for (final point in [
-          t.landingTrustPoint1,
-          t.landingTrustPoint2,
-          t.landingTrustPoint3,
-          t.landingTrustPoint4,
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.base),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                  child: AppIcon(
-                    AppIcons.checkCircle,
-                    size: AppIconSize.inline,
-                    color: ext.primaryText,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    point,
-                    style: AppTypography.subheadline.copyWith(
-                      color: ext.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-
-    final closingCard = SleraSurfaceCard(
-      variant: SleraSurfaceVariant.muted,
-      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.landingClosingKicker.toUpperCase(),
-            style: AppTypography.caption2Emphasized.copyWith(
-              color: ext.primaryText,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            t.landingClosingTitle,
-            style: AppTypography.title3Emphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            t.landingClosingBody,
-            style: AppTypography.subheadline.copyWith(
-              color: ext.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SleraButton.filled(
-            size: SleraButtonSize.large,
-            label: t.landingClosingCta,
-            onPressed: () => context.go('${RouteNames.auth}?mode=register'),
-          ),
-        ],
-      ),
-    );
-
-    if (isTwoColumn) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: trustCol),
-          const SizedBox(width: AppSpacing.xl),
-          Expanded(child: closingCard),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        trustCol,
-        const SizedBox(height: AppSpacing.lg),
-        closingCard,
-      ],
-    );
-  }
-
-  Widget _buildFaqSection({
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required bool isTwoColumn,
-  }) {
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.landingFaqKicker.toUpperCase(),
-          style: AppTypography.caption2Emphasized.copyWith(
-            color: ext.primaryText,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          t.landingFaqTitle,
-          style: AppTypography.title2Emphasized.copyWith(
-            color: ext.textPrimary,
-          ),
-        ),
-      ],
-    );
-
-    final faqs = [
-      (t.landingFaq1Q, t.landingFaq1A),
-      (t.landingFaq2Q, t.landingFaq2A),
-      (t.landingFaq3Q, t.landingFaq3A),
-      (t.landingFaq4Q, t.landingFaq4A),
-    ];
-
-    final list = ValueListenableBuilder<int?>(
-      valueListenable: _openFaqIndex,
-      builder: (context, openIndex, _) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Divider(height: 1, thickness: 1, color: ext.dividerColor),
-            for (var i = 0; i < faqs.length; i++) ...[
-              _buildFaqRow(
-                context: context,
-                index: i,
-                isOpen: openIndex == i,
-                question: faqs[i].$1,
-                answer: faqs[i].$2,
-                ext: ext,
+            for (var i = 0; i < steps.length; i++)
+              GestureDetector(
+                onTap: () => _goToStep(i),
+                child: AnimatedContainer(
+                  duration: reduceMotion ? Duration.zero : AppAnimations.fast,
+                  curve: AppAnimations.springCurve,
+                  width: i == _currentStep ? 22 : 7,
+                  height: 7,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: i == _currentStep
+                        ? AppColors.primary
+                        : ext.textTertiary.withValues(alpha: 0.28),
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                ),
               ),
-              Divider(height: 1, thickness: 1, color: ext.dividerColor),
-            ],
           ],
-        );
-      },
-    );
+        ),
+        const SizedBox(height: 12),
 
-    if (isTwoColumn) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(flex: 4, child: intro),
-          const SizedBox(width: AppSpacing.xxl),
-          Expanded(flex: 7, child: list),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        intro,
-        const SizedBox(height: AppSpacing.lg),
-        list,
+        // Balanced non-truncating CTAs (single t.getStarted occurrence)
+        SleraButton.filled(
+          width: double.infinity,
+          label: t.getStarted,
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            context.push(RouteNames.auth);
+          },
+        ),
+        const SizedBox(height: 8),
+        SleraButton.tonal(
+          width: double.infinity,
+          label: t.browseAsGuest,
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            ref.read(guestModeProvider.notifier).enterGuestMode();
+            context.go(RouteNames.home);
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildFaqRow({
-    required BuildContext context,
-    required int index,
-    required bool isOpen,
-    required String question,
-    required String answer,
-    required AppThemeExtension ext,
-  }) {
-    final reduceMotion = AppAnimations.isReducedMotion(context);
-    final duration = AppAnimations.resolve(context, AppAnimations.fast);
-    final answerBlock = Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Text(
-        answer,
-        style: AppTypography.subheadline.copyWith(
-          color: ext.textSecondary,
-        ),
-      ),
-    );
-    return Semantics(
-      button: true,
-      toggled: isOpen,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _openFaqIndex.value = isOpen ? null : index,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.base),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildCaptureStage(
+    BuildContext context,
+    AppLocalizations t,
+    _LandingMockPricing pricing,
+    bool isId,
+  ) {
+    final ext = AppThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaledPrice = pricing.format(pricing.ramenPrice * _servingScale);
+    final servings = (2 * _servingScale).round();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Link bar preview
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          decoration: BoxDecoration(
+            color: ext.surfaceAltColor,
+            borderRadius: AppRadius.pillRadius,
+            border: Border.all(color: ext.borderHairline),
+          ),
+          child: Row(
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.hitTarget,
+              AppIcon(
+                AppIcons.link,
+                size: AppIconSize.inline,
+                color: ext.textTertiary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t.landingMockUrlPlaceholder,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
                 ),
-                child: Row(
+              ),
+              const SizedBox(width: 8),
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                label: _captured ? (isId ? 'Ulang' : 'Reset') : (isId ? 'Simpan' : 'Save'),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  setState(() => _captured = !_captured);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+            // Editorial recipe plate card (warm culinary aesthetic, zero dev jargon)
+        Container(
+          constraints: const BoxConstraints(minHeight: 112),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [
+                      AppColors.primary.withValues(alpha: 0.28),
+                      AppColors.secondary.withValues(alpha: 0.14),
+                      ext.surfaceElevatedColor,
+                    ]
+                  : [
+                      AppColors.primary.withValues(alpha: 0.14),
+                      AppColors.secondary.withValues(alpha: 0.10),
+                      ext.surfaceAltColor,
+                    ],
+            ),
+            border: Border.all(color: ext.borderHairline),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        question,
-                        style: AppTypography.headline.copyWith(
-                          color: ext.textPrimary,
-                        ),
+                    Text(
+                      t.landingParsedResultTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title2Emphasized.copyWith(
+                        color: ext.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.base),
-                    AnimatedRotation(
-                      turns: isOpen ? 0.5 : 0.0,
-                      duration: duration,
-                      curve: AppAnimations.spring,
-                      child: AppIcon(
-                        AppIcons.chevronDown,
-                        size: AppIconSize.inline,
+                    const SizedBox(height: 4),
+                    Text(
+                      '$servings ${t.perServingShort} · 20 ${isId ? 'mnt' : 'min'}',
+                      style: AppTypography.caption1.copyWith(
                         color: ext.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (reduceMotion) ...[
-                if (isOpen) answerBlock,
-              ] else
-                AnimatedCrossFade(
-                  duration: AppAnimations.fast,
-                  sizeCurve: AppAnimations.spring,
-                  crossFadeState: isOpen
-                      ? CrossFadeState.showSecond
-                      : CrossFadeState.showFirst,
-                  firstChild: const SizedBox.shrink(),
-                  secondChild: answerBlock,
+              const SizedBox(width: 10),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(
+                    alpha: isDark ? 0.22 : 0.14,
+                  ),
+                  shape: BoxShape.circle,
                 ),
+                child: const Center(
+                  child: AppIcon(
+                    AppIcons.cook,
+                    selected: true,
+                    size: 24,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 14),
+
+        // Serving multiplier
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(
+                isId ? 'Skala porsi' : 'Scale servings',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.footnoteEmphasized.copyWith(
+                  color: ext.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SleraSegmentedControl<double>(
+              compact: true,
+              value: _servingScale,
+              onChanged: (next) => setState(() => _servingScale = next),
+              options: const [
+                SleraSegmentedOption(value: 0.5, label: '½×'),
+                SleraSegmentedOption(value: 1.0, label: '1×'),
+                SleraSegmentedOption(value: 2.0, label: '2×'),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Estimated cost grouped row
+        SleraGroupedSection(
+          children: [
+            SleraListTile(
+              title: isId ? 'Estimasi bahan' : 'Ingredient estimate',
+              trailingText: scaledPrice,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+            SleraListTile(
+              title: isId ? 'Status impor' : 'Capture status',
+              trailingText: _captured
+                  ? (isId ? 'Tersimpan' : 'Ready')
+                  : (isId ? 'Menunggu' : 'Tap Save'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _buildFooter({
-    required AppLocalizations t,
-    required AppThemeExtension ext,
-    required double sidePadding,
-    required bool isCompact,
-  }) {
-    final brandBlock = Column(
-      crossAxisAlignment: isCompact
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
+  Widget _buildPantryStage(
+    BuildContext context,
+    AppLocalizations t,
+    bool isId,
+  ) {
+    final ext = AppThemeExtension.of(context);
+    final entries = [
+      ('garlic', t.landingPantryGarlic),
+      ('egg', t.landingPantryEgg),
+      ('noodles', t.landingPantryNoodles),
+    ];
+    final stockedCount = _pantryStock.values.where((v) => v > 0).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SleraBrandMark(size: SleraBrandSize.sm),
-        const SizedBox(height: AppSpacing.xs6),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t.landingMockCabinetInventory,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.headline.copyWith(color: ext.textPrimary),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: stockedCount == 3 ? ext.successBg : ext.tonalBg,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Text(
+                '$stockedCount/3 ${isId ? 'siap' : 'ready'}',
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: stockedCount == 3 ? ext.successText : ext.primaryText,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         Text(
-          t.cookCardFooterTagline,
-          textAlign: isCompact ? TextAlign.center : TextAlign.start,
-          style: AppTypography.footnote.copyWith(
-            color: ext.textSecondary,
-          ),
+          isId
+              ? 'Ketuk bahan untuk mengubah stok.'
+              : 'Tap an item to cycle stock.',
+          style: AppTypography.footnote.copyWith(color: ext.textSecondary),
         ),
-      ],
-    );
-
-    final legalLinks = Wrap(
-      spacing: AppSpacing.md,
-      alignment: WrapAlignment.center,
-      children: [
-        TextButton(
-          onPressed: () => context.go(RouteNames.terms),
-          child: Text(
-            t.termsOfService,
-            style: AppTypography.footnoteEmphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: () => context.go(RouteNames.privacy),
-          child: Text(
-            t.privacyPolicy,
-            style: AppTypography.footnoteEmphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-        ),
-      ],
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: sidePadding,
-        vertical: AppSpacing.lg,
-      ),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: ext.borderHairline),
-        ),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: SleraBreakpoints.workspaceMaxWidth,
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            child: isCompact
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      brandBlock,
-                      const SizedBox(height: AppSpacing.md),
-                      legalLinks,
-                    ],
-                  )
-                : Wrap(
-                    spacing: AppSpacing.lg,
-                    runSpacing: AppSpacing.md,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      brandBlock,
-                      legalLinks,
-                    ],
+        const SizedBox(height: 14),
+        SleraGroupedSection(
+          dividerIndent: 16,
+          children: [
+            for (final (key, label) in entries)
+              SleraListTile(
+                title: label,
+                subtitle: (_pantryStock[key] ?? 0) > 0
+                    ? (isId ? 'Tersedia di dapur' : 'In your kitchen')
+                    : (isId ? 'Habis · perlu dibeli' : 'Out · add to list'),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
+                  decoration: BoxDecoration(
+                    color: (_pantryStock[key] ?? 0) > 0
+                        ? ext.successBg
+                        : ext.warningBg,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                  child: Text(
+                    '${_pantryStock[key] ?? 0}×',
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: (_pantryStock[key] ?? 0) > 0
+                          ? ext.successText
+                          : ext.warningText,
+                    ),
+                  ),
+                ),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    final cur = _pantryStock[key] ?? 0;
+                    _pantryStock[key] = (cur + 1) % 4;
+                  });
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShoppingStage(
+    BuildContext context,
+    AppLocalizations t,
+    _LandingMockPricing pricing,
+    bool isId,
+  ) {
+    final ext = AppThemeExtension.of(context);
+    final items = [
+      ('egg', t.landingShopEgg, pricing.eggPrice),
+      ('onion', t.landingShopSpringOnion, pricing.onionPrice),
+    ];
+    final checkedCount = _shoppingChecked.values.where((v) => v).length;
+    final remaining = items.fold<double>(
+      0.0,
+      (sum, item) => (_shoppingChecked[item.$1] ?? false) ? sum : sum + item.$3,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t.shopping,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.headline.copyWith(color: ext.textPrimary),
+              ),
+            ),
+            Text(
+              t.landingMockPurchasedCount('$checkedCount/${items.length}'),
+              style: AppTypography.caption1Emphasized.copyWith(
+                color: ext.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SleraGroupedSection(
+          dividerIndent: 52,
+          children: [
+            for (final (key, label, price) in items)
+              SleraListTile(
+                leading: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (_shoppingChecked[key] ?? false)
+                        ? ext.successText
+                        : ext.surfaceAltColor,
+                    border: Border.all(
+                      color: (_shoppingChecked[key] ?? false)
+                          ? ext.successText
+                          : ext.borderHairline,
+                    ),
+                  ),
+                  child: (_shoppingChecked[key] ?? false)
+                      ? const Center(
+                          child: AppIcon(
+                            AppIcons.checkCircle,
+                            selected: true,
+                            size: 14,
+                            color: AppColors.white,
+                          ),
+                        )
+                      : null,
+                ),
+                title: label,
+                trailingText: pricing.format(price),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _shoppingChecked[key] = !(_shoppingChecked[key] ?? false);
+                  });
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: ext.surfaceAltColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: ext.borderHairline),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isId ? 'Sisa estimasi' : 'Remaining total',
+                  style: AppTypography.footnoteEmphasized.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                pricing.format(remaining),
+                style: AppTypography.headline
+                    .copyWith(color: ext.textPrimary)
+                    .tabularFigures(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCookingStage(
+    BuildContext context,
+    AppLocalizations t,
+    bool isId,
+  ) {
+    final ext = AppThemeExtension.of(context);
+    final cookSteps = [
+      t.landingCookStep1,
+      t.landingCookStepText,
+      t.landingCookStep3,
+      t.landingCookStep4,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                isId
+                    ? 'Langkah ${_cookStepIndex + 1} dari ${cookSteps.length}'
+                    : 'Step ${_cookStepIndex + 1} of ${cookSteps.length}',
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: ext.primaryText,
+                ),
+              ),
+            ),
+            InkWell(
+              borderRadius: AppRadius.pillRadius,
+              onTap: () {
+                HapticFeedback.lightImpact();
+                setState(() => _timerRunning = !_timerRunning);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _timerRunning ? ext.tonalBg : ext.surfaceAltColor,
+                  borderRadius: AppRadius.pillRadius,
+                  border: Border.all(
+                    color: _timerRunning ? ext.tonalBorder : ext.borderHairline,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      _timerRunning ? AppIcons.pause : AppIcons.timer,
+                      size: 14,
+                      color: _timerRunning ? ext.primaryText : ext.textPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _timerRunning ? '03:00' : (isId ? 'Timer 3m' : '3m timer'),
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: _timerRunning
+                            ? ext.primaryText
+                            : ext.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          constraints: const BoxConstraints(minHeight: 112),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: ext.surfaceAltColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: ext.borderHairline),
+          ),
+          alignment: Alignment.centerLeft,
+          child: AnimatedSwitcher(
+            duration: AppAnimations.resolve(context, AppAnimations.fast),
+            child: Text(
+              cookSteps[_cookStepIndex],
+              key: ValueKey('cook_$_cookStepIndex'),
+              style: AppTypography.body.copyWith(
+                color: ext.textPrimary,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: SleraButton.tonal(
+                size: SleraButtonSize.small,
+                label: t.landingCookPrevCommand,
+                onPressed: _cookStepIndex > 0
+                    ? () => setState(() => _cookStepIndex--)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SleraButton.filled(
+                size: SleraButtonSize.small,
+                label: t.landingCookNextCommand,
+                onPressed: _cookStepIndex < cookSteps.length - 1
+                    ? () => setState(() => _cookStepIndex++)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _DesktopStepRow extends StatelessWidget {
+  const _DesktopStepRow({
+    required this.step,
+    required this.selected,
+    required this.ext,
+    required this.onTap,
+  });
+
+  final _WalkthroughStep step;
+  final bool selected;
+  final AppThemeExtension ext;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: selected ? ext.tonalBg : AppColors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.primary.withValues(alpha: isDark ? 0.24 : 0.14)
+                      : ext.surfaceAltColor,
+                  borderRadius: AppRadius.mdRadius,
+                ),
+                child: Center(
+                  child: AppIcon(
+                    step.icon,
+                    selected: selected,
+                    size: AppIconSize.control,
+                    color: selected ? ext.primaryText : ext.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  step.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.subheadlineEmphasized.copyWith(
+                    color: selected ? ext.primaryText : ext.textPrimary,
+                  ),
+                ),
+              ),
+              if (selected)
+                AppIcon(
+                  AppIcons.forward,
+                  size: AppIconSize.inline,
+                  color: ext.primaryText,
+                ),
+            ],
           ),
         ),
       ),

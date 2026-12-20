@@ -301,4 +301,42 @@ describe("Price Intelligence & Hyperlocal Resolution Engine", () => {
       assert.equal(decision.indexable, true);
     });
   });
+
+  describe("Wave 2 unit, storeType, and canonical price normalization fixes", () => {
+    it("recomputes baseUnitPrice when client baseUnit does not match canonical kg/l", () => {
+      const normalized = normalizePriceContribution({
+        ingredientId: "beef",
+        ingredient: "Daging Sapi",
+        price: 60000,
+        quantity: 500,
+        unit: "g",
+        unitFamily: "mass",
+        baseUnit: "g",
+        baseQuantity: 500,
+        baseUnitPrice: 120,
+        currency: "IDR",
+      });
+      assert.equal(normalized.baseUnit, "kg");
+      assert.equal(normalized.baseQuantity, 0.5);
+      assert.equal(normalized.baseUnitPrice, 120000);
+    });
+
+    it("supports gr, fl_oz, and classifies minimarket distinctly from traditional_market", () => {
+      assert.equal(normalizeUnitFamily("gr"), "mass");
+      assert.equal(toBaseUnitFactor("gr"), 0.001);
+      assert.equal(normalizeUnitFamily("fl_oz"), "volume");
+      assert.ok(Math.abs(toBaseUnitFactor("fl_oz") - 0.0295735) < 1e-6);
+
+      const mini = normalizePriceContribution({
+        ingredientId: "milk",
+        ingredient: "Milk",
+        price: 20000,
+        quantity: 1,
+        unit: "l",
+        storeType: "minimarket",
+        currency: "IDR",
+      });
+      assert.equal(mini.storeType, "minimarket");
+    });
+  });
 });
