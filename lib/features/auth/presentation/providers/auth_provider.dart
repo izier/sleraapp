@@ -800,7 +800,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       socialLinks: _stringMapFromAny(map['socialLinks']),
       dailyAiUsage: dailyAiUsage ?? _intFromAny(map['dailyAiUsage']),
       lastQuotaReset: lastQuotaReset ?? _dateTimeFromAny(map['lastQuotaReset']),
-      emailVerified: user.isAnonymous ? true : user.emailVerified,
+      emailVerified: user.emailVerified,
       currentHouseholdId: map['currentHouseholdId']?.toString(),
       points: _intFromAny(map['points']),
       subscriptionTier: effectiveTier,
