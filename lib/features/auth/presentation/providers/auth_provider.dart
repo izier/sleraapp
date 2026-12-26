@@ -782,11 +782,14 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         : (rawExpires is num
               ? rawExpires.toInt()
               : int.tryParse(rawExpires.toString()));
-    final effectiveTier = AiCreditPolicy.resolveEffectiveTier(
-      rawTier: rawTier,
-      status: status,
-      expiresAtMillis: expiresAtMillis,
-    );
+    final isGuestUser = user.isAnonymous || map['isGuest'] == true;
+    final effectiveTier = isGuestUser
+        ? SubscriptionTier.free
+        : AiCreditPolicy.resolveEffectiveTier(
+            rawTier: rawTier,
+            status: status,
+            expiresAtMillis: expiresAtMillis,
+          );
 
     return AppUser(
       id: user.uid,

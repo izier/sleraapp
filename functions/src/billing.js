@@ -1151,6 +1151,12 @@ const onUserCreatedGrantReverseTrial = onDocumentCreated(
         // Auth lookup optional; fallback to user document email.
       }
 
+      // Do not grant Reverse Trial to temporary anonymous guest accounts;
+      // they receive it once linked/upgraded to a permanent account.
+      if (isAnonymous) {
+        return;
+      }
+
       await grantReverseTrialForUser({
         uid,
         email: authEmail || data.email || "",
