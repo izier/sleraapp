@@ -135,7 +135,7 @@ slera/
 
 1. **Clone & Install Dependencies**:
    ```bash
-   git clone https://github.com/izier/Bumbu.git slera
+   git clone https://github.com/izier/sleraapp.git slera
    cd slera
    flutter pub get
    npm --prefix functions install
