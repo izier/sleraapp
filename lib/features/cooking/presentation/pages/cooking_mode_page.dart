@@ -1191,7 +1191,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 .read(cookingProvider.notifier)
                 .toggleLargeTypeMode(widget.recipe.id),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.xs6),
           SleraIconButton.tonal(
             appIcon: session.handsFreeMode ? AppIcons.mic : AppIcons.micMuted,
             selected: session.handsFreeMode,
@@ -1202,7 +1202,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 .read(cookingProvider.notifier)
                 .toggleHandsFreeMode(widget.recipe.id),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.xs6),
           SleraIconButton.tonal(
             appIcon: AppIcons.tasteRescue,
             selected: true,
@@ -1215,7 +1215,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               currentStepIndex: session.currentStepIndex,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.xs6),
           if (isAlarmActive) ...[
             SleraIconButton.tonal(
               appIcon: AppIcons.bellSlash,
@@ -1227,7 +1227,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               iconColor: AppColors.textOnPrimary,
               tooltip: t.dismissAlarm,
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: AppSpacing.xs6),
           ],
           Consumer(
             builder: (context, ref, _) {
@@ -1282,7 +1282,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
       }
 
       const buttonSize = SleraIconButtonSize.small;
-      final gap = isMini ? AppSpacing.xs6 : AppSpacing.sm;
+      final gap = isMini ? AppSpacing.xs : AppSpacing.xs6;
       return [
         if (isAlarmActive) ...[
           SleraIconButton.tonal(
@@ -1538,7 +1538,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
           glassColor: isAlarmActive ? AppColors.error.withValues(alpha: 0.88) : null,
           foregroundColor: isAlarmActive ? AppColors.textOnPrimary : null,
           sidePadding: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
-          actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
           leading: SleraBackButton(
             backgroundColor: isAlarmActive
                 ? AppColors.textOnPrimary.withValues(alpha: 0.18)
@@ -1583,6 +1582,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               ),
             ],
           ),
+          actionGap: 0.0,
           actions: buildAppBarActions(),
         ),
         body: LayoutBuilder(
@@ -1946,10 +1946,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                       ),
                                     ),
                                   ),
-                                if (session.timers.isNotEmpty) ...[
-                                  const SizedBox(height: AppSpacing.xs),
-                                  CookingTimer(recipeId: widget.recipe.id),
-                                ],
+                                const SizedBox(height: AppSpacing.xs),
+                                CookingTimer(recipeId: widget.recipe.id),
                                 if (session.handsFreeMode) ...[
                                   if (steps.isEmpty ||
                                       session.currentStepIndex >=
@@ -2046,10 +2044,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                             },
                           ),
                         ),
-                        if (session.timers.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          CookingTimer(recipeId: widget.recipe.id),
-                        ],
+                        const SizedBox(height: AppSpacing.md),
+                        CookingTimer(recipeId: widget.recipe.id),
                         if (session.handsFreeMode) ...[
                           if (steps.isEmpty ||
                               session.currentStepIndex >= steps.length - 1) ...[

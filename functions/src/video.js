@@ -17,6 +17,7 @@ const {
 const {runWithModelFallback} = require("./ai_models");
 const {assertSafeExternalUrl, safeAxiosGet} = require("./url_safety");
 const {consumeOrSpendAiCredit, refundServerSpentAiCredit} = require("./ai_credits");
+const {isAnonymousGuestToken} = require("./guest");
 
 const INSUFFICIENT_REASON =
   "This source does not provide enough readable recipe evidence.";
@@ -4972,11 +4973,17 @@ const scrapevideometadata = onRequest(
         creditLedgerId: typeof creditLedgerId === "string" ? creditLedgerId : "",
         creditAccountId: typeof creditAccountId === "string" ? creditAccountId : "",
         creditPeriodId: typeof creditPeriodId === "string" ? creditPeriodId : "",
+        isGuest: isAnonymousGuestToken(userToken),
+        deviceToken: req.get("x-device-token") || "",
+        fingerprint: req.get("x-device-fingerprint") || "",
+        ip: req.get("x-forwarded-for") || req.ip || "",
       });
       if (!creditResult.allowed) {
         return res.status(creditResult.status || 402).json({
           needsMoreContent: true,
+          code: creditResult.code || creditResult.reason || "insufficient_credits",
           reason: creditResult.reason || "insufficient_credits",
+          isGuest: Boolean(creditResult.isGuest),
         });
       }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
+import '../../../../shared/utils/ingredient_name_cleaner.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -25,11 +26,11 @@ final shoppingTripPriceEstimateProvider =
               ? ''
               : p.preferredStores.first;
           return (
-            region: p.region.trim(),
+            region: p.effectiveRegion,
             city: p.city?.trim(),
             venueId: p.preferredVenueId?.trim(),
             preferredStore: preferredStore,
-            currency: p.currency,
+            currency: p.effectiveCurrency,
             budgetFocused: RegionalPriceIndexService.isBudgetFocused(
               primaryGoals: p.primaryGoals,
               shoppingHabits: p.shoppingHabits,
@@ -74,9 +75,10 @@ final shoppingTripPriceEstimateProvider =
 
         if (region.isEmpty) continue;
 
+        final cleanedName = IngredientNameCleaner.displayName(item.name);
         final ingredientId = (item.ingredientId?.isNotEmpty ?? false)
             ? item.ingredientId!
-            : PantryIngredientIds.localFromDisplayName(item.name);
+            : PantryIngredientIds.localFromDisplayName(cleanedName);
         final candidates = RegionalPriceIndexService.candidateDocIds(
           ingredientId: ingredientId,
           region: region,
@@ -122,11 +124,12 @@ final shoppingTripPriceEstimateProvider =
           continue;
         }
         final quantity = _priceQuantity(item);
+        final cleanedForUnit = IngredientNameCleaner.clean(item.name);
         final proxy = candidate.proxy;
 
         final resolvedUnit = quantity.unit.isNotEmpty
             ? quantity.unit
-            : index.unit;
+            : (cleanedForUnit.extractedUnit ?? index.unit);
         final estimate =
             (proxy != null && index.ingredientId == proxy.targetIngredientId)
             ? IngredientCostResolver.fromProxyCommodityIndex(

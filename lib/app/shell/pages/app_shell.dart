@@ -24,6 +24,7 @@ import '../../router/app_router.dart';
 import '../../router/route_names.dart';
 import '../../../services/audio/sound_service.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../features/auth/presentation/widgets/guest_upgrade_modal.dart';
 import '../../../features/chat/domain/entities/chat_message.dart';
 import '../../../features/chat/presentation/providers/chat_provider.dart';
 
@@ -84,7 +85,6 @@ class AppShell extends ConsumerWidget {
           final recipeId = job.importedRecipeId!;
           final targetContext = rootNavigatorKey.currentContext ?? context;
           if (!targetContext.mounted) return;
-          final router = GoRouter.of(targetContext);
           final navigator = Navigator.of(targetContext);
 
           // 1. Reset the controller state to clear the active job
@@ -96,17 +96,14 @@ class AppShell extends ConsumerWidget {
             navigator.pop();
           }
 
-          // 3. Show SleraToast with openable recipe context
+          // 3. Show SleraToast with openable recipe context (no forced redirect)
           SleraToast.success(
             targetContext,
             t.recipeImported,
-            duration: const Duration(seconds: 5),
+            duration: const Duration(seconds: 6),
             actionLabel: t.openRecipe,
             openRoute: RouteNames.recipeDetailPath(recipeId),
           );
-
-          // 4. Automatically navigate to recipe detail page
-          router.push(RouteNames.recipeDetailPath(recipeId));
         }
       }
     });
@@ -169,6 +166,47 @@ class _AppShellNavContainer extends ConsumerWidget {
       unreadNotificationsCountProvider,
     );
     final unreadChatsCount = ref.watch(unreadChatsCountProvider);
+    final isGuest = ref.watch(
+      authStateProvider.select((s) => s.asData?.value?.isGuest ?? false),
+    );
+    final wrappedBody = isGuest
+        ? Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Material(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Guest Session · 1 free AI preview included',
+                            style: Theme.of(context).textTheme.bodySmall,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () => showGuestUpgradeModal(
+                            context,
+                            reason: 'banner',
+                          ),
+                          child: const Text('Save Progress / Sign Up'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: body),
+            ],
+          )
+        : body;
 
     return AppShellNavigationFrame(
       currentIndex: currentIndex,
@@ -204,7 +242,7 @@ class _AppShellNavContainer extends ConsumerWidget {
       },
       languageCode: settings.locale.languageCode,
       onChangeLanguage: (code) => settingsNotifier.setLocale(Locale(code)),
-      body: body,
+      body: wrappedBody,
     );
   }
 }

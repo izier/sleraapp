@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 import '../config/cloud_functions_config.dart';
 import '../network/dio_client.dart';
+import '../services/guest_device_identity.dart';
 import '../utils/logger.dart';
 import 'ai_credit_policy.dart';
 
@@ -21,6 +22,8 @@ final aiCreditServiceProvider = Provider<AiCreditService>((ref) {
 enum AiCreditDenialReason {
   insufficientCredits,
   dailyGuardrail,
+  guestAiLimitReached,
+  guestAiDisabled,
   unauthenticated,
   unavailable,
   invalidAction,
@@ -30,6 +33,8 @@ enum AiCreditDenialReason {
     return switch (value) {
       'insufficient_credits' => AiCreditDenialReason.insufficientCredits,
       'daily_guardrail' => AiCreditDenialReason.dailyGuardrail,
+      'GUEST_AI_LIMIT_REACHED' => AiCreditDenialReason.guestAiLimitReached,
+      'GUEST_AI_DISABLED' => AiCreditDenialReason.guestAiDisabled,
       'unauthenticated' => AiCreditDenialReason.unauthenticated,
       'unavailable' => AiCreditDenialReason.unavailable,
       'invalid_action' => AiCreditDenialReason.invalidAction,
@@ -41,6 +46,8 @@ enum AiCreditDenialReason {
     return switch (this) {
       AiCreditDenialReason.insufficientCredits => 'insufficient_credits',
       AiCreditDenialReason.dailyGuardrail => 'daily_guardrail',
+      AiCreditDenialReason.guestAiLimitReached => 'GUEST_AI_LIMIT_REACHED',
+      AiCreditDenialReason.guestAiDisabled => 'GUEST_AI_DISABLED',
       AiCreditDenialReason.unauthenticated => 'unauthenticated',
       AiCreditDenialReason.unavailable => 'unavailable',
       AiCreditDenialReason.invalidAction => 'invalid_action',
@@ -181,7 +188,10 @@ class AiCreditService {
           'tier': user.effectiveSubscriptionTier().id,
           'householdId': user.currentHouseholdId,
         },
-        options: Options(headers: await _headers(idToken)),
+        options: Options(
+          headers: await _headers(idToken),
+          validateStatus: (status) => status != null && status < 600,
+        ),
       );
 
       final data = response.data ?? const <String, dynamic>{};
@@ -207,7 +217,9 @@ class AiCreditService {
 
       return AiCreditSpendResult.denied(
         action: action,
-        reason: AiCreditDenialReason.fromCode(data['reason']?.toString()),
+        reason: AiCreditDenialReason.fromCode(
+          (data['code'] ?? data['reason'])?.toString(),
+        ),
         cost: cost,
         remainingMonthly: remainingMonthly,
         remainingDaily: remainingDaily,
@@ -268,9 +280,11 @@ class AiCreditService {
 
   Future<Map<String, String>> _headers(String idToken) async {
     final appCheckToken = await _appCheck.getToken();
+    final deviceHeaders = await GuestDeviceIdentity.headers();
     return {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $idToken',
+      ...deviceHeaders,
       if (appCheckToken != null && appCheckToken.isNotEmpty)
         'X-Firebase-AppCheck': appCheckToken,
     };

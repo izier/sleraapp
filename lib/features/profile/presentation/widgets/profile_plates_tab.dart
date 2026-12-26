@@ -60,7 +60,9 @@ class ProfilePlatesTab extends ConsumerWidget {
         ),
       ),
       data: (plates) {
-        return RefreshIndicator.adaptive(
+        return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
           onRefresh: () async {
             ref.invalidate(
               userPlatesProvider((userId: userId, includePrivate: isSelf)),

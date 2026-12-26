@@ -11,6 +11,11 @@ const {
   resolveAiCreditAccount,
   canAccessAiCreditAccount,
 } = require("./config");
+const {
+  isAnonymousGuestToken,
+  consumeGuestAiQuota,
+  refundGuestAiQuota,
+} = require("./guest");
 
 const BONUS_DAILY_CAP_FLOOR = 50;
 const REFUND_WINDOW_MS = 10 * 60 * 1000;
@@ -242,6 +247,18 @@ const spendaicredit = onRequest(
         });
       }
 
+      if (isAnonymousGuestToken(decoded)) {
+        const guestResult = await consumeGuestAiQuota({
+          uid: decoded.uid,
+          action,
+          sourceId: safeString(req.body && req.body.sourceId, 240),
+          deviceToken: req.get("x-device-token") || "",
+          fingerprint: req.get("x-device-fingerprint") || "",
+          ip: req.get("x-forwarded-for") || req.ip || "",
+        });
+        return res.status(guestResult.status || 200).json(guestResult);
+      }
+
       const now = new Date();
       const periodId = aiCreditPeriodId(now);
       const dayId = aiCreditDayId(now);
@@ -379,6 +396,20 @@ const refundaicredit = onRequest(
         return res.status(400).json({refunded: false, reason: "invalid_request"});
       }
 
+      if (periodId === "guest" && accountId === `guest_${decoded.uid}`) {
+        const ledgerSnap = await db.collection("users").doc(decoded.uid)
+            .collection("guest_ai_ledger").doc(ledgerId).get();
+        if (!ledgerSnap.exists || (ledgerSnap.data() || {}).status === "refunded") {
+          return res.status(200).json({refunded: true, alreadyRefunded: true});
+        }
+        await refundGuestAiQuota({
+          uid: decoded.uid,
+          ledgerId,
+          deviceKeys: (ledgerSnap.data() || {}).deviceKeys || [],
+        });
+        return res.status(200).json({refunded: true});
+      }
+
       const accountRef = db.collection("ai_credit_accounts").doc(accountId);
       const accountSnapshot = await accountRef.get();
       const account = accountSnapshot.data();
@@ -455,6 +486,10 @@ async function consumeOrSpendAiCredit({
   creditLedgerId = "",
   creditAccountId = "",
   creditPeriodId = "",
+  isGuest = false,
+  deviceToken = "",
+  fingerprint = "",
+  ip = "",
   now = new Date(),
   resolveAccount = resolveAiCreditAccount,
   canAccessAccount = canAccessAiCreditAccount,
@@ -468,6 +503,58 @@ async function consumeOrSpendAiCredit({
   const cleanLedgerId = safeString(creditLedgerId, 180);
   const cleanAccountId = safeString(creditAccountId, 180);
   const cleanPeriodId = safeString(creditPeriodId, 20);
+
+  if (isGuest && !cleanLedgerId) {
+    const guestResult = await consumeGuestAiQuota({
+      dbInstance,
+      uid,
+      action,
+      sourceId,
+      deviceToken,
+      fingerprint,
+      ip,
+      now,
+    });
+    return Object.assign({}, guestResult, {
+      spentByServer: Boolean(guestResult.allowed && guestResult.spentByGuest),
+    });
+  }
+
+  if (isGuest && cleanLedgerId && cleanPeriodId === "guest") {
+    const targetRef = dbInstance.collection("users").doc(uid)
+        .collection("guest_ai_ledger").doc(cleanLedgerId);
+    const ok = await dbInstance.runTransaction(async (transaction) => {
+      const snap = await transaction.get(targetRef);
+      if (!snap.exists) return false;
+      const data = snap.data() || {};
+      if (data.uid !== uid || data.status !== "spent" || data.consumedByFunction) {
+        return false;
+      }
+      transaction.update(targetRef, {
+        consumedByFunction: "scrapevideometadata",
+        consumedAt: serverTimestamp(),
+      });
+      return true;
+    });
+    return ok ?
+      {
+        allowed: true,
+        status: 200,
+        spentByServer: false,
+        spentByGuest: true,
+        accountId: `guest_${uid}`,
+        periodId: "guest",
+        ledgerId: cleanLedgerId,
+      } :
+      {
+        allowed: false,
+        status: 403,
+        code: "GUEST_AI_LIMIT_REACHED",
+        reason: "GUEST_AI_LIMIT_REACHED",
+        spentByServer: false,
+      };
+  }
+
   const account = await resolveAccount(uid, now.getTime());
 
   // 1. If client supplied a pre-spent ledger reference, verify & mark it consumed atomically.
@@ -639,6 +726,15 @@ async function refundServerSpentAiCredit({
 }) {
   if (!creditResult || !creditResult.spentByServer || !creditResult.ledgerId) {
     return false;
+  }
+  if (creditResult.spentByGuest || creditResult.periodId === "guest") {
+    return refundGuestAiQuota({
+      dbInstance,
+      uid,
+      ledgerId: creditResult.ledgerId,
+      deviceKeys: creditResult.deviceKeys || [],
+      now,
+    });
   }
   const dayId = aiCreditDayId(now);
   const accountRef = dbInstance.collection("ai_credit_accounts").doc(creditResult.accountId);

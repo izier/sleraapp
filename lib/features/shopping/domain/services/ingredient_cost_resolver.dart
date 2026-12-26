@@ -291,7 +291,23 @@ class IngredientCostResolver {
     if (estimatedPrice <= 0 || pricedQuantity <= 0) return null;
 
     final safeQuantity = quantity > 0 ? quantity : 1.0;
-    final safeUnit = unit.trim().isEmpty ? pricedUnit : unit;
+    final trimmedUnit = unit.trim();
+    final lowerName = itemName.toLowerCase();
+    // Missing unit on piece-counted Indonesian ingredients (e.g. "2 1/2 Jengkol"
+    // or "1/2 Kemiri") should default to piece grams rather than 1 full kg.
+    final inferredMissingUnit = trimmedUnit.isEmpty &&
+            (lowerName.contains('jengkol') ||
+                lowerName.contains('kemiri') ||
+                lowerName.contains('pala') ||
+                lowerName.contains('kapulaga') ||
+                lowerName.contains('bunga lawang') ||
+                lowerName.contains('cengkeh') ||
+                lowerName.contains('telur') ||
+                lowerName.contains('bawang merah') ||
+                lowerName.contains('bawang putih'))
+        ? 'buah'
+        : trimmedUnit;
+    final safeUnit = inferredMissingUnit.isEmpty ? pricedUnit : inferredMissingUnit;
     final safePricedUnit = pricedUnit.trim().isEmpty ? safeUnit : pricedUnit;
     final conversion = _conversionForPricing(
       requestedQuantity: safeQuantity,
@@ -300,6 +316,7 @@ class IngredientCostResolver {
       pricedUnit: safePricedUnit,
       confidence: confidence,
       referenceGrams: referenceGrams,
+      itemName: itemName,
     );
     if (conversion == null) return null;
 
@@ -363,6 +380,7 @@ class IngredientCostResolver {
     required String pricedUnit,
     required double confidence,
     double? referenceGrams,
+    String itemName = '',
   }) {
     final requested = requestedUnit.toLowerCase().trim();
     final priced = pricedUnit.toLowerCase().trim();
@@ -394,11 +412,48 @@ class IngredientCostResolver {
       );
     }
 
-    if (requestedFamily == null || pricedFamily == null) return null;
+    if (requestedFamily == null || pricedFamily == null) {
+      final packageGrams = _retailPackageGrams(requested, itemName: itemName);
+      if (packageGrams != null && pricedFamily == 'mass') {
+        final converted = UnitConverter.convert(
+          requestedQuantity * packageGrams,
+          'g',
+          priced,
+        );
+        if (converted != null && converted > 0) {
+          return _IngredientPricingConversion(
+            scale: converted / pricedQuantity,
+            canonicalQuantity: requestedQuantity,
+            canonicalUnit: requestedUnit,
+            kind: 'retail_package_estimate',
+            confidence: (confidence * 0.60).clamp(0, 1).toDouble(),
+            requiresReview: true,
+          );
+        }
+      }
+      if (packageGrams != null && pricedFamily == 'volume') {
+        final converted = UnitConverter.convert(
+          requestedQuantity * packageGrams,
+          'ml',
+          priced,
+        );
+        if (converted != null && converted > 0) {
+          return _IngredientPricingConversion(
+            scale: converted / pricedQuantity,
+            canonicalQuantity: requestedQuantity,
+            canonicalUnit: requestedUnit,
+            kind: 'retail_package_estimate',
+            confidence: (confidence * 0.60).clamp(0, 1).toDouble(),
+            requiresReview: true,
+          );
+        }
+      }
+      return null;
+    }
 
     // Cross-family count <-> mass conversion using referenceGrams (or culinary produce defaults)
     final effectiveReferenceGrams =
-        referenceGrams ?? _fallbackReferenceGrams(requested, priced);
+        referenceGrams ?? _fallbackReferenceGrams(requested, priced, itemName: itemName);
     if (effectiveReferenceGrams != null && effectiveReferenceGrams > 0) {
       if (requestedFamily == 'count' && pricedFamily == 'mass') {
         final totalGrams = requestedQuantity * effectiveReferenceGrams;
@@ -525,13 +580,128 @@ class IngredientCostResolver {
     return null;
   }
 
-  static double? _fallbackReferenceGrams(String requested, String priced) {
+  static double? _retailPackageGrams(String unit, {String itemName = ''}) {
+    final lowerName = itemName.toLowerCase();
+    switch (unit) {
+      case 'jar':
+      case 'toples':
+      case 'botol':
+      case 'bottle':
+        if (lowerName.contains('pala') ||
+            lowerName.contains('kemiri') ||
+            lowerName.contains('kapulaga') ||
+            lowerName.contains('lada') ||
+            lowerName.contains('merica') ||
+            lowerName.contains('kayu manis') ||
+            lowerName.contains('cengkeh') ||
+            lowerName.contains('ketumbar') ||
+            lowerName.contains('jintan') ||
+            lowerName.contains('kunyit')) {
+          return 40.0;
+        }
+        return 250.0;
+      case 'pack':
+      case 'bungkus':
+      case 'bks':
+      case 'bag':
+      case 'kantong':
+      case 'box':
+      case 'kotak':
+        if (lowerName.contains('santan') || lowerName.contains('coconut milk')) {
+          return 200.0;
+        }
+        if (lowerName.contains('cabe') ||
+            lowerName.contains('cabai') ||
+            lowerName.contains('chili')) {
+          return 100.0;
+        }
+        if (lowerName.contains('pala') ||
+            lowerName.contains('kemiri') ||
+            lowerName.contains('kapulaga') ||
+            lowerName.contains('bunga lawang') ||
+            lowerName.contains('cengkeh')) {
+          return 25.0;
+        }
+        return 250.0;
+      case 'sachet':
+        return 20.0;
+      case 'can':
+      case 'kaleng':
+        return 300.0;
+      default:
+        return null;
+    }
+  }
+
+  static double? _fallbackReferenceGrams(
+    String requested,
+    String priced, {
+    String itemName = '',
+  }) {
+    final lowerName = itemName.toLowerCase();
+    if (requested == 'buah' ||
+        requested == 'bh' ||
+        requested == 'butir' ||
+        requested == 'btr' ||
+        requested == 'pcs' ||
+        requested == 'piece' ||
+        requested == 'pieces') {
+      if (lowerName.contains('jengkol')) return 20.0;
+      if (lowerName.contains('telur') || lowerName.contains('egg')) {
+        return lowerName.contains('puyuh') || lowerName.contains('quail')
+            ? 10.0
+            : 60.0;
+      }
+      if (lowerName.contains('bawang merah') || lowerName.contains('shallot')) {
+        return 10.0;
+      }
+      if (lowerName.contains('bawang putih') || lowerName.contains('garlic')) {
+        return 5.0;
+      }
+      if (lowerName.contains('cabe') ||
+          lowerName.contains('cabai') ||
+          lowerName.contains('chili')) {
+        return 8.0;
+      }
+      if (lowerName.contains('tomat') || lowerName.contains('tomato')) {
+        return 90.0;
+      }
+      if (lowerName.contains('kentang') || lowerName.contains('potato')) {
+        return 150.0;
+      }
+      if (lowerName.contains('jeruk nipis') || lowerName.contains('lime')) {
+        return 45.0;
+      }
+      if (lowerName.contains('tahu') || lowerName.contains('tofu')) {
+        return 60.0;
+      }
+      if (lowerName.contains('kemiri') || lowerName.contains('candlenut')) {
+        return 4.0;
+      }
+      if (lowerName.contains('pala') || lowerName.contains('nutmeg')) {
+        return 5.0;
+      }
+      if (lowerName.contains('kapulaga') || lowerName.contains('cardamom')) {
+        return 1.0;
+      }
+      if (lowerName.contains('bunga lawang') ||
+          lowerName.contains('star anise') ||
+          lowerName.contains('pekak')) {
+        return 2.0;
+      }
+      if (lowerName.contains('cengkeh') || lowerName.contains('clove')) {
+        return 0.5;
+      }
+    }
+
     switch (requested) {
       case 'pcs':
       case 'piece':
       case 'pieces':
       case 'buah':
+      case 'bh':
       case 'butir':
+      case 'btr':
       case 'item':
       case 'items':
         return 120.0;
@@ -554,10 +724,12 @@ class IngredientCostResolver {
       case 'leaf':
       case 'leaves':
       case 'lembar':
+      case 'lbr':
         return 2.0;
       case 'stalk':
       case 'stalks':
       case 'batang':
+      case 'btg':
         return 20.0;
       case 'ruas':
         return 15.0;
@@ -567,9 +739,10 @@ class IngredientCostResolver {
         return 5.0;
       case 'slice':
       case 'potong':
+      case 'ptg':
         return 50.0;
       case 'papan':
-        return 200.0;
+        return 250.0;
       case 'ikat':
       case 'bunch':
       case 'cluster':

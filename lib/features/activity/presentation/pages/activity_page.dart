@@ -774,6 +774,7 @@ class _CalendarMonthHeader extends StatelessWidget {
                 children: [
                   Flexible(
                     child: _DropdownPill<int>(
+                      title: locale == 'id' ? 'Pilih Bulan' : 'Select Month',
                       value: month.month,
                       selectedLabel: selectedMonthLabel,
                       options: [
@@ -790,6 +791,7 @@ class _CalendarMonthHeader extends StatelessWidget {
                   ),
                   SizedBox(width: isMini ? 2 : AppSpacing.xs),
                   _DropdownPill<int>(
+                    title: locale == 'id' ? 'Pilih Tahun' : 'Select Year',
                     value: month.year,
                     selectedLabel: '${month.year}',
                     useTabularFigures: true,
@@ -858,6 +860,7 @@ class _CalendarMonthHeader extends StatelessWidget {
 
 class _DropdownPill<T> extends StatelessWidget {
   const _DropdownPill({
+    this.title,
     required this.value,
     required this.selectedLabel,
     required this.options,
@@ -865,6 +868,7 @@ class _DropdownPill<T> extends StatelessWidget {
     this.useTabularFigures = false,
   });
 
+  final String? title;
   final T value;
   final String selectedLabel;
   final List<({T value, String label})> options;
@@ -878,6 +882,7 @@ class _DropdownPill<T> extends StatelessWidget {
       borderRadius: AppRadius.smRadius,
       onTap: () => AppBottomSheet.showActionMenu(
         context: context,
+        title: title,
         items: [
           for (final option in options)
             SleraActionSheetItem(
@@ -1267,8 +1272,11 @@ class _CalendarEntryTile extends StatelessWidget {
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xxs,
                     children: [
-                      const SleraBadge(
-                        label: 'Cooking Now',
+                      SleraBadge(
+                        label: Localizations.localeOf(context).languageCode ==
+                                'id'
+                            ? 'Sedang Memasak'
+                            : 'Cooking Now',
                         tone: SleraBadgeTone.error,
                         compact: true,
                       ),
@@ -1301,7 +1309,9 @@ class _CalendarEntryTile extends StatelessWidget {
                 ),
           trailing: isActiveCooking
               ? SleraButton.tonal(
-                  label: 'Resume',
+                  label: Localizations.localeOf(context).languageCode == 'id'
+                      ? 'Lanjutkan'
+                      : 'Resume',
                   size: SleraButtonSize.small,
                   onPressed: () {
                     final recipe = item.extra['recipe'];
@@ -1546,7 +1556,9 @@ class _ShoppingHistoryCard extends ConsumerWidget {
           ),
           subtitle: Text(
             shopperName != null && shopperName.isNotEmpty
-                ? '$dateStr • Shopper: $shopperName'
+                ? (Localizations.localeOf(context).languageCode == 'id'
+                  ? '$dateStr • Pembeli: $shopperName'
+                  : '$dateStr • Shopper: $shopperName')
                 : dateStr,
             style: AppTypography.caption1.copyWith(color: ext.textSecondary),
           ),

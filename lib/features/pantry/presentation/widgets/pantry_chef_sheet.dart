@@ -1039,6 +1039,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: SleraButton.outlined(
+                            width: double.infinity,
                             size: SleraButtonSize.small,
                             icon: const AppIcon(
                               AppIcons.edit,
@@ -1057,6 +1058,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: SleraButton.filled(
+                            width: double.infinity,
                             size: SleraButtonSize.small,
                             icon: const AppIcon(
                               AppIcons.cook,

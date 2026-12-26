@@ -125,7 +125,9 @@ class _PlateFeedCardState extends ConsumerState<PlateFeedCard> {
     final ext = AppThemeExtension.of(context);
     final plate = widget.plate;
     final compact = widget.compact;
-    final dateLabel = DateFormat.MMMd().format(plate.createdAt);
+    final dateLabel = DateFormat.MMMd(
+      Localizations.localeOf(context).toLanguageTag(),
+    ).format(plate.createdAt);
     final currentUserId = ref.watch(currentUserIdProvider);
     final isOwner = currentUserId != null && currentUserId == plate.userId;
 

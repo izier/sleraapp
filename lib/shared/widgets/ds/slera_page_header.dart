@@ -156,8 +156,11 @@ class SleraFloatingPillBar extends StatelessWidget {
             height: 58.0,
             color: glassColor,
             borderColor: borderColor,
-            padding: EdgeInsets.symmetric(
-              horizontal: hasLeading ? 8.0 : 14.0,
+            padding: EdgeInsets.fromLTRB(
+              hasLeading ? 8.0 : 16.0,
+              0.0,
+              8.0,
+              0.0,
             ),
             child: Row(
               children: [
@@ -448,6 +451,7 @@ class SleraDesktopAppBar extends StatelessWidget implements PreferredSizeWidget 
     this.glassColor,
     this.borderColor,
     this.foregroundColor,
+    this.includeTopSafeArea = true,
   }) : assert(title != null || titleWidget != null);
 
   final String? title;
@@ -463,6 +467,7 @@ class SleraDesktopAppBar extends StatelessWidget implements PreferredSizeWidget 
   final Color? glassColor;
   final Color? borderColor;
   final Color? foregroundColor;
+  final bool includeTopSafeArea;
 
   @override
   Size get preferredSize => Size.fromHeight(toolbarHeight);
@@ -470,6 +475,7 @@ class SleraDesktopAppBar extends StatelessWidget implements PreferredSizeWidget 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
+      top: includeTopSafeArea,
       bottom: false,
       child: SleraFloatingPillBar(
         title: title,
@@ -606,8 +612,11 @@ class _SleraSliverAppBarState extends State<SleraSliverAppBar>
           child: SleraLiquidGlass(
             isPill: true,
             height: 58.0,
-            padding: EdgeInsets.symmetric(
-              horizontal: hasLeading ? 8.0 : 14.0,
+            padding: EdgeInsets.fromLTRB(
+              hasLeading ? 8.0 : 16.0,
+              0.0,
+              8.0,
+              0.0,
             ),
             child: Row(
               children: [

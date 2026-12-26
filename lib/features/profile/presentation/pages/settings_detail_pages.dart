@@ -1574,9 +1574,11 @@ String? _billingStatusText(
       : '';
   return switch (status) {
     SubscriptionStatus.active => t.subscriptionStatusActive,
-    SubscriptionStatus.trialing => formattedDate.isNotEmpty
-        ? '${t.subscriptionStatusTrialing} · ${t.trialDaysRemainingBadge(user.trialDaysRemaining() ?? 0)} ($formattedDate)'
-        : t.subscriptionStatusTrialing,
+    SubscriptionStatus.trialing => (expiresAt != null && expiresAt.isBefore(DateTime.now()))
+        ? t.subscriptionStatusExpired
+        : (formattedDate.isNotEmpty
+            ? '${t.subscriptionStatusTrialing} · ${t.trialDaysRemainingBadge(user.trialDaysRemaining() ?? 0)} ($formattedDate)'
+            : t.subscriptionStatusTrialing),
     SubscriptionStatus.canceled => t.subscriptionStatusCanceled(formattedDate),
     SubscriptionStatus.gracePeriod ||
     SubscriptionStatus.billingRetry => t.subscriptionStatusGracePeriod,

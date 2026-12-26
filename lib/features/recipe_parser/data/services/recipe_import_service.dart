@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/services/guest_device_identity.dart';
 import '../../../../services/ai/web_recipe_extractor.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../../recipe/data/services/recipe_cost_sidecar_service.dart';
@@ -415,9 +416,11 @@ class RecipeImportService {
 
   Future<Map<String, String>> _headers(String idToken) async {
     final appCheckToken = await _appCheck.getToken();
+    final deviceHeaders = await GuestDeviceIdentity.headers();
     return {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $idToken',
+      ...deviceHeaders,
       if (appCheckToken != null && appCheckToken.isNotEmpty)
         'X-Firebase-AppCheck': appCheckToken,
     };

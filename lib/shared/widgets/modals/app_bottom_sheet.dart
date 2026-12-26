@@ -65,7 +65,7 @@ class AppBottomSheet extends StatelessWidget {
         barrierDismissible: true,
         barrierLabel:
             MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        barrierColor: AppColors.black.withValues(alpha: 0.40),
+        barrierColor: AppColors.black.withValues(alpha: 0.36),
         transitionDuration: reduceMotion
             ? Duration.zero
             : AppAnimations.medium,
@@ -81,6 +81,7 @@ class AppBottomSheet extends StatelessWidget {
                 maxHeight: size.height * maxFactor,
               ),
               child: SleraLiquidGlass(
+                heavyFrost: true,
                 borderRadius: BorderRadius.circular(AppRadius.sheet),
                 child: AppBottomSheet(
                   title: title,
@@ -103,21 +104,33 @@ class AppBottomSheet extends StatelessWidget {
             curve: AppAnimations.springCurve,
             reverseCurve: AppAnimations.exit,
           );
-          return ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-            child: dialogChild,
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              child: dialogChild,
+            ),
           );
         },
       );
     }
 
+    final reduceMotionMobile = AppAnimations.isReducedMotion(context);
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: useRootNavigator || useNavbarPadding,
       isScrollControlled: isScrollControlled,
       showDragHandle: false,
       useSafeArea: false,
-      barrierColor: AppColors.black.withValues(alpha: 0.38),
+      sheetAnimationStyle: reduceMotionMobile
+          ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
+          : const AnimationStyle(
+              duration: AppAnimations.medium,
+              reverseDuration: AppAnimations.base,
+              curve: AppAnimations.springCurve,
+              reverseCurve: AppAnimations.exit,
+            ),
+      barrierColor: AppColors.black.withValues(alpha: 0.34),
       backgroundColor: AppColors.transparent,
       elevation: 0,
       constraints: BoxConstraints(
@@ -146,6 +159,7 @@ class AppBottomSheet extends StatelessWidget {
                     : (safeBottom > 0 ? safeBottom + 8 : 12),
               ),
               child: SleraLiquidGlass(
+                heavyFrost: true,
                 borderRadius: BorderRadius.circular(AppRadius.sheet),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -355,14 +369,19 @@ class AppBottomSheet extends StatelessWidget {
     Widget sheetChild = child;
     if (scrollable) {
       sheetChild = Flexible(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: child,
+        child: RepaintBoundary(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: child,
+          ),
         ),
       );
     } else {
-      sheetChild = Flexible(fit: FlexFit.loose, child: child);
+      sheetChild = Flexible(
+        fit: FlexFit.loose,
+        child: RepaintBoundary(child: child),
+      );
     }
 
     final hasHeader =

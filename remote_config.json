@@ -78,6 +78,13 @@
       "valueType": "BOOLEAN",
       "description": "Global toggle for AI Pantry Chef Smart Meal Suggestions"
     },
+    "feature_guest_ai_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global kill-switch for anonymous guest 1-use AI preview calls"
+    },
 
     "feature_live_video_calling": {
       "defaultValue": {

@@ -473,10 +473,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get billingFreePromise => 'Free menjaga loop dapur inti tetap bisa dipakai.';
 
   @override
-  String get billingPlusPromise => 'Plus membuka AI Harian Leluasa / Tanpa Batas untuk masak sendiri atau berdua.';
+  String get billingPlusPromise => 'Plus membuka fitur AI harian dengan kuota lebih tinggi untuk masak sendiri atau berdua.';
 
   @override
-  String get billingProPromise => 'Pro membuka AI Harian Leluasa / Tanpa Batas untuk rumah tangga yang koordinasi bersama.';
+  String get billingProPromise => 'Pro membuka kapasitas AI maksimal untuk rumah tangga yang berkoordinasi bersama.';
 
   @override
   String get settingsDataBoundaries => 'Batas data';
@@ -1097,10 +1097,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get detailed => 'Detail';
 
   @override
-  String get smart => 'Cerdas';
+  String get smart => 'Sederhana';
 
   @override
-  String get smartHint => 'cth. 500g ayam';
+  String get smartHint => 'cth. 500g ayam, atau satu item per baris';
 
   @override
   String get recipeBasics => 'Info dasar resep';
@@ -3935,7 +3935,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get landingCookStep1 => 'Langkah 1: Siapkan bahan (cincang bawang putih, rebus telur setengah matang).';
 
   @override
-  String get landingCookStep3 => 'Langkah 3: Rebus kuah ramen dengan slera dan bawang putih.';
+  String get landingCookStep3 => 'Langkah 3: Rebus kuah ramen dengan bumbu dan bawang putih.';
 
   @override
   String get landingCookStep4 => 'Langkah 4: Sajikan ramen dengan topping telur dan daun bawang.';
@@ -4746,10 +4746,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get billedMonthly => 'Ditagih bulanan';
 
   @override
-  String get planHighlightPlusCredits => 'AI Harian Leluasa / Tanpa Batas';
+  String get planHighlightPlusCredits => 'Bantuan AI Harian';
 
   @override
-  String get planHighlightPlusAccounts => '2 Akun Anggota Keluarga';
+  String get planHighlightPlusAccounts => '2 Akun Rumah Tangga';
 
   @override
   String get planHighlightAdFree => '100% Bebas Iklan';
@@ -4758,10 +4758,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get planHighlightRecipeAdapt => 'Adaptasi Resep & OCR Struk';
 
   @override
-  String get planHighlightProCredits => 'AI Harian Leluasa / Tanpa Batas (Kuota Maks)';
+  String get planHighlightProCredits => 'AI Maksimal Rumah Tangga';
 
   @override
-  String get planHighlightProAccounts => '6 Akun Anggota & 2 Dapur';
+  String get planHighlightProAccounts => '6 Akun & 2 Dapur';
 
   @override
   String get planHighlightPrioritySupport => 'Dukungan Prioritas & Riwayat Lengkap';
@@ -7828,9 +7828,9 @@ class AppLocalizationsId extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: 'Sisa $days hari — pilih Plus kapan saja untuk AI Harian Leluasa.',
-      one: 'Sisa 1 hari — lanjutkan Plus untuk AI Harian Leluasa.',
-      zero: 'Berakhir hari ini — pertahankan AI Harian Leluasa sebelum kembali ke Free.',
+      other: 'Sisa $days hari — pilih Plus kapan saja untuk kuota AI lebih tinggi.',
+      one: 'Sisa 1 hari — lanjutkan Plus untuk kuota AI lebih tinggi.',
+      zero: 'Berakhir hari ini — pertahankan akses Plus sebelum kembali ke Free.',
     );
     return '$_temp0';
   }
@@ -7839,10 +7839,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get paywallKeepPlusCta => 'Lanjutkan Plus setelah uji coba';
 
   @override
-  String get planHighlightPlusFairUse => '120 Sparks / bln · batas wajar 25 / hari';
+  String get planHighlightPlusFairUse => '120 Sparks / bln · 25 / hari';
 
   @override
-  String get planHighlightProFairUse => '300 Sparks / bln · batas wajar 50 / hari';
+  String get planHighlightProFairUse => '300 Sparks / bln · 50 / hari';
 
   @override
   String get homeSavedLibraryTitle => 'Kotak Resep Anda';

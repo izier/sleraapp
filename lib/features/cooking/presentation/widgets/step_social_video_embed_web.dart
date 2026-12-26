@@ -125,19 +125,31 @@ class _StepSocialVideoEmbedImplState extends State<StepSocialVideoEmbedImpl> {
         'social-clip-${identityHashCode(this)}-${widget.videoRef.platform.name}-${widget.videoRef.id}-${widget.replayToken}';
 
     ui_web.platformViewRegistry.registerViewFactory(_viewId, (int id) {
+      final wrapper = web.HTMLDivElement()
+        ..style.position = 'relative'
+        ..style.width = '100%'
+        ..style.height = '100%'
+        ..style.margin = '0'
+        ..style.padding = '0'
+        ..style.overflow = 'hidden'
+        ..style.backgroundColor = '#000';
       final iframe = web.HTMLIFrameElement()
         ..src = embedUrl
         ..style.border = 'none'
+        ..style.position = 'absolute'
+        ..style.top = '0'
+        ..style.left = '0'
         ..style.width = '100%'
         ..style.height = '100%'
+        ..style.display = 'block'
         ..style.pointerEvents = WebEmbedPointerGuard.modalOpen.value
             ? 'none'
             : 'auto'
         ..allow =
-            'autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen'
-        ..allowFullscreen = true;
+            'autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen';
       _iframe = iframe;
-      return iframe;
+      wrapper.appendChild(iframe);
+      return wrapper;
     });
   }
 

@@ -24,14 +24,10 @@ import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
-import '../../../pantry/presentation/pages/pantry_page.dart';
 import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
-import '../utils/kitchen_voice_add_helper.dart';
-import '../widgets/kitchen_action_hub_sheet.dart';
 import '../widgets/kitchen_tools_sheet.dart';
 import '../widgets/kitchen_switcher_sheet.dart';
 import '../widgets/pending_household_invite_banner.dart';
@@ -418,6 +414,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           top: false,
           child: _KitchenSplitWorkspace(
             sidePadding: sidePadding,
+            onScanReceipt: () => _scanReceipt(context, ref),
           ),
         ),
       );
@@ -458,66 +455,18 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         ],
         body: TabBarView(
           controller: _tabController,
-          children: const [
-            PantryListContent(topSpacerHeight: 0, showInlineActions: false),
-            ShoppingListTabContent(),
+          children: [
+            PantryListContent(
+              topSpacerHeight: 0,
+              showInlineActions: false,
+              onScanReceipt: () => _scanReceipt(context, ref),
+            ),
+            ShoppingListTabContent(
+              onScanReceipt: () => _scanReceipt(context, ref),
+            ),
           ],
         ),
       ),
-    );
-  }
-
-  void _showActionHub(BuildContext context) {
-    KitchenActionHubSheet.show(
-      context: context,
-      onActionSelected: (action) {
-        switch (action) {
-          case KitchenActionType.scanReceipt:
-            _scanReceipt(context, ref);
-            break;
-          case KitchenActionType.scanBarcode:
-            if (!_requireSignedInUser(context)) return;
-            const PantryPage().openScanner(context, ref);
-            break;
-          case KitchenActionType.voiceAdd:
-            _startVoiceAdd(context);
-            break;
-          case KitchenActionType.textBatchAdd:
-            _startTextBatchAdd(context);
-            break;
-          case KitchenActionType.manualAdd:
-            if (!context.mounted) return;
-            if (!_requireSignedInUser(context)) return;
-            if (_tabController.index == 1) {
-              ShoppingListTabContent.showAddSheet(context, ref);
-            } else {
-              PantryListContent.showAddSheet(context, ref);
-            }
-            break;
-        }
-      },
-    );
-  }
-
-  Future<void> _startVoiceAdd(BuildContext context) async {
-    if (!_requireSignedInUser(context)) return;
-    final isShopping = _tabController.index == 1;
-    await runKitchenVoiceAddFlow(
-      context,
-      ref,
-      isShopping: isShopping,
-      onViewList: () => _tabController.animateTo(isShopping ? 1 : 0),
-    );
-  }
-
-  Future<void> _startTextBatchAdd(BuildContext context) async {
-    if (!_requireSignedInUser(context)) return;
-    final isShopping = _tabController.index == 1;
-    await runKitchenTextBatchAddFlow(
-      context,
-      ref,
-      isShopping: isShopping,
-      onViewList: () => _tabController.animateTo(isShopping ? 1 : 0),
     );
   }
 
@@ -532,12 +481,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final loaderDim = buttonSize.dimension;
 
     return [
-      SleraIconButton.tonal(
-        size: buttonSize,
-        tooltip: t.openFoodFactsSearch,
-        appIcon: AppIcons.search,
-        onPressed: () => OpenFoodFactsSearchSheet.show(context),
-      ),
       if (_isProcessingReceipt)
         SizedBox(
           width: loaderDim,
@@ -548,13 +491,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
               child: const AppleLoadingIndicator.small(),
             ),
           ),
-        )
-      else
-        SleraIconButton.tonal(
-          size: buttonSize,
-          tooltip: t.kitchenActionHubTitle,
-          appIcon: AppIcons.addCircle,
-          onPressed: () => _showActionHub(context),
         ),
       SleraIconButton.tonal(
         size: buttonSize,
@@ -583,9 +519,13 @@ String _receiptStageLabel(AppLocalizations t, ReceiptProcessingStage stage) {
 }
 
 class _KitchenSplitWorkspace extends ConsumerWidget {
-  const _KitchenSplitWorkspace({required this.sidePadding});
+  const _KitchenSplitWorkspace({
+    required this.sidePadding,
+    this.onScanReceipt,
+  });
 
   final double sidePadding;
+  final VoidCallback? onScanReceipt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -618,10 +558,11 @@ class _KitchenSplitWorkspace extends ConsumerWidget {
                   child: _KitchenWorkspacePane(
                     title: t.pantry,
                     iconPair: AppIcons.pantry,
-                    child: const PantryListContent(
+                    child: PantryListContent(
                       topSpacerHeight: 0,
                       showInlineActions: false,
                       primary: false,
+                      onScanReceipt: onScanReceipt,
                     ),
                   ),
                 ),
@@ -630,7 +571,10 @@ class _KitchenSplitWorkspace extends ConsumerWidget {
                   child: _KitchenWorkspacePane(
                     title: t.shopping,
                     iconPair: AppIcons.shopping,
-                    child: const ShoppingListTabContent(primary: false),
+                    child: ShoppingListTabContent(
+                      primary: false,
+                      onScanReceipt: onScanReceipt,
+                    ),
                   ),
                 ),
               ],
@@ -700,6 +644,10 @@ class _KitchenWorkspacePane extends StatelessWidget {
 String _aiCreditMessage(AppLocalizations t, AiCreditDenialReason reason) {
   return switch (reason) {
     AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.guestAiLimitReached =>
+      'Guest AI preview used. Sign up free to keep your data and continue.',
+    AiCreditDenialReason.guestAiDisabled =>
+      'Guest AI preview is temporarily unavailable. Sign up free to continue.',
     AiCreditDenialReason.unauthenticated => t.notAuthenticated,
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     _ => t.aiCreditsInsufficient,
@@ -755,7 +703,7 @@ class _KitchenHouseholdBadge extends ConsumerWidget {
             ),
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: isMini ? 132 : 240),
+            constraints: BoxConstraints(maxWidth: isMini ? 168 : 260),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

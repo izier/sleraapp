@@ -849,26 +849,29 @@ class _HomePageState extends ConsumerState<HomePage>
 
     return NotificationListener<ScrollNotification>(
       onNotification: _onFeedScrollNotification,
-      child: RefreshIndicator.adaptive(
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        displacement: 28,
         onRefresh: _refreshRecipes,
         child: CustomScrollView(
           key: PageStorageKey<String>(storageKey),
           physics: _feedScrollPhysics,
           slivers: [
             SliverToBoxAdapter(
-              child: wrapFilter(
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: AppSpacing.xs,
-                    bottom: AppSpacing.sm,
-                  ),
-                  child: _buildFilterRow(
-                    ref: ref,
-                    currentFilter: filter,
-                    readyCount: pantryMetrics.readyCount,
-                    matchCount: pantryMetrics.matchCount,
-                    t: t,
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.xs,
+                  bottom: AppSpacing.sm,
+                ),
+                child: _buildFilterRow(
+                  ref: ref,
+                  currentFilter: filter,
+                  readyCount: pantryMetrics.readyCount,
+                  matchCount: pantryMetrics.matchCount,
+                  sidePadding: sidePadding,
+                  feedMaxWidth: feedMaxWidth,
+                  isDesktop: isDesktop,
+                  t: t,
                 ),
               ),
             ),
@@ -939,7 +942,9 @@ class _HomePageState extends ConsumerState<HomePage>
     required bool isDesktop,
     required String storageKey,
   }) {
-    return RefreshIndicator.adaptive(
+    return RefreshIndicator(
+      color: AppColors.primary,
+      displacement: 28,
       onRefresh: _refreshRecipes,
       child: CustomScrollView(
         key: PageStorageKey<String>(storageKey),
@@ -1111,6 +1116,9 @@ class _HomePageState extends ConsumerState<HomePage>
     required HomeFilter currentFilter,
     required int readyCount,
     required int matchCount,
+    required double sidePadding,
+    required double feedMaxWidth,
+    required bool isDesktop,
     required AppLocalizations t,
   }) {
     void select(HomeFilter next) {
@@ -1118,44 +1126,59 @@ class _HomePageState extends ConsumerState<HomePage>
           currentFilter == next ? HomeFilter.all : next;
     }
 
+    final row = Row(
+      children: [
+        SleraFilterChip(
+          label: t.homeFilterAll,
+          selected: currentFilter == HomeFilter.all,
+          onSelected: () {
+            ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
+          },
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        SleraFilterChip(
+          label: t.homeFilterRecipes,
+          selected: currentFilter == HomeFilter.recipes,
+          onSelected: () => select(HomeFilter.recipes),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        SleraFilterChip(
+          label: t.homeFilterPosts,
+          selected: currentFilter == HomeFilter.posts,
+          onSelected: () => select(HomeFilter.posts),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        SleraFilterChip(
+          label: t.homeFilterReadyToCook(readyCount),
+          selected: currentFilter == HomeFilter.zeroSpend,
+          onSelected: () => select(HomeFilter.zeroSpend),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        SleraFilterChip(
+          label: t.homeFilterPantryMatch(matchCount),
+          selected: currentFilter == HomeFilter.pantryOnly,
+          onSelected: () => select(HomeFilter.pantryOnly),
+        ),
+      ],
+    );
+
+    if (isDesktop) {
+      return AdaptiveContentWidth(
+        maxWidth: feedMaxWidth,
+        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: row,
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          SleraFilterChip(
-            label: t.homeFilterAll,
-            selected: currentFilter == HomeFilter.all,
-            onSelected: () {
-              ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
-            },
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterRecipes,
-            selected: currentFilter == HomeFilter.recipes,
-            onSelected: () => select(HomeFilter.recipes),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterPosts,
-            selected: currentFilter == HomeFilter.posts,
-            onSelected: () => select(HomeFilter.posts),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterReadyToCook(readyCount),
-            selected: currentFilter == HomeFilter.zeroSpend,
-            onSelected: () => select(HomeFilter.zeroSpend),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          SleraFilterChip(
-            label: t.homeFilterPantryMatch(matchCount),
-            selected: currentFilter == HomeFilter.pantryOnly,
-            onSelected: () => select(HomeFilter.pantryOnly),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+      child: row,
     );
   }
 

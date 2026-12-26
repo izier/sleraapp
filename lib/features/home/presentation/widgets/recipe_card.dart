@@ -1128,7 +1128,11 @@ class _SocialExpandedRecipeCardState
       isActive: isReposted,
     );
 
-    final dateLabel = DateFormat.MMMd().format(recipe.createdAt);
+    final dateLabel = recipe.sourceType == 'imported'
+        ? null
+        : DateFormat.MMMd(
+            Localizations.localeOf(context).toLanguageTag(),
+          ).format(recipe.createdAt);
     final author = widget.authorProfile;
     final resolvedSourceAuthor = recipe.resolvedSourceAuthor;
     final authorLabel =
@@ -1301,7 +1305,11 @@ class _SocialExpandedRecipeCardState
                 }
                 social.toggleLike(recipe.id, isLiked);
               },
-              commentsCount: recipe.commentsCount,
+              commentsCount:
+                  (recipe.commentsCount + (override?.commentsDelta ?? 0)).clamp(
+                    0,
+                    1 << 30,
+                  ),
               onCommentTap: () {
                 ref
                     .read(userFeedAffinityServiceProvider)
@@ -1340,7 +1348,7 @@ class _SocialExpandedRecipeCardState
     required AppLocalizations t,
     required UserProfile? author,
     required String authorLabel,
-    required String dateLabel,
+    required String? dateLabel,
     required bool canOpenProfile,
     required String recipeId,
     required bool showRecipeBadge,
@@ -1390,14 +1398,15 @@ class _SocialExpandedRecipeCardState
                             ],
                           ],
                         ),
-                        Text(
-                          dateLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption2.copyWith(
-                            color: ext.textSecondary,
+                        if (dateLabel != null && dateLabel.isNotEmpty)
+                          Text(
+                            dateLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption2.copyWith(
+                              color: ext.textSecondary,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

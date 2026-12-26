@@ -232,6 +232,22 @@ class MealPrepOrderSynthesizer {
     return tasks;
   }
 
+  static bool _isLongCookStep(dynamic step) {
+    final text = (step.instruction as String).toLowerCase();
+    final timers = step.timers as List<int>;
+    return text.contains('bake') ||
+        text.contains('roast') ||
+        text.contains('oven') ||
+        text.contains('panggang') ||
+        text.contains('preheat') ||
+        text.contains('panaskan oven') ||
+        text.contains('simmer for') ||
+        text.contains('rebus') ||
+        text.contains('ungkep') ||
+        text.contains('slow cook') ||
+        (timers.isNotEmpty && timers.first >= 900); // 15+ mins
+  }
+
   static List<MealPrepTask> _synthesizeLongCook(
     List<MealPrepBatchRecipe> recipes,
     bool isIndonesian,
@@ -241,20 +257,7 @@ class MealPrepOrderSynthesizer {
 
     for (final batch in recipes) {
       for (final step in batch.recipe.steps) {
-        final text = step.instruction.toLowerCase();
-        final isLongCook = text.contains('bake') ||
-            text.contains('roast') ||
-            text.contains('oven') ||
-            text.contains('panggang') ||
-            text.contains('preheat') ||
-            text.contains('panaskan oven') ||
-            text.contains('simmer for') ||
-            text.contains('rebus') ||
-            text.contains('ungkep') ||
-            text.contains('slow cook') ||
-            (step.timers.isNotEmpty && step.timers.first >= 900); // 15+ mins
-
-        if (isLongCook) {
+        if (_isLongCookStep(step)) {
           final timerSeconds = step.timers.isNotEmpty ? step.timers.first : null;
           tasks.add(
             MealPrepTask(
@@ -286,26 +289,23 @@ class MealPrepOrderSynthesizer {
     final List<MealPrepTask> tasks = [];
 
     for (final batch in recipes) {
-      for (final step in batch.recipe.steps) {
+      for (var i = 0; i < batch.recipe.steps.length; i++) {
+        final step = batch.recipe.steps[i];
         final text = step.instruction.toLowerCase();
-        final isLong = text.contains('bake') ||
-            text.contains('roast') ||
-            text.contains('oven') ||
-            text.contains('panggang') ||
-            (step.timers.isNotEmpty && step.timers.first >= 900);
-
+        final isLong = _isLongCookStep(step);
         final isMarinate = text.contains('marinate') ||
             text.contains('marinasi') ||
             text.contains('rendam');
 
         if (!isLong && !isMarinate) {
+          final displayStepNum = step.index > 0 ? step.index + 1 : i + 1;
           tasks.add(
             MealPrepTask(
               id: nextId(),
               phase: MealPrepPhaseType.activeCooking,
               title: isIndonesian
-                  ? 'Masak: ${batch.recipe.title} (Langkah ${step.index + 1})'
-                  : 'Cook: ${batch.recipe.title} (Step ${step.index + 1})',
+                  ? 'Masak: ${batch.recipe.title} (Langkah $displayStepNum)'
+                  : 'Cook: ${batch.recipe.title} (Step $displayStepNum)',
               instruction: step.instruction,
               sourceRecipeTitles: [batch.recipe.title],
               estimatedMinutes: 10,

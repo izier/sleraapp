@@ -117,6 +117,20 @@ final latestRecipeImportJobProvider = StreamProvider.autoDispose
       return service.watchLatestJob(userId);
     });
 
+/// Stores metadata of the most recently succeeded recipe import so
+/// [RecipeImportSheet] can show a non-intrusive "Last Imported" card
+/// instead of hijacking navigation away from the user's current page.
+typedef LastSucceededImport = ({
+  String id,
+  String title,
+  String? imageUrl,
+  DateTime importedAt,
+});
+
+final lastSucceededImportProvider = StateProvider<LastSucceededImport?>(
+  (ref) => null,
+);
+
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
 class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
@@ -2687,6 +2701,10 @@ String _getAiCreditDeniedMessage(String? locale, AiCreditDenialReason? reason) {
   final t = _localizationsFor(locale);
   return switch (reason) {
     AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.guestAiLimitReached =>
+      'GUEST_AI_LIMIT_REACHED: You have used your 1 free guest AI preview. Sign up free to keep all your saved recipes and continue.',
+    AiCreditDenialReason.guestAiDisabled =>
+      'Guest AI preview is temporarily unavailable. Sign up free to continue.',
     AiCreditDenialReason.unauthenticated => t.notAuthenticated,
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     _ => t.aiCreditsInsufficient,

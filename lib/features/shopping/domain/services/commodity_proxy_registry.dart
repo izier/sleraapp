@@ -336,6 +336,11 @@ class CommodityProxyRegistry {
       priceMultiplier: 1.0,
       notes: 'General Fish mapped to Mackerel Tuna / Tongkol benchmark',
     ),
+    'apple': CommodityProxy(
+      targetIngredientId: 'malang_apple',
+      priceMultiplier: 1.0,
+      notes: 'General Apple / Apel mapped to Malang Apple benchmark',
+    ),
   };
 
   /// Looks up a parent proxy for an unreferenced ingredient ID.

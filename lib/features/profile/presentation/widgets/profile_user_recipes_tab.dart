@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -67,7 +68,9 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
             .where((r) => r.title.toLowerCase().contains(_query.toLowerCase()))
             .toList();
 
-        return RefreshIndicator.adaptive(
+        return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
           onRefresh: () async =>
               ref.refresh(userRecipesProvider(widget.userId)),
           child: CustomScrollView(

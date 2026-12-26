@@ -989,13 +989,13 @@ abstract class AppLocalizations {
   /// No description provided for @billingPlusPromise.
   ///
   /// In en, this message translates to:
-  /// **'Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.'**
+  /// **'Plus gives solo cooks and couples plenty of daily AI and shared kitchen sync.'**
   String get billingPlusPromise;
 
   /// No description provided for @billingProPromise.
   ///
   /// In en, this message translates to:
-  /// **'Pro unlocks Generous / Unlimited Everyday AI for coordinated households.'**
+  /// **'Pro gives larger households more monthly Sparks and up to 2 kitchens.'**
   String get billingProPromise;
 
   /// No description provided for @settingsDataBoundaries.
@@ -2153,13 +2153,13 @@ abstract class AppLocalizations {
   /// No description provided for @smart.
   ///
   /// In en, this message translates to:
-  /// **'Smart'**
+  /// **'Simple'**
   String get smart;
 
   /// No description provided for @smartHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. 500g chicken'**
+  /// **'e.g. 500g chicken, or one item per line'**
   String get smartHint;
 
   /// No description provided for @recipeBasics.
@@ -6773,7 +6773,7 @@ abstract class AppLocalizations {
   /// No description provided for @multiKitchenProDescription.
   ///
   /// In en, this message translates to:
-  /// **'Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.'**
+  /// **'Pro includes up to 2 kitchens (e.g. Home & Studio) with separate pantries and pooled Slera Sparks.'**
   String get multiKitchenProDescription;
 
   /// No description provided for @upgradeToPro.
@@ -8903,19 +8903,19 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusCredits.
   ///
   /// In en, this message translates to:
-  /// **'Generous / Unlimited Everyday AI'**
+  /// **'Everyday AI Tools'**
   String get planHighlightPlusCredits;
 
   /// No description provided for @planHighlightPlusAccounts.
   ///
   /// In en, this message translates to:
-  /// **'2 Household Member Accounts'**
+  /// **'2 Household Accounts'**
   String get planHighlightPlusAccounts;
 
   /// No description provided for @planHighlightAdFree.
   ///
   /// In en, this message translates to:
-  /// **'100% Ad-Free Companion'**
+  /// **'100% Ad-Free Cooking'**
   String get planHighlightAdFree;
 
   /// No description provided for @planHighlightRecipeAdapt.
@@ -8927,13 +8927,13 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightProCredits.
   ///
   /// In en, this message translates to:
-  /// **'Generous / Unlimited Everyday AI (Max Fair-Use)'**
+  /// **'Max Household AI'**
   String get planHighlightProCredits;
 
   /// No description provided for @planHighlightProAccounts.
   ///
   /// In en, this message translates to:
-  /// **'6 Member Accounts & 2 Kitchens'**
+  /// **'6 Accounts & 2 Kitchens'**
   String get planHighlightProAccounts;
 
   /// No description provided for @planHighlightPrioritySupport.
@@ -9401,13 +9401,13 @@ abstract class AppLocalizations {
   /// No description provided for @costPerServing.
   ///
   /// In en, this message translates to:
-  /// **'HPP / Porsi'**
+  /// **'Cost / Serving'**
   String get costPerServing;
 
   /// No description provided for @totalCostEstimate.
   ///
   /// In en, this message translates to:
-  /// **'Total HPP: {amount}'**
+  /// **'Total Cost: {amount}'**
   String totalCostEstimate(String amount);
 
   /// No description provided for @grossMarginPercent.
@@ -9419,7 +9419,7 @@ abstract class AppLocalizations {
   /// No description provided for @yieldServingsCount.
   ///
   /// In en, this message translates to:
-  /// **'Yield {servings} Porsi'**
+  /// **'Yield {servings} servings'**
   String yieldServingsCount(int servings);
 
   /// No description provided for @addVideoToBite.
@@ -14417,7 +14417,7 @@ abstract class AppLocalizations {
   /// No description provided for @paywallTrialBannerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'{days, plural, =0{Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.} =1{1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.} other{{days} days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.}}'**
+  /// **'{days, plural, =0{Ends today — upgrade to keep Plus benefits.} =1{1 day left — upgrade anytime to keep Plus.} other{{days} days left — upgrade anytime to keep Plus.}}'**
   String paywallTrialBannerSubtitle(int days);
 
   /// No description provided for @paywallKeepPlusCta.
@@ -14429,13 +14429,13 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusFairUse.
   ///
   /// In en, this message translates to:
-  /// **'120 Sparks / mo · 25 / day fair-use guardrail'**
+  /// **'120 Sparks / mo · 25 / day'**
   String get planHighlightPlusFairUse;
 
   /// No description provided for @planHighlightProFairUse.
   ///
   /// In en, this message translates to:
-  /// **'300 Sparks / mo · 50 / day fair-use guardrail'**
+  /// **'300 Sparks / mo · 50 / day'**
   String get planHighlightProFairUse;
 
   /// No description provided for @homeSavedLibraryTitle.

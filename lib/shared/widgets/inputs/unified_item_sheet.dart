@@ -42,6 +42,7 @@ class UnifiedItemData {
     this.storeName,
     this.storeType,
     this.barcode,
+    this.batchItems,
   });
 
   final String name;
@@ -63,6 +64,7 @@ class UnifiedItemData {
   final String? storeName;
   final String? storeType;
   final String? barcode;
+  final List<UnifiedItemData>? batchItems;
 }
 
 class UnifiedItemSheet extends ConsumerStatefulWidget {
@@ -87,6 +89,9 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     this.initialBarcode,
     this.unitOptions = const [],
     this.isEditing = false,
+    this.onVoiceTap,
+    this.onBatchTextTap,
+    this.onReceiptTap,
   });
 
   final String title;
@@ -108,6 +113,9 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
   final String? initialBarcode;
   final List<String> unitOptions;
   final bool isEditing;
+  final VoidCallback? onVoiceTap;
+  final VoidCallback? onBatchTextTap;
+  final VoidCallback? onReceiptTap;
 
   static Future<UnifiedItemData?> show(
     BuildContext context, {
@@ -131,6 +139,9 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     List<String> unitOptions = const [],
     bool isEditing = false,
     bool useNavbarPadding = false,
+    VoidCallback? onVoiceTap,
+    VoidCallback? onBatchTextTap,
+    VoidCallback? onReceiptTap,
   }) {
     return AppBottomSheet.show<UnifiedItemData>(
       context: context,
@@ -156,6 +167,9 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
         initialBarcode: initialBarcode,
         unitOptions: unitOptions,
         isEditing: isEditing,
+        onVoiceTap: onVoiceTap,
+        onBatchTextTap: onBatchTextTap,
+        onReceiptTap: onReceiptTap,
       ),
     );
   }
@@ -313,7 +327,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   void _onSmartChanged(String val) {
     if (val.isEmpty) return;
     final parsed = UnitConverter.parseSmart(val);
-    if (parsed.name.isNotEmpty) {
+    if (parsed.name.isNotEmpty || parsed.unit.isNotEmpty) {
       setState(() => _applyParsedSmartInput(parsed));
     }
   }
@@ -329,6 +343,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
       _unit = parsedUnit;
     } else if (_unit.isEmpty && widget.unitOptions.isNotEmpty) {
       _unit = widget.unitOptions.first;
+    } else {
+      // Reset stale unit when user clears or replaces a unit token mid-typing.
+      _unit = widget.unitOptions.isNotEmpty ? widget.unitOptions.first : '';
     }
     if (parsed.price != null && parsed.price! > 0) {
       _priceController.text = parsed.price == parsed.price!.toInt()
@@ -343,12 +360,70 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         : quantity.toString();
   }
 
+  List<String> _splitBatchLines(String raw) {
+    return raw
+        .split(RegExp(r'[\n;]+'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+  }
+
   void _submit() {
     FocusScope.of(context).unfocus();
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final defaultCurrency =
+        widget.initialCurrency ??
+        ref.read(personalizationProvider).value?.currency ??
+        'IDR';
+
     if (_showSmart) {
+      final rawLines = _splitBatchLines(_smartController.text);
+      if (rawLines.length > 1) {
+        final batch = <UnifiedItemData>[];
+        for (final line in rawLines) {
+          final parsedLine = UnitConverter.parseSmart(line);
+          if (parsedLine.name.trim().isEmpty || parsedLine.quantity <= 0) {
+            continue;
+          }
+          batch.add(
+            UnifiedItemData(
+              name: parsedLine.name.trim().toLowerCase(),
+              quantity: parsedLine.quantity,
+              unit: parsedLine.unit.trim(),
+              status: widget.type == UnifiedItemType.pantry ? _status : null,
+              category: widget.type != UnifiedItemType.recipe
+                  ? _category
+                  : null,
+              storageType: widget.type != UnifiedItemType.recipe
+                  ? _storageType
+                  : null,
+              price: parsedLine.price,
+              currency: defaultCurrency,
+              isRemove: parsedLine.isRemove,
+            ),
+          );
+        }
+        if (batch.isNotEmpty) {
+          final first = batch.first;
+          Navigator.of(context).pop(
+            UnifiedItemData(
+              name: first.name,
+              quantity: first.quantity,
+              unit: first.unit,
+              status: first.status,
+              category: first.category,
+              storageType: first.storageType,
+              price: first.price,
+              currency: first.currency,
+              isRemove: first.isRemove,
+              batchItems: batch.length > 1 ? batch : null,
+            ),
+          );
+          return;
+        }
+      }
       final parsed = UnitConverter.parseSmart(_smartController.text);
       if (parsed.name.isNotEmpty) {
         _applyParsedSmartInput(parsed);
@@ -453,8 +528,10 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             TextFormField(
               controller: _smartController,
               autofocus: true,
+              minLines: 1,
+              maxLines: 5,
+              keyboardType: TextInputType.multiline,
               onChanged: _onSmartChanged,
-              onFieldSubmitted: (_) => _submit(),
               style: AppTypography.subheadline,
               decoration: InputDecoration(
                 labelText: t.smart,
@@ -471,13 +548,85 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 fillColor: AppThemeExtension.of(context).tonalBg,
               ),
               validator: (value) {
-                final parsed = UnitConverter.parseSmart(value ?? '');
-                if (parsed.name.trim().isEmpty) {
+                final lines = _splitBatchLines(value ?? '');
+                if (lines.isEmpty) {
                   return t.errorEmptyIngredientName;
                 }
-                return parsed.quantity <= 0 ? t.errorInvalidQuantity : null;
+                final anyValid = lines.any((line) {
+                  final p = UnitConverter.parseSmart(line);
+                  return p.name.trim().isNotEmpty && p.quantity > 0;
+                });
+                if (!anyValid) {
+                  final first = UnitConverter.parseSmart(lines.first);
+                  if (first.name.trim().isEmpty) {
+                    return t.errorEmptyIngredientName;
+                  }
+                  return t.errorInvalidQuantity;
+                }
+                return null;
               },
             ),
+            if (_splitBatchLines(_smartController.text).length > 1) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                Localizations.localeOf(context).languageCode == 'id'
+                    ? '${_splitBatchLines(_smartController.text).length} item terdeteksi'
+                    : '${_splitBatchLines(_smartController.text).length} items detected',
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: AppThemeExtension.of(context).primaryText,
+                ),
+              ),
+            ],
+            if (!widget.isEditing && widget.type != UnifiedItemType.recipe) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    SleraButton.tonal(
+                      size: SleraButtonSize.small,
+                      icon: const AppIcon(
+                        AppIcons.barcode,
+                        size: AppIconSize.inline,
+                      ),
+                      label: t.scanBarcode,
+                      onPressed: _scanBarcodeForField,
+                    ),
+                    if (widget.onVoiceTap != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraButton.tonal(
+                        size: SleraButtonSize.small,
+                        icon: const AppIcon(
+                          AppIcons.mic,
+                          size: AppIconSize.inline,
+                        ),
+                        label: t.voiceItemTitle,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          widget.onVoiceTap!();
+                        },
+                      ),
+                    ],
+                    if (widget.onReceiptTap != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      SleraButton.tonal(
+                        size: SleraButtonSize.small,
+                        icon: const AppIcon(
+                          AppIcons.receipt,
+                          size: AppIconSize.inline,
+                        ),
+                        label: t.scanReceipt,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          widget.onReceiptTap!();
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
           if (!_showSmart) ...[
             _buildBasicFields(t, theme),
@@ -518,13 +667,18 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             children: [
               Expanded(
                 child: SleraButton.outlined(
+                  width: double.infinity,
                   label: t.cancel,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: SleraButton.filled(label: t.save, onPressed: _submit),
+                child: SleraButton.filled(
+                  width: double.infinity,
+                  label: t.save,
+                  onPressed: _submit,
+                ),
               ),
             ],
           ),

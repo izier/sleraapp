@@ -149,6 +149,79 @@ class UserPersonalization {
     return 'Metric';
   }
 
+  static String inferRegionFromCurrency(String currency) {
+    switch (currency.trim().toUpperCase()) {
+      case 'IDR':
+        return 'Indonesia';
+      case 'USD':
+        return 'USA';
+      case 'CAD':
+        return 'Canada';
+      case 'GBP':
+        return 'UK';
+      case 'EUR':
+        return 'Europe';
+      case 'AUD':
+        return 'Australia';
+      case 'JPY':
+        return 'Japan';
+      case 'KRW':
+        return 'Korea';
+      case 'MXN':
+        return 'Mexico';
+      case 'INR':
+        return 'India';
+      default:
+        return '';
+    }
+  }
+
+  static String inferRegionFromLocaleTag(String? localeTag) {
+    final normalized = (localeTag ?? '').trim().toLowerCase();
+    if (normalized.isEmpty) return '';
+    if (normalized.startsWith('id') || normalized.contains('_id') || normalized.contains('-id')) {
+      return 'Indonesia';
+    }
+    if (normalized.contains('_gb') || normalized.contains('-gb')) return 'UK';
+    if (normalized.contains('_au') || normalized.contains('-au')) return 'Australia';
+    if (normalized.contains('_ca') || normalized.contains('-ca')) return 'Canada';
+    if (normalized.startsWith('ja') || normalized.contains('_jp') || normalized.contains('-jp')) {
+      return 'Japan';
+    }
+    if (normalized.startsWith('ko') || normalized.contains('_kr') || normalized.contains('-kr')) {
+      return 'Korea';
+    }
+    if (normalized.contains('_mx') || normalized.contains('-mx')) return 'Mexico';
+    if (normalized.contains('_in') || normalized.contains('-in')) return 'India';
+    if (normalized.contains('_us') || normalized.contains('-us')) return 'USA';
+    return '';
+  }
+
+  /// Resolves a consistent region string when legacy or skipped profiles omit [region].
+  String get effectiveRegion {
+    final r = region.trim();
+    if (r.isNotEmpty) return r;
+    final fromCurrency = inferRegionFromCurrency(currency);
+    if (fromCurrency.isNotEmpty) return fromCurrency;
+    return 'Indonesia';
+  }
+
+  /// Resolves a consistent currency string matching [effectiveRegion].
+  String get effectiveCurrency {
+    final c = currency.trim();
+    if (c.isNotEmpty) return c.toUpperCase();
+    final fromRegion = inferCurrencyForRegion(effectiveRegion);
+    return fromRegion.isNotEmpty ? fromRegion : 'IDR';
+  }
+
+  /// Resolves a consistent unit system matching [effectiveRegion].
+  String get effectiveUnitSystem {
+    final u = unitSystem.trim();
+    if (u.isNotEmpty) return u;
+    final fromRegion = inferUnitsForRegion(effectiveRegion);
+    return fromRegion.isNotEmpty ? fromRegion : 'Metric';
+  }
+
   static String inferCurrencyForRegion(String region) {
     final normalized = region.trim().toLowerCase();
     if (normalized.isEmpty) return '';

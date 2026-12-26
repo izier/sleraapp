@@ -2,6 +2,7 @@ import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/recipe/domain/entities/ingredient.dart';
 import '../utils/culinary_quantity_formatter.dart';
 import '../utils/culinary_quantity_terms.dart';
+import '../utils/ingredient_name_cleaner.dart';
 import '../utils/unit_converter.dart';
 
 class IntegratedIngredient {
@@ -41,6 +42,16 @@ class IntegratedIngredient {
           }
         }
       }
+    }
+
+    // Strip any stray leading unit tokens (e.g. "Bh pala", "Btr kemiri", "BhPala")
+    final cleaned = IngredientNameCleaner.clean(name);
+    name = cleaned.name;
+    if (cleaned.extractedUnit != null &&
+        (unit.trim().isEmpty ||
+            unit.toLowerCase() == 'pcs' ||
+            unit.toLowerCase() == 'piece')) {
+      unit = cleaned.extractedUnit!;
     }
 
     return IntegratedIngredient(

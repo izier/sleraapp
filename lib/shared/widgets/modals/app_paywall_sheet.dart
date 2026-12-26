@@ -51,6 +51,7 @@ class AppPaywallSheet extends ConsumerStatefulWidget {
     return AppBottomSheet.show<bool>(
       context: context,
       title: t.sleraPremiumTitle,
+      scrollable: false,
       child: AppPaywallSheet(
         reason: reason,
         initialTier: initialTier,
@@ -236,8 +237,8 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
     final plusStoreProduct = _isAnnual ? plusAnnual : plusMonthly;
     final proStoreProduct = _isAnnual ? proAnnual : proMonthly;
 
-    final showDebugPreview =
-        kDebugMode &&
+    final showPreviewPricing =
+        (kDebugMode || kIsWeb) &&
         !offerings.isLoading &&
         plusStoreProduct == null &&
         proStoreProduct == null;
@@ -251,26 +252,26 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
       t,
       plusStoreProduct,
       isAnnual: _isAnnual,
-      debugFallback: showDebugPreview ? previewConfig.plusPlan : null,
+      debugFallback: showPreviewPricing ? previewConfig.plusPlan : null,
     );
     final proPrice = _formatDisplayPrice(
       t,
       proStoreProduct,
       isAnnual: _isAnnual,
-      debugFallback: showDebugPreview ? previewConfig.proPlan : null,
+      debugFallback: showPreviewPricing ? previewConfig.proPlan : null,
     );
 
     final plusPeriod = _formatBillingPeriod(
       t,
       plusStoreProduct,
       isAnnual: _isAnnual,
-      debugFallback: showDebugPreview ? previewConfig.plusPlan : null,
+      debugFallback: showPreviewPricing ? previewConfig.plusPlan : null,
     );
     final proPeriod = _formatBillingPeriod(
       t,
       proStoreProduct,
       isAnnual: _isAnnual,
-      debugFallback: showDebugPreview ? previewConfig.proPlan : null,
+      debugFallback: showPreviewPricing ? previewConfig.proPlan : null,
     );
 
     final isTrialing = user?.isReverseTrial == true;
@@ -291,13 +292,53 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 
     final packProducts = offerings.creditPackProducts;
 
-    return SingleChildScrollView(
-      controller: _scrollController,
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final plusCard = _PlanOptionCard(
+      title: t.sleraPlusTitle,
+      subtitle: t.sleraPlusSubtitle,
+      price: plusPrice,
+      billingPeriod: plusPeriod,
+      isPopular: true,
+      isSelected: _selectedTier == SubscriptionTier.plus,
+      isCurrent: currentTier == SubscriptionTier.plus && !isTrialing,
+      onTap: () => setState(() => _selectedTier = SubscriptionTier.plus),
+      highlights: [
+        t.planHighlightPlusCredits,
+        t.planHighlightPlusFairUse,
+        t.planHighlightPlusAccounts,
+        t.planHighlightAdFree,
+        t.planHighlightRecipeAdapt,
+      ],
+    );
+    final proCard = _PlanOptionCard(
+      title: t.sleraProTitle,
+      subtitle: t.sleraProSubtitle,
+      price: proPrice,
+      billingPeriod: proPeriod,
+      isPopular: false,
+      isSelected: _selectedTier == SubscriptionTier.pro,
+      isCurrent: currentTier == SubscriptionTier.pro,
+      onTap: () => setState(() => _selectedTier = SubscriptionTier.pro),
+      highlights: [
+        t.planHighlightProCredits,
+        t.planHighlightProFairUse,
+        t.planHighlightProAccounts,
+        t.planHighlightAdFree,
+        t.planHighlightPrioritySupport,
+      ],
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           if (isTrialing) ...[
             SleraCard.tonal(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -377,14 +418,18 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-          ] else if (showDebugPreview) ...[
+          ] else if (showPreviewPricing) ...[
             SleraCard.filled(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.xs,
               ),
               child: Text(
-                t.paywallDebugPreviewPricesNotice,
+                kIsWeb
+                    ? (Localizations.localeOf(context).languageCode.startsWith('id')
+                        ? 'Harga pratinjau untuk ${previewConfig.regionName}. Langganan aktif melalui aplikasi Slera Android atau iOS.'
+                        : 'Preview prices shown for ${previewConfig.regionName}. Subscribe inside the Slera Android or iOS app to activate.')
+                    : t.paywallDebugPreviewPricesNotice,
                 style: AppTypography.caption2.copyWith(
                   color: ext.textSecondary,
                 ),
@@ -438,51 +483,30 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 
           const SizedBox(height: AppSpacing.lg),
 
-          // Plan Selection Cards
-          Row(
-            children: [
-              Expanded(
-                child: _PlanOptionCard(
-                  title: t.sleraPlusTitle,
-                  subtitle: t.sleraPlusSubtitle,
-                  price: plusPrice,
-                  billingPeriod: plusPeriod,
-                  isPopular: true,
-                  isSelected: _selectedTier == SubscriptionTier.plus,
-                  isCurrent: currentTier == SubscriptionTier.plus && !isTrialing,
-                  onTap: () =>
-                      setState(() => _selectedTier = SubscriptionTier.plus),
-                  highlights: [
-                    t.planHighlightPlusCredits,
-                    t.planHighlightPlusFairUse,
-                    t.planHighlightPlusAccounts,
-                    t.planHighlightAdFree,
-                    t.planHighlightRecipeAdapt,
+          // Plan Selection Cards (stack vertically on narrow screens to prevent bullet truncation)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 460) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    plusCard,
+                    const SizedBox(height: AppSpacing.sm),
+                    proCard,
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: plusCard),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: proCard),
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _PlanOptionCard(
-                  title: t.sleraProTitle,
-                  subtitle: t.sleraProSubtitle,
-                  price: proPrice,
-                  billingPeriod: proPeriod,
-                  isPopular: false,
-                  isSelected: _selectedTier == SubscriptionTier.pro,
-                  isCurrent: currentTier == SubscriptionTier.pro,
-                  onTap: () =>
-                      setState(() => _selectedTier = SubscriptionTier.pro),
-                  highlights: [
-                    t.planHighlightProCredits,
-                    t.planHighlightProFairUse,
-                    t.planHighlightProAccounts,
-                    t.planHighlightAdFree,
-                    t.planHighlightPrioritySupport,
-                  ],
-                ),
-              ),
-            ],
+              );
+            },
           ),
 
           const SizedBox(height: AppSpacing.lg),
@@ -508,26 +532,6 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                 _FeatureRow(text: t.paywallFeatureOfflineCache),
               ],
             ),
-          ),
-
-          const SizedBox(height: AppSpacing.xl),
-
-          // Primary Action CTA
-          SleraButton.filled(
-            label: ctaLabel,
-            size: SleraButtonSize.large,
-            width: double.infinity,
-            isLoading: _isSubscribing,
-            onPressed: (_isSubscribing || !canPurchaseSubscription)
-                ? null
-                : () => _handleSubscribe(selectedStoreProduct),
-          ),
-
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            t.riskFreeCancelAnytime,
-            textAlign: TextAlign.center,
-            style: AppTypography.caption2.copyWith(color: ext.textSecondary),
           ),
 
           if (packProducts.isNotEmpty || kDebugMode) ...[
@@ -654,8 +658,30 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
               ),
             ],
           ),
-        ],
-      ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Divider(height: 1, color: ext.dividerColor),
+        const SizedBox(height: AppSpacing.sm),
+        // Sticky Primary Action CTA
+        SleraButton.filled(
+          label: ctaLabel,
+          size: SleraButtonSize.large,
+          width: double.infinity,
+          isLoading: _isSubscribing,
+          onPressed: (_isSubscribing || !canPurchaseSubscription)
+              ? null
+              : () => _handleSubscribe(selectedStoreProduct),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          t.riskFreeCancelAnytime,
+          textAlign: TextAlign.center,
+          style: AppTypography.caption2.copyWith(color: ext.textSecondary),
+        ),
+      ],
     );
   }
 
@@ -980,7 +1006,9 @@ class _PlanOptionCard extends StatelessWidget {
                   solid: true,
                   compact: true,
                 ),
-              ),
+              )
+            else
+              const SizedBox(height: 22 + AppSpacing.xs),
             Text(
               title,
               style: AppTypography.headline.copyWith(color: ext.textPrimary),
@@ -1016,7 +1044,7 @@ class _PlanOptionCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         h,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.caption1.copyWith(
                           color: ext.textPrimary,
@@ -1042,11 +1070,32 @@ class _FeatureRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
+    final cleanText = text.replaceFirst(
+      RegExp(r'^[\u{2600}-\u{27BF}\u{1F300}-\u{1FAFF}\u{FE0F}\u{200D}]+\s*', unicode: true),
+      '',
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Text(
-        text,
-        style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: AppIcon(
+              AppIcons.checkCircle,
+              selected: true,
+              size: AppIconSize.inline,
+              color: ext.primaryText,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              cleanText,
+              style: AppTypography.caption1.copyWith(color: ext.textSecondary),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -143,12 +143,13 @@ class GroceryCartExportSheet extends ConsumerWidget {
     final instacartIdpEnabled = ref.watch(
       isFeatureEnabledProvider(AppFeature.instacartIdp),
     );
+    final effectiveRegion = personalization.effectiveRegion;
     final inNorthAmerica = GroceryEcommerceService.isNorthAmericaRegion(
-      region: personalization.region,
+      region: effectiveRegion,
       countryCode: locale.countryCode,
     );
     final allowedPlatforms = GroceryEcommerceService.platformsForRegion(
-      region: personalization.region,
+      region: effectiveRegion,
       countryCode: locale.countryCode,
       languageCode: locale.languageCode,
     );

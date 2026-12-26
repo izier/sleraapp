@@ -54,10 +54,54 @@ class _PriceContributionSheetState
   final _storeController = TextEditingController();
   bool _isSubmitting = false;
   String _storeType = 'unknown';
+  late String _selectedUnit;
+
+  static const _contributionUnits = [
+    'kg',
+    '100g',
+    'l',
+    'pack',
+    'pcs',
+    'buah',
+    'butir',
+    'ikat',
+    'bottle',
+    'can',
+  ];
+
+  static String _normalizeContributionUnit(String raw) {
+    final u = raw.trim().toLowerCase();
+    if (u.isEmpty ||
+        u == 'g' ||
+        u == 'gr' ||
+        u == 'grm' ||
+        u == 'gram' ||
+        u == 'grams' ||
+        u == 'mg' ||
+        u == 'ons' ||
+        u == 'kg' ||
+        u == 'kilogram') {
+      return 'kg';
+    }
+    if (u == 'ml' || u == 'cc' || u == 'l' || u == 'liter' || u == 'liters') {
+      return 'l';
+    }
+    if (u == 'bh' || u == 'buah') return 'buah';
+    if (u == 'btr' || u == 'butir') return 'butir';
+    if (u == 'bks' || u == 'bungkus' || u == 'pack') return 'pack';
+    if (_contributionUnits.contains(u)) return u;
+    return 'pcs';
+  }
+
+  static ({double quantity, String unit}) _contributionUnitSpec(String unit) {
+    if (unit == '100g') return (quantity: 100.0, unit: 'g');
+    return (quantity: 1.0, unit: unit);
+  }
 
   @override
   void initState() {
     super.initState();
+    _selectedUnit = _normalizeContributionUnit(widget.defaultUnit);
     _priceController.addListener(_onPriceChanged);
   }
 
@@ -136,7 +180,13 @@ class _PriceContributionSheetState
                 ),
                 autofocus: true,
                 labelText: t.priceContributionPriceLabel(currency),
-                hintText: t.priceContributionPriceHint,
+                hintText: currency == 'IDR'
+                    ? (Localizations.localeOf(context).languageCode.startsWith('id')
+                        ? 'mis. 38000'
+                        : 'e.g. 38000')
+                    : (Localizations.localeOf(context).languageCode.startsWith('id')
+                        ? 'mis. 4.50'
+                        : 'e.g. 4.50'),
                 prefixText: currency == 'IDR'
                     ? 'Rp '
                     : (currency == 'USD' ? '\$ ' : '$currency '),
@@ -144,18 +194,21 @@ class _PriceContributionSheetState
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: SleraCard.filled(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                borderRadius: AppRadius.input,
-                child: Center(
-                  child: Text(
-                    t.priceContributionUnitLabel(widget.defaultUnit),
-                    style: AppTypography.labelMedium.copyWith(
-                      color: ext.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              child: AppDropdown<String>(
+                value: _selectedUnit,
+                labelText: t.unit,
+                items: _contributionUnits
+                    .map(
+                      (u) => DropdownMenuItem(
+                        value: u,
+                        child: Text(t.priceContributionUnitLabel(u)),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedUnit = value);
+                },
               ),
             ),
           ],
@@ -321,8 +374,9 @@ class _PriceContributionSheetState
       final ingredientId = PantryIngredientIds.localFromDisplayName(
         widget.ingredientName,
       );
-      const qty = 1.0;
-      final rawUnit = widget.defaultUnit.isNotEmpty ? widget.defaultUnit : 'pcs';
+      final unitSpec = _contributionUnitSpec(_selectedUnit);
+      final qty = unitSpec.quantity;
+      final rawUnit = unitSpec.unit;
       final normalized = UnitConverter.normalize(qty, rawUnit);
       final baseUnitPrice = normalized.quantity > 0
           ? price / normalized.quantity

@@ -473,10 +473,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billingFreePromise => 'Free keeps the core kitchen loop usable.';
 
   @override
-  String get billingPlusPromise => 'Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.';
+  String get billingPlusPromise => 'Plus gives solo cooks and couples plenty of daily AI and shared kitchen sync.';
 
   @override
-  String get billingProPromise => 'Pro unlocks Generous / Unlimited Everyday AI for coordinated households.';
+  String get billingProPromise => 'Pro gives larger households more monthly Sparks and up to 2 kitchens.';
 
   @override
   String get settingsDataBoundaries => 'Data boundaries';
@@ -1109,10 +1109,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailed => 'Detailed';
 
   @override
-  String get smart => 'Smart';
+  String get smart => 'Simple';
 
   @override
-  String get smartHint => 'e.g. 500g chicken';
+  String get smartHint => 'e.g. 500g chicken, or one item per line';
 
   @override
   String get recipeBasics => 'Recipe basics';
@@ -3673,7 +3673,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multiKitchenProTitle => 'Manage Multiple Kitchens';
 
   @override
-  String get multiKitchenProDescription => 'Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.';
+  String get multiKitchenProDescription => 'Pro includes up to 2 kitchens (e.g. Home & Studio) with separate pantries and pooled Slera Sparks.';
 
   @override
   String get upgradeToPro => 'Upgrade to Pro';
@@ -4836,22 +4836,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billedMonthly => 'Billed monthly';
 
   @override
-  String get planHighlightPlusCredits => 'Generous / Unlimited Everyday AI';
+  String get planHighlightPlusCredits => 'Everyday AI Tools';
 
   @override
-  String get planHighlightPlusAccounts => '2 Household Member Accounts';
+  String get planHighlightPlusAccounts => '2 Household Accounts';
 
   @override
-  String get planHighlightAdFree => '100% Ad-Free Companion';
+  String get planHighlightAdFree => '100% Ad-Free Cooking';
 
   @override
   String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
 
   @override
-  String get planHighlightProCredits => 'Generous / Unlimited Everyday AI (Max Fair-Use)';
+  String get planHighlightProCredits => 'Max Household AI';
 
   @override
-  String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
+  String get planHighlightProAccounts => '6 Accounts & 2 Kitchens';
 
   @override
   String get planHighlightPrioritySupport => 'Priority Support & History';
@@ -5101,11 +5101,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noReviewsYet => 'No reviews yet';
 
   @override
-  String get costPerServing => 'HPP / Porsi';
+  String get costPerServing => 'Cost / Serving';
 
   @override
   String totalCostEstimate(String amount) {
-    return 'Total HPP: $amount';
+    return 'Total Cost: $amount';
   }
 
   @override
@@ -5115,7 +5115,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String yieldServingsCount(int servings) {
-    return 'Yield $servings Porsi';
+    return 'Yield $servings servings';
   }
 
   @override
@@ -7960,9 +7960,9 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: '$days days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.',
-      one: '1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.',
-      zero: 'Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.',
+      other: '$days days left — upgrade anytime to keep Plus.',
+      one: '1 day left — upgrade anytime to keep Plus.',
+      zero: 'Ends today — upgrade to keep Plus benefits.',
     );
     return '$_temp0';
   }
@@ -7971,10 +7971,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paywallKeepPlusCta => 'Keep Plus after trial';
 
   @override
-  String get planHighlightPlusFairUse => '120 Sparks / mo · 25 / day fair-use guardrail';
+  String get planHighlightPlusFairUse => '120 Sparks / mo · 25 / day';
 
   @override
-  String get planHighlightProFairUse => '300 Sparks / mo · 50 / day fair-use guardrail';
+  String get planHighlightProFairUse => '300 Sparks / mo · 50 / day';
 
   @override
   String get homeSavedLibraryTitle => 'Your Recipe Box';

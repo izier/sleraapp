@@ -125,6 +125,7 @@ class _SleraTextInputDialogState extends State<_SleraTextInputDialog> {
           maxWidth: SleraBreakpoints.dialogMaxWidth,
         ),
         child: SleraLiquidGlass(
+          heavyFrost: true,
           borderRadius: BorderRadius.circular(AppRadius.sheet),
           child: Padding(
             padding: EdgeInsets.symmetric(

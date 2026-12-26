@@ -24,6 +24,7 @@ class AppUser extends Entity {
     this.subscriptionProductId,
     this.subscriptionProvider,
     this.subscriptionVerifiedAt,
+    this.isGuest = false,
   });
   final String id;
   final String email;
@@ -45,6 +46,7 @@ class AppUser extends Entity {
   final String? subscriptionProductId;
   final String? subscriptionProvider;
   final DateTime? subscriptionVerifiedAt;
+  final bool isGuest;
 
   SubscriptionTier effectiveSubscriptionTier({DateTime? now}) {
     return AiCreditPolicy.resolveEffectiveTier(
@@ -96,6 +98,7 @@ class AppUser extends Entity {
     String? subscriptionProductId,
     String? subscriptionProvider,
     DateTime? subscriptionVerifiedAt,
+    bool? isGuest,
   }) {
     return AppUser(
       id: id,
@@ -121,6 +124,7 @@ class AppUser extends Entity {
       subscriptionProvider: subscriptionProvider ?? this.subscriptionProvider,
       subscriptionVerifiedAt:
           subscriptionVerifiedAt ?? this.subscriptionVerifiedAt,
+      isGuest: isGuest ?? this.isGuest,
     );
   }
 
@@ -149,11 +153,12 @@ class AppUser extends Entity {
         other.subscriptionExpiresAtMillis == subscriptionExpiresAtMillis &&
         other.subscriptionProductId == subscriptionProductId &&
         other.subscriptionProvider == subscriptionProvider &&
-        other.subscriptionVerifiedAt == subscriptionVerifiedAt;
+        other.subscriptionVerifiedAt == subscriptionVerifiedAt &&
+        other.isGuest == isGuest;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     email,
     username,
@@ -176,5 +181,6 @@ class AppUser extends Entity {
     subscriptionProductId,
     subscriptionProvider,
     subscriptionVerifiedAt,
-  );
+    isGuest,
+  ]);
 }

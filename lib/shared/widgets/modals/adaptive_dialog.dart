@@ -60,7 +60,7 @@ class AdaptiveDialog extends StatelessWidget {
       barrierDismissible: barrierDismissible,
       barrierLabel:
           MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: AppColors.black.withValues(alpha: 0.40),
+      barrierColor: AppColors.black.withValues(alpha: 0.34),
       transitionDuration: reduceMotion ? Duration.zero : AppAnimations.medium,
       pageBuilder: (dialogContext, _, _) => AdaptiveDialog(
         title: title,
@@ -75,9 +75,12 @@ class AdaptiveDialog extends StatelessWidget {
           curve: AppAnimations.springCurve,
           reverseCurve: AppAnimations.exit,
         );
-        return ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-          child: dialogChild,
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: dialogChild,
+          ),
         );
       },
     );
@@ -179,6 +182,7 @@ class AdaptiveDialog extends StatelessWidget {
           maxWidth: SleraBreakpoints.dialogMaxWidth,
         ),
         child: SleraLiquidGlass(
+          heavyFrost: true,
           borderRadius: BorderRadius.circular(AppRadius.sheet),
           child: Padding(
             padding: EdgeInsets.symmetric(

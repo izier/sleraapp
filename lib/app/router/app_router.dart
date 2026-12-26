@@ -318,20 +318,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return appRedirectLocation(
         authIsLoading: false,
         isLoggedIn: user != null,
-        emailVerified: user?.emailVerified ?? false,
+        emailVerified: (user?.isGuest ?? false) || (user?.emailVerified ?? false),
         hasUsername: user?.username.trim().isNotEmpty == true,
         location: location,
         personalizationKnown:
             user == null ||
+            user.isGuest ||
             isLocallyComplete ||
             personalizationAsync.hasError ||
             (personalizationAsync.hasValue && personalizationBelongsToUser),
         personalizationComplete:
-            (personalization?.isComplete ?? false) || isLocallyComplete,
+            (user?.isGuest ?? false) ||
+            (personalization?.isComplete ?? false) ||
+            isLocallyComplete,
         personalizationSkipped: personalization?.wasSkipped ?? false,
         personalizationSeen:
             (personalization?.wasSeen ?? false) || isLocallyComplete,
         personalizationDismissedForUser:
+            (user?.isGuest ?? false) ||
             (user != null && dismissedUserId == user.id) ||
             isLocallyComplete ||
             (user != null && personalizationAsync.hasError),

@@ -50,6 +50,16 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context, {String? initialInput}) {
     if (!requireSignedInContext(context)) return Future.value();
     final container = ProviderScope.containerOf(context, listen: false);
+    // Clear stale failed/fallback import states when reopening cleanly so users
+    // never see an old error banner on a fresh import sheet.
+    final activeJob = container.read(recipeParserControllerProvider).asData?.value;
+    if (activeJob != null &&
+        !activeJob.isBusy &&
+        (activeJob.status == RecipeImportStatus.needsMoreContent ||
+            activeJob.status == RecipeImportStatus.error ||
+            activeJob.status == RecipeImportStatus.importError)) {
+      container.read(recipeParserControllerProvider.notifier).reset();
+    }
     container.read(isImportSheetVisibleProvider.notifier).state = true;
     return AppBottomSheet.show<void>(
       context: context,
@@ -623,6 +633,85 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
   }
 }
 
+class _LastSucceededImportCard extends ConsumerWidget {
+  const _LastSucceededImportCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final last = ref.watch(lastSucceededImportProvider);
+    if (last == null) return const SizedBox.shrink();
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: SleraCard.outlined(
+        borderColor: ext.successText.withValues(alpha: 0.4),
+        color: ext.successBg,
+        borderRadius: AppRadius.md,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(
+          children: [
+            if (last.imageUrl != null && last.imageUrl!.trim().isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: RecipeImage(
+                  url: last.imageUrl!,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ] else ...[
+              AppIcon(
+                AppIcons.checkCircle,
+                selected: true,
+                color: ext.successText,
+                size: AppIconSize.control,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    Localizations.localeOf(context).languageCode.startsWith('id')
+                        ? 'Terakhir diimpor'
+                        : 'Last imported',
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      color: ext.successText,
+                    ),
+                  ),
+                  Text(
+                    last.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: ext.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            SleraButton.filled(
+              size: SleraButtonSize.small,
+              label: t.openRecipe,
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.push(RouteNames.recipeDetailPath(last.id));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ImportSheetActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -682,6 +771,7 @@ class _ImportStatus extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const _LastSucceededImportCard(),
           Text(
             t.recipeImportHint,
             style: AppTypography.footnote.copyWith(color: ext.textSecondary),
@@ -1114,11 +1204,19 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                         return;
                       }
 
+                      // Record last succeeded import, reset job state to 0, and
+                      // keep the user right where they are (no forced auto-nav).
+                      ref.read(lastSucceededImportProvider.notifier).state = (
+                        id: id,
+                        title: recipe.title,
+                        imageUrl: recipe.imageUrls.isNotEmpty
+                            ? recipe.imageUrls.first
+                            : null,
+                        importedAt: DateTime.now(),
+                      );
                       await controller.reset();
                       if (!context.mounted) return;
 
-                      final router = GoRouter.of(context);
-                      final navigator = Navigator.of(context);
                       SleraToast.success(
                         context,
                         isPublicUrlImport
@@ -1127,10 +1225,6 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                         actionLabel: t.openRecipe,
                         openRoute: RouteNames.recipeDetailPath(id),
                       );
-                      if (navigator.canPop()) {
-                        navigator.pop();
-                      }
-                      router.push(RouteNames.recipeDetailPath(id));
                     },
               isLoading: isSaving,
               icon: AppIcon(

@@ -23,7 +23,11 @@ abstract final class PantryIngredientIds {
       RegExp(r'[^a-z0-9\s_]');
   static final RegExp _multiSpaceRegExp = RegExp(r'\s+');
   static final RegExp _noiseWordsRegExp = RegExp(
-    r'\b(?:to taste|as needed|secukupnya|fresh|segar|organik|organic|mentah|raw|beku|frozen|kupas|kupasan|lokal|local|impor|import|curah|pack|kemasan)\b',
+    r'\b(?:to taste|as needed|secukupnya|fresh|segar|organik|organic|mentah|raw|beku|frozen|kupas|kupasan|lokal|local|impor|import|curah|pack|kemasan|kekentalan sedang|kekentalan kental|kekentalan encer|kekentalan|kental|encer|halus|kasar|bubuk|geprek|memarkan|memar|dihaluskan|digeprek|diiris|dicincang|diparut|iris|irisan|cincang|parut|sedang|utuh|kering|basah|sangrai|rebus|goreng|bakar|tumis)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _leadingUnitTokenRegExp = RegExp(
+    r'^(?:bh|btr|buah|butir|lbr|btg|bks|ptg|siung|ruas|lembar|batang|ikat|bungkus|potong|sdm|sdt|tbsp|tsp|ml|gr|gram|grams|kg|ons|pcs|piece|pieces)\s+(?=.+)',
     caseSensitive: false,
   );
   static final Map<String, String> _localIdCache = {};
@@ -121,7 +125,8 @@ abstract final class PantryIngredientIds {
   }
 
   static String _stripDescriptors(String input) {
-    return input
+    final strippedUnits = input.replaceFirst(_leadingUnitTokenRegExp, '').trim();
+    return strippedUnits
         .replaceAll(_noiseWordsRegExp, ' ')
         .replaceAll(_multiSpaceRegExp, ' ')
         .trim();
@@ -302,6 +307,8 @@ abstract final class PantryIngredientIds {
     'lado kutu': 'bird_eye_chili',
     'cili padi': 'bird_eye_chili',
     'cabe merah': 'red_chili',
+  'cabe merah halus': 'red_chili',
+  'cabai merah halus': 'red_chili',
     'cabai merah': 'red_chili',
     'cabe merah besar': 'red_chili',
     'cabe merah keriting': 'red_chili',
@@ -447,6 +454,8 @@ abstract final class PantryIngredientIds {
     'margarine': 'margarine',
     'blue band': 'margarine',
     'santan': 'coconut_milk',
+  'santan encer': 'coconut_milk',
+  'santan kekentalan sedang': 'coconut_milk',
     'coconut milk': 'coconut_milk',
     'santan kelapa': 'coconut_milk',
     'santan instan': 'coconut_milk',

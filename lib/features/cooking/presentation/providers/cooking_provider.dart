@@ -1550,27 +1550,73 @@ class CookingNotifier extends StateNotifier<CookingState> {
     int targetIndex,
   ) {
     final nextStepTimers = _createTimersForStep(session.recipe, targetIndex);
-    final preservedRunning = <String, StepTimer>{
+    // Preserve every active, paused-midway, finished-alarm, or custom timer
+    // across step changes so multiple timers stay visible on every step.
+    final preserved = <String, StepTimer>{
       for (final t in session.timers)
-        if (t.isRunning && t.currentRemaining > 0) t.id: t,
+        if (t.isRunning ||
+            t.remaining < t.duration ||
+            t.id.startsWith('custom_'))
+          t.id: t,
     };
     final merged = <StepTimer>[];
     final seenIds = <String>{};
-    for (final t in nextStepTimers) {
-      final preserved = preservedRunning[t.id];
-      merged.add(preserved ?? t);
-      seenIds.add(t.id);
+    for (final entry in preserved.entries) {
+      merged.add(entry.value);
+      seenIds.add(entry.key);
     }
-    for (final entry in preservedRunning.entries) {
-      if (!seenIds.contains(entry.key)) {
-        merged.add(entry.value);
-        seenIds.add(entry.key);
+    for (final t in nextStepTimers) {
+      if (!seenIds.contains(t.id)) {
+        merged.add(t);
+        seenIds.add(t.id);
       }
     }
     final dropped = session.timers
         .where((t) => !seenIds.contains(t.id))
         .toList();
     return (timers: merged, dropped: dropped);
+  }
+
+  void addCustomTimer(String recipeId, int seconds, {String? label}) {
+    final session = state.sessions[recipeId];
+    if (session == null || seconds <= 0) return;
+    final id = 'custom_${DateTime.now().millisecondsSinceEpoch}';
+    final newTimer = StepTimer(
+      id: id,
+      duration: seconds,
+      remaining: seconds,
+      isRunning: true,
+      startTime: DateTime.now(),
+      remainingAtStart: seconds,
+    );
+    final nextSession = session.copyWith(
+      timers: [...session.timers, newTimer],
+      updatedAt: DateTime.now(),
+    );
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _syncTickerState();
+    unawaited(_scheduleTimerAlarm(recipeId, nextSession, newTimer));
+    unawaited(_persist(recipeId));
+  }
+
+  void removeTimer(String recipeId, String timerId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+    final nextTimers =
+        session.timers.where((t) => t.id != timerId).toList(growable: false);
+    if (nextTimers.length == session.timers.length) return;
+    unawaited(_cancelTimerAlarm(recipeId, timerId));
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: DateTime.now(),
+    );
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _syncTickerState();
+    unawaited(_persist(recipeId));
   }
 
   void nextStep(String recipeId) {

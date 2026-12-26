@@ -79,6 +79,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   @override
   void dispose() {
+    _passwordController.clear();
+    _passwordConfirmController.clear();
     _emailController.dispose();
     _passwordController.dispose();
     _passwordConfirmController.dispose();
@@ -114,6 +116,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     ref.listen<AsyncValue<AppUser?>>(authStateProvider, (prev, next) {
       if (!_didNavigateOnAuth && next.value != null && mounted) {
         _didNavigateOnAuth = true;
+        _passwordController.clear();
+        _passwordConfirmController.clear();
+        FocusManager.instance.primaryFocus?.unfocus();
+        TextInput.finishAutofillContext(shouldSave: true);
         if (ref.read(guestModeProvider)) {
           ref.read(guestModeProvider.notifier).exitGuestMode();
         }
@@ -756,6 +762,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
     if (_isLogin) {
       await notifier.signInEmail(email, password);
+      if (mounted && !ref.read(signInStateProvider).hasError) {
+        _passwordController.clear();
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
     } else {
       if (!_agreeToTerms) {
         SleraToast.error(context, t.errorMustAgreeTerms);
@@ -767,6 +777,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         username: username,
         displayName: displayName,
       );
+      if (mounted && !ref.read(signInStateProvider).hasError) {
+        _passwordController.clear();
+        _passwordConfirmController.clear();
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
     }
   }
 

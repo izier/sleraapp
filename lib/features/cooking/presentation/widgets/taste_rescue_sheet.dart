@@ -241,7 +241,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
               height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
+                clipBehavior: Clip.hardEdge,
                 padding: EdgeInsets.zero,
                 itemCount: categories.length,
                 separatorBuilder: (_, _) =>
@@ -253,7 +253,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                     leading: AppIcon(
                       AppIcons.aiSparkles,
                       size: AppIconSize.inline,
-                      color: isSelected ? ext.primaryText : ext.textSecondary,
+                      color: isSelected ? AppColors.white : ext.textSecondary,
                     ),
                     label: cat.label,
                     selected: isSelected,

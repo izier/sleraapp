@@ -81,6 +81,7 @@ import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_rating.dart';
 import '../../domain/entities/step.dart';
+import '../../domain/services/recipe_dietary_tagger.dart';
 import '../../domain/services/recipe_pantry_matcher.dart';
 import '../providers/pantry_recipe_matcher_provider.dart';
 import '../../domain/services/variation_goal_catalog.dart';
@@ -89,6 +90,8 @@ import '../providers/recipe_provider.dart';
 import '../widgets/rating_list_sheet.dart';
 import '../providers/recipe_translation_provider.dart';
 import '../../../../services/ai/recipe_translation_service.dart';
+import '../../../../shared/widgets/social/social_action_bar.dart'
+    show resolveDisplayedSocialCount;
 import '../../../../shared/widgets/social/threaded_comments_sheet.dart';
 import '../../../plates/domain/entities/plate_post.dart';
 import '../../../plates/presentation/providers/plate_providers.dart';
@@ -1000,12 +1003,22 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                             },
                                             itemBuilder: (context, index) {
                                               final url = allImages[index];
-                                              return RecipeImage(
+                                              final image = RecipeImage(
                                                 url: url,
                                                 fit: BoxFit.cover,
                                                 borderRadius: BorderRadius.zero,
-                                                enableFullscreen: true,
+                                                enableFullscreen:
+                                                    sharedVideoUrl == null,
                                                 galleryUrls: allImages,
+                                              );
+                                              if (sharedVideoUrl == null) {
+                                                return image;
+                                              }
+                                              return GestureDetector(
+                                                behavior:
+                                                    HitTestBehavior.opaque,
+                                                onTap: _openHeroVideo,
+                                                child: image,
                                               );
                                             },
                                           ),
@@ -1445,29 +1458,39 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                         t: t,
                         theme: theme,
                       ),
-                      if (displayRecipe.tags.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: displayRecipe.tags.map((tag) {
-                            final translated = TagTranslator.translate(
-                              tag,
-                              locale,
-                            );
-                            final capitalized = translated.isEmpty
-                                ? translated
-                                : translated[0].toUpperCase() +
-                                      translated.substring(1).toLowerCase();
-                            return _DetailTagChip(
-                              label: capitalized,
-                              onTap: () => context.push(
-                                '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
+                      Builder(
+                        builder: (context) {
+                          final effectiveTags = RecipeDietaryTagger.effectiveTags(
+                            displayRecipe,
+                          );
+                          if (effectiveTags.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.md),
+                            child: Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: effectiveTags.map((tag) {
+                                final translated = TagTranslator.translate(
+                                  tag,
+                                  locale,
+                                );
+                                final capitalized = translated.isEmpty
+                                    ? translated
+                                    : translated[0].toUpperCase() +
+                                          translated.substring(1).toLowerCase();
+                                return _DetailTagChip(
+                                  label: capitalized,
+                                  onTap: () => context.push(
+                                    '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -1717,7 +1740,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                       targetVisible = false;
                   }
 
-                  final showFloatingHeroToolbar = !useTwoPane && isHero;
                   final playerHeight = clampRecipeOverlayPlayerHeight(
                     targetRect.height,
                     screenSize.height,
@@ -1952,6 +1974,32 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                           ? (paintRect.height / safeTargetH).clamp(0.1, 4.0)
                           : 1.0;
 
+                      final playerSurface = DecoratedBox(
+                        decoration: isPip
+                            ? BoxDecoration(
+                                borderRadius: AppRadius.xlRadius,
+                                border: Border.all(
+                                  color: AppThemeExtension.of(
+                                    context,
+                                  ).borderHairline,
+                                  width: 1,
+                                ),
+                                boxShadow: theme.brightness == Brightness.dark
+                                    ? AppShadows.floatingNavDark
+                                    : AppShadows.floatingNav,
+                              )
+                            : const BoxDecoration(),
+                        child: ClipRRect(
+                          clipBehavior: paintRadius > 0
+                              ? Clip.antiAlias
+                              : Clip.none,
+                          borderRadius: paintRadius > 0
+                              ? BorderRadius.circular(paintRadius)
+                              : BorderRadius.zero,
+                          child: cachedPlayer,
+                        ),
+                      );
+
                       return Stack(
                         children: [
                           Positioned(
@@ -1968,72 +2016,26 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                     top: paintRect.top - effectiveClipTop,
                                     width: safeTargetW,
                                     height: safeTargetH,
-                                    child: Transform(
-                                      alignment: Alignment.topLeft,
-                                      transform: isFlying
-                                          ? Matrix4.diagonal3Values(
-                                              scaleX,
-                                              scaleY,
-                                              1.0,
-                                            )
-                                          : Matrix4.identity(),
-                                      child: Offstage(
-                                        offstage: !targetVisible,
-                                        child: DecoratedBox(
-                                          decoration: isPip
-                                              ? BoxDecoration(
-                                                  borderRadius:
-                                                      AppRadius.xlRadius,
-                                                  border: Border.all(
-                                                    color:
-                                                        AppThemeExtension.of(
-                                                          context,
-                                                        ).borderHairline,
-                                                    width: 1,
+                                    child: Offstage(
+                                      offstage: !targetVisible,
+                                      child: isFlying
+                                          ? Transform(
+                                              alignment: Alignment.topLeft,
+                                              transform:
+                                                  Matrix4.diagonal3Values(
+                                                    scaleX,
+                                                    scaleY,
+                                                    1.0,
                                                   ),
-                                                  boxShadow:
-                                                      theme.brightness ==
-                                                          Brightness.dark
-                                                      ? AppShadows
-                                                            .floatingNavDark
-                                                      : AppShadows.floatingNav,
-                                                )
-                                              : const BoxDecoration(),
-                                          child: ClipRRect(
-                                            clipBehavior: paintRadius > 0
-                                                ? Clip.antiAlias
-                                                : Clip.none,
-                                            borderRadius: paintRadius > 0
-                                                ? BorderRadius.circular(
-                                                    paintRadius,
-                                                  )
-                                                : BorderRadius.zero,
-                                            child: cachedPlayer,
-                                          ),
-                                        ),
-                                      ),
+                                              child: playerSurface,
+                                            )
+                                          : playerSurface,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                          if (showFloatingHeroToolbar)
-                            Positioned(
-                              top: safePadding.top,
-                              left: AppSpacing.md,
-                              height: _toolbarHeight,
-                              child: WebPointerBarrier(
-                                child: Center(
-                                  child: SleraIconButton.tonal(
-                                    appIcon: AppIcons.back,
-                                    color: theme.scaffoldBackgroundColor
-                                        .withValues(alpha: 0.85),
-                                    onPressed: () => context.pop(),
-                                  ),
-                                ),
-                              ),
-                            ),
                         ],
                       );
                     },
@@ -2457,7 +2459,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.screenPadding,
-              MediaQuery.paddingOf(context).top + AppSpacing.md,
+              MediaQuery.paddingOf(context).top + _toolbarHeight + AppSpacing.lg,
               AppSpacing.screenPadding,
               AppSpacing.md,
             ),
@@ -2760,29 +2762,44 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                           const SizedBox(height: AppSpacing.md),
                           RecipeTrustLabels(recipe: recipe),
                           const SizedBox(height: AppSpacing.md),
-                          if (displayRecipe.tags.isNotEmpty) ...[
-                            Wrap(
-                              spacing: AppSpacing.xs,
-                              runSpacing: AppSpacing.xs,
-                              children: displayRecipe.tags.map((tag) {
-                                final translated = TagTranslator.translate(
-                                  tag,
-                                  locale,
-                                );
-                                final capitalized = translated.isEmpty
-                                    ? translated
-                                    : translated[0].toUpperCase() +
-                                          translated.substring(1).toLowerCase();
-                                return _DetailTagChip(
-                                  label: capitalized,
-                                  onTap: () => context.push(
-                                    '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
+                          Builder(
+                            builder: (context) {
+                              final effectiveTags =
+                                  RecipeDietaryTagger.effectiveTags(
+                                    displayRecipe,
+                                  );
+                              if (effectiveTags.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.md,
+                                ),
+                                child: Wrap(
+                                  spacing: AppSpacing.xs,
+                                  runSpacing: AppSpacing.xs,
+                                  children: effectiveTags.map((tag) {
+                                    final translated = TagTranslator.translate(
+                                      tag,
+                                      locale,
+                                    );
+                                    final capitalized = translated.isEmpty
+                                        ? translated
+                                        : translated[0].toUpperCase() +
+                                              translated
+                                                  .substring(1)
+                                                  .toLowerCase();
+                                    return _DetailTagChip(
+                                      label: capitalized,
+                                      onTap: () => context.push(
+                                        '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              );
+                            },
+                          ),
                           if (recipe.sourceUrl != null &&
                               recipe.sourceUrl!.isNotEmpty) ...[
                             SleraButton.ghost(
@@ -4653,6 +4670,7 @@ class _IngredientListItem extends ConsumerWidget {
                                   CulinaryQuantityFormatter.formatNumber(
                                     converted.quantity,
                                     style: personalization.quantityDisplayStyle,
+                                    unit: converted.unit,
                                   );
                               final targetRegion =
                                   measurementSystem == 'imperial'
@@ -4990,9 +5008,14 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
     );
 
     final isLiked = override?.isLiked ?? recipe.isLikedByMe;
-    final likesCount = math.max(
+    final likesCount = resolveDisplayedSocialCount(
+      serverCount: recipe.likesCount,
+      delta: override?.likesDelta ?? 0,
+      isActive: isLiked,
+    );
+    final commentsCount = math.max(
       0,
-      recipe.likesCount + (override?.likesDelta ?? 0),
+      recipe.commentsCount + (override?.commentsDelta ?? 0),
     );
     final isSaved = override?.isSaved ?? savedInSet ?? recipe.isSavedByMe;
     final isPlanned = override?.isPlanned ?? recipe.isPlanned;
@@ -5000,9 +5023,10 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
         override?.isReposted ??
         ref.watch(isItemRepostedProvider(recipe.id)).value ??
         false;
-    final repostsCount = math.max(
-      0,
-      recipe.repostsCount + (override?.repostsDelta ?? 0),
+    final repostsCount = resolveDisplayedSocialCount(
+      serverCount: recipe.repostsCount,
+      delta: override?.repostsDelta ?? 0,
+      isActive: isReposted,
     );
 
     final ext = AppThemeExtension.of(context);
@@ -5026,7 +5050,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           child: _SocialButton(
             isMini: isMini,
             svgAsset: SleraIcons.chat_bubble,
-            label: '${recipe.commentsCount}',
+            label: '$commentsCount',
             onTap: () => _showComments(context, recipe),
           ),
         ),
@@ -5036,30 +5060,55 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
             svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
             label: '$repostsCount',
             color: isReposted ? ext.successText : null,
-            onTap: () async {
+            onTap: () {
               if (!requireSignedInUser(context, ref)) return;
-              final added = await ref
-                  .read(repostControllerProvider)
-                  .toggleRepost(
-                    targetId: recipe.id,
-                    targetType: 'recipe',
-                    targetTitle: recipe.title,
-                    targetImageUrl:
-                        recipe.mainImageUrl ??
-                        (recipe.imageUrls.isNotEmpty
-                            ? recipe.imageUrls.first
-                            : null),
-                    originalAuthorId: recipe.authorId,
-                    originalAuthorName:
-                        recipe.authorName ?? recipe.sourceAuthor,
-                  );
-              if (context.mounted) {
-                if (added) {
-                  SleraToast.success(context, t.repostRecipeSuccess);
-                } else {
-                  SleraToast.info(context, t.repostRemoved);
-                }
-              }
+              AppBottomSheet.showActionMenu(
+                context: context,
+                title: t.repostRecipeAction,
+                items: [
+                  SleraActionSheetItem(
+                    title: isReposted ? t.removeRepost : t.repostRecipeAction,
+                    svgAsset: isReposted
+                        ? SleraIcons.repostFill
+                        : SleraIcons.repost,
+                    iconColor: isReposted ? ext.successText : ext.primaryText,
+                    onTap: () async {
+                      final added = await ref
+                          .read(repostControllerProvider)
+                          .toggleRepost(
+                            targetId: recipe.id,
+                            targetType: 'recipe',
+                            targetTitle: recipe.title,
+                            targetImageUrl:
+                                recipe.mainImageUrl ??
+                                (recipe.imageUrls.isNotEmpty
+                                    ? recipe.imageUrls.first
+                                    : null),
+                            originalAuthorId: recipe.authorId,
+                            originalAuthorName:
+                                recipe.authorName ?? recipe.sourceAuthor,
+                          );
+                      if (context.mounted) {
+                        if (added) {
+                          SleraToast.success(context, t.repostRecipeSuccess);
+                        } else {
+                          SleraToast.info(context, t.repostRemoved);
+                        }
+                      }
+                    },
+                  ),
+                  SleraActionSheetItem(
+                    title: t.quoteWithPlateAction,
+                    appIcon: AppIcons.star,
+                    iconColor: ext.starColor,
+                    onTap: () => SharePlateSheet.show(
+                      context,
+                      recipeId: recipe.id,
+                      recipeTitle: recipe.title,
+                    ),
+                  ),
+                ],
+              );
             },
           ),
         ),
@@ -5071,29 +5120,46 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
             color: isSaved ? ext.primaryText : null,
             onTap: () {
               if (!requireSignedInUser(context, ref)) return;
-              final wasSaved = isSaved;
-              social.toggleSave(recipe.id, wasSaved);
-              if (wasSaved) {
-                SleraToast.info(context, t.removedFromSaved);
-              } else {
-                SleraToast.success(
-                  context,
-                  t.recipeSaved,
-                  actionLabel: t.tapToView,
-                  openRoute: RouteNames.saved,
-                );
-              }
-            },
-            onLongPress: () {
-              if (!requireSignedInUser(context, ref)) return;
-              HapticFeedback.mediumImpact();
-              SaveToListSheet.show(
-                context,
-                itemType: SleraListItemType.recipe,
-                refId: recipe.id,
-                title: recipe.title,
-                thumbnailUrl: recipe.mainImageUrl ?? recipe.thumbnailUrl,
-                authorName: recipe.sourceAuthor ?? recipe.authorName,
+              AppBottomSheet.showActionMenu(
+                context: context,
+                title: t.saved,
+                items: [
+                  SleraActionSheetItem(
+                    title: isSaved ? t.removedFromSaved : t.save,
+                    svgAsset: isSaved
+                        ? SleraIcons.bookmarkFill
+                        : SleraIcons.bookmark,
+                    iconColor: isSaved ? ext.primaryText : ext.textPrimary,
+                    onTap: () {
+                      social.toggleSave(recipe.id, isSaved);
+                      if (isSaved) {
+                        SleraToast.info(context, t.removedFromSaved);
+                      } else {
+                        SleraToast.success(
+                          context,
+                          t.recipeSaved,
+                          actionLabel: t.tapToView,
+                          openRoute: RouteNames.saved,
+                        );
+                      }
+                    },
+                  ),
+                  SleraActionSheetItem(
+                    title: Localizations.localeOf(context).languageCode == 'id'
+                        ? 'Simpan ke daftar'
+                        : 'Save to list',
+                    appIcon: AppIcons.list,
+                    onTap: () => SaveToListSheet.show(
+                      context,
+                      itemType: SleraListItemType.recipe,
+                      refId: recipe.id,
+                      title: recipe.title,
+                      thumbnailUrl:
+                          recipe.mainImageUrl ?? recipe.thumbnailUrl,
+                      authorName: recipe.sourceAuthor ?? recipe.authorName,
+                    ),
+                  ),
+                ],
               );
             },
           ),
@@ -5356,7 +5422,6 @@ class _SocialButton extends StatelessWidget {
     required this.label,
     this.color,
     required this.onTap,
-    this.onLongPress,
     this.isMini = false,
   });
 
@@ -5364,7 +5429,6 @@ class _SocialButton extends StatelessWidget {
   final String label;
   final Color? color;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
   final bool isMini;
 
   @override
@@ -5372,7 +5436,6 @@ class _SocialButton extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     return InkWell(
       onTap: onTap,
-      onLongPress: onLongPress,
       borderRadius: AppRadius.mdRadius,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -6089,6 +6152,10 @@ String _recipeCostGenerationSnack(
   return switch (state.generationDeniedReason) {
     AiCreditDenialReason.insufficientCredits => t.aiCreditsInsufficient,
     AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.guestAiLimitReached =>
+      'Guest AI preview used. Sign up free to keep your data and continue.',
+    AiCreditDenialReason.guestAiDisabled =>
+      'Guest AI preview is temporarily unavailable. Sign up free to continue.',
     AiCreditDenialReason.unauthenticated => t.notAuthenticated,
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     AiCreditDenialReason.invalidAction => t.aiCreditsUnavailable,

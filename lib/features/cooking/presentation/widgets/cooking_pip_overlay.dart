@@ -29,8 +29,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
   static const double _touchPadding = AppSpacing.sm;
 
   double _estimateCardHeight(bool expanded, {required bool hasTimer}) {
-    if (expanded) return hasTimer ? 316.0 : 276.0;
-    return hasTimer ? 128.0 : 108.0;
+    if (expanded) return hasTimer ? 280.0 : 240.0;
+    return hasTimer ? 110.0 : 88.0;
   }
 
   Offset? _offset;
@@ -44,9 +44,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
   double _bottomClearance(BuildContext context, EdgeInsets padding) {
     final navHeight = FloatingNavBar.totalHeight(context);
+    // Subtract touch padding from clearance so the visible card edge rests
+    // cleanly ~10px above the floating bottom nav bar.
     return navHeight > 0
-        ? navHeight + AppSpacing.sm
-        : padding.bottom + AppSpacing.md;
+        ? math.max(0.0, navHeight + AppSpacing.sm - _touchPadding)
+        : math.max(0.0, padding.bottom + AppSpacing.md - _touchPadding);
   }
 
   void _syncReportedPipRect({
@@ -208,7 +210,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       0.0,
       math.min(baseWidth, screenSize.width - 24.0),
     );
-    final estimatedHeight = _estimateCardHeight(isExpanded, hasTimer: hasTimer);
+    final estimatedHeight = _lastReportedRect != null && !isExpanded
+        ? _lastReportedRect!.height + (_touchPadding * 2)
+        : _estimateCardHeight(isExpanded, hasTimer: hasTimer);
 
     final topBound = padding.top + AppSpacing.md;
     final bottomClearance = _bottomClearance(context, padding);

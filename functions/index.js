@@ -62,6 +62,15 @@ module.exports = {
   get refundaicredit() {
     return require("./src/ai_credits").refundaicredit;
   },
+  get upgradeguestaccount() {
+    return require("./src/guest").upgradeguestaccount;
+  },
+  get mergeguestaccount() {
+    return require("./src/guest").mergeguestaccount;
+  },
+  get cleanupinactiveguests() {
+    return require("./src/guest").cleanupinactiveguests;
+  },
   get admobssvcallback() {
     return require("./src/ad_rewards").admobssvcallback;
   },

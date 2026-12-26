@@ -531,6 +531,9 @@ class AllergenDictionary {
     ],
   };
 
+  static List<String> prohibitionTerms(String key) =>
+      _prohibitionMap[key] ?? const <String>[];
+
   static const Map<String, List<String>> _prohibitionMap = {
     'pork': [
       'pork',

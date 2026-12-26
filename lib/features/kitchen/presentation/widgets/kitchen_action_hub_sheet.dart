@@ -76,7 +76,9 @@ class KitchenActionHubSheet extends StatelessWidget {
             SleraListTile(
               leading: buildIconTile(AppIcons.receipt),
               title: t.scanReceipt,
-              subtitle: t.receiptStageReading,
+              subtitle: Localizations.localeOf(context).languageCode.startsWith('id')
+                  ? 'Foto atau pilih struk belanja'
+                  : 'Photo or gallery grocery receipt',
               showChevron: true,
               onTap: () {
                 Navigator.pop(context);
@@ -94,7 +96,7 @@ class KitchenActionHubSheet extends StatelessWidget {
               },
             ),
             SleraListTile(
-              leading: buildIconTile(AppIcons.mic, ext.warningText),
+              leading: buildIconTile(AppIcons.mic),
               title: t.voiceItemTitle,
               subtitle: t.voiceItemTapToStart,
               showChevron: true,

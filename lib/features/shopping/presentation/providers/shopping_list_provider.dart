@@ -32,6 +32,8 @@ import '../../../../services/ai/gemini_receipt_parser.dart';
 import '../../../../services/ai/on_device_ocr_service.dart';
 import '../../../../services/media/image_optimization_service.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../domain/entities/regional_price_index.dart';
+import 'shopping_price_estimate_provider.dart';
 
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -2014,7 +2016,23 @@ class ShoppingListController {
       final completedItems = bought
           .where((item) => completedIds.contains(item.id))
           .toList();
-      final costSnapshot = _shoppingHistoryCostSnapshot(completedItems);
+      // Fall back to estimated regional index prices when items were checked off
+      // without manual prices so Activity & Stats still record spending accurately.
+      final tripEstimate = _ref.read(shoppingTripPriceEstimateProvider).asData?.value;
+      final estimateByItemId = {
+        for (final est in tripEstimate?.items ?? const <ShoppingItemPriceEstimate>[])
+          est.itemId: est,
+      };
+      final itemsWithResolvedCost = completedItems.map((item) {
+        if (item.price != null && item.price! > 0) return item;
+        final est = estimateByItemId[item.id];
+        if (est == null || est.estimatedPrice <= 0) return item;
+        return item.copyWith(
+          price: est.estimatedPrice,
+          currency: est.currency.isNotEmpty ? est.currency : item.currency,
+        );
+      }).toList(growable: false);
+      final costSnapshot = _shoppingHistoryCostSnapshot(itemsWithResolvedCost);
       final primaryStoreName = completedItems
           .map((item) => item.storeName)
           .where((name) => name != null && name.trim().isNotEmpty)

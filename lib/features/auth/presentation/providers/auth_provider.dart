@@ -109,6 +109,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _userDocSubscription;
   bool _isInitializing = false;
+  bool _guestAutoSignInAttempted = false;
+  bool _explicitSignOut = false;
   int _authEventGeneration = 0;
   Completer<void>? _syncTask;
   final Set<String> _trialClaimAttemptedUids = <String>{};
@@ -128,12 +130,22 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         _trialClaimAttemptedUids.clear();
         UsersPublicSync.resetCache();
         RecipeSocialStateHydrator.clearCache();
+        if (!_explicitSignOut && !_guestAutoSignInAttempted) {
+          _guestAutoSignInAttempted = true;
+          try {
+            await _auth.signInAnonymously();
+            return;
+          } catch (e, st) {
+            Logger.warn('Auto anonymous guest sign-in skipped: $e', st);
+          }
+        }
         if (state.asData?.value != null || state.isLoading || state.hasError) {
           state = const AsyncData(null);
         }
         _isInitializing = false;
         return;
       }
+      _explicitSignOut = false;
 
       if (_isInitializing) return;
       _isInitializing = true;
@@ -273,8 +285,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     final payload = {
       'email': email,
       'username': username,
-      'displayName': user.displayName ?? username,
+      'displayName': user.isAnonymous ? 'Guest' : (user.displayName ?? username),
       'createdAt': FieldValue.serverTimestamp(),
+      'lastActiveAt': FieldValue.serverTimestamp(),
       'dailyAiUsage': 0,
       'lastQuotaReset': FieldValue.serverTimestamp(),
       'subscriptionTier': SubscriptionTier.free.id,
@@ -367,6 +380,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    _explicitSignOut = true;
     _trialClaimAttemptedUids.clear();
     UsersPublicSync.resetCache();
     RecipeSocialStateHydrator.clearCache();
@@ -786,7 +800,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       socialLinks: _stringMapFromAny(map['socialLinks']),
       dailyAiUsage: dailyAiUsage ?? _intFromAny(map['dailyAiUsage']),
       lastQuotaReset: lastQuotaReset ?? _dateTimeFromAny(map['lastQuotaReset']),
-      emailVerified: user.emailVerified,
+      emailVerified: user.isAnonymous ? true : user.emailVerified,
       currentHouseholdId: map['currentHouseholdId']?.toString(),
       points: _intFromAny(map['points']),
       subscriptionTier: effectiveTier,
@@ -795,7 +809,39 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       subscriptionProductId: map['subscriptionProductId']?.toString(),
       subscriptionProvider: map['subscriptionProvider']?.toString(),
       subscriptionVerifiedAt: _dateTimeFromAny(map['subscriptionVerifiedAt']),
+      isGuest: user.isAnonymous || map['isGuest'] == true,
     );
+  }
+
+  Future<void> finalizeGuestUpgrade() async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) return;
+    try {
+      final idToken = await user.getIdToken(true);
+      if (idToken != null &&
+          idToken.isNotEmpty &&
+          CloudFunctionsConfig.baseUrl.trim().isNotEmpty) {
+        String? appCheckToken;
+        try {
+          appCheckToken = await FirebaseAppCheck.instance.getToken();
+        } catch (_) {}
+        await DioClient.createDio().post<Map<String, dynamic>>(
+          CloudFunctionsConfig.endpoint('upgradeguestaccount'),
+          data: const <String, dynamic>{},
+          options: Options(
+            headers: <String, String>{
+              'Authorization': 'Bearer $idToken',
+              'Content-Type': 'application/json',
+              if (appCheckToken != null && appCheckToken.isNotEmpty)
+                'X-Firebase-AppCheck': appCheckToken,
+            },
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.warn('Guest upgrade finalize warning: $e');
+    }
+    await refreshProfile();
   }
 
   Future<bool> claimReverseTrial() async {

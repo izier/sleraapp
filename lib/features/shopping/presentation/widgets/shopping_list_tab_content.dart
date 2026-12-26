@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,7 @@ import 'subwidgets/shopping_summary_card.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../search/domain/entities/search_history_entry.dart';
+import '../../../../shared/utils/ingredient_name_cleaner.dart';
 import '../../../search/presentation/providers/search_history_provider.dart';
 import '../../../kitchen/presentation/utils/kitchen_voice_add_helper.dart';
 import '../../../../services/audio/sound_service.dart';
@@ -53,6 +55,12 @@ import '../../../../services/audio/sound_service.dart';
 final shoppingInStoreModeProvider = StateProvider.autoDispose<bool>(
   (ref) => false,
 );
+
+/// Immediate optimistic checked/unchecked overrides keyed by shopping item ID.
+/// Moves items between To Buy and Done instantly (<16 ms) while Firestore
+/// persists in the background.
+final shoppingOptimisticCheckedProvider =
+    StateProvider.autoDispose<Map<String, bool>>((ref) => const {});
 
 String _shoppingErrorMessage(Object error, AppLocalizations t) {
   if (error is ShoppingListConflictException) {
@@ -68,13 +76,24 @@ String _shoppingQuantityIntent(double quantity, String unit) {
 }
 
 class ShoppingListTabContent extends ConsumerStatefulWidget {
-  const ShoppingListTabContent({super.key, this.primary});
+  const ShoppingListTabContent({
+    super.key,
+    this.primary,
+    this.onScanReceipt,
+  });
 
   /// Overrides whether the internal list attaches to the route's primary scroll
   /// controller. Useful when multiple kitchen lists share one screen.
   final bool? primary;
 
-  static Future<void> showAddSheet(BuildContext context, WidgetRef ref) async {
+  /// Callback triggered from the unified add sheet to scan a grocery receipt.
+  final VoidCallback? onScanReceipt;
+
+  static Future<void> showAddSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    VoidCallback? onScanReceipt,
+  }) async {
     final t = AppLocalizations.of(context)!;
     if (!requireSignedInUser(context, ref)) {
       return;
@@ -86,9 +105,55 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       type: UnifiedItemType.shopping,
       useNavbarPadding: true,
       unitOptions: UnitConverter.allKitchenUnits,
+      onVoiceTap: () => runKitchenVoiceAddFlow(
+        context,
+        ref,
+        isShopping: true,
+      ),
+      onBatchTextTap: () => runKitchenTextBatchAddFlow(
+        context,
+        ref,
+        isShopping: true,
+      ),
+      onReceiptTap: onScanReceipt,
     );
 
     if (data == null || !context.mounted) return;
+
+    final batch = data.batchItems;
+    if (batch != null && batch.length > 1) {
+      try {
+        await ref.read(shoppingListControllerProvider).addItems([
+          for (final entry in batch)
+            (
+              name: entry.name,
+              quantity: entry.unit.isNotEmpty
+                  ? '${entry.quantity == entry.quantity.toInt() ? entry.quantity.toInt() : entry.quantity} ${entry.unit}'
+                  : '${entry.quantity == entry.quantity.toInt() ? entry.quantity.toInt() : entry.quantity}',
+              category: entry.category,
+              storageType: entry.storageType,
+              price: entry.price,
+              currency: entry.currency,
+              ingredientId: null,
+              needsMapping: null,
+            ),
+        ]);
+        if (context.mounted) {
+          final isId = Localizations.localeOf(context).languageCode == 'id';
+          SleraToast.success(
+            context,
+            isId
+                ? '${batch.length} item ditambahkan'
+                : '${batch.length} items added',
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          SleraToast.error(context, _shoppingErrorMessage(e, t));
+        }
+      }
+      return;
+    }
 
     final qtyLabel = data.unit.isNotEmpty
         ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
@@ -263,6 +328,14 @@ class _ShoppingListTabContentState
         final personalization =
             ref.watch(personalizationProvider).asData?.value ??
             UserPersonalization.empty();
+        final optimisticCheckedMap = ref.watch(shoppingOptimisticCheckedProvider);
+        final effectiveItems = items
+            .map(
+              (item) => optimisticCheckedMap.containsKey(item.id)
+                  ? item.copyWith(isChecked: optimisticCheckedMap[item.id]!)
+                  : item,
+            )
+            .toList(growable: false);
         final tripEstimate = ref
             .watch(shoppingTripPriceEstimateProvider)
             .asData
@@ -274,10 +347,10 @@ class _ShoppingListTabContentState
         };
         final lowerQuery = _searchQuery.trim().toLowerCase();
         final hasQuery = lowerQuery.isNotEmpty;
-        final filteredItems = hasQuery ? <ShoppingListItem>[] : items;
+        final filteredItems = hasQuery ? <ShoppingListItem>[] : effectiveItems;
         final unchecked = <ShoppingListItem>[];
         final checked = <ShoppingListItem>[];
-        for (final item in items) {
+        for (final item in effectiveItems) {
           if (hasQuery) {
             if (!item.name.toLowerCase().contains(lowerQuery)) {
               continue;
@@ -409,7 +482,7 @@ class _ShoppingListTabContentState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (items.isNotEmpty && _searchQuery.isEmpty) ...[
-                        ShoppingSummaryCard(items: items),
+                        ShoppingSummaryCard(items: effectiveItems),
                         const SizedBox(height: AppSpacing.md),
                       ],
                       if (isMini && isSelectionMode) ...[
@@ -423,177 +496,74 @@ class _ShoppingListTabContentState
                         Row(
                           children: [
                             Expanded(child: buildSearchField()),
-                            SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
-                            if (isSelectionMode)
-                              ...buildSelectionActions()
-                            else if (isMini) ...[
-                              SleraIconButton.tonal(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.add,
-                                tooltip: t.shoppingAddItem,
-                                onPressed: () =>
-                                    ShoppingListTabContent.showAddSheet(
-                                      context,
-                                      ref,
-                                    ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              SleraHeaderPopupButton<String>(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.more,
-                                tooltip: t.menu,
-                                onSelected: (value) {
-                                  switch (value) {
-                                    case 'voice':
-                                      runKitchenVoiceAddFlow(
-                                        context,
-                                        ref,
-                                        isShopping: true,
-                                      );
-                                      break;
-                                    case 'batch':
-                                      runKitchenTextBatchAddFlow(
-                                        context,
-                                        ref,
-                                        isShopping: true,
-                                      );
-                                      break;
-                                    case 'share':
-                                      if (items.isNotEmpty) {
-                                        ShareToChatSheet.show(
-                                          context,
-                                          content: ShareableShoppingListContent(
-                                            title: t.householdShoppingListTitle,
-                                            items: items
-                                                .map(
-                                                  (i) => i.quantity.isNotEmpty
-                                                      ? '${i.quantity} ${i.name}'
-                                                      : i.name,
-                                                )
-                                                .toList(),
-                                            estimatedCost:
-                                                tripEstimate?.totalEstimated,
-                                            currency:
-                                                tripEstimate?.currency ?? '\$',
-                                          ),
-                                        );
-                                      }
-                                      break;
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem<String>(
-                                    value: 'voice',
-                                    child: Row(
-                                      children: [
-                                        AppIcon(
-                                          AppIcons.mic,
-                                          size: AppIconSize.inline,
-                                          color: ext.textPrimary,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            t.voiceItemTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: 'batch',
-                                    child: Row(
-                                      children: [
-                                        AppIcon(
-                                          AppIcons.docText,
-                                          size: AppIconSize.inline,
-                                          color: ext.textPrimary,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            t.textBatchAddTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (items.isNotEmpty)
-                                    PopupMenuItem<String>(
-                                      value: 'share',
-                                      child: Row(
-                                        children: [
-                                          AppIcon(
-                                            AppIcons.send,
-                                            size: AppIconSize.inline,
-                                            color: ext.textPrimary,
-                                          ),
-                                          const SizedBox(width: AppSpacing.sm),
-                                          Expanded(
-                                            child: Text(
-                                              t.shareListToChat,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
+                            if (isSelectionMode) ...[
+                              SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
+                              ...buildSelectionActions(),
                             ] else ...[
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.mic,
-                                tooltip: t.voiceItemTitle,
-                                onPressed: () => runKitchenVoiceAddFlow(
-                                  context,
-                                  ref,
-                                  isShopping: true,
-                                ),
-                              ),
-                              SizedBox(width: actionGap),
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.docText,
-                                tooltip: t.textBatchAddTitle,
-                                onPressed: () => runKitchenTextBatchAddFlow(
-                                  context,
-                                  ref,
-                                  isShopping: true,
-                                ),
-                              ),
-                              SizedBox(width: actionGap),
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.send,
-                                tooltip: t.shareListToChat,
-                                onPressed: items.isEmpty
-                                    ? null
-                                    : () {
-                                        ShareToChatSheet.show(
+                              if (items.isNotEmpty) ...[
+                                SizedBox(width: actionGap),
+                                SleraIconButton.tonal(
+                                  size: actionButtonSize,
+                                  appIcon: AppIcons.send,
+                                  tooltip: t.shareListToChat,
+                                  onPressed: () {
+                                    final isId =
+                                        Localizations.localeOf(
                                           context,
-                                          content: ShareableShoppingListContent(
-                                            title: t.householdShoppingListTitle,
-                                            items: items
-                                                .map(
-                                                  (i) => i.quantity.isNotEmpty
-                                                      ? '${i.quantity} ${i.name}'
-                                                      : i.name,
-                                                )
-                                                .toList(),
-                                            estimatedCost:
-                                                tripEstimate?.totalEstimated,
-                                            currency:
-                                                tripEstimate?.currency ?? '\$',
+                                        ).languageCode ==
+                                        'id';
+                                    final formattedLines = effectiveItems
+                                        .map(
+                                          (i) => i.quantity.isNotEmpty
+                                              ? '${i.quantity} ${IngredientNameCleaner.displayName(i.name)}'
+                                              : IngredientNameCleaner.displayName(
+                                                  i.name,
+                                                ),
+                                        )
+                                        .toList();
+                                    AppBottomSheet.showActionMenu(
+                                      context: context,
+                                      title: t.share,
+                                      items: [
+                                        SleraActionSheetItem(
+                                          title: t.shareListToChat,
+                                          appIcon: AppIcons.chat,
+                                          onTap: () => ShareToChatSheet.show(
+                                            context,
+                                            content:
+                                                ShareableShoppingListContent(
+                                                  title: t
+                                                      .householdShoppingListTitle,
+                                                  items: formattedLines,
+                                                  estimatedCost: tripEstimate
+                                                      ?.totalEstimated,
+                                                  currency:
+                                                      tripEstimate?.currency ??
+                                                      'IDR',
+                                                ),
                                           ),
-                                        );
-                                      },
-                              ),
+                                        ),
+                                        SleraActionSheetItem(
+                                          title: isId
+                                              ? 'Bagikan sebagai teks'
+                                              : 'Share as text',
+                                          appIcon: AppIcons.share,
+                                          onTap: () {
+                                            final body = [
+                                              t.householdShoppingListTitle,
+                                              for (final item in effectiveItems)
+                                                '${item.isChecked ? '[x]' : '[ ]'} ${item.quantity.isNotEmpty ? '${item.quantity} ' : ''}${IngredientNameCleaner.displayName(item.name)}',
+                                            ].join('\n');
+                                            SharePlus.instance.share(
+                                              ShareParams(text: body),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
                               SizedBox(width: actionGap),
                               SleraIconButton.tonal(
                                 size: actionButtonSize,
@@ -603,6 +573,7 @@ class _ShoppingListTabContentState
                                     ShoppingListTabContent.showAddSheet(
                                       context,
                                       ref,
+                                      onScanReceipt: widget.onScanReceipt,
                                     ),
                               ),
                             ],
@@ -1126,12 +1097,12 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       dismissKey: ValueKey('shopping_dismiss_${item.id}'),
       enabled: !widget.selectionMode,
       startToEndAction: SleraSwipeAction(
-        backgroundColor: (isChecked ? AppColors.warning : AppColors.success)
+        backgroundColor: (item.isChecked ? AppColors.warning : AppColors.success)
             .withValues(alpha: 0.90),
-        icon: isChecked ? AppIcons.undo : AppIcons.checkCircle,
-        selected: !isChecked,
+        icon: item.isChecked ? AppIcons.undo : AppIcons.checkCircle,
+        selected: !item.isChecked,
         foregroundColor: AppColors.textOnPrimary,
-        label: isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
+        label: item.isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
       ),
       endToStartAction: SleraSwipeAction(
         backgroundColor: AppColors.error.withValues(alpha: 0.90),
@@ -1142,22 +1113,24 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       confirmDismiss: (direction) async {
         HapticFeedback.mediumImpact();
         if (direction == DismissDirection.startToEnd) {
-          await _toggle(context, t, !isChecked);
+          // Fire optimistically so the swipe row snaps back immediately at 60fps.
+          unawaited(_toggle(context, t, !isChecked));
         } else if (direction == DismissDirection.endToStart) {
-          try {
-            await ref
+          unawaited(
+            ref
                 .read(shoppingListControllerProvider)
-                .deleteItem(item.id);
-          } catch (e) {
-            if (context.mounted) {
-              SleraToast.error(context, _shoppingErrorMessage(e, t));
-            }
-          }
+                .deleteItem(item.id)
+                .catchError((e) {
+                  if (context.mounted) {
+                    SleraToast.error(context, _shoppingErrorMessage(e, t));
+                  }
+                }),
+          );
         }
         return false;
       },
       child: IngredientStatusCard(
-        title: item.name.capitalizeAll(),
+        title: IngredientNameCleaner.displayName(item.name).capitalizeAll(),
         subtitle: [
           if (quantityLabel.isNotEmpty) quantityLabel,
           if (recipeCoverageSubtitle.isNotEmpty) recipeCoverageSubtitle,
@@ -1180,26 +1153,18 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
           children: [
             if (!isMini && pricePill != null) ...[
               pricePill,
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: AppSpacing.sm),
             ],
             if (widget.selectionMode)
               Checkbox(
                 value: widget.isSelected,
                 onChanged: widget.onSelectionChanged,
               )
-            else if (isMini)
+            else
               Checkbox.adaptive(
-                visualDensity: VisualDensity.compact,
+                visualDensity: isMini ? VisualDensity.compact : VisualDensity.standard,
                 value: isChecked,
                 onChanged: (value) => _toggle(context, t, value ?? false),
-              )
-            else
-              Transform.scale(
-                scale: 1.2,
-                child: Checkbox.adaptive(
-                  value: isChecked,
-                  onChanged: (value) => _toggle(context, t, value ?? false),
-                ),
               ),
           ],
         ),
@@ -1210,26 +1175,29 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       return swipeCard;
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.sm,
-            bottom: AppSpacing.xs,
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.xs,
+              bottom: AppSpacing.xs6,
+            ),
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ?badge,
+                if (isMini && pricePill != null) pricePill,
+              ],
+            ),
           ),
-          child: Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ?badge,
-              if (isMini && pricePill != null) pricePill,
-            ],
-          ),
-        ),
-        swipeCard,
-      ],
+          swipeCard,
+        ],
+      ),
     );
   }
 
@@ -1242,10 +1210,20 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         .read(soundServiceProvider)
         .play(SleraSound.actionPop, haptic: SleraHaptic.selection);
     setState(() => _optimisticChecked = isChecked);
+    ref.read(shoppingOptimisticCheckedProvider.notifier).update((state) {
+      return {...state, widget.item.id: isChecked};
+    });
     try {
       final addedToPantry = await ref
           .read(shoppingListControllerProvider)
           .toggleItem(widget.item.id, isChecked);
+      if (mounted) {
+        ref.read(shoppingOptimisticCheckedProvider.notifier).update((state) {
+          final next = Map<String, bool>.from(state);
+          next.remove(widget.item.id);
+          return next;
+        });
+      }
       if (!context.mounted || !addedToPantry) return;
       SleraToast.success(
         context,
@@ -1256,6 +1234,11 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     } catch (e) {
       if (mounted) {
         setState(() => _optimisticChecked = null);
+        ref.read(shoppingOptimisticCheckedProvider.notifier).update((state) {
+          final next = Map<String, bool>.from(state);
+          next.remove(widget.item.id);
+          return next;
+        });
       }
       if (!context.mounted) return;
       SleraToast.error(context, _shoppingErrorMessage(e, t));
@@ -1621,6 +1604,9 @@ class _ActualPriceCaptureSheetState
   }
 
   String _formatInitialNumericPrice(double value) {
+    if (_resolvedCurrency == 'IDR' || _resolvedCurrency == 'JPY' || _resolvedCurrency == 'KRW') {
+      return value.round().toString();
+    }
     if (value == value.roundToDouble()) {
       return value.round().toString();
     }

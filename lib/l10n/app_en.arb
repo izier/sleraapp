@@ -162,8 +162,8 @@
   "billingPlanComparison": "Plan comparison",
   "billingPlanIncluded": "Included now",
   "billingFreePromise": "Free keeps the core kitchen loop usable.",
-  "billingPlusPromise": "Plus unlocks Generous / Unlimited Everyday AI for solo or couple cooking.",
-  "billingProPromise": "Pro unlocks Generous / Unlimited Everyday AI for coordinated households.",
+  "billingPlusPromise": "Plus gives solo cooks and couples plenty of daily AI and shared kitchen sync.",
+  "billingProPromise": "Pro gives larger households more monthly Sparks and up to 2 kitchens.",
   "settingsDataBoundaries": "Data boundaries",
   "settingsPublicProfileBoundary": "Public profile: username, display name, avatar, bio, public recipes, and social counts.",
   "settingsPrivateKitchenBoundary": "Private kitchen: pantry, shopping, receipt, cooking, and preference data.",
@@ -377,8 +377,8 @@
   "notes": "Notes",
   "recipeNotes": "Recipe notes",
   "detailed": "Detailed",
-  "smart": "Smart",
-  "smartHint": "e.g. 500g chicken",
+  "smart": "Simple",
+  "smartHint": "e.g. 500g chicken, or one item per line",
   "recipeBasics": "Recipe basics",
   "tagsAndCategories": "Tags & Categories",
   "addTag": "Add tag",
@@ -1305,7 +1305,7 @@
   "deleteKitchenSuccess": "Kitchen deleted successfully",
   "cannotDeleteSoleKitchen": "You cannot delete your only kitchen",
   "multiKitchenProTitle": "Manage Multiple Kitchens",
-  "multiKitchenProDescription": "Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.",
+  "multiKitchenProDescription": "Pro includes up to 2 kitchens (e.g. Home & Studio) with separate pantries and pooled Slera Sparks.",
   "upgradeToPro": "Upgrade to Pro",
   "activeKitchen": "Active",
   "kitchenLimitReached": "Kitchen limit reached for your plan",
@@ -1878,12 +1878,12 @@
     }
   },
   "billedMonthly": "Billed monthly",
-  "planHighlightPlusCredits": "Generous / Unlimited Everyday AI",
-  "planHighlightPlusAccounts": "2 Household Member Accounts",
-  "planHighlightAdFree": "100% Ad-Free Companion",
+  "planHighlightPlusCredits": "Everyday AI Tools",
+  "planHighlightPlusAccounts": "2 Household Accounts",
+  "planHighlightAdFree": "100% Ad-Free Cooking",
   "planHighlightRecipeAdapt": "Recipe Adaptation & OCR",
-  "planHighlightProCredits": "Generous / Unlimited Everyday AI (Max Fair-Use)",
-  "planHighlightProAccounts": "6 Member Accounts & 2 Kitchens",
+  "planHighlightProCredits": "Max Household AI",
+  "planHighlightProAccounts": "6 Accounts & 2 Kitchens",
   "planHighlightPrioritySupport": "Priority Support & History",
   "storeBillingNotAvailable": "Store billing is not available on this device.",
   "restoringPurchasesWait": "Restoring purchases... Please wait.",
@@ -2017,8 +2017,8 @@
     }
   },
   "noReviewsYet": "No reviews yet",
-  "costPerServing": "HPP / Porsi",
-  "totalCostEstimate": "Total HPP: {amount}",
+  "costPerServing": "Cost / Serving",
+  "totalCostEstimate": "Total Cost: {amount}",
   "@totalCostEstimate": {
     "placeholders": {
       "amount": {
@@ -2034,7 +2034,7 @@
       }
     }
   },
-  "yieldServingsCount": "Yield {servings} Porsi",
+  "yieldServingsCount": "Yield {servings} servings",
   "@yieldServingsCount": {
     "placeholders": {
       "servings": {
@@ -3961,7 +3961,7 @@
     }
   },
   "paywallTrialBannerTitle": "You're on your 14-day Plus Reverse Trial",
-  "paywallTrialBannerSubtitle": "{days, plural, =0{Ends today — keep Generous / Unlimited Everyday AI before reverting to Free.} =1{1 day left — lock in Plus to keep Generous / Unlimited Everyday AI.} other{{days} days left — lock in Plus anytime to keep Generous / Unlimited Everyday AI.}}",
+  "paywallTrialBannerSubtitle": "{days, plural, =0{Ends today — upgrade to keep Plus benefits.} =1{1 day left — upgrade anytime to keep Plus.} other{{days} days left — upgrade anytime to keep Plus.}}",
   "@paywallTrialBannerSubtitle": {
     "placeholders": {
       "days": {
@@ -3970,8 +3970,8 @@
     }
   },
   "paywallKeepPlusCta": "Keep Plus after trial",
-  "planHighlightPlusFairUse": "120 Sparks / mo · 25 / day fair-use guardrail",
-  "planHighlightProFairUse": "300 Sparks / mo · 50 / day fair-use guardrail",
+  "planHighlightPlusFairUse": "120 Sparks / mo · 25 / day",
+  "planHighlightProFairUse": "300 Sparks / mo · 50 / day",
   "homeSavedLibraryTitle": "Your Recipe Box",
   "homeSavedLibrarySubtitle": "Saved & imported private recipes, always ready",
   "homeSavedLibraryEmpty": "Save or import your first recipe or Paprika backup to keep it here.",

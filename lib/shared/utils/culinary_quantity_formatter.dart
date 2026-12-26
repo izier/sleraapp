@@ -99,7 +99,15 @@ class CulinaryQuantityFormatter {
       region,
       languageCode: languageCode,
     );
-    final convQtyStr = formatNumber(detailed.convertedQuantity, style: style);
+    final effectiveStyle = _effectiveStyleForUnit(
+      detailed.convertedUnit,
+      style,
+      isMetric: metricNormForRegion(region, fallback: isMetric),
+    );
+    final convQtyStr = formatNumber(
+      detailed.convertedQuantity,
+      style: effectiveStyle,
+    );
     if (convQtyStr.isEmpty) return '';
     final convLabel = '$convQtyStr $convUnit'.trim();
 
@@ -112,7 +120,15 @@ class CulinaryQuantityFormatter {
       region,
       languageCode: languageCode,
     );
-    final origQtyStr = formatNumber(detailed.originalQuantity, style: style);
+    final origEffectiveStyle = _effectiveStyleForUnit(
+      detailed.originalUnit,
+      style,
+      isMetric: metricNormForRegion(region, fallback: isMetric),
+    );
+    final origQtyStr = formatNumber(
+      detailed.originalQuantity,
+      style: origEffectiveStyle,
+    );
     if (origQtyStr.isEmpty) return convLabel;
     final origLabel = '$origQtyStr $origUnit'.trim();
 
@@ -126,9 +142,13 @@ class CulinaryQuantityFormatter {
   static String formatNumber(
     double value, {
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+    String? unit,
   }) {
     if (value <= 0) return '';
-    if (style == QuantityDisplayStyle.decimal) {
+    final effectiveStyle = unit != null && unit.trim().isNotEmpty
+        ? _effectiveStyleForUnit(unit, style, isMetric: true)
+        : style;
+    if (effectiveStyle == QuantityDisplayStyle.decimal) {
       return _formatDecimal(value);
     }
     return _formatFraction(value);
@@ -160,6 +180,15 @@ class CulinaryQuantityFormatter {
         'pcs' => 'buah',
         'piece' => 'buah',
         'pieces' => 'buah',
+        'bh' => 'buah',
+        'btr' => 'butir',
+        'lbr' => 'lembar',
+        'btg' => 'batang',
+        'bks' => 'bungkus',
+        'ptg' => 'potong',
+        'gr' => 'g',
+        'grm' => 'g',
+        'cc' => 'ml',
         'bunch' => 'ikat',
         'bunches' => 'ikat',
         'pack' => 'bungkus',
@@ -196,11 +225,16 @@ class CulinaryQuantityFormatter {
       'teaspoon' || 'teaspoons' => 'tsp',
       'siung' => 'clove',
       'cloves' => 'clove',
-      'buah' || 'butir' => 'pcs',
+      'buah' || 'bh' || 'butir' || 'btr' => 'pcs',
       'piece' || 'pieces' => 'pcs',
+      'lbr' || 'lembar' => 'leaf',
+      'btg' || 'batang' => 'stalk',
+      'bks' || 'bungkus' => 'pack',
+      'ptg' || 'potong' => 'slice',
+      'gr' || 'grm' => 'g',
+      'cc' => 'ml',
       'ikat' => 'bunch',
       'bunches' => 'bunch',
-      'bungkus' => 'pack',
       'packs' => 'pack',
       'karung' => 'sack',
       'sacks' => 'sack',
@@ -238,6 +272,11 @@ class CulinaryQuantityFormatter {
     if (normalized.contains('indonesia') ||
         normalized.contains('india') ||
         normalized.contains('japan') ||
+        normalized.contains('korea') ||
+        normalized.contains('singapore') ||
+        normalized.contains('malaysia') ||
+        normalized.contains('australia') ||
+        normalized.contains('canada') ||
         normalized.contains('europe') ||
         normalized.contains('uk') ||
         normalized.contains('united kingdom') ||
@@ -250,6 +289,31 @@ class CulinaryQuantityFormatter {
       return false;
     }
     return fallback;
+  }
+
+  static QuantityDisplayStyle _effectiveStyleForUnit(
+    String unit,
+    QuantityDisplayStyle requestedStyle, {
+    required bool isMetric,
+  }) {
+    if (requestedStyle == QuantityDisplayStyle.decimal) {
+      return QuantityDisplayStyle.decimal;
+    }
+    final normalized = unit.trim().toLowerCase();
+    // Never render awkward mixed fractions for metric mass/volume (e.g. "187 1/2 g").
+    if (normalized == 'g' ||
+        normalized == 'gr' ||
+        normalized == 'grm' ||
+        normalized == 'gram' ||
+        normalized == 'grams' ||
+        normalized == 'kg' ||
+        normalized == 'ml' ||
+        normalized == 'cc' ||
+        normalized == 'l' ||
+        (isMetric && normalized == 'ons')) {
+      return QuantityDisplayStyle.decimal;
+    }
+    return requestedStyle;
   }
 
   static bool _isAsNeeded(double quantity, String unit, String text) {

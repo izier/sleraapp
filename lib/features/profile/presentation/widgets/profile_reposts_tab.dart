@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -81,7 +82,9 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
               (r.originalAuthorName?.toLowerCase().contains(q) ?? false);
         }).toList();
 
-        return RefreshIndicator.adaptive(
+        return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
           onRefresh: () async =>
               ref.refresh(userRepostsProvider(widget.userId)),
           child: CustomScrollView(

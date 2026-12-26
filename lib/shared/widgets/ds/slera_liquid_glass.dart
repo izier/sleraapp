@@ -1,6 +1,7 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
@@ -8,11 +9,13 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_shadows.dart';
 
 /// Unified Liquid Native v3.0 frosted glass surface with top specular rim,
-/// crisp hairline border, and GPU-isolated backdrop blur on Native.
+/// crisp hairline border, and GPU-isolated [BackdropFilter] blur across Web
+/// and Native platforms.
 ///
-/// On Web, uses a pure CanvasKit translucent specular surface inside a
-/// [RepaintBoundary] instead of an `HtmlElementView` + CSS `backdrop-filter`,
-/// avoiding WebGL canvas splitting and multi-frame blur stalls.
+/// On mobile web browsers (especially older Android Chrome), stacking multiple
+/// CanvasKit [BackdropFilter] passes collapses scroll FPS. Those environments
+/// automatically use a crisp translucent frost fallback (zero blur passes) so
+/// every user gets smooth 60fps scrolling while preserving the glass aesthetic.
 class SleraLiquidGlass extends StatelessWidget {
   const SleraLiquidGlass({
     super.key,
@@ -23,12 +26,14 @@ class SleraLiquidGlass extends StatelessWidget {
     this.constraints,
     this.borderRadius,
     this.isPill = false,
-    this.blur = 20.0,
+    this.blur = 16.0,
     this.color,
     this.borderColor,
     this.borderWidth = 1.0,
     this.shadows,
     this.showSpecular = true,
+    this.opaque = false,
+    this.heavyFrost = false,
   });
 
   final Widget child;
@@ -45,35 +50,61 @@ class SleraLiquidGlass extends StatelessWidget {
   final List<BoxShadow>? shadows;
   final bool showSpecular;
 
+  /// When true, renders a solid elevated surface with zero bleed-through.
+  final bool opaque;
+
+  /// When true, uses heavier iOS sheet/dialog frosted tinting (82–84% alpha +
+  /// strong blur) so content behind stays softly visible without hurting text
+  /// contrast.
+  final bool heavyFrost;
+
   @override
   Widget build(BuildContext context) {
     final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMobileWeb =
+        kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     final effectiveRadius = isPill
         ? AppRadius.pillRadius
         : (borderRadius ?? AppRadius.cardRadius);
     final effectiveShadows = shadows ??
         (isDark ? AppShadows.floatingNavDark : AppShadows.floatingNav);
-    final effectiveBg = color ?? ext.glassBg;
-    final effectiveBorder = borderColor ?? ext.glassBorder;
+    final defaultAlpha = isMobileWeb
+        ? (heavyFrost ? (isDark ? 0.94 : 0.96) : (isDark ? 0.88 : 0.92))
+        : (heavyFrost ? (isDark ? 0.82 : 0.84) : (isDark ? 0.64 : 0.68));
+    final baseColor = color ?? ext.glassBg;
+    final effectiveBg = color != null
+        ? baseColor
+        : baseColor.withValues(alpha: defaultAlpha);
+    final effectiveBorder = borderColor ??
+        (heavyFrost
+            ? ext.glassBorder.withValues(alpha: isDark ? 0.24 : 0.16)
+            : ext.glassBorder);
+    final effectiveBlur = isMobileWeb
+        ? 0.0
+        : kIsWeb
+        ? (heavyFrost
+              ? (blur < 12.0 ? 12.0 : blur.clamp(0.0, 12.0))
+              : blur.clamp(0.0, 8.0))
+        : (heavyFrost
+              ? (blur < 20.0 ? 20.0 : blur.clamp(0.0, 22.0))
+              : blur.clamp(0.0, 18.0));
 
     final topSpecular = showSpecular
         ? Color.alphaBlend(
-            ext.glassSpecular.withValues(alpha: isDark ? 0.10 : 0.22),
+            ext.glassSpecular.withValues(
+              alpha: heavyFrost
+                  ? (isDark ? 0.14 : 0.30)
+                  : (isDark ? 0.18 : 0.38),
+            ),
             effectiveBg,
           )
         : null;
 
-    if (kIsWeb) {
-      final webBg = effectiveBg.withValues(
-        alpha: (effectiveBg.a * (isDark ? 1.18 : 1.12)).clamp(0.84, 0.96),
-      );
-      final webTop = showSpecular
-          ? Color.alphaBlend(
-              ext.glassSpecular.withValues(alpha: isDark ? 0.14 : 0.30),
-              webBg,
-            )
-          : null;
+    if (opaque) {
+      final solidBg = color ?? ext.cardColor;
       return RepaintBoundary(
         child: Container(
           width: width,
@@ -81,20 +112,15 @@ class SleraLiquidGlass extends StatelessWidget {
           constraints: constraints,
           padding: padding,
           decoration: BoxDecoration(
-            color: showSpecular ? null : webBg,
+            color: solidBg.withValues(alpha: 1.0),
             borderRadius: effectiveRadius,
             border: Border.all(color: effectiveBorder, width: borderWidth),
             boxShadow: effectiveShadows,
-            gradient: showSpecular
-                ? LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.28, 1.0],
-                    colors: [webTop!, webBg, webBg],
-                  )
-                : null,
           ),
-          child: child,
+          child: ClipRRect(
+            borderRadius: effectiveRadius,
+            child: child,
+          ),
         ),
       );
     }
@@ -126,20 +152,37 @@ class SleraLiquidGlass extends StatelessWidget {
       child: child,
     );
 
-    return CustomPaint(
-      painter: _OuterGlassShadowPainter(
-        borderRadius: effectiveRadius,
-        shadows: effectiveShadows,
-      ),
-      child: ClipRRect(
-        borderRadius: effectiveRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: blur,
-            sigmaY: blur,
-            tileMode: TileMode.clamp,
+    if (effectiveBlur <= 0.01) {
+      return RepaintBoundary(
+        child: CustomPaint(
+          painter: _OuterGlassShadowPainter(
+            borderRadius: effectiveRadius,
+            shadows: effectiveShadows,
           ),
-          child: innerContent,
+          child: ClipRRect(
+            borderRadius: effectiveRadius,
+            child: innerContent,
+          ),
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _OuterGlassShadowPainter(
+          borderRadius: effectiveRadius,
+          shadows: effectiveShadows,
+        ),
+        child: ClipRRect(
+          borderRadius: effectiveRadius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: effectiveBlur,
+              sigmaY: effectiveBlur,
+              tileMode: TileMode.clamp,
+            ),
+            child: innerContent,
+          ),
         ),
       ),
     );

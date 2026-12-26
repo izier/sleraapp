@@ -125,36 +125,46 @@ class RecipeImage extends StatelessWidget {
                 ? (height! * dpr).round().clamp(100, 1080)
                 : null);
 
-      // Render on Flutter CanvasKit first so BackdropFilter blurs images
-      // natively and avoid HtmlElementView clipping in scroll views; fall
-      // back to native <img> only if CORS blocks canvas decoding.
-      content = Image.network(
-        imageUrl,
-        width: width,
-        height: height,
-        fit: fit,
-        gaplessPlayback: true,
-        cacheWidth: webCacheWidth,
-        cacheHeight: webCacheHeight,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return _buildPlaceholder(theme, radius, showSpinner: true);
-        },
-        errorBuilder: (context, error, stackTrace) {
-          if (usePlatformViewOnWeb) {
-            return web_image.WebRecipeImage(
-              url: imageUrl,
-              width: width,
-              height: height,
-              fit: fit,
-            );
-          }
-          if (kDebugMode) {
-            print('[RecipeImage] Web CanvasKit Error for URL: $imageUrl ($error)');
-          }
-          return _buildPlaceholder(theme, radius, showSpinner: false);
-        },
-      );
+      final isKnownNonCorsHost = imageUrl.contains('cpcdn.com');
+      if (isKnownNonCorsHost && usePlatformViewOnWeb) {
+        content = web_image.WebRecipeImage(
+          url: imageUrl,
+          width: width,
+          height: height,
+          fit: fit,
+        );
+      } else {
+        // Render on Flutter CanvasKit first so BackdropFilter blurs images
+        // natively and avoid HtmlElementView clipping in scroll views; fall
+        // back to native <img> only if CORS blocks canvas decoding.
+        content = Image.network(
+          imageUrl,
+          width: width,
+          height: height,
+          fit: fit,
+          gaplessPlayback: true,
+          cacheWidth: webCacheWidth,
+          cacheHeight: webCacheHeight,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return _buildPlaceholder(theme, radius, showSpinner: true);
+          },
+          errorBuilder: (context, error, stackTrace) {
+            if (usePlatformViewOnWeb) {
+              return web_image.WebRecipeImage(
+                url: imageUrl,
+                width: width,
+                height: height,
+                fit: fit,
+              );
+            }
+            if (kDebugMode) {
+              print('[RecipeImage] Web CanvasKit Error for URL: $imageUrl ($error)');
+            }
+            return _buildPlaceholder(theme, radius, showSpinner: false);
+          },
+        );
+      }
     } else if (kIsWeb &&
         (imageUrl.startsWith('blob:') || imageUrl.startsWith('data:'))) {
       content = Image.network(

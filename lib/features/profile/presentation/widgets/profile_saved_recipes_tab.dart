@@ -199,7 +199,9 @@ class _SavedPostsList extends ConsumerWidget {
                 ? SleraBreakpoints.contentMaxWidthForWidth(screenWidth)
                 : double.infinity;
 
-            return RefreshIndicator.adaptive(
+            return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
               onRefresh: () async => ref.refresh(savedPostsProvider),
               child: ListView.separated(
                 physics: const BouncingScrollPhysics(
@@ -326,7 +328,9 @@ class _SavedRecipesList extends ConsumerWidget {
                 ? SleraBreakpoints.contentMaxWidthForWidth(screenWidth)
                 : double.infinity;
 
-            return RefreshIndicator.adaptive(
+            return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
               onRefresh: () async => ref.refresh(savedRecipesProvider),
               child: ListView.separated(
                 physics: const BouncingScrollPhysics(
@@ -491,7 +495,9 @@ class _SavedCollectionsGrid extends ConsumerWidget {
         final screenWidth = MediaQuery.sizeOf(context).width;
         final isMini = SleraBreakpoints.classifyWidth(screenWidth).isMini;
 
-        return RefreshIndicator.adaptive(
+        return RefreshIndicator(
+          color: AppColors.primary,
+          displacement: 28,
           onRefresh: () async => ref.refresh(userListsProvider),
           child: AdaptiveContentWidth(
             maxWidth: profileUsesBoundedContentForWidth(screenWidth)

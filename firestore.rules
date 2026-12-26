@@ -2099,7 +2099,8 @@ service cloud.firestore {
         'socialLinks',
         'emailVerified',
         'currentHouseholdId',
-        'allowChatFrom'
+        'allowChatFrom',
+        'lastActiveAt'
       ])
       && validString('email', 320)
       && requiredString('username', 50)
@@ -2107,6 +2108,14 @@ service cloud.firestore {
       && validString('displayName', 100)
       && request.resource.data.createdAt is timestamp
       && validOptionalTimestamp('updatedAt')
+      && validOptionalTimestamp('lastActiveAt')
+      && (
+        request.resource.data.get('lastActiveAt', null) == null ||
+        (
+          request.resource.data.lastActiveAt <= request.time + duration.value(5, 'm') &&
+          request.resource.data.lastActiveAt >= request.time - duration.value(10, 'm')
+        )
+      )
       && (
         !('dailyAiUsage' in request.resource.data) ||
         request.resource.data.dailyAiUsage == 0
@@ -2162,7 +2171,13 @@ service cloud.firestore {
         'subscriptionProvider',
         'subscriptionOrderId',
         'subscriptionVerifiedAt',
-        'revenueCatAppUserId'
+        'revenueCatAppUserId',
+        'isGuest',
+        'guestAiUsed',
+        'guestAiLimit',
+        'lastGuestAiAction',
+        'upgradedAt',
+        'lastActiveAt'
       ])
       && validString('email', 320)
       && requiredString('username', 50)
@@ -2170,6 +2185,20 @@ service cloud.firestore {
       && validString('displayName', 100)
       && request.resource.data.createdAt is timestamp
       && validOptionalTimestamp('updatedAt')
+      && validOptionalBool('isGuest')
+      && optionalNumberInRange('guestAiUsed', 0, 1000000)
+      && optionalNumberInRange('guestAiLimit', 0, 1000000)
+      && validString('lastGuestAiAction', 80)
+      && validOptionalTimestamp('upgradedAt')
+      && validOptionalTimestamp('lastActiveAt')
+      && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastActiveAt']) ||
+        (
+          request.resource.data.get('lastActiveAt', null) is timestamp &&
+          request.resource.data.lastActiveAt <= request.time + duration.value(5, 'm') &&
+          request.resource.data.lastActiveAt >= request.time - duration.value(10, 'm')
+        )
+      )
       && optionalNumberInRange('dailyAiUsage', 0, 1000000)
       && validOptionalTimestamp('lastQuotaReset')
       && (
@@ -2178,7 +2207,7 @@ service cloud.firestore {
       )
       && (
         !('tier' in request.resource.data) ||
-        request.resource.data.tier in ['free', 'plus', 'pro']
+        request.resource.data.tier in ['free', 'plus', 'pro', 'guest']
       )
       && optionalNumberInRange('points', 0, 1000000000)
       && validString('avatarUrl', 1000)
@@ -2203,6 +2232,11 @@ service cloud.firestore {
         'createdAt',
         'subscriptionTier',
         'tier',
+        'isGuest',
+        'guestAiUsed',
+        'guestAiLimit',
+        'lastGuestAiAction',
+        'upgradedAt',
         'points',
         'dailyAiUsage',
         'lastQuotaReset',
@@ -2845,6 +2879,11 @@ service cloud.firestore {
       match /pantry_events/{eventId} {
         allow read, delete: if isSelf(userId);
         allow create, update: if false;
+      }
+
+      match /guest_ai_ledger/{ledgerId} {
+        allow read: if isSelf(userId);
+        allow write: if false;
       }
 
       match /{allPaths=**} {
@@ -3582,6 +3621,13 @@ service cloud.firestore {
     match /market_trends_aggregated/{docId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Guest Anti-Abuse Device Quota Ledger (Server-Only)
+    // --------------------
+    match /guest_device_quotas/{quotaKey} {
+      allow read, write: if false;
     }
 
     // --------------------

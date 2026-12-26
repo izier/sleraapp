@@ -102,7 +102,7 @@ void main() {
           'add 500 grams chicken to shopping',
         );
         expect(chicken.quantity, 500);
-        expect(chicken.unit, 'grams');
+        expect(chicken.unit, 'g');
         expect(chicken.name, 'chicken');
 
         final milk = UnitConverter.parseSmart('I bought one liter milk');
@@ -147,7 +147,7 @@ void main() {
 
         final seratusTepung = UnitConverter.parseSmart('seratus gram tepung');
         expect(seratusTepung.quantity, 100);
-        expect(seratusTepung.unit, 'gram');
+        expect(seratusTepung.unit, 'g');
         expect(seratusTepung.name, 'tepung');
       },
     );
@@ -361,7 +361,7 @@ void main() {
         status: 'in_stock',
         updatedAt: DateTime(2026),
       );
-      expect(pantryItem.displayAmountLabel, '1 1/4 l');
+      expect(pantryItem.displayAmountLabel, '1.25 l');
     });
 
     test('KitchenQuantityStepper uses practical unit-aware increments', () {

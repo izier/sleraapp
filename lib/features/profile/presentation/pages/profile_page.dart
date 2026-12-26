@@ -145,23 +145,21 @@ class ProfilePage extends ConsumerWidget {
                 sidePadding: (!isDesktop && isMini) ? AppSpacing.sm : sidePadding,
                 actionGap: (!isDesktop && isMini) ? AppSpacing.xs : AppSpacing.sm,
                 actions: [
-                  if (!isDesktop)
-                    SleraIconButton.tonal(
-                      appIcon: AppIcons.bookmark,
-                      tooltip: t.saved,
-                      onPressed: () => context.push(RouteNames.saved),
-                    ),
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.bookmark,
+                    tooltip: t.saved,
+                    onPressed: () => context.push(RouteNames.saved),
+                  ),
                   SleraIconButton.tonal(
                     appIcon: AppIcons.add,
                     tooltip: t.create,
                     onPressed: () => showCreateContentSheet(context, ref),
                   ),
-                  if (!isDesktop)
-                    SleraIconButton.tonal(
-                      appIcon: AppIcons.list,
-                      tooltip: t.settings,
-                      onPressed: () => context.push(RouteNames.profileMenu),
-                    ),
+                  SleraIconButton.tonal(
+                    appIcon: AppIcons.list,
+                    tooltip: t.settings,
+                    onPressed: () => context.push(RouteNames.profileMenu),
+                  ),
                 ],
               ),
               builder: (context, topClearanceSliver) => NestedScrollView(

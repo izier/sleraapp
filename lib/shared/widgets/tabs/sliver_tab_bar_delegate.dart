@@ -90,17 +90,44 @@ class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
       );
     }
 
+    final bgColor = Theme.of(context).scaffoldBackgroundColor;
     return SizedBox(
       key: containerKey,
       height: height,
-      child: Padding(
-        padding:
-            padding ??
-            const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
-        child: Align(
-          alignment: Alignment.center,
-          child: child,
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (overlapsContent || shrinkOffset > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 18,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.55, 1.0],
+                    colors: [
+                      bgColor,
+                      bgColor.withValues(alpha: 0.72),
+                      bgColor.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding:
+                padding ??
+                const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+            child: Align(
+              alignment: Alignment.center,
+              child: child,
+            ),
+          ),
+        ],
       ),
     );
   }

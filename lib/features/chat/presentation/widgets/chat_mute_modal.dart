@@ -329,6 +329,7 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
               children: [
                 Expanded(
                   child: SleraButton.outlined(
+                    width: double.infinity,
                     label: t.cancel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -336,6 +337,7 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: SleraButton.filled(
+                    width: double.infinity,
                     label: t.chatMute,
                     onPressed: () {
                       Navigator.of(context).pop();

@@ -351,7 +351,7 @@ void main() {
         find.text("You're on your 14-day Plus Reverse Trial"),
         findsOneWidget,
       );
-      expect(find.text('Generous / Unlimited Everyday AI'), findsOneWidget);
+      expect(find.text('Everyday AI Tools'), findsOneWidget);
       expect(find.text('Keep Plus after trial'), findsOneWidget);
     });
   });

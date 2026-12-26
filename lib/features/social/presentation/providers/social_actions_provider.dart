@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/firestore/firestore_permission_logger.dart';
+import '../../../../core/utils/latest_intent_coordinator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
@@ -15,6 +16,7 @@ class RecipeSocialOverride {
     this.isPlanned,
     this.isReposted,
     this.repostsDelta = 0,
+    this.commentsDelta = 0,
   });
 
   final bool? isLiked;
@@ -23,6 +25,7 @@ class RecipeSocialOverride {
   final bool? isPlanned;
   final bool? isReposted;
   final int repostsDelta;
+  final int commentsDelta;
 
   RecipeSocialOverride copyWith({
     bool? isLiked,
@@ -31,6 +34,7 @@ class RecipeSocialOverride {
     bool? isPlanned,
     bool? isReposted,
     int? repostsDelta,
+    int? commentsDelta,
   }) {
     return RecipeSocialOverride(
       isLiked: isLiked ?? this.isLiked,
@@ -39,6 +43,7 @@ class RecipeSocialOverride {
       isPlanned: isPlanned ?? this.isPlanned,
       isReposted: isReposted ?? this.isReposted,
       repostsDelta: repostsDelta ?? this.repostsDelta,
+      commentsDelta: commentsDelta ?? this.commentsDelta,
     );
   }
 }
@@ -178,6 +183,9 @@ class SocialActionsNotifier extends Notifier<void> {
     }
   }
 
+  static final LatestIntentCoordinator _toggleCoordinator =
+      LatestIntentCoordinator();
+
   Future<void> toggleLike(String recipeId, bool currentlyLiked) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
@@ -204,37 +212,41 @@ class SocialActionsNotifier extends Notifier<void> {
           );
     }
 
-    try {
-      if (currentlyLiked) {
-        await likeDoc.delete();
-      } else {
-        await likeDoc.set({
-          'userId': user.id,
-          'recipeId': parentId,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-      RecipeSocialStateHydrator.invalidateRecipeState(
-        userId: user.id,
-        recipeId: parentId,
-        isLiked: nextLiked,
-      );
-    } catch (e, st) {
-      overrides.update(
-        parentId,
-        (curr) => curr.copyWith(
-          isLiked: currentlyLiked,
-          likesDelta: curr.likesDelta + (nextLiked ? -1 : 1),
-        ),
-      );
-      FirestorePermissionLogger.logIfPermissionDenied(
-        feature: 'recipes',
-        error: e,
-        operation: 'toggleLike($recipeId)',
-        stackTrace: st,
-      );
-      rethrow;
-    }
+    await _toggleCoordinator.enqueue(
+      key: 'like:${user.id}:$parentId',
+      desired: nextLiked,
+      commit: (targetLiked) async {
+        if (!targetLiked) {
+          await likeDoc.delete();
+        } else {
+          await likeDoc.set({
+            'userId': user.id,
+            'recipeId': parentId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+        RecipeSocialStateHydrator.invalidateRecipeState(
+          userId: user.id,
+          recipeId: parentId,
+          isLiked: targetLiked,
+        );
+      },
+      onRollback: (e, st) {
+        overrides.update(
+          parentId,
+          (curr) => curr.copyWith(
+            isLiked: currentlyLiked,
+            likesDelta: curr.likesDelta + (nextLiked ? -1 : 1),
+          ),
+        );
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'recipes',
+          error: e,
+          operation: 'toggleLike($recipeId)',
+          stackTrace: st,
+        );
+      },
+    );
   }
 
   Future<void> toggleSave(String recipeId, bool currentlySaved) async {
@@ -260,33 +272,37 @@ class SocialActionsNotifier extends Notifier<void> {
           );
     }
 
-    try {
-      if (currentlySaved) {
-        await userSaveDoc.delete();
-      } else {
-        await userSaveDoc.set({
-          'recipeId': parentId,
-          'savedAt': FieldValue.serverTimestamp(),
-        });
-      }
-      RecipeSocialStateHydrator.invalidateRecipeState(
-        userId: user.id,
-        recipeId: parentId,
-        isSaved: nextSaved,
-      );
-    } catch (e, st) {
-      overrides.update(
-        parentId,
-        (curr) => curr.copyWith(isSaved: currentlySaved),
-      );
-      FirestorePermissionLogger.logIfPermissionDenied(
-        feature: 'saved_recipes',
-        error: e,
-        operation: 'toggleSave($recipeId)',
-        stackTrace: st,
-      );
-      rethrow;
-    }
+    await _toggleCoordinator.enqueue(
+      key: 'save:${user.id}:$parentId',
+      desired: nextSaved,
+      commit: (targetSaved) async {
+        if (!targetSaved) {
+          await userSaveDoc.delete();
+        } else {
+          await userSaveDoc.set({
+            'recipeId': parentId,
+            'savedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        RecipeSocialStateHydrator.invalidateRecipeState(
+          userId: user.id,
+          recipeId: parentId,
+          isSaved: targetSaved,
+        );
+      },
+      onRollback: (e, st) {
+        overrides.update(
+          parentId,
+          (curr) => curr.copyWith(isSaved: currentlySaved),
+        );
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'saved_recipes',
+          error: e,
+          operation: 'toggleSave($recipeId)',
+          stackTrace: st,
+        );
+      },
+    );
   }
 
   Future<void> togglePlan(
@@ -422,6 +438,12 @@ class SocialActionsNotifier extends Notifier<void> {
               .doc(commentId);
 
     await commentDoc.delete();
+    if (collectionName == 'recipes' && parentId == null) {
+      ref.read(recipeSocialOverridesProvider.notifier).update(
+        resolvedId,
+        (curr) => curr.copyWith(commentsDelta: curr.commentsDelta - 1),
+      );
+    }
   }
 
   Future<void> deleteRating(String ratingId) async {
@@ -543,6 +565,13 @@ class SocialActionsNotifier extends Notifier<void> {
         'attachedRecipeImageUrl': cleanRecipeImage,
       'photoUrl': ?cleanPhotoUrl,
     });
+
+    if (collectionName == 'recipes' && parentId == null) {
+      ref.read(recipeSocialOverridesProvider.notifier).update(
+        resolvedId,
+        (curr) => curr.copyWith(commentsDelta: curr.commentsDelta + 1),
+      );
+    }
   }
 
   static String? _sanitizeHttpsUrl(String? raw) {

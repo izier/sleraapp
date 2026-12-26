@@ -24,11 +24,12 @@ class FloatingNavBar extends StatelessWidget {
   /// The total vertical space the floating bar occupies.
   /// Use this to pad scrollable content so nothing hides behind it.
   static double totalHeight(BuildContext context) {
-    final navigationMode = SleraBreakpoints.navigationModeForWidth(
-      MediaQuery.sizeOf(context).width,
-    );
+    final width = MediaQuery.sizeOf(context).width;
+    final navigationMode = SleraBreakpoints.navigationModeForWidth(width);
     if (navigationMode != SleraNavigationMode.bottom) return 0;
-    return AppSpacing.xxxl +
+    final isMini = SleraBreakpoints.classifyWidth(width).isMini;
+    final pillHeight = isMini ? 52.0 : 58.0;
+    return pillHeight +
         _bottomOuterPadding(context) +
         MediaQuery.paddingOf(context).bottom;
   }

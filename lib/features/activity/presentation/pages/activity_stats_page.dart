@@ -245,6 +245,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                   children: [
                                     Flexible(
                                       child: _StatsDropdownPill<int>(
+                                        title: locale == 'id'
+                                            ? 'Pilih Bulan'
+                                            : 'Select Month',
                                         value: _selectedMonth.month,
                                         selectedLabel: selectedMonthLabel,
                                         options: [
@@ -265,8 +268,12 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                                     ),
                                     const SizedBox(width: AppSpacing.xs),
                                     _StatsDropdownPill<int>(
+                                      title: locale == 'id'
+                                          ? 'Pilih Tahun'
+                                          : 'Select Year',
                                       value: _selectedMonth.year,
                                       selectedLabel: '${_selectedMonth.year}',
+                                      useTabularFigures: true,
                                       options: [
                                         for (
                                           int y = resolvedMinYear;
@@ -638,22 +645,25 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                               builder: (context) {
                                 final store =
                                     item['storeName']?.toString() ??
-                                    'Grocery Run';
+                                    (locale == 'id' ? 'Belanja' : 'Grocery Run');
                                 final cost = activityShoppingHistoryTotal(item);
                                 final itemCount =
                                     (item['items'] as List?)?.length ?? 0;
                                 final date = parseActivityHistoryDate(
                                   item['completedAt'],
                                 );
+                                final countLabel = locale == 'id'
+                                    ? '$itemCount item'
+                                    : '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
                                 final subtitleParts = [
                                   if (date != null)
                                     _statsMonthDayFormatCache
                                         .putIfAbsent(
                                           locale,
-                                          () => DateFormat.MMMd(locale),
+                                          () => DateFormat.yMMMd(locale),
                                         )
                                         .format(date),
-                                  if (itemCount > 0) '$itemCount items',
+                                  if (itemCount > 0) countLabel,
                                 ];
                                 return SleraListTile(
                                   leadingIcon: AppIcons.shopping,
@@ -775,11 +785,14 @@ DateTime? _completedAtDate(Map<String, dynamic> item) =>
     parseActivityHistoryDate(item['completedAt']);
 
 String _formatCurrency(double amount, String currency) {
-  if (amount <= 0) return '0 $currency';
+  final upper = currency.trim().toUpperCase();
+  final symbol = upper == 'IDR' ? 'Rp' : (upper.isEmpty ? 'Rp' : '$upper ');
+  if (amount <= 0) return '${symbol}0';
   final formatter = _statsCurrencyFormatCache.putIfAbsent(
-    currency,
+    upper,
     () => NumberFormat.currency(
-      symbol: currency == 'IDR' ? 'Rp ' : '$currency ',
+      locale: upper == 'IDR' ? 'id_ID' : 'en_US',
+      symbol: symbol,
       decimalDigits: 0,
     ),
   );
@@ -788,16 +801,20 @@ String _formatCurrency(double amount, String currency) {
 
 class _StatsDropdownPill<T> extends StatelessWidget {
   const _StatsDropdownPill({
+    this.title,
     required this.value,
     required this.selectedLabel,
     required this.options,
     required this.onChanged,
+    this.useTabularFigures = false,
   });
 
+  final String? title;
   final T value;
   final String selectedLabel;
   final List<({T value, String label})> options;
   final ValueChanged<T> onChanged;
+  final bool useTabularFigures;
 
   @override
   Widget build(BuildContext context) {
@@ -807,11 +824,14 @@ class _StatsDropdownPill<T> extends StatelessWidget {
       onTap: () {
         AppBottomSheet.showActionMenu(
           context: context,
+          title: title,
           items: [
             for (final option in options)
               SleraActionSheetItem(
                 title: option.label,
+                appIcon: option.value == value ? AppIcons.checkCircle : null,
                 selected: option.value == value,
+                iconColor: option.value == value ? ext.primaryText : null,
                 onTap: () => onChanged(option.value),
               ),
           ],
@@ -829,9 +849,10 @@ class _StatsDropdownPill<T> extends StatelessWidget {
                   selectedLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.subheadlineEmphasized.copyWith(
-                    color: ext.textPrimary,
-                  ),
+                  style: (useTabularFigures
+                          ? AppTypography.subheadlineEmphasized.tabularFigures()
+                          : AppTypography.subheadlineEmphasized)
+                      .copyWith(color: ext.textPrimary),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),

@@ -30,6 +30,8 @@ class IngredientTierBreakdown {
     required this.ingredientId,
     required this.ingredientName,
     required this.quantityLabel,
+    this.rawQuantity = 0,
+    this.unit = '',
     this.localPrice,
     this.domesticPrice,
     this.aiPrice,
@@ -41,12 +43,23 @@ class IngredientTierBreakdown {
   final String ingredientId;
   final String ingredientName;
   final String quantityLabel;
+  final double rawQuantity;
+  final String unit;
   final double? localPrice;
   final double? domesticPrice;
   final double? aiPrice;
   final String currency;
   final IngredientCostSource? activeSource;
   final List<PlaceRecommendation> placeRecommendations;
+
+  String scaledQuantityLabel(double scale) {
+    if (rawQuantity <= 0) return quantityLabel;
+    final scaledQty = rawQuantity * (scale > 0 ? scale : 1.0);
+    final rounded = (scaledQty - scaledQty.roundToDouble()).abs() < 0.01
+        ? scaledQty.round().toString()
+        : double.parse(scaledQty.toStringAsFixed(1)).toString();
+    return '$rounded $unit'.trim();
+  }
 
   double? get activePrice {
     if (activeSource == null) return null;
@@ -221,22 +234,31 @@ final recipeCostTiersProvider = FutureProvider.autoDispose
           debugPrint('[RecipeCostTierBreakdown] Index resolution error: $e');
         }
 
-        // Resolve final local price (prefer pantry over index)
-        final finalLocalPrice = localPrice ?? localIndexPrice;
-
-        // Look up AI Price
-        double? aiPrice;
-        if (activeSource == IngredientCostSource.generatedNational) {
-          aiPrice = activeRes?.estimatedPrice;
-        } else {
-          // Check if we can find it in the sidecar or cache
-          final sidecar = activeCost.totalCost > 0
-              ? activeRes?.estimatedPrice
-              : null;
-          aiPrice = sidecar;
+        // Resolve final local price (prefer pantry over index) and fall back to
+        // activeCost resolution so proxy/regional items (e.g. ketumbar) are never
+        // dropped from the summary pills or margin simulator.
+        var finalLocalPrice = localPrice ?? localIndexPrice;
+        var finalDomesticPrice = domesticPrice;
+        if (activeRes != null && activeRes.estimatedPrice > 0) {
+          switch (activeSource!) {
+            case IngredientCostSource.pantryLastPurchase ||
+                IngredientCostSource.manualShopping ||
+                IngredientCostSource.localIndex:
+              finalLocalPrice ??= activeRes.estimatedPrice;
+            case IngredientCostSource.proxyCommodityIndex ||
+                IngredientCostSource.regionalIndex:
+              finalDomesticPrice ??= activeRes.estimatedPrice;
+            case IngredientCostSource.generatedNational:
+              break;
+          }
         }
 
-        // Construct quantity label
+        // Look up AI Price ONLY when the active source is genuinely AI-generated.
+        final double? aiPrice =
+            activeSource == IngredientCostSource.generatedNational
+            ? activeRes?.estimatedPrice
+            : null;
+
         final quantityLabel = ing.quantity > 0
             ? '${ing.quantity % 1 == 0 ? ing.quantity.round() : ing.quantity} ${ing.unit}'
             : ing.unit;
@@ -246,8 +268,10 @@ final recipeCostTiersProvider = FutureProvider.autoDispose
             ingredientId: ingredientId,
             ingredientName: ing.name,
             quantityLabel: quantityLabel,
+            rawQuantity: ing.quantity,
+            unit: ing.unit,
             localPrice: finalLocalPrice,
-            domesticPrice: domesticPrice,
+            domesticPrice: finalDomesticPrice,
             aiPrice: aiPrice,
             currency: currency,
             activeSource: activeSource,
@@ -324,8 +348,8 @@ class _RecipeCostTierBreakdownSheetState
 
     final costRequest = RecipeCostRequest.forRecipe(
       widget.recipe,
-      region: personalization.region,
-      currency: personalization.currency,
+      region: personalization.effectiveRegion,
+      currency: personalization.effectiveCurrency,
     );
 
     final breakdownAsync = ref.watch(recipeCostTiersProvider(costRequest));
@@ -456,7 +480,7 @@ class _RecipeCostTierBreakdownSheetState
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Text(
-                            b.quantityLabel,
+                            b.scaledQuantityLabel(widget.scale),
                             style: AppTypography.caption1.copyWith(
                               color: ext.textSecondary,
                             ),
@@ -718,7 +742,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    '$scaledServings porsi',
+                    t.yieldServingsCount(scaledServings),
                     style: AppTypography.caption1.copyWith(
                       color: ext.textSecondary,
                     ),

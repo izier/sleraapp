@@ -181,7 +181,27 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         ),
         data: (baseData) {
           if (!_initialized) {
-            _data = baseData;
+            final inferredRegion = baseData.region.trim().isNotEmpty
+                ? baseData.region.trim()
+                : (UserPersonalization.inferRegionFromCurrency(baseData.currency).isNotEmpty
+                      ? UserPersonalization.inferRegionFromCurrency(baseData.currency)
+                      : UserPersonalization.inferRegionFromLocaleTag(
+                          Localizations.localeOf(context).toLanguageTag(),
+                        ));
+            final resolvedRegion = inferredRegion.isNotEmpty
+                ? inferredRegion
+                : 'Indonesia';
+            _data = baseData.region.trim().isNotEmpty
+                ? baseData
+                : baseData.copyWith(
+                    region: resolvedRegion,
+                    unitSystem: baseData.unitSystem.trim().isNotEmpty
+                        ? baseData.unitSystem
+                        : UserPersonalization.inferUnitsForRegion(resolvedRegion),
+                    currency: baseData.currency.trim().isNotEmpty
+                        ? baseData.currency
+                        : UserPersonalization.inferCurrencyForRegion(resolvedRegion),
+                  );
             _initialized = true;
           }
 

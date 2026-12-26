@@ -9,10 +9,8 @@ import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
 import 'package:slera/features/shopping/domain/services/price_trust_summary.dart';
 import 'package:slera/features/shopping/domain/services/regional_price_index_service.dart';
 import 'package:slera/features/shopping/presentation/providers/shopping_price_estimate_provider.dart';
-import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/widgets/badges/slera_badge.dart';
-import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/shared/widgets/gates/feature_gate.dart';
 import 'package:slera/shared/widgets/layout/slera_card.dart';
 
@@ -68,37 +66,10 @@ class ShoppingSummaryCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: SleraButton.filled(
-                  size: SleraButtonSize.small,
-                  width: double.infinity,
-                  icon: const AppIcon(
-                    AppIcons.addToCart,
-                    size: AppIconSize.xs,
-                  ),
-                  label: t.shoppingExportCart,
-                  onPressed: () {
-                    final uncompletedItems = items
-                        .where((i) => !i.isChecked)
-                        .toList();
-                    if (uncompletedItems.isNotEmpty) {
-                      GroceryCartExportSheet.show(
-                        context,
-                        uncompletedItems,
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-
           if (totalPrice > 0 ||
               (tripEstimateAsync.asData?.value.estimatedItemCount ?? 0) >
-                  0) ...[
+                  0 ||
+              tripEstimateAsync.isLoading) ...[
             const SizedBox(height: AppSpacing.md),
             Divider(height: 1, color: ext.dividerColor),
             const SizedBox(height: AppSpacing.md),
@@ -121,150 +92,235 @@ class ShoppingSummaryCard extends ConsumerWidget {
                 ],
               ),
             ],
-            tripEstimateAsync.maybeWhen(
-              data: (estimate) {
-                final inferredItemCount =
-                    estimate.indexedItemCount + estimate.generatedItemCount;
-                if (inferredItemCount == 0) {
-                  return const SizedBox.shrink();
-                }
-                final label =
-                    estimate.indexedItemCount == 0 &&
-                        estimate.generatedItemCount > 0
-                    ? t.shoppingGeneratedNationalEstimate
-                    : estimate.storeType == 'unknown'
-                    ? t.shoppingRegionalEstimate
-                    : t.shoppingPreferredStoreEstimate;
-                final trustSummary = PriceTrustSummary.fromShoppingTrip(
-                  estimate,
-                );
-                final trustLine = t.shoppingPriceTrustLine(
-                  trustSummary.generatedCount,
-                  trustSummary.indexedCount,
-                  trustSummary.missingCount,
-                  shoppingPriceTrustScope(estimate),
-                  trustSummary.userConfirmedCount,
-                );
-                final minLabel = formatShoppingCurrency(
-                  estimate.totalMin,
-                  estimate.currency,
-                  personalization ?? UserPersonalization.empty(),
-                );
-                final maxLabel = formatShoppingCurrency(
-                  estimate.totalMax,
-                  estimate.currency,
-                  personalization ?? UserPersonalization.empty(),
-                );
-                final range = '$minLabel - $maxLabel';
-                return Padding(
-                  padding: EdgeInsets.only(
-                    top: totalPrice > 0 ? AppSpacing.sm : 0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            if (tripEstimateAsync.asData?.value case final estimate?)
+              Builder(
+                builder: (context) {
+                  final inferredItemCount =
+                      estimate.indexedItemCount + estimate.generatedItemCount;
+                  if (inferredItemCount == 0 && !tripEstimateAsync.isLoading) {
+                    return const SizedBox.shrink();
+                  }
+                  if (inferredItemCount == 0 && tripEstimateAsync.isLoading) {
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        top: totalPrice > 0 ? AppSpacing.sm : 0,
+                      ),
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  label,
-                                  style: AppTypography.caption1Emphasized
-                                      .copyWith(color: ext.textSecondary),
-                                ),
-                                Text(
-                                  '$inferredItemCount '
-                                  '${t.shoppingEstimatedPriceCoverage}',
-                                  style: AppTypography.caption2.copyWith(
-                                    color: ext.textSecondary,
-                                  ),
-                                ),
-                                Text(
-                                  trustLine,
-                                  style: AppTypography.caption2.copyWith(
-                                    color: ext.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  formatShoppingCurrency(
-                                    estimate.totalEstimated,
-                                    estimate.currency,
-                                    personalization ??
-                                        UserPersonalization.empty(),
-                                  ),
-                                  style: AppTypography.headline.copyWith(
-                                    color: ext.priceColor,
-                                  ),
-                                  textAlign: TextAlign.right,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  '${t.shoppingEstimatedRange}: $range',
-                                  style: AppTypography.caption2.copyWith(
-                                    color: ext.textSecondary,
-                                  ),
-                                  textAlign: TextAlign.right,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                          Text(
+                            Localizations.localeOf(context).languageCode == 'id'
+                                ? 'Menghitung estimasi...'
+                                : 'Calculating estimate...',
+                            style: AppTypography.caption1.copyWith(
+                              color: ext.textSecondary,
                             ),
                           ),
                         ],
                       ),
-                      if (estimate.hasBudgetWarning) ...[
-                        const SizedBox(height: AppSpacing.xs),
+                    );
+                  }
+                  final label =
+                      estimate.indexedItemCount == 0 &&
+                          estimate.generatedItemCount > 0
+                      ? t.shoppingGeneratedNationalEstimate
+                      : estimate.storeType == 'unknown'
+                      ? t.shoppingRegionalEstimate
+                      : t.shoppingPreferredStoreEstimate;
+                  final trustSummary = PriceTrustSummary.fromShoppingTrip(
+                    estimate,
+                  );
+                  final trustLine = t.shoppingPriceTrustLine(
+                    trustSummary.generatedCount,
+                    trustSummary.indexedCount,
+                    trustSummary.missingCount,
+                    shoppingPriceTrustScope(estimate),
+                    trustSummary.userConfirmedCount,
+                  );
+                  final minLabel = formatShoppingCurrency(
+                    estimate.totalMin,
+                    estimate.currency,
+                    personalization ?? UserPersonalization.empty(),
+                  );
+                  final maxLabel = formatShoppingCurrency(
+                    estimate.totalMax,
+                    estimate.currency,
+                    personalization ?? UserPersonalization.empty(),
+                  );
+                  final range = '$minLabel - $maxLabel';
+                  final isRefreshing = tripEstimateAsync.isLoading;
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      top: totalPrice > 0 ? AppSpacing.sm : 0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
-                            AppIcon(
-                              AppIcons.warning,
-                              size: AppIconSize.xs,
-                              color: ext.warningText,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: Text(
-                                t.shoppingBudgetWatch,
-                                style: AppTypography.caption2Emphasized
-                                    .copyWith(color: ext.warningText),
+                                label,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: ext.textPrimary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              isRefreshing
+                                  ? (Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'id'
+                                        ? 'Menghitung...'
+                                        : 'Calculating...')
+                                  : formatShoppingCurrency(
+                                      estimate.totalEstimated,
+                                      estimate.currency,
+                                      personalization ??
+                                          UserPersonalization.empty(),
+                                    ),
+                              style: AppTypography.title3Emphasized
+                                  .tabularFigures()
+                                  .copyWith(
+                                    color: isRefreshing
+                                        ? ext.textSecondary
+                                        : ext.priceColor,
+                                  ),
+                              textAlign: TextAlign.right,
                             ),
                           ],
                         ),
-                      ],
-                      if (estimate.hasPrices) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        FeatureGate(
-                          feature: AppFeature.storePriceComparison,
-                          child: _StorePriceSpreadComparison(
-                            estimate: estimate,
-                            personalization: personalization,
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          '$inferredItemCount ${t.shoppingEstimatedPriceCoverage} · ${t.shoppingEstimatedRange}: $range',
+                          style: AppTypography.caption1.copyWith(
+                            color: ext.textSecondary,
                           ),
                         ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          trustLine,
+                          style: AppTypography.caption2.copyWith(
+                            color: ext.textTertiary,
+                          ),
+                        ),
+                        if (estimate.hasBudgetWarning) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _WarningTriangleIcon(
+                                size: 16,
+                                color: ext.warningText,
+                              ),
+                              const SizedBox(width: AppSpacing.xs6),
+                              Expanded(
+                                child: Text(
+                                  t.shoppingBudgetWatch,
+                                  style: AppTypography.caption2Emphasized
+                                      .copyWith(color: ext.warningText),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (estimate.hasPrices) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          FeatureGate(
+                            feature: AppFeature.storePriceComparison,
+                            child: _StorePriceSpreadComparison(
+                              estimate: estimate,
+                              personalization: personalization,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
+                  );
+                },
+              )
+            else if (tripEstimateAsync.isLoading)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: totalPrice > 0 ? AppSpacing.sm : 0,
+                ),
+                child: Text(
+                  Localizations.localeOf(context).languageCode == 'id'
+                      ? 'Menghitung estimasi...'
+                      : 'Calculating estimate...',
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
                   ),
-                );
-              },
-              orElse: () => const SizedBox.shrink(),
-            ),
+                ),
+              ),
           ],
         ],
       ),
     );
   }
+}
+
+class _WarningTriangleIcon extends StatelessWidget {
+  const _WarningTriangleIcon({
+    required this.size,
+    required this.color,
+  });
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _WarningTrianglePainter(color),
+    );
+  }
+}
+
+class _WarningTrianglePainter extends CustomPainter {
+  const _WarningTrianglePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()
+      ..moveTo(w * 0.5, h * 0.12)
+      ..lineTo(w * 0.9, h * 0.86)
+      ..lineTo(w * 0.1, h * 0.86)
+      ..close();
+    canvas.drawPath(path, stroke);
+
+    // Exclamation stem
+    canvas.drawLine(
+      Offset(w * 0.5, h * 0.40),
+      Offset(w * 0.5, h * 0.62),
+      stroke,
+    );
+    // Exclamation dot
+    canvas.drawCircle(
+      Offset(w * 0.5, h * 0.74),
+      w * 0.055,
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _WarningTrianglePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _SummaryStat extends StatelessWidget {

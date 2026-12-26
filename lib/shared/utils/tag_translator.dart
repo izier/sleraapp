@@ -3,6 +3,8 @@ class TagTranslator {
     'Budget': 'Hemat',
     'Quick': 'Cepat',
     'Easy': 'Mudah',
+    'Beginner': 'Pemula',
+    'Homemade': 'Rumahan',
     'Healthy': 'Sehat',
     'Vegan': 'Vegan',
     'Vegetarian': 'Vegetarian',
@@ -82,7 +84,8 @@ class TagTranslator {
   };
 
   static String translate(String tag, String locale) {
-    if (locale == 'id') {
+    final normalized = locale.trim().toLowerCase();
+    if (normalized.startsWith('id')) {
       return _enToId[tag] ?? tag;
     } else {
       return _idToEn[tag] ?? tag;

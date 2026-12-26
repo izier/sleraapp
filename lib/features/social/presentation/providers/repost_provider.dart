@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/firestore/firestore_permission_logger.dart';
+import '../../../../core/utils/latest_intent_coordinator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../plates/presentation/providers/plate_providers.dart';
 import '../../domain/entities/slera_repost.dart';
@@ -52,6 +53,8 @@ class RepostController {
   const RepostController(this._ref);
 
   final Ref _ref;
+  static final LatestIntentCoordinator _repostCoordinator =
+      LatestIntentCoordinator();
 
   Future<bool> toggleRepost({
     required String targetId,
@@ -118,28 +121,60 @@ class RepostController {
         updatedOptimistically = true;
       }
 
-      if (currentlyReposted) {
-        await docRef.delete();
-        return false; // Removed repost
-      } else {
-        final repost = SleraRepost(
-          id: targetId,
-          userId: user.id,
-          userDisplayName: user.displayName.isNotEmpty
-              ? user.displayName
-              : 'Chef',
-          userAvatarUrl: user.avatarUrl,
-          targetId: targetId,
-          targetType: targetType,
-          targetTitle: targetTitle,
-          targetImageUrl: targetImageUrl,
-          originalAuthorId: originalAuthorId,
-          originalAuthorName: originalAuthorName,
-          repostedAt: DateTime.now(),
-        );
-        await docRef.set(repost.toMap());
-        return true; // Added repost
-      }
+      await _repostCoordinator.enqueue(
+        key: 'repost:${user.id}:$targetId',
+        desired: nextReposted,
+        commit: (targetValue) async {
+          if (!targetValue) {
+            await docRef.delete();
+          } else {
+            final repost = SleraRepost(
+              id: targetId,
+              userId: user.id,
+              userDisplayName: user.displayName.isNotEmpty
+                  ? user.displayName
+                  : 'Chef',
+              userAvatarUrl: user.avatarUrl,
+              targetId: targetId,
+              targetType: targetType,
+              targetTitle: targetTitle,
+              targetImageUrl: targetImageUrl,
+              originalAuthorId: originalAuthorId,
+              originalAuthorName: originalAuthorName,
+              repostedAt: DateTime.now(),
+            );
+            await docRef.set(repost.toMap());
+          }
+        },
+        onRollback: (e, st) {
+          if (updatedOptimistically) {
+            if (recipeOverrides != null) {
+              recipeOverrides.update(
+                targetId,
+                (curr) => curr.copyWith(
+                  isReposted: !nextReposted,
+                  repostsDelta: curr.repostsDelta + (nextReposted ? -1 : 1),
+                ),
+              );
+            } else if (postOverrides != null) {
+              postOverrides.update(
+                targetId,
+                (curr) => curr.copyWith(
+                  isReposted: !nextReposted,
+                  repostsDelta: curr.repostsDelta + (nextReposted ? -1 : 1),
+                ),
+              );
+            }
+          }
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'repost',
+            error: e,
+            operation: 'toggleRepost($targetId)',
+            stackTrace: st,
+          );
+        },
+      );
+      return nextReposted;
     } catch (e, st) {
       if (updatedOptimistically) {
         if (recipeOverrides != null) {

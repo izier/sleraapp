@@ -45,7 +45,12 @@ class SleraLiquidAppBar extends StatelessWidget {
           child: SleraLiquidGlass(
             isPill: true,
             height: height,
-            padding: EdgeInsets.symmetric(horizontal: innerHorizontalPadding),
+            padding: EdgeInsets.fromLTRB(
+              leading != null ? 7.0 : innerHorizontalPadding,
+              0.0,
+              trailing != null ? 7.0 : innerHorizontalPadding,
+              0.0,
+            ),
             child: Row(
               children: [
                 ?leading,

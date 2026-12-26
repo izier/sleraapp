@@ -115,19 +115,31 @@ class _StepYouTubeEmbedImplState extends State<StepYouTubeEmbedImpl> {
         'yt-clip-${identityHashCode(this)}-${widget.videoId}-${widget.startSeconds ?? 0}-${widget.endSeconds ?? 0}-${widget.enforceClipEnd}-${widget.replayToken}';
 
     ui_web.platformViewRegistry.registerViewFactory(_viewId, (int id) {
+      final wrapper = web.HTMLDivElement()
+        ..style.position = 'relative'
+        ..style.width = '100%'
+        ..style.height = '100%'
+        ..style.margin = '0'
+        ..style.padding = '0'
+        ..style.overflow = 'hidden'
+        ..style.backgroundColor = '#000';
       final iframe = web.HTMLIFrameElement()
         ..src = embedUrl
         ..style.border = 'none'
+        ..style.position = 'absolute'
+        ..style.top = '0'
+        ..style.left = '0'
         ..style.width = '100%'
         ..style.height = '100%'
+        ..style.display = 'block'
         ..style.pointerEvents = WebEmbedPointerGuard.modalOpen.value
             ? 'none'
             : 'auto'
         ..allow =
-            'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen'
-        ..allowFullscreen = true;
+            'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
       _iframe = iframe;
-      return iframe;
+      wrapper.appendChild(iframe);
+      return wrapper;
     });
   }
 

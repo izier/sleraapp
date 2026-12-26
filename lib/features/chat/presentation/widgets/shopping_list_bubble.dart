@@ -9,11 +9,27 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/ingredient_name_cleaner.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../shopping/domain/entities/shopping_item.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
+import '../../../shopping/presentation/widgets/subwidgets/shopping_summary_card.dart'
+    show formatShoppingCurrency;
 import '../../domain/entities/chat_message.dart';
+
+String _cleanSharedShoppingLine(String raw) {
+  final trimmed = raw.trim();
+  // Remove duplicated consecutive unit tokens like "187.5 g g" -> "187.5 g".
+  final deduped = trimmed.replaceAllMapped(
+    RegExp(r'\b([a-zA-Z]{1,10})\s+\1\b', caseSensitive: false),
+    (m) => m.group(1)!,
+  );
+  return IngredientNameCleaner.displayName(deduped.replaceFirst(' - ', ' '));
+}
 
 class ShoppingListBubble extends ConsumerWidget {
   const ShoppingListBubble({
@@ -33,7 +49,27 @@ class ShoppingListBubble extends ConsumerWidget {
     final title = message.shoppingListTitle ?? t.chatSharedShoppingList;
     final items = message.shoppingListItems;
     final estimatedCost = message.shoppingListEstimatedCost;
-    final currency = message.shoppingListCurrency ?? '\$';
+    final currency = message.shoppingListCurrency ?? 'IDR';
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final liveItems = isCurrentUser
+        ? (ref.watch(shoppingListProvider).asData?.value ??
+              const <ShoppingListItem>[])
+        : const <ShoppingListItem>[];
+
+    ShoppingListItem? findLiveMatch(String line) {
+      if (!isCurrentUser || liveItems.isEmpty) return null;
+      final cleaned = _cleanSharedShoppingLine(line).toLowerCase();
+      for (final li in liveItems) {
+        final liName = IngredientNameCleaner.displayName(li.name).toLowerCase();
+        if (liName.isNotEmpty &&
+            (cleaned == liName || cleaned.endsWith(' $liName'))) {
+          return li;
+        }
+      }
+      return null;
+    }
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 290),
@@ -91,7 +127,13 @@ class ShoppingListBubble extends ConsumerWidget {
             if (estimatedCost != null && estimatedCost > 0) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
-                t.chatEstTotal('$currency${estimatedCost.toStringAsFixed(2)}'),
+                t.chatEstTotal(
+                  formatShoppingCurrency(
+                    estimatedCost,
+                    currency,
+                    personalization,
+                  ),
+                ),
                 style: AppTypography.caption1Emphasized
                     .copyWith(color: ext.successText)
                     .tabularFigures(),
@@ -99,34 +141,54 @@ class ShoppingListBubble extends ConsumerWidget {
             ],
             const SizedBox(height: AppSpacing.sm),
 
-            // Items Preview (up to 5 items shown)
-            ...items
-                .take(5)
-                .map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        AppIcon.svg(
-                          SleraIcons.checkmark_circle,
-                          size: AppIconSize.inline,
-                          color: ext.successText,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            item,
-                            style: AppTypography.subheadline.copyWith(
-                              color: ext.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+            // Items Preview (up to 5 items shown); sender gets live-synced checkboxes
+            ...items.take(5).map((item) {
+              final cleanedItem = _cleanSharedShoppingLine(item);
+              final liveMatch = findLiveMatch(item);
+              final isChecked = liveMatch?.isChecked ?? false;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: InkWell(
+                  borderRadius: AppRadius.xsRadius,
+                  onTap: liveMatch == null
+                      ? null
+                      : () => ref
+                            .read(shoppingListControllerProvider)
+                            .toggleItem(liveMatch.id, !liveMatch.isChecked),
+                  child: Row(
+                    children: [
+                      AppIcon.svg(
+                        liveMatch == null
+                            ? SleraIcons.checkmark_circle
+                            : (isChecked
+                                  ? SleraIcons.checkmark_circleFill
+                                  : SleraIcons.circle),
+                        size: AppIconSize.inline,
+                        color: liveMatch == null || isChecked
+                            ? ext.successText
+                            : ext.textTertiary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          cleanedItem,
+                          style: AppTypography.subheadline.copyWith(
+                            color: isChecked
+                                ? ext.textSecondary
+                                : ext.textPrimary,
+                            decoration: isChecked
+                                ? TextDecoration.lineThrough
+                                : null,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              );
+            }),
 
             if (items.length > 5) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -140,40 +202,51 @@ class ShoppingListBubble extends ConsumerWidget {
 
             const SizedBox(height: AppSpacing.md),
 
-            // Import All Action Button
-            SleraButton.filled(
-              size: SleraButtonSize.small,
-              width: double.infinity,
-              icon: const AppIcon.svg(
-                SleraIcons.arrow_down_docFill,
-                size: AppIconSize.control,
-                color: AppColors.textOnPrimary,
+            if (!isCurrentUser)
+              // Import All Action Button (receiver only)
+              SleraButton.filled(
+                size: SleraButtonSize.small,
+                width: double.infinity,
+                icon: const AppIcon.svg(
+                  SleraIcons.arrow_down_docFill,
+                  size: AppIconSize.control,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: t.chatAddToShopping,
+                onPressed: () async {
+                  final controller = ref.read(shoppingListControllerProvider);
+                  await controller.addItems([
+                    for (final item in items)
+                      () {
+                        final parsed = UnitConverter.parseSmart(
+                          _cleanSharedShoppingLine(item),
+                        );
+                        final qtyLabel = parsed.quantity > 0
+                            ? '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}'
+                            : '';
+                        return (
+                          name: parsed.name.isNotEmpty
+                              ? parsed.name
+                              : _cleanSharedShoppingLine(item),
+                          quantity: qtyLabel,
+                          category: null,
+                          storageType: null,
+                          price: null,
+                          currency: null,
+                          ingredientId: null,
+                          needsMapping: null,
+                        );
+                      }(),
+                  ]);
+                  if (context.mounted) {
+                    SleraToast.success(
+                      context,
+                      t.chatImportedShoppingList(items.length),
+                      openRoute: '${RouteNames.kitchen}?tab=shopping',
+                    );
+                  }
+                },
               ),
-              label: t.chatAddToShopping,
-              onPressed: () async {
-                final controller = ref.read(shoppingListControllerProvider);
-                await controller.addItems([
-                  for (final item in items)
-                    (
-                      name: item,
-                      quantity: '',
-                      category: null,
-                      storageType: null,
-                      price: null,
-                      currency: null,
-                      ingredientId: null,
-                      needsMapping: null,
-                    ),
-                ]);
-                if (context.mounted) {
-                  SleraToast.success(
-                    context,
-                    t.chatImportedShoppingList(items.length),
-                    openRoute: '${RouteNames.kitchen}?tab=shopping',
-                  );
-                }
-              },
-            ),
           ],
         ),
       ),

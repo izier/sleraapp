@@ -8,7 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
+import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
 
 class KitchenToolsSheet extends ConsumerWidget {
   const KitchenToolsSheet({super.key});
@@ -50,18 +50,20 @@ class KitchenToolsSheet extends ConsumerWidget {
                 ),
                 child: Center(
                   child: AppIcon(
-                    AppIcons.cook,
+                    AppIcons.search,
                     size: AppIconSize.control,
                     color: ext.textPrimary,
                   ),
                 ),
               ),
-              title: t.pantryChefBannerTitle,
-              subtitle: t.pantryChefBannerSubtitle,
+              title: t.openFoodFactsSearch,
+              subtitle: Localizations.localeOf(context).languageCode.startsWith('id')
+                  ? 'Cari produk kemasan & informasi gizi'
+                  : 'Search packaged foods & nutrition facts',
               showChevron: true,
               onTap: () {
                 Navigator.pop(context);
-                PantryChefSheet.show(context);
+                OpenFoodFactsSearchSheet.show(context);
               },
             ),
             SleraListTile(

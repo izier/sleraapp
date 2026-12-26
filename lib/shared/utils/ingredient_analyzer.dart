@@ -232,6 +232,7 @@ class IngredientAnalyzer {
       'carrot',
       'potato',
       'apple',
+      'apel',
       'banana',
       'orange',
       'lemon',

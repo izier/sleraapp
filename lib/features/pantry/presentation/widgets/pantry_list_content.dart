@@ -12,6 +12,8 @@ import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/auth_action_guard.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/ingredient_analyzer.dart';
+import '../../../../shared/utils/ingredient_name_cleaner.dart';
 import '../../../../shared/utils/kitchen_quantity_stepper.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
@@ -54,6 +56,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     this.topSpacerHeight = 0,
     this.showInlineActions = false,
     this.onScanBarcode,
+    this.onScanReceipt,
     this.primary,
   });
 
@@ -65,6 +68,9 @@ class PantryListContent extends ConsumerStatefulWidget {
 
   /// Callback triggered when tapping the scan barcode button.
   final VoidCallback? onScanBarcode;
+
+  /// Callback triggered from the unified add sheet to scan a grocery receipt.
+  final VoidCallback? onScanReceipt;
 
   /// Overrides whether the internal lists attach to the route's primary scroll
   /// controller. Useful when multiple pantry/shopping lists share one screen.
@@ -79,6 +85,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     BuildContext context,
     WidgetRef ref, {
     String? initialBarcode,
+    VoidCallback? onScanReceipt,
   }) async {
     final t = AppLocalizations.of(context)!;
     if (!requireSignedInUser(context, ref)) {
@@ -94,6 +101,17 @@ class PantryListContent extends ConsumerStatefulWidget {
       useNavbarPadding: true,
       unitOptions: _allUnits,
       initialBarcode: initialBarcode,
+      onVoiceTap: () => runKitchenVoiceAddFlow(
+        context,
+        ref,
+        isShopping: false,
+      ),
+      onBatchTextTap: () => runKitchenTextBatchAddFlow(
+        context,
+        ref,
+        isShopping: false,
+      ),
+      onReceiptTap: onScanReceipt,
     );
 
     if (data == null || !context.mounted) return;
@@ -105,6 +123,47 @@ class PantryListContent extends ConsumerStatefulWidget {
               : (data.status! > 0.2
                     ? ConfidenceLevel.medium
                     : ConfidenceLevel.empty));
+
+    final batch = data.batchItems;
+    if (batch != null && batch.length > 1) {
+      try {
+        final householdId = await resolvePantryHouseholdId(user);
+        final repo = ref.read(pantryRepositoryProvider);
+        for (final entry in batch) {
+          await repo.appendSmartParseAdd(
+            userId: user.id,
+            householdId: householdId,
+            actorUserId: user.id,
+            draft: (
+              name: entry.name.toLowerCase(),
+              amount: entry.quantity,
+              unit: entry.unit,
+              confidence: confidence,
+            ),
+            status: entry.status,
+            category: entry.category,
+            storageType: entry.storageType,
+            shelfLifeDays: entry.shelfLifeDays,
+            locationLabel: entry.locationLabel,
+            price: entry.price,
+            currency: entry.currency,
+            city: entry.city,
+            district: entry.district,
+            subdistrict: entry.subdistrict,
+            barcode: initialBarcode,
+          );
+        }
+        if (context.mounted) {
+          SleraToast.success(context, t.pantryItemAdded);
+        }
+      } catch (e, st) {
+        debugPrint('[PantryListContent] showAddSheet batch error: $e\n$st');
+        if (context.mounted) {
+          SleraToast.error(context, t.errorSomethingWentWrong);
+        }
+      }
+      return;
+    }
 
     try {
       final householdId = await resolvePantryHouseholdId(user);
@@ -876,171 +935,43 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         Row(
                           children: [
                             Expanded(child: buildSearchField()),
-                            SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
-                            if (isSelectionMode)
-                              ...buildSelectionActions()
-                            else if (isMini) ...[
-                              SleraIconButton.tonal(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.add,
-                                tooltip: t.pantryAddSheetTitle,
-                                onPressed: () =>
-                                    PantryListContent.showAddSheet(context, ref),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              SleraHeaderPopupButton<String>(
-                                size: SleraIconButtonSize.small,
-                                appIcon: AppIcons.more,
-                                tooltip: t.menu,
-                                onSelected: (value) {
-                                  switch (value) {
-                                    case 'voice':
-                                      runKitchenVoiceAddFlow(
-                                        context,
-                                        ref,
-                                        isShopping: false,
-                                      );
-                                      break;
-                                    case 'batch':
-                                      runKitchenTextBatchAddFlow(
-                                        context,
-                                        ref,
-                                        isShopping: false,
-                                      );
-                                      break;
-                                    case 'share':
-                                      if (rawLines.isNotEmpty) {
-                                        ShareToChatSheet.show(
-                                          context,
-                                          content: ShareableShoppingListContent(
-                                            title: t.pantry,
-                                            items: rawLines
-                                                .map(
-                                                  (l) =>
-                                                      '${l.displayName} (${l.quantityValue} ${l.quantityUnit})',
-                                                )
-                                                .toList(),
-                                          ),
-                                        );
-                                      }
-                                      break;
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem<String>(
-                                    value: 'voice',
-                                    child: Row(
-                                      children: [
-                                        AppIcon(
-                                          AppIcons.mic,
-                                          size: AppIconSize.inline,
-                                          color: ext.textPrimary,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            t.voiceItemTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: 'batch',
-                                    child: Row(
-                                      children: [
-                                        AppIcon(
-                                          AppIcons.docText,
-                                          size: AppIconSize.inline,
-                                          color: ext.textPrimary,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            t.textBatchAddTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (rawLines.isNotEmpty)
-                                    PopupMenuItem<String>(
-                                      value: 'share',
-                                      child: Row(
-                                        children: [
-                                          AppIcon(
-                                            AppIcons.send,
-                                            size: AppIconSize.inline,
-                                            color: ext.textPrimary,
-                                          ),
-                                          const SizedBox(width: AppSpacing.sm),
-                                          Expanded(
-                                            child: Text(
-                                              t.shareListToChat,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
+                            if (isSelectionMode) ...[
+                              SizedBox(width: isMini ? AppSpacing.xs : AppSpacing.sm),
+                              ...buildSelectionActions(),
                             ] else ...[
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.mic,
-                                tooltip: t.voiceItemTitle,
-                                onPressed: () => runKitchenVoiceAddFlow(
-                                  context,
-                                  ref,
-                                  isShopping: false,
+                              if (rawLines.isNotEmpty) ...[
+                                SizedBox(width: actionGap),
+                                SleraIconButton.tonal(
+                                  size: actionButtonSize,
+                                  appIcon: AppIcons.send,
+                                  tooltip: t.shareListToChat,
+                                  onPressed: () {
+                                    ShareToChatSheet.show(
+                                      context,
+                                      content: ShareableShoppingListContent(
+                                        title: t.pantry,
+                                        items: rawLines
+                                            .map(
+                                              (l) =>
+                                                  '${IngredientNameCleaner.displayName(l.displayName)} (${l.quantityValue} ${l.quantityUnit})',
+                                            )
+                                            .toList(),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                              SizedBox(width: actionGap),
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.docText,
-                                tooltip: t.textBatchAddTitle,
-                                onPressed: () => runKitchenTextBatchAddFlow(
-                                  context,
-                                  ref,
-                                  isShopping: false,
-                                ),
-                              ),
-                              SizedBox(width: actionGap),
-                              SleraIconButton.tonal(
-                                size: actionButtonSize,
-                                appIcon: AppIcons.send,
-                                tooltip: t.shareListToChat,
-                                onPressed: rawLines.isEmpty
-                                    ? null
-                                    : () {
-                                        ShareToChatSheet.show(
-                                          context,
-                                          content: ShareableShoppingListContent(
-                                            title: t.pantry,
-                                            items: rawLines
-                                                .map(
-                                                  (l) =>
-                                                      '${l.displayName} (${l.quantityValue} ${l.quantityUnit})',
-                                                )
-                                                .toList(),
-                                          ),
-                                        );
-                                      },
-                              ),
+                              ],
                               SizedBox(width: actionGap),
                               SleraIconButton.tonal(
                                 size: actionButtonSize,
                                 appIcon: AppIcons.add,
                                 tooltip: t.pantryAddSheetTitle,
                                 onPressed: () =>
-                                    PantryListContent.showAddSheet(context, ref),
+                                    PantryListContent.showAddSheet(
+                                      context,
+                                      ref,
+                                      onScanReceipt: widget.onScanReceipt,
+                                    ),
                               ),
                             ],
                           ],
@@ -1112,7 +1043,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                                 appIcon: AppIcons.add,
                                 tooltip: t.pantryAddSheetTitle,
                                 onPressed: () =>
-                                    PantryListContent.showAddSheet(context, ref),
+                                    PantryListContent.showAddSheet(
+                                      context,
+                                      ref,
+                                      onScanReceipt: widget.onScanReceipt,
+                                    ),
                               ),
                             ],
                           ),
@@ -1473,7 +1408,14 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   List<MapEntry<String, List<PantryLine>>> _getGroups(List<PantryLine> lines) {
     final groups = <String, List<PantryLine>>{};
     for (final line in lines) {
-      final key = _groupBy == 'Category' ? line.category : line.storageType;
+      final rawCategory = line.category.trim();
+      final effectiveCategory =
+          (rawCategory.isEmpty || rawCategory.toLowerCase() == 'other')
+              ? IngredientAnalyzer.analyze(line.displayName).category
+              : rawCategory;
+      final key = _groupBy == 'Category'
+          ? effectiveCategory
+          : line.storageType;
       groups.putIfAbsent(key, () => []).add(line);
     }
     final sortedEntries = groups.entries.toList()

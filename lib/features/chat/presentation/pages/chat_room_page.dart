@@ -1016,9 +1016,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     );
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: !widget.embedded,
       appBar: SleraDesktopAppBar(
         automaticallyImplyLeading: false,
+        includeTopSafeArea: !widget.embedded,
         sidePadding: isMini ? AppSpacing.sm : AppSpacing.screenPadding,
         actionGap: isMini ? AppSpacing.xs : AppSpacing.sm,
         leading: isSelectionMode
@@ -2681,7 +2682,11 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
         widget.message.mediaUrls.isEmpty &&
         widget.message.audioUrl == null;
 
-    final isUnencapsulated = !isRegularText;
+    final hasCaptionMedia =
+        (isSingleMedia || isMediaGroup) &&
+        widget.message.text.trim().isNotEmpty;
+
+    final isUnencapsulated = !isRegularText && !hasCaptionMedia;
 
     return AnimatedBuilder(
       animation: _highlightController,
@@ -2699,7 +2704,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             horizontal: SleraBreakpoints.contentSidePaddingForWidth(
               MediaQuery.sizeOf(context).width,
             ),
-            vertical: 2,
+            vertical: 4,
           ),
           child: child,
         );
@@ -3011,7 +3016,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
     final currentUserId = ref.watch(currentUserIdProvider);
 
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.sm),
       child: Wrap(
         spacing: AppSpacing.xs,
         runSpacing: AppSpacing.xs,
@@ -5577,11 +5582,11 @@ class _ElevatedMessageActionModal extends StatelessWidget {
     final ext = AppThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Material(
-      color: AppColors.transparent,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: SafeArea(
+    final isMobileWeb =
+        kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    final modalBody = SafeArea(
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: () => Navigator.of(context, rootNavigator: true).pop(),
@@ -5988,8 +5993,18 @@ class _ElevatedMessageActionModal extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
+        );
+    return Material(
+      color: AppColors.transparent,
+      child: isMobileWeb
+          ? ColoredBox(
+              color: AppColors.black.withValues(alpha: 0.72),
+              child: modalBody,
+            )
+          : BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: modalBody,
+            ),
     );
   }
 }

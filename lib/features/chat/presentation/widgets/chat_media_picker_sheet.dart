@@ -14,6 +14,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/ingredient_name_cleaner.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -63,10 +64,8 @@ class ChatMediaPickerSheet extends ConsumerStatefulWidget {
   final String? roomId;
 
   static Future<ChatMediaPickerResult?> show(BuildContext context, {String? roomId}) {
-    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<ChatMediaPickerResult>(
       context: context,
-      title: t.tabMedia,
       scrollable: false,
       maxHeightFactor: 0.88,
       child: ChatMediaPickerSheet(roomId: roomId),
@@ -379,9 +378,18 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
       builder: (context, ref, _) {
         final user = ref.watch(authStateProvider).value;
         if (user == null) return const Center(child: AppleLoadingIndicator());
-        final recipesAsync = ref.watch(userRecipesProvider(user.id));
-        return recipesAsync.when(
-          data: (recipes) {
+        final myRecipesAsync = ref.watch(userRecipesProvider(user.id));
+        final allRecipesAsync = ref.watch(allSearchableRecipesProvider);
+        return myRecipesAsync.when(
+          data: (myRecipes) {
+            final allRecipes = allRecipesAsync.asData?.value ?? const [];
+            final seen = <String>{};
+            final recipes = [
+              for (final r in myRecipes)
+                if (seen.add(r.id)) r,
+              for (final r in allRecipes)
+                if (seen.add(r.id)) r,
+            ];
             if (recipes.isEmpty) {
               return AppEmptyState.empty(
                 iconPair: AppIcons.recipes,
@@ -462,10 +470,14 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       onPressed: () {
                         if (widget.roomId != null) {
                           final allFormatted = items.map((i) {
-                            final qty = i.quantityUnit.isNotEmpty
-                                ? '${i.quantity} ${i.quantityUnit}'
-                                : i.quantity;
-                            return '$qty - ${i.name}';
+                            final qty = _formatChatShoppingQty(
+                              i.quantity,
+                              i.quantityUnit,
+                            );
+                            final name = IngredientNameCleaner.displayName(
+                              i.name,
+                            );
+                            return qty.isNotEmpty ? '$qty $name' : name;
                           }).toList();
                           ref.read(chatControllerProvider).shareShoppingList(
                                 roomId: widget.roomId!,
@@ -483,9 +495,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      final qtyStr = item.quantityUnit.isNotEmpty
-                          ? '${item.quantity} ${item.quantityUnit}'
-                          : item.quantity;
+                      final qtyStr = _formatChatShoppingQty(
+                        item.quantity,
+                        item.quantityUnit,
+                      );
+                      final displayName = IngredientNameCleaner.displayName(
+                        item.name,
+                      );
                       return SleraListTile(
                         leading: item.isChecked
                             ? AppIcon(
@@ -497,14 +513,18 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                 AppIcons.circle,
                                 color: ext.textTertiary,
                               ),
-                        title: item.name,
+                        title: displayName,
                         subtitle: qtyStr,
                         onTap: () {
                           if (widget.roomId != null) {
                             ref.read(chatControllerProvider).shareShoppingList(
                                   roomId: widget.roomId!,
-                                  title: item.name,
-                                  items: ['$qtyStr - ${item.name}'],
+                                  title: displayName,
+                                  items: [
+                                    qtyStr.isNotEmpty
+                                        ? '$qtyStr $displayName'
+                                        : displayName,
+                                  ],
                                 );
                             Navigator.of(context).pop();
                           }
@@ -521,6 +541,19 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
         );
       },
     );
+  }
+
+  String _formatChatShoppingQty(String rawQty, String rawUnit) {
+    final qty = rawQty.trim();
+    final unit = rawUnit.trim();
+    if (qty.isEmpty) return unit;
+    if (unit.isEmpty) return qty;
+    final lowerQty = qty.toLowerCase();
+    final lowerUnit = unit.toLowerCase();
+    if (lowerQty.endsWith(' $lowerUnit') || lowerQty == lowerUnit) {
+      return qty;
+    }
+    return '$qty $unit';
   }
 
   String _formatDuration(int seconds) {
@@ -616,46 +649,49 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                   ),
                   const Spacer(),
 
-                  // More Menu Sheet
-                  SleraIconButton.ghost(
-                    appIcon: AppIcons.more,
-                    tooltip: t.moreOptionsTooltip,
-                    onPressed: () {
-                      AppBottomSheet.showActionMenu(
-                        context: context,
-                        items: [
-                          SleraActionSheetItem(
-                            title: t.chooseAppToOpen,
-                            appIcon: AppIcons.folder,
-                            onTap: _pickWithSystemAppChooser,
-                          ),
-                          SleraActionSheetItem(
-                            title: _sendInHighQuality
-                                ? t.highQualityActive
-                                : t.sendInHighQuality,
-                            appIcon: _sendInHighQuality
-                                ? AppIcons.verifiedSeal
-                                : AppIcons.aiSparkles,
-                            selected: _sendInHighQuality,
-                            iconColor: _sendInHighQuality
-                                ? ext.primaryText
-                                : null,
-                            onTap: () {
-                              setState(
-                                () => _sendInHighQuality = !_sendInHighQuality,
-                              );
-                              SleraToast.info(
-                                context,
-                                _sendInHighQuality
-                                    ? t.highQualitySendingEnabled
-                                    : t.standardCompressionEnabled,
-                              );
-                            },
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                  if (_selectedCategoryIndex <= 1)
+                    SleraIconButton.ghost(
+                      appIcon: AppIcons.more,
+                      tooltip: t.moreOptionsTooltip,
+                      onPressed: () {
+                        AppBottomSheet.showActionMenu(
+                          context: context,
+                          items: [
+                            SleraActionSheetItem(
+                              title: t.chooseAppToOpen,
+                              appIcon: AppIcons.folder,
+                              onTap: _pickWithSystemAppChooser,
+                            ),
+                            SleraActionSheetItem(
+                              title: _sendInHighQuality
+                                  ? t.highQualityActive
+                                  : t.sendInHighQuality,
+                              appIcon: _sendInHighQuality
+                                  ? AppIcons.verifiedSeal
+                                  : AppIcons.aiSparkles,
+                              selected: _sendInHighQuality,
+                              iconColor: _sendInHighQuality
+                                  ? ext.primaryText
+                                  : null,
+                              onTap: () {
+                                setState(
+                                  () =>
+                                      _sendInHighQuality = !_sendInHighQuality,
+                                );
+                                SleraToast.info(
+                                  context,
+                                  _sendInHighQuality
+                                      ? t.highQualitySendingEnabled
+                                      : t.standardCompressionEnabled,
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    )
+                  else
+                    const SizedBox(width: 40),
                 ],
               ),
             ),
@@ -1035,28 +1071,24 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         )),
             ),
 
-            // Bottom Category Navigation Tabs (Medias, Files, Location, Recipe, Shopping, Checklist, Poll)
+            // Bottom Category Navigation Tabs (pill-styled matching Slera DS)
             Container(
               decoration: BoxDecoration(
                 color: ext.cardColor,
                 border: Border(
-                  top: BorderSide(
-                    color: ext.borderHairline,
-                  ),
+                  top: BorderSide(color: ext.borderHairline),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Builder(
-                builder: (context) {
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
                         _BottomActionTab(
                           icon: AppIcons.gallery,
                           label: t.chatMediaTab,
@@ -1107,14 +1139,12 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
   }
 }
 
@@ -1184,23 +1214,34 @@ class _BottomActionTab extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
-        child: Column(
+      child: AnimatedContainer(
+        duration: AppAnimations.fast,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: isActive ? ext.tonalBg : AppColors.transparent,
+          borderRadius: AppRadius.pillRadius,
+          border: Border.all(
+            color: isActive ? ext.tonalBorder : AppColors.transparent,
+          ),
+        ),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             AppIcon(
               icon,
               selected: isActive,
-              size: 22,
+              size: AppIconSize.inline,
               color: isActive ? activeColor : inactiveColor,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(width: AppSpacing.xs),
             Text(
               label,
               style: (isActive
-                      ? AppTypography.caption2Emphasized
-                      : AppTypography.caption2)
+                      ? AppTypography.caption1Emphasized
+                      : AppTypography.caption1)
                   .copyWith(color: isActive ? activeColor : inactiveColor),
             ),
           ],

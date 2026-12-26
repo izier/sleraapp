@@ -19,7 +19,8 @@
 | **Core Differentiator** | **Legal, ToS-safe social & web recipe capture**: official YouTube, TikTok (`player/v1`), and Instagram (`/embed/captioned/`) step video embeds + 1-tap guided fallback (30 MB / 3 min local video upload / screenshots / caption paste); imported recipes default to `private`; third-party scrapers and duplicate client social scrapers removed. |
 | **Multi-Input Pantry** | **Zero receipt lock-in**: users fill their pantry via 2-step first-run onboarding + starter staples, **1-tap Pantry Stock Toggle** on recipe ingredients, **free Voice Capture** (all tiers), quick paste/text batch add, barcode scan, manual entry, and optional **3-tier global receipt OCR** (camera + gallery image). |
 | **Scoped Household Chat** | Lightweight in-app utility in the Home top bar for sharing recipes and lists without leaving Slera (**not** competing with WhatsApp/Telegram; WebRTC calls & ephemeral media parked in [`deferred_features/`](./deferred_features/README.md)). |
-| **Monetization Brand** | **Slera Sparks** (`10` Free / `60` Plus / `180` Pro monthly, rollover packs `+25`/`+75`, regional paywall emphasis, ad-free cooking). Pre-release native/rewarded ad units default off (`feature_ads_enabled = "false"` in [`remote_config.json`](./remote_config.json)) until store IDs are published. Backend Firestore collections retain `ai_credit_accounts` for schema compatibility. |
+| **Monetization Brand** | **Slera Sparks** (`15` Free / `120` Plus / `300` Pro monthly, rollover packs `+25`/`+75`, regional paywall emphasis, ad-free cooking). Pre-release native/rewarded ad units default off (`feature_ads_enabled = "false"` in [`remote_config.json`](./remote_config.json)) until store IDs are published. Backend Firestore collections retain `ai_credit_accounts` for schema compatibility. |
+| **Seamless Guest Access** | First-time visitors enter automatically via **Firebase Anonymous Auth** with free non-AI kitchen features and **1 backend-enforced guest AI preview** (hardened via `guest_device_quotas` hashed token + fingerprint/IP-prefix ledger, App Check, and `feature_guest_ai_enabled` Remote Config kill-switch). Linking Google or Email/Password upgrades the `uid` with zero data loss, offers a **3-option account conflict flow** (merge guest data / sign in without merging / cancel), and cleans up inactive guests after **180 days (6 months)** via daily cron (`cleanupinactiveguests`). |
 | **Parked Modules & Dormant Flags** | Unused Horizon 2/3 prototypes are parked outside the active build in [`deferred_features/`](./deferred_features/README.md) (`chat_calls`, `chat_ephemeral`, `bites_video_feed`, `b2b_catering`, `market_radar`, `messaging_receipt_bot`) with kill-switches in [`remote_config.json`](./remote_config.json) & [`FeatureFlags`](./lib/app/config/feature_flags.dart). |
 
 ## Strategic Positioning
@@ -134,18 +135,16 @@ slera/
 
 1. **Clone & Install Dependencies**:
    ```bash
-   git clone https://github.com/your-username/slera.git
+   git clone https://github.com/izier/Bumbu.git slera
    cd slera
    flutter pub get
+   npm --prefix functions install
    ```
 
-2. **Configure Environment File**:
-   Copy `.env.example` to `.env` and fill in your Firebase credentials:
-   ```env
-   FIREBASE_PROJECT_ID=slera-production
-   API_BASE_URL=https://us-central1-slera-production.cloudfunctions.net
-   AI_SERVICE_ENDPOINT=https://firebase.google.com/docs/ai
-   ```
+2. **Configure Firebase & Environment**:
+   - Connect to your own Firebase project (`sleraapp` for production; keep `firebase_options.dart`, `google-services.json`, `GoogleService-Info.plist`, and signing keystores strictly local and gitignored).
+   - Enable **Anonymous**, **Email/Password**, and **Google** providers in Firebase Authentication.
+   - Copy `.env.example` to `.env` for local overrides and configure `GEMINI_API_KEY` as a Firebase Secret (`firebase functions:secrets:set GEMINI_API_KEY`).
 
 3. **Generate Localizations**:
    ```bash
@@ -157,10 +156,17 @@ slera/
    flutter run
    ```
 
-5. **Run Test Suite**:
+5. **Run Tests & Checks**:
    ```bash
    flutter test
+   npm --prefix functions run lint
+   npm --prefix functions test
    ```
+
+## Security & Privacy Notes
+
+- Never commit `.env`, `*.jks`, `*.keystore`, `android/key.properties`, `serviceAccountKey*.json`, `google-services.json`, `GoogleService-Info.plist`, or `lib/firebase_options.dart`.
+- Client writes to guest quota and subscription tier fields (`isGuest`, `guestAiUsed`, `guestAiLimit`, `tier`, `subscriptionTier`) and `guest_device_quotas` are blocked in [`firestore.rules`](./firestore.rules).
 
 ---
 
