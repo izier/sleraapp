@@ -40,7 +40,7 @@ class OnboardingFlowPage extends ConsumerStatefulWidget {
 }
 
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
-  static int _totalStepsFor(bool isFromSettings) => isFromSettings ? 10 : 2;
+  static int _totalStepsFor(bool isFromSettings) => 10;
 
   final PageController _pageController = PageController();
   final Set<String> _selectedStaples = {};
@@ -279,8 +279,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     controller: _pageController,
                     physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (i) => setState(() => _currentStep = i),
-                    children: isFromSettings
-                        ? [
+                    children: [
                             _RegionStep(
                               region: _data.region,
                               city: _data.city ?? '',
@@ -384,45 +383,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                               onMealFocusChanged: (v) => setState(
                                 () => _data = _data.copyWith(
                                   mealFocus: v.toList(),
-                                ),
-                              ),
-                            ),
-                            _KitchenStaplesStep(
-                              selectedStaples: _selectedStaples,
-                              onChanged: (v) => setState(() {
-                                _selectedStaples
-                                  ..clear()
-                                  ..addAll(v);
-                              }),
-                            ),
-                          ]
-                        : [
-                            _QuickSetupStep(
-                              region: _data.region,
-                              dietaryPreferences:
-                                  _data.dietaryPreferences.toSet(),
-                              allergies: _data.allergies.toSet(),
-                              onRegionChanged: (v) => setState(
-                                () => _data = _data.copyWith(
-                                  region: v,
-                                  unitSystem:
-                                      UserPersonalization.inferUnitsForRegion(
-                                        v,
-                                      ),
-                                  currency:
-                                      UserPersonalization.inferCurrencyForRegion(
-                                        v,
-                                      ),
-                                ),
-                              ),
-                              onDietaryChanged: (v) => setState(
-                                () => _data = _data.copyWith(
-                                  dietaryPreferences: v.toList(),
-                                ),
-                              ),
-                              onAllergiesChanged: (v) => setState(
-                                () => _data = _data.copyWith(
-                                  allergies: v.toList(),
                                 ),
                               ),
                             ),
@@ -561,111 +521,6 @@ class _StepContainer extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _QuickSetupStep extends StatelessWidget {
-  const _QuickSetupStep({
-    required this.region,
-    required this.dietaryPreferences,
-    required this.allergies,
-    required this.onRegionChanged,
-    required this.onDietaryChanged,
-    required this.onAllergiesChanged,
-  });
-
-  final String region;
-  final Set<String> dietaryPreferences;
-  final Set<String> allergies;
-  final ValueChanged<String> onRegionChanged;
-  final ValueChanged<Set<String>> onDietaryChanged;
-  final ValueChanged<Set<String>> onAllergiesChanged;
-
-  static const _quickDietary = [
-    'Halal',
-    'Vegetarian',
-    'Vegan',
-    'Gluten-Free',
-    'Dairy-Free',
-    'High Protein',
-    'Low Carb',
-  ];
-
-  static const _quickAllergies = [
-    'Peanuts',
-    'Tree Nuts',
-    'Seafood',
-    'Soy',
-    'Egg',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final ext = AppThemeExtension.of(context);
-
-    return _StepContainer(
-      title: t.onboardingQuickSetupTitle,
-      subtitle: t.onboardingQuickSetupSubtitle,
-      useCenter: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            t.onboardingQuickRegionLabel,
-            style: AppTypography.subheadlineEmphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: _RegionStep._regions.map((r) {
-              return SleraFilterChip(
-                label: _regionLabel(t, r),
-                selected: region == r,
-                onSelected: () => onRegionChanged(r),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            t.onboardingQuickDietaryLabel,
-            style: AppTypography.subheadlineEmphasized.copyWith(
-              color: ext.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final d in _quickDietary)
-                SleraFilterChip(
-                  label: _dietaryLabel(t, d),
-                  selected: dietaryPreferences.contains(d),
-                  onSelected: () {
-                    final next = Set<String>.from(dietaryPreferences);
-                    next.contains(d) ? next.remove(d) : next.add(d);
-                    onDietaryChanged(next);
-                  },
-                ),
-              for (final a in _quickAllergies)
-                SleraFilterChip(
-                  label: _allergyLabel(t, a),
-                  selected: allergies.contains(a),
-                  onSelected: () {
-                    final next = Set<String>.from(allergies);
-                    next.contains(a) ? next.remove(a) : next.add(a);
-                    onAllergiesChanged(next);
-                  },
-                ),
-            ],
-          ),
-        ],
       ),
     );
   }

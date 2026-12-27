@@ -8309,4 +8309,100 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get perServingShort => 'porsi';
+
+  @override
+  String get guestBannerShort => 'Tamu · 1 pratinjau AI';
+
+  @override
+  String get guestBannerFull => 'Sesi Tamu · 1 pratinjau AI gratis';
+
+  @override
+  String get guestSaveProgressCta => 'Simpan / Daftar';
+
+  @override
+  String get guestUpgradeTitleBanner => 'Simpan progresmu';
+
+  @override
+  String get guestUpgradeTitleLimit => 'Pratinjau AI tamu sudah dipakai';
+
+  @override
+  String get guestUpgradeTitleDisabled => 'Buat akun gratis';
+
+  @override
+  String get guestUpgradeTitleConflict => 'Akun sudah terdaftar';
+
+  @override
+  String get guestUpgradeBodyBanner => 'Daftar gratis dengan Google atau Email untuk menyimpan resep dan isi dapurmu secara permanen.';
+
+  @override
+  String get guestUpgradeBodyLimit => 'Kamu sudah memakai 1 pratinjau AI gratis untuk tamu. Daftar gratis agar semua resep dan data dapurmu tetap tersimpan tanpa hilang.';
+
+  @override
+  String get guestUpgradeBodyDisabled => 'Pratinjau AI tamu sedang tidak tersedia. Buat akun gratis untuk melanjutkan.';
+
+  @override
+  String get guestUpgradeBodyConflict => 'Akun ini sudah ada di Slera. Pilih apakah kamu ingin menggabungkan resep dan data tamu ke akun tersebut, masuk tanpa menggabungkan, atau memakai email lain.';
+
+  @override
+  String get guestUpgradeContinueGoogle => 'Lanjutkan dengan Google';
+
+  @override
+  String get guestUpgradePasswordHint => 'Minimal 8 karakter';
+
+  @override
+  String get guestUpgradeSubmitCreate => 'Daftar & simpan data';
+
+  @override
+  String get guestUpgradeSubmitSignin => 'Masuk & gabungkan data tamu';
+
+  @override
+  String get guestConflictMerge => 'Masuk & gabungkan data tamu';
+
+  @override
+  String get guestConflictSwitch => 'Masuk tanpa menggabungkan';
+
+  @override
+  String get guestConflictCancel => 'Gunakan email lain / Batal';
+
+  @override
+  String get guestAccountCardTitle => 'Sesi Tamu Aktif';
+
+  @override
+  String get guestAccountCardBody => 'Tautkan Google atau Email & Kata sandi untuk menyimpan resep, stok dapur, dan daftar belanjamu secara permanen.';
+
+  @override
+  String get guestLogoutWarning => 'Keluar dari sesi tamu yang belum ditautkan akan menghapus akses ke data di perangkat ini. Lanjutkan?';
+
+  @override
+  String get guestNotNow => 'Nanti saja';
+
+  @override
+  String get guestInvalidEmail => 'Masukkan alamat email yang valid.';
+
+  @override
+  String get guestWeakPassword => 'Gunakan kata sandi minimal 8 karakter.';
+
+  @override
+  String get imageContextCopyImage => 'Salin gambar';
+
+  @override
+  String get imageContextCopyLink => 'Salin tautan gambar';
+
+  @override
+  String get imageContextOpenTab => 'Buka gambar di tab baru';
+
+  @override
+  String get imageCopiedSuccess => 'Gambar disalin';
+
+  @override
+  String get imageLinkCopiedSuccess => 'Tautan gambar disalin';
+
+  @override
+  String get slugNotFoundTitle => 'Halaman tidak ditemukan';
+
+  @override
+  String get slugNotFoundSubtitle => 'Pengguna atau resep tersebut tidak ditemukan.';
+
+  @override
+  String get backToHome => 'Kembali ke Beranda';
 }

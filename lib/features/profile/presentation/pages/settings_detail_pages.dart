@@ -37,6 +37,7 @@ import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/guest_upgrade_modal.dart';
 import '../../../auth/presentation/utils/auth_error_localizer.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../cooking/presentation/widgets/cooking_voice_commands_help_sheet.dart';
@@ -109,15 +110,26 @@ class AccountSettingsPage extends ConsumerWidget {
               showChevron: true,
               onTap: () => context.push(RouteNames.editProfile),
             ),
-            SleraListTile(
-              leadingIcon: user?.emailVerified == true
-                  ? AppIcons.verifiedSeal
-                  : AppIcons.warning,
-              title: user?.email ?? t.notAuthenticated,
-              subtitle: user?.emailVerified == true
-                  ? t.settingsEmailVerified
-                  : t.verifyEmail,
-            ),
+            if (user?.isGuest == true)
+              SleraListTile(
+                leadingIcon: AppIcons.profile,
+                title: t.guestAccountCardTitle,
+                subtitle: t.guestAccountCardBody,
+                showChevron: true,
+                onTap: () => showGuestUpgradeModal(context, reason: 'banner'),
+              )
+            else
+              SleraListTile(
+                leadingIcon: user?.emailVerified == true
+                    ? AppIcons.verifiedSeal
+                    : AppIcons.warning,
+                title: (user?.email.isNotEmpty == true)
+                    ? user!.email
+                    : t.notAuthenticated,
+                subtitle: user?.emailVerified == true
+                    ? t.settingsEmailVerified
+                    : t.verifyEmail,
+              ),
           ],
         ),
         if (user != null) ...[
@@ -132,6 +144,17 @@ class AccountSettingsPage extends ConsumerWidget {
           onPressed: user == null
               ? null
               : () async {
+                  if (user.isGuest) {
+                    final confirmed = await AdaptiveDialog.showConfirmation(
+                      context: context,
+                      title: t.logout,
+                      message: t.guestLogoutWarning,
+                      confirmLabel: t.logout,
+                      cancelLabel: t.cancel,
+                      isDestructive: true,
+                    );
+                    if (confirmed != true) return;
+                  }
                   await notifier.logout();
                   if (context.mounted) context.go(RouteNames.landing);
                 },

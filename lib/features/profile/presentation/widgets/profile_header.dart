@@ -34,7 +34,7 @@ class ProfileHeader extends ConsumerWidget {
   void _copyProfileLink(BuildContext context, AppLocalizations t) {
     final handle = user.username.isNotEmpty ? user.username : user.id;
     Clipboard.setData(
-      ClipboardData(text: 'https://slera.web.app/@$handle'),
+      ClipboardData(text: 'https://slera.web.app/$handle'),
     );
     SleraToast.success(context, t.profileLinkCopied);
   }
@@ -122,30 +122,11 @@ class ProfileHeader extends ConsumerWidget {
                           size: SleraButtonSize.small,
                           onPressed: () => context.push(RouteNames.editProfile),
                         ),
-                        Tooltip(
-                          message: t.saved,
-                          child: SleraButton.tonal(
-                            label: t.saved,
-                            size: SleraButtonSize.small,
-                            icon: AppIcon(
-                              AppIcons.bookmark,
-                              size: AppIconSize.inline,
-                              color: ext.primaryText,
-                            ),
-                            onPressed: () => context.push(RouteNames.saved),
-                          ),
-                        ),
                         SleraIconButton.tonal(
                           appIcon: AppIcons.share,
                           size: SleraIconButtonSize.small,
                           tooltip: t.shareProfile,
                           onPressed: () => _copyProfileLink(context, t),
-                        ),
-                        SleraIconButton.tonal(
-                          appIcon: AppIcons.list,
-                          size: SleraIconButtonSize.small,
-                          tooltip: t.settings,
-                          onPressed: () => context.push(RouteNames.profileMenu),
                         ),
                       ],
                     ),

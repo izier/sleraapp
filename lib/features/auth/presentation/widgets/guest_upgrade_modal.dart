@@ -6,14 +6,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/ds/slera_segmented_control.dart';
 import '../providers/auth_provider.dart';
 
 Future<void> showGuestUpgradeModal(
   BuildContext context, {
   String reason = 'banner',
 }) {
+  final isCompact = MediaQuery.sizeOf(context).width < 600;
+  if (isCompact) {
+    final t = AppLocalizations.of(context)!;
+    final title = switch (reason) {
+      'limit' => t.guestUpgradeTitleLimit,
+      'disabled' => t.guestUpgradeTitleDisabled,
+      _ => t.guestUpgradeTitleBanner,
+    };
+    return AppBottomSheet.show<void>(
+      context: context,
+      title: title,
+      child: GuestUpgradeModal(reason: reason, embeddedInSheet: true),
+    );
+  }
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -22,9 +47,14 @@ Future<void> showGuestUpgradeModal(
 }
 
 class GuestUpgradeModal extends ConsumerStatefulWidget {
-  const GuestUpgradeModal({super.key, this.reason = 'banner'});
+  const GuestUpgradeModal({
+    super.key,
+    this.reason = 'banner',
+    this.embeddedInSheet = false,
+  });
 
   final String reason;
+  final bool embeddedInSheet;
 
   @override
   ConsumerState<GuestUpgradeModal> createState() => _GuestUpgradeModalState();
@@ -32,9 +62,13 @@ class GuestUpgradeModal extends ConsumerStatefulWidget {
 
 enum _ConflictKind { email, google }
 
+enum _AuthMode { create, signin }
+
 class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  _AuthMode _mode = _AuthMode.create;
+  bool _obscurePassword = true;
   bool _busy = false;
   String? _error;
   _ConflictKind? _conflictKind;
@@ -76,7 +110,7 @@ class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
     await ref.read(authStateProvider.notifier).refreshProfile();
   }
 
-  Future<void> _linkGoogle() async {
+  Future<void> _handleGoogle() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     setState(() {
@@ -84,6 +118,27 @@ class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
       _error = null;
     });
     try {
+      if (_mode == _AuthMode.signin) {
+        final guestIdToken =
+            user.isAnonymous ? await user.getIdToken() : null;
+        if (kIsWeb) {
+          final provider = GoogleAuthProvider()
+            ..setCustomParameters({'prompt': 'select_account'});
+          await FirebaseAuth.instance.signInWithPopup(provider);
+        } else {
+          final account = await GoogleSignIn.instance.authenticate();
+          final idToken = account.authentication.idToken;
+          if (idToken == null) throw StateError('missing-google-token');
+          final cred = GoogleAuthProvider.credential(idToken: idToken);
+          await FirebaseAuth.instance.signInWithCredential(cred);
+        }
+        if (guestIdToken != null && guestIdToken.isNotEmpty) {
+          await _mergeGuestTokenIntoCurrent(guestIdToken).catchError((_) {});
+        }
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+
       if (kIsWeb) {
         final provider = GoogleAuthProvider()
           ..setCustomParameters({'prompt': 'select_account'});
@@ -114,15 +169,19 @@ class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
     }
   }
 
-  Future<void> _linkEmail() async {
+  Future<void> _handleEmailSubmit(AppLocalizations t) async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (!email.contains('@')) {
-      setState(() => _error = 'Enter a valid email address.');
+      setState(() => _error = t.guestInvalidEmail);
       return;
     }
-    if (password.length < 8) {
-      setState(() => _error = 'Use a password of at least 8 characters.');
+    if (_mode == _AuthMode.create && password.length < 8) {
+      setState(() => _error = t.guestWeakPassword);
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => _error = t.guestWeakPassword);
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
@@ -132,6 +191,20 @@ class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
       _error = null;
     });
     try {
+      if (_mode == _AuthMode.signin) {
+        final guestIdToken =
+            user.isAnonymous ? await user.getIdToken() : null;
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+        if (guestIdToken != null && guestIdToken.isNotEmpty) {
+          await _mergeGuestTokenIntoCurrent(guestIdToken).catchError((_) {});
+        }
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+
       final credential = EmailAuthProvider.credential(
         email: email,
         password: password,
@@ -199,105 +272,185 @@ class _GuestUpgradeModalState extends ConsumerState<GuestUpgradeModal> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
     final isLimit = widget.reason == 'limit';
     final isDisabled = widget.reason == 'disabled';
-    final title = _conflictKind != null
-        ? 'Account already exists'
-        : isLimit
-            ? 'Guest AI preview used'
-            : isDisabled
-                ? 'Create a free account'
-                : 'Save your progress';
 
-    return AlertDialog(
-      title: Text(title),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final title = _conflictKind != null
+        ? t.guestUpgradeTitleConflict
+        : isLimit
+            ? t.guestUpgradeTitleLimit
+            : isDisabled
+                ? t.guestUpgradeTitleDisabled
+                : t.guestUpgradeTitleBanner;
+
+    final bodyText = _conflictKind != null
+        ? t.guestUpgradeBodyConflict
+        : isLimit
+            ? t.guestUpgradeBodyLimit
+            : isDisabled
+                ? t.guestUpgradeBodyDisabled
+                : t.guestUpgradeBodyBanner;
+
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.embeddedInSheet) ...[
+          Row(
             children: [
-              if (_conflictKind != null) ...[
-                const Text(
-                  'This account already exists in Slera. Choose whether to merge your guest recipes and data into it, sign in without merging, or use a different email.',
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed:
-                      _busy ? null : () => _resolveConflict(merge: true),
-                  child: const Text('Sign in & merge guest data'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed:
-                      _busy ? null : () => _resolveConflict(merge: false),
-                  child: const Text('Sign in without merging'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _conflictKind = null;
-                            _pendingCredential = null;
-                            _error = null;
-                          }),
-                  child: const Text('Use a different email / Cancel'),
-                ),
-              ] else ...[
-                Text(
-                  isLimit
-                      ? 'You have used your 1 free guest AI preview. Sign up for free to keep all your saved recipes and pantry data with zero data loss.'
-                      : 'Sign up free with Google or Email to keep your saved recipes and pantry items permanently.',
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: _busy ? null : _linkGoogle,
-                  child: const Text('Continue with Google'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.title3Emphasized.copyWith(
+                    color: ext.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Password (min. 8 chars)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _busy ? null : _linkEmail,
-                  child: const Text('Sign up & keep my data'),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
+              ),
+              SleraIconButton.ghost(
+                appIcon: AppIcons.close,
+                tooltip: t.cancel,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        Text(
+          bodyText,
+          style: AppTypography.subheadline.copyWith(color: ext.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (_conflictKind != null) ...[
+          SleraButton.filled(
+            width: double.infinity,
+            label: t.guestConflictMerge,
+            onPressed: _busy ? null : () => _resolveConflict(merge: true),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SleraButton.tonal(
+            width: double.infinity,
+            label: t.guestConflictSwitch,
+            onPressed: _busy ? null : () => _resolveConflict(merge: false),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SleraButton.ghost(
+            width: double.infinity,
+            label: t.guestConflictCancel,
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                      _conflictKind = null;
+                      _pendingCredential = null;
+                      _error = null;
+                    }),
+          ),
+        ] else ...[
+          SleraSegmentedControl<_AuthMode>(
+            value: _mode,
+            expand: true,
+            onChanged: (next) => setState(() {
+              _mode = next;
+              _error = null;
+            }),
+            options: [
+              SleraSegmentedOption(
+                value: _AuthMode.create,
+                label: t.createAccount,
+              ),
+              SleraSegmentedOption(
+                value: _AuthMode.signin,
+                label: t.login,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SleraButton.outlined(
+            width: double.infinity,
+            label: t.guestUpgradeContinueGoogle,
+            onPressed: _busy ? null : _handleGoogle,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(child: Divider(color: ext.borderHairline, height: 1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                child: Text(
+                  t.orContinueWith,
+                  style: AppTypography.caption1.copyWith(
+                    color: ext.textSecondary,
+                  ),
+                ),
+              ),
+              Expanded(child: Divider(color: ext.borderHairline, height: 1)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppTextField(
+            controller: _emailController,
+            labelText: t.email,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppTextField(
+            controller: _passwordController,
+            labelText: t.password,
+            hintText: _mode == _AuthMode.create ? t.guestUpgradePasswordHint : null,
+            obscureText: _obscurePassword,
+            suffixWidget: IconButton(
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              icon: AppIcon(
+                _obscurePassword ? AppIcons.eye : AppIcons.eyeSlash,
+                size: AppIconSize.control,
+                color: ext.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SleraButton.filled(
+            width: double.infinity,
+            label: _mode == _AuthMode.create
+                ? t.guestUpgradeSubmitCreate
+                : t.guestUpgradeSubmitSignin,
+            onPressed: _busy ? null : () => _handleEmailSubmit(t),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SleraButton.ghost(
+            width: double.infinity,
+            label: t.guestNotNow,
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            _error!,
+            style: AppTypography.footnote.copyWith(color: ext.errorText),
+          ),
+        ],
+      ],
+    );
+
+    if (widget.embeddedInSheet) {
+      return SingleChildScrollView(child: body);
+    }
+
+    return Dialog(
+      backgroundColor: ext.surfaceElevatedColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.dialogRadius,
+        side: BorderSide(color: ext.borderHairline, width: 0.75),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: body,
         ),
       ),
-      actions: [
-        if (_conflictKind == null)
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: const Text('Not now'),
-          ),
-      ],
     );
   }
 }

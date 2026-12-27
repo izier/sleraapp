@@ -552,10 +552,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                           onPressed: () => _copyProfileLink(context, t),
                         ),
                         if (!isMe && currentUserId != null)
-                          _ProfileMenuButton(
-                            userId: profile.id,
-                            size: SleraIconButtonSize.small,
-                          ),
+                          const SizedBox.shrink(),
                       ],
                     ),
                     if (profile.username.isNotEmpty) ...[
@@ -1066,10 +1063,8 @@ class _StatItem extends StatelessWidget {
 class _ProfileMenuButton extends ConsumerWidget {
   const _ProfileMenuButton({
     required this.userId,
-    this.size = SleraIconButtonSize.medium,
   });
   final String userId;
-  final SleraIconButtonSize size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1080,7 +1075,7 @@ class _ProfileMenuButton extends ConsumerWidget {
 
     return SleraIconButton.tonal(
       appIcon: AppIcons.more,
-      size: size,
+      size: SleraIconButtonSize.medium,
       tooltip: t.menu,
       onPressed: () => AppBottomSheet.showActionMenu(
         context: context,

@@ -169,34 +169,48 @@ class _AppShellNavContainer extends ConsumerWidget {
     final isGuest = ref.watch(
       authStateProvider.select((s) => s.asData?.value?.isGuest ?? false),
     );
+    final ext = AppThemeExtension.of(context);
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
     final wrappedBody = isGuest
         ? Column(
             children: [
               SafeArea(
                 bottom: false,
-                child: Material(
-                  color: Theme.of(context).colorScheme.primaryContainer,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: ext.surfaceElevatedColor,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: ext.borderHairline,
+                        width: 0.75,
+                      ),
+                    ),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Guest Session · 1 free AI preview included',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            isCompact ? t.guestBannerShort : t.guestBannerFull,
+                            style: AppTypography.footnote.copyWith(
+                              color: ext.textPrimary,
+                            ),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        TextButton(
+                        const SizedBox(width: AppSpacing.sm),
+                        SleraButton.filled(
+                          label: t.guestSaveProgressCta,
+                          size: SleraButtonSize.small,
                           onPressed: () => showGuestUpgradeModal(
                             context,
                             reason: 'banner',
                           ),
-                          child: const Text('Save Progress / Sign Up'),
                         ),
                       ],
                     ),

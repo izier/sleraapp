@@ -15277,6 +15277,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'serv'**
   String get perServingShort;
+
+  /// No description provided for @guestBannerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest · 1 AI preview'**
+  String get guestBannerShort;
+
+  /// No description provided for @guestBannerFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest Session · 1 free AI preview included'**
+  String get guestBannerFull;
+
+  /// No description provided for @guestSaveProgressCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Save / Sign Up'**
+  String get guestSaveProgressCta;
+
+  /// No description provided for @guestUpgradeTitleBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your progress'**
+  String get guestUpgradeTitleBanner;
+
+  /// No description provided for @guestUpgradeTitleLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest AI preview used'**
+  String get guestUpgradeTitleLimit;
+
+  /// No description provided for @guestUpgradeTitleDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a free account'**
+  String get guestUpgradeTitleDisabled;
+
+  /// No description provided for @guestUpgradeTitleConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Account already exists'**
+  String get guestUpgradeTitleConflict;
+
+  /// No description provided for @guestUpgradeBodyBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up free with Google or Email to keep your saved recipes and pantry items permanently.'**
+  String get guestUpgradeBodyBanner;
+
+  /// No description provided for @guestUpgradeBodyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You have used your 1 free guest AI preview. Sign up for free to keep all your saved recipes and pantry data with zero data loss.'**
+  String get guestUpgradeBodyLimit;
+
+  /// No description provided for @guestUpgradeBodyDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest AI preview is temporarily unavailable. Create a free account to continue.'**
+  String get guestUpgradeBodyDisabled;
+
+  /// No description provided for @guestUpgradeBodyConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This account already exists in Slera. Choose whether to merge your guest recipes and data into it, sign in without merging, or use a different email.'**
+  String get guestUpgradeBodyConflict;
+
+  /// No description provided for @guestUpgradeContinueGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get guestUpgradeContinueGoogle;
+
+  /// No description provided for @guestUpgradePasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get guestUpgradePasswordHint;
+
+  /// No description provided for @guestUpgradeSubmitCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up & keep my data'**
+  String get guestUpgradeSubmitCreate;
+
+  /// No description provided for @guestUpgradeSubmitSignin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in & merge guest data'**
+  String get guestUpgradeSubmitSignin;
+
+  /// No description provided for @guestConflictMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in & merge guest data'**
+  String get guestConflictMerge;
+
+  /// No description provided for @guestConflictSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in without merging'**
+  String get guestConflictSwitch;
+
+  /// No description provided for @guestConflictCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a different email / Cancel'**
+  String get guestConflictCancel;
+
+  /// No description provided for @guestAccountCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest Session Active'**
+  String get guestAccountCardTitle;
+
+  /// No description provided for @guestAccountCardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Link Google or Email & Password to save your recipes, pantry, and lists permanently.'**
+  String get guestAccountCardBody;
+
+  /// No description provided for @guestLogoutWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out of an unlinked guest session will lose access to your unsaved data on this device. Continue?'**
+  String get guestLogoutWarning;
+
+  /// No description provided for @guestNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get guestNotNow;
+
+  /// No description provided for @guestInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get guestInvalidEmail;
+
+  /// No description provided for @guestWeakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a password of at least 8 characters.'**
+  String get guestWeakPassword;
+
+  /// No description provided for @imageContextCopyImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy image'**
+  String get imageContextCopyImage;
+
+  /// No description provided for @imageContextCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy image link'**
+  String get imageContextCopyLink;
+
+  /// No description provided for @imageContextOpenTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Open image in new tab'**
+  String get imageContextOpenTab;
+
+  /// No description provided for @imageCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Image copied'**
+  String get imageCopiedSuccess;
+
+  /// No description provided for @imageLinkCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Image link copied'**
+  String get imageLinkCopiedSuccess;
+
+  /// No description provided for @slugNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get slugNotFoundTitle;
+
+  /// No description provided for @slugNotFoundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find that user or recipe.'**
+  String get slugNotFoundSubtitle;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get backToHome;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:slera/shared/widgets/media/recipe_image_stub.dart'
@@ -9,8 +10,11 @@ import 'package:slera/shared/widgets/media/recipe_image_stub.dart'
 
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../l10n/app_localizations.dart';
+import '../feedback/slera_toast.dart';
 import '../loading/loading_widgets.dart';
 import 'image_gallery_viewer.dart';
+import 'web_image_actions.dart';
 
 class RecipeImage extends StatelessWidget {
   const RecipeImage({
@@ -218,11 +222,67 @@ class RecipeImage extends StatelessWidget {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _openFullscreen(context),
+        onSecondaryTapUp: kIsWeb && imageUrl.startsWith('http')
+            ? (details) => _showWebImageMenu(context, details.globalPosition, imageUrl)
+            : null,
+        child: wrapped,
+      );
+    }
+
+    if (kIsWeb && imageUrl.startsWith('http')) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (details) =>
+            _showWebImageMenu(context, details.globalPosition, imageUrl),
         child: wrapped,
       );
     }
 
     return wrapped;
+  }
+
+  Future<void> _showWebImageMenu(
+    BuildContext context,
+    Offset globalPosition,
+    String imageUrl,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final size = overlay?.size ?? const Size(1440, 900);
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        globalPosition.dx,
+        globalPosition.dy,
+        size.width - globalPosition.dx,
+        size.height - globalPosition.dy,
+      ),
+      items: [
+        PopupMenuItem(value: 'copy_image', child: Text(t.imageContextCopyImage)),
+        PopupMenuItem(value: 'copy_link', child: Text(t.imageContextCopyLink)),
+        PopupMenuItem(value: 'open_tab', child: Text(t.imageContextOpenTab)),
+      ],
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == 'copy_image') {
+      final copied = await copyWebImageToClipboard(imageUrl);
+      if (!context.mounted) return;
+      if (copied) {
+        SleraToast.success(context, t.imageCopiedSuccess);
+      } else {
+        await Clipboard.setData(ClipboardData(text: imageUrl));
+        if (context.mounted) {
+          SleraToast.success(context, t.imageLinkCopiedSuccess);
+        }
+      }
+    } else if (choice == 'copy_link') {
+      await Clipboard.setData(ClipboardData(text: imageUrl));
+      if (context.mounted) {
+        SleraToast.success(context, t.imageLinkCopiedSuccess);
+      }
+    } else if (choice == 'open_tab') {
+      openWebImageInNewTab(imageUrl);
+    }
   }
 
   void _openFullscreen(BuildContext context) {

@@ -17,6 +17,10 @@ class RouteNames {
   static const profile = '/profile';
   static String userProfilePath(String id) =>
       '$profile/${Uri.encodeComponent(id)}';
+  static String publicUsernamePath(String username) =>
+      '/${Uri.encodeComponent(username.trim().toLowerCase())}';
+  static String publicRecipePath(String id) =>
+      '/${Uri.encodeComponent(id.trim())}';
   static const profileMenu = '/profile/menu';
   static const saved = '/profile/saved';
   static const editProfile = '/profile/edit';

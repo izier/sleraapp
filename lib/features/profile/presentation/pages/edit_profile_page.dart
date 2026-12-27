@@ -129,7 +129,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             leading: const SleraBackButton(),
             title: t.editProfile,
             actions: [
-              if (!user.emailVerified && isBounded)
+              if (!user.isGuest && !user.emailVerified && isBounded)
                 SleraButton.ghost(
                   label: t.verifyEmail,
                   size: SleraButtonSize.small,
@@ -173,7 +173,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!user.emailVerified && !isBounded) ...[
+                  if (!user.isGuest && !user.emailVerified && !isBounded) ...[
                     SleraCard.tonal(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
@@ -338,11 +338,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     controller: _youtubeController,
                     labelText: 'YouTube',
                   ),
-                  const SizedBox(height: AppSpacing.huge),
-                  SleraButton.outlined(
-                    label: t.changePassword,
-                    onPressed: () => context.push(RouteNames.forgotPassword),
-                  ),
+                  if (!user.isGuest) ...[
+                    const SizedBox(height: AppSpacing.huge),
+                    SleraButton.outlined(
+                      label: t.changePassword,
+                      onPressed: () => context.push(RouteNames.forgotPassword),
+                    ),
+                  ],
                 ],
               ),
             ),

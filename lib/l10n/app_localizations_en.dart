@@ -8441,4 +8441,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get perServingShort => 'serv';
+
+  @override
+  String get guestBannerShort => 'Guest · 1 AI preview';
+
+  @override
+  String get guestBannerFull => 'Guest Session · 1 free AI preview included';
+
+  @override
+  String get guestSaveProgressCta => 'Save / Sign Up';
+
+  @override
+  String get guestUpgradeTitleBanner => 'Save your progress';
+
+  @override
+  String get guestUpgradeTitleLimit => 'Guest AI preview used';
+
+  @override
+  String get guestUpgradeTitleDisabled => 'Create a free account';
+
+  @override
+  String get guestUpgradeTitleConflict => 'Account already exists';
+
+  @override
+  String get guestUpgradeBodyBanner => 'Sign up free with Google or Email to keep your saved recipes and pantry items permanently.';
+
+  @override
+  String get guestUpgradeBodyLimit => 'You have used your 1 free guest AI preview. Sign up for free to keep all your saved recipes and pantry data with zero data loss.';
+
+  @override
+  String get guestUpgradeBodyDisabled => 'Guest AI preview is temporarily unavailable. Create a free account to continue.';
+
+  @override
+  String get guestUpgradeBodyConflict => 'This account already exists in Slera. Choose whether to merge your guest recipes and data into it, sign in without merging, or use a different email.';
+
+  @override
+  String get guestUpgradeContinueGoogle => 'Continue with Google';
+
+  @override
+  String get guestUpgradePasswordHint => 'At least 8 characters';
+
+  @override
+  String get guestUpgradeSubmitCreate => 'Sign up & keep my data';
+
+  @override
+  String get guestUpgradeSubmitSignin => 'Sign in & merge guest data';
+
+  @override
+  String get guestConflictMerge => 'Sign in & merge guest data';
+
+  @override
+  String get guestConflictSwitch => 'Sign in without merging';
+
+  @override
+  String get guestConflictCancel => 'Use a different email / Cancel';
+
+  @override
+  String get guestAccountCardTitle => 'Guest Session Active';
+
+  @override
+  String get guestAccountCardBody => 'Link Google or Email & Password to save your recipes, pantry, and lists permanently.';
+
+  @override
+  String get guestLogoutWarning => 'Signing out of an unlinked guest session will lose access to your unsaved data on this device. Continue?';
+
+  @override
+  String get guestNotNow => 'Not now';
+
+  @override
+  String get guestInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get guestWeakPassword => 'Use a password of at least 8 characters.';
+
+  @override
+  String get imageContextCopyImage => 'Copy image';
+
+  @override
+  String get imageContextCopyLink => 'Copy image link';
+
+  @override
+  String get imageContextOpenTab => 'Open image in new tab';
+
+  @override
+  String get imageCopiedSuccess => 'Image copied';
+
+  @override
+  String get imageLinkCopiedSuccess => 'Image link copied';
+
+  @override
+  String get slugNotFoundTitle => 'Page not found';
+
+  @override
+  String get slugNotFoundSubtitle => 'We couldn\'t find that user or recipe.';
+
+  @override
+  String get backToHome => 'Back to Home';
 }

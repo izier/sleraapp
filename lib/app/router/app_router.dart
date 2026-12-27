@@ -1,7 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+
+import 'package:slera/app/theme/tokens/app_icons.dart';
+import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 
 import 'package:slera/features/activity/presentation/pages/notification_page.dart';
 import 'package:slera/features/activity/presentation/pages/activity_stats_page.dart';
@@ -273,6 +279,38 @@ Page<void> buildAppShellPage(
   return NoTransitionPage<void>(
     key: state.pageKey,
     child: child,
+  );
+}
+
+Page<void> _sleraTransitionPage(
+  GoRouterState state,
+  Widget child,
+) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return child;
+      }
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.02),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
@@ -622,9 +660,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '${RouteNames.recipeDetail}/:id',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final id = state.pathParameters['id']!;
-          return RecipeDetailPage(id: id);
+          return _sleraTransitionPage(state, RecipeDetailPage(id: id));
         },
       ),
       GoRoute(
@@ -690,6 +728,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return GroupInfoPage(
             roomId: roomId,
             groupName: groupName,
+          );
+        },
+      ),
+      // Root-level vanity/permalink resolver: /<username> or /<recipeId>
+      // Placed last so reserved routes always take precedence.
+      GoRoute(
+        path: '/:slug',
+        pageBuilder: (context, state) {
+          final slug = state.pathParameters['slug'] ?? '';
+          return _sleraTransitionPage(
+            state,
+            _PublicSlugResolverPage(slug: slug),
           );
         },
       ),
@@ -861,6 +911,10 @@ class _AnimatedBranchContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
     return IndexedStack(
       index: currentIndex,
       children: List<Widget>.generate(children.length, (index) {
@@ -868,10 +922,103 @@ class _AnimatedBranchContainer extends StatelessWidget {
         return RepaintBoundary(
           child: TickerMode(
             enabled: isCurrent,
-            child: children[index],
+            child: AnimatedOpacity(
+              opacity: isCurrent ? 1.0 : 0.0,
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: children[index],
+            ),
           ),
         );
       }),
+    );
+  }
+}
+
+class _PublicSlugResolverPage extends StatefulWidget {
+  const _PublicSlugResolverPage({required this.slug});
+
+  final String slug;
+
+  @override
+  State<_PublicSlugResolverPage> createState() =>
+      _PublicSlugResolverPageState();
+}
+
+class _PublicSlugResolverPageState extends State<_PublicSlugResolverPage> {
+  late Future<({String? userId, String? recipeId})> _lookupFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookupFuture = _resolveSlug(widget.slug);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PublicSlugResolverPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.slug != widget.slug) {
+      _lookupFuture = _resolveSlug(widget.slug);
+    }
+  }
+
+  Future<({String? userId, String? recipeId})> _resolveSlug(String raw) async {
+    final cleaned = raw.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (cleaned.isEmpty || cleaned.contains('/')) {
+      return (userId: null, recipeId: null);
+    }
+    final db = FirebaseFirestore.instance;
+    final lower = cleaned.toLowerCase();
+    try {
+      final usernameDoc = await db.collection('usernames').doc(lower).get();
+      if (usernameDoc.exists) {
+        final uid = usernameDoc.data()?['userId']?.toString();
+        if (uid != null && uid.isNotEmpty) {
+          return (userId: uid, recipeId: null);
+        }
+      }
+    } catch (_) {}
+    try {
+      final recipeDoc = await db.collection('recipes').doc(cleaned).get();
+      if (recipeDoc.exists) {
+        return (userId: null, recipeId: cleaned);
+      }
+    } catch (_) {}
+    return (userId: null, recipeId: null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return FutureBuilder<({String? userId, String? recipeId})>(
+      future: _lookupFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: AppleLoadingIndicator()),
+          );
+        }
+        final resolved = snapshot.data;
+        if (resolved?.userId != null) {
+          return UserProfileDetailPage(userId: resolved!.userId!);
+        }
+        if (resolved?.recipeId != null) {
+          return RecipeDetailPage(id: resolved!.recipeId!);
+        }
+        return Scaffold(
+          body: Center(
+            child: AppEmptyState(
+              iconPair: AppIcons.search,
+              title: t.slugNotFoundTitle,
+              message: t.slugNotFoundSubtitle,
+              action: SleraButton.filled(
+                label: t.backToHome,
+                onPressed: () => context.go(RouteNames.home),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
