@@ -234,36 +234,24 @@ void main() {
       );
     });
 
-    test('allows browse routes and redirects landing to home in guest mode', () {
+    test('allows public deep-link routes while keeping private routes on landing when signed out', () {
+      expect(isPublicSlugRoute('/faiz'), isTrue);
+      expect(isPublicSlugRoute('/abc123RecipeId'), isTrue);
+      expect(isPublicSlugRoute('/home'), isFalse);
+      expect(isPublicSlugRoute('/auth'), isFalse);
+
       expect(
         appRedirectLocation(
           authIsLoading: false,
           isLoggedIn: false,
           emailVerified: false,
           hasUsername: false,
-          location: RouteNames.landing,
-          personalizationKnown: true,
+          location: '/faiz',
+          personalizationKnown: false,
           personalizationComplete: false,
           personalizationSkipped: false,
           personalizationSeen: false,
           personalizationDismissedForUser: false,
-          isGuestMode: true,
-        ),
-        RouteNames.home,
-      );
-      expect(
-        appRedirectLocation(
-          authIsLoading: false,
-          isLoggedIn: false,
-          emailVerified: false,
-          hasUsername: false,
-          location: RouteNames.home,
-          personalizationKnown: true,
-          personalizationComplete: false,
-          personalizationSkipped: false,
-          personalizationSeen: false,
-          personalizationDismissedForUser: false,
-          isGuestMode: true,
         ),
         isNull,
       );
@@ -274,12 +262,11 @@ void main() {
           emailVerified: false,
           hasUsername: false,
           location: RouteNames.recipeDetailPath('recipe-1'),
-          personalizationKnown: true,
+          personalizationKnown: false,
           personalizationComplete: false,
           personalizationSkipped: false,
           personalizationSeen: false,
           personalizationDismissedForUser: false,
-          isGuestMode: true,
         ),
         isNull,
       );
@@ -290,14 +277,13 @@ void main() {
           emailVerified: false,
           hasUsername: false,
           location: RouteNames.profileMenu,
-          personalizationKnown: true,
+          personalizationKnown: false,
           personalizationComplete: false,
           personalizationSkipped: false,
           personalizationSeen: false,
           personalizationDismissedForUser: false,
-          isGuestMode: true,
         ),
-        RouteNames.auth,
+        RouteNames.landing,
       );
     });
 
@@ -373,7 +359,7 @@ void main() {
       },
     );
 
-    test('redirects signed-in users off auth even when guest mode was active', () {
+    test('allows active guest users on auth while redirecting non-guest users off auth', () {
       expect(
         appRedirectLocation(
           authIsLoading: false,
@@ -386,7 +372,23 @@ void main() {
           personalizationSkipped: false,
           personalizationSeen: true,
           personalizationDismissedForUser: false,
-          isGuestMode: true,
+          isGuest: true,
+        ),
+        isNull,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: true,
+          hasUsername: true,
+          location: RouteNames.auth,
+          personalizationKnown: true,
+          personalizationComplete: true,
+          personalizationSkipped: false,
+          personalizationSeen: true,
+          personalizationDismissedForUser: false,
+          isGuest: false,
         ),
         RouteNames.home,
       );
@@ -402,7 +404,7 @@ void main() {
           personalizationSkipped: false,
           personalizationSeen: false,
           personalizationDismissedForUser: false,
-          isGuestMode: true,
+          isGuest: false,
         ),
         RouteNames.splash,
       );
@@ -410,12 +412,11 @@ void main() {
   });
 
   testWidgets(
-    'AuthPage exits guest mode and navigates home when user signs in from pushed guest auth route',
+    'AuthPage navigates home when guest user upgrades to real account',
     (tester) async {
       final fakeAuth = _FakeAuthNotifier();
       final fakeSignIn = _FakeSignInNotifier();
       late GoRouter router;
-      late WidgetRef capturedRef;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -426,7 +427,6 @@ void main() {
           ],
           child: Consumer(
             builder: (context, ref, _) {
-              capturedRef = ref;
               router = GoRouter(
                 initialLocation: RouteNames.profile,
                 routes: [
@@ -462,8 +462,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      capturedRef.read(guestModeProvider.notifier).enterGuestMode();
-      expect(capturedRef.read(guestModeProvider), isTrue);
+      fakeAuth.emitUser(
+        const AppUser(
+          id: 'guest-1',
+          email: '',
+          username: 'guest_1',
+          emailVerified: false,
+          isGuest: true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('OPEN_AUTH'));
       await tester.pumpAndSettle();
@@ -475,11 +483,11 @@ void main() {
           email: 'chef@example.com',
           username: 'chef',
           emailVerified: true,
+          isGuest: false,
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(capturedRef.read(guestModeProvider), isFalse);
       expect(find.byType(AuthPage), findsNothing);
       expect(find.text('HOME_SCREEN'), findsOneWidget);
     },

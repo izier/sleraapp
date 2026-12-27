@@ -200,9 +200,7 @@ class _SleraAppState extends ConsumerState<SleraApp> {
               if (!kIsWeb || isSignedIn)
                 _PantryExpiryListenerMount(scheduler: _pantryExpiryScheduler),
               _SharedRecipeIntentListener(
-                child: SelectionArea(
-                  child: child ?? const SizedBox(),
-                ),
+                child: child ?? const SizedBox(),
               ),
               const CookingPipOverlay(),
             ],

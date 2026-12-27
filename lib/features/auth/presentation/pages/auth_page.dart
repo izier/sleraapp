@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
@@ -42,6 +42,8 @@ class AuthPage extends ConsumerStatefulWidget {
   ConsumerState<AuthPage> createState() => _AuthPageState();
 }
 
+enum _ConflictKind { email, google }
+
 class _AuthPageState extends ConsumerState<AuthPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -58,23 +60,39 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   bool _isObscured = true;
   bool _agreeToTerms = false;
   bool _isGoogleLoading = false;
+  bool _isGuestUpgradeLoading = false;
+  bool _mergeGuestOnSignIn = true;
+  String? _guestError;
+  String? _reasonParam;
+  _ConflictKind? _conflictKind;
+  AuthCredential? _pendingCredential;
   String? _lastAppliedModeParam;
+  bool _defaultedGuestMode = false;
 
   bool _didNavigateOnAuth = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final String? mode;
+    Uri? uri;
     try {
-      mode = GoRouterState.of(context).uri.queryParameters['mode'];
+      uri = GoRouterState.of(context).uri;
     } catch (_) {
       return;
     }
-    if (mode == _lastAppliedModeParam) return;
-    _lastAppliedModeParam = mode;
-    if (mode == 'register') _isLogin = false;
-    if (mode == 'login') _isLogin = true;
+    final mode = uri.queryParameters['mode'];
+    _reasonParam = uri.queryParameters['reason'];
+    if (mode != _lastAppliedModeParam) {
+      _lastAppliedModeParam = mode;
+      if (mode == 'register') _isLogin = false;
+      if (mode == 'login') _isLogin = true;
+    }
+    final isGuestUpgrade =
+        ref.read(authStateProvider).asData?.value?.isGuest == true;
+    if (isGuestUpgrade && mode == null && !_defaultedGuestMode) {
+      _defaultedGuestMode = true;
+      _isLogin = false;
+    }
   }
 
   @override
@@ -97,7 +115,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     final signInState = ref.watch(signInStateProvider);
     final notifier = ref.read(signInStateProvider.notifier);
 
-    final isLoading = signInState.isLoading;
+    final currentUser = ref.watch(authStateProvider).asData?.value;
+    final isGuestUpgrade = currentUser?.isGuest == true;
+    final isLoading = signInState.isLoading || _isGuestUpgradeLoading;
     final t = AppLocalizations.of(context)!;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ext = AppThemeExtension.of(context);
@@ -105,8 +125,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     final settingsNotifier = ref.read(appSettingsProvider.notifier);
     final reduceMotion = AppAnimations.isReducedMotion(context);
 
-    String? serverError;
-    if (signInState.hasError) {
+    String? serverError = _guestError;
+    if (serverError == null && signInState.hasError) {
       final error = signInState.error;
       serverError = error is AuthException
           ? localizeAuthError(error, t)
@@ -114,15 +134,16 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
 
     ref.listen<AsyncValue<AppUser?>>(authStateProvider, (prev, next) {
-      if (!_didNavigateOnAuth && next.value != null && mounted) {
+      final nextUser = next.value;
+      if (!_didNavigateOnAuth &&
+          nextUser != null &&
+          !nextUser.isGuest &&
+          mounted) {
         _didNavigateOnAuth = true;
         _passwordController.clear();
         _passwordConfirmController.clear();
         FocusManager.instance.primaryFocus?.unfocus();
         TextInput.finishAutofillContext(shouldSave: true);
-        if (ref.read(guestModeProvider)) {
-          ref.read(guestModeProvider.notifier).exitGuestMode();
-        }
         context.go(RouteNames.home);
       }
     });
@@ -238,50 +259,119 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                       ),
                                       const SizedBox(height: AppSpacing.md),
                                       Text(
-                                        _isLogin
+                                        _conflictKind != null
+                                            ? t.guestUpgradeTitleConflict
+                                            : isGuestUpgrade &&
+                                                  _reasonParam == 'limit'
+                                            ? t.guestUpgradeTitleLimit
+                                            : isGuestUpgrade &&
+                                                  _reasonParam == 'disabled'
+                                            ? t.guestUpgradeTitleDisabled
+                                            : _isLogin
                                             ? t.logInToYourAccount
-                                            : t.createANewAccount,
+                                            : (isGuestUpgrade
+                                                  ? t.guestUpgradeTitleBanner
+                                                  : t.createANewAccount),
                                         textAlign: TextAlign.center,
                                         style: AppTypography.title2Emphasized
                                             .copyWith(color: ext.textPrimary),
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
-                                        _isLogin
+                                        _conflictKind != null
+                                            ? t.guestUpgradeBodyConflict
+                                            : _isLogin
                                             ? t.authLoginSubtitle
-                                            : t.authRegisterSubtitle,
+                                            : (isGuestUpgrade
+                                                  ? t.guestUpgradeBodyBanner
+                                                  : t.authRegisterSubtitle),
                                         textAlign: TextAlign.center,
                                         style: AppTypography.subheadline
                                             .copyWith(
                                               color: ext.textSecondary,
                                             ),
                                       ),
+                                      if (isGuestUpgrade &&
+                                          _conflictKind == null &&
+                                          (_reasonParam == 'limit' ||
+                                              _reasonParam == 'disabled')) ...[
+                                        const SizedBox(height: AppSpacing.md),
+                                        SleraStatusBanner(
+                                          message: _reasonParam == 'limit'
+                                              ? t.guestUpgradeBodyLimit
+                                              : t.guestUpgradeBodyDisabled,
+                                          tone: SleraStatusTone.info,
+                                        ),
+                                      ],
                                       const SizedBox(height: AppSpacing.lg),
 
-                                      // Gliding Login / Register switcher
-                                      SleraSegmentedControl<bool>(
-                                        expand: true,
-                                        value: _isLogin,
-                                        onChanged: isLoading
-                                            ? (_) {}
-                                            : (next) {
-                                                notifier.clearError();
-                                                _passwordConfirmController
-                                                    .clear();
-                                                setState(() => _isLogin = next);
-                                              },
-                                        options: [
-                                          SleraSegmentedOption(
-                                            value: true,
-                                            label: t.login,
-                                          ),
-                                          SleraSegmentedOption(
-                                            value: false,
-                                            label: t.createAccount,
+                                      if (_conflictKind != null) ...[
+                                        SleraButton.filled(
+                                          width: double.infinity,
+                                          label: t.guestConflictMerge,
+                                          onPressed: isLoading
+                                              ? null
+                                              : () => _resolveConflict(
+                                                  merge: true,
+                                                ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                        SleraButton.tonal(
+                                          width: double.infinity,
+                                          label: t.guestConflictSwitch,
+                                          onPressed: isLoading
+                                              ? null
+                                              : () => _resolveConflict(
+                                                  merge: false,
+                                                ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        SleraButton.ghost(
+                                          width: double.infinity,
+                                          label: t.guestConflictCancel,
+                                          onPressed: isLoading
+                                              ? null
+                                              : () => setState(() {
+                                                  _conflictKind = null;
+                                                  _pendingCredential = null;
+                                                  _guestError = null;
+                                                }),
+                                        ),
+                                        if (serverError != null) ...[
+                                          const SizedBox(height: AppSpacing.md),
+                                          SleraStatusBanner(
+                                            message: serverError,
+                                            tone: SleraStatusTone.error,
                                           ),
                                         ],
-                                      ),
-                                      const SizedBox(height: AppSpacing.lg),
+                                      ] else ...[
+                                        // Gliding Login / Register switcher
+                                        SleraSegmentedControl<bool>(
+                                          expand: true,
+                                          value: _isLogin,
+                                          onChanged: isLoading
+                                              ? (_) {}
+                                              : (next) {
+                                                  notifier.clearError();
+                                                  _passwordConfirmController
+                                                      .clear();
+                                                  setState(() {
+                                                    _isLogin = next;
+                                                    _guestError = null;
+                                                  });
+                                                },
+                                          options: [
+                                            SleraSegmentedOption(
+                                              value: true,
+                                              label: t.login,
+                                            ),
+                                            SleraSegmentedOption(
+                                              value: false,
+                                              label: t.createAccount,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: AppSpacing.lg),
 
                                       // Single clean form (no nested card)
                                       _buildTextField(
@@ -398,6 +488,70 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                       ],
 
                                       const SizedBox(height: AppSpacing.md),
+
+                                      if (_isLogin && isGuestUpgrade) ...[
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(
+                                              () => _mergeGuestOnSignIn =
+                                                  !_mergeGuestOnSignIn,
+                                            );
+                                          },
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              AnimatedContainer(
+                                                duration: AppAnimations.resolve(
+                                                  context,
+                                                  AppAnimations.fast,
+                                                ),
+                                                curve:
+                                                    AppAnimations.springCurve,
+                                                width: 22,
+                                                height: 22,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: _mergeGuestOnSignIn
+                                                      ? AppColors.primary
+                                                      : ext.surfaceAltColor,
+                                                  border: Border.all(
+                                                    color: _mergeGuestOnSignIn
+                                                        ? AppColors.primary
+                                                        : ext.borderHairline,
+                                                    width: 1.2,
+                                                  ),
+                                                ),
+                                                child: _mergeGuestOnSignIn
+                                                    ? const Center(
+                                                        child: AppIcon(
+                                                          AppIcons.checkCircle,
+                                                          selected: true,
+                                                          size: 13,
+                                                          color: AppColors
+                                                              .textOnPrimary,
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  t.guestMergeOnSignInLabel,
+                                                  style: AppTypography.caption1
+                                                      .copyWith(
+                                                        color:
+                                                            ext.textSecondary,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                      ],
 
                                       if (!_isLogin)
                                         GestureDetector(
@@ -545,22 +699,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                         isLoading: _isGoogleLoading,
                                         onPressed: isLoading
                                             ? null
-                                            : () async {
-                                                HapticFeedback.lightImpact();
-                                                setState(
-                                                  () => _isGoogleLoading = true,
-                                                );
-                                                try {
-                                                  await notifier.signInGoogle();
-                                                } finally {
-                                                  if (mounted) {
-                                                    setState(
-                                                      () => _isGoogleLoading =
-                                                          false,
-                                                    );
-                                                  }
-                                                }
-                                              },
+                                            : () => _handleGooglePressed(
+                                                isGuestUpgrade: isGuestUpgrade,
+                                              ),
                                       ),
 
                                       if (_isLogin) ...[
@@ -574,6 +715,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                             ),
                                           ),
                                         ),
+                                      ],
                                       ],
                                     ],
                                   ),
@@ -601,6 +743,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     onPressed: () {
                       if (context.canPop()) {
                         context.pop();
+                      } else if (isGuestUpgrade) {
+                        context.go(RouteNames.home);
                       } else {
                         context.go(RouteNames.landing);
                       }
@@ -701,11 +845,122 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     );
   }
 
+  Future<void> _handleGooglePressed({required bool isGuestUpgrade}) async {
+    HapticFeedback.lightImpact();
+    final notifier = ref.read(signInStateProvider.notifier);
+    final authNotifier = ref.read(authStateProvider.notifier);
+    setState(() {
+      _isGoogleLoading = true;
+      _guestError = null;
+    });
+    try {
+      if (isGuestUpgrade) {
+        final user = FirebaseAuth.instance.currentUser;
+        if (_isLogin) {
+          final guestIdToken =
+              (_mergeGuestOnSignIn && (user?.isAnonymous ?? false))
+              ? await user!.getIdToken()
+              : null;
+          await notifier.signInGoogle();
+          if (mounted &&
+              !ref.read(signInStateProvider).hasError &&
+              guestIdToken != null &&
+              guestIdToken.isNotEmpty) {
+            await authNotifier
+                .mergeGuestTokenIntoCurrent(guestIdToken)
+                .catchError((_) {});
+          }
+          return;
+        }
+        await authNotifier.linkGuestWithGoogle();
+        return;
+      }
+      await notifier.signInGoogle();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'credential-already-in-use' ||
+          e.code == 'email-already-in-use') {
+        if (mounted) {
+          setState(() {
+            _conflictKind = _ConflictKind.google;
+            _pendingCredential = e.credential;
+          });
+        }
+      } else if (e.code != 'popup-closed-by-user' && mounted) {
+        setState(() => _guestError = e.message ?? e.code);
+      }
+    } catch (e) {
+      if (mounted) {
+        final t = AppLocalizations.of(context)!;
+        setState(
+          () => _guestError = e is AuthException
+              ? localizeAuthError(e, t)
+              : e.toString(),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGoogleLoading = false);
+      }
+    }
+  }
+
+  Future<void> _resolveConflict({required bool merge}) async {
+    final authNotifier = ref.read(authStateProvider.notifier);
+    setState(() {
+      _isGuestUpgradeLoading = true;
+      _guestError = null;
+    });
+    try {
+      final guestUser = FirebaseAuth.instance.currentUser;
+      final guestIdToken = merge && (guestUser?.isAnonymous ?? false)
+          ? await guestUser!.getIdToken()
+          : null;
+
+      if (_conflictKind == _ConflictKind.email) {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      } else if (_pendingCredential != null) {
+        await FirebaseAuth.instance.signInWithCredential(_pendingCredential!);
+      } else {
+        await ref.read(signInStateProvider.notifier).signInGoogle();
+      }
+
+      if (merge && guestIdToken != null && guestIdToken.isNotEmpty) {
+        await authNotifier.mergeGuestTokenIntoCurrent(guestIdToken);
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() => _guestError = e.message ?? e.code);
+      }
+    } catch (e) {
+      if (mounted) {
+        final t = AppLocalizations.of(context)!;
+        setState(
+          () => _guestError = e is AuthException
+              ? localizeAuthError(e, t)
+              : e.toString(),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGuestUpgradeLoading = false);
+      }
+    }
+  }
+
   Future<void> _submit() async {
     final t = AppLocalizations.of(context)!;
     final notifier = ref.read(signInStateProvider.notifier);
+    final authNotifier = ref.read(authStateProvider.notifier);
+    final isGuestUpgrade =
+        ref.read(authStateProvider).asData?.value?.isGuest == true;
 
     notifier.clearError();
+    if (_guestError != null) {
+      setState(() => _guestError = null);
+    }
 
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -761,14 +1016,68 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     if (hasError) return;
 
     if (_isLogin) {
+      final currentAuthUser = FirebaseAuth.instance.currentUser;
+      final guestIdToken =
+          (isGuestUpgrade &&
+              _mergeGuestOnSignIn &&
+              (currentAuthUser?.isAnonymous ?? false))
+          ? await currentAuthUser!.getIdToken()
+          : null;
       await notifier.signInEmail(email, password);
       if (mounted && !ref.read(signInStateProvider).hasError) {
+        if (guestIdToken != null && guestIdToken.isNotEmpty) {
+          await authNotifier
+              .mergeGuestTokenIntoCurrent(guestIdToken)
+              .catchError((_) {});
+        }
         _passwordController.clear();
         FocusManager.instance.primaryFocus?.unfocus();
       }
     } else {
       if (!_agreeToTerms) {
         SleraToast.error(context, t.errorMustAgreeTerms);
+        return;
+      }
+      if (isGuestUpgrade) {
+        setState(() => _isGuestUpgradeLoading = true);
+        try {
+          await authNotifier.linkGuestWithEmail(
+            email: email,
+            password: password,
+            username: username,
+            displayName: displayName,
+          );
+          if (mounted) {
+            _passwordController.clear();
+            _passwordConfirmController.clear();
+            FocusManager.instance.primaryFocus?.unfocus();
+          }
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use' ||
+              e.code == 'email-already-in-use') {
+            if (mounted) {
+              setState(() {
+                _conflictKind = _ConflictKind.email;
+                _pendingCredential = EmailAuthProvider.credential(
+                  email: email,
+                  password: password,
+                );
+              });
+            }
+          } else if (mounted) {
+            setState(() => _guestError = e.message ?? e.code);
+          }
+        } catch (e) {
+          if (mounted) {
+            setState(
+              () => _guestError = e is AuthException
+                  ? localizeAuthError(e, t)
+                  : e.toString(),
+            );
+          }
+        } finally {
+          if (mounted) setState(() => _isGuestUpgradeLoading = false);
+        }
         return;
       }
       await notifier.registerEmail(

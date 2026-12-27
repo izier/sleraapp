@@ -8405,4 +8405,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backToHome => 'Kembali ke Beranda';
+
+  @override
+  String get guestMergeOnSignInLabel => 'Gabungkan data sesi tamu ke akun ini';
+
+  @override
+  String get navigationMenu => 'Menu navigasi';
+
+  @override
+  String get continueAsGuest => 'Lanjutkan sebagai Tamu';
 }

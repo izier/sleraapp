@@ -4250,5 +4250,8 @@
   "imageLinkCopiedSuccess": "Image link copied",
   "slugNotFoundTitle": "Page not found",
   "slugNotFoundSubtitle": "We couldn't find that user or recipe.",
-  "backToHome": "Back to Home"
+  "backToHome": "Back to Home",
+  "guestMergeOnSignInLabel": "Merge my guest session data into this account",
+  "navigationMenu": "Navigation menu",
+  "continueAsGuest": "Continue as Guest"
 }

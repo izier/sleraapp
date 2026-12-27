@@ -4236,5 +4236,8 @@
   "imageLinkCopiedSuccess": "Tautan gambar disalin",
   "slugNotFoundTitle": "Halaman tidak ditemukan",
   "slugNotFoundSubtitle": "Pengguna atau resep tersebut tidak ditemukan.",
-  "backToHome": "Kembali ke Beranda"
+  "backToHome": "Kembali ke Beranda",
+  "guestMergeOnSignInLabel": "Gabungkan data sesi tamu ke akun ini",
+  "navigationMenu": "Menu navigasi",
+  "continueAsGuest": "Lanjutkan sebagai Tamu"
 }

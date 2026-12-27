@@ -37,7 +37,6 @@ import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../auth/presentation/widgets/guest_upgrade_modal.dart';
 import '../../../auth/presentation/utils/auth_error_localizer.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../cooking/presentation/widgets/cooking_voice_commands_help_sheet.dart';
@@ -116,7 +115,9 @@ class AccountSettingsPage extends ConsumerWidget {
                 title: t.guestAccountCardTitle,
                 subtitle: t.guestAccountCardBody,
                 showChevron: true,
-                onTap: () => showGuestUpgradeModal(context, reason: 'banner'),
+                onTap: () => context.push(
+                  '${RouteNames.auth}?mode=register&reason=banner',
+                ),
               )
             else
               SleraListTile(

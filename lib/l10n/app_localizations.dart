@@ -15469,6 +15469,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to Home'**
   String get backToHome;
+
+  /// No description provided for @guestMergeOnSignInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge my guest session data into this account'**
+  String get guestMergeOnSignInLabel;
+
+  /// No description provided for @navigationMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation menu'**
+  String get navigationMenu;
+
+  /// No description provided for @continueAsGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as Guest'**
+  String get continueAsGuest;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

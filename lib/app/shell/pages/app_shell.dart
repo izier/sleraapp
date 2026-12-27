@@ -13,6 +13,7 @@ import '../../theme/tokens/app_radius.dart';
 import '../../theme/tokens/app_spacing.dart';
 import '../../theme/tokens/app_typography.dart';
 import '../../../shared/utils/auth_action_guard.dart';
+import '../../../shared/widgets/layout/slera_grouped_section.dart';
 import '../../../shared/widgets/modals/create_content_sheet.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
@@ -24,7 +25,6 @@ import '../../router/app_router.dart';
 import '../../router/route_names.dart';
 import '../../../services/audio/sound_service.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
-import '../../../features/auth/presentation/widgets/guest_upgrade_modal.dart';
 import '../../../features/chat/domain/entities/chat_message.dart';
 import '../../../features/chat/presentation/providers/chat_provider.dart';
 
@@ -207,9 +207,8 @@ class _AppShellNavContainer extends ConsumerWidget {
                         SleraButton.filled(
                           label: t.guestSaveProgressCta,
                           size: SleraButtonSize.small,
-                          onPressed: () => showGuestUpgradeModal(
-                            context,
-                            reason: 'banner',
+                          onPressed: () => context.push(
+                            '${RouteNames.auth}?mode=register&reason=banner',
                           ),
                         ),
                       ],
@@ -297,6 +296,302 @@ List<BottomNavigationBarItem> appShellNavigationItems({
   ];
 }
 
+String _shellBranchLocationForIndex(int index) {
+  return switch (index) {
+    0 => RouteNames.home,
+    1 => RouteNames.kitchen,
+    2 => RouteNames.activity,
+    3 => RouteNames.profile,
+    _ => RouteNames.home,
+  };
+}
+
+/// Persistent sidebar shell for deep-linked public/detail routes (`/recipe/:id`,
+/// `/:slug`, `/profile/:userId`, `/list/:id`, `/collection/:id`) on tablet and
+/// desktop so cold-loaded URLs always expose full app navigation.
+class SleraDeepLinkShell extends ConsumerWidget {
+  const SleraDeepLinkShell({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navigationMode = SleraBreakpoints.navigationModeForWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    final isGuest = ref.watch(
+      authStateProvider.select((s) => s.asData?.value?.isGuest ?? false),
+    );
+    final isSignedIn = ref.watch(
+      authStateProvider.select((s) => s.asData?.value != null),
+    );
+    final t = AppLocalizations.of(context)!;
+    final ext = AppThemeExtension.of(context);
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+
+    final bodyWithGuestBanner = isGuest
+        ? Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: ext.surfaceElevatedColor,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: ext.borderHairline,
+                        width: 0.75,
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isCompact ? t.guestBannerShort : t.guestBannerFull,
+                            style: AppTypography.footnote.copyWith(
+                              color: ext.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        SleraButton.filled(
+                          label: t.guestSaveProgressCta,
+                          size: SleraButtonSize.small,
+                          onPressed: () => context.push(
+                            '${RouteNames.auth}?mode=register&reason=banner',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: child),
+            ],
+          )
+        : child;
+
+    if (navigationMode == SleraNavigationMode.bottom) {
+      return bodyWithGuestBanner;
+    }
+
+    final settings = ref.watch(appSettingsProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
+    final notificationCount = ref.watch(notificationCountProvider);
+    final unreadNotificationsCount = ref.watch(
+      unreadNotificationsCountProvider,
+    );
+    final unreadChatsCount = ref.watch(unreadChatsCountProvider);
+    final isExtended = navigationMode == SleraNavigationMode.extendedRail;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: isDark ? ext.bgColor : ext.bgGrouped,
+      body: Row(
+        children: [
+          SafeArea(
+            right: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+              child: RepaintBoundary(
+                child: SleraSidebarNav(
+                  isExtended: isExtended,
+                  ext: ext,
+                  items: appShellNavigationItems(
+                    t: t,
+                    notificationCount: isSignedIn ? notificationCount : 0,
+                  ),
+                  currentIndex: -1,
+                  onSelectNav: (idx) {
+                    if (!isSignedIn) {
+                      if (idx == 0) {
+                        context.go(RouteNames.landing);
+                      } else {
+                        context.push(RouteNames.auth);
+                      }
+                      return;
+                    }
+                    context.go(_shellBranchLocationForIndex(idx));
+                  },
+                  brandTitle: t.appName,
+                  onSearchTap: () => GoRouter.of(context).push(RouteNames.search),
+                  searchTooltip: t.searchTitle,
+                  onNotificationsTap: isSignedIn
+                      ? () => GoRouter.of(context).pushNamed('notifications')
+                      : null,
+                  notificationsTooltip: t.notifications,
+                  unreadNotificationsCount:
+                      isSignedIn ? unreadNotificationsCount : 0,
+                  onChatTap: isSignedIn
+                      ? () => GoRouter.of(context).push(RouteNames.chat)
+                      : null,
+                  chatTooltip: t.chat,
+                  unreadChatsCount: isSignedIn ? unreadChatsCount : 0,
+                  onCreateTap: isSignedIn
+                      ? () {
+                          if (!requireSignedInUser(context, ref)) return;
+                          showCreateContentSheet(context, ref);
+                        }
+                      : null,
+                  createLabel: t.create,
+                  isDark: isDark,
+                  onToggleTheme: () => settingsNotifier.setThemeMode(
+                    isDark ? ThemeMode.light : ThemeMode.dark,
+                  ),
+                  languageCode: settings.locale.languageCode,
+                  onChangeLanguage: (code) =>
+                      settingsNotifier.setLocale(Locale(code)),
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: RepaintBoundary(child: bodyWithGuestBanner)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact mobile navigation menu button placed on deep-linked recipe/profile
+/// pages when rendered outside the bottom-tab shell.
+class SleraNavigationMenuButton extends ConsumerWidget {
+  const SleraNavigationMenuButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    return SleraIconButton.tonal(
+      appIcon: AppIcons.list,
+      tooltip: t.navigationMenu,
+      onPressed: () => _showNavigationMenu(context, ref, t),
+    );
+  }
+
+  Future<void> _showNavigationMenu(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations t,
+  ) {
+    final user = ref.read(authStateProvider).asData?.value;
+    final isSignedIn = user != null;
+    final isGuest = user?.isGuest == true;
+
+    return AppBottomSheet.show<void>(
+      context: context,
+      title: t.navigationMenu,
+      scrollable: false,
+      child: Builder(
+        builder: (sheetContext) => SleraGroupedSection(
+          children: isSignedIn
+              ? [
+                  SleraListTile(
+                    leadingIcon: AppIcons.home,
+                    title: t.home,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.go(RouteNames.home);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.kitchen,
+                    title: t.kitchen,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.go(RouteNames.kitchen);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.activity,
+                    title: t.activity,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.go(RouteNames.activity);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.profile,
+                    title: t.profile,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.go(RouteNames.profile);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.search,
+                    title: t.searchTitle,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.push(RouteNames.search);
+                    },
+                  ),
+                  if (isGuest)
+                    SleraListTile(
+                      leadingIcon: AppIcons.verifiedSeal,
+                      title: t.guestSaveProgressCta,
+                      subtitle: t.guestBannerShort,
+                      showChevron: true,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        context.push(
+                          '${RouteNames.auth}?mode=register&reason=banner',
+                        );
+                      },
+                    ),
+                ]
+              : [
+                  SleraListTile(
+                    leadingIcon: AppIcons.home,
+                    title: t.backToHome,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.go(RouteNames.landing);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.profile,
+                    title: t.login,
+                    showChevron: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      context.push(RouteNames.auth);
+                    },
+                  ),
+                  SleraListTile(
+                    leadingIcon: AppIcons.cook,
+                    title: t.continueAsGuest,
+                    showChevron: true,
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      final ok = await ref
+                          .read(authStateProvider.notifier)
+                          .continueAsGuest();
+                      if (ok && context.mounted) {
+                        context.go(RouteNames.home);
+                      }
+                    },
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
+}
+
 class AppShellNavigationFrame extends StatelessWidget {
   const AppShellNavigationFrame({
     super.key,
@@ -348,7 +643,9 @@ class AppShellNavigationFrame extends StatelessWidget {
     );
     final safeIndex = items.isEmpty
         ? 0
-        : currentIndex.clamp(0, items.length - 1).toInt();
+        : (currentIndex < 0
+              ? -1
+              : currentIndex.clamp(0, items.length - 1).toInt());
 
     if (navigationMode == SleraNavigationMode.bottom) {
       return Scaffold(

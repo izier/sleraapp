@@ -57,20 +57,20 @@ void main() {
           isNull,
         );
 
-        // Guest mode visitor
+        // Active anonymous guest session
         expect(
           appRedirectLocation(
             authIsLoading: false,
-            isLoggedIn: false,
-            emailVerified: false,
-            hasUsername: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: true,
             location: route,
             personalizationKnown: true,
-            personalizationComplete: false,
+            personalizationComplete: true,
             personalizationSkipped: false,
-            personalizationSeen: false,
+            personalizationSeen: true,
             personalizationDismissedForUser: false,
-            isGuestMode: true,
+            isGuest: true,
           ),
           isNull,
         );
@@ -108,8 +108,6 @@ void main() {
           ),
           isNull,
         );
-
-        expect(isGuestAllowedRoute(route), isTrue);
       }
     });
 

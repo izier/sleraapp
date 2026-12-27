@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_animations.dart';
@@ -15,8 +14,10 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/ds/slera_ds.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/slera_grouped_section.dart';
+import '../providers/auth_provider.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -119,6 +120,26 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   // Step 4: Guided cooking mock state
   int _cookStepIndex = 1;
   bool _timerRunning = false;
+  bool _isGuestLoading = false;
+
+  Future<void> _continueAsGuest(AppLocalizations t) async {
+    if (_isGuestLoading) return;
+    HapticFeedback.selectionClick();
+    setState(() => _isGuestLoading = true);
+    try {
+      final ok = await ref.read(authStateProvider.notifier).continueAsGuest();
+      if (!mounted) return;
+      if (ok) {
+        context.go(RouteNames.home);
+      } else {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGuestLoading = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -346,18 +367,21 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       children: [
                         SleraButton.filled(
                           label: t.getStarted,
-                          onPressed: () {
-                            HapticFeedback.mediumImpact();
-                            context.push(RouteNames.auth);
-                          },
+                          onPressed: _isGuestLoading
+                              ? null
+                              : () {
+                                  HapticFeedback.mediumImpact();
+                                  context.push(
+                                    '${RouteNames.auth}?mode=register',
+                                  );
+                                },
                         ),
                         SleraButton.tonal(
-                          label: t.browseAsGuest,
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            ref.read(guestModeProvider.notifier).enterGuestMode();
-                            context.go(RouteNames.home);
-                          },
+                          label: t.continueAsGuest,
+                          isLoading: _isGuestLoading,
+                          onPressed: _isGuestLoading
+                              ? null
+                              : () => _continueAsGuest(t),
                         ),
                       ],
                     ),
@@ -499,20 +523,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         SleraButton.filled(
           width: double.infinity,
           label: t.getStarted,
-          onPressed: () {
-            HapticFeedback.mediumImpact();
-            context.push(RouteNames.auth);
-          },
+          onPressed: _isGuestLoading
+              ? null
+              : () {
+                  HapticFeedback.mediumImpact();
+                  context.push('${RouteNames.auth}?mode=register');
+                },
         ),
         const SizedBox(height: 8),
         SleraButton.tonal(
           width: double.infinity,
-          label: t.browseAsGuest,
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            ref.read(guestModeProvider.notifier).enterGuestMode();
-            context.go(RouteNames.home);
-          },
+          label: t.continueAsGuest,
+          isLoading: _isGuestLoading,
+          onPressed: _isGuestLoading ? null : () => _continueAsGuest(t),
         ),
       ],
     );

@@ -58,21 +58,6 @@ import 'package:slera/shared/widgets/media/web_embed_pointer_guard.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class GuestModeNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void enterGuestMode() => state = true;
-
-  void exitGuestMode() => state = false;
-}
-
-/// Session flag allowing unauthenticated visitors to explore Phase 1 discovery
-/// and cook-mode surfaces before signing up.
-final guestModeProvider = NotifierProvider<GuestModeNotifier, bool>(
-  GuestModeNotifier.new,
-);
-
 Recipe? recipeRouteExtra(Object? extra) {
   if (extra is Recipe) return extra;
   if (extra is Map && extra['recipe'] is Recipe) {
@@ -119,46 +104,69 @@ String _normalizeRouteLocation(String location) {
   return trimmed.isEmpty ? '/' : trimmed;
 }
 
-bool isGuestAllowedRoute(String location) {
+const Set<String> _reservedRootSegments = {
+  'splash',
+  'landing',
+  'auth',
+  'forgot-password',
+  'username-setup',
+  'verify-email',
+  'onboarding',
+  'personalization',
+  'home',
+  'kitchen',
+  'pantry',
+  'shopping',
+  'activity',
+  'chat',
+  'profile',
+  'search',
+  'notifications',
+  'cooking',
+  'recipe-editor',
+  'household-join',
+  'recipe',
+  'list',
+  'collection',
+  'privacy',
+  'terms',
+  'privacy-policy',
+};
+
+const Set<String> _protectedProfileSubroutes = {
+  RouteNames.profileMenu,
+  RouteNames.saved,
+  RouteNames.editProfile,
+  RouteNames.householdSettings,
+  RouteNames.accountSettings,
+  RouteNames.preferencesSettings,
+  RouteNames.aiCreditsSettings,
+  RouteNames.sleraPointsSettings,
+  RouteNames.privacySafetySettings,
+  RouteNames.notificationSettings,
+  RouteNames.billingPlansSettings,
+  RouteNames.storageSettings,
+  RouteNames.blockedUsers,
+  RouteNames.reports,
+};
+
+bool isPublicSlugRoute(String location) {
   final normalized = _normalizeRouteLocation(location);
-  if (normalized == RouteNames.home ||
-      normalized == RouteNames.kitchen ||
-      normalized == RouteNames.pantry ||
-      normalized == RouteNames.shopping ||
-      normalized == RouteNames.activity ||
-      normalized == RouteNames.activityStats ||
-      normalized == RouteNames.chat ||
-      normalized == RouteNames.profile ||
-      normalized == RouteNames.search ||
-      normalized == RouteNames.cooking ||
-      normalized == RouteNames.privacy ||
-      normalized == RouteNames.terms ||
-      normalized == RouteNames.privacyPolicy) {
+  if (!RegExp(r'^/[^/]+$').hasMatch(normalized)) return false;
+  final segment = normalized.substring(1).toLowerCase();
+  return !_reservedRootSegments.contains(segment);
+}
+
+bool _isPublicDeepLinkRoute(String normalized) {
+  if (normalized.startsWith('${RouteNames.recipeDetail}/') ||
+      normalized.startsWith('${RouteNames.listDetail}/') ||
+      normalized.startsWith('/collection/')) {
     return true;
   }
   if (normalized.startsWith('${RouteNames.profile}/')) {
-    const protectedProfileSubroutes = {
-      RouteNames.profileMenu,
-      RouteNames.saved,
-      RouteNames.editProfile,
-      RouteNames.householdSettings,
-      RouteNames.accountSettings,
-      RouteNames.preferencesSettings,
-      RouteNames.aiCreditsSettings,
-      RouteNames.sleraPointsSettings,
-      RouteNames.privacySafetySettings,
-      RouteNames.notificationSettings,
-      RouteNames.billingPlansSettings,
-      RouteNames.storageSettings,
-      RouteNames.blockedUsers,
-      RouteNames.reports,
-    };
-    return !protectedProfileSubroutes.contains(normalized);
+    return !_protectedProfileSubroutes.contains(normalized);
   }
-  return normalized.startsWith('${RouteNames.recipeDetail}/') ||
-      normalized == RouteNames.recipeDetail ||
-      normalized.startsWith('${RouteNames.listDetail}/') ||
-      normalized == RouteNames.listDetail;
+  return isPublicSlugRoute(normalized);
 }
 
 String? appRedirectLocation({
@@ -173,7 +181,7 @@ String? appRedirectLocation({
   required bool personalizationSeen,
   required bool personalizationDismissedForUser,
   bool isFromSettings = false,
-  bool isGuestMode = false,
+  bool isGuest = false,
 }) {
   if (authIsLoading) return null;
 
@@ -194,17 +202,8 @@ String? appRedirectLocation({
       normalized == RouteNames.personalization;
 
   if (!isLoggedIn) {
-    if (isGuestAuth) return null;
-    if (isGuestMode) {
-      if (isSplash || isLanding) return RouteNames.home;
-      if (isGuestAllowedRoute(normalized)) return null;
-      return RouteNames.auth;
-    }
-    if (isLanding) return null;
-    if (normalized.startsWith('${RouteNames.recipeDetail}/') ||
-        normalized.startsWith('${RouteNames.listDetail}/')) {
-      return null;
-    }
+    if (isGuestAuth || isLanding) return null;
+    if (_isPublicDeepLinkRoute(normalized)) return null;
     return RouteNames.landing;
   }
 
@@ -240,6 +239,12 @@ String? appRedirectLocation({
 
   if (personalizationGate == PersonalizationGateState.completed) {
     if (isOnboarding && !isFromSettings) return RouteNames.home;
+  }
+
+  // Allow active anonymous guest sessions to enter the real AuthPage to
+  // register/link or sign into an existing account with merge support.
+  if (isGuest && (isAuthRoot || isForgotPassword)) {
+    return null;
   }
 
   if (isSplash || isLanding || isAuthRoot || isVerifyEmail || isUsernameSetup) {
@@ -378,7 +383,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isLocallyComplete ||
             (user != null && personalizationAsync.hasError),
         isFromSettings: isFromSettings,
-        isGuestMode: ref.read(guestModeProvider),
+        isGuest: user?.isGuest ?? false,
       );
     },
     errorBuilder: (context, state) => const _RouteFallbackPage(),
@@ -640,9 +645,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       final profile = state.extra is UserProfile
                           ? state.extra as UserProfile
                           : null;
-                      return UserProfileDetailPage(
-                        userId: userId,
-                        profile: profile,
+                      return SleraDeepLinkShell(
+                        child: UserProfileDetailPage(
+                          userId: userId,
+                          profile: profile,
+                        ),
                       );
                     },
                   ),
@@ -662,21 +669,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '${RouteNames.recipeDetail}/:id',
         pageBuilder: (context, state) {
           final id = state.pathParameters['id']!;
-          return _sleraTransitionPage(state, RecipeDetailPage(id: id));
+          return _sleraTransitionPage(
+            state,
+            SleraDeepLinkShell(child: RecipeDetailPage(id: id)),
+          );
         },
       ),
       GoRoute(
         path: '${RouteNames.listDetail}/:id',
         builder: (context, state) {
           final id = state.pathParameters['id']!;
-          return ListDetailPage(listId: id);
+          return SleraDeepLinkShell(child: ListDetailPage(listId: id));
         },
       ),
       GoRoute(
         path: '/collection/:id',
         builder: (context, state) {
           final id = state.pathParameters['id']!;
-          return ListDetailPage(listId: id);
+          return SleraDeepLinkShell(child: ListDetailPage(listId: id));
         },
       ),
       GoRoute(
@@ -739,7 +749,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final slug = state.pathParameters['slug'] ?? '';
           return _sleraTransitionPage(
             state,
-            _PublicSlugResolverPage(slug: slug),
+            SleraDeepLinkShell(child: _PublicSlugResolverPage(slug: slug)),
           );
         },
       ),
@@ -755,9 +765,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 typedef _RouterRedirectSignal = ({
   bool authIsLoading,
   String? userId,
+  bool isGuest,
   bool emailVerified,
   bool hasUsername,
-  bool isGuestMode,
   String? personalizationUserId,
   bool personalizationHasValue,
   bool personalizationHasError,
@@ -769,13 +779,7 @@ typedef _RouterRedirectSignal = ({
 
 class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(this._ref) : _lastSignal = _readSignal(_ref) {
-    _ref.listen(authStateProvider, (_, next) {
-      if (next.value != null && _ref.read(guestModeProvider)) {
-        _ref.read(guestModeProvider.notifier).exitGuestMode();
-      }
-      _notifyIfSignalChanged();
-    });
-    _ref.listen(guestModeProvider, (_, _) => _notifyIfSignalChanged());
+    _ref.listen(authStateProvider, (_, _) => _notifyIfSignalChanged());
     _ref.listen(personalizationProvider, (_, _) => _notifyIfSignalChanged());
     _ref.listen(
       personalizationDismissedUserProvider,
@@ -794,9 +798,9 @@ class _AuthRouterNotifier extends ChangeNotifier {
     return (
       authIsLoading: auth.isLoading,
       userId: user?.id,
+      isGuest: user?.isGuest ?? false,
       emailVerified: user?.emailVerified ?? false,
       hasUsername: user?.username.trim().isNotEmpty == true,
-      isGuestMode: ref.read(guestModeProvider),
       personalizationUserId: personalization?.userId,
       personalizationHasValue: personalizationAsync.hasValue,
       personalizationHasError: personalizationAsync.hasError,
@@ -821,10 +825,11 @@ class _RouteFallbackPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
-    final isGuestMode = ref.watch(guestModeProvider);
     final target = user == null
-        ? (isGuestMode ? RouteNames.home : RouteNames.landing)
-        : (user.emailVerified ? RouteNames.home : RouteNames.verifyEmail);
+        ? RouteNames.landing
+        : ((user.isGuest || user.emailVerified)
+              ? RouteNames.home
+              : RouteNames.verifyEmail);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {

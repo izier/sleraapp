@@ -1,10 +1,26 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../buttons/slera_icon_button.dart';
+
+void _handleDefaultBack(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router != null && router.canPop()) {
+    router.pop();
+    return;
+  }
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.maybePop();
+    return;
+  }
+  router?.go(RouteNames.home);
+}
 
 class SleraBackButton extends StatelessWidget {
   const SleraBackButton({
@@ -42,7 +58,7 @@ class SleraBackButton extends StatelessWidget {
       color: resolvedBg,
       iconColor: color ?? ext.textPrimary,
       tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
-      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
+      onPressed: onPressed ?? () => _handleDefaultBack(context),
     );
 
     return LayoutBuilder(

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/pages/app_shell.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -69,14 +70,11 @@ class UserProfileDetailPage extends ConsumerWidget {
 
     Widget buildFallbackScaffold(Widget bodyChild) {
       if (isDesktop) {
-        final canPop = Navigator.of(context).canPop();
         return Scaffold(
-          appBar: canPop
-              ? const SleraDesktopAppBar(
-                  title: '',
-                  leading: SleraBackButton(),
-                )
-              : null,
+          appBar: const SleraDesktopAppBar(
+            title: '',
+            leading: SleraBackButton(),
+          ),
           body: SafeArea(
             bottom: false,
             child: Center(
@@ -94,6 +92,7 @@ class UserProfileDetailPage extends ConsumerWidget {
             const SleraSliverAppBar(
               title: '',
               leading: SleraBackButton(),
+              actions: [SleraNavigationMenuButton()],
             ),
             SliverFillRemaining(child: bodyChild),
           ],
@@ -147,7 +146,6 @@ class _ProfileDetailContent extends ConsumerWidget {
     final isSignedIn = ref.watch(currentUserIdProvider) != null;
     final bottomPadding =
         MediaQuery.paddingOf(context).bottom + AppSpacing.screenPadding;
-    final canPop = Navigator.of(context).canPop();
 
     return DefaultTabController(
       length: 3,
@@ -177,10 +175,8 @@ class _ProfileDetailContent extends ConsumerWidget {
                 title: profile.displayName,
                 maxWidth: isDesktop ? SleraBreakpoints.profileMaxWidth : null,
                 sidePadding: (!isDesktop && isMini) ? AppSpacing.sm : sidePadding,
-                leading: isDesktop
-                    ? (canPop ? const SleraBackButton() : null)
-                    : const SleraBackButton(),
-                automaticallyImplyLeading: !isDesktop,
+                leading: const SleraBackButton(),
+                automaticallyImplyLeading: false,
                 actions: [
                   if (isMe)
                     SleraIconButton.tonal(
@@ -190,6 +186,9 @@ class _ProfileDetailContent extends ConsumerWidget {
                     ),
                   if (!isMe && isSignedIn)
                     _ProfileMenuButton(userId: profile.id),
+                  if (SleraBreakpoints.navigationModeForWidth(width) ==
+                      SleraNavigationMode.bottom)
+                    const SleraNavigationMenuButton(),
                 ],
               ),
               builder: (context, topClearanceSliver) => NestedScrollView(

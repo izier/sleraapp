@@ -880,21 +880,47 @@ class _ImportStatus extends StatelessWidget {
 
     if (job!.status == RecipeImportStatus.error ||
         job!.status == RecipeImportStatus.importError) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      final rawError = job!.error ?? t.failedToParse;
+      final isGuestLimit = rawError.contains('GUEST_AI_LIMIT_REACHED');
+      final isGuestDisabled = rawError.contains('GUEST_AI_DISABLED');
+      final displayError = isGuestLimit
+          ? t.guestUpgradeBodyLimit
+          : (isGuestDisabled ? t.guestUpgradeBodyDisabled : rawError);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppIcon(
-            AppIcons.error,
-            color: ext.errorText,
-            size: AppIconSize.inline,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppIcon(
+                AppIcons.error,
+                color: ext.errorText,
+                size: AppIconSize.inline,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  displayError,
+                  style: AppTypography.footnote.copyWith(color: ext.errorText),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Text(
-              job!.error ?? t.failedToParse,
-              style: AppTypography.footnote.copyWith(color: ext.errorText),
+          if (isGuestLimit || isGuestDisabled) ...[
+            const SizedBox(height: AppSpacing.sm),
+            SleraButton.filled(
+              label: t.guestSaveProgressCta,
+              size: SleraButtonSize.small,
+              onPressed: () {
+                final router = GoRouter.maybeOf(context);
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+                final reason = isGuestLimit ? 'limit' : 'disabled';
+                router?.push('${RouteNames.auth}?mode=register&reason=$reason');
+              },
             ),
-          ),
+          ],
         ],
       );
     }

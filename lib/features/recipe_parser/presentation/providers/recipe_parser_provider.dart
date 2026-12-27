@@ -2702,9 +2702,9 @@ String _getAiCreditDeniedMessage(String? locale, AiCreditDenialReason? reason) {
   return switch (reason) {
     AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
     AiCreditDenialReason.guestAiLimitReached =>
-      'GUEST_AI_LIMIT_REACHED: You have used your 1 free guest AI preview. Sign up free to keep all your saved recipes and continue.',
+      'GUEST_AI_LIMIT_REACHED: ${t.guestUpgradeBodyLimit}',
     AiCreditDenialReason.guestAiDisabled =>
-      'Guest AI preview is temporarily unavailable. Sign up free to continue.',
+      'GUEST_AI_DISABLED: ${t.guestUpgradeBodyDisabled}',
     AiCreditDenialReason.unauthenticated => t.notAuthenticated,
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     _ => t.aiCreditsInsufficient,

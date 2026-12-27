@@ -109,8 +109,6 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _userDocSubscription;
   bool _isInitializing = false;
-  bool _guestAutoSignInAttempted = false;
-  bool _explicitSignOut = false;
   int _authEventGeneration = 0;
   Completer<void>? _syncTask;
   final Set<String> _trialClaimAttemptedUids = <String>{};
@@ -130,22 +128,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         _trialClaimAttemptedUids.clear();
         UsersPublicSync.resetCache();
         RecipeSocialStateHydrator.clearCache();
-        if (!_explicitSignOut && !_guestAutoSignInAttempted) {
-          _guestAutoSignInAttempted = true;
-          try {
-            await _auth.signInAnonymously();
-            return;
-          } catch (e, st) {
-            Logger.warn('Auto anonymous guest sign-in skipped: $e', st);
-          }
-        }
         if (state.asData?.value != null || state.isLoading || state.hasError) {
           state = const AsyncData(null);
         }
         _isInitializing = false;
         return;
       }
-      _explicitSignOut = false;
 
       if (_isInitializing) return;
       _isInitializing = true;
@@ -380,7 +368,6 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
-    _explicitSignOut = true;
     _trialClaimAttemptedUids.clear();
     UsersPublicSync.resetCache();
     RecipeSocialStateHydrator.clearCache();
@@ -814,6 +801,172 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       subscriptionVerifiedAt: _dateTimeFromAny(map['subscriptionVerifiedAt']),
       isGuest: user.isAnonymous || map['isGuest'] == true,
     );
+  }
+
+  /// Creates or resumes a Firebase Anonymous guest session when explicitly
+  /// requested from the landing page (or deep-link navigation menu).
+  Future<bool> continueAsGuest() async {
+    try {
+      final existing = _auth.currentUser;
+      if (existing != null) {
+        await refreshProfile();
+        return state.asData?.value != null;
+      }
+      final credential = await _auth.signInAnonymously();
+      final user = credential.user;
+      if (user == null) return false;
+      await refreshProfile();
+      return state.asData?.value != null;
+    } catch (e, st) {
+      Logger.error('Continue as guest failed', e, st);
+      return false;
+    }
+  }
+
+  /// Merges guest data represented by [guestIdToken] into the currently
+  /// signed-in account via Cloud Functions.
+  Future<void> mergeGuestTokenIntoCurrent(String guestIdToken) async {
+    final targetUser = _auth.currentUser;
+    if (targetUser == null || guestIdToken.isEmpty) return;
+    final targetIdToken = await targetUser.getIdToken();
+    if (targetIdToken == null || targetIdToken.isEmpty) return;
+    String? appCheckToken;
+    try {
+      appCheckToken = await FirebaseAppCheck.instance.getToken();
+    } catch (_) {}
+    await DioClient.createDio().post<Map<String, dynamic>>(
+      CloudFunctionsConfig.endpoint('mergeguestaccount'),
+      data: {'guestIdToken': guestIdToken},
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $targetIdToken',
+          'Content-Type': 'application/json',
+          if (appCheckToken != null && appCheckToken.isNotEmpty)
+            'X-Firebase-AppCheck': appCheckToken,
+        },
+      ),
+    );
+    await refreshProfile();
+  }
+
+  /// Links the active anonymous guest account with Google Sign-In.
+  /// Throws [FirebaseAuthException] on credential conflicts so the UI can
+  /// offer the 3-option conflict merge flow.
+  Future<void> linkGuestWithGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    if (kIsWeb) {
+      final provider = GoogleAuthProvider()
+        ..setCustomParameters({'prompt': 'select_account'});
+      await user.linkWithPopup(provider);
+    } else {
+      await _ensureGoogleSignInInitialized();
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw const AuthException(AuthErrorType.invalidCredential);
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await user.linkWithCredential(credential);
+    }
+    await user.reload();
+    await finalizeGuestUpgrade();
+  }
+
+  /// Links the active anonymous guest account with Email & Password, reserves
+  /// the requested [username], updates [displayName], and promotes the account
+  /// tier from guest to free. Throws [FirebaseAuthException] on credential
+  /// conflicts so the UI can offer the 3-option conflict merge flow.
+  Future<void> linkGuestWithEmail({
+    required String email,
+    required String password,
+    required String username,
+    required String displayName,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthErrorType.unknown);
+    }
+    final cleanEmail = email.trim();
+    if (!cleanEmail.contains('@')) {
+      throw const AuthException(AuthErrorType.invalidEmail);
+    }
+    if (!PasswordPolicy.isValid(password)) {
+      throw const AuthException(AuthErrorType.weakPassword);
+    }
+    final normalizedUsername = UsernamePolicy.normalize(username);
+    if (!UsernamePolicy.isValid(normalizedUsername)) {
+      throw const AuthException(AuthErrorType.invalidCredential);
+    }
+
+    final usernameRef = _firestore.collection('usernames').doc(normalizedUsername);
+    final existingReservation = await usernameRef.get();
+    if (existingReservation.exists &&
+        existingReservation.data()?['userId']?.toString() != user.uid) {
+      throw const AuthException(AuthErrorType.usernameAlreadyInUse);
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: cleanEmail,
+      password: password,
+    );
+    await user.linkWithCredential(credential);
+
+    final trimmedDisplay = displayName.trim();
+    final resolvedDisplay =
+        trimmedDisplay.isEmpty ? normalizedUsername : trimmedDisplay;
+    final userRef = _firestore.collection('users').doc(user.uid);
+    String? oldUsername;
+
+    await _firestore.runTransaction((transaction) async {
+      final userSnap = await transaction.get(userRef);
+      oldUsername = userSnap.data()?['username']?.toString();
+      final targetSnap = await transaction.get(usernameRef);
+      final targetOwner = targetSnap.data()?['userId']?.toString();
+      if (targetSnap.exists && targetOwner != user.uid) {
+        throw const AuthException(AuthErrorType.usernameAlreadyInUse);
+      }
+      if (!targetSnap.exists) {
+        transaction.set(usernameRef, {
+          'userId': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(
+        userRef,
+        {
+          'email': cleanEmail,
+          'username': normalizedUsername,
+          'displayName': resolvedDisplay,
+          'lastActiveAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
+
+    if (oldUsername != null &&
+        oldUsername!.isNotEmpty &&
+        oldUsername != normalizedUsername) {
+      try {
+        final oldRef = _firestore.collection('usernames').doc(oldUsername!);
+        final oldSnap = await oldRef.get();
+        if (oldSnap.data()?['userId']?.toString() == user.uid) {
+          await oldRef.delete();
+        }
+      } catch (_) {}
+    }
+
+    await user.updateDisplayName(resolvedDisplay);
+    unawaited(user.sendEmailVerification().catchError((_) {}));
+    await UsersPublicSync.mergeFromPrivateMap(user.uid, {
+      'email': cleanEmail,
+      'username': normalizedUsername,
+      'displayName': resolvedDisplay,
+    });
+    await user.reload();
+    await finalizeGuestUpgrade();
   }
 
   Future<void> finalizeGuestUpgrade() async {

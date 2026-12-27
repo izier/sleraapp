@@ -24,6 +24,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/pages/app_shell.dart';
 import '../../../../services/sharing/share_card_service.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme_extension.dart';
@@ -3362,6 +3363,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         canTranslate: canTranslate,
         locale: locale,
       ),
+      if (SleraBreakpoints.navigationModeForWidth(
+            MediaQuery.sizeOf(context).width,
+          ) ==
+          SleraNavigationMode.bottom)
+        const SleraNavigationMenuButton(),
     ];
   }
 
@@ -6152,10 +6158,8 @@ String _recipeCostGenerationSnack(
   return switch (state.generationDeniedReason) {
     AiCreditDenialReason.insufficientCredits => t.aiCreditsInsufficient,
     AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
-    AiCreditDenialReason.guestAiLimitReached =>
-      'Guest AI preview used. Sign up free to keep your data and continue.',
-    AiCreditDenialReason.guestAiDisabled =>
-      'Guest AI preview is temporarily unavailable. Sign up free to continue.',
+    AiCreditDenialReason.guestAiLimitReached => t.guestUpgradeBodyLimit,
+    AiCreditDenialReason.guestAiDisabled => t.guestUpgradeBodyDisabled,
     AiCreditDenialReason.unauthenticated => t.notAuthenticated,
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     AiCreditDenialReason.invalidAction => t.aiCreditsUnavailable,

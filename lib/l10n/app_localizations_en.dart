@@ -8537,4 +8537,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backToHome => 'Back to Home';
+
+  @override
+  String get guestMergeOnSignInLabel => 'Merge my guest session data into this account';
+
+  @override
+  String get navigationMenu => 'Navigation menu';
+
+  @override
+  String get continueAsGuest => 'Continue as Guest';
 }
